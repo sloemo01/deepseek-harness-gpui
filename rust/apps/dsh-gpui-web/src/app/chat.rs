@@ -2082,7 +2082,7 @@ pub(super) fn render_line(
                             context: true,
                         };
                         let _ = context_hero.update(cx, |hero, cx| {
-                            hero.open_present_menu(menu, window, cx);
+                            hero.open_present_menu(menu, cx);
                         });
                     })
                     .child(
@@ -2171,18 +2171,21 @@ pub(super) fn render_line(
                             .map(|view| view.url.clone())
                             .unwrap_or_default();
                         let apps = view.as_ref().and_then(|view| view.apps.clone());
-                        card.child(file_actions(
-                            ix,
-                            &url,
-                            &path_for_menu,
-                            apps,
-                            phase.is_some_and(|phase| {
-                                matches!(
-                                    phase,
-                                    super::presented::Phase::Opening
-                                        | super::presented::Phase::Revealing
-                                )
-                            }),
+                        card.child(super::open_target::open_target(
+                            super::open_target::OpenTarget {
+                                key: format!("present-{ix}"),
+                                target: &url,
+                                path: &path_for_menu,
+                                apps: apps.as_ref(),
+                                busy: phase.is_some_and(|phase| {
+                                    matches!(
+                                        phase,
+                                        super::presented::Phase::Opening
+                                            | super::presented::Phase::Revealing
+                                    )
+                                }),
+                                large: false,
+                            },
                             menu_hero.clone(),
                             cx,
                         ))
@@ -2225,7 +2228,7 @@ pub(super) fn render_line(
                                 .hover(move |style| style.bg(hover))
                                 .on_click(move |_, window, cx| {
                                     let _ = retry_hero
-                                        .update(cx, |hero, cx| hero.retry_present_host(window, cx));
+                                        .update(cx, |hero, cx| hero.retry_present_host(cx));
                                 })
                                 .child(cx.t("deliverables", "presented.retry")),
                         )
@@ -4321,134 +4324,6 @@ fn stat_dialog(
                         .children(values),
                 )
         })
-}
-
-/// Split Open button of one presented card (`OpenTargetButton`, compact): the
-/// default action beside a chevron that lists the registered handlers.
-fn file_actions(
-    ix: usize,
-    url: &str,
-    path: &str,
-    apps: Option<super::presented::Apps>,
-    busy: bool,
-    hero: WeakEntity<Hero>,
-    cx: &App,
-) -> AnyElement {
-    use super::presented::Apps;
-    let p = cx.theme().palette;
-    let loading = matches!(apps, Some(Apps::Loading) | None);
-    let list: Vec<&super::presented::App> = match &apps {
-        Some(Apps::Loaded(list)) => list.iter().collect(),
-        _ => Vec::new(),
-    };
-    let preferred = list
-        .iter()
-        .find(|app| app.default)
-        .or_else(|| list.first())
-        .map(|app| app.id.clone());
-    let preferred_icon = list
-        .iter()
-        .find(|app| app.default)
-        .or_else(|| list.first())
-        .and_then(|app| app.icon.clone());
-    let reveal_default = preferred.is_none() && !loading;
-    let has_menu = loading || matches!(apps, Some(Apps::Failed)) || list.len() + 1 > 1;
-    let main_label = match &preferred {
-        Some(id) => {
-            let name = list
-                .iter()
-                .find(|app| &app.id == id)
-                .map(|app| app.name.clone())
-                .unwrap_or_default();
-            cx.t_with("open-in-app", "open.title", &[("app", name.as_str())])
-        }
-        None => cx.t("open-in-app", "path.reveal"),
-    };
-    let _ = main_label;
-    let main_url = url.to_owned();
-    let main_hero = hero.clone();
-    let menu_url = url.to_owned();
-    let menu_path = path.to_owned();
-    let hover = p.alias_interactive_bg_hover;
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .relative()
-        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .when(busy, |split| split.opacity(0.5))
-        .when(preferred_icon.is_some(), |split| {
-            split
-                .border_1()
-                .border_color(p.alias_border_l2)
-                .rounded(px(radius::SM))
-                .overflow_hidden()
-        })
-        .child(
-            div()
-                .id(SharedString::from(format!("present-main-{ix}")))
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(24.0))
-                .px(px(6.0))
-                .when(preferred_icon.is_some() && has_menu, |button| {
-                    button.border_r_1().border_color(p.alias_border_l2)
-                })
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .on_click(move |_, window, cx| {
-                    let url = main_url.clone();
-                    let application = preferred.clone();
-                    let _ = main_hero.update(cx, |hero, cx| {
-                        hero.present_action(url, reveal_default, application, window, cx)
-                    });
-                })
-                .child(match preferred_icon.clone() {
-                    Some(image) => gpui::img(image.into_image())
-                        .size(px(13.0))
-                        .flex_none()
-                        .into_any_element(),
-                    None => icon(if reveal_default {
-                        "folder-open-outline"
-                    } else {
-                        "right-up-outline"
-                    })
-                    .size(13.0)
-                    .color(p.alias_label_secondary)
-                    .into_any_element(),
-                }),
-        )
-        .when(has_menu, |split| {
-            split.child(
-                div()
-                    .id(SharedString::from(format!("present-more-{ix}")))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .h(px(24.0))
-                    .px(px(4.0))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .on_click(move |event, window, cx| {
-                        let menu = super::presented::MenuState {
-                            url: menu_url.clone(),
-                            path: menu_path.clone(),
-                            point: event.position(),
-                            context: false,
-                        };
-                        let _ =
-                            hero.update(cx, |hero, cx| hero.open_present_menu(menu, window, cx));
-                    })
-                    .child(
-                        icon("chevron-down-outline")
-                            .size(10.0)
-                            .color(p.alias_label_secondary),
-                    ),
-            )
-        })
-        .into_any_element()
 }
 
 /// `failureMessage`: sign-in and quota codes read as their own copy.

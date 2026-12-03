@@ -2,6 +2,9 @@
 //! rendered Markdown, or plain text.
 
 use dsh_client_ui_core::theme::Elevation;
+use dsh_client_ui_sidebar_documentpreview::units::u166a::markdown::{
+    parse_fields, split_frontmatter,
+};
 use dsh_ui_prelude::{ActiveTheme, Localize, hint::Side, hint::hint, icon, metrics::radius};
 use gpui::{
     AnyElement, App, Context, FontFeatures, HighlightStyle, SharedString, Stateful, StyledText,
@@ -22,7 +25,18 @@ pub(super) enum Viewer {
     Markdown,
     Code,
     Text,
+    /// A binary file no viewer reads.
+    Unsupported,
 }
+
+/// Suffixes whose bytes are never readable text.
+const BINARY: &[&str] = &[
+    "mp4", "mov", "avi", "mkv", "webm", "flv", "wmv", "m4v", "mp3", "wav", "flac", "ogg", "m4a",
+    "aac", "wma", "opus", "zip", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "tar", "jar", "odt",
+    "ods", "odp", "pages", "numbers", "exe", "dll", "so", "dylib", "bin", "o", "class", "pyc",
+    "wasm", "ttf", "otf", "woff", "woff2", "eot", "dmg", "iso", "img", "sqlite", "db", "psd", "ai",
+    "sketch", "tiff", "tif", "heic", "heif", "avif",
+];
 
 impl Viewer {
     /// Viewers for `path`, the default first.
@@ -37,6 +51,9 @@ impl Viewer {
             Some("image/svg+xml") => all.push(Self::Image),
             Some(_) => return vec![Self::Image],
             None => {}
+        }
+        if ext.as_deref().is_some_and(|ext| BINARY.contains(&ext)) {
+            return vec![Self::Unsupported];
         }
         if matches!(ext.as_deref(), Some("md" | "markdown")) {
             all.push(Self::Markdown);
@@ -53,7 +70,7 @@ impl Viewer {
             Self::Image => cx.t("sidebarImage", "title"),
             Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
             Self::Code => cx.t("sidebarCodePreview", "title"),
-            Self::Text => cx.t("sidebarDocumentPreview", "viewer.text"),
+            Self::Text | Self::Unsupported => cx.t("sidebarDocumentPreview", "viewer.text"),
         }
     }
 }
@@ -138,8 +155,65 @@ pub(super) fn path_label(directory: String, name: String, cx: &App) -> gpui::Div
         )
 }
 
+/// The metadata box of a Markdown file: its fields, or the source as written
+/// when it is not a mapping. `None` without content.
+fn frontmatter(source: &str, cx: &App) -> Option<AnyElement> {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let code = theme.typography.code_family.clone();
+    let content = match parse_fields(source) {
+        Some(fields) if fields.is_empty() => return None,
+        Some(fields) => {
+            // The key column is as wide as its longest key in the code font.
+            let longest = fields.iter().map(|field| field.key.chars().count()).max();
+            let keys = (longest.unwrap_or_default() as f32 * 7.2).ceil();
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .children(fields.into_iter().map(|field| {
+                    div()
+                        .flex()
+                        .gap(px(16.0))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(keys))
+                                .font_family(code.clone())
+                                .text_color(p.alias_label_secondary)
+                                .child(field.key),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .when(field.block, |value| value.font_family(code.clone()))
+                                .child(field.value),
+                        )
+                }))
+        }
+        None if source.is_empty() => return None,
+        None => div().font_family(code).child(source.to_owned()),
+    };
+    Some(
+        div()
+            .mb(px(16.0))
+            .px(px(12.0))
+            .py(px(10.0))
+            .rounded(px(radius::MD))
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l2)
+            .bg(p.alias_bg_layer_1)
+            .text_size(px(12.0))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_primary)
+            .child(content)
+            .into_any_element(),
+    )
+}
+
 impl Hero {
-    /// Viewer choice, wrap, reload and file tree controls.
+    /// Viewer choice, wrap, reload, open and file tree controls.
     pub(super) fn file_tools(&self, path: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = cx.theme().palette;
         let viewers = Viewer::all(path);
@@ -184,7 +258,7 @@ impl Hero {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
-                                .h(px(29.0))
+                                .h(px(30.0))
                                 .px(px(8.0))
                                 .rounded(px(radius::MD))
                                 .cursor_pointer()
@@ -252,19 +326,28 @@ impl Hero {
                 .into_any_element(),
             );
         }
-        let reloaded = path.to_owned();
-        out.push(
-            tool(
-                "file-reload",
-                "refresh-outline",
-                cx.t("sidebarDocumentPreview", "reload"),
-                cx,
-            )
-            .on_click(cx.listener(move |hero, _, window, cx| {
-                hero.preview_file(reloaded.clone(), window, cx);
-            }))
-            .into_any_element(),
-        );
+        if viewer != Viewer::Unsupported {
+            let reloaded = path.to_owned();
+            out.push(
+                tool(
+                    "file-reload",
+                    "refresh-outline",
+                    cx.t("sidebarDocumentPreview", "reload"),
+                    cx,
+                )
+                .on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.preview_file(reloaded.clone(), window, cx);
+                }))
+                .into_any_element(),
+            );
+        }
+        out.extend(self.preview_open_target(path, false, cx).map(|button| {
+            div()
+                .flex_none()
+                .mx(px(6.0))
+                .child(button)
+                .into_any_element()
+        }));
         out.push(
             tool(
                 "file-tree",
@@ -293,6 +376,8 @@ impl Hero {
         mark: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let failure = self.page_failure(&preview.path, cx);
+        let halted = failure.is_some();
         let theme = cx.theme();
         let p = theme.palette;
         let viewer = self.file_viewer(&preview.path);
@@ -312,19 +397,27 @@ impl Hero {
         let at_end = preview.scroll.clone();
         let eof = preview.eof;
         let content = match viewer {
-            Viewer::Markdown => div()
-                .px(px(12.0))
-                .py(px(10.0))
-                .text_size(px(14.0))
-                .line_height(px(24.0))
-                .whitespace_normal()
-                .child(md::render(
-                    &preview.text,
-                    &format!("file:{}", preview.path),
-                    &md::Mentions::default(),
-                    cx,
-                ))
-                .into_any_element(),
+            Viewer::Markdown => {
+                let split = split_frontmatter(&preview.text);
+                div()
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .text_size(px(14.0))
+                    .line_height(px(24.0))
+                    .whitespace_normal()
+                    .children(
+                        split
+                            .as_ref()
+                            .and_then(|split| frontmatter(&split.source, cx)),
+                    )
+                    .child(md::render(
+                        split.as_ref().map_or(&*preview.text, |split| &split.body),
+                        &format!("file:{}", preview.path),
+                        &md::Mentions::default(),
+                        cx,
+                    ))
+                    .into_any_element()
+            }
             _ => {
                 let numbered = viewer == Viewer::Code;
                 let spans = lang
@@ -410,7 +503,7 @@ impl Hero {
             }
         };
         let loading = self.panels.pending;
-        let more = (!eof).then(|| {
+        let more = (!eof && !halted).then(|| {
             let path = path.clone();
             let hover = p.alias_bg_layer_3;
             div()
@@ -441,7 +534,7 @@ impl Hero {
             .on_scroll_wheel(cx.listener(move |hero, _, window, cx| {
                 // The offset moves after this listener, so look again next frame.
                 let (path, at_end) = (path.clone(), at_end.clone());
-                if !eof {
+                if !eof && !halted {
                     cx.on_next_frame(window, move |hero, window, cx| {
                         if -at_end.offset().y >= at_end.max_offset().height - px(1.0) {
                             hero.preview_more(path, window, cx);
@@ -453,7 +546,8 @@ impl Hero {
             .child(content)
             .when_some(more, |scroller, more| {
                 scroller.child(div().flex().child(more))
-            });
+            })
+            .children(failure);
         let bar = preview.bar.always(
             &preview.scroll,
             theme.scrollbar_thumb(Elevation::L2, false),

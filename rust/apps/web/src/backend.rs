@@ -43,11 +43,12 @@ use dsh_api_session_controller::units::u003::host::{
     SessionCommandServing, canonical_client_time_zone,
 };
 use dsh_api_session_controller::units::u003::wire::{
-    AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+    AssistantStreamOutcome, LlmAttemptId, OpenWorkspacePathAction, SESSION_SEARCH_RESULT_LIMIT,
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
     SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
-    SessionId as WireSessionId, SessionListValue, SessionPageRequest, SessionProjectionBaseline,
+    SessionId as WireSessionId, SessionListValue, SessionOpenWorkspacePathRequest,
+    SessionPageRequest, SessionProjectionBaseline,
     SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
     SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
     SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
@@ -7818,6 +7819,55 @@ fn finish_dispatcher(
                 })
             })
         },
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "canOpenWorkspacePath",
+        vec![],
+        Arc::new(|_args, _invocation| {
+            Box::pin(async { Ok(json!(crate::present_host::available())) })
+        }),
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "workspacePathApplications",
+        vec!["request"],
+        Arc::new(|args, _invocation| {
+            Box::pin(async move {
+                let request: SessionOpenWorkspacePathRequest =
+                    decode(&args, 0, "session/workspacePathApplications request")?;
+                if !crate::present_host::available() {
+                    return Ok(json!([]));
+                }
+                let path = crate::present_host::verified_path(&request.path)?;
+                crate::present_host::applications(&path)
+                    .await
+                    .map_err(|_| internal("file application query failed"))
+            })
+        }),
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "openWorkspacePath",
+        vec!["request"],
+        Arc::new(|args, _invocation| {
+            Box::pin(async move {
+                let request: SessionOpenWorkspacePathRequest =
+                    decode(&args, 0, "session/openWorkspacePath request")?;
+                let path = crate::present_host::verified_path(&request.path)?;
+                let action = match request.action {
+                    Some(OpenWorkspacePathAction::Reveal) => crate::present_host::FileAction::Reveal,
+                    None => crate::present_host::FileAction::Open,
+                };
+                crate::present_host::open(&path, action, request.application.as_deref())
+                    .await
+                    .map_err(|_| internal("path open failed"))?;
+                Ok(json!({"opened": true}))
+            })
+        }),
     );
     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
         let backend = backend.clone();

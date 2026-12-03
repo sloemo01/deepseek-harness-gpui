@@ -1,8 +1,8 @@
-//! Native file actions of presented files: the serving-desktop status line,
-//! per-card Open and Reveal, and the file context menu. Ported from the
+//! Native file actions: the serving-desktop status line, Open and Reveal of
+//! presented and previewed files, and the file context menu. Ported from the
 //! oracle's `PresentedOpenController`, `FileRouteAction` and
-//! `OpenTargetButton`; the Host side is `/api/present.host` and
-//! `/api/present.open`.
+//! `OpenInAppPathController`. Presented files go through `/api/present.host`
+//! and `/api/present.open`, previewed ones through the `session` Remote.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, Context, IntoElement, MouseButton, ParentElement, Pixels, Point, SharedString,
     Styled, Window, div, prelude::*, px,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::Hero;
 use crate::transport;
@@ -32,6 +32,11 @@ pub(super) enum HostState {
 }
 
 impl HostState {
+    /// Whether a read answered or failed.
+    pub(super) fn settled(&self) -> bool {
+        matches!(self, Self::Error | Self::Ready { .. })
+    }
+
     pub(super) fn usable(&self) -> bool {
         matches!(
             self,
@@ -163,6 +168,13 @@ pub(super) fn file_url(session: &str, seq: i64, index: usize) -> String {
     format!("/api/present.open?sessionId={session}&seq={seq}&index={index}")
 }
 
+const PATH_TARGET: &str = "path:";
+
+/// Key of a Host path among the targets that `file_url` also names.
+pub(super) fn path_target(path: &str) -> String {
+    format!("{PATH_TARGET}{path}")
+}
+
 impl PresentedUi {
     pub(super) fn view(&self, url: String) -> FileView {
         FileView {
@@ -173,8 +185,7 @@ impl PresentedUi {
     }
 }
 
-fn parse_apps(body: &str) -> Option<Vec<App>> {
-    let list: Value = serde_json::from_str(body).ok()?;
+fn parse_apps(list: &Value) -> Option<Vec<App>> {
     list.as_array()?
         .iter()
         .map(|entry| {
@@ -198,7 +209,7 @@ impl Hero {
     }
 
     /// Read the serving-desktop metadata once; a retry re-reads after a failure.
-    pub(super) fn load_present_host(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn load_present_host(&mut self, cx: &mut Context<Self>) {
         if matches!(
             self.turn.presented.host,
             HostState::Loading | HostState::Ready { .. }
@@ -206,9 +217,9 @@ impl Hero {
             return;
         }
         self.turn.presented.host = HostState::Loading;
-        cx.spawn_in(window, async move |owner, cx| {
+        cx.spawn(async move |owner, cx| {
             let result = transport::http("GET", "/api/present.host").await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
+            let _ = owner.update(cx, |hero, cx| {
                 let host = match result {
                     Ok((200, body)) => serde_json::from_str::<Value>(&body)
                         .ok()
@@ -228,7 +239,7 @@ impl Hero {
                 let usable = host.usable();
                 hero.turn.presented.host = host;
                 if usable {
-                    hero.load_all_apps(window, cx);
+                    hero.load_all_apps(cx);
                 }
                 hero.sync_presented(cx);
             });
@@ -237,13 +248,13 @@ impl Hero {
     }
 
     /// Retry after a failed metadata read.
-    pub(super) fn retry_present_host(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn retry_present_host(&mut self, cx: &mut Context<Self>) {
         self.turn.presented.host = HostState::Unknown;
-        self.load_present_host(window, cx);
+        self.load_present_host(cx);
         self.sync_presented(cx);
     }
 
-    fn load_all_apps(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn load_all_apps(&mut self, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
@@ -254,29 +265,52 @@ impl Hero {
             .map(|file| file_url(&session, file.seq, file.index))
             .collect();
         for url in urls {
-            self.load_apps(url, window, cx);
+            self.load_apps(url, cx);
         }
     }
 
     /// Query the registered handlers of one file; unavailable routes leave
     /// reveal as the fallback.
-    pub(super) fn load_apps(&mut self, url: String, window: &Window, cx: &mut Context<Self>) {
-        if matches!(self.turn.presented.apps.get(&url), Some(Apps::Loading)) {
-            return;
+    pub(super) fn load_apps(&mut self, url: String, cx: &mut Context<Self>) {
+        // A refresh keeps the known list on screen.
+        let known = self.turn.presented.apps.entry(url.clone());
+        match &known {
+            std::collections::hash_map::Entry::Occupied(entry) if *entry.get() == Apps::Loading => {
+                return;
+            }
+            _ => drop(known.or_insert(Apps::Loading)),
         }
-        self.turn.presented.apps.insert(url.clone(), Apps::Loading);
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::http("GET", &url).await;
-            let _ = owner.update_in(cx, |hero, _, cx| {
-                let apps = match result {
-                    Ok((200, body)) => parse_apps(&body).map_or(Apps::Failed, Apps::Loaded),
-                    _ => Apps::Failed,
-                };
+        cx.spawn(async move |owner, cx| {
+            let list = match url.strip_prefix(PATH_TARGET) {
+                Some(path) => transport::unary::<Value>(
+                    "session/workspacePathApplications",
+                    json!({"request": {"path": path}}),
+                )
+                .await
+                .ok(),
+                None => match transport::http("GET", &url).await {
+                    Ok((200, body)) => serde_json::from_str(&body).ok(),
+                    _ => None,
+                },
+            };
+            let apps = list
+                .as_ref()
+                .and_then(parse_apps)
+                .map_or(Apps::Failed, Apps::Loaded);
+            let _ = owner.update(cx, |hero, cx| {
                 hero.turn.presented.apps.insert(url, apps);
                 hero.sync_presented(cx);
             });
         })
         .detach();
+    }
+
+    /// Read what the button of a previewed file needs, once.
+    pub(super) fn prepare_open_target(&mut self, target: String, cx: &mut Context<Self>) {
+        self.load_present_host(cx);
+        if self.turn.presented.host.usable() && !self.turn.presented.apps.contains_key(&target) {
+            self.load_apps(target, cx);
+        }
     }
 
     /// Run one native gesture; a repeat while the same file is busy is dropped.
@@ -304,6 +338,33 @@ impl Hero {
             },
         );
         self.sync_presented(cx);
+        if let Some(path) = url.strip_prefix(PATH_TARGET) {
+            let mut request = json!({"path": path});
+            if reveal {
+                request["action"] = json!("reveal");
+            } else if let Some(application) = application {
+                request["application"] = json!(application);
+            }
+            cx.spawn_in(window, async move |owner, cx| {
+                let result =
+                    transport::call("session/openWorkspacePath", json!({"request": request})).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    hero.turn.presented.phase.remove(&url);
+                    if let Err(error) = result {
+                        log::warn!("{error}");
+                        let key = if reveal {
+                            "path.revealError"
+                        } else {
+                            "path.openError"
+                        };
+                        hero.show_warning_toast(cx.t("open-in-app", key), window, cx);
+                    }
+                    hero.sync_presented(cx);
+                });
+            })
+            .detach();
+            return;
+        }
         let target = if reveal {
             format!("{url}&action=reveal")
         } else if let Some(application) = &application {
@@ -341,20 +402,11 @@ impl Hero {
     }
 
     /// Open the split button's menu, refreshing the handler list first.
-    pub(super) fn open_present_menu(
-        &mut self,
-        menu: MenuState,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.turn.presented.menu.as_ref() == Some(&menu) {
-            self.turn.presented.menu = None;
-        } else {
-            if !menu.context {
-                self.load_apps(menu.url.clone(), window, cx);
-            }
-            self.turn.presented.menu = Some(menu);
+    pub(super) fn open_present_menu(&mut self, menu: MenuState, cx: &mut Context<Self>) {
+        if !menu.context {
+            self.load_apps(menu.url.clone(), cx);
         }
+        self.turn.presented.menu = Some(menu);
         self.sync_presented(cx);
     }
 
@@ -406,6 +458,7 @@ impl Hero {
             .find(|app| app.default)
             .or_else(|| apps.first())
             .cloned();
+        let row_height = if menu.context { 34.0 } else { 30.0 };
         let row = |id: SharedString,
                    glyph: Lead,
                    label: SharedString,
@@ -417,7 +470,7 @@ impl Hero {
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .h(px(34.0))
+                .h(px(row_height))
                 .px(px(8.0))
                 .rounded(px(radius::MD))
                 .text_size(px(13.0))
@@ -434,13 +487,17 @@ impl Hero {
                         .size(14.0)
                         .color(p.alias_label_secondary)
                         .into_any_element(),
-                    Lead::App(image) => gpui::img(image)
+                    Lead::App(image) if menu.context => gpui::img(image)
                         .size(px(16.0))
                         .mx(px(-1.0))
                         .flex_none()
                         .into_any_element(),
+                    Lead::App(image) => gpui::img(image)
+                        .size(px(14.0))
+                        .flex_none()
+                        .into_any_element(),
                 })
-                .child(label)
+                .child(div().flex_none().whitespace_nowrap().child(label))
         };
         let url = menu.url.clone();
         let path = menu.path.clone();
@@ -634,6 +691,13 @@ impl Hero {
                     .into_any_element(),
                 );
             }
+            rows.push(
+                div()
+                    .my(px(3.0))
+                    .h(dsh_ui_prelude::components::hairline())
+                    .bg(p.alias_border_l2)
+                    .into_any_element(),
+            );
             let reveal_url = url.clone();
             rows.push(
                 row(
@@ -657,21 +721,17 @@ impl Hero {
                 .into_any_element(),
             );
         }
-        let anchor = if menu.context {
-            menu.point
-        } else {
-            Point {
-                x: menu.point.x,
-                y: menu.point.y,
-            }
-        };
+        let context = menu.context;
         Some(
             div()
                 .absolute()
                 .inset_0()
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|hero, _, _, cx| {
+                    cx.listener(move |hero, event: &gpui::MouseDownEvent, _, cx| {
+                        if !context {
+                            super::press::dismissed(super::open_target::MENU, event.position);
+                        }
                         hero.turn.presented.menu = None;
                         hero.sync_presented(cx);
                     }),
@@ -686,12 +746,14 @@ impl Hero {
                 .child(
                     gpui::deferred(
                         gpui::anchored()
-                            .position(anchor)
-                            .snap_to_window_with_margin(px(8.0))
+                            .position(menu.point)
+                            .when(!context, |seat| seat.anchor(gpui::Corner::TopRight))
+                            .snap_to_window_with_margin(px(if context { 8.0 } else { 12.0 }))
                             .child(
-                                super::menu::card(cx)
-                                    .min_w(px(204.0))
-                                    .rounded(px(radius::MD))
+                                super::menu::surface(cx)
+                                    .when(context, |card| {
+                                        card.min_w(px(204.0)).rounded(px(radius::MD))
+                                    })
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })

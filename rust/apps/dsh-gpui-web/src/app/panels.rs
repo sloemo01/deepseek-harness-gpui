@@ -69,7 +69,7 @@ fn flash_shadows(color: gpui::Rgba, opacity: f32) -> Vec<gpui::BoxShadow> {
         })
         .collect()
 }
-const PREVIEW_LINES: usize = 400;
+pub(super) const PREVIEW_LINES: usize = 400;
 const LINE_MARK_MS: f64 = 2000.0;
 
 fn line_mark_opacity(elapsed: f64) -> f32 {
@@ -104,13 +104,6 @@ struct Directory {
     truncated: bool,
 }
 
-#[derive(Deserialize)]
-struct FilePage {
-    text: String,
-    eof: bool,
-    lines: u64,
-}
-
 struct TreeRow {
     path: String,
     name: SharedString,
@@ -125,7 +118,7 @@ pub(super) struct Preview {
     /// Number of the first loaded line.
     pub(super) first: u64,
     /// Number of the line after the last loaded one.
-    next: u64,
+    pub(super) next: u64,
     pub(super) eof: bool,
     pub(super) mark: Option<Rc<LineMark>>,
     pub(super) scroll: ScrollHandle,
@@ -138,6 +131,13 @@ pub(super) struct LineMark {
 }
 
 impl LineMark {
+    pub(super) fn at(index: usize) -> Self {
+        Self {
+            index,
+            started: Cell::new(None),
+        }
+    }
+
     /// Put `row` at the top of `scroll`'s viewport once.
     fn reveal(&self, row: gpui::Bounds<gpui::Pixels>, scroll: &ScrollHandle, window: &Window) {
         if self.started.get().is_some() {
@@ -712,7 +712,13 @@ pub(super) struct Panels {
     tree: Vec<TreeRow>,
     tree_loaded: bool,
     listing_truncated: bool,
-    previews: Vec<Preview>,
+    pub(super) previews: Vec<Preview>,
+    /// Files whose last read failed.
+    pub(super) failures: HashMap<String, super::file_read::ReadFailure>,
+    /// Files that went away while their content is still shown.
+    pub(super) stale: HashMap<String, super::file_read::ReadFailure>,
+    /// Change streams of the files on screen.
+    pub(super) watches: Vec<(String, Mux)>,
     pub(super) images: Vec<super::file_image::ImageFile>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
@@ -731,7 +737,7 @@ pub(super) struct Panels {
     pub(super) viewer_menu: Option<String>,
     pub(super) pending: bool,
     failed: bool,
-    generation: u64,
+    pub(super) generation: u64,
     /// Live list of the Session's terminals; opens a tab for each an agent starts.
     roster: Option<Mux>,
     /// Terminals the latest list showed under agent control.
@@ -809,7 +815,19 @@ impl Panels {
         from + (target - from) * motion::ease_in_out(progress)
     }
 
-    fn shows_file(&self, path: &str) -> bool {
+    /// Files in the floating panel and in front in a pane.
+    pub(super) fn shown_files(&self) -> HashSet<String> {
+        self.panes
+            .iter()
+            .filter_map(|pane| match pane.active_tab() {
+                Some(Tab::File { path, .. }) => Some(path.clone()),
+                _ => None,
+            })
+            .chain(self.float.clone())
+            .collect()
+    }
+
+    pub(super) fn shows_file(&self, path: &str) -> bool {
         self.float.as_deref() == Some(path)
             || self.panes.iter().any(|pane| {
                 matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path)
@@ -830,6 +848,10 @@ impl Panels {
         let mut previews = std::mem::take(&mut self.previews);
         previews.retain(|preview| self.shows_file(&preview.path));
         self.previews = previews;
+        let shown = self.shown_files();
+        self.failures.retain(|path, _| shown.contains(path));
+        self.stale.retain(|path, _| shown.contains(path));
+        self.watches.retain(|(path, _)| shown.contains(path));
         let panes = &self.panes;
         self.diffs.retain(|diff| panes.iter().any(|pane| {
             matches!(pane.active_tab(), Some(Tab::Diff { seq, index, .. }) if *seq == diff.seq && *index == diff.index)
@@ -837,7 +859,7 @@ impl Panels {
         self.publish();
     }
 
-    fn publish(&self) {
+    pub(super) fn publish(&self) {
         crate::diagnostics::set_panel_data(
             self.tree.len(),
             self.previews.iter().map(|preview| preview.text.len()).sum(),
@@ -1615,7 +1637,7 @@ impl Hero {
         cx.notify();
     }
 
-    fn finish_file_request(
+    pub(super) fn finish_file_request(
         &mut self,
         generation: u64,
         window: &Window,
@@ -1668,7 +1690,10 @@ impl Hero {
         .detach();
     }
 
-    fn insert_listing(&mut self, path: &str, page: Directory) {
+    fn insert_listing(&mut self, path: &str, mut page: Directory) {
+        // Folders first, then by name; the Host lists by name.
+        page.entries
+            .sort_by_key(|entry| entry.kind != EntryKind::Directory);
         let panels = &mut self.panels;
         let (at, depth) = if path.is_empty() {
             panels.tree.clear();
@@ -1950,148 +1975,6 @@ impl Hero {
         )
     }
 
-    pub(super) fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
-        self.preview_file_at(path, None, window, cx);
-    }
-
-    fn preview_file_at(
-        &mut self,
-        path: String,
-        line: Option<u64>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.file_viewer(&path) == super::file_view::Viewer::Image {
-            return self.load_image_file(path, cx);
-        }
-        let Some(session_id) = self.turn.session.clone() else {
-            return;
-        };
-        if self.panels.pending {
-            return;
-        }
-        self.panels.pending = true;
-        self.panels.failed = false;
-        let generation = self.panels.generation;
-        let offset = line.map_or(1, |line| {
-            (line - 1) / PREVIEW_LINES as u64 * PREVIEW_LINES as u64 + 1
-        });
-        cx.notify();
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<FilePage>(
-                "workspaceFiles/read",
-                json!({
-                    "workspaceFileScopeId": session_id,
-                    "path": path,
-                    "range": {"offset": offset, "limit": PREVIEW_LINES},
-                }),
-            )
-            .await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
-                if !hero.finish_file_request(generation, window, cx) {
-                    return;
-                }
-                if !hero.panels.shows_file(&path) {
-                    return;
-                }
-                match result {
-                    Ok(page) => {
-                        let mark = line
-                            .and_then(|line| usize::try_from(line - offset).ok())
-                            .filter(|&index| (index as u64) < page.lines)
-                            .map(|index| {
-                                Rc::new(LineMark {
-                                    index,
-                                    started: Cell::new(None),
-                                })
-                            });
-                        // Reading a file again keeps the reader's place.
-                        let (scroll, bar) = hero
-                            .panels
-                            .previews
-                            .iter()
-                            .find(|preview| preview.path == path)
-                            .map(|preview| (preview.scroll.clone(), preview.bar.clone()))
-                            .unwrap_or_default();
-                        hero.panels.previews.retain(|preview| preview.path != path);
-                        hero.panels.previews.push(Preview {
-                            path,
-                            text: page.text.into(),
-                            first: offset,
-                            next: offset + page.lines,
-                            eof: page.eof,
-                            mark,
-                            scroll,
-                            bar,
-                        });
-                    }
-                    Err(error) => {
-                        log::warn!("{error}");
-                        hero.panels.failed = true;
-                    }
-                }
-                hero.panels.publish();
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Append the next page of a previewed file.
-    pub(super) fn preview_more(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
-        let next = |hero: &Self| {
-            let previews = &hero.panels.previews;
-            previews
-                .iter()
-                .position(|preview| preview.path == path && !preview.eof)
-                .map(|ix| (ix, previews[ix].next))
-        };
-        let (Some(session_id), Some((_, offset))) = (self.turn.session.clone(), next(self)) else {
-            return;
-        };
-        if self.panels.pending {
-            return;
-        }
-        self.panels.pending = true;
-        let generation = self.panels.generation;
-        cx.notify();
-        let path = path.clone();
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<FilePage>(
-                "workspaceFiles/read",
-                json!({
-                    "workspaceFileScopeId": session_id,
-                    "path": path,
-                    "range": {"offset": offset, "limit": PREVIEW_LINES},
-                }),
-            )
-            .await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
-                if !hero.finish_file_request(generation, window, cx) {
-                    return;
-                }
-                let preview = hero
-                    .panels
-                    .previews
-                    .iter_mut()
-                    .find(|preview| preview.path == path && preview.next == offset);
-                match (result, preview) {
-                    (Ok(page), Some(preview)) => {
-                        if page.lines > 0 {
-                            preview.text = format!("{}\n{}", preview.text, page.text).into();
-                        }
-                        preview.next = offset + page.lines;
-                        preview.eof = page.eof || page.lines == 0;
-                    }
-                    (Err(error), _) => log::warn!("{error}"),
-                    _ => {}
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     /// `path` relative to the workspace root when it lies under it.
     fn workspace_relative(&self, path: String) -> String {
         self.workspace_root()
@@ -2100,6 +1983,16 @@ impl Hero {
                     .map(str::to_owned)
             })
             .unwrap_or(path)
+    }
+
+    /// `path` on the Host, from the workspace root when it is relative.
+    pub(super) fn host_path(&self, path: &str) -> String {
+        match self.workspace_root() {
+            Some(root) if !path.starts_with('/') => {
+                format!("{}/{path}", root.trim_end_matches('/'))
+            }
+            _ => path.to_owned(),
+        }
     }
 
     fn workspace_root(&self) -> Option<String> {
@@ -3262,7 +3155,6 @@ impl Hero {
         let image = (self.file_viewer(path) == super::file_view::Viewer::Image)
             .then(|| self.image_file_body(path, window, cx));
         let p = cx.theme().palette;
-        let code = cx.theme().typography.code_family.clone();
         let office = matches!(
             path.rsplit_once('.')
                 .map(|(_, ext)| ext.to_ascii_lowercase())
@@ -3275,11 +3167,16 @@ impl Hero {
             .previews
             .iter()
             .find(|preview| preview.path == path && source);
+        let empty = (source && preview.is_none())
+            .then(|| self.empty_file(path, cx))
+            .flatten();
+        let loading = preview.is_none() && source && empty.is_none() && self.panels.pending;
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
+            .children(self.stale_bar(path, cx))
             .child(self.tool_header(path, self.file_tools(path, cx), cx))
             .child(
                 div()
@@ -3292,6 +3189,7 @@ impl Hero {
                         body.child(self.file_content(preview, docked, cx))
                     })
                     .children(image)
+                    .children(empty)
                     .when(office, |body| {
                         body.flex()
                             .flex_col()
@@ -3312,7 +3210,7 @@ impl Hero {
                             )
                             .child(div().text_center().child(cx.t("sidebarOffice", "invalid")))
                     })
-                    .when(preview.is_none() && source && self.panels.pending, |body| {
+                    .when(loading, |body| {
                         body.child(
                             PanelState::Loading {
                                 message: Some(cx.t("sidebarFiles", "loading")),

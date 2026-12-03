@@ -1033,7 +1033,7 @@ impl Hero {
         }
         self.turn.sync_lines();
         if self.turn.activity.all_presented().next().is_some() {
-            self.load_present_host(window, cx);
+            self.load_present_host(cx);
         }
         // A turn already running when the session opens, or started elsewhere,
         // still locks the composer and ticks the live row.
