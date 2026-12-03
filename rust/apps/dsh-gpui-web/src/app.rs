@@ -80,6 +80,7 @@ mod press;
 mod qr;
 mod queue;
 mod selection;
+mod session_apps;
 mod session_menu;
 mod sessions;
 mod settings;
@@ -226,6 +227,7 @@ struct Hero {
     header_menu: Option<header_menus::HeaderMenu>,
     /// Row menu the latest press outside it closed.
     dismissed_row: Option<header_menus::HeaderMenu>,
+    session_apps: session_apps::SessionApps,
     header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
     header_menu_occurrence: u64,
     object_menu: Option<object_menu::ObjectMenu>,
@@ -466,6 +468,7 @@ impl Hero {
             trajectory: None,
             header_menu: None,
             dismissed_row: None,
+            session_apps: Default::default(),
             header_menu_exit: None,
             header_menu_occurrence: 0,
             object_menu: None,
@@ -842,6 +845,7 @@ impl Hero {
                 self.workspaces = value.items.into_iter().take(MAX_WORKSPACES).collect();
                 self.workspace_baseline_ready = true;
                 crate::diagnostics::mark_workspaces_loaded();
+                self.prepare_directory_apps(cx);
             }
             WorkspaceFrame::Upsert { workspace } => {
                 if let Some(previous) = self

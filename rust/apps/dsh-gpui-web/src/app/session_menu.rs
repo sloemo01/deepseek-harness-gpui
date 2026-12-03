@@ -5,7 +5,7 @@
 //! then republishes `pinnedSessionIds` / `archivedSessionIds`, which the
 //! sidebar tree reads. Read state follows `sessionStatus/follow`; viewing a
 //! session acknowledges its completed turns. The menu mirrors the oracle
-//! order: Pin, Rename, Mark as unread, Fork, Copy Session ID, then Archive.
+//! order: Pin, Rename, Mark as unread, Fork, Copy Session ID, Open in, then Archive.
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::ns};
@@ -818,6 +818,7 @@ impl Hero {
         &self,
         session: SharedString,
         interactive: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let pinned = self.sessions.pinned.contains(session.as_ref());
@@ -828,6 +829,7 @@ impl Hero {
             .get(session.as_ref())
             .is_some_and(ReadState::unread);
         let owner = cx.weak_entity();
+        let apps = self.session_apps_row(&session, interactive, window, cx);
         let item = |key: &'static str,
                     glyph: &'static str,
                     label: SharedString,
@@ -841,7 +843,17 @@ impl Hero {
                 _ => menu::Tone::Normal,
             };
             menu::row(key, glyph, label, keys, Some(tone), cx).when(interactive, |row| {
-                row.on_click(move |_, window, cx| {
+                let entered = owner.clone();
+                row.on_hover(move |inside, _, cx| {
+                    if *inside {
+                        let _ = entered.update(cx, |hero, cx| {
+                            if hero.session_apps.close() {
+                                cx.notify();
+                            }
+                        });
+                    }
+                })
+                .on_click(move |_, window, cx| {
                     let session = session.clone();
                     let _ = owner.update(cx, |hero, cx| {
                         hero.run_menu_action(session, action, window, cx)
@@ -904,6 +916,7 @@ impl Hero {
                 None,
                 MenuAction::CopyId,
             ))
+            .children(apps)
             .child(menu::separator(cx))
             .child(item(
                 "session-menu-archive",

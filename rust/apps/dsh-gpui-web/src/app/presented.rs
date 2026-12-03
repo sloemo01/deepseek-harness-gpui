@@ -276,6 +276,7 @@ impl Hero {
                 hero.turn.presented.host = host;
                 if usable {
                     hero.load_all_apps(cx);
+                    hero.prepare_directory_apps(cx);
                     if let Some(menu) = hero.turn.presented.menu.clone() {
                         hero.load_apps(menu.url, cx);
                     }
@@ -388,11 +389,10 @@ impl Hero {
                 request["action"] = json!("reveal");
             } else if let Some(application) = application {
                 request["application"] = json!(application);
-                chosen = matches!(
-                    self.turn.presented.apps.get(&url),
-                    Some(Apps::Loaded(apps)) if apps.iter().any(|app| app.catalog && app.id == application)
-                )
-                .then_some(application);
+                chosen = self
+                    .directory_apps()
+                    .is_some_and(|apps| apps.iter().any(|app| app.id == application))
+                    .then_some(application);
             }
             cx.spawn_in(window, async move |owner, cx| {
                 let result =

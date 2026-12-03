@@ -279,6 +279,7 @@ impl Hero {
                 0.0
             };
         self.header_menu = next;
+        self.session_apps.close();
     }
 
     /// Open a sidebar row's menu. The click whose press just dismissed that
@@ -732,7 +733,7 @@ impl Hero {
                 "header-views-motion",
             ),
             HeaderMenu::Session(session, position) => (
-                self.session_menu_content(session, exiting.is_none(), cx),
+                self.session_menu_content(session, exiting.is_none(), window, cx),
                 position,
                 gpui::Corner::TopLeft,
                 "session-menu-motion",
@@ -767,6 +768,9 @@ impl Hero {
                                 super::press::dismissed(ROW_MENU, event.position);
                             }
                             let _ = dismiss.update(cx, |hero, cx| {
+                                if hero.session_apps.contains(&event.position) {
+                                    return;
+                                }
                                 hero.dismissed_row = hero.header_menu.clone();
                                 hero.set_header_menu(None);
                                 cx.notify();
