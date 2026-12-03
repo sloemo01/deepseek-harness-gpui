@@ -2,7 +2,7 @@ const { chromium } = require(process.env.PLAYWRIGHT||'playwright');
 const fs=require('fs'); const R=process.env.PARITY_DIR||require('os').tmpdir()+'/dsh-parity'; const S=R+'/cmp'; fs.mkdirSync(S,{recursive:true});
 const url=f=>[...fs.readFileSync(R+'/'+f,'utf8').matchAll(/dsh web: (http:\S+)/g)].pop()[1];
 exports.S=S; exports.open=async(which,scheme='light')=>{
- const b=await chromium.launch({channel:'chrome',headless:true,args:process.platform==='darwin'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const b=await chromium.launch({...(process.env.CHANNEL==='none'?{}:{channel:process.env.CHANNEL||'chrome'}),headless:true,args:process.platform==='darwin'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const c=await b.newContext({viewport:{width:1280,height:820},deviceScaleFactor:+(process.env.DPR||1),colorScheme:scheme,locale:'en-US',permissions:['clipboard-read','clipboard-write']}); const p=await c.newPage(); p.setDefaultTimeout(6000);
  p.on('console',m=>{if(m.type()==='error'&&!/404|Failed to load/.test(m.text()))console.log('CONSOLE',m.text().slice(0,600))}); p.on('pageerror',e=>console.log('pageerror',String(e).slice(0,300)));
  const u=url(({wasm:'web.log',lab:'lab.log',ref:'ref.log'})[which]||'el-run.log'); await p.goto(u);
