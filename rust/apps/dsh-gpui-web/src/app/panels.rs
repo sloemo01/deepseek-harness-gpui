@@ -26,6 +26,7 @@ use dsh_client_ui_sidebar_documentpreview::units::u164a::locales::DocumentCopy;
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     LaunchShell, ShellMenuState, TerminalLaunchShells, shell_menu_items,
 };
+use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Localize,
     components::truncated,
@@ -68,8 +69,7 @@ fn flash_shadows(color: gpui::Rgba, opacity: f32) -> Vec<gpui::BoxShadow> {
         })
         .collect()
 }
-const MAX_PREVIEW_BYTES: usize = 16 * 1024;
-const PREVIEW_LINES: usize = 120;
+const PREVIEW_LINES: usize = 400;
 const LINE_MARK_MS: f64 = 2000.0;
 
 fn line_mark_opacity(elapsed: f64) -> f32 {
@@ -119,40 +119,45 @@ struct TreeRow {
     expanded: bool,
 }
 
-struct Preview {
-    path: String,
-    text: SharedString,
-    truncated: bool,
-    mark: Option<Rc<LineMark>>,
+pub(super) struct Preview {
+    pub(super) path: String,
+    pub(super) text: SharedString,
+    /// Number of the first loaded line.
+    pub(super) first: u64,
+    /// Number of the line after the last loaded one.
+    next: u64,
+    pub(super) eof: bool,
+    pub(super) mark: Option<Rc<LineMark>>,
+    pub(super) scroll: ScrollHandle,
+    pub(super) bar: Scrollbar,
 }
 
-struct LineMark {
-    index: usize,
-    scroll: ScrollHandle,
+pub(super) struct LineMark {
+    pub(super) index: usize,
     started: Cell<Option<(f64, gpui::Size<gpui::Pixels>)>>,
 }
 
 impl LineMark {
-    fn reveal(&self, window: &Window) {
+    /// Put `row` at the top of `scroll`'s viewport once.
+    fn reveal(&self, row: gpui::Bounds<gpui::Pixels>, scroll: &ScrollHandle, window: &Window) {
         if self.started.get().is_some() {
             return;
         }
-        let viewport = self.scroll.bounds();
-        if let Some(row) = self.scroll.bounds_for_item(self.index) {
-            self.scroll.set_offset(gpui::point(
-                self.scroll.offset().x,
-                viewport.top() - row.top(),
-            ));
-            self.started.set(Some((js_sys::Date::now(), viewport.size)));
-            window.request_animation_frame();
-        }
+        let viewport = scroll.bounds();
+        let offset = scroll.offset();
+        scroll.set_offset(gpui::point(
+            offset.x,
+            (offset.y + viewport.top() - row.top()).clamp(-scroll.max_offset().height, px(0.0)),
+        ));
+        self.started.set(Some((js_sys::Date::now(), viewport.size)));
+        window.request_animation_frame();
     }
 
-    fn opacity(&self, window: &Window) -> f32 {
+    fn opacity(&self, scroll: &ScrollHandle, window: &Window) -> f32 {
         let Some((start, size)) = self.started.get() else {
             return 0.0;
         };
-        if self.scroll.bounds().size != size {
+        if scroll.bounds().size != size {
             self.started.set(Some((f64::NEG_INFINITY, size)));
             return 0.0;
         }
@@ -717,8 +722,13 @@ pub(super) struct Panels {
     diffs: Vec<DiffView>,
     /// Pane and menu of the open Start page menu.
     guide_menu: Option<(usize, GuideMenu)>,
-    wrap: bool,
-    pending: bool,
+    /// Files whose lines do not wrap.
+    pub(super) unwrapped: HashSet<String>,
+    /// Chosen viewers that are not their file's default.
+    pub(super) viewers: HashMap<String, super::file_view::Viewer>,
+    /// File whose viewer menu is open.
+    pub(super) viewer_menu: Option<String>,
+    pub(super) pending: bool,
     failed: bool,
     generation: u64,
     /// Live list of the Session's terminals; opens a tab for each an agent starts.
@@ -1734,7 +1744,8 @@ impl Hero {
                 path: path.clone(),
                 name,
             },
-            false,
+            // Opening the sidebar for a file shows only that file.
+            !already_open && self.panels.tabs == [Tab::Start],
             already_open,
         );
         self.panels.prune_previews();
@@ -1924,7 +1935,7 @@ impl Hero {
         )
     }
 
-    fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
         self.preview_file_at(path, None, window, cx);
     }
 
@@ -1966,29 +1977,34 @@ impl Hero {
                     return;
                 }
                 match result {
-                    Ok(mut page) => {
-                        let truncated = !page.eof || page.text.len() > MAX_PREVIEW_BYTES;
-                        page.text
-                            .truncate(page.text.floor_char_boundary(MAX_PREVIEW_BYTES));
+                    Ok(page) => {
                         let mark = line
                             .and_then(|line| usize::try_from(line - offset).ok())
-                            .filter(|&index| {
-                                (index as u64) < page.lines
-                                    && page.text.split('\n').nth(index).is_some()
-                            })
+                            .filter(|&index| (index as u64) < page.lines)
                             .map(|index| {
                                 Rc::new(LineMark {
                                     index,
-                                    scroll: ScrollHandle::new(),
                                     started: Cell::new(None),
                                 })
                             });
+                        // Reading a file again keeps the reader's place.
+                        let (scroll, bar) = hero
+                            .panels
+                            .previews
+                            .iter()
+                            .find(|preview| preview.path == path)
+                            .map(|preview| (preview.scroll.clone(), preview.bar.clone()))
+                            .unwrap_or_default();
                         hero.panels.previews.retain(|preview| preview.path != path);
                         hero.panels.previews.push(Preview {
                             path,
                             text: page.text.into(),
-                            truncated: truncated || offset > 1,
+                            first: offset,
+                            next: offset + page.lines,
+                            eof: page.eof,
                             mark,
+                            scroll,
+                            bar,
                         });
                     }
                     Err(error) => {
@@ -1997,6 +2013,61 @@ impl Hero {
                     }
                 }
                 hero.panels.publish();
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Append the next page of a previewed file.
+    pub(super) fn preview_more(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
+        let next = |hero: &Self| {
+            let previews = &hero.panels.previews;
+            previews
+                .iter()
+                .position(|preview| preview.path == path && !preview.eof)
+                .map(|ix| (ix, previews[ix].next))
+        };
+        let (Some(session_id), Some((_, offset))) = (self.turn.session.clone(), next(self)) else {
+            return;
+        };
+        if self.panels.pending {
+            return;
+        }
+        self.panels.pending = true;
+        let generation = self.panels.generation;
+        cx.notify();
+        let path = path.clone();
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<FilePage>(
+                "workspaceFiles/read",
+                json!({
+                    "workspaceFileScopeId": session_id,
+                    "path": path,
+                    "range": {"offset": offset, "limit": PREVIEW_LINES},
+                }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if !hero.finish_file_request(generation, window, cx) {
+                    return;
+                }
+                let preview = hero
+                    .panels
+                    .previews
+                    .iter_mut()
+                    .find(|preview| preview.path == path && preview.next == offset);
+                match (result, preview) {
+                    (Ok(page), Some(preview)) => {
+                        if page.lines > 0 {
+                            preview.text = format!("{}\n{}", preview.text, page.text).into();
+                        }
+                        preview.next = offset + page.lines;
+                        preview.eof = page.eof || page.lines == 0;
+                    }
+                    (Err(error), _) => log::warn!("{error}"),
+                    _ => {}
+                }
                 cx.notify();
             });
         })
@@ -2990,30 +3061,11 @@ impl Hero {
             Some(ix) => (full[..=ix].to_owned(), full[ix + 1..].to_owned()),
             None => (String::new(), full),
         };
-        div()
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .items_center()
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .overflow_hidden()
-            .child(
-                truncated(directory)
-                    .min_w_0()
-                    .text_color(p.alias_label_tertiary),
-            )
-            .child(truncated(name).min_w_0().text_color(p.alias_label_primary))
+        super::file_view::path_label(directory, name, cx)
     }
 
-    fn tool_header(
-        &self,
-        path: &str,
-        tools: Vec<(&'static str, &'static str)>,
-        cx: &App,
-    ) -> impl IntoElement {
+    fn tool_header(&self, path: &str, tools: Vec<AnyElement>, cx: &App) -> impl IntoElement {
         let p = cx.theme().palette;
-        let hover = p.alias_interactive_bg_hover;
         div()
             .flex()
             .flex_none()
@@ -3025,18 +3077,7 @@ impl Hero {
             .border_b_1()
             .border_color(p.alias_border_l3)
             .child(self.crumb(path, cx))
-            .children(tools.into_iter().map(move |(id, glyph)| {
-                div()
-                    .id(id)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(28.0))
-                    .rounded(px(8.0))
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .child(icon(glyph).size(15.0).color(p.alias_label_secondary))
-            }))
+            .children(tools)
     }
 
     fn files_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -3050,8 +3091,16 @@ impl Hero {
             .child(self.tool_header(
                 "",
                 vec![
-                    ("files-reload", "refresh-outline"),
-                    ("files-search", "search-outline"),
+                    super::file_view::tool(
+                        "files-reload",
+                        "refresh-outline",
+                        cx.t("sidebarFiles", "reload"),
+                        cx,
+                    )
+                    .on_click(cx.listener(|hero, _, window, cx| {
+                        hero.list_files(String::new(), window, cx);
+                    }))
+                    .into_any_element(),
                 ],
                 cx,
             ))
@@ -3202,85 +3251,16 @@ impl Hero {
             .flex_col()
             .flex_1()
             .min_h_0()
-            .child(self.tool_header(
-                path,
-                vec![
-                    (
-                        "file-wrap",
-                        if self.panels.wrap {
-                            "wrap-fill"
-                        } else {
-                            "nowrap-fill"
-                        },
-                    ),
-                    ("file-reload", "refresh-outline"),
-                    ("file-tree", "workspace-tree-outline"),
-                ],
-                cx,
-            ))
+            .child(self.tool_header(path, self.file_tools(path, cx), cx))
             .child(
                 div()
-                    .id("file-preview")
+                    .flex()
+                    .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(8.0))
-                    .pt(px(8.0))
-                    .font_family(code)
-                    .text_size(px(11.0))
-                    .line_height(px(19.0))
-                    .text_color(p.alias_label_primary)
+                    .text_size(px(13.0))
                     .when_some(preview, |body, preview| {
-                        let body = if let Some(mark) = preview.mark.as_ref().filter(|_| docked) {
-                            let target = mark.index;
-                            let reveal = mark.clone();
-                            let mark = mark.clone();
-                            let sliding = self.panels.slide.is_some();
-                            let color = gpui::Hsla::from(p.alias_interactive_bg_hover_accent);
-                            body.relative()
-                                .pt_0()
-                                .px_0()
-                                .track_scroll(&mark.scroll)
-                                .children(preview.text.split('\n').map(|line| {
-                                    div().min_h(px(19.0)).px(px(10.0)).child(line.to_owned())
-                                }))
-                                .child(
-                                    gpui::canvas(
-                                        move |_, window, _| {
-                                            if !sliding {
-                                                reveal.reveal(window);
-                                            }
-                                        },
-                                        move |_, (), window, _| {
-                                            let opacity = mark.opacity(window);
-                                            if opacity > 0.0
-                                                && let Some(mut bounds) =
-                                                    mark.scroll.bounds_for_item(target)
-                                            {
-                                                bounds.origin.y += mark.scroll.offset().y;
-                                                window.paint_quad(gpui::fill(
-                                                    bounds,
-                                                    color.opacity(opacity),
-                                                ));
-                                            }
-                                        },
-                                    )
-                                    .absolute()
-                                    .top_0()
-                                    .left_0(),
-                                )
-                        } else {
-                            body.child(preview.text.clone())
-                        };
-                        body.when(preview.truncated, |body| {
-                            body.child(
-                                div()
-                                    .pt(px(8.0))
-                                    .font_weight(FontWeight::NORMAL)
-                                    .text_color(p.alias_label_tertiary)
-                                    .child(cx.t("sidebarFiles", "truncated")),
-                            )
-                        })
+                        body.child(self.file_content(preview, docked, cx))
                     })
                     .when(office, |body| {
                         body.flex()
@@ -3315,6 +3295,40 @@ impl Hero {
                         },
                     ),
             )
+    }
+
+    /// The band over a navigated line: scrolls it into view, then fades.
+    pub(super) fn line_mark(
+        &self,
+        mark: &Rc<LineMark>,
+        scroll: &ScrollHandle,
+        cx: &App,
+    ) -> AnyElement {
+        let color = gpui::Hsla::from(cx.theme().palette.alias_interactive_bg_hover_accent);
+        let sliding = self.panels.slide.is_some();
+        let (reveal, reveal_in) = (mark.clone(), scroll.clone());
+        let (mark, scroll) = (mark.clone(), scroll.clone());
+        gpui::canvas(
+            move |bounds, window, _| {
+                if !sliding {
+                    reveal.reveal(bounds, &reveal_in, window);
+                }
+            },
+            move |bounds, (), window, _| {
+                let opacity = mark.opacity(&scroll, window);
+                if opacity > 0.0 {
+                    let view = scroll.bounds();
+                    let band = gpui::Bounds::new(
+                        gpui::point(view.left(), bounds.top()),
+                        gpui::size(view.size.width, bounds.size.height),
+                    );
+                    window.paint_quad(gpui::fill(band, color.opacity(opacity)));
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element()
     }
 }
 

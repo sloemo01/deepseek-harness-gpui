@@ -658,6 +658,7 @@ fn diff(key: &str, rows: &[DiffRow], paths: &[String], cx: &App) -> AnyElement {
                 status: None,
                 copy: Some(diff_copy_text(rows)),
                 wrapped,
+                rewraps: true,
             },
             cx,
         ))
@@ -769,6 +770,7 @@ fn read(key: &str, model: &ReadCardModel, cx: &App) -> AnyElement {
                 status,
                 copy: (shown > 0).then_some(raw),
                 wrapped,
+                rewraps: true,
             },
             cx,
         ))

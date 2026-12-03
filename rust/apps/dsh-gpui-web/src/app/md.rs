@@ -618,9 +618,9 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 HeadingLevel::H1 if ctx.record => (16.0, 22.0),
                 HeadingLevel::H2 if ctx.record => (15.0, 22.0),
                 _ if ctx.record => (14.0, 20.0),
-                HeadingLevel::H1 => (20.0, 30.0),
-                HeadingLevel::H2 => (18.0, 28.0),
-                HeadingLevel::H3 => (16.0, 26.0),
+                HeadingLevel::H1 => (21.0, 30.0),
+                HeadingLevel::H2 => (19.0, 28.0),
+                HeadingLevel::H3 => (18.0, 26.0),
                 _ => (14.0, 24.0),
             };
             div()
@@ -862,6 +862,8 @@ pub(super) struct CodeBar<'a> {
     pub(super) status: Option<SharedString>,
     pub(super) copy: Option<String>,
     pub(super) wrapped: bool,
+    /// Whether the header has its own wrap control.
+    pub(super) rewraps: bool,
 }
 
 /// `CodeToolbar`: language and title, then the wrap and copy controls.
@@ -956,7 +958,7 @@ pub(super) fn code_bar(bar: CodeBar<'_>, cx: &App) -> Div {
                     bar.status
                         .map(|status| div().mr(px(8.0)).whitespace_nowrap().child(status)),
                 )
-                .child(wrap)
+                .when(bar.rewraps, |tools| tools.child(wrap))
                 .children(copy),
         )
 }
@@ -983,6 +985,7 @@ pub(super) fn code_card(
             status: None,
             copy: Some(code.clone()),
             wrapped,
+            rewraps: true,
         },
         cx,
     );

@@ -43,6 +43,7 @@ mod connection;
 mod context_row;
 mod dock;
 mod feedback;
+mod file_view;
 mod fish;
 mod fixture;
 mod follow;

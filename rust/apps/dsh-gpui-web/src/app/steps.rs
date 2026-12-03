@@ -411,7 +411,10 @@ fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
                 .font_family(cx.theme().typography.code_family.clone())
                 .text_size(px(11.0))
                 .child(count(format!("+{added}"), p.alias_state_success_primary))
-                .child(count(format!("-{removed}"), p.alias_state_error_primary))
+                .child(count(
+                    format!("\u{2212}{removed}"),
+                    p.alias_state_error_primary,
+                ))
                 .into_any_element(),
         );
     }

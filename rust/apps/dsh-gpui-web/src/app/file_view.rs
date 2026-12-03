@@ -1,0 +1,479 @@
+//! Body and header controls of the sidebar's file preview: numbered source,
+//! rendered Markdown, or plain text.
+
+use dsh_client_ui_core::theme::Elevation;
+use dsh_ui_prelude::{ActiveTheme, Localize, hint::Side, hint::hint, icon, metrics::radius};
+use gpui::{
+    AnyElement, App, Context, FontFeatures, HighlightStyle, SharedString, Stateful, StyledText,
+    div, prelude::*, px,
+};
+
+use super::panels::Preview;
+use super::{Hero, highlight, md, menu, press};
+
+const VIEWER_MENU: &str = "file-viewer";
+/// Code lines: `--dsw-font-markdown-code-block`.
+const LINE: f32 = 19.0;
+
+/// How a file is shown.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Viewer {
+    Markdown,
+    Code,
+    Text,
+}
+
+impl Viewer {
+    /// Viewers for `path`, the default first.
+    pub(super) fn all(path: &str) -> Vec<Self> {
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+        let ext = name
+            .rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase());
+        let mut all = Vec::new();
+        if matches!(ext.as_deref(), Some("md" | "markdown")) {
+            all.push(Self::Markdown);
+        }
+        if dsh_util_code_language::units::u073c::language_for_path(path).is_some() {
+            all.push(Self::Code);
+        }
+        all.push(Self::Text);
+        all
+    }
+
+    fn label(self, cx: &App) -> SharedString {
+        match self {
+            Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
+            Self::Code => cx.t("sidebarCodePreview", "title"),
+            Self::Text => cx.t("sidebarDocumentPreview", "viewer.text"),
+        }
+    }
+}
+
+/// One 28px header control with its tooltip.
+pub(super) fn tool(
+    id: &'static str,
+    glyph: &'static str,
+    tip: SharedString,
+    cx: &App,
+) -> Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let hover = p.alias_interactive_bg_hover;
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(28.0))
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .child(icon(glyph).size(15.0).color(p.alias_label_secondary))
+        .child(hint(id, tip, Side::Bottom).delay(500).live())
+}
+
+/// The path with its end in view; a clipped start fades out.
+pub(super) fn path_label(directory: String, name: String, cx: &App) -> gpui::Div {
+    let p = cx.theme().palette;
+    let base = gpui::Hsla::from(p.alias_bg_base);
+    div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .mr(px(12.0))
+        .justify_end()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_size(px(12.0))
+        .line_height(px(18.0))
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_none()
+                .mr_auto()
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(p.alias_label_tertiary)
+                        .child(directory),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(p.alias_label_primary)
+                        .child(name),
+                )
+                .child(
+                    gpui::canvas(
+                        |_, _, _| (),
+                        move |bounds, (), window, _| {
+                            let mut fade = window.content_mask().bounds;
+                            if bounds.left() < fade.left() {
+                                fade.size.width = px(28.0);
+                                window.paint_quad(gpui::fill(
+                                    fade,
+                                    gpui::linear_gradient(
+                                        90.0,
+                                        gpui::linear_color_stop(base, 0.0),
+                                        gpui::linear_color_stop(base.opacity(0.0), 1.0),
+                                    ),
+                                ));
+                            }
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                ),
+        )
+}
+
+impl Hero {
+    /// Viewer choice, wrap, reload and file tree controls.
+    pub(super) fn file_tools(&self, path: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = cx.theme().palette;
+        let viewers = Viewer::all(path);
+        let viewer = self.file_viewer(path);
+        let mut out = Vec::new();
+        if viewers.len() > 1 {
+            let open = self.panels.viewer_menu.as_deref() == Some(path);
+            let hover = p.alias_interactive_bg_hover;
+            let ink = p.alias_label_primary;
+            let toggled = path.to_owned();
+            out.push(
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(
+                        div()
+                            .id("file-viewer")
+                            .flex()
+                            .items_center()
+                            .h(px(28.0))
+                            .max_w(px(160.0))
+                            .px(px(6.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_size(px(12.0))
+                            .whitespace_nowrap()
+                            .text_color(p.alias_label_secondary)
+                            .hover(move |style| style.bg(hover).text_color(ink))
+                            .on_click(cx.listener(move |hero, event, _, cx| {
+                                if !press::closed_by(VIEWER_MENU, event) {
+                                    hero.panels.viewer_menu = Some(toggled.clone());
+                                    cx.notify();
+                                }
+                            }))
+                            .child(viewer.label(cx)),
+                    )
+                    .when(open, |seat| {
+                        let rows = viewers.into_iter().map(|choice| {
+                            let path = path.to_owned();
+                            div()
+                                .id(("file-viewer-choice", choice as usize))
+                                .flex()
+                                .items_center()
+                                .gap(px(6.0))
+                                .h(px(29.0))
+                                .px(px(8.0))
+                                .rounded(px(radius::MD))
+                                .cursor_pointer()
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .hover(move |style| style.bg(hover))
+                                .on_click(cx.listener(move |hero, _, _, cx| {
+                                    hero.panels.viewers.insert(path.clone(), choice);
+                                    hero.panels.viewer_menu = None;
+                                    cx.notify();
+                                }))
+                                .child(div().flex_1().whitespace_nowrap().child(choice.label(cx)))
+                                .when(choice == viewer, |row| {
+                                    row.child(icon("check-outline").size(14.0).color(ink))
+                                })
+                        });
+                        seat.child(
+                            gpui::deferred(
+                                menu::surface(cx)
+                                    .absolute()
+                                    .top(px(32.0))
+                                    .right_0()
+                                    .children(rows)
+                                    .on_mouse_down_out(cx.listener(
+                                        |hero, event: &gpui::MouseDownEvent, _, cx| {
+                                            press::dismissed(VIEWER_MENU, event.position);
+                                            hero.panels.viewer_menu = None;
+                                            cx.notify();
+                                        },
+                                    )),
+                            )
+                            .with_priority(2),
+                        )
+                    })
+                    .into_any_element(),
+            );
+        }
+        if viewer != Viewer::Markdown {
+            let wrapped = !self.panels.unwrapped.contains(path);
+            let path = path.to_owned();
+            out.push(
+                tool(
+                    "file-wrap",
+                    if wrapped { "nowrap-fill" } else { "wrap-fill" },
+                    cx.t(
+                        "sidebarDocumentPreview",
+                        if wrapped {
+                            "wrap.disable"
+                        } else {
+                            "wrap.enable"
+                        },
+                    ),
+                    cx,
+                )
+                .on_click(cx.listener(move |hero, _, _, cx| {
+                    if !hero.panels.unwrapped.remove(&path) {
+                        hero.panels.unwrapped.insert(path.clone());
+                    }
+                    cx.notify();
+                }))
+                .into_any_element(),
+            );
+        }
+        let reloaded = path.to_owned();
+        out.push(
+            tool(
+                "file-reload",
+                "refresh-outline",
+                cx.t("sidebarDocumentPreview", "reload"),
+                cx,
+            )
+            .on_click(cx.listener(move |hero, _, window, cx| {
+                hero.preview_file(reloaded.clone(), window, cx);
+            }))
+            .into_any_element(),
+        );
+        out.push(
+            tool(
+                "file-tree",
+                "folder-close",
+                cx.t("sidebarFiles", "navigator.show"),
+                cx,
+            )
+            .on_click(cx.listener(|hero, _, window, cx| hero.open_files_command(window, cx)))
+            .into_any_element(),
+        );
+        out
+    }
+
+    pub(super) fn file_viewer(&self, path: &str) -> Viewer {
+        self.panels
+            .viewers
+            .get(path)
+            .copied()
+            .unwrap_or_else(|| Viewer::all(path)[0])
+    }
+
+    /// The loaded part of a file and the control for the rest of it.
+    pub(super) fn file_content(
+        &self,
+        preview: &Preview,
+        mark: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let p = theme.palette;
+        let viewer = self.file_viewer(&preview.path);
+        let wrapped = !self.panels.unwrapped.contains(&preview.path);
+        let size = theme.typography.code_font_size;
+        let lang = dsh_util_code_language::units::u073c::language_for_path(&preview.path);
+        let mut scroller = div()
+            .id("file-preview")
+            .size_full()
+            .track_scroll(&preview.scroll);
+        scroller = if viewer == Viewer::Markdown || wrapped {
+            scroller.overflow_y_scroll()
+        } else {
+            scroller.overflow_scroll()
+        };
+        let path = preview.path.clone();
+        let at_end = preview.scroll.clone();
+        let eof = preview.eof;
+        let content = match viewer {
+            Viewer::Markdown => div()
+                .px(px(12.0))
+                .py(px(10.0))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .whitespace_normal()
+                .child(md::render(
+                    &preview.text,
+                    &format!("file:{}", preview.path),
+                    &md::Mentions::default(),
+                    cx,
+                ))
+                .into_any_element(),
+            _ => {
+                let numbered = viewer == Viewer::Code;
+                let spans = lang
+                    .filter(|_| numbered)
+                    .and_then(|lang| highlight::spans(&preview.text, lang));
+                let lines: Vec<&str> = preview.text.split('\n').collect();
+                let digits = (preview.first as usize + lines.len())
+                    .to_string()
+                    .len()
+                    .max(2);
+                let gutter = digits as f32 * size * 0.6;
+                let mut start = 0;
+                let mut rows = Vec::with_capacity(lines.len());
+                for (ix, line) in lines.into_iter().enumerate() {
+                    let range = start..start + line.len();
+                    start = range.end + 1;
+                    let highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = spans
+                        .iter()
+                        .flat_map(|spans| spans.iter())
+                        .skip_while(|span| span.range.end <= range.start)
+                        .take_while(|span| span.range.start < range.end)
+                        .filter_map(|span| {
+                            let from = span.range.start.max(range.start) - range.start;
+                            let to = span.range.end.min(range.end) - range.start;
+                            Some((from..to, span.style(theme.appearance)?))
+                        })
+                        .collect();
+                    rows.push(
+                        div()
+                            .relative()
+                            .flex()
+                            .min_h(px(LINE))
+                            .when(!numbered, |row| row.px(px(10.0)))
+                            .when(numbered, |row| {
+                                row.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .justify_end()
+                                        .w(px(gutter))
+                                        .mr(px(12.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .child((preview.first + ix as u64).to_string()),
+                                )
+                            })
+                            .child(
+                                div().min_w_0().when(wrapped, |text| text.flex_1()).child(
+                                    StyledText::new(SharedString::from(line.to_owned()))
+                                        .with_highlights(highlights),
+                                ),
+                            )
+                            .children(
+                                preview
+                                    .mark
+                                    .as_ref()
+                                    .filter(|target| mark && target.index == ix)
+                                    .map(|target| self.line_mark(target, &preview.scroll, cx)),
+                            ),
+                    );
+                }
+                let column = div()
+                    .flex()
+                    .flex_col()
+                    .p(px(if numbered { 16.0 } else { 8.0 }))
+                    .children(rows);
+                let mut body = div()
+                    .font_family(theme.typography.code_family.clone())
+                    .text_size(px(size))
+                    .line_height(px(LINE))
+                    .text_color(p.alias_label_primary);
+                body.text_style()
+                    .get_or_insert_with(Default::default)
+                    .font_features = Some(FontFeatures::disable_ligatures());
+                if wrapped {
+                    body.child(column.whitespace_normal())
+                } else {
+                    body.flex()
+                        .items_start()
+                        .whitespace_nowrap()
+                        .child(column.flex_none().min_w_full())
+                }
+                .into_any_element()
+            }
+        };
+        let loading = self.panels.pending;
+        let more = (!eof).then(|| {
+            let path = path.clone();
+            let hover = p.alias_bg_layer_3;
+            div()
+                .id("file-more")
+                .flex_none()
+                .mx(px(10.0))
+                .my(px(8.0))
+                .px(px(10.0))
+                .py(px(4.0))
+                .rounded(px(radius::SM))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l2)
+                .bg(p.alias_bg_layer_2)
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_secondary)
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.preview_more(path.clone(), window, cx);
+                }))
+                .child(cx.t(
+                    "sidebarDocumentPreview",
+                    if loading { "loading" } else { "loadMore" },
+                ))
+        });
+        let scroller = scroller
+            .on_scroll_wheel(cx.listener(move |hero, _, window, cx| {
+                // The offset moves after this listener, so look again next frame.
+                let (path, at_end) = (path.clone(), at_end.clone());
+                if !eof {
+                    cx.on_next_frame(window, move |hero, window, cx| {
+                        if -at_end.offset().y >= at_end.max_offset().height - px(1.0) {
+                            hero.preview_more(path, window, cx);
+                        }
+                    });
+                }
+                let _ = hero;
+            }))
+            .child(content)
+            .when_some(more, |scroller, more| {
+                scroller.child(div().flex().child(more))
+            });
+        let bar = preview.bar.always(
+            &preview.scroll,
+            theme.scrollbar_thumb(Elevation::L2, false),
+            theme.scrollbar_thumb(Elevation::L2, true),
+        );
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .when(viewer == Viewer::Code, |column| {
+                column.child(md::code_bar(
+                    md::CodeBar {
+                        key: &format!("file:{}", preview.path),
+                        lang,
+                        title: None,
+                        status: None,
+                        copy: Some(preview.text.to_string()),
+                        wrapped,
+                        rewraps: false,
+                    },
+                    cx,
+                ))
+            })
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(scroller)
+                    .child(bar),
+            )
+            .into_any_element()
+    }
+}

@@ -5048,6 +5048,7 @@ dependencies = [
  "dsh-session-query-session-log-export",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
+ "dsh-util-code-language",
  "futures",
  "gpui",
  "image",
