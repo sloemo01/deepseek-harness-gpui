@@ -22,7 +22,11 @@ use dsh_ui_prelude::gpui::{
     Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px,
 };
 use dsh_ui_prelude::serde_json::{self, Value as JsonValue};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, components::hairline, icon};
+use dsh_ui_prelude::{
+    ActiveTheme, FocusRing,
+    components::{self, hairline},
+    icon,
+};
 
 use crate::units::u132a::{
     CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps, TrajectoryLocale,
@@ -1274,28 +1278,52 @@ fn block_label(index: usize, block_type: &str, t: Translator) -> String {
     )
 }
 
-fn source_blocks(blocks: &[TrajectorySourceBlock], t: Translator, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let p = theme.palette;
+/// The raw blocks of a record. A block that belongs to a tool call carries a
+/// heading that opens the call's summary.
+fn source_blocks(
+    blocks: &[TrajectorySourceBlock],
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let code_family = cx.theme().typography.code_family.clone();
     div()
         .flex()
         .flex_col()
         .gap(px(14.0))
         .px(px(14.0))
         .py(px(12.0))
-        .font_family(theme.typography.code_family.clone())
+        .font_family(code_family)
         .children(blocks.iter().enumerate().map(|(index, block)| {
+            let heading = div()
+                .id(("source-block", index))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(3.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_label_tertiary)
+                .child(block_label(index, &block.block_type, t));
+            let heading = match block.call_id.clone() {
+                Some(call_id) => {
+                    let group = SharedString::from(format!("source-block-{index}"));
+                    heading
+                        .group(group.clone())
+                        .cursor_pointer()
+                        .child(hover_chevron(group, 11.0, cx))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_call_summary(&call_id, cx);
+                            cx.stop_propagation();
+                        }))
+                }
+                None => heading,
+            };
             div()
                 .flex()
                 .flex_col()
                 .gap(px(3.0))
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .line_height(px(16.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(block_label(index, &block.block_type, t)),
-                )
+                .child(div().flex().child(heading))
                 .child(
                     div()
                         .text_size(px(12.0))
@@ -2213,9 +2241,10 @@ impl TrajectoryTable {
             .id(("assistant-tool-call", index))
             .flex()
             .flex_none()
+            .min_w_0()
             .items_center()
             .h(px(19.0))
-            .mx(px(-4.0))
+            .ml(px(-4.0))
             .px(px(4.0))
             .rounded(px(4.0))
             .font_family(cx.theme().typography.code_family.clone())
@@ -2234,14 +2263,9 @@ impl TrajectoryTable {
             )
             .when(!call.content.is_empty(), |row| {
                 row.child(
-                    div()
+                    components::truncated(call.content.replace(['\n', '\r'], " "))
                         .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .text_color(p.alias_label_tertiary)
-                        .child(call.content.clone()),
+                        .text_color(p.alias_label_tertiary),
                 )
             })
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -2277,6 +2301,7 @@ impl TrajectoryTable {
                         .flex()
                         .flex_col()
                         .flex_none()
+                        .min_w_0()
                         .mx(px(14.0))
                         .mt(px(2.0))
                         .mb(px(if preview { 8.0 } else { 12.0 }))
@@ -2447,7 +2472,7 @@ impl TrajectoryTable {
                 payload_pre(&source, false, preview, cx)
             };
         }
-        let mut column = div().flex().flex_col().gap(px(8.0)).p(px(12.0));
+        let mut column = div().flex().flex_col().w_full().min_w_0();
         if let Some(source) = source {
             column = column.child(if rendered {
                 markdown_element(&source, preview, t, cx)
