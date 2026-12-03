@@ -242,6 +242,13 @@ impl Hero {
                 dsh_ui_prelude::metrics::conversation::chat_content_width(column),
             )
         };
+        // An explicit width, so that the card's height is measured with the
+        // text wrapped as it is drawn.
+        let seat = (self.card_width(window) + 2.0 * cm::SIDE_CLEARANCE)
+            .min(column - super::composer::SCROLL_GUTTER);
+        let card_width = content_width
+            .min(seat - 2.0 * (clearance + 16.0))
+            .max(0.0);
         let shadow = vec![
             BoxShadow {
                 color: gpui::hsla(0.0, 0.0, 0.0, 0.02),
@@ -304,8 +311,7 @@ impl Hero {
                         })
                         .flex()
                         .flex_col()
-                        .w_full()
-                        .max_w(px(content_width))
+                        .w(px(card_width))
                         .overflow_hidden()
                         .border_1()
                         .border_color(p.alias_state_warn_secondary)
