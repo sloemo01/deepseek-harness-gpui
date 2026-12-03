@@ -281,7 +281,8 @@ impl LlmCommandFacade for ComposedLlmCommands {
 }
 
 /// Profile catalog plus the one executable fallback route the turn composer
-/// serves outside the profile runtime. The overlay is dynamic: once the
+/// serves outside the profile runtime, used only when the profile declares no
+/// default model. The overlay is dynamic: once the
 /// profile registers the same provider id, every operation delegates to that
 /// registered route and the fallback withdraws.
 struct ProfileWithExecutableRoute {
@@ -1036,7 +1037,9 @@ pub fn command_plane_services(
         model: fallback_selection.model.clone(),
     };
     let (llm, llm_commands) = match profile_llm {
-        Some((registry, commands)) if fallback_selection.provider == COMPOSED_PROVIDER => {
+        Some((registry, commands))
+            if profile_default.is_none() && fallback_selection.provider == COMPOSED_PROVIDER =>
+        {
             let overlay = Arc::new(ProfileWithExecutableRoute::new(
                 registry,
                 commands,
