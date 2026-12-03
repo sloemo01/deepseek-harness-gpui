@@ -1383,7 +1383,9 @@ impl AutomationPage {
                                     .child(title),
                             )
                             .child(
-                                icon_button("confirm-close", "close-outline", cx).on_click(close),
+                                icon_button("confirm-close", "close-outline", cx)
+                                    .text_color(p.alias_label_primary)
+                                    .on_click(close),
                             ),
                     )
                     .child(

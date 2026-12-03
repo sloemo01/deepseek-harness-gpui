@@ -606,7 +606,7 @@ impl Hero {
                                                 .items_center()
                                                 .text_size(px(12.0))
                                                 .text_color(p.alias_state_error_primary)
-                                                .child("Could not open configuration file"),
+                                                .child(cx.t("settings", "openDocument.error")),
                                         )
                                     })
                                     .child(
@@ -628,9 +628,24 @@ impl Hero {
                                             .child(cx.t("settings", "openDocument")),
                                     )
                                     .child(
-                                        icon_button("close-settings", "close-outline", 14.0, cx)
+                                        div()
+                                            .id("close-settings")
+                                            .flex()
+                                            .flex_none()
+                                            .items_center()
+                                            .justify_center()
                                             .size(px(28.0))
-                                            .text_color(p.alias_label_primary)
+                                            .rounded(px(8.0))
+                                            .cursor_pointer()
+                                            .hover(move |style| {
+                                                style.bg(p.alias_interactive_bg_hover)
+                                            })
+                                            .child(
+                                                icon("close-outline")
+                                                    .medium()
+                                                    .size(14.0)
+                                                    .color(p.alias_label_primary),
+                                            )
                                             .on_click(cx.listener(|hero, _, window, cx| {
                                                 hero.close_settings(window, cx)
                                             })),
@@ -992,7 +1007,12 @@ impl Hero {
                                                 },
                                             ))
                                         })
-                                        .child(icon(glyph).size(16.0).color(p.alias_label_primary))
+                                        .child(
+                                            icon(glyph)
+                                                .medium()
+                                                .size(16.0)
+                                                .color(p.alias_label_primary),
+                                        )
                                         .child(
                                             div()
                                                 .text_size(px(14.0))
@@ -1080,8 +1100,8 @@ impl Hero {
                 return Some(
                     div()
                         .py(px(16.0))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
                         .child(
                             cx.t("settings", "general.currentVersion")
                                 .replace("{version}", version),
@@ -1124,6 +1144,35 @@ impl Hero {
                     .into_any_element()
             }
         };
+        // The switch rows are set tighter and darker than the others.
+        let switch = matches!(
+            row.kind,
+            GeneralControlKind::DeveloperToolsSwitch
+                | GeneralControlKind::ActionCardsSwitch
+                | GeneralControlKind::SessionLogSwitch
+        );
+        let details = (row.kind == GeneralControlKind::ActionCardsSwitch).then(|| {
+            div()
+                .relative()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(20.0))
+                .rounded(px(8.0))
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .child(icon("info-outline").size(11.0).color(p.alias_label_caption))
+                .child(
+                    dsh_ui_prelude::hint::hint(
+                        "action-cards-details",
+                        cx.t("actionCards", "settings.details"),
+                        dsh_ui_prelude::hint::Side::Bottom,
+                    )
+                    .delay(300)
+                    .max_width(300.0)
+                    .live(),
+                )
+        });
         Some(
             div()
                 .flex()
@@ -1140,14 +1189,27 @@ impl Hero {
                         .min_w_0()
                         .gap(px(4.0))
                         .pr(px(48.0))
-                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .line_height(px(if switch { 20.0 } else { 22.0 }))
+                                .child(title),
+                        )
                         .when_some(description, |column, description| {
                             column.child(
                                 div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.0))
                                     .text_size(px(12.0))
                                     .line_height(px(18.0))
-                                    .text_color(p.alias_label_tertiary)
-                                    .child(description),
+                                    .text_color(if switch {
+                                        p.alias_label_secondary
+                                    } else {
+                                        p.alias_label_tertiary
+                                    })
+                                    .child(div().min_w_0().child(description))
+                                    .children(details),
                             )
                         }),
                 )

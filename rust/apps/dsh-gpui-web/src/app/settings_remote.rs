@@ -261,6 +261,13 @@ impl Hero {
         } else {
             cx.t("remoteConnection", "copyLink")
         };
+        let has_requests = remote.pairing.iter().flatten().next().is_some();
+        // The address fades out under this instead of ending in an ellipsis.
+        let fade = gpui::linear_gradient(
+            90.0,
+            gpui::linear_color_stop(gpui::Hsla::from(p.alias_bg_layer_2).opacity(0.0), 0.55),
+            gpui::linear_color_stop(p.alias_bg_layer_2, 0.98),
+        );
         let pairing_body =
             if remote.pairing_failed {
                 div()
@@ -435,7 +442,7 @@ impl Hero {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(8.0))
+                            .gap(px(12.0))
                             .child(
                                 div()
                                     .flex()
@@ -443,21 +450,22 @@ impl Hero {
                                     .flex_1()
                                     .min_w_0()
                                     .h(px(28.0))
-                                    .px(px(8.0))
+                                    .px(px(10.0))
                                     .rounded(px(8.0))
                                     .border(dsh_ui_prelude::components::hairline())
-                                    .border_color(p.alias_border_l3)
+                                    .border_color(p.alias_border_l2)
                                     .font_family(cx.theme().typography.code_family.clone())
-                                    .text_size(px(12.0))
-                                    .text_color(p.alias_label_tertiary)
+                                    .text_size(px(13.0))
+                                    .line_height(px(20.0))
                                     .child(
                                         div()
+                                            .relative()
                                             .flex_1()
                                             .min_w_0()
                                             .overflow_hidden()
                                             .whitespace_nowrap()
-                                            .text_ellipsis()
-                                            .child(link_text.clone()),
+                                            .child(link_text.clone())
+                                            .child(div().absolute().inset_0().bg(fade)),
                                     ),
                             )
                             .child(
@@ -503,7 +511,7 @@ impl Hero {
                             .text_color(p.alias_label_secondary)
                             .child(cx.t("remoteConnection", "pairing.description")),
                     )
-                    .child(pairing_body),
+                    .children((remote.pairing_failed || has_requests).then_some(pairing_body)),
             )
             .when(remote.failed, |column| {
                 column.child(

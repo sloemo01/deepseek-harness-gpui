@@ -1486,7 +1486,7 @@ fn render_dropdown(
         trigger = trigger
             .cursor_pointer()
             .tab_index(0)
-            .focus(move |style| style.border_color(p.alias_state_business_primary))
+            .focus_ring(cx)
             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
             .on_click(move |_, window, _| {
                 toggle_click.toggle(kind);
@@ -1531,6 +1531,7 @@ fn render_dropdown(
             .flex()
             .flex_col()
             .rounded(px(radius::LG))
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.menu_surface_fill)
             .shadow(
                 cx.theme()
