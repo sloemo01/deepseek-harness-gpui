@@ -1,4 +1,4 @@
-//! "Open in" of a session's menu: the Host's directory applications in a card
+//! "Open in" of a session's menus: the Host's directory applications in a card
 //! beside the menu.
 
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -6,19 +6,22 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 use gpui::{AnyElement, Bounds, Context, Pixels, Point, SharedString, div, prelude::*, px};
 
-use super::presented::{App, Apps, path_target};
+use super::presented::{App, path_target};
 use super::{Hero, menu};
 
 /// How long the card stays after the pointer left it and its row.
 const GRACE: Duration = Duration::from_millis(200);
 /// Distance between the menu and the card.
 const GAP: f32 = 4.0;
-/// Least distance between the card and the window's bottom.
+/// Least distance between the card and the window's edges.
 const MARGIN: f32 = 12.0;
+const MIN_WIDTH: f32 = 163.0;
 
-/// The card of the open session menu.
+/// The card of the open menu.
 #[derive(Default)]
 pub(super) struct SessionApps {
+    /// The Host's directory applications, the same for every session.
+    apps: Option<Vec<App>>,
     open: bool,
     /// Whether the pointer is over the row and over the card.
     inside: [bool; 2],
@@ -49,14 +52,14 @@ impl SessionApps {
 impl Hero {
     /// The applications the Host opens any directory in, once one was read.
     pub(super) fn directory_apps(&self) -> Option<&[App]> {
-        self.turn
-            .presented
-            .apps
-            .values()
-            .find_map(|apps| match apps {
-                Apps::Loaded(apps) if apps.iter().any(|app| app.catalog) => Some(apps.as_slice()),
-                _ => None,
-            })
+        self.session_apps.apps.as_deref()
+    }
+
+    /// Keep a list just read when it is the Host's catalog.
+    pub(super) fn keep_directory_apps(&mut self, apps: &[App]) {
+        if apps.iter().any(|app| app.catalog) {
+            self.session_apps.apps = Some(apps.to_vec());
+        }
     }
 
     /// Read the directory applications before a menu needs them.
@@ -110,6 +113,11 @@ impl Hero {
             let height = apps.len() as f32 * 34.0 + 8.0;
             let lowest = window.viewport_size().height - px(MARGIN + height);
             let top = (lowest - self.session_apps.row.get().top()).min(px(0.0));
+            let width = self.session_apps.card.get().size.width.max(px(MIN_WIDTH));
+            // The row sits 4px inside the menu.
+            let beside = px(4.0 + GAP);
+            let right = self.session_apps.row.get().right() + beside + width + px(MARGIN)
+                <= window.viewport_size().width;
             let seat = self.session_apps.card.clone();
             let rows: Vec<AnyElement> = apps
                 .iter()
@@ -134,7 +142,7 @@ impl Hero {
                     }))
                     .when(interactive, |row| {
                         row.on_click(cx.listener(move |hero, _, window, cx| {
-                            hero.close_row_menu();
+                            hero.set_header_menu(None);
                             hero.present_action(
                                 target.clone(),
                                 false,
@@ -151,11 +159,15 @@ impl Hero {
             menu::card(cx)
                 .id("session-apps")
                 .absolute()
-                .left(gpui::relative(1.0))
-                // The row sits 4px inside the menu.
-                .ml(px(4.0 + GAP))
+                .map(|card| {
+                    if right {
+                        card.left(gpui::relative(1.0)).ml(beside)
+                    } else {
+                        card.right(gpui::relative(1.0)).mr(beside)
+                    }
+                })
                 .top(top)
-                .min_w(px(163.0))
+                .min_w(px(MIN_WIDTH))
                 .max_w(px(360.0))
                 .on_hover(
                     cx.listener(|hero, inside, _, cx| hero.hover_session_apps(CARD, *inside, cx)),

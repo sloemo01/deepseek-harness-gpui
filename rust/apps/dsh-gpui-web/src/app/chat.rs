@@ -3760,6 +3760,7 @@ pub(super) fn header(
     cx: &App,
 ) -> impl IntoElement {
     use super::header_menus::HeaderMenu;
+    let title_menu = hero.clone();
     let menu_owner = hero.clone();
     let open_menu = move |menu: HeaderMenu| {
         let owner = menu_owner.clone();
@@ -3872,6 +3873,20 @@ pub(super) fn header(
                 .when(drawer, |row| row.pl(px(28.0)))
                 .child(crumbs.unwrap_or_else(|| {
                     truncated(title)
+                        .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
+                            cx.stop_propagation();
+                            let position = event.position + gpui::point(px(0.0), px(4.0));
+                            let _ = title_menu.update(cx, |hero, cx| {
+                                let Some(session) = hero.turn.session.clone() else {
+                                    return;
+                                };
+                                hero.open_row_menu(
+                                    HeaderMenu::Session(session.into(), position),
+                                    window,
+                                );
+                                cx.notify();
+                            });
+                        })
                         .text_ellipsis()
                         .max_w(px(236.0))
                         .px(px(8.0))

@@ -339,7 +339,11 @@ impl Hero {
                 .map_or(Apps::Failed, Apps::Loaded);
             let _ = owner.update(cx, |hero, cx| {
                 let apps = match apps {
-                    Apps::Loaded(list) => Apps::Loaded(name_directory_apps(list, cx)),
+                    Apps::Loaded(list) => {
+                        let list = name_directory_apps(list, cx);
+                        hero.keep_directory_apps(&list);
+                        Apps::Loaded(list)
+                    }
                     other => other,
                 };
                 hero.turn.presented.apps.insert(url, apps);

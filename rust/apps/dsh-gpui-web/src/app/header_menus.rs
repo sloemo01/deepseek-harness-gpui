@@ -673,6 +673,12 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let owner = cx.weak_entity();
+        let apps = match (&menu, &self.turn.session) {
+            (HeaderMenu::More, Some(session)) => {
+                self.session_apps_row(session, exiting.is_none(), window, cx)
+            }
+            _ => None,
+        };
         let item = |id: &'static str, glyph: &'static str, label: SharedString| {
             let owner = owner.clone();
             let tone = Some(super::menu::Tone::Normal);
@@ -691,6 +697,7 @@ impl Hero {
             })
         };
         let separator = || super::menu::separator(cx);
+        let apps = apps.map(|row| div().child(separator()).child(row));
         let width = f32::from(window.viewport_size().width) - super::RIGHT_WIDTH.get();
         let (body, position, corner, id) = match menu {
             HeaderMenu::More => (
@@ -705,6 +712,7 @@ impl Hero {
                         "download-outline",
                         session_log_text(cx, "menu.download"),
                     ))
+                    .children(apps)
                     .child(separator())
                     .child(item(
                         "feedback",
