@@ -188,7 +188,7 @@ The Start page's **New terminal** card and `Control+backtick` open a terminal ta
 
 ### Browser
 
-The right sidebar's layout is kept for each session in the browser's storage (`src/app/panels/store.rs`, key `dsh.sidebar-right.gpui.v1.<session>`), so a reload brings back the open tabs, the split, the floating panel, browser addresses and the terminals the Host still runs. Plan and compaction tabs are not kept.
+The right sidebar's layout is kept for each session in the browser's storage (`src/app/panels/store.rs`, key `dsh.sidebar-right.gpui.v1.<session>`), so a reload brings back the open tabs, the split, the floating panel, browser addresses and the terminals the Host still runs. Plan and compaction tabs are not kept. Before a new session exists, files and terminals use the scope `workspace:<workspaceId>`, which the Host resolves for registered workspaces only.
 
 The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`src/app/browser.rs`). Navigation, address validation and history come from `dsh-client-ui-sidebar-browser`; the page is a sandboxed iframe placed over the canvas. Each frame the pane moves the iframe to its viewport and cuts out, with `clip-path`, the mouse-blocking elements and the tooltip GPUI draws in front (`Window::occlusions_above`). Switching tabs or Sessions hides the iframe and keeps its document. The Host's `frame-src http: https:` policy admits the pages, and sites that forbid framing stay blank. Pages are not restored after a browser reload.
 

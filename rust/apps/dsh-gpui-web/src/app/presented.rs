@@ -497,7 +497,7 @@ impl Hero {
     fn download_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         self.turn.presented.menu = None;
         self.sync_presented(cx);
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {

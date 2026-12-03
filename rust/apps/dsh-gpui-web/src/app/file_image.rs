@@ -173,7 +173,7 @@ pub(super) fn loading(text: SharedString, cx: &App) -> AnyElement {
 impl Hero {
     /// Load an image file, keeping an open one's zoom and place.
     pub(super) fn load_image_file(&mut self, path: String, cx: &mut Context<Self>) {
-        let (Some(session), Some(media)) = (self.turn.session.clone(), media_type(&path)) else {
+        let (Some(session), Some(media)) = (self.file_scope(), media_type(&path)) else {
             return;
         };
         let images = &mut self.panels.images;

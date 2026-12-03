@@ -950,7 +950,8 @@ pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
 }
 
 impl Hero {
-    /// Show `session`'s own panels, keeping those of the Session it replaces.
+    /// Show the open session's own panels, keeping those of the one it replaces.
+    /// A session that does not exist yet has its own, under an empty id.
     pub(super) fn switch_panels(
         &mut self,
         previous: Option<String>,
@@ -958,9 +959,12 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let session = self.turn.session.clone();
-        let next = session
-            .as_ref()
-            .and_then(|session| self.parked_panels.remove(session))
+        if previous.is_none() && session.is_none() {
+            return;
+        }
+        let next = self
+            .parked_panels
+            .remove(session.as_deref().unwrap_or_default())
             .or_else(|| self.stored_panels(session.as_ref()?, window, cx));
         let parked = self.panels.swap(next);
         for files in parked.files.iter().chain(
@@ -971,13 +975,9 @@ impl Hero {
         ) {
             files.update(cx, |files, _| files.park());
         }
-        if let Some(previous) = previous {
-            self.parked_panels.insert(previous, parked);
-        }
+        self.parked_panels
+            .insert(previous.unwrap_or_default(), parked);
         crate::diagnostics::set_panel_data(0);
-        let Some(session) = session else {
-            return;
-        };
         let selected = self.panels.selected;
         for pane in 0..self.panels.panes.len() {
             self.panels.selected = pane;
@@ -990,7 +990,9 @@ impl Hero {
             self.preview_file(path, window, cx);
         }
         self.sync_right_width(window);
-        self.watch_terminals(session, window, cx);
+        if let Some(session) = session {
+            self.watch_terminals(session, window, cx);
+        }
     }
 
     /// Follow the terminals of the shown Session.
@@ -1256,7 +1258,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         self.panels.guide_menu = None;
@@ -1303,9 +1305,6 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.session.is_none() {
-            return;
-        }
         self.panels.guide_menu = None;
         self.open_right();
         let pane = cx.new(|cx| BrowserPane::new(window, cx));
@@ -1350,7 +1349,7 @@ impl Hero {
 
     /// Open the shell menu and ask the Host which shells it has.
     fn load_guide_shells(&mut self, pane: usize, window: &Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         self.panels.guide_menu = Some((pane, GuideMenu::Shells(ShellMenuState::Loading)));
@@ -1378,9 +1377,10 @@ impl Hero {
                 Err(message) => ShellMenuState::Failed(message),
             };
             let _ = hero.update(cx, |hero, cx| {
+                let current = hero.file_scope().as_deref() == Some(&session);
                 if let Some((at, GuideMenu::Shells(menu))) = &mut hero.panels.guide_menu
                     && *at == pane
-                    && hero.turn.session.as_deref() == Some(&session)
+                    && current
                 {
                     *menu = state;
                     cx.notify();
@@ -1809,7 +1809,7 @@ impl Hero {
     }
 
     fn show_files(&self, files: &Entity<FilesPanel>, window: &Window, cx: &mut Context<Self>) {
-        let session = self.turn.session.clone();
+        let session = self.file_scope();
         let root = self.workspace_root().unwrap_or_default();
         if !files.read(cx).shows(session.as_deref(), &root) {
             files.update(cx, |files, cx| files.show(session, root, window, cx));
@@ -1876,7 +1876,7 @@ impl Hero {
         let shown = self.workspace_relative(path.to_owned());
         let files = navigator.files.clone().filter(|files| {
             let files = files.read(cx);
-            files.shows(self.turn.session.as_deref(), &root) && files.current() == Some(&shown)
+            files.shows(self.file_scope().as_deref(), &root) && files.current() == Some(&shown)
         });
         if files.is_none() {
             cx.defer_in(window, move |hero, window, cx| {
@@ -2223,8 +2223,28 @@ impl Hero {
     }
 
     fn workspace_root(&self) -> Option<String> {
-        let session = self.turn.session.as_deref()?;
-        self.sessions.cwd_of(session)
+        match &self.turn.session {
+            Some(session) => self.sessions.cwd_of(session),
+            None => Some(self.chosen_workspace()?.path.clone()),
+        }
+    }
+
+    fn chosen_workspace(&self) -> Option<&super::Workspace> {
+        let id = self.selected_workspace.as_ref()?;
+        self.workspaces
+            .iter()
+            .find(|workspace| workspace.workspace_id == *id)
+    }
+
+    /// What the Host finds the sidebar's files and terminals by: the session,
+    /// or the chosen workspace until a new session exists.
+    pub(super) fn file_scope(&self) -> Option<String> {
+        self.turn.session.clone().or_else(|| {
+            Some(format!(
+                "workspace:{}",
+                self.chosen_workspace()?.workspace_id
+            ))
+        })
     }
 
     /// The docked column; `None` while closed or without a session.
@@ -2769,9 +2789,7 @@ impl Hero {
                     } else {
                         p.alias_label_secondary
                     })
-                    .when(active && !lone_start, |tab| {
-                        tab.bg(p.alias_markdown_tag)
-                    })
+                    .when(active && !lone_start, |tab| tab.bg(p.alias_markdown_tag))
                     .when(!lone_start, |tab| tab.hover(move |style| style.bg(hovered)))
                     .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(hover))
                     .on_drag(
@@ -3247,7 +3265,7 @@ impl Hero {
             .panels
             .files
             .clone()
-            .filter(|files| files.read(cx).shows(self.turn.session.as_deref(), &root));
+            .filter(|files| files.read(cx).shows(self.file_scope().as_deref(), &root));
         let Some(files) = current else {
             cx.defer_in(window, |hero, window, cx| {
                 hero.prepare_files(window, cx);

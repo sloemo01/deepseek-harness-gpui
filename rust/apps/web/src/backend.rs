@@ -4692,6 +4692,12 @@ impl BrowserBackend {
             root.filter(|path| valid_root(path))
                 .unwrap_or_else(|| fallback.to_owned())
         }
+        if let Some(path) = self.workspace_scope_path(session_id) {
+            return Ok(Some(WorkspaceFileScope {
+                session_id: session_id.to_owned(),
+                workspace_root: path?,
+            }));
+        }
         let id = CoreSessionId::from(session_id);
         if let Some(session) = self.runtime.materialized_session(&id) {
             let mut root = session.header().cwd.clone();
@@ -4950,11 +4956,32 @@ impl BrowserBackend {
         crate::workspace_files::WorkspaceFilesHost::locate_file(&root, path).map(|(path, _)| path)
     }
 
+    /// Folder of a `workspace:<workspaceId>` scope, which a new session uses for
+    /// files and terminals until it exists. `None` for a session id.
+    fn workspace_scope_path(&self, scope: &str) -> Option<Result<String, RemoteFailure>> {
+        let id = scope.strip_prefix("workspace:")?;
+        let workspace = self
+            .workspace
+            .list()
+            .iter()
+            .map(workspace_view)
+            .find(|workspace| workspace.workspace_id.as_str() == id);
+        Some(workspace.map(|workspace| workspace.path).ok_or_else(|| {
+            failure(
+                "workspace/not-found",
+                format!("no registered workspace \"{id}\""),
+            )
+        }))
+    }
+
     async fn workspace_file_root(
         &self,
         scope: &WorkspaceFileScopeWire,
     ) -> Result<PathBuf, RemoteFailure> {
         let session = scope.session_id.as_str();
+        if let Some(path) = self.workspace_scope_path(session) {
+            return path.map(PathBuf::from);
+        }
         let (header, events) = self.read_session(session).await.map_err(|_| {
             failure(
                 "workspace-file/not-found",
@@ -4997,6 +5024,13 @@ impl BrowserBackend {
     /// spawn resolution. Null projection state means the deployment fallback,
     /// exactly as `workingDirectory.get` applies `defaultDirectory`.
     async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
+        if let Some(path) = self.workspace_scope_path(session) {
+            self.session_cwds
+                .lock()
+                .expect("terminal session cwd map poisoned")
+                .insert(session.to_owned(), path?);
+            return Ok(());
+        }
         let (header, events) = self.read_session(session).await?;
         let facade = self.projection_facade(session, &header, Arc::new(events));
         let cwd = self
@@ -12890,6 +12924,7 @@ mod tests {
             .as_str()
             .unwrap()
             .to_owned();
+        let workspace_scope = workspace_id.clone();
         let created = backend
             .session_create(SessionCreateRequest {
                 workspace_id: Some(workspace_id.into()),
@@ -12909,6 +12944,23 @@ mod tests {
         )
         .await
         .expect("workspace root listing");
+        let before_the_session = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": format!("workspace:{workspace_scope}"), "path": "."}),
+        )
+        .await
+        .expect("listing of a registered workspace");
+        assert_eq!(before_the_session["entries"], listing["entries"]);
+        invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": "workspace:unknown", "path": "."}),
+        )
+        .await
+        .expect_err("only registered workspaces are readable");
         assert_eq!(listing["path"], json!(""));
         assert_eq!(listing["truncated"], json!(false));
         let names = listing["entries"]

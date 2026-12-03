@@ -127,7 +127,7 @@ impl HtmlFile {
 impl Hero {
     /// Load an HTML file into a new frame. An open one stays until then.
     pub(super) fn load_html_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         let pages = &mut self.panels.pages;

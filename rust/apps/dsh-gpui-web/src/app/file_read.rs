@@ -154,7 +154,7 @@ impl Hero {
             Viewer::Unsupported => return,
             Viewer::Markdown | Viewer::Code | Viewer::Text => {}
         }
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         if self.panels.pending {
@@ -239,7 +239,7 @@ impl Hero {
             .iter()
             .find(|preview| preview.path == path && !preview.eof)
             .map(|preview| preview.next);
-        let (Some(session), Some(offset)) = (self.turn.session.clone(), offset) else {
+        let (Some(session), Some(offset)) = (self.file_scope(), offset) else {
             return;
         };
         if self.panels.pending {
@@ -280,7 +280,7 @@ impl Hero {
 
     /// Follow the files on screen on the Host.
     pub(super) fn watch_files(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         let watched = self.panels.watched_files();

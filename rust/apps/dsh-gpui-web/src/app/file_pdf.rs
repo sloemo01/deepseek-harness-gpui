@@ -101,7 +101,7 @@ async fn page_pieces(
 impl Hero {
     /// Load a document's page sizes, keeping an open one's zoom and place.
     pub(super) fn load_pdf_file(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         if self.image_file(&path).is_none() {
@@ -165,7 +165,7 @@ impl Hero {
 
     /// Draw a page `width` device pixels wide.
     fn draw_pdf_page(&mut self, path: &str, index: usize, width: u32, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         let Some(page) = self

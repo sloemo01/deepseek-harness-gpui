@@ -968,7 +968,7 @@ impl Workbook {
 
 impl Hero {
     pub(super) fn load_sheet_file(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         let sheets = &mut self.panels.sheets;
