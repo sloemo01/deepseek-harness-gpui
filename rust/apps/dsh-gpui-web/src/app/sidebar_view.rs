@@ -701,7 +701,9 @@ impl Hero {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .px(px(8.0))
+            // `.listArea` rows span the section's 8 px to 272 px and paint 3 px
+            // inside their border box.
+            .px(px(sidebar::PAINT_INSET))
             .gap(px(2.0));
         if ids.is_empty() && !search.pending {
             return Some(
@@ -710,7 +712,8 @@ impl Hero {
                         // `.empty`: 16px 12px padding, 13px tertiary text.
                         div()
                             .py(px(16.0))
-                            .px(px(12.0 - 8.0))
+                            .px(px(12.0 - sidebar::PAINT_INSET))
+                            .line_height(px(16.0))
                             .text_size(px(13.0))
                             .text_color(p.alias_label_tertiary)
                             .child(cx.t(ns::WORKSPACE, "search.noMatches")),
@@ -736,11 +739,13 @@ impl Hero {
                     .id(SharedString::from(format!("search-hit:{id}")))
                     .flex()
                     .flex_col()
-                    .justify_center()
-                    .h(px(48.0))
-                    .pl(px(34.0))
-                    .pr(px(12.0))
-                    .rounded(px(16.0))
+                    // `.searchResultRow`: 4 px padding, 9 px inside the paint
+                    // inset, then the 16 px slot and the 6 px label gap.
+                    .min_h(px(48.0))
+                    .py(px(4.0))
+                    .pl(px(sidebar::ROW_PADDING - sidebar::PAINT_INSET + 16.0 + sidebar::LABEL_GAP))
+                    .pr(px(sidebar::ROW_PADDING - sidebar::PAINT_INSET))
+                    .rounded(px(radius::LG))
                     .cursor_pointer()
                     .when(self.turn.session.as_deref() == Some(id.as_ref()), |row| {
                         row.bg(p.alias_interactive_bg_hover)
@@ -770,6 +775,7 @@ impl Hero {
                             .relative()
                             .flex()
                             .items_center()
+                            .mr(px(6.0))
                             .text_size(px(14.0))
                             .line_height(px(20.0))
                             .text_color(p.alias_label_primary)
@@ -788,7 +794,7 @@ impl Hero {
                     .children(workspace.map(|workspace| {
                         div()
                             .text_size(px(12.0))
-                            .line_height(px(16.0))
+                            .line_height(px(17.0))
                             .text_color(p.alias_label_tertiary)
                             .child(dsh_ui_prelude::components::truncated(workspace))
                     })),
@@ -808,7 +814,7 @@ impl Hero {
                     .items_start()
                     .gap(px(sidebar::LABEL_GAP))
                     .min_h(px(metrics::SEARCH_SKELETON_ROW_MIN_HEIGHT))
-                    .px(px(sidebar::ROW_PADDING - sidebar::INLINE_PADDING))
+                    .px(px(sidebar::ROW_PADDING - sidebar::PAINT_INSET))
                     .pt(px(metrics::SEARCH_SKELETON_ROW_PADDING_TOP))
                     .pb(px(metrics::SEARCH_SKELETON_ROW_PADDING_BOTTOM))
                     .child(
