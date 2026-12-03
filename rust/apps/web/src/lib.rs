@@ -15,6 +15,7 @@ pub mod plugin_management;
 mod plugin_market;
 pub mod profile_settings;
 pub mod pairing;
+pub mod directory_apps;
 pub mod present_host;
 pub mod remote_connection;
 pub mod schedule;

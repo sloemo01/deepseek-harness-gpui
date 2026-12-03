@@ -56,7 +56,7 @@ pub(super) fn open_target(button: OpenTarget, hero: WeakEntity<Hero>, cx: &App) 
     };
     // The desktop resolves its own default; only a stand-in is named.
     let application = preferred
-        .filter(|app| !app.default)
+        .filter(|app| app.catalog || !app.default)
         .map(|app| app.id.clone());
     let glyph_size = if large { 18.0 } else { 13.0 };
     let glyph = match preferred.and_then(|app| app.icon.clone()) {

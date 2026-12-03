@@ -80,6 +80,9 @@ pub async fn open(
     let signal = NativeCommandSignal::new();
     let result = match (action, application) {
         (FileAction::Reveal, _) => reveal_native_path(path, &signal, &internals).await,
+        (FileAction::Open, Some(application)) if std::path::Path::new(path).is_dir() => {
+            return crate::directory_apps::open(path, application).await;
+        }
         (FileAction::Open, Some(application)) => {
             open_native_file_application(path, application, &signal, &internals).await
         }
@@ -88,10 +91,14 @@ pub async fn open(
     result.map_err(|error| error.to_string())
 }
 
-/// Registered handlers for one verified Host path.
+/// Registered handlers of a file, or the installed catalog entries for a
+/// directory.
 pub async fn applications(path: &str) -> Result<Value, String> {
     if !available() {
         return Ok(json!([]));
+    }
+    if std::path::Path::new(path).is_dir() {
+        return Ok(crate::directory_apps::applications().await);
     }
     let internals = PathOpenerInternals::default();
     let signal = NativeCommandSignal::new();

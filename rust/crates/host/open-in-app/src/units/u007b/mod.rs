@@ -334,7 +334,7 @@ pub fn open_in_app_catalog() -> Vec<OpenInAppApp> {
         &[(
             OpenInAppPlatform::Darwin,
             spec(vec![OpenInAppLocator::Fixed {
-                launch: OpenInAppLaunch::ShellOpen,
+                launch: argv("open", &["-a", "Terminal"]),
                 icon_path: "/System/Applications/Utilities/Terminal.app".into(),
             }]),
         )],
@@ -714,8 +714,16 @@ pub async fn resolve_locator(
             None
         }
         OpenInAppLocator::Xcode => {
-            let xcode = PathBuf::from("/Applications/Xcode.app");
-            is_dir(&xcode).then(|| OpenInAppLaunch::Argv {
+            let output = tokio::process::Command::new("xcode-select")
+                .arg("-p")
+                .output()
+                .await
+                .ok()
+                .filter(|output| output.status.success())?;
+            let developer = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+            let xcode = developer.parent()?.parent()?.to_path_buf();
+            let selected = xcode.extension().is_some_and(|ext| ext == "app") && is_dir(&xcode);
+            selected.then(|| OpenInAppLaunch::Argv {
                 command: "open".into(),
                 args: vec![
                     "-a".into(),

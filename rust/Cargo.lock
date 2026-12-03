@@ -2317,6 +2317,7 @@ dependencies = [
  "dsh-host-directory-picker-browse",
  "dsh-host-directory-picker-native",
  "dsh-host-frontend-static",
+ "dsh-host-open-in-app",
  "dsh-host-plugin-inventory",
  "dsh-host-webserver",
  "dsh-interaction-commands",

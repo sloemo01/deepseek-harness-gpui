@@ -89,6 +89,8 @@ pub(super) struct App {
     pub(super) default: bool,
     /// The handler's own icon from its desktop entry or bundle.
     pub(super) icon: Option<AppIcon>,
+    /// A directory application of the Host's catalog, opened by its id.
+    pub(super) catalog: bool,
 }
 
 /// A decoded handler icon, compared by identity.
@@ -197,7 +199,41 @@ fn parse_apps(list: &Value) -> Option<Vec<App>> {
                     .get("icon")
                     .and_then(Value::as_str)
                     .and_then(decode_icon),
+                catalog: entry.get("catalog").and_then(Value::as_bool) == Some(true),
             })
+        })
+        .collect()
+}
+
+/// Where the last chosen directory application is kept, shared with the
+/// original client.
+const CHOICE: &str = "dsh.open-in-app.choice";
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
+/// Names the catalog's applications and makes the last chosen one the default.
+/// Entries this client cannot name are dropped.
+fn name_directory_apps(apps: Vec<App>, cx: &gpui::App) -> Vec<App> {
+    if !apps.iter().any(|app| app.catalog) {
+        return apps;
+    }
+    let choice = storage()
+        .and_then(|storage| storage.get_item(CHOICE).ok().flatten())
+        .and_then(|value| serde_json::from_str::<String>(&value).ok())
+        .filter(|choice| apps.iter().any(|app| app.id == *choice));
+    apps.into_iter()
+        .filter_map(|mut app| {
+            let key = format!("app.{}", app.id);
+            app.name = cx.t("open-in-app", &key).to_string();
+            if app.name == key {
+                return None;
+            }
+            if let Some(choice) = &choice {
+                app.default = app.id == *choice;
+            }
+            Some(app)
         })
         .collect()
 }
@@ -301,6 +337,10 @@ impl Hero {
                 .and_then(parse_apps)
                 .map_or(Apps::Failed, Apps::Loaded);
             let _ = owner.update(cx, |hero, cx| {
+                let apps = match apps {
+                    Apps::Loaded(list) => Apps::Loaded(name_directory_apps(list, cx)),
+                    other => other,
+                };
                 hero.turn.presented.apps.insert(url, apps);
                 hero.sync_presented(cx);
             });
@@ -343,16 +383,25 @@ impl Hero {
         self.sync_presented(cx);
         if let Some(path) = url.strip_prefix(PATH_TARGET) {
             let mut request = json!({"path": path});
+            let mut chosen = None;
             if reveal {
                 request["action"] = json!("reveal");
             } else if let Some(application) = application {
                 request["application"] = json!(application);
+                chosen = matches!(
+                    self.turn.presented.apps.get(&url),
+                    Some(Apps::Loaded(apps)) if apps.iter().any(|app| app.catalog && app.id == application)
+                )
+                .then_some(application);
             }
             cx.spawn_in(window, async move |owner, cx| {
                 let result =
                     transport::call("session/openWorkspacePath", json!({"request": request})).await;
                 let _ = owner.update_in(cx, |hero, window, cx| {
                     hero.turn.presented.phase.remove(&url);
+                    if let (Ok(_), Some(chosen)) = (&result, chosen) {
+                        hero.choose_directory_app(&chosen);
+                    }
                     if let Err(error) = result {
                         log::warn!("{error}");
                         let key = if reveal {
@@ -402,6 +451,23 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// Keeps the application a directory was last opened in as the default of
+    /// every directory.
+    fn choose_directory_app(&mut self, id: &str) {
+        if let Some(storage) = storage() {
+            let _ = storage.set_item(CHOICE, &json!(id).to_string());
+        }
+        for apps in self.turn.presented.apps.values_mut() {
+            if let Apps::Loaded(apps) = apps
+                && apps.iter().any(|app| app.catalog)
+            {
+                for app in apps {
+                    app.default = app.id == id;
+                }
+            }
+        }
     }
 
     /// Open the split button's menu, refreshing the handler list first.
@@ -698,35 +764,37 @@ impl Hero {
                     .into_any_element(),
                 );
             }
-            rows.push(
-                div()
-                    .my(px(3.0))
-                    .h(dsh_ui_prelude::components::hairline())
-                    .bg(p.alias_border_l2)
+            if !apps.iter().any(|app| app.catalog) {
+                rows.push(
+                    div()
+                        .my(px(3.0))
+                        .h(dsh_ui_prelude::components::hairline())
+                        .bg(p.alias_border_l2)
+                        .into_any_element(),
+                );
+                let reveal_url = url.clone();
+                rows.push(
+                    row(
+                        SharedString::from("present-reveal"),
+                        Lead::Glyph("folder-open-outline"),
+                        if preferred.is_none() {
+                            cx.t_with(
+                                "open-in-app",
+                                "path.appDefault",
+                                &[("app", cx.t("open-in-app", "path.reveal").as_ref())],
+                            )
+                        } else {
+                            cx.t("open-in-app", "path.reveal")
+                        },
+                        true,
+                        Box::new(move |hero, window, cx| {
+                            hero.present_action(reveal_url.clone(), true, None, window, cx)
+                        }),
+                        cx,
+                    )
                     .into_any_element(),
-            );
-            let reveal_url = url.clone();
-            rows.push(
-                row(
-                    SharedString::from("present-reveal"),
-                    Lead::Glyph("folder-open-outline"),
-                    if preferred.is_none() {
-                        cx.t_with(
-                            "open-in-app",
-                            "path.appDefault",
-                            &[("app", cx.t("open-in-app", "path.reveal").as_ref())],
-                        )
-                    } else {
-                        cx.t("open-in-app", "path.reveal")
-                    },
-                    true,
-                    Box::new(move |hero, window, cx| {
-                        hero.present_action(reveal_url.clone(), true, None, window, cx)
-                    }),
-                    cx,
-                )
-                .into_any_element(),
-            );
+                );
+            }
         }
         let context = menu.context;
         Some(
