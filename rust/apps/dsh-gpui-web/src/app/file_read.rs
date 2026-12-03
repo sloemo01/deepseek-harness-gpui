@@ -216,6 +216,7 @@ impl Hero {
                             mark,
                             scroll,
                             bar,
+                            selection: Default::default(),
                         });
                     }
                     Err(failure) => {

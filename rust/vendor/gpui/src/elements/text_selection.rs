@@ -169,6 +169,13 @@ impl TextSelection {
         }
         (!out.is_empty()).then_some(out)
     }
+
+    /// The selected ends as a row and a byte index into its text, for content
+    /// whose rows hold one text each.
+    pub fn rows(&self) -> Option<Range<(usize, usize)>> {
+        let range = self.0.borrow().range()?;
+        Some((range.start.0, range.start.2)..(range.end.0, range.end.2))
+    }
 }
 
 impl Selection {

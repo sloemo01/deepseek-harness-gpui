@@ -95,6 +95,7 @@ pub(super) struct Preview {
     pub(super) mark: Option<Rc<LineMark>>,
     pub(super) scroll: ScrollHandle,
     pub(super) bar: Scrollbar,
+    pub(super) selection: gpui::TextSelection,
 }
 
 pub(super) struct LineMark {

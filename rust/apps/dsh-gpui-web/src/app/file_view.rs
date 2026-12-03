@@ -450,7 +450,7 @@ impl Hero {
         let content = match viewer {
             Viewer::Markdown => {
                 let split = split_frontmatter(&preview.text);
-                div()
+                let document = div()
                     .px(px(12.0))
                     .py(px(10.0))
                     .text_size(px(14.0))
@@ -466,8 +466,8 @@ impl Hero {
                         &format!("file:{}", preview.path),
                         &md::Mentions::default(),
                         cx,
-                    ))
-                    .into_any_element()
+                    ));
+                gpui::selectable_row(&preview.selection, 0, document).into_any_element()
             }
             _ => {
                 let numbered = viewer == Viewer::Code;
@@ -496,7 +496,9 @@ impl Hero {
                             Some((from..to, span.style(theme.appearance)?))
                         })
                         .collect();
-                    rows.push(
+                    rows.push(gpui::selectable_row(
+                        &preview.selection,
+                        ix,
                         div()
                             .relative()
                             .flex()
@@ -511,7 +513,9 @@ impl Hero {
                                         .w(px(gutter))
                                         .mr(px(12.0))
                                         .text_color(p.alias_label_tertiary)
-                                        .child((preview.first + ix as u64).to_string()),
+                                        .child(gpui::unselectable(
+                                            (preview.first + ix as u64).to_string(),
+                                        )),
                                 )
                             })
                             .child(
@@ -527,7 +531,7 @@ impl Hero {
                                     .filter(|target| mark && target.index == ix)
                                     .map(|target| self.line_mark(target, &preview.scroll, cx)),
                             ),
-                    );
+                    ));
                 }
                 let column = div()
                     .flex()
@@ -628,9 +632,46 @@ impl Hero {
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    .child(super::selection::layer(
+                        preview.selection.clone(),
+                        {
+                            let scroll = preview.scroll.clone();
+                            move |step, window, _| {
+                                let offset = scroll.offset();
+                                let y =
+                                    (offset.y - step).clamp(-scroll.max_offset().height, px(0.0));
+                                scroll.set_offset(gpui::point(offset.x, y));
+                                window.refresh();
+                            }
+                        },
+                        cx,
+                    ))
                     .child(scroller)
                     .child(bar),
             )
             .into_any_element()
     }
+
+    /// The text selected in a file preview.
+    pub(super) fn selected_preview_text(&self) -> Option<String> {
+        self.panels
+            .previews
+            .iter()
+            .find_map(|preview| match self.file_viewer(&preview.path) {
+                Viewer::Markdown => Some(md::without_padding(&preview.selection.text()?)),
+                _ => {
+                    let range = preview.selection.rows()?;
+                    let from = text_offset(&preview.text, range.start)?;
+                    let to = text_offset(&preview.text, range.end)?;
+                    preview.text.get(from..to).map(str::to_owned)
+                }
+            })
+    }
+}
+
+/// Byte offset in `text` of a line index and a byte index in that line.
+fn text_offset(text: &str, (line, index): (usize, usize)) -> Option<usize> {
+    let start: usize = text.split('\n').take(line).map(|line| line.len() + 1).sum();
+    let length = text.get(start..)?.split('\n').next()?.len();
+    Some(start + index.min(length))
 }
