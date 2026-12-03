@@ -43,6 +43,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 pub(super) mod store;
+mod strip;
 
 use super::Hero;
 use super::browser::BrowserPane;
@@ -592,6 +593,7 @@ impl gpui::Render for DiffHover {
 pub(super) struct Pane {
     tabs: Vec<Tab>,
     active: usize,
+    strip: strip::Strip,
     navigator: Navigator,
 }
 
@@ -2720,11 +2722,12 @@ impl Hero {
             };
             let rest = gpui::Hsla::from(p.alias_bg_base);
             let fill = if active && !lone_start {
-                rest.blend(p.alias_interactive_bg_hover_solid.into())
+                rest.blend(p.alias_markdown_tag.into())
             } else {
                 rest
             };
-            let hovered = fill.blend(hover.into());
+            // Hovering replaces the active chip's fill.
+            let hovered = rest.blend(hover.into());
             let fade = move |color: gpui::Hsla| {
                 gpui::linear_gradient(
                     90.0,
@@ -2767,7 +2770,7 @@ impl Hero {
                         p.alias_label_secondary
                     })
                     .when(active && !lone_start, |tab| {
-                        tab.bg(p.alias_interactive_bg_hover_solid)
+                        tab.bg(p.alias_markdown_tag)
                     })
                     .when(!lone_start, |tab| tab.hover(move |style| style.bg(hovered)))
                     .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(hover))
@@ -2923,7 +2926,7 @@ impl Hero {
         }
         let lone_start = pane.tabs == [Tab::Start];
         strip
-            .child(tabs)
+            .child(pane.strip.render(tabs, pane.active, pane.tabs.len(), cx))
             .when(!lone_start, |strip| {
                 strip.child(
                     tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
