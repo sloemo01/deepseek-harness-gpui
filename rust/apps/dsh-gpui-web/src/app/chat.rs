@@ -167,6 +167,8 @@ pub(super) enum ChatLine {
         key: String,
         trigger: Trigger,
         expanded: bool,
+        /// Set on the first row, and after a closed turn's empty tail.
+        gap: f32,
     },
     /// Divider after the history a forked session inherited.
     Inherited {
@@ -624,6 +626,7 @@ pub(super) fn derive_lines(
                 expanded: expanded.contains(&key),
                 key,
                 trigger: trigger.clone(),
+                gap: if lines.is_empty() { 16.0 } else { 4.0 },
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
@@ -1058,6 +1061,10 @@ pub(super) fn derive_lines(
                 *gap = Some(8.0);
             }
             *earlier = Some(ix) != last_user;
+        } else if let ChatLine::Trigger { gap, .. } = line
+            && follows
+        {
+            *gap = 8.0;
         }
     }
     *texts = kept;
@@ -1606,6 +1613,7 @@ pub(super) fn render_line(
             key,
             trigger,
             expanded,
+            gap,
         } => {
             let title = cx.t("chat", trigger.title);
             let body = if trigger.compact {
@@ -1702,7 +1710,7 @@ pub(super) fn render_line(
                     })
                     .into_any_element()
             };
-            (if trigger.compact { 16.0 } else { 4.0 }, body)
+            (*gap, body)
         }
         ChatLine::Inherited { .. } => {
             let label = cx.t("chat", "message.inheritedHistory");

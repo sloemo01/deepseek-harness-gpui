@@ -989,13 +989,15 @@ impl Hero {
         let queue_changed = value.pointer("/event/type").and_then(Value::as_str)
             == Some("agent/inbox/spliced");
         self.sync_queue();
-        // Todo, plan and goal events change the composer dock mid-turn.
+        // Todo, plan and goal events change the composer dock mid-turn, and a
+        // new turn clears the previous turn's list.
         let dock_event = value.get("type").and_then(Value::as_str) == Some("event")
             && value
                 .pointer("/event/type")
                 .and_then(Value::as_str)
                 .is_some_and(|kind| {
-                    kind.starts_with("todo/")
+                    kind == "turn/start"
+                        || kind.starts_with("todo/")
                         || kind.starts_with("plan/")
                         || kind.starts_with("goal/")
                         || kind == "subagent/catalog"
