@@ -264,12 +264,12 @@ impl Hero {
 
     /// The session row being dragged, when the right sidebar can show it.
     pub(super) fn dragged_aside(&self, cx: &App) -> Option<SharedString> {
-        let open = self.turn.session.as_deref()?;
+        let open = self.turn.session.as_deref();
         if !cx.has_active_drag() || self.pages.active.is_some() {
             return None;
         }
         let id = self.sessions.list.read(cx).dragged_session()?;
-        (id.as_ref() != open).then_some(id)
+        (Some(id.as_ref()) != open).then_some(id)
     }
 
     /// Where a dragged session can be dropped; the caller places it. `pane` is
