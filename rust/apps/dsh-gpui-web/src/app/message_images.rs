@@ -1,0 +1,716 @@
+//! Images and files sent with a message: their place above the bubble, the
+//! images' loading, and the full-size preview.
+
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
+
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
+use dsh_ui_prelude::{
+    ActiveTheme, Localize,
+    components::{hairline, truncated},
+    icon,
+    metrics::radius,
+};
+use gpui::{
+    AnyElement, App, Context, Div, FocusHandle, FontWeight, ObjectFit, RenderImage, SharedString,
+    WeakEntity, Window, div, img, prelude::*, px,
+};
+use serde_json::{Value, json};
+
+use super::{Hero, attachments};
+
+const NS: &str = "conversation";
+/// Long edge of a lone image.
+const SINGLE: f32 = 240.0;
+/// Device pixels per CSS pixel of the images kept for the transcript.
+const DENSITY: f32 = 2.0;
+/// Edge of the square tile, in pixels.
+const TILE: f64 = 128.0;
+/// Edge of the pieces a preview is drawn in; the atlas takes no larger image
+/// than 1024px, and four of these fill one of its textures.
+const PIECE: u32 = 512;
+/// Longest edge of a preview, in pixels.
+const PREVIEW_EDGE: f32 = 2560.0;
+/// Decoded pixels kept in memory.
+const DECODED_BYTES: usize = 32 << 20;
+
+/// One attachment of a sent message, in message order.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Attached {
+    Image(Picture),
+    File { name: SharedString, bytes: u64 },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Picture {
+    key: String,
+    source: Source,
+    size: Option<(f32, f32)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Source {
+    /// An image the Host keeps, by its attachment reference.
+    Stored(Value),
+    /// An image still in the composer, or in a message being sent.
+    Local(web_sys::File),
+}
+
+pub(super) struct Loaded {
+    /// The original, for the full-size preview.
+    blob: web_sys::Blob,
+    /// The image as a lone attachment shows it.
+    single: Arc<RenderImage>,
+    /// Centre crop for square tiles.
+    square: Arc<RenderImage>,
+    natural: (f32, f32),
+}
+
+enum State {
+    Loading,
+    Ready(Rc<Loaded>),
+    Failed,
+}
+
+/// Decoded images by key, with the order in which they were last drawn.
+#[derive(Default)]
+struct Images {
+    states: HashMap<String, (State, u64)>,
+    drawn: u64,
+}
+
+impl Images {
+    /// Least recently drawn images beyond `DECODED_BYTES`, removed. The newest
+    /// one stays whatever its size.
+    fn trim(&mut self) -> Vec<Rc<Loaded>> {
+        let mut ready: Vec<_> = self
+            .states
+            .iter()
+            .filter_map(|(key, (state, drawn))| match state {
+                State::Ready(loaded) => Some((*drawn, loaded.bytes(), key.clone())),
+                _ => None,
+            })
+            .collect();
+        ready.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        let mut total = 0;
+        ready
+            .into_iter()
+            .enumerate()
+            .filter(|(ix, (_, bytes, _))| {
+                total += bytes;
+                *ix > 0 && total > DECODED_BYTES
+            })
+            .filter_map(|(_, (_, _, key))| match self.states.remove(&key)?.0 {
+                State::Ready(loaded) => Some(loaded),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+impl Loaded {
+    fn bytes(&self) -> usize {
+        self.single.as_bytes(0).map_or(0, <[u8]>::len)
+    }
+}
+
+thread_local! {
+    static IMAGES: RefCell<Images> = RefCell::default();
+}
+
+/// Attachments of the content `blocks` of a logged or queued message.
+pub(super) fn from_blocks<'a>(blocks: impl IntoIterator<Item = &'a Value>) -> Rc<[Attached]> {
+    blocks
+        .into_iter()
+        .filter_map(|block| {
+            let stored = block
+                .get("attachment")
+                .filter(|stored| stored.is_object())?;
+            match block["type"].as_str()? {
+                "image" => Some(Attached::Image(Picture {
+                    key: stored["attachmentId"].as_str()?.to_owned(),
+                    size: stored["width"]
+                        .as_f64()
+                        .zip(stored["height"].as_f64())
+                        .map(|(width, height)| (width as f32, height as f32)),
+                    source: Source::Stored(stored.clone()),
+                })),
+                "file" => Some(Attached::File {
+                    name: stored["name"].as_str()?.to_owned().into(),
+                    bytes: stored["bytes"].as_u64().unwrap_or_default(),
+                }),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// Attachments of a message being sent, read from the local files.
+pub(super) fn from_files(files: &[attachments::Attachment]) -> Rc<[Attached]> {
+    files
+        .iter()
+        .map(|row| match Picture::local(row) {
+            Some(picture) => Attached::Image(picture),
+            None => Attached::File {
+                name: row.file.name().into(),
+                bytes: row.file.size() as u64,
+            },
+        })
+        .collect()
+}
+
+async fn decode(blob: web_sys::Blob) -> Option<Loaded> {
+    let (drawn, natural) = attachments::decode(&blob, |width, height| {
+        let (w, h) = single_fit((width as f32, height as f32));
+        let ratio = f64::from(w / h);
+        let single = (
+            (
+                0.0,
+                0.0,
+                width.min(height * ratio),
+                height.min(width / ratio),
+            ),
+            (f64::from(w * DENSITY), f64::from(h * DENSITY)),
+        );
+        let side = width.min(height);
+        let square = (
+            ((width - side) / 2.0, (height - side) / 2.0, side, side),
+            (TILE, TILE),
+        );
+        vec![single, square]
+    })
+    .await?;
+    let [single, square] = drawn.try_into().ok()?;
+    Some(Loaded {
+        blob,
+        single,
+        square,
+        natural,
+    })
+}
+
+/// The bytes of a `session/attachment` result.
+fn stored_blob(value: &Value) -> Option<web_sys::Blob> {
+    let media_type = value.pointer("/attachment/mediaType")?.as_str()?;
+    // `atob` returns one character per byte.
+    let text = web_sys::window()?.atob(value["data"].as_str()?).ok()?;
+    let bytes: Vec<u8> = text.chars().map(|byte| byte as u8).collect();
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes.as_slice()));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type(media_type);
+    web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).ok()
+}
+
+async fn fetch(session: String, reference: Value) -> Result<Loaded, String> {
+    let args = json!({"request": {"sessionId": session, "attachment": reference}});
+    let value: Value = crate::transport::unary("session/attachment", args).await?;
+    let blob = stored_blob(&value).ok_or("unreadable attachment")?;
+    decode(blob).await.ok_or_else(|| "undecodable image".into())
+}
+
+async fn read(source: Source, session: Option<String>) -> Result<Loaded, String> {
+    match source {
+        Source::Stored(reference) => fetch(session.ok_or("no session")?, reference).await,
+        Source::Local(file) => decode(file.into())
+            .await
+            .ok_or_else(|| "undecodable image".into()),
+    }
+}
+
+impl Picture {
+    /// The image of a composer attachment, `None` for other files.
+    pub(super) fn local(row: &attachments::Attachment) -> Option<Self> {
+        attachments::is_image(&row.file.type_()).then(|| Self {
+            key: format!("local:{}", row.id),
+            source: Source::Local(row.file.clone()),
+            size: None,
+        })
+    }
+
+    /// The decoded image, `None` while it loads and an error once it failed.
+    /// The first call starts the loading.
+    pub(super) fn loaded(&self, session: Option<&str>, cx: &App) -> Result<Option<Rc<Loaded>>, ()> {
+        let known = IMAGES.with_borrow_mut(|images| {
+            images.drawn += 1;
+            let now = images.drawn;
+            match images.states.get_mut(&self.key) {
+                Some((state, drawn)) => {
+                    *drawn = now;
+                    match state {
+                        State::Loading => Some(Ok(None)),
+                        State::Ready(loaded) => Some(Ok(Some(loaded.clone()))),
+                        State::Failed => Some(Err(())),
+                    }
+                }
+                None => {
+                    images
+                        .states
+                        .insert(self.key.clone(), (State::Loading, now));
+                    None
+                }
+            }
+        });
+        if let Some(state) = known {
+            return state;
+        }
+        let key = self.key.clone();
+        let image = read(self.source.clone(), session.map(str::to_owned));
+        cx.spawn(async move |cx| {
+            let state = match image.await {
+                Ok(loaded) => State::Ready(Rc::new(loaded)),
+                Err(error) => {
+                    log::warn!("message image: {error}");
+                    State::Failed
+                }
+            };
+            let dropped = IMAGES.with_borrow_mut(|images| {
+                images.drawn += 1;
+                let now = images.drawn;
+                images.states.insert(key, (state, now));
+                images.trim()
+            });
+            let _ = cx.update(|cx| {
+                for loaded in dropped {
+                    cx.drop_image(loaded.single.clone(), None);
+                    cx.drop_image(loaded.square.clone(), None);
+                }
+                cx.refresh_windows();
+            });
+        })
+        .detach();
+        Ok(None)
+    }
+
+    fn retry(&self) {
+        IMAGES.with_borrow_mut(|images| images.states.remove(&self.key));
+    }
+}
+
+impl Loaded {
+    /// The image cropped to a square tile.
+    pub(super) fn square(&self) -> Arc<RenderImage> {
+        self.square.clone()
+    }
+}
+
+/// Display size of a lone image: its long edge at 240px, its shape at most 4:1,
+/// and never larger than the image itself.
+fn single_fit((width, height): (f32, f32)) -> (f32, f32) {
+    let ratio = (width / height).clamp(0.25, 4.0);
+    let (w, h) = if ratio >= 1.0 {
+        (SINGLE, SINGLE / ratio)
+    } else {
+        (SINGLE * ratio, SINGLE)
+    };
+    let scale = (width / w).min(height / h).min(1.0);
+    ((w * scale).round().max(1.0), (h * scale).round().max(1.0))
+}
+
+/// The attachments of one message, in a row that wraps to the bubble's side.
+pub(super) fn row(
+    key: &str,
+    attached: &[Attached],
+    session: Option<&str>,
+    max_width: f32,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let tile = attached.len() > 1;
+    (!attached.is_empty()).then(|| {
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_end()
+            .gap(px(8.0))
+            .w(px(max_width))
+            .children(attached.iter().enumerate().map(|(ix, item)| match item {
+                Attached::Image(picture) => image(
+                    format!("{key}:image:{ix}"),
+                    picture,
+                    session,
+                    tile,
+                    hero,
+                    cx,
+                ),
+                Attached::File { name, bytes } => file_card(name, *bytes, cx),
+            }))
+            .into_any_element()
+    })
+}
+
+fn image(
+    id: String,
+    picture: &Picture,
+    session: Option<&str>,
+    tile: bool,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let loaded = picture.loaded(session, cx);
+    let (width, height) = if tile {
+        (64.0, 64.0)
+    } else {
+        let natural = loaded
+            .as_ref()
+            .ok()
+            .and_then(|loaded| Some(loaded.as_ref()?.natural));
+        let (width, height) = picture
+            .size
+            .or(natural)
+            .map_or((SINGLE, SINGLE), single_fit);
+        (width.max(44.0), height.max(44.0))
+    };
+    let frame = div()
+        .id(SharedString::from(id))
+        .relative()
+        .flex_none()
+        .overflow_hidden()
+        .cursor_pointer()
+        .text_size(px(12.0))
+        .line_height(px(18.0))
+        .text_color(p.alias_label_tertiary);
+    let Ok(loaded) = loaded else {
+        let failed = picture.clone();
+        return frame
+            .max_w(px(SINGLE))
+            .border(hairline())
+            .border_color(p.alias_border_l2_darkmode_thin)
+            .bg(p.alias_interactive_bg_hover_danger)
+            .map(|frame| {
+                if tile {
+                    frame.size(px(64.0)).p(px(4.0)).rounded(px(radius::XL))
+                } else {
+                    frame.px(px(12.0)).py(px(10.0)).rounded(px(radius::MD))
+                }
+            })
+            .on_click(move |_, window, _| {
+                failed.retry();
+                window.refresh();
+            })
+            .child(cx.t(NS, "image.loadFailed"))
+            .into_any_element();
+    };
+    let frame = frame
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(width))
+        .h(px(height))
+        .rounded(px(radius::XL))
+        .bg(p.alias_interactive_bg_hover);
+    let outline = div()
+        .absolute()
+        .inset_0()
+        .rounded(px(radius::XL))
+        .border(hairline())
+        .border_color(p.alias_border_l2_darkmode_thin);
+    match loaded {
+        None => frame.child(
+            div()
+                .when(tile, |label| label.px(px(4.0)).text_center())
+                .child(cx.t(NS, "image.loading")),
+        ),
+        Some(loaded) => {
+            let (hero, shown) = (hero.clone(), loaded.clone());
+            let source = if tile { &loaded.square } else { &loaded.single };
+            frame
+                .on_click(move |_, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&shown, window, cx));
+                })
+                .child(
+                    img(source.clone())
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .rounded(px(radius::XL)),
+                )
+        }
+    }
+    .child(outline)
+    .into_any_element()
+}
+
+fn file_card(name: &SharedString, bytes: u64, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let meta = super::composer_files::file_meta(name, bytes);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(10.0))
+        .w(px(240.0))
+        .min_h(px(64.0))
+        .px(px(12.0))
+        .py(px(8.0))
+        .rounded(px(radius::LG))
+        .border(hairline())
+        .border_color(p.alias_border_l2)
+        .bg(p.specific_input_major)
+        .child(
+            div()
+                .flex_none()
+                .size(px(28.0))
+                .child(FileTypeIcon::path(name.to_string()).size(28.0).render(cx)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    truncated(name.clone())
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary),
+                )
+                .child(
+                    truncated(meta)
+                        .text_size(px(12.0))
+                        .line_height(px(15.0))
+                        .text_color(p.alias_label_tertiary),
+                ),
+        )
+        .into_any_element()
+}
+
+/// The 24px image of a queued message.
+pub(super) fn queued(picture: &Picture, session: Option<&str>, cx: &App) -> Div {
+    let p = cx.theme().palette;
+    let loaded = picture.loaded(session, cx).ok().flatten();
+    div()
+        .relative()
+        .flex_none()
+        .size(px(24.0))
+        .rounded(px(radius::XS))
+        .bg(p.alias_bg_base)
+        .children(loaded.map(|loaded| {
+            img(loaded.square.clone())
+                .size_full()
+                .rounded(px(radius::XS))
+        }))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(radius::XS))
+                .border(hairline())
+                .border_color(p.alias_border_l1),
+        )
+}
+
+/// One part of a preview: its image and its place and size in device pixels.
+struct Piece {
+    image: Arc<RenderImage>,
+    at: (u32, u32),
+    size: (u32, u32),
+}
+
+/// The open full-size preview.
+pub(super) struct Lightbox {
+    loaded: Rc<Loaded>,
+    /// Device pixels the pieces were, or are being, drawn at.
+    size: (u32, u32),
+    pieces: Vec<Piece>,
+    focus: FocusHandle,
+    before: Option<FocusHandle>,
+}
+
+impl Lightbox {
+    fn drop_pieces(&mut self, cx: &mut App) {
+        for piece in self.pieces.drain(..) {
+            cx.drop_image(piece.image, None);
+        }
+    }
+}
+
+fn piece_places((width, height): (u32, u32)) -> Vec<((u32, u32), (u32, u32))> {
+    let steps = |length: u32| {
+        (0..length)
+            .step_by(PIECE as usize)
+            .map(move |start| (start, PIECE.min(length - start)))
+    };
+    steps(height)
+        .flat_map(|(y, h)| steps(width).map(move |(x, w)| ((x, y), (w, h))))
+        .collect()
+}
+
+impl Hero {
+    pub(super) fn open_lightbox(
+        &mut self,
+        loaded: &Rc<Loaded>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = cx.focus_handle();
+        self.lightbox = Some(Lightbox {
+            loaded: loaded.clone(),
+            size: (0, 0),
+            pieces: Vec::new(),
+            focus: focus.clone(),
+            before: window.focused(cx),
+        });
+        window.focus(&focus);
+        cx.notify();
+    }
+
+    /// Redraw the open preview at `size` device pixels.
+    fn draw_lightbox(&mut self, size: (u32, u32), cx: &mut Context<Self>) {
+        let Some(open) = self.lightbox.as_mut().filter(|open| open.size != size) else {
+            return;
+        };
+        open.size = size;
+        let loaded = open.loaded.clone();
+        cx.spawn(async move |hero, cx| {
+            let places = piece_places(size);
+            let crops = places.clone();
+            let drawn = attachments::decode(&loaded.blob, move |width, height| {
+                let (sx, sy) = (width / f64::from(size.0), height / f64::from(size.1));
+                crops
+                    .into_iter()
+                    .map(|((x, y), (w, h))| {
+                        let (w, h) = (f64::from(w), f64::from(h));
+                        (
+                            (f64::from(x) * sx, f64::from(y) * sy, w * sx, h * sy),
+                            (w, h),
+                        )
+                    })
+                    .collect()
+            })
+            .await;
+            let Some((images, _)) = drawn else {
+                return;
+            };
+            let _ = hero.update(cx, |hero, cx| {
+                let Some(open) = hero
+                    .lightbox
+                    .as_mut()
+                    .filter(|open| open.size == size && Rc::ptr_eq(&open.loaded, &loaded))
+                else {
+                    return;
+                };
+                open.drop_pieces(cx);
+                open.pieces = images
+                    .into_iter()
+                    .zip(places)
+                    .map(|(image, (at, size))| Piece { image, at, size })
+                    .collect();
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn close_lightbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(mut open) = self.lightbox.take() {
+            open.drop_pieces(cx);
+            if let Some(before) = open.before {
+                window.focus(&before);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Oracle `ImageLightbox`: the original over a dimmed page.
+    pub(super) fn lightbox(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let natural = self.lightbox.as_ref()?.loaded.natural;
+        let theme = cx.theme();
+        let p = theme.palette;
+        let shadow = theme.elevation_prominent(p.alias_border_l4);
+        let viewport = window.viewport_size();
+        let (width, height) = natural;
+        let scale = ((f32::from(viewport.width) - 80.0).min(1600.0) / width)
+            .min((f32::from(viewport.height) - 80.0) / height)
+            .clamp(0.0, 1.0);
+        let device = window.scale_factor();
+        // Pieces keep whole device pixels, so their edges meet without seams.
+        let snap = |length: f32| (length * device).round().max(1.0) / device;
+        let (width, height) = (snap(width * scale), snap(height * scale));
+        let left = snap((f32::from(viewport.width) - width) / 2.0);
+        let top = snap((f32::from(viewport.height) - height) / 2.0);
+        let density = device.min(PREVIEW_EDGE / width.max(height));
+        let size = (
+            (width * density).round().max(1.0) as u32,
+            (height * density).round().max(1.0) as u32,
+        );
+        self.draw_lightbox(size, cx);
+        let open = self.lightbox.as_ref()?;
+        let drawn = open.pieces.last().map_or((1, 1), |last| {
+            (last.at.0 + last.size.0, last.at.1 + last.size.1)
+        });
+        let (sx, sy) = (width / drawn.0 as f32, height / drawn.1 as f32);
+        Some(
+            div()
+                .id("image-lightbox")
+                .track_focus(&open.focus)
+                .occlude()
+                .absolute()
+                .inset_0()
+                .bg(p.alias_bg_mask_1)
+                .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    if event.keystroke.key == "escape" {
+                        hero.close_lightbox(window, cx);
+                    }
+                }))
+                .on_click(cx.listener(|hero, _, window, cx| hero.close_lightbox(window, cx)))
+                .child(
+                    div()
+                        .id("image-lightbox-image")
+                        .absolute()
+                        .left(px(left))
+                        .top(px(top))
+                        .w(px(width))
+                        .h(px(height))
+                        .rounded(px(radius::LG))
+                        .bg(p.specific_input_major)
+                        .shadow(shadow)
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .children(open.pieces.iter().map(|piece| {
+                            let ((x, y), (w, h)) = (piece.at, piece.size);
+                            let (right, bottom) = (x + w == drawn.0, y + h == drawn.1);
+                            img(piece.image.clone())
+                                .absolute()
+                                .left(px(x as f32 * sx))
+                                .top(px(y as f32 * sy))
+                                .w(px(w as f32 * sx))
+                                .h(px(h as f32 * sy))
+                                .when(x == 0 && y == 0, |img| img.rounded_tl(px(radius::LG)))
+                                .when(right && y == 0, |img| img.rounded_tr(px(radius::LG)))
+                                .when(x == 0 && bottom, |img| img.rounded_bl(px(radius::LG)))
+                                .when(right && bottom, |img| img.rounded_br(px(radius::LG)))
+                        })),
+                )
+                .child(
+                    div()
+                        .id("image-lightbox-close")
+                        .absolute()
+                        .top(px(20.0))
+                        .right(px(20.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(36.0))
+                        .rounded_full()
+                        .border(hairline())
+                        .border_color(p.alias_border_l2_darkmode_thin)
+                        .bg(p.specific_input_major)
+                        .cursor_pointer()
+                        .on_click(cx.listener(|hero, _, window, cx| {
+                            cx.stop_propagation();
+                            hero.close_lightbox(window, cx);
+                        }))
+                        .child(
+                            icon("close-outline")
+                                .size(18.0)
+                                .color(p.alias_label_primary),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+}

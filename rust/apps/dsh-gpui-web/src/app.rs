@@ -33,12 +33,14 @@ mod activity;
 mod add_workspace;
 mod approval;
 mod attachments;
+mod message_images;
 mod automation_page;
 mod browser;
 mod cards;
 mod chat;
 mod clip;
 mod composer;
+mod composer_files;
 mod connection;
 mod context_row;
 mod dock;
@@ -222,6 +224,8 @@ struct Hero {
     jobs: Option<jobs::Jobs>,
     subagents: subagents::Subagents,
     team_board: team::TeamBoard,
+    lightbox: Option<message_images::Lightbox>,
+    file_events: composer_files::FileEvents,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -452,6 +456,8 @@ impl Hero {
             jobs: None,
             subagents: Default::default(),
             team_board: Default::default(),
+            lightbox: None,
+            file_events: composer_files::FileEvents::install(window, cx),
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,
@@ -905,6 +911,7 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        self.reset_file_target();
         self.open_pending_plan_review(window, cx);
         self.focus_pending_answer(window, cx);
         let left = self.left_sidebar(window, cx);
@@ -972,6 +979,14 @@ impl Render for Hero {
                         .child(self.shortcuts.view.clone()),
                 )
                 .with_priority(3),
+            )
+            .children(
+                self.lightbox(window, cx)
+                    .map(|lightbox| gpui::deferred(lightbox).with_priority(3)),
+            )
+            .children(
+                self.drop_overlay(cx)
+                    .map(|overlay| gpui::deferred(overlay).with_priority(4)),
             )
             .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
             .child(browser::sweep())
@@ -1130,7 +1145,7 @@ impl Hero {
                         div()
                             .w_full()
                             .children(self.composer_dock(window, cx))
-                            .child(self.composer.clone()),
+                            .child(self.file_target()),
                     )
                     .when_some(
                         self.turn.error.clone().or_else(|| self.host_error.clone()),

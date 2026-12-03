@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 /// Fixed texture dimensions and per-kind cap.
 pub(crate) const ATLAS_TEXTURE_SIZE: i32 = 1024;
-pub(crate) const MAX_TEXTURES_PER_KIND: usize = 4;
+pub(crate) const MAX_TEXTURES_PER_KIND: usize = 8;
 
 /// Fraction of evictable tiles released per eviction pass, which amortizes the
 /// sort over many allocations.

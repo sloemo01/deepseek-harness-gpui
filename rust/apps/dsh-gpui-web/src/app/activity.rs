@@ -5,7 +5,10 @@
 //! Tool classification and summary keys mirror the oracle `tool-call-model`
 //! (`TOOL_VARIANTS` and `deriveSummary`), as ported in the Leptos client.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    rc::Rc,
+};
 
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
 use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
@@ -15,6 +18,7 @@ use gpui::SharedString;
 use serde_json::Value;
 
 use super::context_row::Injected;
+use super::message_images::{Attached, from_blocks};
 use dsh_client_ui_core::interaction::{QuestionReplyPairs, question_reply_pairs};
 #[cfg(test)]
 use dsh_client_ui_core::interaction::question_reply_values;
@@ -892,6 +896,7 @@ fn request_of(message: &Value) -> Option<String> {
 pub(super) struct Waiting {
     pub text: SharedString,
     pub time: Option<i64>,
+    pub attached: Rc<[Attached]>,
 }
 
 #[derive(Default)]
@@ -924,6 +929,7 @@ impl SteeringInbox {
                         .map(|queued| queued.text.into())
                         .unwrap_or_default(),
                     time,
+                    attached: from_blocks(message["content"].as_array().into_iter().flatten()),
                 });
                 Some((id, waiting))
             })
@@ -1055,7 +1061,7 @@ impl Activity {
             .pending
             .iter()
             .filter_map(|(id, waiting)| Some((id.as_str(), waiting.as_ref()?)))
-            .filter(|(_, waiting)| !waiting.text.is_empty())
+            .filter(|(_, waiting)| !waiting.text.is_empty() || !waiting.attached.is_empty())
     }
 
     pub(super) fn steering(&self, seq: i64) -> Option<Steering> {

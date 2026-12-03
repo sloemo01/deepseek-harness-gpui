@@ -19,6 +19,7 @@ use gpui::{
 use serde_json::{Value, json};
 
 use super::Hero;
+use super::message_images::{self, Attached, Picture, from_blocks};
 use crate::transport::{self, UnaryFailure};
 
 /// Six text lines plus the editor's padding and border.
@@ -35,7 +36,7 @@ pub(super) struct Queued {
     pub(super) text: SharedString,
     /// Only a text-only message can be edited.
     editable: bool,
-    images: usize,
+    images: Vec<Picture>,
     files: Vec<(SharedString, u64)>,
 }
 
@@ -55,10 +56,13 @@ impl Queued {
                 .map(str::to_owned),
             text: text.into(),
             editable: blocks.iter().all(|block| block["type"] == "text"),
-            images: blocks
+            images: from_blocks(blocks)
                 .iter()
-                .filter(|block| block["type"] == "image" && block["attachment"].is_object())
-                .count(),
+                .filter_map(|item| match item {
+                    Attached::Image(picture) => Some(picture.clone()),
+                    Attached::File { .. } => None,
+                })
+                .collect(),
             files: blocks
                 .iter()
                 .filter(|block| block["type"] == "file")
@@ -495,7 +499,7 @@ impl Hero {
         };
         let preview = row.text.split_whitespace().collect::<Vec<_>>().join(" ");
         let edited = Rc::new(row.clone());
-        line.when(row.images + row.files.len() > 0, |line| {
+        line.when(!row.images.is_empty() || !row.files.is_empty(), |line| {
             line.child(
                 div()
                     .flex()
@@ -503,17 +507,8 @@ impl Hero {
                     .gap(px(4.0))
                     .max_w(gpui::relative(0.55))
                     .overflow_hidden()
-                    .children((0..row.images).map(|_| {
-                        div()
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(px(24.0))
-                            .rounded(px(radius::XS))
-                            .border(hairline())
-                            .border_color(p.alias_border_l1)
-                            .bg(p.alias_bg_base)
+                    .children(row.images.iter().map(|picture| {
+                        message_images::queued(picture, self.turn.session.as_deref(), cx)
                     }))
                     .children(row.files.iter().map(|(name, bytes)| file(name, *bytes, cx))),
             )

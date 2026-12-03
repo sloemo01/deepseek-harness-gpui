@@ -131,11 +131,11 @@ fn localized_content(content: &TranscriptRowContent, catalog: &MessageCatalog) -
         TranscriptRowContent::Raw(text) => text.clone(),
         TranscriptRowContent::UserMessage { text, attachments } => {
             let mut out = text.clone();
-            if *attachments > 0 {
+            if !attachments.is_empty() {
                 if !out.is_empty() {
                     out.push_str("\n\n");
                 }
-                let count = attachments.to_string();
+                let count = attachments.len().to_string();
                 out.push_str(
                     &PresentationCopy::TranscriptAttachments
                         .resolve_with(catalog, &[("count", count.as_str())]),

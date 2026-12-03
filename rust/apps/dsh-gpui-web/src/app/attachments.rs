@@ -5,11 +5,10 @@ use std::{
     time::Duration,
 };
 
-use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon, locale::ns};
 use futures::channel::oneshot;
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, Hsla, IntoElement, ParentElement, PathBuilder,
-    RenderImage, Styled, WeakEntity, canvas, div, img, point, prelude::*, px,
+    Animation, AnimationExt, AnyElement, Hsla, IntoElement, PathBuilder, RenderImage, canvas, div,
+    point, prelude::*, px,
 };
 use serde::Deserialize;
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -19,17 +18,13 @@ use web_sys::{
     ProgressEvent, Url, XmlHttpRequest,
 };
 
-use super::Hero;
-
 const UPLOAD_PATH: &str = "/api/session/uploadFileBinary";
-pub(super) const MAX_FILES: usize = 12;
 
 #[derive(Clone)]
 pub(super) struct Attachment {
     pub(super) id: uuid::Uuid,
     pub(super) file: File,
     pub(super) state: Upload,
-    pub(super) thumbnail: Option<Arc<RenderImage>>,
 }
 
 #[derive(Clone)]
@@ -47,48 +42,55 @@ pub(super) fn is_image(media_type: &str) -> bool {
     )
 }
 
-pub(super) async fn thumbnail(file: &File) -> Option<Arc<RenderImage>> {
-    const EDGE: u32 = 128;
-    let source = Url::create_object_url_with_blob(file).ok()?;
+/// A part of an image, `(x, y, width, height)`, and the pixels to draw it at.
+pub(super) type Crop = ((f64, f64, f64, f64), (f64, f64));
+
+/// Decode an image through the browser, with its natural size. `crops` maps
+/// that size to the parts to draw.
+pub(super) async fn decode(
+    blob: &web_sys::Blob,
+    crops: impl FnOnce(f64, f64) -> Vec<Crop>,
+) -> Option<(Vec<Arc<RenderImage>>, (f32, f32))> {
+    let source = Url::create_object_url_with_blob(blob).ok()?;
     let result = async {
         let image = HtmlImageElement::new().ok()?;
         image.set_src(&source);
         JsFuture::from(image.decode()).await.ok()?;
-        let width = f64::from(image.natural_width());
-        let height = f64::from(image.natural_height());
-        let side = width.min(height);
-        if side == 0.0 {
+        let natural = (image.natural_width(), image.natural_height());
+        if natural.0 == 0 || natural.1 == 0 {
             return None;
         }
-        let canvas = OffscreenCanvas::new(EDGE, EDGE).ok()?;
-        let ctx = canvas
-            .get_context("2d")
-            .ok()??
-            .dyn_into::<OffscreenCanvasRenderingContext2d>()
-            .ok()?;
-        let edge = f64::from(EDGE);
-        ctx.draw_image_with_html_image_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
-            &image,
-            (width - side) / 2.0,
-            (height - side) / 2.0,
-            side,
-            side,
-            0.0,
-            0.0,
-            edge,
-            edge,
-        )
-        .ok()?;
-        let mut bytes = ctx.get_image_data(0.0, 0.0, edge, edge).ok()?.data().0;
-        for pixel in bytes.chunks_exact_mut(4) {
-            pixel.swap(0, 2);
-        }
-        let rgba = image::RgbaImage::from_raw(EDGE, EDGE, bytes)?;
-        Some(Arc::new(RenderImage::new([image::Frame::new(rgba)])))
+        let drawn = crops(natural.0.into(), natural.1.into())
+            .into_iter()
+            .map(|crop| draw(&image, crop))
+            .collect::<Option<Vec<_>>>()?;
+        Some((drawn, (natural.0 as f32, natural.1 as f32)))
     }
     .await;
     let _ = Url::revoke_object_url(&source);
     result
+}
+
+fn draw(
+    image: &HtmlImageElement,
+    ((x, y, w, h), (width, height)): Crop,
+) -> Option<Arc<RenderImage>> {
+    let canvas = OffscreenCanvas::new(width as u32, height as u32).ok()?;
+    let ctx = canvas
+        .get_context("2d")
+        .ok()??
+        .dyn_into::<OffscreenCanvasRenderingContext2d>()
+        .ok()?;
+    ctx.draw_image_with_html_image_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
+        image, x, y, w, h, 0.0, 0.0, width, height,
+    )
+    .ok()?;
+    let mut bytes = ctx.get_image_data(0.0, 0.0, width, height).ok()?.data().0;
+    for pixel in bytes.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+    let rgba = image::RgbaImage::from_raw(width as u32, height as u32, bytes)?;
+    Some(Arc::new(RenderImage::new([image::Frame::new(rgba)])))
 }
 
 pub(super) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
@@ -122,7 +124,7 @@ pub(super) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
         input.remove();
         drop(change);
         input.files().map_or_else(Vec::new, |files| {
-            (0..files.length().min(MAX_FILES as u32))
+            (0..files.length())
                 .filter_map(|index| files.get(index))
                 .collect()
         })
@@ -204,7 +206,7 @@ pub(super) async fn upload(
         .map_err(|error| error.to_string())
 }
 
-fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
+pub(super) fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
     let turns = Rc::new(Cell::new(0.0_f32));
     let paint_turns = turns.clone();
     canvas(
@@ -240,7 +242,7 @@ fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
     .into_any_element()
 }
 
-fn upload_progress(
+pub(super) fn upload_progress(
     id: uuid::Uuid,
     progress: Option<f32>,
     image: bool,
@@ -283,170 +285,4 @@ fn progress_offset(t: f32) -> f32 {
         direction,
     );
     -0.7 + 2.9 * eased
-}
-
-pub(super) fn render(
-    rows: &[Attachment],
-    locked: bool,
-    owner: WeakEntity<Hero>,
-    cx: &App,
-) -> Option<AnyElement> {
-    if rows.is_empty() {
-        return None;
-    }
-    let p = cx.theme().palette;
-    Some(
-        div()
-            .flex()
-            .flex_wrap()
-            .gap(px(6.0))
-            .children(rows.iter().map(|row| {
-                let id = row.id;
-                let button = |name: &'static str, glyph, retry| {
-                    let owner = owner.clone();
-                    div()
-                        .id(gpui::SharedString::from(format!("{name}-{id}")))
-                        .size(px(20.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .when(!locked, |button| {
-                            button.cursor_pointer().on_click(move |_, window, cx| {
-                                let _ = owner.update(cx, |hero, cx| {
-                                    hero.change_attachment(id, retry, window, cx)
-                                });
-                            })
-                        })
-                        .child(icon(glyph).size(14.0))
-                };
-                if let Upload::Queued | Upload::Uploading(_) = row.state {
-                    let progress = match row.state {
-                        Upload::Uploading(progress) => progress,
-                        _ => None,
-                    };
-                    if is_image(&row.file.type_()) {
-                        let group = gpui::SharedString::from(format!("pending-image-{id}"));
-                        return div()
-                            .id(group.clone())
-                            .group(group.clone())
-                            .relative()
-                            .flex_none()
-                            .size(px(64.0))
-                            .child(
-                                div()
-                                    .size_full()
-                                    .rounded(px(16.0))
-                                    .overflow_hidden()
-                                    .border(px(0.5))
-                                    .border_color(p.alias_border_l2_darkmode_thin)
-                                    .bg(p.alias_interactive_bg_hover)
-                                    .children(
-                                        row.thumbnail
-                                            .clone()
-                                            .map(|image| img(image).size_full().rounded(px(16.0))),
-                                    ),
-                            )
-                            .when(matches!(row.state, Upload::Uploading(_)), |tile| {
-                                tile.child(upload_progress(
-                                    id,
-                                    progress,
-                                    true,
-                                    p.alias_brand_primary.into(),
-                                    p.specific_file_upload_track.into(),
-                                ))
-                            })
-                            .child(
-                                button("remove-image", "close-fill", false)
-                                    .absolute()
-                                    .top(px(4.0))
-                                    .right(px(4.0))
-                                    .size(px(18.0))
-                                    .rounded_full()
-                                    .bg(p.alias_button_contrast_fill)
-                                    .text_color(p.alias_label_primary_inverted)
-                                    .opacity(0.0)
-                                    .group_hover(group, |button| button.opacity(1.0)),
-                            );
-                    }
-                    return div()
-                        .id(gpui::SharedString::from(format!("pending-file-{id}")))
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .flex_none()
-                        .w(px(240.0))
-                        .h(px(64.0))
-                        .gap(px(10.0))
-                        .rounded(px(16.0))
-                        .border(px(0.5))
-                        .border_color(p.alias_border_l2)
-                        .bg(p.specific_input_major)
-                        .px(px(12.0))
-                        .child(
-                            div()
-                                .size(px(28.0))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(upload_spinner(id, p.alias_label_primary.into())),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(
-                                    dsh_ui_prelude::components::truncated(row.file.name())
-                                        .text_size(px(14.0))
-                                        .line_height(px(22.0))
-                                        .font_weight(gpui::FontWeight::MEDIUM)
-                                        .text_color(p.alias_label_primary),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.0))
-                                        .line_height(px(15.0))
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(cx.t(ns::CONVERSATION, "file.uploading")),
-                                ),
-                        )
-                        .child(
-                            button("remove-file", "close-outline", false)
-                                .absolute()
-                                .right(px(6.0))
-                                .top(px(6.0)),
-                        )
-                        .child(upload_progress(
-                            id,
-                            progress,
-                            false,
-                            p.alias_brand_primary.into(),
-                            p.specific_file_upload_track.into(),
-                        ));
-                }
-                div()
-                    .id(gpui::SharedString::from(format!("file-{id}")))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .max_w(px(220.0))
-                    .rounded(px(6.0))
-                    .border_1()
-                    .border_color(p.alias_border_l2)
-                    .px(px(8.0))
-                    .py(px(3.0))
-                    .text_size(px(12.0))
-                    .child(icon("paperclip-outline").size(14.0))
-                    .child(dsh_ui_prelude::components::truncated(row.file.name()))
-                    .when(matches!(row.state, Upload::Failed), |row| {
-                        row.text_color(p.alias_state_error_primary).child(button(
-                            "retry-file",
-                            "refresh-outline",
-                            true,
-                        ))
-                    })
-                    .child(button("remove-file", "close-outline", false))
-            }))
-            .into_any_element(),
-    )
 }

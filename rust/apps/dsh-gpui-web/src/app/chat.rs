@@ -42,6 +42,7 @@ use super::activity::{
     self, Activity, ChangedFile, LiveTitle, PresentedFile, Step, StepKind, SubmittedPlan, Trigger,
     TurnUsage,
 };
+use super::message_images::{Attached, from_blocks};
 use super::steps::Member;
 use dsh_client_ui_conversation::units::u117c::PopoverViewport;
 use dsh_client_ui_conversation::units::u117c::context_meter::{
@@ -120,6 +121,7 @@ pub(super) enum ChatLine {
     User {
         key: String,
         text: SharedString,
+        attached: Rc<[Attached]>,
         time: Option<i64>,
         /// A later user message exists: the actions reveal on hover only.
         earlier: bool,
@@ -315,6 +317,7 @@ impl Group<'_> {
 pub(super) struct Echo {
     pub(super) request: String,
     pub(super) text: SharedString,
+    pub(super) attached: Rc<[Attached]>,
     pub(super) time: i64,
 }
 
@@ -323,6 +326,7 @@ impl Echo {
         ChatLine::User {
             key: format!("echo:{}", self.request),
             text: self.text.clone(),
+            attached: self.attached.clone(),
             time: Some(self.time),
             earlier: false,
             steering: None,
@@ -583,12 +587,13 @@ pub(super) fn derive_lines(
         }
         let steering_line =
             |row: &TranscriptRow, steering, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
-                let TranscriptRowContent::UserMessage { text, .. } = &row.content else {
+                let TranscriptRowContent::UserMessage { text, attachments } = &row.content else {
                     unreachable!()
                 };
                 ChatLine::User {
                     key: row.key.clone(),
                     text: shared(&row.key, text),
+                    attached: from_blocks(attachments),
                     time: row.time,
                     earlier: false,
                     steering: Some(steering),
@@ -606,11 +611,12 @@ pub(super) fn derive_lines(
             lines.push(steering_line(row, *steering, &mut shared));
         }
         if let Some(user) = group.user
-            && let TranscriptRowContent::UserMessage { text, .. } = &user.content
+            && let TranscriptRowContent::UserMessage { text, attachments } = &user.content
         {
             lines.push(ChatLine::User {
                 key: user.key.clone(),
                 text: shared(&user.key, text),
+                attached: from_blocks(attachments),
                 time: user.time,
                 earlier: false,
                 steering: None,
@@ -1072,6 +1078,7 @@ pub(super) fn derive_lines(
         lines.push(ChatLine::User {
             key: format!("waiting:{id}"),
             text: message.text.clone(),
+            attached: message.attached.clone(),
             time: message.time,
             earlier: false,
             steering: None,
@@ -1583,6 +1590,7 @@ pub(super) fn render_line(
         ChatLine::User {
             key,
             text,
+            attached,
             time,
             earlier,
             steering,
@@ -1599,19 +1607,28 @@ pub(super) fn render_line(
                 .items_end()
                 .child(
                     // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
-                    div().flex().flex_col().items_end().min_w_0().child(
-                        div()
-                            .max_w(px(stack_max))
-                            .px(px(16.0))
-                            .py(px(10.0))
-                            .rounded(px(20.0))
-                            .bg(p.specific_bubble)
-                            .text_size(px(font_size))
-                            .line_height(px(bubble_line))
-                            .text_color(p.alias_label_primary)
-                            .whitespace_normal()
-                            .child(text.clone()),
-                    ),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(8.0))
+                        .min_w_0()
+                        .children(super::message_images::row(
+                            key, attached, session, stack_max, &hero, cx,
+                        ))
+                        .children((!text.is_empty()).then(|| {
+                            div()
+                                .max_w(px(stack_max))
+                                .px(px(16.0))
+                                .py(px(10.0))
+                                .rounded(px(20.0))
+                                .bg(p.specific_bubble)
+                                .text_size(px(font_size))
+                                .line_height(px(bubble_line))
+                                .text_color(p.alias_label_primary)
+                                .whitespace_normal()
+                                .child(text.clone())
+                        })),
                 )
                 .child(
                     div()

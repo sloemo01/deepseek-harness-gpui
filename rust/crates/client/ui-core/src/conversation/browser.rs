@@ -97,7 +97,8 @@ pub enum TranscriptRowKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TranscriptRowContent {
     Raw(String),
-    UserMessage { text: String, attachments: usize },
+    /// A person's message with its `image` and `file` content blocks.
+    UserMessage { text: String, attachments: Vec<Value> },
     ToolRunning { name: String },
     ToolResult { text: Option<String> },
     ToolLifecycle { event: String },
@@ -1105,13 +1106,13 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
 
 struct MessageContent {
     text: String,
-    files: usize,
+    files: Vec<Value>,
 }
 
-fn content_parts(content: Option<&Value>) -> Option<(String, usize)> {
+fn content_parts(content: Option<&Value>) -> Option<(String, Vec<Value>)> {
     let items = content?.as_array()?;
     let mut text = String::new();
-    let mut files = 0usize;
+    let mut files = Vec::new();
     for item in items {
         match item.get("type").and_then(Value::as_str) {
             Some("text") => {
@@ -1120,11 +1121,11 @@ fn content_parts(content: Option<&Value>) -> Option<(String, usize)> {
                 }
                 text.push_str(item.get("text").and_then(Value::as_str).unwrap_or_default());
             }
-            Some("image") | Some("file") => files += 1,
+            Some("image") | Some("file") => files.push(item.clone()),
             _ => {}
         }
     }
-    (!text.trim().is_empty() || files > 0).then_some((text, files))
+    (!text.trim().is_empty() || !files.is_empty()).then_some((text, files))
 }
 
 fn message_content(content: Option<&Value>) -> Option<MessageContent> {
@@ -1406,7 +1407,7 @@ mod tests {
             rows[0].content,
             TranscriptRowContent::UserMessage {
                 text: "look".into(),
-                attachments: 1,
+                attachments: vec![json!({"type":"image","url":"https://example.test/image.png"})],
             }
         );
     }

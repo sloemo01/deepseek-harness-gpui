@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use super::activity::Activity;
 use super::attachments::{self, Attachment, Upload};
+use super::composer_files;
 use super::chat::{self, ChatLine, ComposerStat, ProjectionValues};
 use super::{Hero, column_width};
 use crate::transport::{self, Mux};
@@ -545,7 +546,7 @@ impl Hero {
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Attachments => {
-                    attachments::render(&attachment_rows, locked, hero.clone(), cx)
+                    composer_files::rail(&attachment_rows, locked, &hero, cx)
                 }
                 InputBarSlot::Permission => chat::permission_chip(
                     &values,
@@ -683,13 +684,15 @@ impl Hero {
             .session
             .as_deref()
             .is_some_and(|id| self.subagents.address_of(id).is_some());
-        if queued || child || text.is_empty() || text.starts_with('/') {
+        let empty = text.is_empty() && self.turn.attachments.is_empty();
+        if queued || child || empty || text.starts_with('/') {
             return;
         }
         let request = uuid::Uuid::new_v4().to_string();
         self.turn.echoes.push(chat::Echo {
             request: request.clone(),
             text: text.to_owned().into(),
+            attached: super::message_images::from_files(&self.turn.attachments),
             time: js_sys::Date::now() as i64,
         });
         self.turn.unaccepted = Some(request);
@@ -723,7 +726,7 @@ impl Hero {
     }
 
     pub(super) fn choose_composer_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.turn.busy() || self.turn.attachments.len() >= attachments::MAX_FILES {
+        if !self.accepts_files() {
             return;
         }
         let picker = match attachments::pick_files() {
@@ -737,21 +740,9 @@ impl Hero {
         cx.spawn_in(window, async move |owner, cx| {
             let files = picker.await;
             let _ = owner.update_in(cx, |hero, window, cx| {
-                if files.is_empty() || hero.turn.follow_generation != generation || hero.turn.busy()
-                {
-                    return;
+                if hero.turn.follow_generation == generation {
+                    hero.add_files(files, window, cx);
                 }
-                let remaining = attachments::MAX_FILES - hero.turn.attachments.len();
-                hero.turn
-                    .attachments
-                    .extend(files.into_iter().take(remaining).map(|file| Attachment {
-                        id: uuid::Uuid::new_v4(),
-                        file,
-                        state: Upload::Queued,
-                        thumbnail: None,
-                    }));
-                hero.start_uploads(window, cx);
-                hero.sync_composer(window, cx);
             });
         })
         .detach();
@@ -780,7 +771,7 @@ impl Hero {
         self.sync_composer(window, cx);
     }
 
-    fn start_uploads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn start_uploads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
             self.ensure_composer_session(window, cx);
             return;
@@ -791,22 +782,6 @@ impl Hero {
             }
             row.state = Upload::Uploading(None);
             let Attachment { id, file, .. } = row.clone();
-            if attachments::is_image(&file.type_()) && row.thumbnail.is_none() {
-                let file = file.clone();
-                cx.spawn_in(window, async move |owner, cx| {
-                    if let Some(thumbnail) = attachments::thumbnail(&file).await {
-                        let _ = owner.update_in(cx, |hero, window, cx| {
-                            if let Some(row) =
-                                hero.turn.attachments.iter_mut().find(|row| row.id == id)
-                            {
-                                row.thumbnail = Some(thumbnail);
-                                hero.sync_composer(window, cx);
-                            }
-                        });
-                    }
-                })
-                .detach();
-            }
             let session = session.clone();
             cx.spawn_in(window, async move |owner, cx| {
                 let progress_owner = owner.clone();
@@ -1757,7 +1732,7 @@ impl Hero {
                             }
                             None => seat
                                 .children(self.composer_dock(window, cx))
-                                .child(self.composer.clone()),
+                                .child(self.file_target()),
                         })
                         .when_some(self.turn.error.clone(), |composer, error| {
                             composer
