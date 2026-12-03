@@ -5057,6 +5057,7 @@ dependencies = [
  "console_error_panic_hook",
  "dsh-api-terminal-controller",
  "dsh-client-ui-agent-preset",
+ "dsh-client-ui-brand-official",
  "dsh-client-ui-commands",
  "dsh-client-ui-conversation",
  "dsh-client-ui-core",

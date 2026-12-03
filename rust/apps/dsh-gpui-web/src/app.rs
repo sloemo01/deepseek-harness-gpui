@@ -57,6 +57,7 @@ mod fixture;
 mod follow;
 mod header_menus;
 mod highlight;
+mod home_whale;
 mod image_limits;
 mod jobs;
 mod md;
@@ -241,6 +242,7 @@ struct Hero {
     toast_seq: u64,
     /// Pointer over the hero fish; it swims while hovered.
     fish_hover: bool,
+    whale: home_whale::HomeWhale,
     /// First Escape of a pending double-Escape stop.
     stop_press: Option<shell_keys::StopPress>,
     _shell_keys: gpui::Subscription,
@@ -475,6 +477,7 @@ impl Hero {
             toast: None,
             toast_seq: 0,
             fish_hover: false,
+            whale: Default::default(),
             stop_press: None,
             _shell_keys: shell_keys,
             model_catalog_pending: false,
@@ -931,8 +934,10 @@ impl Render for Hero {
         let left = self.left_sidebar(window, cx);
         let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
+            self.whale.leave_page();
             page
         } else if self.turn.has_rows() {
+            self.whale.leave_page();
             self.conversation(window, cx).into_any_element()
         } else {
             self.home(window, cx).into_any_element()
@@ -1046,7 +1051,10 @@ impl Hero {
             .min((column - HERO_SCROLL_GUTTER).max(0.0));
         let toggle_right = cx.weak_entity();
         let right_open = self.panels.is_open();
+        self.whale.begin_page();
         div()
+            .id("home")
+            .on_click(cx.listener(|hero, event, _, cx| hero.home_clicked(event, cx)))
             .relative()
             .size_full()
             .flex()
@@ -1056,12 +1064,13 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(typography.text_family.clone())
             .pt(px(HERO_HEADER_HEIGHT))
+            .child(self.whale.layer())
             .when(!right_open, |root| {
                 // Oracle home header: the right-sidebar expand control sits at
                 // the header's right inset.
                 let hover = p.alias_interactive_bg_hover;
                 root.child(
-                    div().absolute().top(px(10.0)).right(px(12.0)).child(
+                    div().absolute().top(px(10.0)).right(px(12.0)).child(self.whale.control()).child(
                         div()
                             .id("toggle-right-sidebar")
                             .flex()
@@ -1149,15 +1158,29 @@ impl Hero {
                             .mb(px(HERO_CHIPS_TO_CARD))
                             .pl(px(20.0))
                             .pr(px(16.0))
-                            .child(workspace_chip)
-                            .child(div().flex_none().child(self.preset.clone()))
+                            .child(
+                                div()
+                                    .relative()
+                                    .min_w_0()
+                                    .child(self.whale.control())
+                                    .child(workspace_chip),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex_none()
+                                    .child(self.whale.control())
+                                    .child(self.preset.clone()),
+                            )
                             .when(self.workspace_open, |row| {
                                 row.child(gpui::deferred(self.workspace_menu(cx)).with_priority(1))
                             }),
                     )
                     .child(
                         div()
+                            .relative()
                             .w_full()
+                            .child(self.whale.control())
                             .children(self.composer_dock(window, cx))
                             .child(self.file_target()),
                     )
