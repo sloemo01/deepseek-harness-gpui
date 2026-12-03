@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const configPath = process.argv[2];
 if (!configPath) throw new Error('usage: legacy-payload-materializer.mjs <config.json>');
@@ -11,7 +12,7 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const sourceRoot = path.resolve(config.sourceRoot);
 const outputParent = path.resolve(config.outputParent);
 const requestedEntries = [...new Set(config.entries || [])].sort();
-const materializerVersion = 5;
+const materializerVersion = 6;
 
 function packageRoot(specifier) {
   const parts = specifier.split('/');
@@ -434,7 +435,10 @@ try {
         rewriteRelativeImportExtensions: true,
         sourceMap: false,
       },
-    }).outputText;
+    }).outputText
+      // Directory-relative roots resolve from the source module, as in a source launch.
+      .replace(/new URL\((['"])((?:\.\.\/?)+)\1, import\.meta\.url\)/g,
+        (_match, quote, dots) => `new URL(${quote}${dots}${quote}, ${JSON.stringify(pathToFileURL(file).href)})`);
     for (const target of [
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
