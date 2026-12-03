@@ -188,8 +188,12 @@ impl DialogTarget {
 pub(super) struct RenameDialog {
     target: DialogTarget,
     input: Option<Entity<ComposerInput>>,
-    /// Field text when the dialog opened; Rename stays disabled until it changes.
+    /// Field text when the dialog opened.
     initial: String,
+    /// The Host is working on it; the dialog stays open until it answers.
+    busy: bool,
+    /// Why the Host refused, with the field text it was asked for.
+    error: Option<(String, SharedString)>,
     /// Holds focus when there is no field, so Escape reaches the dialog.
     focus: gpui::FocusHandle,
     _submit: Option<Subscription>,
@@ -425,6 +429,8 @@ impl Hero {
             target,
             input,
             initial: initial_text,
+            busy: false,
+            error: None,
             focus,
             _submit: submit,
         });
@@ -432,23 +438,65 @@ impl Hero {
     }
 
     fn close_rename(&mut self, cx: &mut Context<Self>) {
+        if self
+            .sessions
+            .rename
+            .as_ref()
+            .is_some_and(|dialog| dialog.busy)
+        {
+            return;
+        }
         self.sessions.rename = None;
         cx.notify();
     }
 
+    /// The other workspace that already has the name in the field.
+    fn rename_conflict(&self, cx: &gpui::App) -> Option<String> {
+        let dialog = self.sessions.rename.as_ref()?;
+        let DialogTarget::RenameWorkspace(id) = &dialog.target else {
+            return None;
+        };
+        let text = dialog
+            .input
+            .as_ref()?
+            .read(cx)
+            .draft()
+            .text()
+            .trim()
+            .to_owned();
+        let default_name = cx.t(ns::COMMON, "workspace.defaultName");
+        self.workspaces
+            .iter()
+            .any(|row| {
+                row.workspace_id != id.as_ref()
+                    && (row.title == text || row.display_title(&default_name) == text)
+            })
+            .then_some(text)
+    }
+
+    /// Whether the open dialog cannot be confirmed now.
+    fn rename_blocked(&self, cx: &gpui::App) -> bool {
+        let Some(dialog) = &self.sessions.rename else {
+            return true;
+        };
+        let Some(input) = &dialog.input else {
+            return dialog.busy;
+        };
+        let text = input.read(cx).draft().text().trim().to_owned();
+        let unchanged = matches!(dialog.target, DialogTarget::RenameWorkspace(_))
+            && text == dialog.initial.trim();
+        dialog.busy || text.is_empty() || unchanged || self.rename_conflict(cx).is_some()
+    }
+
     fn confirm_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let unchanged = self.sessions.rename.as_ref().is_some_and(|dialog| {
-            dialog
-                .input
-                .as_ref()
-                .is_some_and(|input| input.read(cx).draft().text().trim() == dialog.initial.trim())
-        });
-        if unchanged {
+        if self.rename_blocked(cx) {
             return;
         }
-        let Some(dialog) = self.sessions.rename.take() else {
+        let Some(dialog) = &mut self.sessions.rename else {
             return;
         };
+        dialog.busy = true;
+        dialog.error = None;
         let text = dialog
             .input
             .as_ref()
@@ -472,10 +520,6 @@ impl Hero {
                 json!({ "request": { "sessionId": id.as_ref() } }),
             ),
         };
-        if dialog.input.is_some() && text.is_empty() {
-            self.sessions.rename = Some(dialog);
-            return;
-        }
         let deleted_session = match &dialog.target {
             DialogTarget::DeleteSession { id, .. } => Some(id.clone()),
             _ => None,
@@ -489,6 +533,18 @@ impl Hero {
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::call(method, args).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
+                let refusal = result
+                    .as_ref()
+                    .err()
+                    .filter(|_| deleted_session.is_none())
+                    .map(|error| SharedString::from(error.to_string()));
+                match (&mut hero.sessions.rename, refusal) {
+                    (Some(dialog), Some(refusal)) => {
+                        dialog.busy = false;
+                        dialog.error = Some((text, refusal));
+                    }
+                    _ => hero.sessions.rename = None,
+                }
                 if let Err(error) = result {
                     log::warn!("{method}: {error}");
                     if deleted_session.is_some() {
@@ -550,9 +606,28 @@ impl Hero {
                 .into_any_element(),
         };
         let danger_confirm = dialog.target.deletes();
-        let unchanged = dialog.input.as_ref().is_some_and(|input| {
-            let text = input.read(cx).draft().text();
-            text.trim().is_empty() || text.trim() == dialog.initial.trim()
+        let blocked = self.rename_blocked(cx);
+        let busy = dialog.busy;
+        let typed = dialog
+            .input
+            .as_ref()
+            .map(|input| input.read(cx).draft().text().trim().to_owned())
+            .unwrap_or_default();
+        let conflict = self
+            .rename_conflict(cx)
+            .map(|name| cx.t_with(ns::WORKSPACE, "conflict.named", &[("name", name.as_str())]));
+        let refusal = dialog
+            .error
+            .as_ref()
+            .filter(|(asked, _)| *asked == typed)
+            .map(|(_, refusal)| refusal.clone());
+        let error = conflict.or(refusal).map(|text| {
+            div()
+                .mt(px(-12.0))
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_state_error_primary)
+                .child(text)
         });
         let button = |id: &'static str, label: SharedString, primary: bool| {
             div()
@@ -568,7 +643,10 @@ impl Hero {
                     button
                         .bg(p.alias_label_primary)
                         .text_color(p.alias_bg_base)
-                        .when(unchanged, |button| button.opacity(0.3).cursor_default())
+                        .when(blocked, |button| {
+                            let fill = gpui::Hsla::from(p.alias_label_primary);
+                            button.bg(fill.opacity(0.4)).cursor_default()
+                        })
                 })
                 .when(!primary || danger_confirm, |button| {
                     button
@@ -579,7 +657,10 @@ impl Hero {
                         } else {
                             p.alias_label_primary
                         })
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .when(busy, |button| button.opacity(0.3).cursor_default())
+                        .when(!busy, |button| {
+                            button.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        })
                 })
                 .child(label)
         };
@@ -633,6 +714,7 @@ impl Hero {
                     ),
             )
             .child(body)
+            .children(error)
             .child(
                 div()
                     .flex()
@@ -643,7 +725,7 @@ impl Hero {
                             .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
                     )
                     .child(
-                        button("rename-confirm", confirm, true).when(!unchanged, |button| {
+                        button("rename-confirm", confirm, true).when(!blocked, |button| {
                             button.on_click(
                                 cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
                             )
