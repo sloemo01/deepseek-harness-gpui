@@ -126,12 +126,12 @@ impl Hero {
                             hero.set_composer_stat(None, window, cx);
                             cx.stop_propagation();
                         }
-                        "enter" if hero.approval_pending() && hero.turn.draft.trim().is_empty() => {
+                        "enter" if hero.approval_pending() && hero.approval_focused(window, cx) => {
                             if hero.answer_first_approval(true, window, cx) {
                                 cx.stop_propagation();
                             }
                         }
-                        "escape" if hero.approval_pending() => {
+                        "escape" if hero.approval_pending() && hero.approval_focused(window, cx) => {
                             hero.stop_press = None;
                             if hero.answer_first_approval(false, window, cx) {
                                 cx.stop_propagation();

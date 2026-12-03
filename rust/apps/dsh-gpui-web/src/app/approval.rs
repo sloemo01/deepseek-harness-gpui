@@ -12,7 +12,7 @@ use dsh_client_ui_primitives::units::u131b::controls::{
 use dsh_ui_prelude::metrics::{composer as cm, radius};
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    BoxShadow, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    BoxShadow, Context, FocusHandle, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     point, prelude::*, px,
 };
 use serde_json::{Value, json};
@@ -33,6 +33,8 @@ pub(super) struct PendingApproval {
 pub(super) struct Approvals {
     client_id: Option<String>,
     pending: Vec<PendingApproval>,
+    /// The card's focus; Enter and Escape answer only while it holds focus.
+    focus: Option<FocusHandle>,
 }
 
 impl Hero {
@@ -81,6 +83,7 @@ impl Hero {
                 if self.approvals.pending.len() >= MAX_PENDING_INTERACTIONS {
                     self.approvals.pending.remove(0);
                 }
+                self.approvals.focus.get_or_insert_with(|| cx.focus_handle());
                 self.approvals.pending.push(PendingApproval {
                     event_id: invocation.event_id,
                     agent_id: invocation.agent_id,
@@ -107,23 +110,33 @@ impl Hero {
         self.approvals.pending.iter().any(|row| !row.answered)
     }
 
+    /// Whether focus is inside the approval card, as the oracle's keydown
+    /// checks `currentTarget.contains(document.activeElement)`.
+    pub(super) fn approval_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        self.approvals
+            .focus
+            .as_ref()
+            .is_some_and(|focus| focus.contains_focused(window, cx))
+    }
+
     pub(super) fn approval_pending_for(&self, session: &str) -> bool {
         self.approvals.pending.iter().any(|row| row.agent_id == session && !row.answered)
     }
 
-    /// Answer the oldest unanswered approval from the approval-area keys:
-    /// Enter allows once, Escape rejects. Returns whether one was answered.
+    /// Answer the shown approval from the approval-card keys: Enter allows
+    /// once, Escape rejects. Returns whether one was answered.
     pub(super) fn answer_first_approval(
         &mut self,
         allow: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let session = self.turn.session.as_deref();
         let Some(event_id) = self
             .approvals
             .pending
             .iter()
-            .find(|row| !row.answered)
+            .find(|row| Some(row.agent_id.as_str()) == session && !row.answered)
             .map(|row| row.event_id.clone())
         else {
             return false;
@@ -279,10 +292,16 @@ impl Hero {
                 .items_center()
                 .pt(px(8.0))
                 .pb(px(12.0))
-                .px(px(cm::SIDE_CLEARANCE + 16.0))
+                .px(px(clearance + 16.0))
                 .child(
                     div()
                         .id("approval-card")
+                        .when_some(self.approvals.focus.clone(), |card, focus| {
+                            card.track_focus(&focus).on_mouse_down(
+                                gpui::MouseButton::Left,
+                                move |_, window, _| focus.focus(window),
+                            )
+                        })
                         .flex()
                         .flex_col()
                         .w_full()
