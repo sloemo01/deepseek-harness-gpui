@@ -4893,6 +4893,20 @@ impl BrowserBackend {
     /// `workingDirectory` projection state, then the header directory, then
     /// the deployment fallback. The client-sent root inside the wire scope is
     /// never trusted for read authority.
+    /// The file a Session's workspace path names.
+    pub async fn workspace_document_path(
+        &self,
+        session_id: &str,
+        path: &str,
+    ) -> Result<PathBuf, RemoteFailure> {
+        let scope = WorkspaceFileScopeWire {
+            session_id: session_id.to_owned(),
+            workspace_root: None,
+        };
+        let root = self.workspace_file_root(&scope).await?;
+        crate::workspace_files::WorkspaceFilesHost::locate_file(&root, path).map(|(path, _)| path)
+    }
+
     async fn workspace_file_root(
         &self,
         scope: &WorkspaceFileScopeWire,

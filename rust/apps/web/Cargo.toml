@@ -105,6 +105,7 @@ rand = "0.8"
 base64 = "0.22"
 sha2 = "0.10"
 reqwest = { version = "0.12", features = ["json"] }
+hayro = "0.9"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 resvg = "0.45.1"
 usvg = "0.45.1"
@@ -113,4 +114,5 @@ portable-pty = "0.9.0"
 notify = "8"
 
 [dev-dependencies]
+tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }

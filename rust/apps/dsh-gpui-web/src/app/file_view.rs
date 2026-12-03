@@ -22,6 +22,7 @@ const LINE: f32 = 19.0;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Viewer {
     Image,
+    Pdf,
     Html,
     Markdown,
     Code,
@@ -56,6 +57,9 @@ impl Viewer {
         if ext.as_deref().is_some_and(|ext| BINARY.contains(&ext)) {
             return vec![Self::Unsupported];
         }
+        if ext.as_deref() == Some("pdf") {
+            return vec![Self::Pdf];
+        }
         if matches!(ext.as_deref(), Some("html" | "htm")) {
             all.push(Self::Html);
         }
@@ -72,6 +76,7 @@ impl Viewer {
     fn label(self, cx: &App) -> SharedString {
         match self {
             Self::Image => cx.t("sidebarImage", "title"),
+            Self::Pdf => cx.t("sidebarPdf", "title"),
             Self::Html => cx.t("documentHtml", "title"),
             Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
             Self::Code => cx.t("sidebarCodePreview", "title"),

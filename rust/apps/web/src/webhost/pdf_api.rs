@@ -1,0 +1,82 @@
+//! `GET /api/workspace-file.pdf`: the page sizes of a Session workspace's PDF,
+//! or with `page` and `scale` the image of one page.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::extract::State;
+use axum::http::{Method, Request, Response, StatusCode, header};
+use axum::response::IntoResponse;
+use serde_json::json;
+use tokio::sync::Semaphore;
+
+use super::WebHostState;
+use super::present_api::{authorize, json_response, text};
+use crate::pdf_preview::{self, PdfFailure};
+
+/// Documents are read and drawn one at a time, which bounds their memory.
+static DRAWING: Semaphore = Semaphore::const_new(1);
+
+pub async fn handle(
+    State(state): State<Arc<WebHostState>>,
+    request: Request<Body>,
+) -> Response<Body> {
+    let (parts, _body) = request.into_parts();
+    if let Err(response) = authorize(&state, &parts.method, &parts.uri, &parts.headers).await {
+        return response;
+    }
+    let Some(backend) = state.backend().cloned() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if parts.method != Method::GET {
+        return text(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed.");
+    }
+    let query: HashMap<String, String> =
+        url::form_urlencoded::parse(parts.uri.query().unwrap_or_default().as_bytes())
+            .into_owned()
+            .collect();
+    let (Some(session), Some(path)) = (query.get("sessionId"), query.get("path")) else {
+        return text(StatusCode::BAD_REQUEST, "Invalid file address.");
+    };
+    let page = match (query.get("page"), query.get("scale")) {
+        (None, None) => None,
+        (Some(page), Some(scale)) => match (page.parse::<usize>(), scale.parse::<f32>()) {
+            (Ok(page), Ok(scale)) if scale.is_finite() && scale > 0.0 => Some((page, scale)),
+            _ => return text(StatusCode::BAD_REQUEST, "Invalid page."),
+        },
+        _ => return text(StatusCode::BAD_REQUEST, "Invalid page."),
+    };
+    let Ok(file) = backend.workspace_document_path(session, path).await else {
+        return text(StatusCode::NOT_FOUND, "File unavailable.");
+    };
+    let Ok(_turn) = DRAWING.acquire().await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let drawn = tokio::task::spawn_blocking(move || match page {
+        None => {
+            pdf_preview::page_sizes(&file).map(|pages| json_response(json!({ "pages": pages })))
+        }
+        Some((page, scale)) => pdf_preview::page_image(&file, page, scale).map(|png| {
+            (
+                [
+                    (header::CONTENT_TYPE, "image/png"),
+                    (header::CACHE_CONTROL, "no-store"),
+                ],
+                png,
+            )
+                .into_response()
+        }),
+    })
+    .await
+    .unwrap_or_else(|error| Err(PdfFailure::Invalid(error.to_string())));
+    drawn.unwrap_or_else(|failure| {
+        let (code, message) = match failure {
+            PdfFailure::Password => ("password", String::new()),
+            PdfFailure::Invalid(message) => ("invalid", message),
+        };
+        let mut response = json_response(json!({ "code": code, "message": message }));
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+        response
+    })
+}

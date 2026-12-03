@@ -1,5 +1,6 @@
 //! Image files in the sidebar's file preview: fit to the pane, zoom controls
-//! at its bottom edge, pinch zoom around the pointer, and panning.
+//! at its bottom edge, pinch zoom around the pointer, and panning. PDF files
+//! share the zoom.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -10,13 +11,13 @@ use dsh_client_ui_primitives::units::u131b::{StateDotAppearance, StateDotState, 
 use dsh_ui_prelude::components::hairline;
 use dsh_ui_prelude::{ActiveTheme, Localize, hint::Side, hint::hint, icon, metrics::radius};
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, CursorStyle, MouseButton, MouseDownEvent,
+    Animation, AnimationExt, AnyElement, App, Context, CursorStyle, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, SharedString, Window, div, point,
     prelude::*, px,
 };
 
 use super::message_images::{self, Piece};
-use super::{Hero, attachments, menu, motion, press};
+use super::{Hero, attachments, file_pdf, menu, motion, press};
 use crate::transport;
 
 /// `DOCUMENT_ZOOM`.
@@ -25,7 +26,7 @@ const ZOOM_MAX: f32 = 4.0;
 const ZOOM_STEP: f32 = 0.25;
 const PRESETS: [f32; 5] = [0.25, 0.5, 1.0, 1.5, 2.0];
 /// `.frame` padding.
-const INSET: f32 = 12.0;
+pub(super) const INSET: f32 = 12.0;
 /// Band above the bottom edge in which the pointer shows the controls.
 const REVEAL: f32 = 72.0;
 const HIDE_DELAY: Duration = Duration::from_millis(420);
@@ -48,25 +49,29 @@ pub(super) fn media_type(path: &str) -> Option<&'static str> {
     )
 }
 
-enum Content {
+pub(super) enum Content {
     Loading,
     Failed,
     Ready {
         blob: web_sys::Blob,
         natural: (f32, f32),
     },
+    /// The pages of a PDF.
+    Pages(Vec<file_pdf::Page>),
+    /// A PDF that does not open.
+    Unreadable(file_pdf::Failure),
 }
 
-/// One open image file.
+/// One open image or PDF file.
 pub(super) struct ImageFile {
     pub(super) path: String,
-    content: Content,
+    pub(super) content: Content,
     /// Chosen scale; `None` fits the pane's width.
-    scale: Option<f32>,
+    pub(super) scale: Option<f32>,
     pieces: Vec<Piece>,
     /// Device pixels the pieces were, or are being, drawn at.
     drawn: (u32, u32),
-    scroll: ScrollHandle,
+    pub(super) scroll: ScrollHandle,
     pan: Rc<Cell<Option<Point<Pixels>>>>,
     controls: Controls,
 }
@@ -83,8 +88,34 @@ struct Controls {
 }
 
 impl ImageFile {
+    pub(super) fn new(path: String) -> Self {
+        Self {
+            path,
+            content: Content::Loading,
+            scale: None,
+            pieces: Vec::new(),
+            drawn: (0, 0),
+            scroll: ScrollHandle::new(),
+            pan: Rc::default(),
+            controls: Controls::default(),
+        }
+    }
+
+    /// Width and height at 100%, and the part of the height that does not zoom.
+    fn extent(&self) -> Option<((f32, f32), f32)> {
+        match &self.content {
+            Content::Ready { natural, .. } => Some((*natural, 0.0)),
+            Content::Pages(pages) => {
+                let width = pages.first()?.size.0;
+                let height = pages.iter().map(|page| page.size.1).sum();
+                Some(((width, height), (pages.len() - 1) as f32 * file_pdf::GAP))
+            }
+            _ => None,
+        }
+    }
+
     /// Scale of the image in a pane `width` pixels wide.
-    fn zoom(&self, natural: f32, width: f32) -> f32 {
+    pub(super) fn zoom(&self, natural: f32, width: f32) -> f32 {
         self.scale
             .unwrap_or_else(|| ((width - 2.0 * INSET).max(1.0) / natural).min(1.0))
     }
@@ -108,6 +139,36 @@ fn anchored(at: f32, offset: f32, pane: f32, old: f32, new: f32) -> f32 {
     (at - start(new) - share * new).clamp((pane - new - 2.0 * INSET).min(0.0), 0.0)
 }
 
+/// The centred column of a file that is not shown yet, or cannot be.
+pub(super) fn status(cx: &App) -> gpui::Div {
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .items_center()
+        .justify_center()
+        .gap(px(12.0))
+        .p(px(24.0))
+        .text_color(cx.theme().palette.alias_label_secondary)
+}
+
+pub(super) fn loading(text: SharedString, cx: &App) -> AnyElement {
+    let dot = state_dot(
+        StateDotState::Ongoing,
+        Some(28.0),
+        StateDotAppearance::Dot,
+        true,
+        "file-image-loading",
+        cx,
+    );
+    status(cx)
+        .text_size(px(14.0))
+        .child(dot)
+        .child(text)
+        .into_any_element()
+}
+
 impl Hero {
     /// Load an image file, keeping an open one's zoom and place.
     pub(super) fn load_image_file(&mut self, path: String, cx: &mut Context<Self>) {
@@ -116,16 +177,7 @@ impl Hero {
         };
         let images = &mut self.panels.images;
         if !images.iter().any(|image| image.path == path) {
-            images.push(ImageFile {
-                path: path.clone(),
-                content: Content::Loading,
-                scale: None,
-                pieces: Vec::new(),
-                drawn: (0, 0),
-                scroll: ScrollHandle::new(),
-                pan: Rc::default(),
-                controls: Controls::default(),
-            });
+            images.push(ImageFile::new(path.clone()));
         }
         cx.notify();
         cx.spawn(async move |hero, cx| {
@@ -155,11 +207,11 @@ impl Hero {
         .detach();
     }
 
-    fn shown_image(&self, path: &str) -> Option<&ImageFile> {
+    pub(super) fn shown_image(&self, path: &str) -> Option<&ImageFile> {
         self.panels.images.iter().find(|image| image.path == path)
     }
 
-    fn image_file(&mut self, path: &str) -> Option<&mut ImageFile> {
+    pub(super) fn image_file(&mut self, path: &str) -> Option<&mut ImageFile> {
         self.panels
             .images
             .iter_mut()
@@ -170,6 +222,11 @@ impl Hero {
     pub(super) fn sweep_image_files(&mut self, cx: &mut Context<Self>) {
         for mut image in self.panels.take_hidden_images() {
             message_images::drop_pieces(&mut image.pieces, cx);
+            if let Content::Pages(pages) = &mut image.content {
+                for page in pages {
+                    message_images::drop_pieces(&mut page.pieces, cx);
+                }
+            }
         }
     }
 
@@ -214,7 +271,7 @@ impl Hero {
         let Some(image) = self.image_file(path) else {
             return;
         };
-        let Content::Ready { natural, .. } = image.content else {
+        let Some((natural, fixed)) = image.extent() else {
             return;
         };
         let pane = image.scroll.bounds();
@@ -222,18 +279,18 @@ impl Hero {
         let old = image.zoom(natural.0, pane.size.width.into());
         let new = change(old).clamp(ZOOM_MIN, ZOOM_MAX);
         let offset = image.scroll.offset();
-        let moved = |at: Pixels, offset: Pixels, pane: Pixels, side: f32| {
+        let moved = |at: Pixels, offset: Pixels, pane: Pixels, side: f32, fixed: f32| {
             px(anchored(
                 at.into(),
                 offset.into(),
                 pane.into(),
-                side * old,
-                side * new,
+                side * old + fixed,
+                side * new + fixed,
             ))
         };
         image.scroll.set_offset(point(
-            moved(at.x, offset.x, pane.size.width, natural.0),
-            moved(at.y, offset.y, pane.size.height, natural.1),
+            moved(at.x, offset.x, pane.size.width, natural.0, 0.0),
+            moved(at.y, offset.y, pane.size.height, natural.1, fixed),
         ));
         image.scale = Some(new);
         cx.notify();
@@ -282,42 +339,18 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = cx.theme().palette;
-        let status = |child: AnyElement| {
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .items_center()
-                .justify_center()
-                .gap(px(12.0))
-                .p(px(24.0))
-                .text_color(p.alias_label_secondary)
-                .child(child)
-        };
         let ready = match self.shown_image(path).map(|image| &image.content) {
             Some(Content::Ready { natural, .. }) => Some(*natural),
             Some(Content::Failed) => {
-                return status(cx.t("sidebarImage", "failed").into_any_element())
+                return status(cx)
                     .text_size(px(13.0))
+                    .child(cx.t("sidebarImage", "failed"))
                     .into_any_element();
             }
             _ => None,
         };
         let Some(natural) = ready else {
-            let dot = state_dot(
-                StateDotState::Ongoing,
-                Some(28.0),
-                StateDotAppearance::Dot,
-                true,
-                "file-image-loading",
-                cx,
-            );
-            return status(dot.into_any_element())
-                .text_size(px(14.0))
-                .child(cx.t("sidebarImage", "loading"))
-                .into_any_element();
+            return loading(cx.t("sidebarImage", "loading"), cx);
         };
         let Some(image) = self.shown_image(path) else {
             return div().into_any_element();
@@ -345,7 +378,6 @@ impl Hero {
                 let _ = hero.update(cx, |hero, cx| hero.draw_image_file(&path, size, cx));
             });
         }
-        let controls = self.zoom_controls(path, zoom, cx);
         let overflows = px(width + 2.0 * INSET) > pane.size.width
             || px(height + 2.0 * INSET) > pane.size.height;
         let panning = image.pan.get().is_some();
@@ -416,13 +448,32 @@ impl Hero {
                 .absolute()
                 .size_full(),
             );
+        let content = div()
+            .flex()
+            .flex_none()
+            .min_w_full()
+            .min_h_full()
+            .p(px(INSET))
+            .child(surface);
+        self.zoom_frame(path, zoom, content, cx).into_any_element()
+    }
+
+    /// The scrolling pane of an open file with its zoom gesture and controls.
+    pub(super) fn zoom_frame(
+        &self,
+        path: &str,
+        zoom: f32,
+        content: gpui::Div,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let frame = div().id("file-image-frame").relative().flex_1().min_h_0();
+        let Some(image) = self.shown_image(path) else {
+            return frame;
+        };
+        let controls = self.zoom_controls(path, zoom, cx);
         let key = path.to_owned();
         let (moved, left, pinched) = (key.clone(), key.clone(), key);
-        div()
-            .id("file-image-frame")
-            .relative()
-            .flex_1()
-            .min_h_0()
+        frame
             .on_mouse_move(cx.listener(move |hero, event: &MouseMoveEvent, _, cx| {
                 let near = hero.image_file(&moved).is_some_and(|image| {
                     event.position.y >= image.scroll.bounds().bottom() - px(REVEAL)
@@ -456,18 +507,9 @@ impl Hero {
                             cx.stop_propagation();
                         },
                     ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_none()
-                            .min_w_full()
-                            .min_h_full()
-                            .p(px(INSET))
-                            .child(surface),
-                    ),
+                    .child(content.flex_none()),
             )
             .child(controls)
-            .into_any_element()
     }
 
     /// `ZoomControls`: smaller, the scale with its menu, larger.

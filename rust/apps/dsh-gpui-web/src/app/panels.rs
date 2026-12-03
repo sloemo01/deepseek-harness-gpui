@@ -860,7 +860,7 @@ impl Panels {
     /// Whether `viewer` has its content of `path`.
     pub(super) fn holds(&self, path: &str, viewer: Viewer) -> bool {
         match viewer {
-            Viewer::Image => self.images.iter().any(|image| image.path == path),
+            Viewer::Image | Viewer::Pdf => self.images.iter().any(|image| image.path == path),
             Viewer::Html => self.pages.iter().any(|page| page.path == path),
             Viewer::Unsupported => true,
             _ => self.previews.iter().any(|preview| preview.path == path),
@@ -3185,6 +3185,7 @@ impl Hero {
     ) -> impl IntoElement {
         let rendered = match self.file_viewer(path) {
             Viewer::Image => Some(self.image_file_body(path, window, cx)),
+            Viewer::Pdf => Some(self.pdf_file_body(path, window, cx)),
             Viewer::Html => Some(self.html_file_body(path, cx)),
             _ => None,
         };

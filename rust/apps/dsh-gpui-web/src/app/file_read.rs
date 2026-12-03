@@ -148,6 +148,7 @@ impl Hero {
         self.watch_files(window, cx);
         match self.file_viewer(&path) {
             Viewer::Image => return self.load_image_file(path, cx),
+            Viewer::Pdf => return self.load_pdf_file(path, cx),
             Viewer::Html => return self.load_html_file(path, window, cx),
             Viewer::Unsupported => return,
             Viewer::Markdown | Viewer::Code | Viewer::Text => {}
@@ -480,7 +481,11 @@ impl Hero {
     }
 }
 
-fn action(id: &'static str, label: SharedString, cx: &App) -> gpui::Stateful<gpui::Div> {
+pub(super) fn action(
+    id: impl Into<gpui::ElementId>,
+    label: SharedString,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let hover = p.alias_bg_layer_3;
     div()

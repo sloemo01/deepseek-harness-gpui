@@ -11,6 +11,7 @@ mod bundle_detail_api;
 mod market_detail_api;
 pub mod pairing_api;
 mod html_preview;
+mod pdf_api;
 mod pairing_page;
 pub mod present_api;
 pub mod remote_events;
@@ -360,6 +361,7 @@ pub fn router(state: Arc<WebHostState>) -> Router {
             )
             .route("/api/present.host", axum::routing::any(present_api::host))
             .route("/api/present.open", axum::routing::any(present_api::open))
+            .route("/api/workspace-file.pdf", axum::routing::any(pdf_api::handle))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));
     }
     if state.assets().is_some() && state.admission().is_some() {

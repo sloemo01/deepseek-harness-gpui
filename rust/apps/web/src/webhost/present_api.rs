@@ -12,11 +12,11 @@ use serde_json::Value;
 use super::WebHostState;
 use crate::present_host::{self, FileAction};
 
-fn text(status: StatusCode, body: &'static str) -> Response<Body> {
+pub(super) fn text(status: StatusCode, body: &'static str) -> Response<Body> {
     (status, [(header::CACHE_CONTROL, "no-store")], body).into_response()
 }
 
-fn json_response(value: Value) -> Response<Body> {
+pub(super) fn json_response(value: Value) -> Response<Body> {
     Response::builder()
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::CACHE_CONTROL, "no-store")
@@ -30,7 +30,7 @@ fn coordinate(value: Option<&str>) -> Option<i64> {
         .and_then(|value| value.parse().ok())
 }
 
-async fn authorize(
+pub(super) async fn authorize(
     state: &Arc<WebHostState>,
     method: &Method,
     uri: &axum::http::Uri,

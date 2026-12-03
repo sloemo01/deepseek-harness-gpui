@@ -8,6 +8,7 @@ pub mod account_backend;
 pub mod backend;
 mod background_jobs;
 pub mod command_plane;
+mod pdf_preview;
 mod permission_plane;
 pub mod plugin_inventory;
 pub mod plugin_management;
