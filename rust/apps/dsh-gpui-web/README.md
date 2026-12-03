@@ -166,7 +166,9 @@ On Linux, applying Dark held WASM linear memory at 21,233,664 bytes. The rendere
 
 ### Files and preview panels
 
-With a session selected, Files opens that session's workspace directory. Open a folder to descend or a text file to view its first 120 lines. The browser retains at most 128 directory entries and a 16,384-byte UTF-8 preview. Closing the panel releases both. The Host resolves file scope from the session ID.
+With a session selected, Files opens that session's workspace directory. Open a folder to descend, or a text file to view it. The browser retains at most 128 directory entries. A file loads 400 lines at a time; Load more fetches the next part. Closing the panel releases both. The Host resolves file scope from the session ID.
+
+A file opens as rendered Markdown, highlighted code with line numbers, or plain text. The viewer menu switches between the ones that fit the file; the header also has line wrap, reload and the file tree. Clicking a file in the transcript opens the same preview. Images, PDF, HTML and spreadsheets have no viewer, and the "Open with" button is missing.
 
 ```bash
 node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true --settings true --panels true
@@ -193,7 +195,7 @@ The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`sr
 
 A Session's `…` menu ends with Delete session, which the original client does not have. After a confirmation it calls `session/delete`: the Host stops the Session, its subagents and its background jobs, then permanently removes their logs and their workspace, pin and archive entries. Forks and workspace files stay. A Session another process is writing is refused with `session/delete-failed` and kept.
 
-A sent message appears in the transcript at once and leaves the composer. The local copy goes away when the Session log, or the steering inbox, holds a message with the same request id. If the Host refuses the request, the text returns to the composer above anything typed since. Steered messages wait as bubbles under the running status until the agent reads them. Stop keeps steered and queued messages waiting; the next message starts the turn that reads them.
+A sent message appears in the transcript at once and leaves the composer. The local copy goes away when the Session log, or the steering inbox, holds a message with the same request id. If the Host refuses the request, the text returns to the composer above anything typed since. A submitted question card leaves a bubble with each question and its answer. Steered messages wait as bubbles under the running status until the agent reads them. Stop keeps steered and queued messages waiting; the next message starts the turn that reads them.
 
 The sidebar's Plugins and Automation tasks rows open full-page panels (`src/app/pages.rs`) in the main column; opening a Session returns to the conversation. The Plugins page (`src/app/plugins_page.rs`) runs the shared plugin-manager reducer and page over `pluginManager/*`, `pluginInventory/list`, `settings/describe` and `settings/mutate`. The Automation tasks page (`src/app/automation_page.rs`) reads `schedule/catalog` and writes `schedule/create`, `schedule/edit`, `schedule/run`, `schedule/deleteInactive` and `schedule/history`. `window.dshGpui.pages()` reports the active panel, package and task counts, and open menu rows.
 
