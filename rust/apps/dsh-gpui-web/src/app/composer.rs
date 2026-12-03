@@ -549,6 +549,7 @@ impl Hero {
             .is_some_and(|session| self.subagents.address_of(session).is_some());
         let catalog = self.model_catalog.clone();
         let model_menu = self.model_menu_view();
+        let model_space = self.composer.read(cx).model_space();
         let hero = cx.weak_entity();
         let attachment_rows = self.turn.attachments.clone();
         // Card inner row: the card shrinks inside the column's side insets.
@@ -606,6 +607,7 @@ impl Hero {
                     &values,
                     catalog.borrow().as_ref(),
                     &model_menu,
+                    model_space.get(),
                     hero.clone(),
                     cx,
                 ),

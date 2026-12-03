@@ -1279,6 +1279,11 @@ fn plain_text(nodes: &[MarkdownNode], out: &mut String) {
 fn text_width(cell: &MarkdownNode, weight: FontWeight, cx: &App) -> f32 {
     let mut text = String::new();
     plain_text(&cell.children, &mut text);
+    line_width(&text, TABLE_TEXT, weight, cx).ceil()
+}
+
+/// Unwrapped width of `text` in the interface font.
+pub(super) fn line_width(text: &str, size: f32, weight: FontWeight, cx: &App) -> f32 {
     let system = cx.text_system();
     let mut font = gpui::font(cx.theme().typography.text_family.clone());
     font.weight = weight;
@@ -1286,11 +1291,10 @@ fn text_width(cell: &MarkdownNode, weight: FontWeight, cx: &App) -> f32 {
     text.chars()
         .map(|ch| {
             system
-                .advance(font, px(TABLE_TEXT), ch)
-                .map_or(TABLE_TEXT, |size| f32::from(size.width))
+                .advance(font, px(size), ch)
+                .map_or(size, |size| f32::from(size.width))
         })
         .sum::<f32>()
-        .ceil()
 }
 
 /// Outer width of each column from its widest cell.

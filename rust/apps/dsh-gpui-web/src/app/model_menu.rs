@@ -376,11 +376,13 @@ fn revealed(offset: f32, top: f32, viewport: f32) -> f32 {
     }
 }
 
-/// Composer `Model` slot.
+/// Composer `Model` slot. A chip wider than `space` shows its glyph instead of
+/// the model's name.
 pub(super) fn chip(
     values: &ProjectionValues,
     catalog: Option<&ModelCatalog>,
     menu: &ModelMenu,
+    space: f32,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -392,6 +394,14 @@ pub(super) fn chip(
         None if catalog.is_none() => copy("trigger.loading", cx),
         None => copy("trigger.fallback", cx),
     };
+    let effort = view.effort_label(cx);
+    let width = |text: &str| super::md::line_width(text, 13.0, gpui::FontWeight::NORMAL, cx);
+    // The side padding, the chevron and a gap before each item but the first.
+    let wanted = 12.0
+        + (width(&name) + 4.0)
+        + effort.as_ref().map_or(0.0, |effort| width(effort) + 4.0)
+        + 14.0;
+    let compact = wanted.min(360.0) > space;
     let toggle = hero.clone();
     let mut chip = div()
         .id("composer-model")
@@ -422,8 +432,14 @@ pub(super) fn chip(
                 }
             });
         })
-        .child(truncated(name.clone()))
-        .when_some(view.effort_label(cx), |chip, label| {
+        .map(|chip| {
+            if compact {
+                chip.child(icon("data-outline").size(16.0))
+            } else {
+                chip.child(truncated(name.clone()))
+            }
+        })
+        .when_some(effort.filter(|_| !compact), |chip, label| {
             let mut effort = truncated(label).text_color(p.alias_label_caption);
             // The effort gives way before the model name does.
             effort.style().flex_shrink = Some(1000.0);

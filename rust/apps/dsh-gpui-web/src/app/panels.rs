@@ -2871,7 +2871,7 @@ impl Hero {
                 )
                 .width;
             // The oracle shows a lone Start tab as a plain label with no chip.
-            let lone_start = pane.tabs.len() == 1 && *tab == Tab::Start;
+            let lone_start = !closeable;
             let ghost_label = label.clone();
             let bounds = std::rc::Rc::new(std::cell::Cell::new(None));
             let measured = bounds.clone();
@@ -2986,10 +2986,8 @@ impl Hero {
                             hero.activate_tab(ix, window, cx);
                         }
                     }))
-                    .child(
-                        div()
-                            .flex_none()
-                            .children((!matches!(tab, Tab::Chat(_))).then_some(glyph)),
+                    .children(
+                        (!matches!(tab, Tab::Chat(_))).then(|| div().flex_none().child(glyph)),
                     )
                     .children(badge)
                     .child(match rename.clone().zip(terminal) {
@@ -3109,14 +3107,22 @@ impl Hero {
                 )
             })
             .child(div().flex_1())
-            .when(self.can_split_right(window), |strip| {
-                strip.child(
-                    tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(
-                        cx.listener(|hero, _, window, cx| {
-                            hero.split_right(window, cx);
-                        }),
-                    ),
+            .child(if self.can_split_right(window) {
+                tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(
+                    cx.listener(|hero, _, window, cx| {
+                        hero.split_right(window, cx);
+                    }),
                 )
+            } else {
+                let reason = if self.panels.split {
+                    "dock.splitPaneDisabled"
+                } else {
+                    "dock.splitPaneNarrow"
+                };
+                tool("right-split", "pane-split", reason, "pane.split")
+                    .cursor_default()
+                    .hover(|style| style.bg(gpui::transparent_black()))
+                    .opacity(0.4)
             })
             .when(pane_ix + 1 == count, |strip| {
                 strip.child(

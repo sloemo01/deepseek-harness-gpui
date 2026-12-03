@@ -13,7 +13,7 @@ use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
     KeyDownEvent, Render, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
-    Window, div, prelude::*, px, radians, svg,
+    Window, canvas, div, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon_asset_path;
@@ -556,6 +556,7 @@ pub struct InputBar {
     enter_claimed: Rc<Cell<bool>>,
     workspace_focus: FocusHandle,
     accessory_renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+    model_space: Rc<Cell<f32>>,
     /// Routes menu navigation keys before the editor's key bindings claim them.
     _menu_keys: Subscription,
 }
@@ -647,8 +648,15 @@ impl InputBar {
             enter_claimed,
             workspace_focus: cx.focus_handle(),
             accessory_renderer: None,
+            model_space: Rc::new(Cell::new(f32::INFINITY)),
             _menu_keys: menu_keys,
         }
+    }
+
+    /// Width the model seat can take without moving to its own line, as last
+    /// painted; infinite before the first paint.
+    pub fn model_space(&self) -> Rc<Cell<f32>> {
+        self.model_space.clone()
     }
 
     pub fn editor(&self) -> EntityInput {
@@ -961,9 +969,7 @@ impl Render for InputBar {
             placeholder_box = if hero {
                 placeholder_box.max_h(px(composer_text.line_height * 2.0))
             } else {
-                // GPUI ellipsis truncation measures this box at zero width and
-                // leaves only "…"; clip the single line instead.
-                placeholder_box.whitespace_nowrap()
+                placeholder_box.block().whitespace_nowrap().text_ellipsis()
             };
             grow = grow.child(placeholder_box);
         }
@@ -1153,8 +1159,19 @@ impl Render for InputBar {
         if let Some(left) = left {
             tools = tools.child(left);
         }
+        let tools_end = Rc::new(Cell::new(px(0.0)));
         if facts.activity_expanded {
             tools = tools.hidden();
+        } else {
+            let end = tools_end.clone();
+            tools = tools.relative().child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), _, _| end.set(bounds.right()),
+                )
+                .absolute()
+                .inset_0(),
+            );
         }
 
         let mut trailing = if facts.activity_expanded {
@@ -1181,6 +1198,22 @@ impl Render for InputBar {
         }
         if facts.activity_expanded {
             standard_controls = standard_controls.hidden();
+        } else {
+            let (space, bar) = (self.model_space.clone(), cx.entity_id());
+            standard_controls = standard_controls.relative().child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let gap = px(composer_metrics::ROW_GAP);
+                        let next = f32::from(bounds.right() - tools_end.get() - gap);
+                        if (space.replace(next) - next).abs() > 0.1 {
+                            window.on_next_frame(move |_, cx| cx.notify(bar));
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            );
         }
         trailing = trailing.child(standard_controls);
         if activity_present && let Some(activity) = activity {

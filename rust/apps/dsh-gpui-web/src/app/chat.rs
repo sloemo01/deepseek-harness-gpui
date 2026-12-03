@@ -3438,6 +3438,7 @@ fn pill(
     };
     let pill = div()
         .flex()
+        .min_w_0()
         .items_center()
         .gap(px(6.0))
         .h(px(22.0))
@@ -3455,9 +3456,14 @@ fn pill(
             Some((first, second)) => div()
                 .flex()
                 .min_w_0()
-                .child(div().flex_none().child(first.to_owned()))
-                .child(div().flex_none().mx(px(6.0)).child("·"))
-                .child(truncated(second.to_owned())),
+                .child(truncated(first.to_owned()))
+                .child({
+                    // The second figure gives way before the first does.
+                    let mut rest = div().flex().min_w_0().overflow_hidden();
+                    rest.style().flex_shrink = Some(1000.0);
+                    rest.child(div().flex_none().mx(px(6.0)).child("·"))
+                        .child(truncated(second.to_owned()))
+                }),
             None => truncated(label),
         });
     let Some((stat, title, value, rows)) = dialog else {
