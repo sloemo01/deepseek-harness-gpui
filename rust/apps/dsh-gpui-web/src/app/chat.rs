@@ -20,6 +20,7 @@ use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_client_ui_core::conversation::{CommandCompaction, ConversationNode};
+use dsh_client_ui_core::interaction::question_reply_values;
 use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_input_view};
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
@@ -161,6 +162,12 @@ pub(super) enum ChatLine {
     Step {
         top: f32,
         member: Member,
+    },
+    /// Questions the user answered, with each answer.
+    Answers {
+        key: String,
+        top: f32,
+        answers: activity::Answers,
     },
     /// Recorded non-human message that began the turn.
     Trigger {
@@ -614,6 +621,30 @@ pub(super) fn derive_lines(
         for (row, steering) in opening(false) {
             lines.push(steering_line(row, *steering, &mut shared));
         }
+        let answers = group
+            .turn
+            .map(|turn| activity.answers(turn))
+            .unwrap_or_default();
+        let answers_line = |answers: &activity::Answers| ChatLine::Answers {
+            key: format!("{turn_key}:answers:{}", answers.call_id),
+            top: if answers.place == activity::AnswerPlace::Opening && ix == 0 {
+                16.0
+            } else {
+                4.0
+            },
+            answers: answers.clone(),
+        };
+        lines.extend(
+            answers
+                .iter()
+                .filter(|answers| answers.place == activity::AnswerPlace::Opening)
+                .map(answers_line),
+        );
+        let later_answers = || {
+            answers
+                .iter()
+                .filter(|answers| answers.place != activity::AnswerPlace::Opening)
+        };
         // The started turn has not logged the message that opened it.
         if ix == last && group.turn.is_some() && group.user.is_none() && group.finished.is_none() {
             lines.extend(echoes.by_ref().map(Echo::line));
@@ -672,7 +703,8 @@ pub(super) fn derive_lines(
         let interleaved_input = group
             .steering
             .iter()
-            .any(|(_, steering)| steering.after_process);
+            .any(|(_, steering)| steering.after_process)
+            || later_answers().any(|answers| answers.place == activity::AnswerPlace::Interleaved);
         let always_open = running_turn
             || interleaved_input
             || stopped
@@ -709,6 +741,7 @@ pub(super) fn derive_lines(
                 Step(String, Step),
                 Reply(&'a TranscriptRow),
                 Steering(&'a TranscriptRow, activity::Steering),
+                Answers(&'a activity::Answers),
             }
             let live_index = |row: &TranscriptRow| {
                 row.key
@@ -772,6 +805,7 @@ pub(super) fn derive_lines(
                         )
                     }),
             );
+            rows.extend(later_answers().map(|answers| ((answers.seq, 1), Row::Answers(answers))));
             rows.sort_by_key(|(at, _)| *at);
             let grouped = prefs.group_steps(!running_turn, latest);
             let mut members: Vec<Member> = Vec::new();
@@ -840,6 +874,10 @@ pub(super) fn derive_lines(
                         flush(&mut members, true, &mut lines);
                         lines.push(steering_line(row, steering, &mut shared));
                     }
+                    Row::Answers(answers) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(answers_line(answers));
+                    }
                 }
             }
             flush(&mut members, !running_turn, &mut lines);
@@ -849,9 +887,16 @@ pub(super) fn derive_lines(
             } else {
                 0
             };
+            let mut answers = later_answers().peekable();
             for reply in &group.replies[first..] {
+                while let Some(answers) =
+                    answers.next_if(|answers| reply.seq.is_none_or(|seq| answers.seq < seq))
+                {
+                    lines.push(answers_line(answers));
+                }
                 lines.push(reply_line(reply, &mut shared));
             }
+            lines.extend(answers.map(answers_line));
         }
         set_flow_gaps(&mut lines, flow_start);
         if running_turn
@@ -1124,6 +1169,7 @@ fn set_flow_gaps(lines: &mut [ChatLine], start: usize) {
             ChatLine::Step { top, member } => *top = if member.depth > 0 { 0.0 } else { gap },
             ChatLine::Summary { top, .. }
             | ChatLine::Retry { top, .. }
+            | ChatLine::Answers { top, .. }
             | ChatLine::Assistant { top, .. } => *top = gap,
             _ => {}
         }
@@ -1608,6 +1654,94 @@ pub(super) fn render_line(
                 4.0
             };
             (top, body)
+        }
+        ChatLine::Answers { key, top, answers } => {
+            let bubble = div()
+                .max_w(px(stack_max))
+                .px(px(16.0))
+                .py(px(10.0))
+                .rounded(px(radius::XL))
+                .bg(p.specific_bubble)
+                .text_size(px(font_size))
+                .line_height(px(bubble_line))
+                .text_color(p.alias_label_primary)
+                .whitespace_normal();
+            let questions = &answers.pairs.questions;
+            let mut copy = Vec::with_capacity(questions.len());
+            let bubble = if questions.is_empty() {
+                copy.push(answers.text.to_string());
+                bubble.child(answers.text.clone())
+            } else {
+                bubble
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0))
+                    .children(questions.iter().map(|question| {
+                        let header = question
+                            .header
+                            .clone()
+                            .filter(|header| !header.is_empty() && *header != question.question);
+                        let values = question_reply_values(&answers.pairs, &question.id).join(", ");
+                        let heading = match &header {
+                            Some(header) => format!("{header} — {}", question.question),
+                            None => question.question.clone(),
+                        };
+                        let (answer, copied) = if values.is_empty() {
+                            let skipped = cx.t("question", "reply.skipped").to_string();
+                            (skipped.clone(), skipped)
+                        } else {
+                            let label = cx.t("question", "reply.answerLabel");
+                            (values.clone(), format!("{label}{values}"))
+                        };
+                        copy.push(format!("{heading}\n{copied}"));
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(3.0))
+                                    .text_color(p.alias_label_secondary)
+                                    .children(header.map(|text| {
+                                        div().text_size(px(font_size - 1.0)).child(text)
+                                    }))
+                                    .child(div().child(question.question.clone())),
+                            )
+                            .child(div().mt(px(4.0)).child(answer))
+                    }))
+            };
+            let body = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(6.0))
+                .child(bubble)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .h(px(28.0))
+                        .pr(px(4.0))
+                        .children(clock(answers.time).map(|time| {
+                            div()
+                                .pr(px(4.0))
+                                .text_size(px(13.0))
+                                .line_height(px(24.0))
+                                .text_color(tertiary)
+                                .child(time)
+                        }))
+                        .child(copy_button(
+                            format!("{key}-copy"),
+                            copy.join("\n\n"),
+                            tertiary,
+                            hover,
+                            cx,
+                        )),
+                )
+                .into_any_element();
+            (*top, body)
         }
         ChatLine::Trigger {
             key,

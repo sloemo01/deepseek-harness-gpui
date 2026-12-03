@@ -15,6 +15,9 @@ use gpui::SharedString;
 use serde_json::Value;
 
 use super::context_row::Injected;
+use dsh_client_ui_core::interaction::{QuestionReplyPairs, question_reply_pairs};
+#[cfg(test)]
+use dsh_client_ui_core::interaction::question_reply_values;
 use super::tool_call::{Settled, ToolCall};
 
 /// Retained turns; older turns lose their step rows, not their transcript or
@@ -712,6 +715,105 @@ impl SubmittedPlan {
     }
 }
 
+/// Where an answered question batch stands in its turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AnswerPlace {
+    /// The answer opened the turn.
+    Opening,
+    /// The answer reached a running turn after its question had timed out.
+    Interleaved,
+    /// The question's own result.
+    Result,
+}
+
+/// One submitted batch of answers to `ask_user_question`.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Answers {
+    pub call_id: String,
+    pub seq: i64,
+    pub time: Option<i64>,
+    pub place: AnswerPlace,
+    pub pairs: QuestionReplyPairs,
+    /// The recorded payload, for a batch whose pairs are unreadable.
+    pub text: SharedString,
+}
+
+/// The questions of a call that shows its answers in the chat; a plan review
+/// has its own card.
+fn asked_questions(args: &Value) -> Option<Value> {
+    let questions = args["questions"].as_array().filter(|all| !all.is_empty())?;
+    let mut ids = std::collections::HashSet::new();
+    questions
+        .iter()
+        .all(|question| {
+            question["question"].is_string()
+                && question["id"].as_str().is_some_and(|id| ids.insert(id))
+                && question["intent"]["kind"] != "plan-review"
+        })
+        .then(|| Value::Array(questions.clone()))
+}
+
+/// Pair a settled result with its questions. A result that does not answer
+/// every question stays an ordinary tool row.
+fn result_pairs(questions: &Value, text: &str) -> Option<QuestionReplyPairs> {
+    let result: Value = serde_json::from_str(text).ok()?;
+    let answers = result["answers"].as_array()?;
+    let asked = questions.as_array()?;
+    let mut left: std::collections::HashSet<&str> = asked
+        .iter()
+        .filter_map(|question| question["id"].as_str())
+        .collect();
+    let complete = result["pending"] != true
+        && answers.len() == asked.len()
+        && answers.iter().all(|answer| {
+            answer["id"].as_str().is_some_and(|id| left.remove(id))
+                && answer["selected"]
+                    .as_array()
+                    .is_some_and(|all| all.iter().all(Value::is_string))
+                && answer
+                    .get("custom")
+                    .is_none_or(|custom| custom.is_string())
+        });
+    complete.then(|| {
+        question_reply_pairs(
+            &serde_json::json!({ "questions": questions, "answers": answers }).to_string(),
+        )
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn answers_pair_with_the_questions_of_their_call() {
+    use serde_json::json;
+
+    let questions = json!([{ "id": "a", "question": "Which?" }, { "id": "b", "question": "More?" }]);
+    let call = json!({ "turn": 1, "callId": "c", "name": "ask_user_question",
+        "arguments": json!({ "questions": questions }).to_string() });
+    let result = |text: Value| {
+        json!({ "turn": 1, "message": { "source": { "kind": "tool", "callId": "c" },
+            "content": [{ "type": "text", "text": text.to_string() }] } })
+    };
+    let answered = |text: Value| {
+        let mut activity = Activity::default();
+        for (seq, kind, data) in [
+            (1, "turn/start", json!({ "turn": 1 })),
+            (2, "tool/call", call.clone()),
+            (3, "tool/result", result(text)),
+        ] {
+            activity.apply(&json!({ "seq": seq, "type": kind, "data": data, "surfaceOp": "append" }));
+        }
+        activity.answers(1).to_vec()
+    };
+    let batch = answered(json!({ "answers": [
+        { "id": "a", "selected": ["Table"] }, { "id": "b", "selected": [], "custom": " mine " },
+    ] }));
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].place, AnswerPlace::Result);
+    assert_eq!(question_reply_values(&batch[0].pairs, "b"), ["mine"]);
+    assert!(answered(json!({ "pending": true, "answers": [] })).is_empty());
+    assert!(answered(json!({ "answers": [{ "id": "a", "selected": [] }] })).is_empty());
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Steering {
     pub turn: u64,
@@ -875,6 +977,9 @@ pub(super) struct Activity {
     queue: super::queue::Queue,
     steering: BTreeMap<i64, Steering>,
     process_evidence: Option<u64>,
+    /// Questions of each `ask_user_question` call.
+    asked: HashMap<String, Value>,
+    answers: HashMap<u64, Vec<Answers>>,
 }
 
 fn first_line(text: &str) -> &str {
@@ -1022,6 +1127,7 @@ impl Activity {
         if let Some(record) = usage_event(kind, data) {
             self.usage_events.push(record);
         }
+        self.record_answers(kind, data, event);
         if let Some(turn) = self.current
             && let Some(plan) = SubmittedPlan::from_event(kind, data)
             && !self
@@ -1551,6 +1657,93 @@ impl Activity {
         if self.changes_seq.contains_key(&turn) {
             self.changes.insert(turn, files);
         }
+    }
+
+    /// Answered question batches of a turn, oldest first.
+    pub(super) fn answers(&self, turn: u64) -> &[Answers] {
+        self.answers.get(&turn).map_or(&[], Vec::as_slice)
+    }
+
+    fn record_answers(&mut self, kind: &str, data: &Value, event: &Value) {
+        let question = data["name"] == "ask_user_question";
+        let appended = event["surfaceOp"] == "append";
+        let text = |content: &Value| match content.as_array().map(Vec::as_slice) {
+            Some([only]) if only["type"] == "text" => only["text"].as_str().map(str::to_owned),
+            _ => None,
+        };
+        let (call_id, place, text, pairs) = match kind {
+            "tool/call" if question => {
+                let questions = data["arguments"]
+                    .as_str()
+                    .and_then(|raw| serde_json::from_str(raw).ok())
+                    .and_then(|args| asked_questions(&args));
+                if let (Some(id), Some(questions)) = (data["callId"].as_str(), questions) {
+                    self.asked.insert(id.to_owned(), questions);
+                }
+                return;
+            }
+            "tool/ptc-dispatch-start" if question => {
+                let questions = asked_questions(&data["arguments"]);
+                if let (Some(id), Some(questions)) = (data["subCallId"].as_str(), questions) {
+                    self.asked.insert(id.to_owned(), questions);
+                }
+                return;
+            }
+            "tool/result" | "tool/ptc-dispatch" => {
+                let (result, id) = if kind == "tool/result" {
+                    let message = &data["message"];
+                    (message, &message["source"]["callId"])
+                } else {
+                    (data, &data["subCallId"])
+                };
+                let Some(id) = id.as_str() else { return };
+                let Some(questions) = self.asked.get(id) else {
+                    return;
+                };
+                if result["isError"] == true || kind == "tool/result" && !appended {
+                    return;
+                }
+                let Some(text) = text(&result["content"]) else {
+                    return;
+                };
+                let Some(pairs) = result_pairs(questions, &text) else {
+                    return;
+                };
+                (id, AnswerPlace::Result, text, pairs)
+            }
+            "user/message" if appended && data["source"]["kind"] == "user-question-reply" => {
+                let source = &data["source"];
+                let Some(id) = source["callId"]
+                    .as_str()
+                    .filter(|_| source["outcome"] == "answered")
+                else {
+                    return;
+                };
+                let text = data["content"]
+                    .as_array()
+                    .and_then(|blocks| blocks.iter().find(|block| block["type"] == "text"))
+                    .and_then(|block| block["text"].as_str())
+                    .unwrap_or_default()
+                    .to_owned();
+                let place = if self.process_evidence == self.current {
+                    AnswerPlace::Interleaved
+                } else {
+                    AnswerPlace::Opening
+                };
+                let pairs = question_reply_pairs(&text);
+                (id, place, text, pairs)
+            }
+            _ => return,
+        };
+        let Some(turn) = self.current else { return };
+        self.answers.entry(turn).or_default().push(Answers {
+            call_id: call_id.to_owned(),
+            seq: event["seq"].as_i64().unwrap_or_default(),
+            time: event["time"].as_i64(),
+            place,
+            pairs,
+            text: text.into(),
+        });
     }
 
     pub(super) fn changes_seq(&self, turn: u64) -> Option<i64> {
