@@ -30,6 +30,16 @@ impl Hero {
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
                 let _ = owner.update(cx, |hero, cx| {
+                    // A side chat takes the plain keys typed into it; the
+                    // window's shortcuts stay with the main chat.
+                    let modified = keystroke.modifiers.modified();
+                    if hero.embedded() {
+                        if modified || !hero.composer_focused(window, cx) {
+                            return;
+                        }
+                    } else if !modified && hero.focused_side_chat(window, cx).is_some() {
+                        return;
+                    }
                     if hero.model_menu_key(keystroke, window, cx) {
                         cx.stop_propagation();
                         return;

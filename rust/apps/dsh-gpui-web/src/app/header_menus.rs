@@ -203,7 +203,7 @@ impl Hero {
         cx.notify();
     }
 
-    fn set_environment_overlay(&mut self, open: bool) {
+    pub(super) fn set_environment_overlay(&mut self, open: bool) {
         let now = js_sys::Date::now();
         let previous = self.header_menu == Some(HeaderMenu::Panel);
         let (from, _) = Self::environment_opacity(
@@ -305,10 +305,10 @@ impl Hero {
     }
 
     pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
-        if self.turn.session.is_none() || self.trajectory.is_some() {
+        if self.turn.session.is_none() || self.trajectory.is_some() || self.embedded() {
             return None;
         }
-        let column = super::column_width(window);
+        let column = self.column_width(window);
         let viewport = column - SCROLL_GUTTER;
         let content = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
         let gutter = (viewport - content) / 2.0;
@@ -373,7 +373,7 @@ impl Hero {
         }
         let theme = cx.theme();
         let prominent = theme.elevation_prominent(theme.palette.alias_border_l4);
-        let width = (super::column_width(window) - SCROLL_GUTTER - 16.0).clamp(0.0, 280.0);
+        let width = (self.column_width(window) - SCROLL_GUTTER - 16.0).clamp(0.0, 280.0);
         let mut panel = self.session_panel(cx).shadow(prominent);
         if open {
             panel = panel.on_mouse_down_out(cx.listener(

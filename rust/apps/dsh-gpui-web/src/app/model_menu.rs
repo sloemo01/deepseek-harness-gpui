@@ -949,6 +949,11 @@ impl Hero {
     }
 
     pub(super) fn open_model_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(session) = &self.turn.session
+            && self.subagents.address_of(session).is_some()
+        {
+            return;
+        }
         let known = {
             let (values, catalog) = (self.turn.projections.borrow(), self.model_catalog.borrow());
             View::new(&values, catalog.as_ref(), &self.model_menu)

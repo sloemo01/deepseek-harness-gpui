@@ -9,6 +9,7 @@ use std::{
 };
 
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, file_extension, file_size_text};
+use dsh_client_ui_subagent::units::u156a::SubagentMode;
 use dsh_ui_prelude::{
     ActiveTheme, IconWeight, Localize,
     components::{hairline, truncated},
@@ -389,7 +390,7 @@ fn file_card(row: &Attachment, locked: bool, hero: &WeakEntity<Hero>, cx: &App) 
     let meta: SharedString = match row.state {
         Upload::Queued | Upload::Uploading(_) => cx.t(NS, "file.uploading").into(),
         Upload::Failed(_) => cx.t(NS, "file.uploadFailed").into(),
-        Upload::Ready(_) => file_meta(&name, row.file.size() as u64),
+        Upload::Ready(_) | Upload::Inline(_) => file_meta(&name, row.file.size() as u64),
     };
     div()
         .id(group.clone())
@@ -537,7 +538,9 @@ impl Drop for FileEvents {
 }
 
 impl FileEvents {
-    pub(super) fn install(window: &Window, cx: &mut Context<Hero>) -> Self {
+    /// Files pasted into or dropped on the page. Only the window's own chat
+    /// listens; it passes them on to a side chat that has the focus.
+    pub(super) fn install(listen: bool, window: &Window, cx: &mut Context<Hero>) -> Self {
         let document = web_sys::window()
             .and_then(|window| window.document())
             .expect("the client runs in a page");
@@ -557,7 +560,12 @@ impl FileEvents {
                         window,
                         cx,
                     ),
-                    FileEvent::Files(incoming) => hero.add_files(incoming.files, window, cx),
+                    FileEvent::Files(incoming) => match hero.focused_side_chat(window, cx) {
+                        Some(chat) => {
+                            chat.update(cx, |chat, cx| chat.add_files(incoming.files, window, cx))
+                        }
+                        None => hero.add_files(incoming.files, window, cx),
+                    },
                 });
                 if alive.is_err() {
                     break;
@@ -574,6 +582,9 @@ impl FileEvents {
             dragging: false,
             center: Rc::default(),
         };
+        if !listen {
+            return events;
+        }
         let (mounted, pasted) = (events.mounted.clone(), send.clone());
         events.listen("paste", move |event| {
             let event = event.unchecked_into::<web_sys::ClipboardEvent>();
@@ -639,7 +650,8 @@ impl Hero {
                 .turn
                 .session
                 .as_deref()
-                .is_none_or(|id| self.subagents.address_of(id).is_none())
+                .and_then(|id| self.subagents.address_of(id))
+                .is_none_or(|address| address.mode == SubagentMode::Continuable)
     }
 
     /// The composer, taking pasted and dropped files while it is drawn.
@@ -723,6 +735,16 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         if files.is_empty() {
+            return;
+        }
+        // The Host takes other files for ordinary sessions only.
+        let child = self
+            .turn
+            .session
+            .as_deref()
+            .is_some_and(|id| self.subagents.address_of(id).is_some());
+        if child && files.iter().any(|file| !is_image(&file.type_())) {
+            self.show_composer_toast(cx.t(NS, "image.unsupportedType").into(), window, cx);
             return;
         }
         let refusal = self

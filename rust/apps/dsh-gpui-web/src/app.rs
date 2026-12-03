@@ -90,6 +90,7 @@ mod settings_remote;
 mod shell;
 mod shell_keys;
 mod shortcuts_web;
+mod side_chat;
 mod sidebar_view;
 mod steps;
 mod sticky;
@@ -264,6 +265,11 @@ struct Hero {
     link_attempt: u32,
     link_shown_at: f64,
     _mux: Option<Mux>,
+    /// Set when this is a chat in a right-sidebar tab.
+    embedding: Option<side_chat::Embedding>,
+    /// The drop target under a dragged session: a docked pane, or `None` for
+    /// the closed sidebar.
+    aside_over: Option<Option<usize>>,
 }
 
 fn appearance(value: gpui::WindowAppearance) -> Appearance {
@@ -309,8 +315,21 @@ fn column_width(window: &Window) -> f32 {
 
 impl Hero {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::build(None, window, cx)
+    }
+
+    fn build(
+        embedding: Option<side_chat::Embedding>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let main = embedding.is_none();
+        let column = match &embedding {
+            Some(embedding) => embedding.width,
+            None => column_width(window),
+        };
         let composer =
-            cx.new(|cx| InputBar::new(Self::composer_props(column_width(window), cx), window, cx));
+            cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
         cx.subscribe_in(
             &composer,
             window,
@@ -353,7 +372,9 @@ impl Hero {
         })
         .detach();
         cx.observe_window_bounds(window, |this, window, cx| {
-            this.sync_viewport(window);
+            if !this.embedded() {
+                this.sync_viewport(window);
+            }
             this.sync_composer(window, cx);
             cx.notify();
         })
@@ -410,18 +431,22 @@ impl Hero {
             this.focus_composer(window, cx);
             this.refresh_sessions(window, cx);
         });
-        if fixture::requested() {
+        if main && fixture::requested() {
             cx.defer_in(window, |this, window, cx| this.load_fixture(window, cx));
         }
         let directory = Self::directory_dialog(window, cx);
         let shell_keys = Self::shell_keys(window, cx);
-        object_menu::install(cx);
+        if main {
+            object_menu::install(cx);
+        }
         let account = account::Account::new(cx);
         cx.subscribe_in(&account.ui, window, |this, _, command, window, cx| {
             this.account_command(command.clone(), window, cx);
         })
         .detach();
-        cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
+        if main {
+            cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
+        }
         let workspace_search = cx.new(|cx| {
             let mut input =
                 dsh_client_ui_primitives::units::u146c::TextInput::new("", 13.0, window, cx);
@@ -452,7 +477,7 @@ impl Hero {
             host_home: None,
             workspaces: Vec::new(),
             workspace_baseline_ready: false,
-            default_workspace_checked: false,
+            default_workspace_checked: !main,
             selected_workspace: None,
             workspace_open: false,
             more_open: false,
@@ -482,7 +507,7 @@ impl Hero {
             subagents: Default::default(),
             team_board: Default::default(),
             lightbox: None,
-            file_events: composer_files::FileEvents::install(window, cx),
+            file_events: composer_files::FileEvents::install(main, window, cx),
             _copy_shortcut: selection::copy_shortcut(cx),
             pages: pages::Pages::default(),
             toast: None,
@@ -504,6 +529,8 @@ impl Hero {
             link_attempt: 0,
             link_shown_at: 0.0,
             _mux: mux,
+            embedding,
+            aside_over: None,
         }
     }
 
@@ -936,6 +963,9 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        if self.embedded() {
+            return self.side_chat_body(window, cx);
+        }
         self.reset_file_target();
         self.sweep_image_files(cx);
         self.store_panels(cx);
@@ -983,6 +1013,7 @@ impl Render for Hero {
             .child(main)
             .children(right)
             .children(drawer)
+            .children(self.closed_aside_target(window, cx))
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
@@ -1044,7 +1075,7 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let typography = theme.typography.clone();
-        let column = column_width(window);
+        let column = self.column_width(window);
         let workspace = self
             .workspaces
             .iter()

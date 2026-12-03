@@ -336,7 +336,8 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(hit) = hit else {
+        // A subagent takes no commands or references.
+        let Some(hit) = hit.filter(|_| self.subagents.address_of(&session).is_none()) else {
             self.trigger.close();
             return;
         };

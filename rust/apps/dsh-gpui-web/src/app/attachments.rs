@@ -34,8 +34,20 @@ pub(super) enum Upload {
     Queued,
     Uploading(Option<f32>),
     Ready(String),
+    /// The contents in base64, which a message to a subagent carries itself.
+    Inline(std::rc::Rc<str>),
     /// With the reason when the Host refused the file, which a retry can't change.
     Failed(Option<String>),
+}
+
+/// The contents of `file` in base64.
+pub(super) async fn inline(file: &web_sys::File) -> Option<std::rc::Rc<str>> {
+    let buffer = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
+        .await
+        .ok()?;
+    let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+    let text: String = bytes.into_iter().map(char::from).collect();
+    Some(web_sys::window()?.btoa(&text).ok()?.into())
 }
 
 pub(super) fn is_image(media_type: &str) -> bool {

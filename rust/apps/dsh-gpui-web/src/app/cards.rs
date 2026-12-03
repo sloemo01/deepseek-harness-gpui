@@ -580,7 +580,7 @@ impl Hero {
         let id = row.event_id.clone();
         let max_height = (f32::from(window.viewport_size().height) * 0.6).min(520.0);
         let narrow = f32::from(window.viewport_size().width) <= 720.0;
-        let column = super::column_width(window);
+        let column = self.column_width(window);
         let width = dsh_ui_prelude::metrics::conversation::chat_content_width(column)
             .min(column - 2.0 * (cm::SIDE_CLEARANCE + 16.0));
         let (title_size, title_line) = if narrow { (15.0, 21.0) } else { (16.0, 22.0) };
@@ -674,9 +674,9 @@ impl Hero {
             .flex_col()
             .w_full()
             .max_w(px(
-                dsh_ui_prelude::metrics::conversation::chat_content_width(super::column_width(
-                    window,
-                )),
+                dsh_ui_prelude::metrics::conversation::chat_content_width(
+                    self.column_width(window),
+                ),
             ))
             .pb(px(10.0))
             .when(!row.minimized, |card| card.max_h(px(max_height)))

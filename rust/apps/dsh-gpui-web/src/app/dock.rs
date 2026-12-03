@@ -118,7 +118,7 @@ impl Hero {
         if todos.is_empty() && goal.is_none() && queued.is_empty() {
             return None;
         }
-        let width = super::column_width(window);
+        let width = self.column_width(window);
         let max = cm::card_max_width(width) - 4.0 * DOCK_INSET;
         let column = (width - 2.0 * cm::SIDE_CLEARANCE - 4.0 * DOCK_INSET).min(max);
         Some(

@@ -91,7 +91,7 @@ struct WireValues {
     token_usage: Option<WireUsage>,
 }
 
-fn mode_of(tag: &str) -> SubagentMode {
+pub(super) fn mode_of(tag: &str) -> SubagentMode {
     match tag {
         "one-shot" => SubagentMode::OneShot,
         "external" => SubagentMode::External,
@@ -100,7 +100,7 @@ fn mode_of(tag: &str) -> SubagentMode {
     }
 }
 
-fn mode_tag(mode: SubagentMode) -> &'static str {
+pub(super) fn mode_tag(mode: SubagentMode) -> &'static str {
     match mode {
         SubagentMode::OneShot => "one-shot",
         SubagentMode::External => "external",
@@ -121,6 +121,26 @@ impl Subagents {
                 mode: entry.mode,
             })
         })
+    }
+
+    /// Remember how a child is opened before its parent's list was read.
+    pub(super) fn know(&mut self, address: &SubagentAddress) {
+        if self.address_of(&address.child_session_id).is_some() {
+            return;
+        }
+        self.projections
+            .entry(address.parent_session_id.clone())
+            .or_default()
+            .values
+            .subagent_catalog
+            .get_or_insert_default()
+            .push(CatalogEntry {
+                id: address.child_session_id.clone(),
+                created_at: 0,
+                mode: address.mode,
+                label: None,
+                name: None,
+            });
     }
 
     /// The wire address of a session, whether a child or not.
@@ -327,6 +347,16 @@ impl Hero {
         .detach();
     }
 
+    /// Read the children of `parent`, which name them.
+    pub(super) fn read_subagents(
+        &mut self,
+        parent: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.read_level(parent, false, window, cx);
+    }
+
     fn after_read(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.publish_subagents(cx);
         if self.subagents.polling || self.running_children().is_empty() {
@@ -441,9 +471,21 @@ impl Hero {
                 });
             })
         };
+        let aside = {
+            let owner = owner.clone();
+            Rc::new(move |address: SubagentAddress, window: &mut Window, cx: &mut App| {
+                let owner = owner.clone();
+                window.defer(cx, move |window, cx| {
+                    let _ = owner.update(cx, |hero, cx| {
+                        let session = address.child_session_id.clone();
+                        hero.open_aside(session, Some(address), None, window, cx);
+                    });
+                });
+            })
+        };
         CatalogActions {
-            open_child: open.clone(),
-            open_child_aside: open,
+            open_child: open,
+            open_child_aside: aside,
             prepare_level: Rc::new(move |id, window, cx| {
                 let owner = owner.clone();
                 window.defer(cx, move |window, cx| {

@@ -218,7 +218,7 @@ impl Hero {
         let allow_id = row.event_id.clone();
         let answered = row.answered;
         let content_width =
-            dsh_ui_prelude::metrics::conversation::chat_content_width(super::column_width(window));
+            dsh_ui_prelude::metrics::conversation::chat_content_width(self.column_width(window));
         let shadow = vec![
             BoxShadow {
                 color: gpui::hsla(0.0, 0.0, 0.0, 0.02),

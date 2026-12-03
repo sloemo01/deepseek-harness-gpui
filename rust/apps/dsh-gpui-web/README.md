@@ -190,6 +190,8 @@ The Start page's **New terminal** card and `Control+backtick` open a terminal ta
 
 The right sidebar's layout is kept for each session in the browser's storage (`src/app/panels/store.rs`, key `dsh.sidebar-right.gpui.v1.<session>`), so a reload brings back the open tabs, the split, the floating panel, browser addresses and the terminals the Host still runs. Plan and compaction tabs are not kept. Before a new session exists, files and terminals use the scope `workspace:<workspaceId>`, which the Host resolves for registered workspaces only.
 
+A session's chat can stay open in a right-sidebar tab (`src/app/side_chat.rs`): use "Open in sidebar" on a subagent in the session panel, or drag a session row from the left sidebar onto the right side. The tab holds a second `Hero` that draws only the chat column; files, diffs, links and other sessions opened from it go to the window's own `Hero`. Window shortcuts stay with the main chat. A subagent's message box takes images but no other files, commands or references, and has no model menu; its images travel inside `subagents/prompt`.
+
 The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`src/app/browser.rs`). Navigation, address validation and history come from `dsh-client-ui-sidebar-browser`; the page is a sandboxed iframe placed over the canvas. Each frame the pane moves the iframe to its viewport and cuts out, with `clip-path`, the mouse-blocking elements and the tooltip GPUI draws in front (`Window::occlusions_above`). Switching tabs or Sessions hides the iframe and keeps its document. The Host's `frame-src http: https:` policy admits the pages, and sites that forbid framing stay blank. Pages are not restored after a browser reload.
 
 ### Known gaps against the oracle

@@ -81,6 +81,10 @@ fn store(key: &str, value: bool) {
 impl Hero {
     /// Activate the Trajectory tab and follow the open session for it.
     pub(super) fn open_trajectory(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A side chat shows only the conversation.
+        if self.embedded() {
+            return;
+        }
         let Some(session) = self.turn.session.clone() else {
             return;
         };

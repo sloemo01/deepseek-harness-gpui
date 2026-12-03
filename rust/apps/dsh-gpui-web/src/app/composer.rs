@@ -182,7 +182,7 @@ impl Turn {
     fn uploads_pending(&self) -> bool {
         self.attachments
             .iter()
-            .any(|row| !matches!(row.state, Upload::Ready(_)))
+            .any(|row| !matches!(row.state, Upload::Ready(_) | Upload::Inline(_)))
     }
 
     pub(super) fn submitted_attachments(&self) -> Vec<Value> {
@@ -190,6 +190,12 @@ impl Turn {
             .iter()
             .filter_map(|row| match &row.state {
                 Upload::Ready(receipt) => Some(json!({"type": "file", "receiptId": receipt})),
+                Upload::Inline(data) => Some(json!({
+                    "type": "image",
+                    "mediaType": row.file.type_(),
+                    "data": &**data,
+                    "name": row.file.name(),
+                })),
                 _ => None,
             })
             .collect()
@@ -353,7 +359,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.busy() {
+        if self.turn.busy() || self.leaves_side_chat(id, window, cx) {
             return;
         }
         self.close_panel(window, cx);
@@ -373,8 +379,10 @@ impl Hero {
             self.store_draft();
             self.subagents.enter(id);
             self.turn = Turn::new();
-            super::steps::reset();
-            super::tool_cards::reset();
+            if !self.embedded() {
+                super::steps::reset();
+                super::tool_cards::reset();
+            }
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).copied()),
             );
@@ -388,7 +396,9 @@ impl Hero {
                 self.follow_session(id.to_owned(), window, cx);
             }
             self.acknowledge_open_session(window, cx);
-            self.switch_panels(previous_session, window, cx);
+            if !self.embedded() {
+                self.switch_panels(previous_session, window, cx);
+            }
             self.session_panel_motion = None;
             self.session_panel_overlay_motion = None;
             if self.header_menu == Some(super::header_menus::HeaderMenu::Panel) {
@@ -459,7 +469,7 @@ impl Hero {
     }
 
     pub(super) fn sync_composer(&self, window: &Window, cx: &mut Context<Self>) {
-        let mut props = Self::composer_props(column_width(window), cx);
+        let mut props = Self::composer_props(self.column_width(window), cx);
         props.facts.draft.clone_from(&self.turn.draft);
         props.facts.draft_rev = self.turn.draft_revision;
         props.facts.session_present = self.turn.session.is_some();
@@ -531,13 +541,19 @@ impl Hero {
         );
         let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
+        // A subagent's model is chosen by its parent.
+        let child = self
+            .turn
+            .session
+            .as_deref()
+            .is_some_and(|session| self.subagents.address_of(session).is_some());
         let catalog = self.model_catalog.clone();
         let model_menu = self.model_menu_view();
         let hero = cx.weak_entity();
         let attachment_rows = self.turn.attachments.clone();
         // Card inner row: the card shrinks inside the column's side insets.
-        let column = column_width(window);
-        let card = cm::card_max_width(column).min(column - 2.0 * cm::SIDE_CLEARANCE);
+        let column = self.column_width(window);
+        let card = self.card_width(window).min(column - 2.0 * cm::SIDE_CLEARANCE);
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
         let hero_defaults = self.turn.session.is_none();
@@ -585,6 +601,7 @@ impl Hero {
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
                 }
+                InputBarSlot::Model if child => None,
                 InputBarSlot::Model => super::model_menu::chip(
                     &values,
                     catalog.borrow().as_ref(),
@@ -784,12 +801,28 @@ impl Hero {
             self.ensure_composer_session(window, cx);
             return;
         };
+        let child = self.subagents.address_of(&session).is_some();
         for row in &mut self.turn.attachments {
             if !matches!(row.state, Upload::Queued) {
                 continue;
             }
             row.state = Upload::Uploading(None);
             let Attachment { id, file, .. } = row.clone();
+            if child {
+                cx.spawn_in(window, async move |owner, cx| {
+                    let data = attachments::inline(&file).await;
+                    let _ = owner.update_in(cx, |hero, window, cx| {
+                        if let Some(row) =
+                            hero.turn.attachments.iter_mut().find(|row| row.id == id)
+                        {
+                            row.state = data.map_or(Upload::Failed(None), Upload::Inline);
+                        }
+                        hero.sync_composer(window, cx);
+                    });
+                })
+                .detach();
+                continue;
+            }
             let session = session.clone();
             cx.spawn_in(window, async move |owner, cx| {
                 let progress_owner = owner.clone();
@@ -1636,11 +1669,11 @@ impl Hero {
         let rail = self
             .trajectory
             .is_none()
-            .then(|| self.turn_rail(column_width(window) - inset, window, cx))
+            .then(|| self.turn_rail(self.column_width(window) - inset, window, cx))
             .flatten();
-        let column = column_width(window);
-        let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
-        let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
+        let column = self.column_width(window);
+        let width = self.card_width(window) + 2.0 * cm::SIDE_CLEARANCE;
+        let content_width = self.content_width(window);
         let to_bottom = self.to_bottom_button(content_width, column - inset, cx);
         let scrollbar = self
             .trajectory
@@ -1674,7 +1707,7 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(theme.typography.text_family.clone())
             .text_color(p.alias_label_primary)
-            .child(chat::header(
+            .children((!self.embedded()).then(|| chat::header(
                 title,
                 crumbs,
                 self.subagents_running(),
@@ -1690,7 +1723,7 @@ impl Hero {
                 self.drawer(),
                 hero.clone(),
                 cx,
-            ))
+            )))
             .children(self.trajectory_view())
             .when(self.trajectory.is_none(), |conversation| {
                 conversation.child(

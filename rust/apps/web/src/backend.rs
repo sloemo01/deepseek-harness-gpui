@@ -3280,6 +3280,7 @@ pub struct BrowserBackend {
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     file_uploads: Arc<dyn dsh_client_file_upload::units::u167a::FileUploadIntake>,
+    attachments: Arc<crate::command_plane::StoreAttachments>,
     model_registry: Arc<dyn LlmRegistryFacade>,
     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
     reading: SessionStatusService,
@@ -3924,6 +3925,7 @@ impl BrowserBackend {
             default_model,
             default_model_service,
             file_uploads: shared.uploads,
+            attachments: shared.attachments,
             model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
             reading: SessionStatusService::new(),
@@ -6368,6 +6370,7 @@ impl BrowserBackend {
         &self,
         request: SubagentPromptRequest,
     ) -> Result<Value, RemoteFailure> {
+        use dsh_api_session_controller::units::u002::commands::AttachmentFacade as _;
         use dsh_api_session_controller::units::u003::wire::{PromptContentPart, PromptMode};
         let child_id = request.child_session_id.as_str();
         let child_failure = |code: &str, message: String| {
@@ -6375,15 +6378,14 @@ impl BrowserBackend {
         };
         let mut content = Vec::with_capacity(request.content.len());
         for part in &request.content {
-            let PromptContentPart::Text { text } = part else {
-                let reason = "attachments to a subagent are not supported by this host";
+            if matches!(part, PromptContentPart::File { .. }) {
                 return Err(failure_with_details(
                     "subagent/attachment-invalid",
-                    reason,
-                    json!({ "reason": reason }),
+                    "a message to a subagent takes images, not other files",
+                    json!({ "reason": "FILE_NOT_STAGED" }),
                 ));
-            };
-            content.push(json!({ "type": "text", "text": text }));
+            }
+            content.push(encode(part)?);
         }
         if request.content.iter().all(|part| {
             matches!(part, PromptContentPart::Text { text } if text.trim().is_empty())
@@ -6429,6 +6431,17 @@ impl BrowserBackend {
             .await
             .map_err(|error| child_failure("subagent/delivery-unavailable", error.to_string()))?;
         self.forward_live_session_events(&root);
+        let content = self
+            .attachments
+            .admit_prompt_content(content)
+            .await
+            .map_err(|error| {
+                failure_with_details(
+                    "subagent/attachment-invalid",
+                    error.message,
+                    json!({ "reason": error.code }),
+                )
+            })?;
         let message_id = service
             .prompt_child(
                 child_id,

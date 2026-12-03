@@ -72,14 +72,30 @@ pub(super) fn presentation(value: &str) -> (Option<&'static str>, Option<&'stati
 pub(super) fn label(picker: &Picker, value: &str, cx: &App) -> SharedString {
     match presentation(value).1 {
         Some(key) => cx.t(NS, key),
-        None => picker
-            .options
-            .as_deref()
-            .and_then(|options| options.iter().find(|row| row.value == value))
-            .map_or(value, |row| row.name.as_str())
-            .to_owned()
-            .into(),
+        None => {
+            let name = picker
+                .options
+                .as_deref()
+                .and_then(|options| options.iter().find(|row| row.value == value))
+                .map_or(value, |row| row.name.as_str());
+            title_case(name).into()
+        }
     }
+}
+
+/// A preset key such as `my-preset` as a title; other names stay as they are.
+fn title_case(name: &str) -> String {
+    let key = !name.is_empty()
+        && name.split('-').all(|word| {
+            !word.is_empty() && word.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9'))
+        });
+    if !key {
+        return name.to_owned();
+    }
+    let words = name
+        .split('-')
+        .map(|word| word[..1].to_uppercase() + &word[1..]);
+    words.collect::<Vec<_>>().join(" ")
 }
 
 pub(super) fn menu(

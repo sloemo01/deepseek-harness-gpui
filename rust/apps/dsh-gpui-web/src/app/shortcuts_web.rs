@@ -512,11 +512,14 @@ impl Hero {
 
     pub(super) fn new_shortcuts(window: &mut Window, cx: &mut Context<Self>) -> Shortcuts {
         let platform = detect_platform();
-        let state = Rc::new(RefCell::new(State {
-            platform,
-            document: load_document(),
-            revision: 1,
-        }));
+        let shared = CURRENT.with_borrow(Clone::clone);
+        let state = shared.unwrap_or_else(|| {
+            Rc::new(RefCell::new(State {
+                platform,
+                document: load_document(),
+                revision: 1,
+            }))
+        });
         CURRENT.set(Some(Rc::clone(&state)));
         let validate_state = Rc::clone(&state);
         let validate: Rc<dyn Fn(&str, &Chord) -> (Option<&'static str>, Vec<String>)> =

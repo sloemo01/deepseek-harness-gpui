@@ -27,6 +27,8 @@ use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 mod glide;
 mod reorder;
 
+pub use reorder::DraggedRow;
+
 const ROW_GAP: f32 = 2.0;
 /// Gap between the tree's scrollbar and the sidebar edge.
 const SCROLLBAR_INSET: f32 = 2.0;

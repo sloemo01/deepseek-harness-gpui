@@ -1003,6 +1003,8 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
     pub uploads: Arc<FileUploads>,
+    /// Stores the images of messages to a subagent.
+    pub attachments: Arc<StoreAttachments>,
     /// Settings-backed default-model authority shared with the command plane.
     /// Keeping this one Arc lets catalog reads observe selections saved in the
     /// background without caching a second model value.
@@ -1062,6 +1064,7 @@ pub fn command_plane_services(
         }),
         Arc::new(UploadLiveAgents::new(runtime.agents())),
     ));
+    let attachments = Arc::new(StoreAttachments::new(attachments));
     let services = NativeSessionServices {
         materialized: Arc::new(runtime.clone()),
         persistence: Some(runtime.clone()),
@@ -1075,7 +1078,7 @@ pub fn command_plane_services(
         default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles,
-        attachments: Arc::new(StoreAttachments::new(attachments)),
+        attachments: attachments.clone(),
         file_uploads: Arc::new(UploadPlaneFileUploads {
             uploads: uploads.clone(),
             host: host.clone(),
@@ -1091,6 +1094,7 @@ pub fn command_plane_services(
             host,
             default_model,
             uploads,
+            attachments,
         },
     )
 }

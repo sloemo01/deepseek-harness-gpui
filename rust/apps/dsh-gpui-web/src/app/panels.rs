@@ -146,7 +146,7 @@ impl LineMark {
 }
 
 #[derive(Clone, PartialEq)]
-enum Tab {
+pub(super) enum Tab {
     Start,
     Files,
     File {
@@ -164,12 +164,16 @@ enum Tab {
     },
     /// One changed file's turn diff, from `workspaceChanges/diff`.
     Diff {
+        /// The session that made the change; `None` for the open one.
+        session: Option<String>,
         seq: i64,
         index: usize,
         name: SharedString,
     },
     Terminal(Entity<TerminalPane>),
     Browser(Entity<BrowserPane>),
+    /// Another session's chat.
+    Chat(Entity<Hero>),
 }
 
 /// The Start page menu that is open.
@@ -184,6 +188,7 @@ const SHELL_MENU: &str = "guide-shells";
 pub(super) const TOOLS_MENU: &str = "guide-tools";
 
 struct DiffView {
+    session: Option<String>,
     seq: i64,
     index: usize,
     hunks: Vec<DiffHunk>,
@@ -193,6 +198,13 @@ struct DiffView {
     origin: Option<&'static str>,
     coarse: bool,
     truncated: bool,
+}
+
+impl DiffView {
+    fn belongs_to(&self, tab: &Tab) -> bool {
+        matches!(tab, Tab::Diff { session, seq, index, .. }
+            if *session == self.session && *seq == self.seq && *index == self.index)
+    }
 }
 
 struct DiffHunk {
@@ -253,6 +265,7 @@ async fn fetch_diff(session_id: String, seq: i64, index: usize) -> Result<DiffVi
     .await
     .map_err(|error| error.to_string())?;
     let mut view = DiffView {
+        session: None,
         seq,
         index,
         hunks: Vec::new(),
@@ -793,6 +806,23 @@ impl std::ops::DerefMut for Panels {
 }
 
 impl Panels {
+    /// Make a docked pane the one that new tabs open in.
+    pub(super) fn select_pane(&mut self, pane: usize) {
+        if pane < self.panes.len() {
+            self.selected = pane;
+        }
+    }
+
+    /// The side chats on screen.
+    pub(super) fn side_chats(&self) -> impl Iterator<Item = Entity<Hero>> + '_ {
+        self.panes
+            .iter()
+            .filter_map(|pane| match pane.active_tab() {
+                Some(Tab::Chat(chat)) if self.open => Some(chat.clone()),
+                _ => None,
+            })
+    }
+
     fn reveal(&mut self, tab: Tab, replace_start: bool, already_open: bool) {
         if already_open && self.active_tab() == Some(&tab) {
             self.flash = Some((FlashTarget::Dock(self.selected), js_sys::Date::now()));
@@ -923,9 +953,11 @@ impl Panels {
         let watched = self.watched_files();
         self.watches.retain(|(path, _)| watched.contains(path));
         let panes = &self.panes;
-        self.diffs.retain(|diff| panes.iter().any(|pane| {
-            matches!(pane.active_tab(), Some(Tab::Diff { seq, index, .. }) if *seq == diff.seq && *index == diff.index)
-        }));
+        self.diffs.retain(|diff| {
+            panes
+                .iter()
+                .any(|pane| pane.active_tab().is_some_and(|tab| diff.belongs_to(tab)))
+        });
         self.publish();
     }
 
@@ -1305,6 +1337,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        {
+            let url = url.map(str::to_owned);
+            if self.in_host(window, cx, move |hero, window, cx| {
+                hero.open_browser_at(url.as_deref(), window, cx);
+            }) {
+                return;
+            }
+        }
         self.panels.guide_menu = None;
         self.open_right();
         let pane = cx.new(|cx| BrowserPane::new(window, cx));
@@ -1318,6 +1358,54 @@ impl Hero {
         self.sync_right_width(window);
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    /// Show the tab of a side chat that is already open in the selected pane.
+    pub(super) fn reveal_side_chat(
+        &mut self,
+        session: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let found = self.panels.tabs.iter().position(|tab| {
+            matches!(tab, Tab::Chat(chat)
+                if chat.read(cx).side_session().is_some_and(|(id, _)| id == session))
+        });
+        let Some(index) = found else {
+            return false;
+        };
+        let tab = self.panels.tabs[index].clone();
+        self.open_chat_tab(tab, window, cx);
+        true
+    }
+
+    pub(super) fn open_chat_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        let already_open = self.panels.open;
+        self.panels.guide_menu = None;
+        self.open_right();
+        self.panels.reveal(tab, true, already_open);
+        self.panels.prune_previews();
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// The target for a dragged session over the place the closed sidebar opens in.
+    pub(super) fn closed_aside_target(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.panels.open || self.dragged_aside(cx).is_none() {
+            return None;
+        }
+        let target = self
+            .aside_target(None, false, cx)
+            .top_0()
+            .right_0()
+            .h_full()
+            .w(px(self.dock_width(window)));
+        Some(gpui::deferred(target).with_priority(2).into_any_element())
     }
 
     /// Put a fresh terminal where an ended one was.
@@ -1481,51 +1569,84 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(session_id) = self.turn.session.clone() else {
+        let Some(session) = self.turn.session.clone() else {
             return;
         };
+        let shown = name.clone();
+        if !self.in_host(window, cx, move |hero, window, cx| {
+            hero.show_diff(Some(session), seq, index, shown, window, cx);
+        }) {
+            self.show_diff(None, seq, index, name, window, cx);
+        }
+    }
+
+    fn show_diff(
+        &mut self,
+        session: Option<String>,
+        seq: i64,
+        index: usize,
+        name: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let already_open = self.panels.open;
         self.open_right();
-        self.panels
-            .reveal(Tab::Diff { seq, index, name }, true, already_open);
+        let tab = Tab::Diff {
+            session: session.clone(),
+            seq,
+            index,
+            name,
+        };
+        self.panels.reveal(tab, true, already_open);
         self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
-        self.load_diff(session_id, seq, index, window, cx);
+        self.load_diff(session, seq, index, window, cx);
     }
 
     fn load_diff(
         &mut self,
-        session_id: String,
+        session: Option<String>,
         seq: i64,
         index: usize,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(source) = session.clone().or_else(|| self.turn.session.clone()) else {
+            return;
+        };
         let generation = self.panels.generation;
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = fetch_diff(session_id, seq, index).await;
-            let _ = owner.update(cx, |hero, cx| {
-                if hero.panels.generation != generation
-                    || !hero.panels.panes.iter().any(|pane| matches!(
-                        pane.active_tab(), Some(Tab::Diff { seq: s, index: i, .. }) if *s == seq && *i == index
-                    ))
-                {
-                    return;
-                }
-                match result {
-                    Ok(diff) => {
-                        hero.panels.diffs.retain(|diff| diff.seq != seq || diff.index != index);
-                        hero.panels.diffs.push(diff);
+            let result = fetch_diff(source, seq, index)
+                .await
+                .map(|diff| DiffView { session, ..diff });
+            let _ =
+                owner.update(cx, |hero, cx| {
+                    if hero.panels.generation != generation
+                        || result.as_ref().is_ok_and(|diff| {
+                            !hero.panels.panes.iter().any(|pane| {
+                                pane.active_tab().is_some_and(|tab| diff.belongs_to(tab))
+                            })
+                        })
+                    {
+                        return;
                     }
-                    Err(error) => {
-                        log::warn!("{error}");
-                        hero.panels.failed = true;
+                    match result {
+                        Ok(diff) => {
+                            hero.panels.diffs.retain(|shown| {
+                                (&shown.session, shown.seq, shown.index)
+                                    != (&diff.session, diff.seq, diff.index)
+                            });
+                            hero.panels.diffs.push(diff);
+                        }
+                        Err(error) => {
+                            log::warn!("{error}");
+                            hero.panels.failed = true;
+                        }
                     }
-                }
-                cx.notify();
-            });
+                    cx.notify();
+                });
         })
         .detach();
     }
@@ -1585,19 +1706,16 @@ impl Hero {
                 state.opening = false;
                 match result {
                     Ok(Some(text)) => {
-                        let already_open = hero.panels.open;
-                        hero.open_right();
-                        hero.panels.reveal(
-                            Tab::Compaction {
-                                seq,
-                                text: text.into(),
-                            },
-                            true,
-                            already_open,
-                        );
-                        hero.panels.prune_previews();
-                        hero.sync_right_width(window);
-                        hero.sync_composer(window, cx);
+                        let tab = Tab::Compaction {
+                            seq,
+                            text: text.into(),
+                        };
+                        let shown = tab.clone();
+                        if !hero.in_host(window, cx, move |hero, window, cx| {
+                            hero.open_chat_tab(shown, window, cx);
+                        }) {
+                            hero.open_chat_tab(tab, window, cx);
+                        }
                     }
                     other => {
                         let key = if other.is_err() {
@@ -1621,6 +1739,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        {
+            let text = text.clone();
+            if self.in_host(window, cx, move |hero, window, cx| {
+                hero.open_plan_tab(text, window, cx);
+            }) {
+                return;
+            }
+        }
         let already_open = self.panels.open;
         self.open_right();
         let title = markdown_plain_text(&text, "first-line");
@@ -1749,15 +1875,16 @@ impl Hero {
         {
             self.preview_file(path, window, cx);
         }
-        if let Some(Tab::Diff { seq, index, .. }) = self.panels.active_tab()
-            && !self
-                .panels
-                .diffs
-                .iter()
-                .any(|diff| diff.seq == *seq && diff.index == *index)
-            && let Some(session) = self.turn.session.clone()
+        if let Some(tab) = self.panels.active_tab()
+            && let Tab::Diff {
+                session,
+                seq,
+                index,
+                ..
+            } = tab
+            && !self.panels.diffs.iter().any(|diff| diff.belongs_to(tab))
         {
-            self.load_diff(session, *seq, *index, window, cx);
+            self.load_diff(session.clone(), *seq, *index, window, cx);
         }
         cx.notify();
     }
@@ -1984,6 +2111,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        {
+            let path = path.clone();
+            if self.in_host(window, cx, move |hero, window, cx| {
+                hero.open_workspace_file(path, line, window, cx);
+            }) {
+                return;
+            }
+        }
         let path = self.workspace_relative(path);
         let already_open = self.panels.open;
         if !already_open {
@@ -2023,6 +2158,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        {
+            let path = path.clone();
+            if self.in_host(window, cx, move |hero, window, cx| {
+                hero.open_floating_panel(path, window, cx);
+            }) {
+                return;
+            }
+        }
         let path = self.workspace_relative(path);
         if self.panels.float.as_ref() == Some(&path) {
             self.panels.flash = Some((FlashTarget::Floating, js_sys::Date::now()));
@@ -2447,9 +2590,7 @@ impl Hero {
                     cx,
                 ))
                 .into_any_element(),
-            Some(Tab::Diff { seq, index, name }) => {
-                self.diff_body(seq, index, &name, cx).into_any_element()
-            }
+            Some(tab @ Tab::Diff { .. }) => self.diff_body(&tab, cx).into_any_element(),
             Some(Tab::Compaction { seq, text }) => div()
                 .id(("compaction-summary", seq))
                 .flex_1()
@@ -2469,6 +2610,7 @@ impl Hero {
                 .into_any_element(),
             Some(Tab::Terminal(pane)) => pane.into_any_element(),
             Some(Tab::Browser(pane)) => pane.into_any_element(),
+            Some(Tab::Chat(chat)) => chat.into_any_element(),
             _ => self.start_body(ix, cx).into_any_element(),
         };
         div()
@@ -2509,6 +2651,10 @@ impl Hero {
             .border_color(p.alias_border_l3)
             .child(self.tab_strip(ix, count, window, cx))
             .child(body)
+            .children(self.dragged_aside(cx).map(|_| {
+                gpui::deferred(self.aside_target(Some(ix), count > 1, cx).inset_0())
+                    .with_priority(2)
+            }))
             .children(
                 self.panels
                     .flash_opacity(FlashTarget::Dock(ix))
@@ -2696,6 +2842,7 @@ impl Hero {
                         .title()
                         .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
                 ),
+                Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
                         .size(16.0)
@@ -2729,12 +2876,12 @@ impl Hero {
             let bounds = std::rc::Rc::new(std::cell::Cell::new(None));
             let measured = bounds.clone();
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
-            let glyph_width = if matches!(tab, Tab::Browser(_)) {
-                18.0
-            } else {
-                16.0
+            let glyph_width = match tab {
+                Tab::Browser(_) => 23.0,
+                Tab::Chat(_) => 0.0,
+                _ => 21.0,
             };
-            let content = f32::from(title_width) + glyph_width + 5.0 + badge_width;
+            let content = f32::from(title_width) + glyph_width + badge_width;
             let width = if rename.is_some() {
                 161.0 + badge_width
             } else {
@@ -2839,7 +2986,11 @@ impl Hero {
                             hero.activate_tab(ix, window, cx);
                         }
                     }))
-                    .child(div().flex_none().child(glyph))
+                    .child(
+                        div()
+                            .flex_none()
+                            .children((!matches!(tab, Tab::Chat(_))).then_some(glyph)),
+                    )
                     .children(badge)
                     .child(match rename.clone().zip(terminal) {
                         Some((input, terminal)) => {
@@ -3335,18 +3486,12 @@ impl Hero {
             .into_any_element()
     }
 
-    fn diff_body(
-        &self,
-        seq: i64,
-        index: usize,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let diff = self
-            .panels
-            .diffs
-            .iter()
-            .find(|diff| diff.seq == seq && diff.index == index);
+    fn diff_body(&self, tab: &Tab, cx: &mut Context<Self>) -> impl IntoElement {
+        let diff = self.panels.diffs.iter().find(|diff| diff.belongs_to(tab));
+        let name = match tab {
+            Tab::Diff { name, .. } => name,
+            _ => "",
+        };
         div()
             .flex()
             .flex_col()

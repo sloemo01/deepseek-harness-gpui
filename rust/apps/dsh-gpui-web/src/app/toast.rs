@@ -91,6 +91,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        {
+            let text = text.clone();
+            if self.in_host(window, cx, move |hero, window, cx| {
+                hero.show_text_toast(text, tone, false, window, cx);
+            }) {
+                return;
+            }
+        }
         self.present_toast(
             Toast {
                 tone,

@@ -7,6 +7,9 @@
 use gpui::{App, AppContext, Context, Window, point, px};
 use serde::{Deserialize, Serialize};
 
+use dsh_client_ui_subagent::units::u156a::SubagentAddress;
+
+use super::super::subagents::{mode_of, mode_tag};
 use super::{BrowserPane, Hero, Pane, Panels, Tab, TerminalPane, WebTerminalInfo};
 
 const PREFIX: &str = "dsh.sidebar-right.gpui.v1.";
@@ -40,6 +43,8 @@ enum SavedTab {
         name: String,
     },
     Diff {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<String>,
         seq: i64,
         index: usize,
         name: String,
@@ -49,6 +54,12 @@ enum SavedTab {
     },
     Terminal {
         id: String,
+    },
+    /// A subagent's chat names its parent and mode.
+    Chat {
+        session: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        child_of: Option<(String, String)>,
     },
 }
 
@@ -90,7 +101,13 @@ impl SavedPane {
                     path: path.clone(),
                     name: name.to_string(),
                 },
-                Tab::Diff { seq, index, name } => SavedTab::Diff {
+                Tab::Diff {
+                    session,
+                    seq,
+                    index,
+                    name,
+                } => SavedTab::Diff {
+                    session: session.clone(),
                     seq: *seq,
                     index: *index,
                     name: name.to_string(),
@@ -101,6 +118,17 @@ impl SavedPane {
                 Tab::Terminal(terminal) => SavedTab::Terminal {
                     id: terminal.read(cx).terminal_id().to_owned(),
                 },
+                Tab::Chat(chat) => {
+                    let Some((session, address)) = chat.read(cx).side_session() else {
+                        continue;
+                    };
+                    SavedTab::Chat {
+                        session,
+                        child_of: address.map(|address| {
+                            (address.parent_session_id, mode_tag(address.mode).to_owned())
+                        }),
+                    }
+                }
                 Tab::Plan { .. } | Tab::Compaction { .. } => continue,
             };
             if ix <= pane.active {
@@ -198,7 +226,13 @@ impl Hero {
                         path,
                         name: name.into(),
                     },
-                    SavedTab::Diff { seq, index, name } => Tab::Diff {
+                    SavedTab::Diff {
+                        session,
+                        seq,
+                        index,
+                        name,
+                    } => Tab::Diff {
+                        session,
                         seq,
                         index,
                         name: name.into(),
@@ -210,6 +244,14 @@ impl Hero {
                         }
                         cx.observe(&browser, |_, _, cx| cx.notify()).detach();
                         Tab::Browser(browser)
+                    }
+                    SavedTab::Chat { session, child_of } => {
+                        let address = child_of.map(|(parent, mode)| SubagentAddress {
+                            parent_session_id: parent,
+                            child_session_id: session.clone(),
+                            mode: mode_of(&mode),
+                        });
+                        Tab::Chat(Self::new_side_chat(session, address, window, cx))
                     }
                     SavedTab::Terminal { id } => {
                         panels.saved_terminals.push(SavedTerminal {

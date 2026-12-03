@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use gpui::{
     App, Bounds, Context, DragMoveEvent, Entity, IntoElement, PathBuilder, Pixels, Render,
-    ScrollHandle, Window, canvas, div, point, prelude::*, px, size,
+    ScrollHandle, SharedString, Window, canvas, div, point, prelude::*, px, size,
 };
 
 use super::{
@@ -19,7 +19,17 @@ use crate::ActiveTheme;
 use crate::metrics::{focus::RING_WIDTH, sidebar};
 
 /// The dragged row, as GPUI's drag value.
-pub(super) struct DraggedRow(pub(super) NavigationId);
+pub struct DraggedRow(pub(super) NavigationId);
+
+impl DraggedRow {
+    /// The dragged session; `None` for a workspace.
+    pub fn session(&self) -> Option<&SharedString> {
+        match &self.0 {
+            NavigationId::Session(id) => Some(id),
+            NavigationId::Workspace(_) | NavigationId::Overflow(_) => None,
+        }
+    }
+}
 
 /// Where a dragged row would land.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +42,8 @@ pub(super) struct Target {
 pub(super) struct Reorder {
     source: NavigationId,
     over: Option<Target>,
+    /// Another drop target is under the pointer.
+    claimed: bool,
 }
 
 /// Whether a drag of `row` can start.
@@ -170,12 +182,29 @@ impl Render for RowPreview {
 }
 
 impl NavigationList {
+    /// The session being dragged.
+    pub fn dragged_session(&self) -> Option<SharedString> {
+        match &self.reorder.as_ref()?.source {
+            NavigationId::Session(id) => Some(id.clone()),
+            NavigationId::Workspace(_) | NavigationId::Overflow(_) => None,
+        }
+    }
+
+    /// Say whether a drop target outside the list is under the pointer. A drop
+    /// there leaves the list as it is.
+    pub fn claim_drop(&mut self, claimed: bool) {
+        if let Some(drag) = &mut self.reorder {
+            drag.claimed = claimed;
+        }
+    }
+
     pub(super) fn drag_row(&mut self, event: &DragMoveEvent<DraggedRow>, cx: &mut Context<Self>) {
         let id = event.drag(cx).0.clone();
         if self.reorder.as_ref().is_none_or(|drag| drag.source != id) {
             self.reorder = Some(Reorder {
                 source: id.clone(),
                 over: None,
+                claimed: false,
             });
             self.card_shown = None;
             self.card_timer = None;
@@ -248,7 +277,9 @@ impl NavigationList {
         let Some(drag) = self.reorder.take() else {
             return;
         };
-        if let Some(event) = drag.event(&self.rows) {
+        if !drag.claimed
+            && let Some(event) = drag.event(&self.rows)
+        {
             // The caller republishes a session's place at once, where it was
             // dropped; a workspace waits for the Host.
             self.settle = matches!(event, NavigationEvent::MoveSession { .. });
@@ -363,6 +394,7 @@ mod tests {
         Reorder {
             source,
             over: Some(Target { row, after }),
+            claimed: false,
         }
         .event(&rows())
     }
