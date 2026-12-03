@@ -5092,6 +5092,7 @@ dependencies = [
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "dsh-util-code-language",
+ "dsh-util-text-search",
  "futures",
  "gpui",
  "image",

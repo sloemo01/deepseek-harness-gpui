@@ -5,11 +5,16 @@
 //! the TypeScript oracle. GPUI rendering adapters are at the bottom of the
 //! module; integration owns focus, popover placement, and text-input entities.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
-    gpui::{AnyElement, App, ClickEvent, Div, ElementId, Stateful, Window, prelude::*},
+    gpui::{
+        AnyElement, App, Bounds, ClickEvent, Div, ElementId, Pixels, SharedString, Stateful,
+        Window, canvas, prelude::*,
+    },
     icon,
     metrics::radius,
     px,
@@ -440,15 +445,51 @@ pub enum TaskEditorGesture {
 
 pub type TaskEditorDispatch = Rc<dyn Fn(TaskEditorGesture, &mut Window, &mut App)>;
 
+thread_local! {
+    static TRIGGERS: RefCell<HashMap<String, Bounds<Pixels>>> = RefCell::default();
+}
+
+/// Where the popover trigger `id` was last painted. Menus span the trigger's
+/// whole row; the date and clock pickers hang from their value button.
+pub fn trigger_bounds(id: &str) -> Option<Bounds<Pixels>> {
+    TRIGGERS.with_borrow(|triggers| triggers.get(id).copied())
+}
+
+fn measured(id: String) -> impl IntoElement {
+    canvas(
+        move |bounds, _, _| {
+            TRIGGERS.with_borrow_mut(|triggers| triggers.insert(id, bounds));
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
 fn editor_row_label(text: String, cx: &App) -> Div {
     dsh_ui_prelude::div()
         .flex_none()
-        .w(px(120.))
-        .py(px(7.))
         .text_size(px(14.))
         .line_height(px(22.4))
         .text_color(cx.theme().palette.alias_label_primary)
         .child(text)
+}
+
+fn row_surface(id: impl Into<ElementId>, last: bool, cx: &App) -> Stateful<Div> {
+    let p = cx.theme().palette;
+    dsh_ui_prelude::div()
+        .id(id)
+        .relative()
+        .flex()
+        .w_full()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .min_h(px(48.))
+        .when(!last, |row| {
+            row.border_b(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+        })
 }
 
 fn editor_row(
@@ -458,22 +499,73 @@ fn editor_row(
     last: bool,
     cx: &App,
 ) -> Stateful<Div> {
+    row_surface(id, last, cx)
+        .child(editor_row_label(label, cx))
+        .child(control)
+}
+
+/// A row that opens a menu: the whole row is the trigger and the value at its
+/// end carries the hover fill.
+fn menu_row(
+    id: String,
+    label: String,
+    value: String,
+    gesture: TaskEditorGesture,
+    disabled: bool,
+    last: bool,
+    dispatch: &TaskEditorDispatch,
+    cx: &App,
+) -> Stateful<Div> {
     let p = cx.theme().palette;
-    let mut row = dsh_ui_prelude::div()
-        .id(id)
+    let click = dispatch.clone();
+    let group = SharedString::from(id.clone());
+    let face = dsh_ui_prelude::div()
         .flex()
-        .w_full()
         .items_center()
-        .justify_between()
-        .gap(px(12.));
-    if !last {
-        row = row.border_b(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
-    }
-    row.child(editor_row_label(label, cx)).child(control)
+        .gap(px(6.))
+        .min_w_0()
+        .min_h(px(32.))
+        .px(px(8.))
+        .rounded(px(radius::MD))
+        .text_size(px(14.))
+        .line_height(px(22.4))
+        .child(
+            dsh_ui_prelude::div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(value),
+        )
+        .child(
+            icon("chevron-down-outline")
+                .size(14.)
+                .color(p.alias_label_tertiary),
+        )
+        .when(!disabled, |face| {
+            face.group_hover(group.clone(), move |style| {
+                style.bg(p.alias_interactive_bg_hover)
+            })
+        });
+    row_surface(ElementId::Name(id.clone().into()), last, cx)
+        .group(group)
+        .child(measured(id))
+        .child(editor_row_label(label, cx))
+        .child(face)
+        .map(|row| {
+            if disabled {
+                row.text_color(p.alias_label_tertiary)
+            } else {
+                row.cursor_pointer()
+                    .tab_index(0)
+                    .focus_ring(cx)
+                    .on_click(move |_: &ClickEvent, window, cx| click(gesture.clone(), window, cx))
+            }
+        })
 }
 
 fn picker_trigger(
-    id: impl Into<ElementId>,
+    id: String,
     value: String,
     glyph: &'static str,
     gesture: TaskEditorGesture,
@@ -484,7 +576,8 @@ fn picker_trigger(
     let p = cx.theme().palette;
     let click = dispatch.clone();
     let mut control = dsh_ui_prelude::div()
-        .id(id)
+        .id(ElementId::Name(id.clone().into()))
+        .relative()
         .flex()
         .items_center()
         .justify_end()
@@ -495,10 +588,11 @@ fn picker_trigger(
         .text_size(px(14.))
         .line_height(px(22.4))
         .text_color(p.alias_label_primary)
+        .child(measured(id))
         .child(value)
-        .child(icon(glyph).size(16.).color(p.alias_label_tertiary));
+        .child(icon(glyph).size(14.).color(p.alias_label_tertiary));
     if disabled {
-        control = control.opacity(0.45);
+        control = control.text_color(p.alias_label_tertiary);
     } else {
         control = control
             .cursor_pointer()
@@ -508,6 +602,87 @@ fn picker_trigger(
             .on_click(move |_: &ClickEvent, window, cx| click(gesture.clone(), window, cx));
     }
     control
+}
+
+/// Whole-number field in a pill; its arrows show while it is hovered.
+fn stepper(
+    id: String,
+    value: u32,
+    max: u32,
+    slot: Option<AnyElement>,
+    gesture: fn(u32) -> TaskEditorGesture,
+    disabled: bool,
+    dispatch: &TaskEditorDispatch,
+    cx: &App,
+) -> impl IntoElement {
+    const DIGIT: f32 = 9.;
+    let p = cx.theme().palette;
+    let group = SharedString::from(id.clone());
+    let digits = value.to_string().len() as f32 * DIGIT;
+    let arrow = |name: &str, glyph: &'static str, next: Option<u32>| {
+        let click = dispatch.clone();
+        let next = next.filter(|_| !disabled);
+        dsh_ui_prelude::div()
+            .id(ElementId::Name(format!("{id}-{name}").into()))
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(17.))
+            .h(px(12.))
+            .rounded(px(3.))
+            .bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_bg_layer_1).opacity(0.75))
+            .child(icon(glyph).size(9.).color(if next.is_some() {
+                p.alias_label_primary
+            } else {
+                p.alias_label_caption
+            }))
+            .when_some(next, |arrow, next| {
+                arrow
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_bg_layer_1))
+                    .on_click(move |_: &ClickEvent, window, cx| click(gesture(next), window, cx))
+            })
+    };
+    dsh_ui_prelude::div()
+        .group(group.clone())
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .min_w(px(72.))
+        .w(px(digits + 52.))
+        .h(px(36.))
+        .rounded(px(radius::MD))
+        .bg(p.alias_bg_module_platform)
+        .text_size(px(14.))
+        .line_height(px(22.4))
+        .when(disabled, |pill| pill.text_color(p.alias_label_tertiary))
+        .child(match slot.filter(|_| !disabled) {
+            Some(slot) => slot,
+            None => value.to_string().into_any_element(),
+        })
+        .child(
+            dsh_ui_prelude::div()
+                .absolute()
+                .right(px(8.))
+                .top(px(5.))
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .invisible()
+                .group_hover(group, |arrows| arrows.visible())
+                .child(arrow(
+                    "up",
+                    "chevron-up-outline",
+                    (value < max).then(|| value + 1),
+                ))
+                .child(arrow(
+                    "down",
+                    "chevron-down-outline",
+                    (value > 1).then(|| value - 1),
+                )),
+        )
 }
 
 /// Render the timing section shared by creation and editing. Text fields,
@@ -549,6 +724,12 @@ pub struct EditorInputs {
     pub prompt: Option<AnyElement>,
     /// Custom recurrence rule field content.
     pub rrule: Option<AnyElement>,
+    /// Repeat interval field content, filling the stepper.
+    pub interval: Option<AnyElement>,
+    /// Day of the month field content, filling the stepper.
+    pub month_day: Option<AnyElement>,
+    /// Localized name of the draft's time zone; its IANA id shows when absent.
+    pub zone: Option<String>,
 }
 
 /// [`render_task_editor_fields`] with live text inputs in the field shells.
@@ -598,9 +779,7 @@ pub fn render_task_editor_fields_with(
         .text_size(px(14.))
         .line_height(px(22.4))
         .text_color(p.alias_label_primary);
-    if held {
-        root = root.opacity(0.72);
-    }
+    let disabled_look = disabled && !held;
 
     // Name and instruction are rendered as native input shells here; integration
     // replaces their static text children with ComposerInput entities while
@@ -633,7 +812,7 @@ pub fn render_task_editor_fields_with(
         };
         let mut input = dsh_ui_prelude::div()
             .min_h(px(if multiline { 112. } else { 32. }))
-            .px(px(if multiline { 12. } else { 8. }))
+            .px(px(if multiline { 12. } else { 10. }))
             .py(px(if multiline { 12. } else { 4.5 }))
             .rounded(px(if multiline { radius::LG } else { radius::MD }))
             .border(dsh_ui_prelude::components::hairline())
@@ -661,7 +840,7 @@ pub fn render_task_editor_fields_with(
             Some(slot) => input.child(slot),
             None => input.child(shown),
         };
-        if disabled {
+        if disabled_look {
             input = input.opacity(0.45);
         }
         root = root.child(
@@ -688,19 +867,14 @@ pub fn render_task_editor_fields_with(
         DraftTargetKind::NewOnce => t.t0("host.targetNewOnce"),
         DraftTargetKind::New => t.t0("host.targetNew"),
     };
-    destination_rows = destination_rows.child(editor_row(
-        ElementId::Name(format!("{id_prefix}-target").into()),
+    destination_rows = destination_rows.child(menu_row(
+        format!("{id_prefix}-target"),
         t.t0("host.target"),
-        picker_trigger(
-            ElementId::Name(format!("{id_prefix}-target-trigger").into()),
-            target_label,
-            "chevron-down-outline",
-            TaskEditorGesture::Target(draft.target),
-            disabled,
-            dispatch,
-            cx,
-        ),
+        target_label,
+        TaskEditorGesture::Target(draft.target),
+        disabled_look,
         draft.target == DraftTargetKind::Session,
+        dispatch,
         cx,
     ));
     if draft.target != DraftTargetKind::Session {
@@ -716,21 +890,16 @@ pub fn render_task_editor_fields_with(
                     draft.cwd.clone()
                 }
             });
-        destination_rows = destination_rows.child(editor_row(
-            ElementId::Name(format!("{id_prefix}-project").into()),
-            t.t0("host.project"),
-            picker_trigger(
-                ElementId::Name(format!("{id_prefix}-project-trigger").into()),
-                current,
-                "chevron-down-outline",
-                TaskEditorGesture::Project(draft.cwd.clone()),
-                disabled,
-                dispatch,
-                cx,
-            ),
-            true,
-            cx,
-        ));
+        destination_rows = destination_rows.child(menu_row(
+        format!("{id_prefix}-project"),
+        t.t0("host.project"),
+        current,
+        TaskEditorGesture::Project(draft.cwd.clone()),
+        disabled_look,
+        true,
+        dispatch,
+        cx,
+    ));
     }
     root = root.child(destination_rows);
 
@@ -775,35 +944,30 @@ pub fn render_task_editor_fields_with(
             rule_rows = rule_rows.child($row);
         }};
     }
-    add_rule_row!(editor_row(
-        ElementId::Name(format!("{id_prefix}-frequency").into()),
+    add_rule_row!(menu_row(
+        format!("{id_prefix}-frequency"),
         t.t0("rule.repeat"),
-        picker_trigger(
-            ElementId::Name(format!("{id_prefix}-frequency-trigger").into()),
-            t.t0(frequency_label_key),
-            "chevron-down-outline",
-            TaskEditorGesture::Frequency(frequency_value.to_owned()),
-            disabled,
-            dispatch,
-            cx,
-        ),
+        t.t0(frequency_label_key),
+        TaskEditorGesture::Frequency(frequency_value.to_owned()),
+        disabled_look,
         row_index == row_count,
+        dispatch,
         cx,
     ));
     if !matches!(
         draft.timing.frequency,
         FrequencyPreset::Once | FrequencyPreset::Advanced
     ) {
-        let value = draft.timing.interval.clone();
         add_rule_row!(editor_row(
             ElementId::Name(format!("{id_prefix}-interval").into()),
             t.t0("host.interval"),
-            picker_trigger(
-                ElementId::Name(format!("{id_prefix}-interval-trigger").into()),
-                value,
-                "chevron-down-outline",
-                TaskEditorGesture::Interval(draft.timing.interval.parse().unwrap_or(1)),
-                disabled,
+            stepper(
+                format!("{id_prefix}-interval-stepper"),
+                draft.timing.interval.parse().unwrap_or(1),
+                u32::MAX,
+                inputs.interval.take(),
+                TaskEditorGesture::Interval,
+                disabled_look,
                 dispatch,
                 cx,
             ),
@@ -812,45 +976,60 @@ pub fn render_task_editor_fields_with(
         ));
     }
     if draft.timing.frequency == FrequencyPreset::Weekly {
-        let mut days = dsh_ui_prelude::div().flex().items_center().gap(px(2.));
+        let mut days = dsh_ui_prelude::div()
+            .flex()
+            .flex_wrap()
+            .justify_end()
+            .gap(px(4.))
+            .py(px(6.));
         for day in 1..=7u32 {
             let selected = draft.timing.weekdays.contains(&day);
             let click = dispatch.clone();
-            let label = t.t(
-                "rule.weekdayOption",
-                &[(
-                    "weekday",
-                    t.t0(match day {
-                        1 => "frequency.weekday.1",
-                        2 => "frequency.weekday.2",
-                        3 => "frequency.weekday.3",
-                        4 => "frequency.weekday.4",
-                        5 => "frequency.weekday.5",
-                        6 => "frequency.weekday.6",
-                        _ => "frequency.weekday.7",
-                    }),
-                )],
-            );
-            let mut chip = dsh_ui_prelude::div()
+            let label = t.t0(match day {
+                1 => "frequency.weekday.1",
+                2 => "frequency.weekday.2",
+                3 => "frequency.weekday.3",
+                4 => "frequency.weekday.4",
+                5 => "frequency.weekday.5",
+                6 => "frequency.weekday.6",
+                _ => "frequency.weekday.7",
+            });
+            let chip = dsh_ui_prelude::div()
                 .id(ElementId::Name(format!("{id_prefix}-weekday-{day}").into()))
                 .flex()
                 .items_center()
-                .justify_center()
-                .size(px(28.))
-                .rounded(px(radius::SM))
+                .h(px(24.))
+                .px(px(8.))
+                .rounded_full()
+                .border(px(1.))
                 .text_size(px(12.))
-                .cursor_pointer()
+                .line_height(px(18.))
                 .child(label)
-                .on_click(move |_: &ClickEvent, window, cx| {
-                    click(TaskEditorGesture::ToggleWeekday(day), window, cx)
+                .map(|chip| {
+                    if selected {
+                        chip.bg(p.alias_button_ghost_active_fill)
+                            .border_color(p.alias_button_ghost_active_border)
+                            .text_color(p.alias_label_primary)
+                    } else {
+                        chip.bg(p.alias_bg_layer_2)
+                            .border_color(dsh_ui_prelude::gpui::transparent_black())
+                            .text_color(p.alias_label_secondary)
+                    }
+                })
+                .map(|chip| {
+                    if disabled_look {
+                        return chip.opacity(0.4);
+                    }
+                    chip.cursor_pointer()
+                        .tab_index(0)
+                        .focus_ring(cx)
+                        .when(!selected, |chip| {
+                            chip.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        })
+                        .on_click(move |_: &ClickEvent, window, cx| {
+                            click(TaskEditorGesture::ToggleWeekday(day), window, cx)
+                        })
                 });
-            chip = if selected {
-                chip.bg(p.alias_button_ghost_active_fill)
-                    .border(px(1.))
-                    .border_color(p.alias_button_ghost_active_border)
-            } else {
-                chip.text_color(p.alias_label_secondary)
-            };
             days = days.child(chip);
         }
         add_rule_row!(editor_row(
@@ -865,12 +1044,13 @@ pub fn render_task_editor_fields_with(
         add_rule_row!(editor_row(
             ElementId::Name(format!("{id_prefix}-monthday").into()),
             t.t0("host.monthDay"),
-            picker_trigger(
-                ElementId::Name(format!("{id_prefix}-monthday-trigger").into()),
-                draft.timing.month_day.to_string(),
-                "chevron-down-outline",
-                TaskEditorGesture::MonthDay(draft.timing.month_day),
-                disabled,
+            stepper(
+                format!("{id_prefix}-monthday-stepper"),
+                draft.timing.month_day,
+                31,
+                inputs.month_day.take(),
+                TaskEditorGesture::MonthDay,
+                disabled_look,
                 dispatch,
                 cx,
             ),
@@ -883,7 +1063,7 @@ pub fn render_task_editor_fields_with(
             ElementId::Name(format!("{id_prefix}-date").into()),
             t.t0("timing.date"),
             picker_trigger(
-                ElementId::Name(format!("{id_prefix}-date-trigger").into()),
+                format!("{id_prefix}-date"),
                 draft.timing.start.get(..10).unwrap_or("").replace('-', "/"),
                 "calendar-outline",
                 TaskEditorGesture::OpenDate,
@@ -903,7 +1083,7 @@ pub fn render_task_editor_fields_with(
             ElementId::Name(format!("{id_prefix}-time").into()),
             t.t0("timing.time"),
             picker_trigger(
-                ElementId::Name(format!("{id_prefix}-time-trigger").into()),
+                format!("{id_prefix}-time"),
                 clock.clone(),
                 "clock-outline",
                 TaskEditorGesture::OpenClock,
@@ -919,21 +1099,19 @@ pub fn render_task_editor_fields_with(
         || !draft.timing.rrule.trim().is_empty()
             && !draft.timing.rrule.trim_start().starts_with("DTSTART");
     if show_zone {
-        add_rule_row!(editor_row(
-            ElementId::Name(format!("{id_prefix}-zone").into()),
-            t.t0("timing.zone"),
-            picker_trigger(
-                ElementId::Name(format!("{id_prefix}-zone-trigger").into()),
-                draft.timing.time_zone.clone(),
-                "chevron-down-outline",
-                TaskEditorGesture::Zone(draft.timing.time_zone.clone()),
-                disabled,
-                dispatch,
-                cx,
-            ),
-            row_index == row_count,
-            cx,
-        ));
+        add_rule_row!(menu_row(
+        format!("{id_prefix}-zone"),
+        t.t0("timing.zone"),
+        inputs
+            .zone
+            .take()
+            .unwrap_or_else(|| draft.timing.time_zone.clone()),
+        TaskEditorGesture::Zone(draft.timing.time_zone.clone()),
+        disabled_look,
+        row_index == row_count,
+        dispatch,
+        cx,
+    ));
     }
 
     root = root.child(
@@ -964,10 +1142,10 @@ pub fn render_task_editor_fields_with(
         }
         advanced = advanced.child(t.t0("host.customRule")).child(
             dsh_ui_prelude::div()
-                .min_h(px(88.))
-                .px(px(10.))
-                .py(px(8.))
-                .rounded(px(radius::MD))
+                .min_h(px(112.))
+                .p(px(12.))
+                .line_height(px(24.))
+                .rounded(px(radius::LG))
                 .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(if draft.timing.rrule.is_empty() {

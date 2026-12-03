@@ -136,7 +136,11 @@ impl AutomationPage {
         cx: &mut Context<Self>,
     ) -> Self {
         let placeholder = copy(cx).t_key("search.placeholder", None);
-        let search_input = cx.new(|cx| ComposerInput::new(Draft::new(""), placeholder, cx));
+        let search_input = cx.new(|cx| {
+            let mut input = ComposerInput::new(Draft::new(""), placeholder, cx);
+            input.placeholder_color(|palette| palette.alias_label_tertiary);
+            input
+        });
         let subscription = cx.subscribe(&search_input, |page, input, event, cx| {
             if matches!(event, ComposerInputEvent::DraftChanged) {
                 page.search = input.read(cx).draft().text().to_owned();
@@ -604,7 +608,7 @@ impl AutomationPage {
     }
 }
 
-/// An outline or primary footer button as the oracle `Button`.
+/// A plain or primary footer button as the oracle `Button`.
 fn button(
     id: &'static str,
     label: SharedString,
@@ -627,11 +631,7 @@ fn button(
             b.bg(p.alias_button_primary_fill)
                 .text_color(p.alias_label_primary_foreground)
         })
-        .when(!primary, |b| {
-            b.border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l3)
-                .text_color(p.alias_label_primary)
-        })
+        .when(!primary, |b| b.text_color(p.alias_label_primary))
         .when(enabled, |b| {
             b.cursor_pointer().hover(move |s| {
                 if primary {
@@ -641,7 +641,10 @@ fn button(
                 }
             })
         })
-        .when(!enabled, |b| b.opacity(0.4))
+        .when(!enabled && primary, |b| {
+            b.bg(gpui::Hsla::from(p.alias_button_primary_fill).opacity(0.4))
+        })
+        .when(!enabled && !primary, |b| b.opacity(0.4))
         .child(label)
 }
 
@@ -688,7 +691,7 @@ impl AutomationPage {
                 .line_height(px(16.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(if selected {
-                    p.alias_label_primary
+                    p.alias_state_business_primary
                 } else {
                     p.alias_label_tertiary
                 })
@@ -704,7 +707,7 @@ impl AutomationPage {
                             .bottom(px(-1.0))
                             .h(px(2.0))
                             .rounded(px(1.0))
-                            .bg(p.alias_label_primary),
+                            .bg(p.alias_state_business_primary),
                     )
                 })
         };
@@ -849,7 +852,7 @@ impl AutomationPage {
                     Rc::new(move |gesture, window, cx| {
                         let at = window.mouse_position();
                         let _ = editor_entity.update(cx, |page, cx| {
-                            page.editor_gesture(editor::Scope::Detail, gesture, at, cx)
+                            page.editor_gesture(editor::Scope::Detail, gesture, at, window, cx)
                         });
                     });
                 let issue = dirty
@@ -914,7 +917,7 @@ impl AutomationPage {
                         false,
                         Some(&task),
                         &dispatch,
-                        self.editor_inputs(),
+                        self.editor_inputs(cx),
                         &t,
                         cx,
                     ))
@@ -1083,7 +1086,7 @@ impl AutomationPage {
             Rc::new(move |gesture, window, cx| {
                 let at = window.mouse_position();
                 let _ = editor_entity.update(cx, |page, cx| {
-                    page.editor_gesture(editor::Scope::Manual, gesture, at, cx)
+                    page.editor_gesture(editor::Scope::Manual, gesture, at, window, cx)
                 });
             });
         let dirty = manual_create_dirty(&draft, &new_task_draft(), &projects);
@@ -1113,7 +1116,7 @@ impl AutomationPage {
                 dirty,
                 failure,
                 &editor,
-                self.editor_inputs(),
+                self.editor_inputs(cx),
                 &panel_dispatch,
                 &t,
                 cx,
@@ -1452,7 +1455,7 @@ impl Render for AutomationPage {
                 )
         });
         self.sync_fields(cx);
-        let popover = self.render_popover(cx);
+        let popover = self.render_popover(window, cx);
         let detail = if self.manual.is_some() {
             self.render_manual(cx)
         } else {

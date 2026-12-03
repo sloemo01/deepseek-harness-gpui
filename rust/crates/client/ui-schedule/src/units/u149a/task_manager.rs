@@ -386,6 +386,7 @@ pub fn render_task_manager_list_with_search(
                                 .text_color(p.alias_label_primary_foreground)
                                 .text_size(px(13.))
                                 .line_height(px(20.))
+                                .hover(move |style| style.bg(p.alias_button_primary_hover))
                                 .cursor_pointer()
                                 .child(
                                     dsh_ui_prelude::div()
@@ -425,6 +426,7 @@ pub fn render_task_manager_list_with_search(
                                     )
                                     .opacity(0.3),
                                 )
+                                .hover(move |style| style.bg(p.alias_button_primary_hover))
                                 .cursor_pointer()
                                 .child(
                                     icon("chevron-down-outline")

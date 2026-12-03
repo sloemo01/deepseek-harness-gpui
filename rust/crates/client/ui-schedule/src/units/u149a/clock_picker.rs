@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
-    gpui::{App, ClickEvent, Div, ElementId, KeyDownEvent, Window, prelude::*},
+    gpui::{App, ClickEvent, Div, ElementId, KeyDownEvent, ScrollHandle, Window, prelude::*},
     metrics::radius,
     px,
 };
@@ -183,7 +183,8 @@ pub fn picker_surface(cx: &App) -> Div {
     dsh_ui_prelude::div()
         .flex()
         .rounded(px(radius::LG))
-        .bg(theme.palette.specific_menu)
+        .backdrop_filter(px(40.), 1.5)
+        .bg(theme.palette.menu_surface_fill)
         .shadow(theme.elevation_prominent(theme.palette.alias_border_l1))
         .text_color(theme.palette.alias_label_primary)
         .overflow_hidden()
@@ -191,12 +192,14 @@ pub fn picker_surface(cx: &App) -> Div {
 
 /// Render the clock panel: 52px scrolling columns of 32px tabular options.
 /// `cursor` is integration-owned state; keyboard and mouse gestures are emitted
-/// through `dispatch` in display order exactly as the React tree does.
+/// through `dispatch` in display order exactly as the React tree does. `scrolls`
+/// holds one scroll position per column.
 pub fn render_clock_panel(
     id_prefix: &str,
     value: &str,
     cursor: ClockCursor,
     seconds: bool,
+    scrolls: &[ScrollHandle; 3],
     dispatch: &ClockPickerDispatch,
     t: &dyn Translate,
     cx: &App,
@@ -214,7 +217,8 @@ pub fn render_clock_panel(
             .flex_none()
             .w(px(52.))
             .max_h(px(216.))
-            .overflow_y_scroll();
+            .overflow_y_scroll()
+            .track_scroll(&scrolls[column]);
         for index in 0..count {
             let option = format!("{index:02}");
             let start = if column == 0 { 0 } else { column * 3 };
