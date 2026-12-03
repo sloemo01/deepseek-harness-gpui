@@ -2292,10 +2292,10 @@ impl Interactivity {
                     .get_or_insert_with(Default::default)
                     .clone();
 
-                window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Bubble {
-                        return;
-                    }
+                let moved_under_pointer = has_mouse_down.borrow().is_none()
+                    && !cx.has_active_drag()
+                    && hitbox.is_hovered(window) != *was_hovered.borrow();
+                let update = Rc::new(move |window: &mut Window, cx: &mut App| {
                     let is_hovered = has_mouse_down.borrow().is_none()
                         && !cx.has_active_drag()
                         && hitbox.is_hovered(window);
@@ -2306,6 +2306,19 @@ impl Interactivity {
                         drop(was_hovered);
 
                         hover_listener(&is_hovered, window, cx);
+                    }
+                });
+
+                // Layout changes and scrolling report hover without pointer movement, as in
+                // browsers.
+                if moved_under_pointer && window.is_window_hovered() {
+                    let update = update.clone();
+                    window.defer(cx, move |window, cx| update(window, cx));
+                }
+
+                window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        update(window, cx);
                     }
                 });
             }
