@@ -177,14 +177,13 @@ fn parse_delimited(
     if in_quotes {
         return Err(ExcelPreviewError::new(ExcelFailureCode::Invalid));
     }
-    if !field.is_empty() || !row.is_empty() || quoted {
-        row.push(field);
-        max_column = max_column.max(row.len().max(1));
-        if rows.len().saturating_add(1).saturating_mul(max_column) > limits.max_cells {
-            return Err(ExcelPreviewError::new(ExcelFailureCode::TooLarge));
-        }
-        rows.push(row);
+    // A final line break starts one more, empty row.
+    row.push(field);
+    max_column = max_column.max(row.len());
+    if rows.len().saturating_add(1).saturating_mul(max_column) > limits.max_cells {
+        return Err(ExcelPreviewError::new(ExcelFailureCode::TooLarge));
     }
+    rows.push(row);
     Ok(rows)
 }
 
@@ -199,6 +198,12 @@ mod tests {
         assert_eq!(rows[0], vec!["a", "b\n\"x\""]);
         assert_eq!(rows[1], vec![""]);
         assert_eq!(rows[2], vec!["1", ""]);
+    }
+
+    #[test]
+    fn a_final_line_break_leaves_an_empty_row() {
+        let rows = parse_delimited("a,b\n", ',', ExcelLimits::default()).unwrap();
+        assert_eq!(rows, vec![vec!["a", "b"], vec![""]]);
     }
 
     #[test]

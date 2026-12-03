@@ -23,6 +23,7 @@ const LINE: f32 = 19.0;
 pub(super) enum Viewer {
     Image,
     Pdf,
+    Sheet,
     Html,
     Markdown,
     Code,
@@ -60,6 +61,12 @@ impl Viewer {
         if ext.as_deref() == Some("pdf") {
             return vec![Self::Pdf];
         }
+        if matches!(ext.as_deref(), Some("xlsx" | "xls")) {
+            return vec![Self::Sheet];
+        }
+        if matches!(ext.as_deref(), Some("csv" | "tsv")) {
+            all.push(Self::Sheet);
+        }
         if matches!(ext.as_deref(), Some("html" | "htm")) {
             all.push(Self::Html);
         }
@@ -77,6 +84,7 @@ impl Viewer {
         match self {
             Self::Image => cx.t("sidebarImage", "title"),
             Self::Pdf => cx.t("sidebarPdf", "title"),
+            Self::Sheet => cx.t("sidebarExcel", "title"),
             Self::Html => cx.t("documentHtml", "title"),
             Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
             Self::Code => cx.t("sidebarCodePreview", "title"),

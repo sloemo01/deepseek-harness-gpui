@@ -149,6 +149,7 @@ impl Hero {
         match self.file_viewer(&path) {
             Viewer::Image => return self.load_image_file(path, cx),
             Viewer::Pdf => return self.load_pdf_file(path, cx),
+            Viewer::Sheet => return self.load_sheet_file(path, cx),
             Viewer::Html => return self.load_html_file(path, window, cx),
             Viewer::Unsupported => return,
             Viewer::Markdown | Viewer::Code | Viewer::Text => {}

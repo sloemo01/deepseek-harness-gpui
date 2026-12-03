@@ -722,6 +722,7 @@ pub(super) struct Panels {
     pub(super) watches: Vec<(String, Mux)>,
     pub(super) images: Vec<super::file_image::ImageFile>,
     pub(super) pages: Vec<super::file_html::HtmlFile>,
+    pub(super) sheets: Vec<super::file_sheet::SheetFile>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
     /// Top-left of the floating panel; `None` uses the default seat.
@@ -861,6 +862,7 @@ impl Panels {
     pub(super) fn holds(&self, path: &str, viewer: Viewer) -> bool {
         match viewer {
             Viewer::Image | Viewer::Pdf => self.images.iter().any(|image| image.path == path),
+            Viewer::Sheet => self.sheets.iter().any(|sheet| sheet.path == path),
             Viewer::Html => self.pages.iter().any(|page| page.path == path),
             Viewer::Unsupported => true,
             _ => self.previews.iter().any(|preview| preview.path == path),
@@ -885,6 +887,7 @@ impl Panels {
         self.failures.retain(|path, _| shown.contains(path));
         self.stale.retain(|path, _| shown.contains(path));
         self.pages.retain(|page| shown.contains(&page.path));
+        self.sheets.retain(|sheet| shown.contains(&sheet.path));
         let watched = self.watched_files();
         self.watches.retain(|(path, _)| watched.contains(path));
         let panes = &self.panes;
@@ -3186,6 +3189,7 @@ impl Hero {
         let rendered = match self.file_viewer(path) {
             Viewer::Image => Some(self.image_file_body(path, window, cx)),
             Viewer::Pdf => Some(self.pdf_file_body(path, window, cx)),
+            Viewer::Sheet => Some(self.sheet_file_body(path, cx)),
             Viewer::Html => Some(self.html_file_body(path, cx)),
             _ => None,
         };
@@ -3194,7 +3198,7 @@ impl Hero {
             path.rsplit_once('.')
                 .map(|(_, ext)| ext.to_ascii_lowercase())
                 .as_deref(),
-            Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt")
+            Some("docx" | "pptx" | "doc" | "ppt")
         );
         let source = !office && rendered.is_none();
         let preview = self
