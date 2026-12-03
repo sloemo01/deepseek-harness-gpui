@@ -530,12 +530,9 @@ impl Hero {
                                 this.mux_ready(window, cx);
                                 this.load_settings(window, cx);
                             }
-                            Some("event") => {
-                                if value.get("event").and_then(Value::as_str)
-                                    == Some("plugin-manager/changed")
-                                {
-                                    this.load_presets(window, cx);
-                                }
+                            Some("emit") => {
+                                this.session_event(&value, window, cx);
+                                this.invalidate(&value, window, cx);
                                 this.forward_page_event(&value, cx);
                             }
                             _ => {}

@@ -187,6 +187,11 @@ impl Trigger {
         self.state.open
     }
 
+    /// Read the commands and skills again the next time they are needed.
+    pub(super) fn forget_catalog(&mut self) {
+        self.catalog_session = None;
+    }
+
     /// Forget per-session catalogs and listings after switching sessions.
     pub(super) fn reset(&mut self) {
         self.state = MENU_CLOSED;

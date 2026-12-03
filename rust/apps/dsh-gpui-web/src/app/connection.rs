@@ -9,7 +9,7 @@ use gpui::{
     AnimationExt as _, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window,
     div, prelude::*, px,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use dsh_client_ui_primitives::units::u131b::controls::ongoing_spinner;
 
@@ -80,6 +80,33 @@ impl Hero {
             }
         }
         cx.notify();
+    }
+
+    /// Read again what one `emit` frame says has changed on the Host.
+    pub(super) fn invalidate(
+        &mut self,
+        frame: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match frame["event"].as_str().unwrap_or_default() {
+            "settings/document-updated" => {
+                if frame["args"][0] == "agent-preset-registry" {
+                    self.load_presets(window, cx);
+                }
+                self.load_settings(window, cx);
+            }
+            "credentials/record-updated"
+            | "credentials/reference-updated"
+            | "llm/adapters-updated"
+            | "llm/models-updated" => self.load_model_names(window, cx),
+            "plugin-manager/changed" => {
+                self.load_presets(window, cx);
+                self.trigger.forget_catalog();
+            }
+            "commands/change" | "agent-preset/selected" => self.trigger.forget_catalog(),
+            _ => {}
+        }
     }
 
     /// The Host answered `ready`: confirm recovery briefly.

@@ -420,6 +420,68 @@ impl Hero {
         })
     }
 
+    /// Apply one `api-session/*` host event to the listed rows.
+    pub(super) fn session_event(
+        &mut self,
+        frame: &serde_json::Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(name) = frame["event"]
+            .as_str()
+            .and_then(|name| name.strip_prefix("api-session/"))
+        else {
+            return;
+        };
+        let (first, second) = (&frame["args"][0], &frame["args"][1]);
+        let items = &mut self.sessions.items;
+        if name == "added" {
+            match serde_json::from_value::<SessionSummary>(first.clone()) {
+                Ok(row) if row.origin.as_deref() == Some("subagent") => return,
+                Ok(row) => {
+                    items.retain(|known| known.session_id != row.session_id);
+                    items.push(row);
+                }
+                Err(error) => {
+                    log::warn!("{name}: {error}");
+                    return;
+                }
+            }
+        } else {
+            let Some(ix) = items
+                .iter()
+                .position(|row| Some(row.session_id.as_ref()) == first.as_str())
+            else {
+                return;
+            };
+            match name {
+                "removed" => {
+                    items.remove(ix);
+                }
+                "status" => {
+                    items[ix].running = second.as_bool().unwrap_or(false);
+                    items[ix].blank &= !items[ix].running;
+                    // A background session may have been named since its row was read.
+                    if self.turn.session.as_deref() != first.as_str() {
+                        self.refresh_sessions(window, cx);
+                    }
+                }
+                "activity" => {
+                    items[ix].updated_at = items[ix]
+                        .updated_at
+                        .max(second.as_i64().unwrap_or_default());
+                }
+                _ => return,
+            }
+        }
+        self.sessions.items.sort_unstable_by(|a, b| {
+            b.updated_at
+                .cmp(&a.updated_at)
+                .then_with(|| a.session_id.as_ref().cmp(b.session_id.as_ref()))
+        });
+        self.publish_sessions(window, cx);
+    }
+
     pub(super) fn refresh_sessions(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.sessions.loading {
             return;

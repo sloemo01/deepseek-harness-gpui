@@ -3279,7 +3279,7 @@ pub struct BrowserBackend {
     plugin_management: Option<crate::plugin_management::PluginManagement>,
     pub(crate) plugin_market: crate::plugin_market::WebPluginMarket,
     speech: Arc<crate::speech::SpeechHost>,
-    host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
+    host_event_bus: Arc<SyncMutex<Option<Arc<WebHostEventBus>>>>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
     schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
     _schedule_storage_registration: dsh_storage_storage::units::u034c::BackendRegistration,
@@ -3933,7 +3933,7 @@ impl BrowserBackend {
                 state_root,
                 &state_root.join("profile"),
             )?)),
-            host_event_bus: SyncMutex::new(None),
+            host_event_bus: Arc::new(SyncMutex::new(None)),
             schedule,
             schedule_host,
             _schedule_storage_registration: schedule_storage_registration,
@@ -3951,6 +3951,7 @@ impl BrowserBackend {
                     match edge {
                         dsh_core_agent::AgentLifecycleEdge::Created => {
                             backend.observe_live_session(agent.session());
+                            backend.emit_session_added(&agent.session());
                             if let Some(changes) = &backend.workspace_changes {
                                 let session = agent.session();
                                 let current_cwd = backend.projected_working_directory(
@@ -4379,8 +4380,26 @@ impl BrowserBackend {
         }
         let sender = self.session_events.clone();
         let key = session_id.to_owned();
+        let bus = Arc::clone(&self.host_event_bus);
         let _observer = session.observe(Arc::new(move |event| {
             let _ = sender.send((key.clone(), wire_event(event)));
+            let (name, value) = match event.kind.as_str() {
+                "turn/start" => ("api-session/status", json!(true)),
+                "turn/end" => ("api-session/status", json!(false)),
+                "user/message"
+                    if event.data.pointer("/source/kind").and_then(Value::as_str)
+                        == Some("user") =>
+                {
+                    ("api-session/activity", json!(event.time))
+                }
+                _ => return,
+            };
+            let bus = bus.lock().expect("poisoned").clone();
+            if let Some(bus) = bus
+                && let Err(error) = bus.emit(name, vec![json!(key), value])
+            {
+                tracing::warn!("{name} listener failed: {}", error.message);
+            }
         }));
         let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
         forwarded.insert(session_id, (object_id, reading));
@@ -5592,6 +5611,38 @@ impl BrowserBackend {
         .boxed()
     }
 
+    /// Announce a live Session's list row as `api-session/added`.
+    fn emit_session_added(&self, session: &LiveSession) {
+        let id = session.id();
+        let header = session.header();
+        let events = session.events();
+        let summary = SessionSummary {
+            agent_available: true,
+            format_status: None,
+            session_id: id.as_str().into(),
+            updated_at: events
+                .last()
+                .map_or(header.created_at as i64, |event| event.time),
+            running: CommandAgentResolver::live_agent(&self.agent_host, id.as_str())
+                .is_some_and(|agent| agent.status() == "running"),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
+            origin: header.origin.map(|_| {
+                dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent
+            }),
+            cwd: header.cwd.clone(),
+            projections: self.projection_hints_for_session(id.as_str(), &header, Arc::new(events)),
+        };
+        match serde_json::to_value(summary) {
+            Ok(summary) => {
+                if let Err(error) = self.emit_host_event("api-session/added", vec![summary]) {
+                    tracing::warn!("api-session/added listener failed: {error}");
+                }
+            }
+            Err(error) => tracing::warn!("session summary: {error}"),
+        }
+    }
+
     async fn session_list(&self) -> Result<Value, RemoteFailure> {
         let snapshots = self
             .persistence
@@ -5954,6 +6005,9 @@ impl BrowserBackend {
                 })?;
             self.emit_workspace_upsert(workspace);
         }
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.emit_session_added(&session);
+        }
         encode(SessionCreateValue {
             session_id: id.as_str().into(),
             agent_preset: response_agent_preset,
@@ -6093,6 +6147,13 @@ impl BrowserBackend {
             self.emit_workspace_upsert(workspace);
         }
         self.emit_archive_pin();
+        for id in &deleted {
+            if let Err(error) =
+                self.emit_host_event("api-session/removed", vec![json!(id.as_str())])
+            {
+                tracing::warn!("api-session/removed listener failed: {error}");
+            }
+        }
         outcome?;
         encode(json!({
             "deletedSessionIds": deleted.iter().map(WorkspaceSessionId::as_str).collect::<Vec<_>>(),
