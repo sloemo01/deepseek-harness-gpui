@@ -890,6 +890,16 @@ pub(super) fn derive_lines(
                 }
             }
             flush(&mut members, !running_turn, &mut lines);
+            // Oracle marks only the response part: text a later step follows
+            // belongs to the process and keeps no Stopped badge.
+            let mut followed = false;
+            for line in lines.iter_mut().rev() {
+                match line {
+                    ChatLine::Step { .. } | ChatLine::Summary { .. } => followed = true,
+                    ChatLine::Assistant { stopped, .. } if followed => *stopped = false,
+                    _ => {}
+                }
+            }
         } else {
             let first = if prefs.final_reply_only {
                 group.replies.len().saturating_sub(1)
