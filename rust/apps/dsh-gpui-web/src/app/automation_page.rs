@@ -48,6 +48,16 @@ pub(super) enum AutomationEvent {
     StartSession(String),
     /// Open a linked Session.
     OpenSession(String),
+    /// Report how a deletion ended.
+    Notice(Tone, String),
+}
+
+/// How a [`AutomationEvent::Notice`] is marked.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Tone {
+    Plain,
+    Success,
+    Warning,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,6 +93,15 @@ const CREATE_MENU: &str = "automation-create";
 const CLEAR_MENU: &str = "automation-clear";
 const DETAIL_MENU: &str = "automation-detail";
 
+/// The shortest time between two tasks that each start a new session.
+#[derive(Clone, Copy, PartialEq)]
+enum Limit {
+    Unread,
+    Loading,
+    Failed,
+    Seconds(u64),
+}
+
 pub(super) struct AutomationPage {
     records: Vec<ScheduleCatalogEntry>,
     state: CatalogState,
@@ -97,6 +116,9 @@ pub(super) struct AutomationPage {
     clearing: bool,
     delete_confirm: Option<String>,
     workspaces: Vec<(String, String, String)>,
+    /// Titles of the sessions that can be opened.
+    sessions: BTreeMap<String, String>,
+    new_session_limit: Limit,
     read: u64,
     fields: Option<editor::Fields>,
     popover: Option<editor::Open>,
@@ -115,6 +137,28 @@ fn system_zone() -> String {
         .pipe(|options| js_sys::Reflect::get(&options, &"timeZone".into()).ok())
         .and_then(|zone| zone.as_string())
         .unwrap_or_else(|| "UTC".to_owned())
+}
+
+/// A whole number of hours, minutes or seconds in the locale's own words.
+fn interval_text(seconds: u64, locale: &str) -> String {
+    let (unit, size) = if seconds % 3600 == 0 {
+        ("hour", 3600)
+    } else if seconds % 60 == 0 {
+        ("minute", 60)
+    } else {
+        ("second", 1)
+    };
+    let value = seconds / size;
+    let options = js_sys::Object::new();
+    for (key, setting) in [("style", "unit"), ("unit", unit), ("unitDisplay", "long")] {
+        let _ = js_sys::Reflect::set(&options, &key.into(), &setting.into());
+    }
+    js_sys::Intl::NumberFormat::new(&js_sys::Array::of1(&locale.into()), &options)
+        .format()
+        .call1(&wasm_bindgen::JsValue::UNDEFINED, &(value as f64).into())
+        .ok()
+        .and_then(|text| text.as_string())
+        .unwrap_or_else(|| format!("{value} {unit}"))
 }
 
 trait Pipe: Sized {
@@ -162,6 +206,8 @@ impl AutomationPage {
             clearing: false,
             delete_confirm: None,
             workspaces,
+            sessions: BTreeMap::new(),
+            new_session_limit: Limit::Unread,
             read: 0,
             fields: None,
             popover: None,
@@ -169,6 +215,92 @@ impl AutomationPage {
         };
         page.refresh(cx);
         page
+    }
+
+    pub(super) fn set_sessions(
+        &mut self,
+        sessions: BTreeMap<String, String>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.sessions != sessions {
+            self.sessions = sessions;
+            cx.notify();
+        }
+    }
+
+    /// Close the topmost menu or dialog. Returns whether one was open.
+    pub(super) fn escape(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.popover.take().is_some() {
+        } else if self.delete_confirm.is_some() || self.clear_confirm {
+            self.close_confirm(cx);
+        } else if self.create_menu || self.clear_menu {
+            self.create_menu = false;
+            self.clear_menu = false;
+        } else if let Some(detail) = self.detail.as_mut().filter(|detail| detail.menu) {
+            detail.menu = false;
+        } else {
+            return false;
+        }
+        cx.notify();
+        true
+    }
+
+    fn read_new_session_limit(&mut self, cx: &mut Context<Self>) {
+        self.new_session_limit = Limit::Loading;
+        cx.spawn(async move |page, cx| {
+            let result = transport::unary::<Value>("schedule/deliveryLimits", json!({})).await;
+            let _ = page.update(cx, |page, cx| {
+                page.new_session_limit = result
+                    .ok()
+                    .and_then(|limits| limits["newSessionIntervalSeconds"].as_u64())
+                    .map_or(Limit::Failed, Limit::Seconds);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The line below a form whose every run starts a new session.
+    fn new_session_limit(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        if self.new_session_limit == Limit::Unread {
+            self.read_new_session_limit(cx);
+        }
+        let t = copy(cx);
+        let p = cx.theme().palette;
+        let line = div()
+            .mt(px(20.0))
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .text_color(p.alias_label_tertiary);
+        match self.new_session_limit {
+            Limit::Unread | Limit::Loading => line
+                .child(t.t_key("host.limitsLoading", None))
+                .into_any_element(),
+            Limit::Failed => line
+                .flex()
+                .items_center()
+                .gap(px(9.0))
+                .child(div().flex_1().child(t.t_key("host.limitsError", None)))
+                .child(
+                    button(
+                        "new-session-limit-retry",
+                        t.t_key("list.retry", None).into(),
+                        false,
+                        true,
+                        cx,
+                    )
+                    .on_click(cx.listener(|page, _, _, cx| {
+                        page.read_new_session_limit(cx);
+                        cx.notify();
+                    })),
+                )
+                .into_any_element(),
+            Limit::Seconds(seconds) => {
+                let interval = interval_text(seconds, &t.t_key("time.locale", None));
+                line.child(t.t_key("host.newSessionInterval", Some(&[("interval", &interval)])))
+                    .into_any_element()
+            }
+        }
     }
 
     /// Re-read the Host catalog.
@@ -290,6 +422,16 @@ impl AutomationPage {
             let _ = page.update(cx, |page, cx| {
                 page.clearing = false;
                 page.clear_confirm = false;
+                let count = result.ok().and_then(|removed| removed["deleted"].as_u64());
+                let (tone, key) = match count {
+                    None => (Tone::Warning, "toast.clearFailed"),
+                    Some(0) => (Tone::Plain, "toast.clearedNone"),
+                    Some(1) => (Tone::Success, "toast.cleared.one"),
+                    Some(_) => (Tone::Success, "toast.cleared.other"),
+                };
+                let count = count.unwrap_or_default().to_string();
+                let text = copy(cx).t_key(key, Some(&[("count", &count)]));
+                cx.emit(AutomationEvent::Notice(tone, text));
                 page.refresh(cx);
             });
         })
@@ -320,6 +462,7 @@ impl AutomationPage {
         }
         detail.pending = true;
         detail.failure = None;
+        let deleting = request["action"] == "delete";
         cx.spawn(async move |page, cx| {
             let result =
                 transport::unary::<Value>("schedule/edit", json!({ "request": request })).await;
@@ -346,6 +489,18 @@ impl AutomationPage {
                             Some("host.saveFailed")
                         }
                     };
+                }
+                if deleting {
+                    let (tone, key) = if deleted {
+                        (Tone::Success, "toast.deleted")
+                    } else {
+                        (Tone::Warning, "toast.deleteFailed")
+                    };
+                    let text = copy(cx).t_key(key, None);
+                    cx.emit(AutomationEvent::Notice(tone, text));
+                    if let Some(detail) = &mut page.detail {
+                        detail.failure = None;
+                    }
                 }
                 if deleted {
                     page.detail = None;
@@ -669,8 +824,16 @@ impl AutomationPage {
         let t = copy(cx);
         let p = cx.theme().palette;
         let projects = self.projects(cx);
+        let shown = self.detail.as_ref()?;
+        let task = self.task(&shown.id)?.clone();
+        let starts_sessions = shown
+            .draft
+            .as_ref()
+            .map_or_else(|| task_draft(&task).target, |draft| draft.target)
+            == DraftTargetKind::New;
+        let limit =
+            (shown.tab == DetailTab::Rule && starts_sessions).then(|| self.new_session_limit(cx));
         let detail = self.detail.as_ref()?;
-        let task = self.task(&detail.id)?.clone();
         let entity = cx.entity();
         let draft = detail.draft.clone().unwrap_or_else(|| task_draft(&task));
         let dirty = detail.draft.is_some();
@@ -921,6 +1084,7 @@ impl AutomationPage {
                         &t,
                         cx,
                     ))
+                    .children(limit)
                     .when_some(issue, |body, key| {
                         body.child(notice(t.t_key(key, None), cx))
                     })
@@ -932,8 +1096,7 @@ impl AutomationPage {
                     Rc::new(move |gesture, _, cx| {
                         let _ = history_entity.update(cx, |page, cx| page.history_gesture(gesture, cx));
                     });
-                let titles = BTreeMap::new();
-                let available = BTreeSet::new();
+                let available = self.sessions.keys().cloned().collect();
                 let clamped = BTreeSet::new();
                 div()
                     .flex()
@@ -943,7 +1106,7 @@ impl AutomationPage {
                     .child(render_delivery_history(
                         DeliveryHistoryViewInput {
                             snapshot: detail.history.snapshot(),
-                            session_titles: &titles,
+                            session_titles: &self.sessions,
                             available_session_ids: &available,
                             expanded_prompts: &detail.expanded,
                             clamped_prompts: &clamped,
@@ -960,49 +1123,73 @@ impl AutomationPage {
         };
 
         let linked = task_session_id(&task.target, task.last_delivery.as_ref());
-        let session_footer = div()
-            .flex()
-            .flex_none()
-            .justify_between()
-            .items_center()
-            .gap(px(16.0))
-            .py(px(16.0))
-            .px(px(24.0))
-            .text_size(px(13.0))
-            .child(t.t_key(
-                match task.target {
-                    dsh_client_ui_schedule::units::u148a::model::ScheduleTarget::New { .. } => {
+        let title = linked.and_then(|id| self.sessions.get(id)).cloned();
+        // A session made by the first run does not exist before it.
+        let linked = linked.filter(|_| {
+            title.is_some()
+                || !matches!(
+                    task.target,
+                    dsh_client_ui_schedule::units::u148a::model::ScheduleTarget::NewOnce { .. }
+                )
+        });
+        let fresh = matches!(
+            task.target,
+            dsh_client_ui_schedule::units::u148a::model::ScheduleTarget::New { .. }
+        );
+        let session_footer = (!fresh || linked.is_some()).then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .justify_between()
+                .items_center()
+                .gap(px(16.0))
+                .py(px(16.0))
+                .px(px(24.0))
+                .text_size(px(13.0))
+                .child(t.t_key(
+                    if fresh {
                         "host.latestConversation"
+                    } else {
+                        "detail.session"
+                    },
+                    None,
+                ))
+                .child(match linked {
+                    None => div()
+                        .text_color(p.alias_label_tertiary)
+                        .child(t.t_key("host.sessionAfterFirstRun", None))
+                        .into_any_element(),
+                    Some(id) => {
+                        let open = id.to_owned();
+                        div()
+                            .id("detail-open-session")
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .h(px(36.0))
+                            .px(px(14.0))
+                            .border(dsh_ui_prelude::components::hairline())
+                            .border_color(p.alias_border_l3)
+                            .text_size(px(14.0))
+                            .min_w_0()
+                            .max_w(gpui::relative(0.75))
+                            .rounded(px(radius::MD))
+                            .when(title.is_none(), |row| row.opacity(0.4))
+                            .when(title.is_some(), |row| {
+                                row.cursor_pointer()
+                                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.emit(AutomationEvent::OpenSession(open.clone()));
+                                    }))
+                            })
+                            .child(dsh_ui_prelude::components::truncated(
+                                title.clone().unwrap_or_else(|| id.to_owned()),
+                            ))
+                            .child(icon("chevron-right-outline").size(14.0))
+                            .into_any_element()
                     }
-                    _ => "detail.session",
-                },
-                None,
-            ))
-            .child(match linked {
-                None => div()
-                    .text_color(p.alias_label_tertiary)
-                    .child(t.t_key("host.sessionAfterFirstRun", None))
-                    .into_any_element(),
-                Some(id) => {
-                    let open = id.to_owned();
-                    div()
-                        .id("detail-open-session")
-                        .flex()
-                        .items_center()
-                        .gap(px(4.0))
-                        .h(px(32.0))
-                        .px(px(10.0))
-                        .rounded(px(radius::MD))
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(AutomationEvent::OpenSession(open.clone()));
-                        }))
-                        .child(id.to_owned())
-                        .child(icon("chevron-right-outline").size(14.0))
-                        .into_any_element()
-                }
-            });
+                })
+        });
         let valid = task_draft_issue(&draft, None).is_none();
         let save_footer = div()
             .flex()
@@ -1068,7 +1255,7 @@ impl AutomationPage {
                 .bg(p.alias_bg_base)
                 .child(header)
                 .child(body)
-                .child(session_footer)
+                .children(session_footer)
                 .when(tab == DetailTab::Rule || dirty, |panel| {
                     panel.child(save_footer)
                 })
@@ -1125,7 +1312,7 @@ impl AutomationPage {
         )
     }
 
-    fn render_confirm(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_confirm(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = copy(cx);
         let p = cx.theme().palette;
         let (title, description, body, confirm, on_confirm): (
@@ -1162,36 +1349,59 @@ impl AutomationPage {
         } else {
             return None;
         };
+        let close = cx.listener(|page, _: &gpui::ClickEvent, _, cx| {
+            page.close_confirm(cx);
+        });
         let card = div()
             .flex()
             .flex_col()
             .w(px(380.0))
-            .p(px(24.0))
-            .gap(px(12.0))
-            .rounded(px(radius::XL))
+            .pb(px(24.0))
+            .gap(px(20.0))
+            .rounded(px(28.0))
             .bg(p.alias_bg_layer_2)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
-                    .text_size(px(16.0))
-                    .line_height(px(24.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(title),
-            )
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .line_height(px(22.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(description),
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(8.0))
+                            .pt(px(22.0))
+                            .px(px(24.0))
+                            .pb(px(12.0))
+                            .child(
+                                div()
+                                    .text_size(px(16.0))
+                                    .line_height(px(24.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(title),
+                            )
+                            .child(
+                                icon_button("confirm-close", "close-outline", cx).on_click(close),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .px(px(24.0))
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .child(description),
+                    ),
             )
             .when_some(body, |card, body| {
                 card.child(
                     div()
+                        .px(px(24.0))
                         .text_size(px(13.0))
-                        .line_height(px(20.0))
-                        .text_color(p.alias_label_tertiary)
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_secondary)
+                        .line_clamp(3)
                         .child(body),
                 )
             })
@@ -1200,7 +1410,7 @@ impl AutomationPage {
                     .flex()
                     .justify_end()
                     .gap(px(8.0))
-                    .mt(px(8.0))
+                    .px(px(24.0))
                     .child(
                         button(
                             "confirm-cancel",
@@ -1209,48 +1419,50 @@ impl AutomationPage {
                             true,
                             cx,
                         )
-                        .on_click(cx.listener(|page, _, _, cx| {
-                            page.delete_confirm = None;
-                            if !page.clearing {
-                                page.clear_confirm = false;
-                            }
-                            cx.notify();
-                        })),
+                        .on_click(cx.listener(|page, _, _, cx| page.close_confirm(cx))),
                     )
                     .child(
-                        button("confirm-accept", confirm.into(), false, true, cx)
-                            .text_color(p.alias_state_error_primary)
+                        button("confirm-accept", confirm.into(), false, !self.clearing, cx)
                             .on_click(cx.listener(move |page, _, _, cx| {
                                 on_confirm(page, cx);
                                 cx.notify();
                             })),
                     ),
             );
+        let viewport = window.viewport_size();
         Some(
             gpui::deferred(
-                div()
-                    .id("automation-confirm")
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(p.alias_bg_mask_1)
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|page, _, _, cx| {
-                            page.delete_confirm = None;
-                            if !page.clearing {
-                                page.clear_confirm = false;
-                            }
-                            cx.notify();
-                        }),
-                    )
-                    .child(card),
+                gpui::anchored().position(gpui::Point::default()).child(
+                    div()
+                        .id("automation-confirm")
+                        .w(viewport.width)
+                        .h(viewport.height)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(p.alias_bg_mask_1)
+                        .occlude()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|page, _, _, cx| page.close_confirm(cx)),
+                        )
+                        .child(super::motion::modal_enter(
+                            "automation-confirm-motion",
+                            card,
+                        )),
+                ),
             )
             .with_priority(3)
             .into_any_element(),
         )
+    }
+
+    fn close_confirm(&mut self, cx: &mut Context<Self>) {
+        self.delete_confirm = None;
+        if !self.clearing {
+            self.clear_confirm = false;
+        }
+        cx.notify();
     }
 }
 
@@ -1461,7 +1673,7 @@ impl Render for AutomationPage {
         } else {
             self.render_detail(cx)
         };
-        let confirm = self.render_confirm(cx);
+        let confirm = self.render_confirm(window, cx);
         let _ = DraftTargetKind::New;
         div()
             .relative()

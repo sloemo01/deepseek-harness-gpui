@@ -498,6 +498,26 @@ impl Hero {
         }
     }
 
+    /// Give the automation page the sessions its tasks can open.
+    pub(super) fn publish_automation_sessions(&self, cx: &mut Context<Self>) {
+        let Some(page) = &self.pages.automation else {
+            return;
+        };
+        let titles = self
+            .sessions
+            .items
+            .iter()
+            .map(|row| {
+                let title = row
+                    .title()
+                    .cloned()
+                    .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"));
+                (row.session_id.to_string(), title.to_string())
+            })
+            .collect();
+        page.update(cx, |page, cx| page.set_sessions(titles, cx));
+    }
+
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The oracle expands the current session's workspace once, unless the
         // user already chose a state for it.
@@ -521,6 +541,7 @@ impl Hero {
                 save_expansion(&self.sessions.expansion);
             }
         }
+        self.publish_automation_sessions(cx);
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let mut shown = std::mem::take(&mut self.sessions.shown);
         let pressed = self.sessions.overflow_pressed.take();

@@ -21,7 +21,7 @@ use serde_json::Value;
 use wasm_bindgen::JsCast;
 
 use super::Hero;
-use super::automation_page::{AutomationEvent, AutomationPage};
+use super::automation_page::{AutomationEvent, AutomationPage, Tone};
 use super::plugins_page::PluginManagerSurface;
 
 /// Oracle panel row height (`.panelRow` min-height plus its 2px pitch).
@@ -136,7 +136,7 @@ pub(super) struct Pages {
     /// The selected global panel; `None` shows the conversation.
     pub(super) active: Option<Panel>,
     plugins: Option<Entity<PluginManagerSurface>>,
-    automation: Option<Entity<AutomationPage>>,
+    pub(super) automation: Option<Entity<AutomationPage>>,
     /// The Automation tasks launcher is unpinned into the More menu.
     pub(super) schedules_unpinned: bool,
     /// The sidebar More menu is open.
@@ -206,9 +206,18 @@ impl Hero {
                         AutomationEvent::OpenSession(id) => {
                             hero.open_session(Some(id.as_str()), window, cx)
                         }
+                        AutomationEvent::Notice(tone, text) => {
+                            let text = text.clone().into();
+                            match tone {
+                                Tone::Plain => hero.show_toast(text, window, cx),
+                                Tone::Success => hero.show_success_toast(text, window, cx),
+                                Tone::Warning => hero.show_warning_toast(text, window, cx),
+                            }
+                        }
                     })
                     .detach();
                     self.pages.automation = Some(page);
+                    self.publish_automation_sessions(cx);
                 } else if let Some(page) = &self.pages.automation {
                     page.update(cx, |page, cx| page.refresh(cx));
                 }

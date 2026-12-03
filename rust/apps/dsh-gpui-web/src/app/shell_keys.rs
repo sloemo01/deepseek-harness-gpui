@@ -84,6 +84,15 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape"
+                        && !hero.settings.open
+                        && hero.pages.active == Some(super::pages::Panel::Schedules)
+                        && let Some(page) = hero.pages.automation.clone()
+                        && page.update(cx, |page, cx| page.escape(cx))
+                    {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.key == "escape" && hero.sessions.view_menu {
                         hero.toggle_view_menu(cx);
                         cx.stop_propagation();

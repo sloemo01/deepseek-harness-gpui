@@ -224,8 +224,11 @@ fn outline_button(
         .h(px(if small { 28. } else { 36. }))
         .px(px(if small { 10. } else { 14. }))
         .rounded(px(radius::MD))
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(p.alias_border_l3)
+        .when(!small, |button| {
+            button
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+        })
         .text_size(px(if small { 12. } else { 14. }))
         .line_height(px(if small { 18. } else { 22. }))
         .text_color(p.alias_label_primary)
@@ -460,8 +463,9 @@ pub fn render_delivery_history(
     }
 
     if let Some(page) = &snapshot.page {
-        for record in &page.records {
-            scroll = scroll.child(render_delivery_record(record, input, dispatch, t, cx));
+        for (ix, record) in page.records.iter().enumerate() {
+            let ends = (ix == 0, ix + 1 == page.records.len());
+            scroll = scroll.child(render_delivery_record(record, ends, input, dispatch, t, cx));
         }
         if snapshot.failure.is_none() {
             if let Some(next) = &page.next_before {
@@ -551,6 +555,7 @@ pub fn render_delivery_history(
 
 fn render_delivery_record(
     record: &ScheduleDeliveryRecord,
+    (first, last): (bool, bool),
     input: DeliveryHistoryViewInput<'_>,
     dispatch: &DeliveryHistoryDispatch,
     t: &dyn Translate,
@@ -579,7 +584,7 @@ fn render_delivery_record(
                 .gap(px(10.))
                 .child(
                     dsh_ui_prelude::div()
-                        .flex_1()
+                        .flex_none()
                         .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                         .text_size(px(14.))
                         .line_height(px(22.))
@@ -607,13 +612,26 @@ fn render_delivery_record(
             cx,
         ));
     }
+    let line = || {
+        dsh_ui_prelude::div()
+            .absolute()
+            .left(px(15.75))
+            .w(dsh_ui_prelude::components::hairline())
+            .bg(p.alias_border_l3)
+    };
     dsh_ui_prelude::div()
+        .relative()
         .flex()
         .items_start()
         .gap(px(12.))
         .mx(px(-8.))
         .px(px(8.))
-        .py(px(14.))
+        .pt(px(if first { 0. } else { 14. }))
+        .pb(px(14.))
+        .when(!first, |row| row.child(line().top_0().h(px(14.))))
+        .when(!last, |row| {
+            row.child(line().top(px(if first { 28. } else { 42. })).bottom_0())
+        })
         .rounded(px(radius::LG))
         .text_size(px(14.))
         .line_height(px(22.))
