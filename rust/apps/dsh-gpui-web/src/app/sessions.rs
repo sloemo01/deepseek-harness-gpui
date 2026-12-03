@@ -99,6 +99,11 @@ pub(super) struct Sessions {
     /// `groupExpansion`; a group without an entry is collapsed unless it
     /// contains other workspaces.
     expansion: std::collections::HashMap<SharedString, bool>,
+    /// Sessions shown per workspace, past [`SHOWN_SESSIONS`]. It only grows until
+    /// the workspace is folded or "Show less" is pressed.
+    shown: std::collections::HashMap<SharedString, usize>,
+    /// The workspace whose overflow row was pressed since the last listing.
+    overflow_pressed: Option<SharedString>,
     pub(super) items: Vec<SessionSummary>,
     /// Sessions other sessions' agents started, shown only in their parent.
     children: Vec<SessionSummary>,
@@ -185,8 +190,15 @@ impl Sessions {
                 workspace,
                 expanded,
             } => {
+                if !expanded {
+                    hero.forget_shown_sessions(workspace);
+                }
                 hero.sessions.expansion.insert(workspace.clone(), *expanded);
                 save_expansion(&hero.sessions.expansion);
+                hero.publish_sessions(window, cx);
+            }
+            NavigationEvent::ToggleOverflow(workspace) => {
+                hero.sessions.overflow_pressed = Some(workspace.clone());
                 hero.publish_sessions(window, cx);
             }
             NavigationEvent::SessionMenu { session, position } => {
@@ -232,6 +244,8 @@ impl Sessions {
             baseline_ready: false,
             failed: false,
             expansion: load_expansion(),
+            shown: Default::default(),
+            overflow_pressed: None,
             items: Vec::new(),
             children: Vec::new(),
             listed_at: 0,
@@ -468,6 +482,22 @@ impl Hero {
 
     /// Publish the oracle tree: each workspace group, then its sessions with a
     /// compact relative time. Sessions outside every workspace follow last.
+    /// Back to the first sessions of a folded workspace and of those inside it.
+    fn forget_shown_sessions(&mut self, workspace: &str) {
+        let path = self
+            .workspaces
+            .iter()
+            .find(|candidate| candidate.workspace_id == workspace)
+            .map(|candidate| format!("{}/", candidate.path));
+        self.sessions.shown.remove(workspace);
+        let Some(path) = path else { return };
+        for inner in &self.workspaces {
+            if inner.path.starts_with(&path) {
+                self.sessions.shown.remove(inner.workspace_id.as_str());
+            }
+        }
+    }
+
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The oracle expands the current session's workspace once, unless the
         // user already chose a state for it.
@@ -492,6 +522,8 @@ impl Hero {
             }
         }
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let mut shown = std::mem::take(&mut self.sessions.shown);
+        let pressed = self.sessions.overflow_pressed.take();
         let session_row = |row: &SessionSummary, depth: usize, cx: &App| {
             let pending = self.session_pending(row.session_id.as_ref());
             let blank = row.blank && pending.is_none();
@@ -613,24 +645,85 @@ impl Hero {
                     .filter(|workspace| parent[workspace.workspace_id.as_str()] == of)
                     .collect()
             };
-            let mut stack: Vec<(&super::Workspace, usize)> = children(None)
+            // The rows of one group: the open unused session, then as many
+            // others as the group shows, then the row that changes how many.
+            let mut group_rows =
+                |id: &SharedString, members: &[&SessionSummary], depth: usize, cx: &App| {
+                    let listed = || members.iter().filter(|row| !row.blank);
+                    let total = listed().count();
+                    let required = listed()
+                        .enumerate()
+                        .filter(|(index, row)| {
+                            *index < SHOWN_FOR_ATTENTION
+                                && (self.session_activity(row) != SessionActivity::Idle
+                                    || self.session_pending(row.session_id.as_ref()).is_some()
+                                    || self.turn.session.as_deref()
+                                        == Some(row.session_id.as_ref()))
+                        })
+                        .last()
+                        .map_or(0, |(index, _)| index + 1);
+                    let baseline = required.max(SHOWN_SESSIONS);
+                    let count = shown.entry(id.clone()).or_insert(SHOWN_SESSIONS);
+                    *count = (*count).max(required);
+                    if pressed.as_ref() == Some(id) {
+                        let hidden = total.saturating_sub(*count);
+                        *count = match hidden {
+                            0 => baseline,
+                            1..=SHOWN_SESSIONS => usize::MAX,
+                            _ => *count + SHOWN_SESSIONS,
+                        };
+                    }
+                    let limit = *count;
+                    let mut index = 0;
+                    let mut rows: Vec<_> = members
+                        .iter()
+                        .filter(|row| {
+                            index += usize::from(!row.blank);
+                            row.blank || index <= limit
+                        })
+                        .map(|row| {
+                            let mut nav = session_row(row, depth + 1, cx);
+                            if let NavigationRow::Session { row: nav_row, .. } = &mut nav {
+                                nav_row.archived = archived(row);
+                            }
+                            nav
+                        })
+                        .collect();
+                    if total > baseline {
+                        let hidden = total.saturating_sub(limit);
+                        rows.push(NavigationRow::Overflow {
+                            id: id.clone(),
+                            title: if hidden == 0 {
+                                cx.t(ns::WORKSPACE, "sessions.collapse")
+                            } else {
+                                cx.t_with(
+                                    ns::WORKSPACE,
+                                    "sessions.expand",
+                                    &[("n", &hidden.to_string())],
+                                )
+                            },
+                            depth,
+                        });
+                    }
+                    rows
+                };
+            enum Step<'a> {
+                Group(&'a super::Workspace, usize),
+                Rows(Vec<NavigationRow>),
+            }
+            let mut stack: Vec<Step> = children(None)
                 .into_iter()
-                .map(|workspace| (workspace, 0))
+                .rev()
+                .map(|workspace| Step::Group(workspace, 0))
                 .collect();
-            stack.reverse();
-            // Depth of the shallowest collapsed group whose subtree is hidden.
-            let mut hidden_below: Option<usize> = None;
-            while let Some((workspace, depth)) = stack.pop() {
-                let mut kids: Vec<_> = children(Some(workspace.workspace_id.as_str()))
-                    .into_iter()
-                    .map(|kid| (kid, depth + 1))
-                    .collect();
-                kids.reverse();
-                stack.extend(kids);
-                if hidden_below.is_some_and(|limit| depth > limit) {
-                    continue;
-                }
-                hidden_below = None;
+            while let Some(step) = stack.pop() {
+                let (workspace, depth) = match step {
+                    Step::Group(workspace, depth) => (workspace, depth),
+                    Step::Rows(group) => {
+                        rows.extend(group);
+                        continue;
+                    }
+                };
                 let mut members: Vec<_> = self
                     .sessions
                     .items
@@ -638,6 +731,9 @@ impl Hero {
                     .filter(visible)
                     .filter(|row| row.cwd.as_deref() == Some(workspace.path.as_str()))
                     .collect();
+                if view.archived_filter == ArchiveFilter::Only && members.is_empty() {
+                    continue;
+                }
                 pinned_first(&mut members);
                 let id: SharedString = workspace.workspace_id.clone().into();
                 let expanded = self
@@ -674,15 +770,15 @@ impl Hero {
                         },
                 });
                 if !expanded {
-                    hidden_below = Some(depth);
                     continue;
                 }
+                let mut group = Vec::new();
                 // The oracle lists the hero's pending session first in its
                 // workspace, selected, until the first prompt creates it.
                 if self.turn.session.is_none()
                     && self.selected_workspace.as_deref() == Some(workspace.workspace_id.as_str())
                 {
-                    rows.push(NavigationRow::Session {
+                    group.push(NavigationRow::Session {
                         id: format!("{DRAFT_PREFIX}{}", workspace.workspace_id).into(),
                         title: cx.t(ns::SIDEBAR, "session.new"),
                         depth: depth + 1,
@@ -694,15 +790,16 @@ impl Hero {
                     });
                 }
                 sessions += members.len();
-                rows.extend(members.into_iter().map(|row| {
-                    let mut nav = session_row(row, depth + 1, cx);
-                    if let NavigationRow::Session { row: nav_row, .. } = &mut nav {
-                        nav_row.archived = archived(row);
-                    }
-                    nav
-                }));
+                group.extend(group_rows(&id, &members, depth, cx));
+                stack.push(Step::Rows(group));
+                stack.extend(
+                    children(Some(workspace.workspace_id.as_str()))
+                        .into_iter()
+                        .rev()
+                        .map(|kid| Step::Group(kid, depth + 1)),
+                );
             }
-            let loose: Vec<_> = self
+            let mut loose: Vec<_> = self
                 .sessions
                 .items
                 .iter()
@@ -714,9 +811,28 @@ impl Hero {
                         .any(|workspace| row.cwd.as_deref() == Some(workspace.path.as_str()))
                 })
                 .collect();
-            sessions += loose.len();
-            rows.extend(loose.into_iter().map(|row| session_row(row, 0, cx)));
+            if !loose.is_empty() {
+                pinned_first(&mut loose);
+                let id = SharedString::default();
+                let open = loose
+                    .iter()
+                    .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref()));
+                let expanded = self.sessions.expansion.get(&id).copied().unwrap_or(open);
+                rows.push(NavigationRow::WorkspaceGroup {
+                    id: id.clone(),
+                    title: cx.t(ns::WORKSPACE, "group.ungrouped"),
+                    depth: 0,
+                    expanded,
+                    card: None,
+                    contains_current: expanded && open,
+                });
+                if expanded {
+                    sessions += loose.len();
+                    rows.extend(group_rows(&id, &loose, 0, cx));
+                }
+            }
         }
+        self.sessions.shown = shown;
         crate::diagnostics::set_session_rows(sessions);
         crate::diagnostics::set_card_count("sidebarPending", rows.iter().filter(|row|
             matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.activity == SessionActivity::Waiting)
@@ -727,6 +843,11 @@ impl Hero {
         cx.notify();
     }
 }
+
+/// Sessions a workspace shows before the rest is folded.
+const SHOWN_SESSIONS: usize = 5;
+/// How far down a session that needs attention unfolds its workspace.
+const SHOWN_FOR_ATTENTION: usize = 50;
 
 const EXPANSION_KEY: &str = "dsh-gpui.workspace.groupExpansion";
 

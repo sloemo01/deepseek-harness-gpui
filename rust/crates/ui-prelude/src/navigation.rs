@@ -38,6 +38,7 @@ const HOVER_CARD_DELAY: Duration = Duration::from_millis(800);
 pub enum NavigationId {
     Workspace(SharedString),
     Session(SharedString),
+    Overflow(SharedString),
 }
 
 /// Action requested by a row. The caller applies it and publishes a fresh row
@@ -48,6 +49,8 @@ pub enum NavigationEvent {
         workspace: SharedString,
         expanded: bool,
     },
+    /// The row under a workspace's sessions that shows more or fewer of them.
+    ToggleOverflow(SharedString),
     SwitchWorkspace(SharedString),
     OpenSession(SharedString),
     ArchivedSessionRequested(SharedString),
@@ -144,6 +147,12 @@ pub enum NavigationRow {
         depth: usize,
         row: SessionRow,
     },
+    /// Shows more or fewer sessions of the workspace `id`.
+    Overflow {
+        id: SharedString,
+        title: SharedString,
+        depth: usize,
+    },
 }
 
 impl NavigationRow {
@@ -153,19 +162,22 @@ impl NavigationRow {
                 NavigationId::Workspace(id.clone())
             }
             Self::Session { id, .. } => NavigationId::Session(id.clone()),
+            Self::Overflow { id, .. } => NavigationId::Overflow(id.clone()),
         }
     }
 
     fn depth(&self) -> usize {
         match self {
-            Self::WorkspaceGroup { depth, .. } | Self::Session { depth, .. } => *depth,
+            Self::WorkspaceGroup { depth, .. }
+            | Self::Session { depth, .. }
+            | Self::Overflow { depth, .. } => *depth,
             Self::WorkspaceChoice { .. } => 0,
         }
     }
 
     fn selected(&self) -> bool {
         match self {
-            Self::WorkspaceGroup { .. } => false,
+            Self::WorkspaceGroup { .. } | Self::Overflow { .. } => false,
             Self::WorkspaceChoice { selected, .. } => *selected,
             Self::Session { row, .. } => row.selected,
         }
@@ -182,14 +194,15 @@ impl NavigationRow {
                 NavigationEvent::ArchivedSessionRequested(id.clone())
             }
             Self::Session { id, .. } => NavigationEvent::OpenSession(id.clone()),
+            Self::Overflow { id, .. } => NavigationEvent::ToggleOverflow(id.clone()),
         }
     }
 
     fn tooltip(&self) -> (SharedString, Option<SharedString>) {
         match self {
-            Self::WorkspaceGroup { title, .. } | Self::Session { title, .. } => {
-                (title.clone(), None)
-            }
+            Self::WorkspaceGroup { title, .. }
+            | Self::Session { title, .. }
+            | Self::Overflow { title, .. } => (title.clone(), None),
             Self::WorkspaceChoice { title, path, .. } => (title.clone(), path.clone()),
         }
     }
@@ -414,11 +427,17 @@ impl Render for NavigationList {
             let card = match row {
                 NavigationRow::Session { row, .. } => row.card.clone(),
                 NavigationRow::WorkspaceGroup { card, .. } => card.clone(),
-                NavigationRow::WorkspaceChoice { .. } => None,
+                NavigationRow::WorkspaceChoice { .. } | NavigationRow::Overflow { .. } => None,
             };
+            let overflow = matches!(row, NavigationRow::Overflow { .. });
+            // Sessions outside every workspace have no workspace to act on.
+            let ungrouped =
+                matches!(row, NavigationRow::WorkspaceGroup { id, .. } if id.is_empty());
             let actions = self.row_actions_element(row, cx);
             let hover_id = match row {
-                NavigationRow::Session { .. } | NavigationRow::WorkspaceGroup { .. }
+                NavigationRow::Session { .. }
+                | NavigationRow::WorkspaceGroup { .. }
+                | NavigationRow::Overflow { .. }
                     if self.row_actions.is_some() =>
                 {
                     Some(row.id())
@@ -433,7 +452,10 @@ impl Render for NavigationList {
                 .find(|(target, _)| target == &id)
                 .map(|(_, started)| (*started, reduced_motion()));
             let element = row_element(row, self.mode, actions, self.spinner_clock, marquee, cx)
-                .track_focus(&focus);
+                .track_focus(&focus)
+                .when(overflow && self.hovered.as_ref() == Some(&id), |element| {
+                    element.text_color(cx.theme().palette.alias_label_secondary)
+                });
             // Oracle: a top-level workspace section starts 4px below the row
             // above it; the 2px list gap supplies the rest.
             let section_start = self.mode == NavigationMode::Tree
@@ -448,7 +470,9 @@ impl Render for NavigationList {
                 }
             };
             let click_id = id.clone();
-            let menu_id = hover_id.clone().filter(|_| !blank_row);
+            let menu_id = hover_id
+                .clone()
+                .filter(|_| !blank_row && !overflow && !ungrouped);
             let menu_focus = focus.clone();
             element
                 .when_some(menu_id, |element, id| {
@@ -468,6 +492,7 @@ impl Render for NavigationList {
                                         position: event.position,
                                     }
                                 }
+                                NavigationId::Overflow(_) => return,
                             });
                         }),
                     )
@@ -517,7 +542,11 @@ impl Render for NavigationList {
                     }))
                 })
                 .when(
-                    !plain_rows && (card.is_none() || !hover_cards) && !(blank_row && hover_cards),
+                    !plain_rows
+                        && !overflow
+                        && !ungrouped
+                        && (card.is_none() || !hover_cards)
+                        && !(blank_row && hover_cards),
                     |element| {
                         element.tooltip(move |_, cx| match &card {
                             Some(card) => cx
@@ -563,7 +592,9 @@ impl Render for NavigationList {
             let (title, card) = match &self.rows[index] {
                 NavigationRow::Session { title, row, .. } => (title.clone(), row.card.clone()?),
                 NavigationRow::WorkspaceGroup { title, card, .. } => (title.clone(), card.clone()?),
-                NavigationRow::WorkspaceChoice { .. } => return None,
+                NavigationRow::WorkspaceChoice { .. } | NavigationRow::Overflow { .. } => {
+                    return None;
+                }
             };
             let row = self.scroll.bounds_for_item(index)?;
             let list = self.scroll.bounds();
@@ -707,6 +738,9 @@ impl NavigationList {
         }
         let p = cx.theme().palette;
         if let NavigationRow::WorkspaceGroup { id, .. } = row {
+            if id.is_empty() {
+                return None;
+            }
             return Some(self.workspace_actions(id.clone(), labels, cx));
         }
         let NavigationRow::Session { id, row, .. } = row else {
@@ -920,6 +954,7 @@ fn row_element(
     let id = match row.id() {
         NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
         NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+        NavigationId::Overflow(id) => SharedString::from(format!("overflow:{id}")),
     };
     let (padding_left, padding_right, text_size) = match mode {
         NavigationMode::Tree => (
@@ -931,6 +966,7 @@ fn row_element(
         NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
     };
     let hover_actions = actions.is_some();
+    let id_of_overflow = id.clone();
     let mut root = div()
         .id(id)
         .flex()
@@ -953,6 +989,27 @@ fn row_element(
     }
 
     match row {
+        NavigationRow::Overflow { title, depth, .. } => div()
+            .id(id_of_overflow)
+            .flex()
+            .flex_none()
+            .w_full()
+            .h(px(28.0))
+            .mb(px(-2.0))
+            .items_center()
+            .min_w_0()
+            .rounded(px(sidebar::ROW_RADIUS))
+            .cursor_pointer()
+            .pl(px(sidebar::ROW_PADDING
+                - sidebar::PAINT_INSET
+                - crate::metrics::focus::RING_WIDTH
+                + TREE_INDENT * *depth as f32
+                + SLOT_WIDTH
+                + sidebar::LABEL_GAP))
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .text_color(p.alias_label_tertiary)
+            .child(truncated(title.clone()).flex_1()),
         NavigationRow::WorkspaceGroup {
             title,
             expanded,

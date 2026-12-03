@@ -227,6 +227,7 @@ impl WorkspaceBrowser {
                 | NavigationEvent::ArchiveSession(_)
                 | NavigationEvent::SetPinned { .. }
                 | NavigationEvent::WorkspaceMenu { .. }
+                | NavigationEvent::ToggleOverflow(_)
                 | NavigationEvent::NewSessionIn(_) => {}
             }
             cx.notify();
