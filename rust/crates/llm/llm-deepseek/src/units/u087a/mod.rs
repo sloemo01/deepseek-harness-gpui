@@ -1619,7 +1619,7 @@ impl LlmAdapter for DeepSeekAdapter {
                             yield retag(chunk);
                         }
                         if !emitted_finish {
-                            yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek stream closed before finish", "STREAM_CLOSED") }, replay_state: None };
+                            yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek Messages stream ended before message_stop", "STREAM_CLOSED") }, replay_state: None };
                         }
                     }
                     Err(error) => yield StreamChunk::Finish { reason: FinishReason::Error { failure: error.failure }, replay_state: None },
