@@ -123,13 +123,6 @@ const COMMANDS: &[Command] = &[
         extra: None,
     },
     Command {
-        id: "browser.new",
-        label: "Browser",
-        aliases: &["browser", "new browser tab"],
-        code: "KeyT",
-        extra: Some(Modifier::Alt),
-    },
-    Command {
         id: "pane.split",
         label: "Split pane",
         aliases: &["split", "panel"],

@@ -3338,19 +3338,7 @@ impl Hero {
                         cx,
                     )),
             )
-            .child(
-                card("guide-browser")
-                    .on_click(cx.listener(|hero, _, window, cx| hero.open_browser(window, cx)))
-                    .child(seat(
-                        guide_artwork("guide-browser", 26.0).into_any_element(),
-                    ))
-                    .child(text(
-                        cx.t("sidebarBrowser", "guide.title"),
-                        Some(cx.t("sidebarBrowser", "guide.description")),
-                        None,
-                    ))
-                    .child(shortcut_keys(super::shortcuts_web::keys("browser.new"), cx)),
-            )
+            // The Web profile disables the Browser plugin, so it has no guide card.
             .child(
                 div()
                     .relative()
