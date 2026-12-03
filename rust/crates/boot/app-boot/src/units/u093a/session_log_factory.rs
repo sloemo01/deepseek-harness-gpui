@@ -124,6 +124,29 @@ impl SessionResolver for Resolver {
     }
 }
 
+/// Service name of [`SessionLogUpload`].
+pub const SESSION_LOG_UPLOAD_SERVICE: &str = "sessionLogDeepSeek.upload";
+
+/// Whether the mounted plugin adds Session logs to official DeepSeek requests.
+pub struct SessionLogUpload(VolatileBool);
+
+impl SessionLogUpload {
+    /// A switch with its starting value.
+    pub fn new(enabled: bool) -> Self {
+        Self(VolatileBool::new(enabled))
+    }
+
+    /// Apply from the next request on.
+    pub fn set(&self, enabled: bool) {
+        self.0.set(enabled);
+    }
+
+    /// The value the next request reads.
+    pub fn enabled(&self) -> bool {
+        self.0.get()
+    }
+}
+
 struct SessionLogPlugin {
     hub: Arc<RequestExtensionsHub>,
     config: Config,
@@ -139,6 +162,10 @@ impl Plugin for SessionLogPlugin {
         let agents = ctx
             .get::<LiveAgentRegistry>("agents")
             .ok_or_else(|| anyhow!("session-log-deepseek requires the agents service"))?;
+        ctx.provide(
+            SESSION_LOG_UPLOAD_SERVICE,
+            Arc::new(SessionLogUpload(self.config.enabled.clone())),
+        )?;
         let service = SessionLogDeepSeekService::new(self.config.clone());
         let resolver = Arc::new(Resolver((*agents).clone()));
         let prepare: PrepareExtensions = Arc::new(move |request| {

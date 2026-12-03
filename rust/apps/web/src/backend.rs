@@ -78,6 +78,7 @@ use dsh_api_workspace_controller::units::u005a::{
 };
 use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
 use dsh_api_session_controller::units::u010b::remotes::SubagentPromptRequest;
+use dsh_boot_app_boot::units::u093a::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
 use dsh_boot_app_boot::units::u093a::subagent_service::{
     NativeSubagentService, SubagentPromptError,
 };
@@ -1174,6 +1175,7 @@ pub(crate) struct SettingsBackend {
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     subagents: Arc<SyncMutex<Option<Arc<NativeSubagentService>>>>,
+    session_log: Arc<std::sync::OnceLock<Arc<SessionLogUpload>>>,
     io: Arc<AsyncMutex<()>>,
     _watch: Arc<SettingsFileWatch>,
 }
@@ -1514,6 +1516,7 @@ impl SettingsBackend {
             state,
             events,
             subagents: Arc::default(),
+            session_log: Arc::default(),
             io,
             _watch: watch,
         };
@@ -1525,6 +1528,19 @@ impl SettingsBackend {
     pub(crate) fn bind_subagents(&self, service: Arc<NativeSubagentService>) {
         *self.subagents.lock().expect("subagent service poisoned") = Some(service);
         self.apply_subagent_limits();
+    }
+
+    /// Make the saved Session log switch control the uploader, now and on each write.
+    pub(crate) fn bind_session_log(&self, upload: Arc<SessionLogUpload>) {
+        let _ = self.session_log.set(upload);
+        self.apply_session_log();
+    }
+
+    fn apply_session_log(&self) {
+        if let Some(upload) = self.session_log.get() {
+            let rows = self.state.lock().expect("settings state poisoned");
+            upload.set(rows.pointer("/session-log-deepseek/value/enabled") == Some(&json!(true)));
+        }
     }
 
     fn subagents(&self) -> Option<Arc<NativeSubagentService>> {
@@ -1677,6 +1693,9 @@ impl SettingsBackend {
         self.persist_unlocked().await?;
         if namespace == "subagent" {
             self.apply_subagent_limits();
+        }
+        if namespace == "session-log-deepseek" {
+            self.apply_session_log();
         }
         publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
@@ -6917,6 +6936,9 @@ pub async fn compose_dispatcher_for_profile_host(
             )?;
             backend.settings.bind_subagents(subagents);
         }
+        if let Some(upload) = profile.get::<SessionLogUpload>(SESSION_LOG_UPLOAD_SERVICE) {
+            backend.settings.bind_session_log(upload);
+        }
         register_web_providers(&mut dispatcher, profile);
     }
     if let Some(file) = permissions {
@@ -9519,6 +9541,28 @@ mod tests {
                 json!({"id": "locale", "name": "locale"}),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn the_saved_session_log_switch_controls_the_uploader() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create state root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let upload = Arc::new(SessionLogUpload::new(true));
+        settings.bind_session_log(upload.clone());
+        assert!(!upload.enabled());
+        for enabled in [true, false] {
+            settings
+                .update(
+                    "session-log-deepseek".to_owned(),
+                    json!({ "enabled": enabled }),
+                    None,
+                )
+                .await
+                .expect("save the switch");
+            assert_eq!(upload.enabled(), enabled);
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     async fn await_settings_event(

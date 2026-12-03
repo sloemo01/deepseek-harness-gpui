@@ -50,6 +50,7 @@ pub use presets::{
     LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
 };
 pub use remote_connection::RemoteConnectionService;
+pub use session_log_factory::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
 
 pub mod env;
 pub mod patch;
