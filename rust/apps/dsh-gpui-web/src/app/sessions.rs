@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::Hero;
+use super::session_order::{FLAT, SessionOrders, UNGROUPED};
 use super::sidebar_view::{ArchiveFilter, GroupBy, OrderBy, ViewOptions};
 use crate::transport;
 
@@ -117,6 +118,8 @@ pub(super) struct Sessions {
     pub(super) reads: std::collections::HashMap<String, ReadState>,
     pub(super) rename: Option<super::session_menu::RenameDialog>,
     pub(super) view: ViewOptions,
+    /// Saved session orders, empty unless the view is ordered manually.
+    pub(super) orders: SessionOrders,
     pub(super) view_menu: bool,
     pub(super) search: Option<super::sidebar_view::SessionSearch>,
 }
@@ -229,6 +232,27 @@ impl Sessions {
                 );
                 cx.notify();
             }
+            NavigationEvent::RenameSession(session) => {
+                hero.open_rename(session.to_string(), window, cx);
+            }
+            NavigationEvent::MoveSession {
+                workspace,
+                session,
+                target,
+                after,
+            } => hero.move_session(
+                workspace.as_ref().map(|id| id.as_ref()),
+                session,
+                target,
+                *after,
+                window,
+                cx,
+            ),
+            NavigationEvent::MoveWorkspace {
+                workspace,
+                target,
+                after,
+            } => hero.move_workspace(workspace, target, *after, cx),
             NavigationEvent::NewSessionIn(workspace) => {
                 hero.selected_workspace = Some(workspace.to_string());
                 hero.open_session(None, window, cx);
@@ -237,6 +261,7 @@ impl Sessions {
             _ => {}
         })
         .detach();
+        let (view, orders) = ViewOptions::load();
         Self {
             open: true,
             narrow_open: false,
@@ -255,7 +280,8 @@ impl Sessions {
             pinned: Default::default(),
             reads: Default::default(),
             rename: None,
-            view: ViewOptions::load(),
+            view,
+            orders,
             view_menu: false,
             search: None,
         }
@@ -328,20 +354,22 @@ impl Hero {
         if self.subagents.address_of(id).is_some() {
             return;
         }
+        let id = id.to_owned();
+        let mut started = true;
         if let Some(row) = self
             .sessions
             .items
             .iter_mut()
             .find(|row| row.session_id.as_ref() == id)
         {
-            row.blank = false;
+            started = std::mem::take(&mut row.blank);
             row.running = running;
             row.updated_at = row.updated_at.max(time);
         } else {
             self.sessions.items.insert(
                 0,
                 SessionSummary {
-                    session_id: id.to_owned().into(),
+                    session_id: id.clone().into(),
                     cwd: self
                         .workspaces
                         .iter()
@@ -362,6 +390,9 @@ impl Hero {
         self.sessions
             .items
             .sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        if started {
+            self.lead_session_order(&id);
+        }
         self.publish_sessions(window, cx);
     }
 
@@ -672,9 +703,14 @@ impl Hero {
                     ArchiveFilter::Only => archived(row),
                 }
         };
-        // The open unused session leads, then pinned ones; the Host list is
-        // already newest first.
-        let pinned_first = |members: &mut Vec<&SessionSummary>| {
+        // The open unused session leads, then pinned ones. The Host list is
+        // already newest first, so only a manual order is applied here.
+        let pinned_first = |members: &mut Vec<&SessionSummary>, account: &str| {
+            if view.order_by == OrderBy::Manual {
+                let order = self.session_order(account);
+                members
+                    .sort_by_key(|row| order.iter().position(|id| id == row.session_id.as_ref()));
+            }
             members.sort_by_key(|row| {
                 (
                     !current_blank(row),
@@ -686,7 +722,7 @@ impl Hero {
         let mut sessions = 0;
         if view.group_by == GroupBy::Flat {
             let mut members: Vec<_> = self.sessions.items.iter().filter(visible).collect();
-            pinned_first(&mut members);
+            pinned_first(&mut members, FLAT);
             sessions = members.len();
             rows.extend(members.into_iter().map(|row| {
                 let mut nav = session_row(row, 0, cx);
@@ -696,37 +732,24 @@ impl Hero {
                 nav
             }));
         } else {
-            let mut order: Vec<&super::Workspace> = self.workspaces.iter().collect();
-            // Oracle: the Workspace feed lists newest-created first in every
-            // order mode; `Updated` only reorders Sessions inside a group.
-            order.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-            // Tree mode nests a workspace under the deepest other workspace
-            // whose path contains it; other modes keep every group at the root.
-            let parent: std::collections::HashMap<&str, Option<&str>> = order
-                .iter()
-                .map(|workspace| {
-                    let parent = (view.group_by == GroupBy::Tree)
-                        .then(|| {
-                            self.workspaces
-                                .iter()
-                                .filter(|other| {
-                                    other.workspace_id != workspace.workspace_id
-                                        && workspace
-                                            .path
-                                            .strip_prefix(other.path.as_str())
-                                            .is_some_and(|rest| rest.starts_with('/'))
-                                })
-                                .max_by_key(|other| other.path.len())
-                                .map(|other| other.workspace_id.as_str())
-                        })
-                        .flatten();
-                    (workspace.workspace_id.as_str(), parent)
-                })
-                .collect();
-            let children = |of: Option<&str>| -> Vec<&super::Workspace> {
-                order
+            let parent = self.workspace_parents();
+            // Workspaces around the open one look current even when folded.
+            let mut around = Vec::new();
+            let mut inner = match self.turn.session.as_deref() {
+                Some(_) => self
+                    .workspaces
                     .iter()
-                    .copied()
+                    .find(|workspace| current_cwd.as_deref() == Some(workspace.path.as_str()))
+                    .map(|workspace| workspace.workspace_id.as_str()),
+                None => self.selected_workspace.as_deref(),
+            };
+            while let Some(outer) = inner.and_then(|id| parent.get(id).copied().flatten()) {
+                around.push(outer);
+                inner = Some(outer);
+            }
+            let children = |of: Option<&str>| -> Vec<&super::Workspace> {
+                self.workspaces
+                    .iter()
                     .filter(|workspace| parent[workspace.workspace_id.as_str()] == of)
                     .collect()
             };
@@ -819,7 +842,7 @@ impl Hero {
                 if view.archived_filter == ArchiveFilter::Only && members.is_empty() {
                     continue;
                 }
-                pinned_first(&mut members);
+                pinned_first(&mut members, &workspace.workspace_id);
                 let id: SharedString = workspace.workspace_id.clone().into();
                 let expanded = self
                     .sessions
@@ -846,14 +869,17 @@ impl Hero {
                         status: None,
                         activity: Default::default(),
                     }),
-                    contains_current: expanded
-                        && match self.turn.session.as_deref() {
-                            Some(open) => members.iter().any(|row| row.session_id.as_ref() == open),
-                            None => {
-                                self.selected_workspace.as_deref()
-                                    == Some(workspace.workspace_id.as_str())
-                            }
-                        },
+                    contains_current: around.contains(&workspace.workspace_id.as_str())
+                        || expanded
+                            && match self.turn.session.as_deref() {
+                                Some(open) => {
+                                    members.iter().any(|row| row.session_id.as_ref() == open)
+                                }
+                                None => {
+                                    self.selected_workspace.as_deref()
+                                        == Some(workspace.workspace_id.as_str())
+                                }
+                            },
                 });
                 if !expanded {
                     continue;
@@ -898,7 +924,7 @@ impl Hero {
                 })
                 .collect();
             if !loose.is_empty() {
-                pinned_first(&mut loose);
+                pinned_first(&mut loose, UNGROUPED);
                 let id = SharedString::default();
                 let open = loose
                     .iter()

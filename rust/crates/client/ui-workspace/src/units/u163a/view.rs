@@ -226,6 +226,9 @@ impl WorkspaceBrowser {
                 | NavigationEvent::SessionMenu { .. }
                 | NavigationEvent::ArchiveSession(_)
                 | NavigationEvent::SetPinned { .. }
+                | NavigationEvent::RenameSession(_)
+                | NavigationEvent::MoveSession { .. }
+                | NavigationEvent::MoveWorkspace { .. }
                 | NavigationEvent::WorkspaceMenu { .. }
                 | NavigationEvent::ToggleOverflow(_)
                 | NavigationEvent::NewSessionIn(_) => {}

@@ -22,12 +22,15 @@ use crate::metrics::{radius, sidebar};
 use crate::scrollbar::Scrollbar;
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
+mod reorder;
+
 const ROW_GAP: f32 = 2.0;
 /// Gap between the tree's scrollbar and the sidebar edge.
 const SCROLLBAR_INSET: f32 = 2.0;
 pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
 pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
-const TREE_INDENT: f32 = 0.0;
+/// How far a nested workspace and its sessions sit in from their parent.
+const TREE_INDENT: f32 = 12.0;
 const SLOT_WIDTH: f32 = 16.0;
 const SLOT_HEIGHT: f32 = 20.0;
 /// Pointer dwell before a row's hover card opens.
@@ -74,6 +77,22 @@ pub enum NavigationEvent {
     },
     /// Workspace group New session button.
     NewSessionIn(SharedString),
+    /// Double click on a session's title.
+    RenameSession(SharedString),
+    /// A session was dragged next to `target`, another session of its group.
+    /// `workspace` is `None` in a list without groups.
+    MoveSession {
+        workspace: Option<SharedString>,
+        session: SharedString,
+        target: SharedString,
+        after: bool,
+    },
+    /// A workspace was dragged next to `target`, which has the same parent.
+    MoveWorkspace {
+        workspace: SharedString,
+        target: SharedString,
+        after: bool,
+    },
 }
 
 /// Localized labels for the hover actions of session rows, enabled with
@@ -177,6 +196,14 @@ impl NavigationRow {
         }
     }
 
+    /// Levels of workspace nesting; sessions line up with their workspace.
+    fn indent(&self) -> usize {
+        match self {
+            Self::Session { depth, .. } => depth.saturating_sub(1),
+            _ => self.depth(),
+        }
+    }
+
     fn selected(&self) -> bool {
         match self {
             Self::WorkspaceGroup { .. } | Self::Overflow { .. } => false,
@@ -247,6 +274,7 @@ pub struct NavigationList {
     card_timer: Option<gpui::Task<()>>,
     /// Rows without hover cards or tooltips (the oracle session list has none).
     plain_rows: bool,
+    reorder: Option<reorder::Reorder>,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -268,6 +296,7 @@ impl NavigationList {
             card_shown: None,
             card_timer: None,
             plain_rows: false,
+            reorder: None,
         };
         list.reconcile_handles(cx);
         list
@@ -297,6 +326,16 @@ impl NavigationList {
             (id, start)
         });
         cx.notify();
+    }
+
+    /// Whether a row looks hovered without the pointer: its menu is open or it
+    /// is being dragged.
+    fn held(&self, id: &NavigationId) -> bool {
+        self.marquee_hold.as_ref().is_some_and(|(row, _)| row == id)
+            || self
+                .reorder
+                .as_ref()
+                .is_some_and(|drag| drag.source() == id)
     }
 
     pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
@@ -455,12 +494,9 @@ impl Render for NavigationList {
                 .map(|(_, started)| (*started, reduced_motion()));
             let element = row_element(row, self.mode, actions, self.spinner_clock, marquee, cx)
                 .track_focus(&focus)
-                .when(
-                    self.marquee_hold
-                        .as_ref()
-                        .is_some_and(|(row, _)| row == &id),
-                    |element| element.bg(cx.theme().palette.alias_interactive_bg_hover),
-                )
+                .when(self.held(&id), |element| {
+                    element.bg(cx.theme().palette.alias_interactive_bg_hover)
+                })
                 .when(overflow && self.hovered.as_ref() == Some(&id), |element| {
                     element.text_color(cx.theme().palette.alias_label_secondary)
                 });
@@ -478,6 +514,13 @@ impl Render for NavigationList {
                 }
             };
             let click_id = id.clone();
+            let dragged = (self.row_actions.is_some() && reorder::movable(row))
+                .then(|| (reorder::DraggedRow(id.clone()), row.clone()));
+            let renames = matches!(row, NavigationRow::Session { row, .. } if !row.blank);
+            let title_left =
+                px(sidebar::ROW_PADDING + TREE_INDENT * row.indent() as f32 + SLOT_WIDTH);
+            let scroll = self.scroll.clone();
+            let drag_scroll = self.scroll.clone();
             let menu_id = hover_id
                 .clone()
                 .filter(|_| !blank_row && !overflow && !ungrouped);
@@ -570,9 +613,25 @@ impl Render for NavigationList {
                         })
                     },
                 )
+                .when_some(dragged, |element, (value, row)| {
+                    element.on_drag(value, move |_, _, _, cx| {
+                        let width = drag_scroll
+                            .bounds_for_item(position)
+                            .map_or(px(0.0), |bounds| bounds.size.width);
+                        reorder::RowPreview::new(row.clone(), width, cx)
+                    })
+                })
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     // GPUI also synthesizes a click on Enter/Space key-up.
                     if event.is_keyboard() {
+                        return;
+                    }
+                    if renames
+                        && event.click_count() == 2
+                        && event.position().x >= scroll.bounds().left() + title_left
+                        && let NavigationId::Session(session) = &click_id
+                    {
+                        cx.emit(NavigationEvent::RenameSession(session.clone()));
                         return;
                     }
                     if let Some(index) = this.index_of(&click_id) {
@@ -647,7 +706,18 @@ impl Render for NavigationList {
                             .track_scroll(&self.scroll),
                     )
                     .child(bar)
+                    .children(self.drop_marker(cx))
                     .children(card_overlay)
+                    .on_drag_move(cx.listener(
+                        |this, event: &gpui::DragMoveEvent<reorder::DraggedRow>, _, cx| {
+                            this.drag_row(event, cx);
+                        },
+                    ))
+                    .capture_any_mouse_up(cx.listener(|this, _, _, cx| this.drop_row(cx)))
+                    .on_mouse_up_out(
+                        gpui::MouseButton::Left,
+                        cx.listener(|this, _, _, cx| this.drop_row(cx)),
+                    )
             }
             NavigationMode::WorkspacePicker => {
                 scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx)
@@ -738,12 +808,7 @@ impl NavigationList {
     ) -> Option<AnyElement> {
         let labels = self.row_actions.as_ref()?;
         let row_id = row.id();
-        if self.hovered.as_ref() != Some(&row_id)
-            && !self
-                .marquee_hold
-                .as_ref()
-                .is_some_and(|(id, _)| id == &row_id)
-        {
+        if self.hovered.as_ref() != Some(&row_id) && !self.held(&row_id) {
             return None;
         }
         let p = cx.theme().palette;
@@ -969,7 +1034,7 @@ fn row_element(
     let (padding_left, padding_right, text_size) = match mode {
         NavigationMode::Tree => (
             sidebar::ROW_PADDING - sidebar::PAINT_INSET - crate::metrics::focus::RING_WIDTH
-                + TREE_INDENT * row.depth() as f32,
+                + TREE_INDENT * row.indent() as f32,
             9.0 - sidebar::PAINT_INSET,
             sidebar::FONT_SIZE,
         ),

@@ -231,6 +231,9 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if pinned {
+            self.lead_session_order(&session);
+        }
         let method = if pinned {
             "workspace/pinSession"
         } else {

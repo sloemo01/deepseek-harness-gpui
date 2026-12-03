@@ -201,6 +201,8 @@ The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`sr
 
 ## Global panels
 
+Sessions and workspaces are reordered by dragging their rows. A Session moves within its group, pinned ones among themselves, and the first move switches the view to Manual order. That order is kept in the browser with the view options (`src/app/session_order.rs`, key `dsh.workspace.view.v5`). A workspace moves among workspaces of the same parent through `workspace/insertBefore`, so the Host keeps its place. Double-click a Session title to rename it.
+
 A Session's `…` menu ends with Delete session, which the original client does not have. After a confirmation it calls `session/delete`: the Host stops the Session, its subagents and its background jobs, then permanently removes their logs and their workspace, pin and archive entries. Forks and workspace files stay. A Session another process is writing is refused with `session/delete-failed` and kept.
 
 A sent message appears in the transcript at once and leaves the composer. The local copy goes away when the Session log, or the steering inbox, holds a message with the same request id. If the Host refuses the request, the text returns to the composer above anything typed since. A submitted question card leaves a bubble with each question and its answer. Steered messages wait as bubbles under the running status until the agent reads them. Stop keeps steered and queued messages waiting; the next message starts the turn that reads them.

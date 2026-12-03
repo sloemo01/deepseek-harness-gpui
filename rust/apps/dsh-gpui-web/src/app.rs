@@ -82,6 +82,7 @@ mod queue;
 mod selection;
 mod session_apps;
 mod session_menu;
+mod session_order;
 mod sessions;
 mod settings;
 mod settings_host;
@@ -855,7 +856,7 @@ impl Hero {
                 {
                     *previous = workspace;
                 } else if self.workspaces.len() < MAX_WORKSPACES {
-                    self.workspaces.push(workspace);
+                    self.workspaces.insert(0, workspace);
                 }
             }
             WorkspaceFrame::Remove { workspace_id } => {

@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::Hero;
+use super::session_order::SessionOrders;
 use crate::transport;
 
 const VIEW_STORAGE_KEY: &str = "dsh.workspace.view.v5";
@@ -61,6 +62,15 @@ pub(super) struct ViewOptions {
     pub(super) archived_filter: ArchiveFilter,
 }
 
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredView {
+    #[serde(flatten)]
+    options: ViewOptions,
+    #[serde(default)]
+    session_order_by_account: SessionOrders,
+}
+
 /// Press-guard id of the view options menu.
 pub(super) const VIEW_MENU: &str = "view-menu";
 
@@ -69,15 +79,20 @@ fn storage() -> Option<web_sys::Storage> {
 }
 
 impl ViewOptions {
-    pub(super) fn load() -> Self {
-        storage()
+    pub(super) fn load() -> (Self, SessionOrders) {
+        let stored: StoredView = storage()
             .and_then(|storage| storage.get_item(VIEW_STORAGE_KEY).ok().flatten())
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (stored.options, stored.session_order_by_account)
     }
 
-    fn save(self) {
-        if let (Some(storage), Ok(text)) = (storage(), serde_json::to_string(&self)) {
+    pub(super) fn save(self, orders: &SessionOrders) {
+        let stored = StoredView {
+            options: self,
+            session_order_by_account: orders.clone(),
+        };
+        if let (Some(storage), Ok(text)) = (storage(), serde_json::to_string(&stored)) {
             if let Err(error) = storage.set_item(VIEW_STORAGE_KEY, &text) {
                 log::warn!("view options were not saved: {error:?}");
             }
@@ -135,13 +150,12 @@ impl Hero {
     }
 
     fn pick_view(&mut self, pick: ViewPick, window: &mut Window, cx: &mut Context<Self>) {
-        let view = &mut self.sessions.view;
         match pick {
-            ViewPick::Group(group) => view.group_by = group,
-            ViewPick::Order(order) => view.order_by = order,
-            ViewPick::Filter(filter) => view.archived_filter = filter,
+            ViewPick::Group(group) => self.sessions.view.group_by = group,
+            ViewPick::Order(order) => self.set_order_by(order),
+            ViewPick::Filter(filter) => self.sessions.view.archived_filter = filter,
         }
-        view.save();
+        self.sessions.view.save(&self.sessions.orders);
         self.sessions.view_menu = false;
         self.publish_sessions(window, cx);
     }
