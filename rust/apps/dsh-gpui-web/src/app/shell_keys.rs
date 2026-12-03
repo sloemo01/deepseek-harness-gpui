@@ -92,7 +92,7 @@ impl Hero {
                         && let Some(search) = &hero.sessions.search
                         && search.focused(window, cx)
                     {
-                        hero.close_search(cx);
+                        hero.close_search(window, cx);
                         cx.stop_propagation();
                         return;
                     }
@@ -158,7 +158,7 @@ impl Hero {
             || self.header_menu.is_some()
             || self.sessions.view_menu
             || self.sessions.rename.is_some()
-            || self.sessions.search.is_some()
+            || self.sessions.search.as_ref().is_some_and(|search| search.expanded())
             || self.adding_workspace
             || self.workspace_open
     }

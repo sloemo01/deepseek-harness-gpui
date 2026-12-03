@@ -125,10 +125,42 @@ pub(super) struct SessionSearch {
     generation: u64,
     pending: bool,
     hits: Vec<SearchHit>,
+    /// Whether the field is open; it stays mounted while it closes.
+    expanded: bool,
+    /// When `expanded` last flipped, in ms since the epoch; 0 lands without motion.
+    flipped_at: f64,
     _changes: Subscription,
 }
 
+/// `.searchSlot` and `.sectionLabel` widths: 180 ms. Opacity: 120 ms.
+const SEARCH_GROW_MS: f64 = 180.0;
+const SEARCH_FADE_MS: f64 = 120.0;
+
+thread_local! {
+    /// Last laid-out width of the section header's content box.
+    static HEADER_WIDTH: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+
 impl SessionSearch {
+    pub(super) fn expanded(&self) -> bool {
+        self.expanded
+    }
+
+    /// Open amounts of the grow (180 ms) and fade (120 ms) transitions, each
+    /// 0 when closed and 1 when open, with `--ds-ease-in-out`.
+    fn progress(&self, window: &Window) -> (f32, f32) {
+        let elapsed = js_sys::Date::now() - self.flipped_at;
+        if elapsed < SEARCH_GROW_MS && !super::motion::reduced() {
+            window.request_animation_frame();
+        }
+        let at = |ms: f64| {
+            let t = if super::motion::reduced() { 1.0 } else { (elapsed / ms).clamp(0.0, 1.0) as f32 };
+            let t = dsh_ui_prelude::metrics::motion::ease_in_out(t);
+            if self.expanded { t } else { 1.0 - t }
+        };
+        (at(SEARCH_GROW_MS), at(SEARCH_FADE_MS))
+    }
+
     pub(super) fn focused(&self, window: &gpui::Window, cx: &gpui::App) -> bool {
         self.input.read(cx).focus_handle(cx).is_focused(window)
     }
@@ -302,14 +334,22 @@ impl Hero {
     }
 
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // From the collapsed rail the field lands at its final geometry.
+        let flipped_at = if self.sidebar_open() { js_sys::Date::now() } else { 0.0 };
         if !self.sidebar_open() {
             self.toggle_sidebar(window, cx);
         }
-        if let Some(search) = &self.sessions.search {
+        if let Some(search) = self.sessions.search.as_mut() {
+            if !search.expanded {
+                search.expanded = true;
+                search.flipped_at = flipped_at;
+                cx.notify();
+            }
             window.focus(&search.input.read(cx).focus_handle(cx));
             return;
         }
-        let input = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+        let placeholder = cx.t(ns::WORKSPACE, "search.placeholder");
+        let input = cx.new(|cx| ComposerInput::new(Draft::new(""), placeholder, cx));
         let changes = cx.subscribe_in(&input, window, |hero, input, event, window, cx| {
             if let ComposerInputEvent::DraftChanged = event {
                 let query = normalized_workspace_search_query(input.read(cx).draft().text());
@@ -323,13 +363,30 @@ impl Hero {
             generation: 0,
             pending: false,
             hits: Vec::new(),
+            expanded: true,
+            flipped_at,
             _changes: changes,
         });
         cx.notify();
     }
 
-    pub(super) fn close_search(&mut self, cx: &mut Context<Self>) {
-        self.sessions.search = None;
+    /// Empty the field and collapse it back into the search button.
+    pub(super) fn close_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(search) = self.sessions.search.as_mut() else {
+            return;
+        };
+        if search.expanded {
+            search.expanded = false;
+            search.flipped_at = js_sys::Date::now();
+        }
+        search.query.clear();
+        search.generation += 1;
+        search.pending = false;
+        search.hits.clear();
+        if search.focused(window, cx) {
+            window.blur();
+        }
+        search.input.update(cx, |input, cx| input.set_draft(Draft::new(""), cx));
         cx.notify();
     }
 
@@ -387,54 +444,122 @@ impl Hero {
         .detach();
     }
 
-    /// The oracle search field that replaces the Workspaces header.
-    pub(super) fn search_header(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let search = self.sessions.search.as_ref()?;
+    /// The Workspaces section header: title, the search control and the view
+    /// and add buttons. Opening search grows the field out of its button over
+    /// 180 ms while the title and the buttons shrink, slide 4 px and fade over
+    /// 120 ms; closing reverses it.
+    pub(super) fn section_header(
+        &self,
+        title: SharedString,
+        enter_opacity: f32,
+        actions: Vec<AnyElement>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = cx.theme().palette;
-        Some(
-            div()
-                .id("session-search")
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(32.0))
-                .mx(px(12.0))
-                .rounded(px(12.0))
-                .border_1()
-                .border_color(p.alias_border_l3)
-                .text_size(px(13.0))
-                .text_color(p.alias_label_primary)
-                .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
+        let search = self.sessions.search.as_ref();
+        let expanded = search.is_some_and(|search| search.expanded);
+        let (grow, fade) = search.map_or((0.0, 0.0), |search| search.progress(window));
+        let lerp = |from: f32, to: f32| from + (to - from) * grow;
+        // `.sectionHeader` against `:has(.searchExpanded)`.
+        let (pad_left, pad_right) = (lerp(11.0, 4.0), lerp(1.0, 4.0));
+        let width = HEADER_WIDTH.get();
+        let slot_max = if width > 0.0 { 28.0 + (width - 28.0).max(0.0) * grow } else if expanded { f32::MAX } else { 28.0 };
+        let collapsed = expanded && grow >= 1.0;
+        // `.search` transitions only its border colour, from `currentColor`;
+        // the border, height and radius of `.searchExpanded` apply at once.
+        let (from, to) = (p.alias_label_secondary, p.alias_border_l4);
+        let border = gpui::Rgba {
+            r: from.r + (to.r - from.r) * grow,
+            g: from.g + (to.g - from.g) * grow,
+            b: from.b + (to.b - from.b) * grow,
+            a: from.a + (to.a - from.a) * grow,
+        };
+        let pill = div()
+            .id("session-search")
+            .flex()
+            .flex_none()
+            .items_center()
+            .w_full()
+            .h(px(if expanded { 32.0 } else { 28.0 }))
+            .pr(px(lerp(0.0, 4.0)))
+            .rounded(px(if expanded { radius::MD } else { radius::SM }))
+            .when(expanded, |pill| {
+                pill.border(dsh_ui_prelude::components::hairline())
+                    .border_color(border)
+            })
+            .overflow_hidden()
+            .cursor_text()
+            .text_size(px(13.0))
+            .text_color(p.alias_label_primary)
+            .on_click(cx.listener(|hero, _, window, cx| hero.open_search(window, cx)))
+            .when(expanded, |pill| {
+                pill.on_key_down(cx.listener(|hero, event: &KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
-                        hero.close_search(cx);
+                        hero.close_search(window, cx);
                     }
                 }))
                 .on_mouse_down_out(cx.listener(|hero, _, window, cx| {
                     let Some(search) = &hero.sessions.search else {
                         return;
                     };
-                    if search.query.is_empty() {
-                        hero.close_search(cx);
-                    } else if search.focused(window, cx) {
+                    if search.focused(window, cx) {
                         window.blur();
                     }
+                    if search.query.is_empty() {
+                        hero.close_search(window, cx);
+                    }
                 }))
-                .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .w(px(28.0))
-                        .child(
-                            icon("search-outline")
-                                .size(11.0)
-                                .color(p.alias_label_tertiary),
-                        ),
-                )
-                .child(div().flex_1().min_w_0().child(search.input.clone()))
-                .child(
+            })
+            .child(
+                div()
+                    .id("search-sessions")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .w(px(28.0))
+                    .h_full()
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_tertiary)
+                    .when(!expanded, |button| {
+                        button
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .relative()
+                            .child(
+                                dsh_ui_prelude::hint::hint(
+                                    "search-sessions-hint",
+                                    cx.t(ns::WORKSPACE, "search"),
+                                    dsh_ui_prelude::hint::Side::Bottom,
+                                )
+                                .keys(super::shortcuts_web::keys("session.search"))
+                                .delay(500),
+                            )
+                    })
+                    .child(icon("search-outline").size(if expanded { 11.0 } else { 14.0 })),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .when(expanded, |field| field.ml(px(-2.0)))
+                    .opacity(fade)
+                    .child(
+                        // Like an `<input>`, the text keeps one line while the
+                        // pill is narrower than its open width: button 28,
+                        // clear 24 and right padding 4.
+                        div()
+                            .w_full()
+                            .min_w(px((width - 56.0).max(0.0)))
+                            .whitespace_nowrap()
+                            .children(search.map(|search| search.input.clone())),
+                    ),
+            )
+            .when(expanded, |pill| {
+                pill.child(
                     div()
                         .id("session-search-clear")
                         .flex()
@@ -442,19 +567,79 @@ impl Hero {
                         .items_center()
                         .justify_center()
                         .size(px(24.0))
-                        .mr(px(4.0))
-                        .rounded(px(8.0))
+                        .rounded(px(radius::SM))
                         .cursor_pointer()
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(cx.listener(|hero, _, _, cx| hero.close_search(cx)))
-                        .child(
-                            icon("close-outline")
-                                .size(14.0)
-                                .color(p.alias_label_secondary),
-                        ),
+                        .on_click(cx.listener(|hero, _, window, cx| {
+                            cx.stop_propagation();
+                            hero.close_search(window, cx);
+                        }))
+                        .child(icon("close-outline").size(14.0).color(p.alias_label_secondary)),
                 )
-                .into_any_element(),
-        )
+            });
+        div()
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_end()
+            .gap(px(lerp(4.0, 0.0)))
+            .h(px(36.0))
+            .pl(px(pad_left))
+            .pr(px(pad_right))
+            .mr(px(lerp(-4.0, 0.0)))
+            .overflow_hidden()
+            .text_color(p.alias_label_tertiary)
+            .child(
+                gpui::canvas(
+                    move |bounds, _, _| HEADER_WIDTH.set(f32::from(bounds.size.width) - pad_left - pad_right),
+                    |_, (), _, _| (),
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .when(!collapsed, |header| {
+                header.child(
+                    div()
+                        .relative()
+                        .left(px(-1.0 - 4.0 * grow))
+                        .flex_none()
+                        .max_w(gpui::relative(0.45 * (1.0 - grow)))
+                        .min_w_0()
+                        .mr(px(-4.0 * grow))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .line_height(px(20.0))
+                        .opacity(enter_opacity * (1.0 - fade))
+                        .child(title),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .items_center()
+                    .min_w_0()
+                    .max_w(px(slot_max))
+                    .ml_auto()
+                    .child(pill),
+            )
+            .when(!collapsed, |header| {
+                header.child(
+                    div()
+                        .relative()
+                        .left(px(4.0 * grow))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(4.0))
+                        .max_w(px(60.0 * (1.0 - grow)))
+                        .overflow_hidden()
+                        .opacity(1.0 - fade)
+                        .children(actions),
+                )
+            })
+            .into_any_element()
     }
 
     /// Search matches as two-line rows: title and workspace.
@@ -516,18 +701,18 @@ impl Hero {
             .min_h_0()
             .overflow_y_scroll()
             .px(px(8.0))
-            .pt(px(4.0))
             .gap(px(2.0));
         if ids.is_empty() && !search.pending {
             return Some(
                 column
                     .child(
+                        // `.empty`: 16px 12px padding, 13px tertiary text.
                         div()
-                            .mt(px(24.0))
-                            .text_center()
+                            .py(px(16.0))
+                            .px(px(12.0 - 8.0))
                             .text_size(px(13.0))
                             .text_color(p.alias_label_tertiary)
-                            .child(cx.t(ns::WORKSPACE, "empty.noMatches")),
+                            .child(cx.t(ns::WORKSPACE, "search.noMatches")),
                     )
                     .into_any_element(),
             );
@@ -561,6 +746,7 @@ impl Hero {
                     })
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
+                        hero.close_search(window, cx);
                         hero.open_session(Some(open.as_ref()), window, cx)
                     }))
                     .when(index == 0, |row| {

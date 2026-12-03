@@ -161,7 +161,7 @@ impl Hero {
         let width = self.sidebar_width_at(now);
         super::set_sidebar_width(self.sidebar_column(now));
         if self.drawer() {
-            return self.drawer_sidebar(width, cx);
+            return self.drawer_sidebar(width, window, cx);
         }
         if was_sliding {
             self.sync_composer(window, cx);
@@ -188,7 +188,7 @@ impl Hero {
         let p = cx.theme().palette;
         let wide_enter = wide && self.sidebar_open();
         let content = if wide {
-            self.wide_sidebar(if wide_enter { opacity } else { 1.0 }, cx)
+            self.wide_sidebar(if wide_enter { opacity } else { 1.0 }, window, cx)
                 .into_any_element()
         } else {
             self.rail(RAIL_ENTER_OFFSET * (1.0 - opacity), cx)
@@ -220,7 +220,7 @@ impl Hero {
 
     /// The sidebar over a masked main column, `shown` pixels of it on screen,
     /// and the button that opens it.
-    fn drawer_sidebar(&self, shown: f32, cx: &mut Context<Self>) -> AnyElement {
+    fn drawer_sidebar(&self, shown: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         crate::diagnostics::set_sidebar_slide(shown, true, 1.0);
         if shown <= 0.0 {
@@ -268,12 +268,12 @@ impl Hero {
                     .occlude()
                     .bg(p.specific_sidebar_fill)
                     .font_family(cx.theme().typography.text_family.clone())
-                    .child(self.wide_sidebar(1.0, cx)),
+                    .child(self.wide_sidebar(1.0, window, cx)),
             )
             .into_any_element()
     }
 
-    fn wide_sidebar(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
+    fn wide_sidebar(&self, enter_opacity: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
@@ -351,7 +351,7 @@ impl Hero {
                     .px(px(sb::PAINT_INSET))
                     .child(self.panel_list(true, enter_opacity, cx)),
             )
-            .child(self.workspace_section(enter_opacity, cx))
+            .child(self.workspace_section(enter_opacity, window, cx))
             .child(self.sidebar_footer(cx))
     }
 
@@ -545,7 +545,7 @@ impl Hero {
             )
     }
 
-    fn workspace_section(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
+    fn workspace_section(&self, enter_opacity: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let menu_open = matches!(
             self.header_menu,
             Some(
@@ -593,84 +593,50 @@ impl Hero {
             } else {
                 self.workspaces.is_empty()
             };
-        let header = match self.search_header(cx) {
-            Some(search) => search,
-            None => div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(4.0))
-                .h(px(36.0))
-                .pl(px(11.0))
-                .pr(px(1.0))
+        let title = cx.t(
+            ns::WORKSPACE,
+            if flat {
+                "section.sessions"
+            } else {
+                "section.workspaces"
+            },
+        );
+        let actions = vec![
+            icon_button("filter-sessions", "sliders-two-outline", 16.0, cx)
+                .relative()
                 .child(
-                    div()
-                        .flex_1()
-                        .opacity(enter_opacity)
-                        .text_color(p.alias_label_tertiary)
-                        .line_height(px(20.0))
-                        .child(cx.t(
-                            ns::WORKSPACE,
-                            if flat {
-                                "section.sessions"
-                            } else {
-                                "section.workspaces"
-                            },
-                        )),
+                    hint(
+                        "filter-sessions-hint",
+                        cx.t(ns::WORKSPACE, "viewOptions.label"),
+                        Side::Bottom,
+                    )
+                    .delay(500),
                 )
-                .child(
-                    icon_button("search-sessions", "search-outline", 14.0, cx)
-                        .relative()
-                        .child(
-                            hint(
-                                "search-sessions-hint",
-                                cx.t(ns::WORKSPACE, "search"),
-                                Side::Bottom,
-                            )
-                            .keys(super::shortcuts_web::keys("session.search"))
-                            .delay(500),
-                        )
-                        .on_click(cx.listener(|hero, _, window, cx| hero.open_search(window, cx))),
-                )
-                .child(
-                    icon_button("filter-sessions", "sliders-two-outline", 16.0, cx)
-                        .relative()
-                        .child(
-                            hint(
-                                "filter-sessions-hint",
-                                cx.t(ns::WORKSPACE, "viewOptions.label"),
-                                Side::Bottom,
-                            )
-                            .delay(500),
-                        )
-                        .opacity(enter_opacity)
-                        .when(self.sessions.view_menu, |button| {
-                            button.bg(p.alias_interactive_bg_hover)
-                        })
-                        .on_click(cx.listener(|hero, event, _, cx| {
-                            if !super::press::closed_by(super::sidebar_view::VIEW_MENU, event) {
-                                hero.toggle_view_menu(cx);
-                            }
-                        })),
-                )
-                .child(
-                    icon_button("add-workspace", "project-add-outline", 16.0, cx)
-                        .relative()
-                        .child(
-                            hint(
-                                "add-workspace-hint",
-                                cx.t(ns::WORKSPACE, "workspace.add"),
-                                Side::Bottom,
-                            )
-                            .keys(super::shortcuts_web::keys("workspace.add"))
-                            .delay(500),
-                        )
-                        .on_click(
-                            cx.listener(|hero, _, window, cx| hero.open_add_workspace(window, cx)),
-                        ),
-                )
+                .opacity(enter_opacity)
+                .when(self.sessions.view_menu, |button| {
+                    button.bg(p.alias_interactive_bg_hover)
+                })
+                .on_click(cx.listener(|hero, event, _, cx| {
+                    if !super::press::closed_by(super::sidebar_view::VIEW_MENU, event) {
+                        hero.toggle_view_menu(cx);
+                    }
+                }))
                 .into_any_element(),
-        };
+            icon_button("add-workspace", "project-add-outline", 16.0, cx)
+                .relative()
+                .child(
+                    hint(
+                        "add-workspace-hint",
+                        cx.t(ns::WORKSPACE, "workspace.add"),
+                        Side::Bottom,
+                    )
+                    .keys(super::shortcuts_web::keys("workspace.add"))
+                    .delay(500),
+                )
+                .on_click(cx.listener(|hero, _, window, cx| hero.open_add_workspace(window, cx)))
+                .into_any_element(),
+        ];
+        let header = self.section_header(title, enter_opacity, actions, window, cx);
         if let Some(results) = self.search_results(cx) {
             return div()
                 .flex()
