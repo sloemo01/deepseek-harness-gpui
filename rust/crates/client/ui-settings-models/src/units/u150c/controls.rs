@@ -123,8 +123,14 @@ pub(crate) struct SelectInput {
     /// Where the press that dismissed the menu landed; the click completing
     /// that press on the trigger closes the menu instead of reopening it.
     dismissed_at: Option<Point<Pixels>>,
+    /// Letters typed within [`TYPEAHEAD`] of each other, and when the last
+    /// one arrived, like a native `<select>`.
+    typed: (String, Option<gpui::Instant>),
     _blur: gpui::Subscription,
 }
+
+/// Pause after which typed letters start a new search, as in a native `<select>`.
+const TYPEAHEAD: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Clone)]
 pub(crate) struct Selected(pub String);
@@ -146,6 +152,7 @@ impl SelectInput {
             disabled: false,
             active: None,
             dismissed_at: None,
+            typed: (String::new(), None),
             _blur: blur,
         }
     }
@@ -228,6 +235,10 @@ impl Render for SelectInput {
                 .cursor_pointer()
                 .focus(move |s| s.border_color(p.alias_state_business_primary))
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    // The key handler owns Enter and Space.
+                    if matches!(event, ClickEvent::Keyboard(_)) {
+                        return;
+                    }
                     this.focus.focus(window);
                     let dismissed = this.dismissed_at.take();
                     let same_press = matches!(event, ClickEvent::Mouse(click)
@@ -275,10 +286,20 @@ impl Render for SelectInput {
                             && !event.keystroke.modifiers.platform
                             && !event.keystroke.modifiers.control =>
                         {
-                            let Some(index) = (1..=this.options.len())
+                            let now = cx.background_executor().now();
+                            let (typed, at) = &mut this.typed;
+                            if at.is_none_or(|at| now.duration_since(at) > TYPEAHEAD) {
+                                typed.clear();
+                            }
+                            *at = Some(now);
+                            typed.push_str(&key.to_lowercase());
+                            // One letter moves past the current option; more
+                            // letters keep it while it still matches.
+                            let first = usize::from(typed.chars().count() == 1);
+                            let Some(index) = (first..first + this.options.len())
                                 .map(|step| (current + step) % this.options.len())
                                 .find(|index| {
-                                    this.options[*index].1.to_lowercase().starts_with(key)
+                                    this.options[*index].1.to_lowercase().starts_with(typed.as_str())
                                 })
                             else {
                                 return;
