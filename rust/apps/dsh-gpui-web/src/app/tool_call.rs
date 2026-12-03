@@ -22,6 +22,7 @@ use dsh_client_ui_tool::units::u127a::{
     localize_terminal_card_model, parsed_tool_call, plan_summary, read_call_line,
     terminal_exit_label, terminal_failed, todo_diff_model, tool_row_model,
 };
+use dsh_client_ui_tool::units::u127d::rows::office_row_model;
 use dsh_ui_prelude::{Catalog, Localize};
 use gpui::{App, SharedString};
 use serde_json::Value;
@@ -335,7 +336,7 @@ fn glyph(name: &str, variant: ToolRowVariant) -> &'static str {
     match name {
         "todo_write" => "checklist-outline",
         "web_search" => "globe-outline",
-        "web_fetch" => "browse-outline",
+        "web_fetch" | "office_render" | "office_convert" | "office_recalculate" => "browse-outline",
         "ask_user_question" | "request_user_input" => "question-outline",
         "subagent"
         | "subagent_fork"
@@ -457,7 +458,28 @@ impl View {
                     .map(|size| t("tool.preparing.content", &[("kilobytes", size.to_string())]));
             }
             "read" | "read_image" => row.file_path_line = read_call_line(block),
+            "grep" => row.title = t("tool.title.grep", &[]),
+            "glob" => row.title = t("tool.title.glob", &[]),
+            "web_search" => row.title = t("tool.title.webSearch", &[]),
+            "office_render" | "office_convert" | "office_recalculate" => {
+                let (title, summary, path) = office_row_model(name, block, cwd, home);
+                row.title = t(title, &[]);
+                row.summary = summary;
+                row.file_path = path;
+                row.body_raw = None;
+                // Page images flatten to JSON references, which are not shown.
+                if let Some(result) = block.result() {
+                    let text: Vec<&str> = result
+                        .content
+                        .iter()
+                        .filter(|content| content.kind == "text")
+                        .filter_map(|content| content.text.as_deref())
+                        .collect();
+                    row.output = (!text.is_empty()).then(|| text.join("\n"));
+                }
+            }
             "web_fetch" => {
+                row.title = t("tool.title.webFetch", &[]);
                 if let Some(key) = block
                     .result()
                     .and_then(|result| result.error.as_ref())
@@ -729,6 +751,19 @@ mod tests {
         assert_eq!(view.totals, Some((2, 1)));
         assert!(matches!(view.link, Link::File { ref path, .. } if path == "/work/a.py"));
         assert!(matches!(view.body, Some(Body::Diff { .. })));
+    }
+
+    #[test]
+    fn searches_and_fetches_have_their_own_titles() {
+        for (name, title) in [
+            ("grep", "tool.title.grep"),
+            ("glob", "tool.title.glob"),
+            ("web_search", "tool.title.webSearch"),
+            ("web_fetch", "tool.title.webFetch"),
+        ] {
+            let view = result(name, serde_json::json!({}), "", false, Value::Null);
+            assert_eq!(view.title.as_ref(), title);
+        }
     }
 
     #[test]
