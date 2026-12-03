@@ -3487,6 +3487,9 @@ impl BrowserBackend {
         projections
             .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
             .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+        projections
+            .register_projection(Arc::new(crate::team_plane::TeamProjectionUnit))
+            .map_err(|error| format!("agentTeam projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -4169,6 +4172,30 @@ impl BrowserBackend {
                 error.message,
             )
         })?)
+    }
+
+    /// Save a root Session's Agent teamwork selection.
+    async fn set_team_enabled(&self, agent_id: &str, enabled: bool) -> Result<Value, RemoteFailure> {
+        self.agent_host
+            .resolve_agent(agent_id)
+            .await
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+        let id = CoreSessionId::from(agent_id);
+        let agent = self
+            .agent_host
+            .live_registry()
+            .get(&id)
+            .ok_or_else(|| failure("session/not-found", "team target is no longer live"))?;
+        self.forward_live_session_events(agent_id);
+        crate::team_plane::select_mode(&agent, &self.projections, enabled)
+            .map_err(|(code, message)| failure(code, message))?;
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.runtime
+                .flush_session(&session)
+                .await
+                .map_err(|error| failure("agentTeams/set-enabled-failed", error.to_string()))?;
+        }
+        Ok(Value::Null)
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -7751,6 +7778,23 @@ fn finish_dispatcher(
                     backend
                         .execute_slash_command(&id, &line, &attachments, &invocation)
                         .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "agentTeams",
+        "setEnabled",
+        vec!["agentId", "enabled"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let agent_id: String = decode(&args, 0, "agentTeams/setEnabled agentId")?;
+                    let enabled: bool = decode(&args, 1, "agentTeams/setEnabled enabled")?;
+                    backend.set_team_enabled(&agent_id, enabled).await
                 })
             })
         },

@@ -3,6 +3,8 @@
 //!
 //! Rust port of `packages/team/agent-team/src/projection.ts` (stateVersion 7).
 
+use dsh_prelude::serde::{Deserialize, Serialize};
+
 use super::domain::{assert_task_graph_candidate, project_task_view};
 use super::types::{TeamProjection, TeamTaskSnapshot, TeamTaskStatus, team_id};
 
@@ -18,13 +20,16 @@ pub struct TeamState {
 }
 
 /// Checkpoint-safe state for the Team owned by the projected Session.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TeamProjectionState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
     pub id: super::types::TeamId,
     pub tasks: Vec<TeamTaskSnapshot>,
     pub next_task_number: u64,
     pub inherited_event_count: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
 }
 

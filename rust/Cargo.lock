@@ -2305,6 +2305,7 @@ dependencies = [
  "dsh-storage-storage-json",
  "dsh-subprocess-subprocess",
  "dsh-subprocess-subprocess-local",
+ "dsh-team-agent-team",
  "dsh-ui-prelude",
  "dsh-util-native-command",
  "dsh-util-ripgrep",
