@@ -36,6 +36,7 @@ pub struct ComposerInput {
     caret: Caret,
     accent_caret: bool,
     inherit_text_size: bool,
+    placeholder_color: fn(&crate::theme::Palette) -> gpui::Rgba,
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
@@ -66,6 +67,7 @@ impl ComposerInput {
             caret: Caret::default(),
             accent_caret: false,
             inherit_text_size: false,
+            placeholder_color: |palette| palette.alias_label_caption,
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
@@ -78,6 +80,11 @@ impl ComposerInput {
     /// the composer's.
     pub fn inherit_text_size(&mut self) {
         self.inherit_text_size = true;
+    }
+
+    /// Draw the placeholder in a palette color other than the caption color.
+    pub fn placeholder_color(&mut self, color: fn(&crate::theme::Palette) -> gpui::Rgba) {
+        self.placeholder_color = color;
     }
 
     /// Draw the caret in the theme's blue instead of the text color.
@@ -695,7 +702,7 @@ impl Element for DraftElement {
         let (text, color) = if empty {
             let muted = cx.try_global::<Theme>().map_or_else(
                 || window.text_style().color.opacity(0.5),
-                |theme| theme.palette.alias_label_caption.into(),
+                |theme| (input.placeholder_color)(&theme.palette).into(),
             );
             (input.placeholder.clone(), muted)
         } else {

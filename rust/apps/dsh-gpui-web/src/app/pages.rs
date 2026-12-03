@@ -390,6 +390,7 @@ impl Hero {
                 row.child(truncated(panel.label(cx)).opacity(enter_opacity))
             })
             .when(wide && !panel.fixed(), |row| {
+                let unpin = format!("unpin-{}", panel.id());
                 row.child(
                     div()
                         .id(SharedString::from(format!("unpin-{}", panel.id())))
@@ -404,13 +405,20 @@ impl Hero {
                         .cursor_pointer()
                         .invisible()
                         .group_hover(group, |s| s.visible())
-                        .text_color(p.alias_label_tertiary)
-                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .on_hover(super::steps::track_hover(&unpin))
                         .on_click(cx.listener(move |hero, _, _, cx| {
                             cx.stop_propagation();
                             hero.set_panel_pinned(panel, false, cx);
                         }))
-                        .child(icon("pin-fill").size(14.0))
+                        .child(
+                            icon("pin-fill")
+                                .size(14.0)
+                                .color(if super::steps::hot(&unpin) {
+                                    p.alias_label_primary
+                                } else {
+                                    p.alias_label_caption
+                                }),
+                        )
                         .child(
                             hint(
                                 format!("unpin-{}-hint", panel.id()),

@@ -734,8 +734,10 @@ impl Hero {
             .flex()
             .items_center()
             .justify_between()
-            .pr(px(8.0))
             .child(self.account_launcher(true, cx))
-            .children(self.connection_pill(cx))
+            .children(
+                self.connection_pill(cx)
+                    .map(|pill| div().flex_none().pr(px(8.0)).child(pill)),
+            )
     }
 }

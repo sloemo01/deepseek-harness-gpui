@@ -180,7 +180,10 @@ impl ReferenceView {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            ComposerInput::new(Draft::new(""), super::copy::message(locale, "search"), cx)
+            let mut input =
+                ComposerInput::new(Draft::new(""), super::copy::message(locale, "search"), cx);
+            input.placeholder_color(|palette| palette.alias_label_tertiary);
+            input
         });
         let input_focus = input.read(cx).focus_handle(cx);
         let subscription = cx.subscribe(&input, |this, input, event: &ComposerInputEvent, cx| {

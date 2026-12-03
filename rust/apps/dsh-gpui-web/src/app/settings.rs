@@ -113,11 +113,13 @@ impl Settings {
             .into_iter()
             .map(|role| {
                 let input = cx.new(|cx| {
-                    dsh_ui_prelude::composer::ComposerInput::new(
+                    let mut input = dsh_ui_prelude::composer::ComposerInput::new(
                         dsh_ui_prelude::composer::Draft::new(""),
                         placeholder.clone(),
                         cx,
-                    )
+                    );
+                    input.placeholder_color(|palette| palette.alias_label_tertiary);
+                    input
                 });
                 let subscription =
                     cx.subscribe_in(&input, window, move |hero, input, event, window, cx| {
