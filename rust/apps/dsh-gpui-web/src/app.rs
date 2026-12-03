@@ -963,8 +963,13 @@ impl Render for Hero {
                     window.refresh();
                 }
             })
-            .capture_key_down(|_, window, cx| {
-                if InputModality::set(cx, InputModality::Keyboard) {
+            .capture_key_down(|event, window, cx| {
+                // Typing does not move the focus, so it shows no ring.
+                let moves = matches!(
+                    event.keystroke.key.as_str(),
+                    "tab" | "up" | "down" | "left" | "right" | "home" | "end"
+                );
+                if moves && InputModality::set(cx, InputModality::Keyboard) {
                     window.refresh();
                 }
             })
