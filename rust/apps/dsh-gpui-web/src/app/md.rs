@@ -10,6 +10,9 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use dsh_client_ui_primitives::units::u130a::{LinkIconKind, classify_link_path};
+use dsh_client_ui_primitives::units::u130c::{
+    DiffFence, DiffRowKind, is_diff_content, is_diff_fence_language, parse_diff_fence,
+};
 use dsh_client_ui_primitives::units::u146c::file_link::{FileLink, parse_file_link};
 use dsh_ui_prelude::{
     ActiveTheme, Localize,
@@ -94,6 +97,8 @@ struct Inline<'m> {
     mentions: &'m Mentions,
     in_link: bool,
     compact: bool,
+    /// Weight of strong text.
+    strong: FontWeight,
 }
 
 /// Oracle `classifyLinkPath` code category for the chip glyph.
@@ -217,7 +222,7 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
             MarkdownKind::Container(tag) => {
                 let nested = match tag {
                     Tag::Strong => HighlightStyle {
-                        font_weight: Some(FontWeight::SEMIBOLD),
+                        font_weight: Some(out.strong),
                         ..style
                     },
                     Tag::Emphasis => HighlightStyle {
@@ -296,6 +301,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         mentions: ctx.mentions,
         in_link: false,
         compact: ctx.compact,
+        strong: ctx.heading.unwrap_or(FontWeight::SEMIBOLD),
     };
     collect_inline(nodes, HighlightStyle::default(), &mut inline, cx);
     let text = SharedString::from(inline.text);
@@ -307,17 +313,13 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         let base = TextStyle {
             color: ctx.color,
             font_family: typography.text_family.clone(),
-            font_weight: if ctx.heading {
-                FontWeight::SEMIBOLD
-            } else {
-                FontWeight::default()
-            },
+            font_weight: ctx.heading.unwrap_or_default(),
             ..TextStyle::default()
         };
-        // Ligatures stay off, and code in replies is set smaller than the text
-        // around it, except in headings.
+        // Ligatures stay off, and code in replies is set smaller and lighter
+        // than the text around it, also in headings.
         let mut features = vec![("calt".to_string(), 0)];
-        if !ctx.heading && !ctx.compact {
+        if !ctx.compact {
             features.push(("DSsz".to_string(), CODE_SIZE));
         }
         let features = FontFeatures(std::sync::Arc::new(features));
@@ -350,6 +352,9 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 if code {
                     part.font.family = typography.code_family.clone();
                     part.font.features = features.clone();
+                    if !ctx.compact {
+                        part.font.weight = FontWeight::NORMAL;
+                    }
                 }
                 split.push(part);
                 offset = stop;
@@ -403,7 +408,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
     let p = cx.theme().palette;
     let link_color: Hsla = if ctx.compact { ctx.color } else { p.alias_link.into() };
     let (chip_fill, chip_border) = (p.alias_markdown_inline_code, p.alias_border_l1);
-    let (heading, compact) = (ctx.heading, ctx.compact);
+    let compact = ctx.compact;
     let behind = layout.clone();
     div()
         .relative()
@@ -413,10 +418,10 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 move |_, (), window, _| {
                     let line = behind.line_height();
                     use dsh_ui_prelude::metrics::radius;
-                    let (height, corner) = match (compact, heading) {
-                        (true, _) => (px(COMPACT_CHIP_HEIGHT), radius::XS),
-                        (false, true) => (line, radius::SM),
-                        (false, false) => (px(CHIP_HEIGHT), radius::SM),
+                    let (height, corner) = if compact {
+                        (px(COMPACT_CHIP_HEIGHT), radius::XS)
+                    } else {
+                        (px(CHIP_HEIGHT), radius::SM)
                     };
                     for chip in &chips {
                         let mut pieces = behind.range_bounds(chip.clone());
@@ -530,8 +535,8 @@ struct Ctx<'a> {
     quoted: bool,
     /// Enclosing lists, which pick the bullet.
     depth: usize,
-    /// Inside a heading, where code keeps the heading's size.
-    heading: bool,
+    /// Weight of the surrounding heading.
+    heading: Option<FontWeight>,
     /// Oracle `compact` variant (Think bodies): one text size, tight margins.
     compact: bool,
     /// Trajectory record: smaller headings.
@@ -623,15 +628,23 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 HeadingLevel::H3 => (18.0, 26.0),
                 _ => (14.0, 24.0),
             };
+            let weight = match level {
+                HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3
+                    if !ctx.record && !ctx.compact =>
+                {
+                    FontWeight::BOLD
+                }
+                _ => FontWeight::SEMIBOLD,
+            };
             div()
                 .when(!ctx.compact, |heading| {
                     heading.text_size(px(size)).line_height(px(line))
                 })
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(weight)
                 .child(inline_element(
                     &node.children,
                     &Ctx {
-                        heading: true,
+                        heading: Some(weight),
                         ..*ctx
                     },
                     cx,
@@ -777,7 +790,7 @@ pub(super) fn render(source: &str, id: &str, mentions: &Mentions, cx: &App) -> A
         color: cx.theme().palette.alias_label_primary.into(),
         quoted: false,
         depth: 0,
-        heading: false,
+        heading: None,
         compact: false,
         record: false,
     };
@@ -792,7 +805,7 @@ pub(super) fn render_compact(source: &str, id: &str, cx: &App) -> AnyElement {
         color: cx.theme().palette.alias_label_tertiary.into(),
         quoted: false,
         depth: 0,
-        heading: false,
+        heading: None,
         compact: true,
         record: false,
     };
@@ -808,7 +821,7 @@ pub(super) fn render_record(source: &str, preview: bool, cx: &App) -> AnyElement
         color: cx.theme().palette.alias_label_primary.into(),
         quoted: false,
         depth: 0,
-        heading: false,
+        heading: None,
         compact: false,
         record: true,
     };
@@ -989,6 +1002,25 @@ pub(super) fn code_card(
         },
         cx,
     );
+    let card = div()
+        .flex()
+        .flex_col()
+        .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+        .bg(p.alias_markdown_code_block)
+        .child(bar);
+    if is_diff_fence_language(lang) {
+        let rows = diff_rows(&code, colored, cx);
+        return card
+            .overflow_hidden()
+            .child(super::tool_cards::code_rows(
+                key,
+                wrapped,
+                (8.0, 16.0),
+                rows,
+                cx,
+            ))
+            .into_any_element();
+    }
     let size = theme.typography.code_font_size;
     let mut body = div()
         .id(SharedString::from(key))
@@ -1013,14 +1045,120 @@ pub(super) fn code_card(
             .whitespace_nowrap()
             .child(div().flex_none().pr(px(22.0)).child(source))
     };
-    div()
-        .flex()
-        .flex_col()
-        .rounded(px(dsh_ui_prelude::metrics::radius::LG))
-        .bg(p.alias_markdown_code_block)
-        .child(bar)
-        .child(body)
-        .into_any_element()
+    card.child(body).into_any_element()
+}
+
+/// Token colors of each content row of a diff fence. Each file's old and new
+/// sides are read on their own, so a string left open in a removed line does
+/// not color the added ones.
+fn diff_highlights(diff: &DiffFence, cx: &App) -> Vec<Vec<(Range<usize>, HighlightStyle)>> {
+    let appearance = cx.theme().appearance;
+    let mut rows = vec![Vec::new(); diff.rows.len()];
+    for (file, lang) in &diff.languages {
+        for other in [DiffRowKind::Add, DiffRowKind::Del] {
+            let side: Vec<_> = diff
+                .rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row.file == *file && is_diff_content(row) && row.kind != other)
+                .collect();
+            let code = side
+                .iter()
+                .map(|(_, row)| row.body.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            let Some(spans) = highlight::spans(&code, lang) else {
+                continue;
+            };
+            let mut start = 0;
+            for (ix, row) in side {
+                let end = start + row.body.len();
+                // Context rows keep the old side's colors.
+                if other == DiffRowKind::Add || row.kind == DiffRowKind::Add {
+                    rows[ix] = spans
+                        .iter()
+                        .filter(|span| span.range.start < end && span.range.end > start)
+                        .filter_map(|span| {
+                            let range = span.range.start.max(start) - start
+                                ..span.range.end.min(end) - start;
+                            Some((range, span.style(appearance)?))
+                        })
+                        .collect();
+                }
+                start = end + 1;
+            }
+        }
+    }
+    rows
+}
+
+/// The full-width rows of a `diff` fence.
+fn diff_rows(code: &str, colored: bool, cx: &App) -> Vec<AnyElement> {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let diff = parse_diff_fence(code);
+    let mut highlights = if colored {
+        diff_highlights(&diff, cx)
+    } else {
+        Vec::new()
+    };
+    let column = px(theme.typography.code_font_size * 0.6);
+    diff.rows
+        .iter()
+        .enumerate()
+        .map(|(ix, row)| {
+            let colors = match row.kind {
+                DiffRowKind::Add => Some((p.alias_file_diff_added_bg, p.alias_file_diff_added_marker)),
+                DiffRowKind::Del => {
+                    Some((p.alias_file_diff_deleted_bg, p.alias_file_diff_deleted_marker))
+                }
+                _ => None,
+            };
+            let line = div()
+                .relative()
+                .flex()
+                .px(px(16.0))
+                .min_h(px(8.0 + theme.typography.code_font_size))
+                .when_some(colors, |line, (fill, marker)| {
+                    line.bg(fill).child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(px(3.0))
+                            .bg(marker),
+                    )
+                });
+            match row.kind {
+                DiffRowKind::Hunk => line
+                    .text_color(p.alias_label_secondary)
+                    .child(row.raw.clone()),
+                DiffRowKind::Meta => line
+                    .text_color(p.alias_label_tertiary)
+                    .child(row.raw.clone()),
+                _ => {
+                    let text = StyledText::new(SharedString::from(row.body.clone()));
+                    let text = match highlights.get_mut(ix).map(std::mem::take) {
+                        Some(runs) if !runs.is_empty() => text.with_highlights(runs),
+                        _ => text,
+                    };
+                    line.when(row.kind == DiffRowKind::Context, |line| {
+                        line.text_color(p.alias_label_secondary)
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(column * (row.marker.len() + 1) as f32)
+                            .when_some(colors, |cell, (_, marker)| cell.text_color(marker))
+                            .child(row.marker.clone()),
+                    )
+                    .child(div().flex_1().min_w_0().child(text))
+                }
+            }
+            .into_any_element()
+        })
+        .collect()
 }
 
 /// Cell text and wrapped-width limits of the oracle table sheet.

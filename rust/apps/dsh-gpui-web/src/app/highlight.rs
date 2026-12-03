@@ -107,8 +107,9 @@ const RULES: &[(&str, Option<Token>, Option<SynFontStyle>)] = &[
         Some(Token::Parameter),
         None,
     ),
+    // Sublime names the type a definition declares by its kind.
     (
-        "support.function, entity.name.type, entity.other.inherited-class, meta.function-call, meta.instance.constructor, entity.other.attribute-name, entity.name.function, constant.keyword.clojure",
+        "entity.name.class, entity.name.struct, entity.name.enum, entity.name.union, entity.name.trait, entity.name.interface, entity.name.impl, support.function, entity.name.type, entity.other.inherited-class, meta.function-call, meta.instance.constructor, entity.other.attribute-name, entity.name.function, constant.keyword.clojure",
         Some(Token::Function),
         None,
     ),

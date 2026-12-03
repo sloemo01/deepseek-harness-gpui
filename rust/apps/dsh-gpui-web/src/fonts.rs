@@ -9,7 +9,9 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/inter-latin-400-normal.woff2"),
     include_bytes!("../assets/fonts/inter-latin-500-normal.woff2"),
     include_bytes!("../assets/fonts/inter-latin-600-normal.woff2"),
+    include_bytes!("../assets/fonts/inter-latin-700-normal.woff2"),
     include_bytes!("../assets/fonts/jetbrains-mono-latin-400-normal.woff2"),
+    include_bytes!("../assets/fonts/jetbrains-mono-latin-700-normal.woff2"),
 ];
 
 pub fn register(cx: &mut gpui::App) {

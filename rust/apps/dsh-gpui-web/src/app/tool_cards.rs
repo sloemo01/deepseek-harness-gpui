@@ -559,13 +559,19 @@ fn spinner(id: String, size: f32, color: Hsla) -> AnyElement {
 }
 
 /// Rows that fill the card and scroll sideways together unless wrapped.
-fn code_rows(key: String, wrapped: bool, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
+pub(super) fn code_rows(
+    key: String,
+    wrapped: bool,
+    (top, bottom): (f32, f32),
+    rows: Vec<AnyElement>,
+    cx: &App,
+) -> AnyElement {
     let size = cx.theme().typography.code_font_size;
     let column = div()
         .flex()
         .flex_col()
-        .pt(px(6.0))
-        .pb(px(20.0))
+        .pt(px(top))
+        .pb(px(bottom))
         .children(rows);
     let mut body = div()
         .id(SharedString::from(format!("{key}:rows")))
@@ -666,7 +672,7 @@ fn diff(key: &str, rows: &[DiffRow], paths: &[String], cx: &App) -> AnyElement {
             },
             cx,
         ))
-        .child(code_rows(key, wrapped, lines, cx))
+        .child(code_rows(key, wrapped, (6.0, 20.0), lines, cx))
         .into_any_element()
 }
 
@@ -778,7 +784,7 @@ fn read(key: &str, model: &ReadCardModel, cx: &App) -> AnyElement {
             },
             cx,
         ))
-        .child(code_rows(key, wrapped, lines, cx))
+        .child(code_rows(key, wrapped, (6.0, 20.0), lines, cx))
         .into_any_element()
 }
 
