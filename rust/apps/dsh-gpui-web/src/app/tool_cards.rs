@@ -737,7 +737,7 @@ fn read(key: &str, model: &ReadCardModel, cx: &App) -> AnyElement {
                     .w(px(gutter))
                     .mr(px(12.0))
                     .text_color(p.alias_label_tertiary)
-                    .child(line.number.to_string()),
+                    .child(gpui::unselectable(div().child(line.number.to_string()))),
             )
             .child(
                 div()

@@ -71,6 +71,7 @@ pub(super) struct Turn {
     pub(super) transcript: TranscriptProjection,
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
     pub(super) list: ListState,
+    pub(super) selection: gpui::TextSelection,
     pub(super) follow: super::follow::Follow,
     /// Turn keys whose "Completed in" disclosure is open.
     pub(super) expanded: HashSet<String>,
@@ -111,6 +112,7 @@ impl Turn {
         crate::diagnostics::set_transcript_scroll(list.clone());
         Self {
             follow: super::follow::Follow::default(),
+            selection: gpui::TextSelection::default(),
             draft: String::new(),
             attachments: Vec::new(),
             submitting_files: false,
@@ -318,6 +320,10 @@ impl Turn {
         *lines = next;
         let count = lines.len();
         drop(lines);
+        // Older history moves every row.
+        if changed.first() == Some(&0) && count > previous_len {
+            self.selection.clear();
+        }
         for &ix in &changed {
             self.list.remeasure(ix..ix + 1);
         }
@@ -1130,11 +1136,10 @@ impl Hero {
         self.turn.wait_for_end = true;
         self.sync_composer(window, cx);
         self.start_ticker(window, cx);
-        let mut content = Vec::new();
+        let mut content: Vec<Value> = self.turn.submitted_attachments().into_iter().collect();
         if !text.is_empty() {
             content.push(json!({"type": "text", "text": text}));
         }
-        content.extend(self.turn.submitted_attachments());
         let mode = if std::mem::take(&mut self.turn.steer) {
             "steer"
         } else {
@@ -1627,6 +1632,7 @@ impl Hero {
                 .sum(),
         );
         let lines = self.turn.lines.clone();
+        let selection = self.turn.selection.clone();
         let font_size = self.turn.prefs.font_size;
         let session = self.turn.session.clone();
         let hero = cx.weak_entity();
@@ -1675,13 +1681,14 @@ impl Hero {
                                 hero.transcript_wheeled(delta, window, cx);
                             },
                         ))
+                        .child(self.selection_layer(cx))
                         .child(
                             list(self.turn.list.clone(), move |ix, window, cx| {
                                 let lines = lines.borrow();
                                 let Some(line) = lines.get(ix) else {
                                     return div().into_any_element();
                                 };
-                                chat::render_line(
+                                let row = chat::render_line(
                                     line,
                                     ix == 0,
                                     ix + 1 == lines.len(),
@@ -1692,7 +1699,8 @@ impl Hero {
                                     session.as_deref(),
                                     hero.clone(),
                                     cx,
-                                )
+                                );
+                                gpui::selectable_row(&selection, ix, row).into_any_element()
                             })
                             .flex_1()
                             .min_h_0()

@@ -69,6 +69,7 @@ mod presets_section;
 mod press;
 mod qr;
 mod queue;
+mod selection;
 mod session_menu;
 mod sessions;
 mod settings;
@@ -226,6 +227,7 @@ struct Hero {
     team_board: team::TeamBoard,
     lightbox: Option<message_images::Lightbox>,
     file_events: composer_files::FileEvents,
+    _copy_shortcut: gpui::Subscription,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -458,6 +460,7 @@ impl Hero {
             team_board: Default::default(),
             lightbox: None,
             file_events: composer_files::FileEvents::install(window, cx),
+            _copy_shortcut: selection::copy_shortcut(cx),
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,

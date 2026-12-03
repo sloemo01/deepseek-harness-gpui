@@ -81,6 +81,13 @@ const CHIP_HEIGHT: f32 = 20.0;
 /// 0.25em lead and 0.125em trail); `GlyphOverlay` paints the SVG over it.
 const ICON_SLOT: &str = "\u{2003}\u{2009}\u{2009}\u{2006}";
 
+/// Selected text without the spaces that make room for chips and icons.
+pub(super) fn without_padding(text: &str) -> String {
+    [ICON_SLOT, CHIP_PAD[0], CHIP_PAD[1], COMPACT_PAD]
+        .iter()
+        .fold(text.to_owned(), |text, pad| text.replace(pad, ""))
+}
+
 const BLOCK_GAP: f32 = 16.0;
 const LIST_INDENT: f32 = 18.0;
 const ITEM_GAP: f32 = 6.0;
@@ -1265,7 +1272,7 @@ fn table(node: &MarkdownNode, aligns: &[Alignment], ctx: &Ctx<'_>, cx: &App) -> 
         .line_height(px(if ctx.compact { 20.0 } else { 22.0 }))
         .children(rows);
     if !wide {
-        return body.w_full().into_any_element();
+        return gpui::selectable_table(body.w_full()).into_any_element();
     }
     let mut scroller = div().id(SharedString::from(format!(
         "{}:table:{}",
@@ -1277,7 +1284,7 @@ fn table(node: &MarkdownNode, aligns: &[Alignment], ctx: &Ctx<'_>, cx: &App) -> 
         .w_full()
         .pb(px(5.0))
         .overflow_x_scroll()
-        .child(body.flex_none())
+        .child(gpui::selectable_table(body.flex_none()))
         .into_any_element()
 }
 
@@ -1288,6 +1295,12 @@ mod tests {
     #[test]
     fn columns_clamp_text_and_drop_the_outer_padding() {
         assert_eq!(column_widths(&[10.0, 500.0, 150.0]), [116.0, 352.0, 182.0]);
+    }
+
+    #[test]
+    fn copied_text_drops_chip_padding() {
+        let chip = format!("a {}b c{}.", CHIP_PAD[0], CHIP_PAD[1]);
+        assert_eq!(without_padding(&chip), "a b c.");
     }
 
     #[test]

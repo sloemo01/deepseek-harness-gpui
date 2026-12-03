@@ -26,7 +26,6 @@ use core_video::pixel_buffer::CVPixelBuffer;
 use derive_more::{Deref, DerefMut};
 use futures::FutureExt;
 use futures::channel::oneshot;
-use itertools::FoldWhile::{Continue, Done};
 use itertools::Itertools;
 use parking_lot::RwLock;
 use raw_window_handle::{HandleError, HasDisplayHandle, HasWindowHandle};
@@ -467,6 +466,8 @@ pub(crate) type AnyMouseListener =
 pub(crate) struct CursorStyleRequest {
     pub(crate) hitbox_id: Option<HitboxId>,
     pub(crate) style: CursorStyle,
+    /// Applies only where no other request does.
+    pub(crate) fallback: bool,
 }
 
 #[derive(Default, Eq, PartialEq)]
@@ -761,16 +762,24 @@ impl Frame {
     }
 
     pub(crate) fn cursor_style(&self, window: &Window) -> Option<CursorStyle> {
-        self.cursor_styles
-            .iter()
-            .rev()
-            .fold_while(None, |style, request| match request.hitbox_id {
-                None => Done(Some(request.style)),
-                Some(hitbox_id) => Continue(
-                    style.or_else(|| hitbox_id.is_hovered(window).then_some(request.style)),
-                ),
-            })
-            .into_inner()
+        let mut found = None;
+        let mut fallback = None;
+        for request in self.cursor_styles.iter().rev() {
+            match request.hitbox_id {
+                None => return Some(request.style),
+                Some(hitbox) => {
+                    let slot = if request.fallback {
+                        &mut fallback
+                    } else {
+                        &mut found
+                    };
+                    if slot.is_none() && hitbox.is_hovered(window) {
+                        *slot = Some(request.style);
+                    }
+                }
+            }
+        }
+        found.or(fallback)
     }
 
     pub(crate) fn hit_test(&self, position: Point<Pixels>) -> HitTest {
@@ -836,6 +845,7 @@ pub struct Window {
     pub(crate) root: Option<AnyView>,
     pub(crate) element_id_stack: SmallVec<[ElementId; 32]>,
     pub(crate) text_style_stack: Vec<TextStyleRefinement>,
+    pub(crate) text_scope: Option<crate::TextScope>,
     pub(crate) rendered_entity_stack: Vec<EntityId>,
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
@@ -1224,6 +1234,7 @@ impl Window {
             root: None,
             element_id_stack: SmallVec::default(),
             text_style_stack: Vec::new(),
+            text_scope: None,
             rendered_entity_stack: Vec::new(),
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
@@ -2384,7 +2395,25 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: Some(hitbox.id),
             style,
+            fallback: false,
         });
+    }
+
+    /// Show the text cursor over `hitbox` where no element sets another one.
+    pub(crate) fn set_selectable_text_cursor(&mut self, hitbox: &Hitbox) {
+        self.next_frame.cursor_styles.push(CursorStyleRequest {
+            hitbox_id: Some(hitbox.id),
+            style: CursorStyle::IBeam,
+            fallback: true,
+        });
+    }
+
+    /// Whether an element under the pointer sets a cursor other than the text
+    /// cursor, as links and buttons do.
+    pub fn pointer_is_claimed(&self) -> bool {
+        self.rendered_frame
+            .cursor_style(self)
+            .is_some_and(|style| style != CursorStyle::IBeam)
     }
 
     /// Updates the cursor style for the entire window at the platform level. A cursor
@@ -2396,6 +2425,7 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: None,
             style,
+            fallback: false,
         })
     }
 

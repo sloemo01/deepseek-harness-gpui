@@ -46,10 +46,10 @@ impl Element for &'static str {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self)
+        text_layout.prepaint(bounds, self, window)
     }
 
     fn paint(
@@ -112,10 +112,10 @@ impl Element for SharedString {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self.as_ref())
+        text_layout.prepaint(bounds, self.as_ref(), window)
     }
 
     fn paint(
@@ -290,10 +290,10 @@ impl Element for StyledText {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        self.layout.prepaint(bounds, &self.text)
+        self.layout.prepaint(bounds, &self.text, window)
     }
 
     fn paint(
@@ -308,9 +308,13 @@ impl Element for StyledText {
     ) {
         #[cfg(target_family = "wasm")]
         if let Some((tint, offset)) = self.glyph_highlight {
-            return window.with_glyph_highlight(_bounds, tint, offset, |window| {
+            // Highlighted status text changes constantly and is not selectable.
+            let scope = window.text_scope.take();
+            window.with_glyph_highlight(_bounds, tint, offset, |window| {
                 self.layout.paint(&self.text, window, cx)
             });
+            window.text_scope = scope;
+            return;
         }
         self.layout.paint(&self.text, window, cx)
     }
@@ -336,6 +340,8 @@ struct TextLayoutInner {
     truncate_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
     bounds: Option<Bounds<Pixels>>,
+    /// Present while the text can be selected.
+    hitbox: Option<Hitbox>,
     /// Shaped truncations by measured width. Layout probes the same text at
     /// several widths and the last probe is not always the final one, so
     /// prepaint selects the variant that matches the final bounds.
@@ -444,6 +450,7 @@ impl TextLayout {
                         truncate_width,
                         size: Some(Size::default()),
                         bounds: None,
+                        hitbox: None,
                         variants: Vec::new(),
                     });
                     return Size::default();
@@ -482,6 +489,7 @@ impl TextLayout {
                     truncate_width,
                     size: Some(size),
                     bounds: None,
+                    hitbox: None,
                     variants,
                 });
 
@@ -490,7 +498,7 @@ impl TextLayout {
         })
     }
 
-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
+    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &mut Window) {
         let mut element_state = self.0.borrow_mut();
         let element_state = element_state
             .as_mut()
@@ -526,9 +534,29 @@ impl TextLayout {
             painted.size.width = painted.size.width.max(size.width);
             element_state.bounds = Some(painted);
         }
+        element_state.hitbox = (window.text_scope.is_some() && !text.is_empty())
+            .then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
+    }
+
+    /// Paint the selection behind the text and make the text selectable.
+    fn paint_selection(&self, text: &str, window: &mut Window) {
+        let Some(hitbox) = self.0.borrow().as_ref().and_then(|state| state.hitbox.clone()) else {
+            return;
+        };
+        let Some(scope) = window.text_scope.clone() else {
+            return;
+        };
+        window.set_selectable_text_cursor(&hitbox);
+        let mask = window.content_mask().bounds;
+        if let Some((range, color)) = scope.add(self, text, mask) {
+            for bounds in self.range_bounds(range) {
+                window.paint_quad(crate::fill(bounds, color));
+            }
+        }
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
+        self.paint_selection(text, window);
         let element_state = self.0.borrow();
         let element_state = element_state
             .as_ref()
@@ -597,6 +625,34 @@ impl TextLayout {
         }
 
         Err(line_start_ix.saturating_sub(1))
+    }
+
+    /// The character boundary closest to `position`.
+    pub fn closest_index_for_position(&self, position: Point<Pixels>) -> usize {
+        let element_state = self.0.borrow();
+        let element_state = element_state
+            .as_ref()
+            .expect("measurement has not been performed");
+        let mut origin = element_state
+            .bounds
+            .expect("prepaint has not been performed")
+            .origin;
+        if position.y < origin.y {
+            return 0;
+        }
+        let line_height = element_state.line_height;
+        let mut start = 0;
+        for line in &element_state.lines {
+            let bottom = origin.y + line.size(line_height).height;
+            if position.y < bottom {
+                let (Ok(index) | Err(index)) =
+                    line.closest_index_for_position(position - origin, line_height);
+                return start + index;
+            }
+            origin.y = bottom;
+            start += line.len() + 1;
+        }
+        start.saturating_sub(1)
     }
 
     /// Get the pixel position for the given byte index.

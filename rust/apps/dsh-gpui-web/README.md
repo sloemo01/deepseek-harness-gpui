@@ -150,6 +150,8 @@ The keyless test types `/`, checks that at least eight rows open, filters to Com
 
 ### Session sidebar
 
+Drag over the transcript to select text, double-click for a word and triple-click for a line; Cmd+C or Ctrl+C copies it. Text that was never drawn, such as rows skipped by dragging the scrollbar before a shift-click, is missing from the copy.
+
 The Sessions control loads the latest 128 sessions from the Host. Choose New session to return to the hero or select a saved session to restore its transcript. The browser keeps one active Session follow stream. Run the keyless test with `--sessions true` to verify both paths.
 
 ### Workspace switching
