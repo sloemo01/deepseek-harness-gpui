@@ -231,6 +231,15 @@ impl NativeSubagentService {
             .map_or(&self.persistence, |host| &host.persistence)
     }
 
+    /// Await durability of one live agent's Session in the bound storage.
+    /// Returns false when the Session has no writer.
+    pub(super) async fn flush(&self, agent: &Agent) -> Result<bool, String> {
+        self.persistence()
+            .flush_session(&agent.session())
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     fn install_composer(&self, child: &Arc<Agent>) -> Arc<AgentTurnComposer> {
         self.host
             .get()

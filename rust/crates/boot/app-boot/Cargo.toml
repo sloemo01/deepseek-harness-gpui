@@ -89,6 +89,8 @@ dsh-session-session-checkpoint-policy = { path = "../../session/session-checkpoi
 dsh-session-session-telemetry-otel = { path = "../../session/session-telemetry-otel" }
 dsh-session-session-turn-outline = { path = "../../session/session-turn-outline" }
 dsh-todo-tool-todo = { path = "../../todo/tool-todo" }
+dsh-team-agent-team = { path = "../../team/agent-team" }
+dsh-team-tool-agent-team = { path = "../../team/tool-agent-team" }
 dsh-subagent-subagent = { path = "../../subagent/subagent" }
 dsh-spill-spill = { path = "../../spill/spill" }
 dsh-spill-spill-local = { path = "../../spill/spill-local" }

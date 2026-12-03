@@ -3488,7 +3488,7 @@ impl BrowserBackend {
             .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
             .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
         projections
-            .register_projection(Arc::new(crate::team_plane::TeamProjectionUnit))
+            .register_projection(Arc::new(dsh_boot_app_boot::units::u093a::team::TeamProjectionUnit))
             .map_err(|error| format!("agentTeam projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
@@ -4187,7 +4187,7 @@ impl BrowserBackend {
             .get(&id)
             .ok_or_else(|| failure("session/not-found", "team target is no longer live"))?;
         self.forward_live_session_events(agent_id);
-        crate::team_plane::select_mode(&agent, &self.projections, enabled)
+        dsh_boot_app_boot::units::u093a::team::select_mode(&agent, &self.projections, enabled)
             .map_err(|(code, message)| failure(code, message))?;
         if let Some(session) = self.runtime.materialized_session(&id) {
             self.runtime

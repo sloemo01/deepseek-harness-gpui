@@ -1,27 +1,47 @@
-//! Agent teamwork selection: the `agentTeam` client view and its Remote write.
+//! Native Agent Teams: the shared task board of a subagent tree, its tools and
+//! guidance, and the `agentTeam` client view.
 //!
-//! The task tools and their guidance come from the composed Agent Teams
-//! plugins. They read the same `team/mode` and `team/task` events this view folds.
+//! Everything reads the `team/mode` and `team/task` events of the root Session.
 
 use std::sync::Arc;
 
-use dsh_core_agent::Agent;
+use dsh_cordis::{Context, Plugin};
+use dsh_core_agent::{Agent, LiveAgentRegistry};
+use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};
+use dsh_core_system_prompt::units::u042a::{
+    AssembleContext, ContributionText, PromptSection, SystemPrompt, section_order,
+};
+use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022b::{
+    ContentBlock, HarnessError, ToolDefinition, ToolOutputDefinition,
+};
+use dsh_prelude::anyhow::{Result, anyhow};
+use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{self, Value, json};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::{
     ProjectionEvent, SessionLogOffset, SessionProjection,
 };
 use dsh_team_agent_team::units::u041c::{
-    TeamEvent, TeamProjection, TeamProjectionState, TeamTaskEventData, TeamTaskSnapshot,
-    empty_team_state, team_projection_apply, team_projection_view,
+    self as domain, TeamAgent, TeamError, TeamEvent, TeamJournal, TeamJournalBackend,
+    TeamProjection, TeamProjectionState, TeamService, TeamState, TeamSubagents, TeamTaskEventData,
+    TeamTaskSnapshot, empty_team_state, team_projection_apply, team_projection_view,
 };
+use dsh_team_tool_agent_team::units::u041c as tool;
 
-pub(crate) const TEAM_PROJECTION_KEY: &str = "agentTeam";
+use super::subagent_service::NativeSubagentService;
+use super::{NativeFactory, Registry};
+
+const SERVICE_PLUGIN: &str = "@deepseek-ai/dsh-agent-team";
+const TOOL_PLUGIN: &str = "@deepseek-ai/dsh-tool-agent-team";
+const SERVICE: &str = "agentTeams";
+
+pub const TEAM_PROJECTION_KEY: &str = "agentTeam";
 /// Must follow `stateVersion` of the TypeScript definition.
 const TEAM_STATE_VERSION: u32 = 7;
 
 /// Registry adapter of the Agent Teams projection.
-pub(crate) struct TeamProjectionUnit;
+pub struct TeamProjectionUnit;
 
 fn state_of(value: &Value) -> TeamProjectionState {
     serde_json::from_value(value.clone()).expect("validated team state")
@@ -126,10 +146,25 @@ impl SessionProjection for TeamProjectionUnit {
     }
 }
 
+/// The saved state of one live root Session.
+fn root_state(agent: &Agent, projections: &SessionProjectionRuntime) -> TeamProjectionState {
+    projections
+        .facade_of(&agent.id())
+        .and_then(|session| {
+            projections
+                .registry()
+                .state_of(TEAM_PROJECTION_KEY, session.as_ref())
+        })
+        .map_or_else(
+            || empty_team_state(agent.id().as_str(), 0),
+            |state| state_of(&state),
+        )
+}
+
 /// Record a root Session's selection. A repeated selection appends nothing.
 ///
 /// Returns the `(code, message)` of a refused write. The caller flushes.
-pub(crate) fn select_mode(
+pub fn select_mode(
     agent: &Arc<Agent>,
     projections: &SessionProjectionRuntime,
     enabled: bool,
@@ -140,20 +175,482 @@ pub(crate) fn select_mode(
             "change Team mode from the root Session".to_owned(),
         ));
     }
-    let current = projections
-        .facade_of(&agent.id())
-        .and_then(|session| {
-            projections
-                .registry()
-                .state_of(TEAM_PROJECTION_KEY, session.as_ref())
-        })
-        .is_some_and(|state| state["enabled"] == true);
+    let current = root_state(agent, projections).enabled == Some(true);
     if current != enabled {
         agent
             .append_event("team/mode", json!({ "enabled": enabled }))
             .map_err(|error| ("agentTeams/set-enabled-failed", error.to_string()))?;
     }
     Ok(())
+}
+
+/// Agent identity handed to the Team domain.
+struct Member(String);
+
+impl TeamAgent for Member {
+    fn id(&self) -> String {
+        self.0.clone()
+    }
+}
+
+struct Host {
+    agents: Arc<LiveAgentRegistry>,
+    subagents: Arc<NativeSubagentService>,
+    projections: Arc<SessionProjectionRuntime>,
+}
+
+impl Host {
+    fn live(&self, id: &str) -> Option<Arc<Agent>> {
+        self.agents.get(&id.to_owned().into())
+    }
+
+    /// Root of a live tree member.
+    fn root(&self, id: &str) -> Result<Arc<Agent>, String> {
+        self.live(id)
+            .ok_or_else(|| "subagent tree access requires the exact live caller".to_owned())
+            .and_then(|agent| self.subagents.root_of(agent))
+    }
+}
+
+#[async_trait]
+impl TeamSubagents for Host {
+    /// Callers pass [`TeamRuntime::member`] first, so a missing root can only
+    /// mean that the tree closed meanwhile; the journal then refuses the write.
+    fn root_of(&self, caller: &dyn TeamAgent) -> Arc<dyn TeamAgent> {
+        let id = caller.id();
+        Arc::new(Member(
+            self.root(&id).map_or(id, |root| root.id().to_string()),
+        ))
+    }
+
+    fn self_name(&self, agent: &dyn TeamAgent) -> String {
+        let id = agent.id();
+        match self
+            .subagents
+            .children_snapshot()
+            .into_iter()
+            .find(|link| link.child_id == id)
+        {
+            Some(link) => link.path.unwrap_or(id),
+            None => "lead".to_owned(),
+        }
+    }
+
+    async fn continuable_descendants(
+        &self,
+        root_id: &str,
+    ) -> Result<Vec<(String, Option<String>)>, TeamError> {
+        let rows = self
+            .subagents
+            .list_descendants(root_id)
+            .await
+            .map_err(|message| TeamError::new(message, "TEAM_MEMBER_NOT_FOUND"))?;
+        Ok(rows
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| row["mode"] == "continuable")
+            .filter_map(|row| {
+                Some((
+                    row["id"].as_str()?.to_owned(),
+                    row["path"].as_str().map(str::to_owned),
+                ))
+            })
+            .collect())
+    }
+}
+
+#[async_trait]
+impl TeamJournalBackend for Host {
+    fn state(&self, root: &dyn TeamAgent) -> Result<TeamState, TeamError> {
+        let agent = self.live(&root.id()).ok_or_else(closed)?;
+        let state = root_state(&agent, &self.projections);
+        match state.failure.clone() {
+            Some(failure) => Err(TeamError::new(failure, "TEAM_STATE_CORRUPT")),
+            None => Ok(state.team_state()),
+        }
+    }
+
+    async fn append_and_flush(
+        &self,
+        root: &dyn TeamAgent,
+        task: &TeamTaskSnapshot,
+    ) -> Result<(), TeamError> {
+        let agent = self.live(&root.id()).ok_or_else(closed)?;
+        agent
+            .append_event(
+                "team/task",
+                json!({ "version": 2, "teamId": root.id(), "task": task }),
+            )
+            .map_err(|error| TeamError::new(error.to_string(), "TEAM_TASK_APPEND_FAILED"))?;
+        match self.subagents.flush(&agent).await {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(_) => Err(TeamError::new(
+                format!(
+                    "task \"{}\" revision {} is visible, but persistence was not confirmed; read the task before retrying",
+                    task.id, task.revision
+                ),
+                "TEAM_TASK_PERSISTENCE_UNCONFIRMED",
+            )),
+        }
+    }
+}
+
+fn closed() -> TeamError {
+    TeamError::new("the Team root is no longer live", "TEAM_ROOT_UNAVAILABLE")
+}
+
+/// The `agentTeams` service.
+pub struct TeamRuntime {
+    host: Arc<Host>,
+    service: TeamService,
+}
+
+impl TeamRuntime {
+    /// Whether the agent's tree uses Agent Teams. An agent without a live root
+    /// has none.
+    fn enabled(&self, agent: &Agent) -> bool {
+        self.host
+            .root(agent.id().as_str())
+            .is_ok_and(|root| root_state(&root, &self.host.projections).enabled == Some(true))
+    }
+
+    fn member(&self, caller: &tool::TeamCaller) -> Result<Arc<dyn TeamAgent>, tool::FacadeError> {
+        self.host
+            .root(caller.id.as_str())
+            .map_err(|message| tool::FacadeError::subagent("UNAUTHORIZED", message))?;
+        Ok(Arc::new(Member(caller.id.to_string())))
+    }
+}
+
+fn refused(error: TeamError) -> tool::FacadeError {
+    tool::FacadeError::team(error.code, error.message)
+}
+
+/// Both crates declare the service's public task view.
+fn task_view(view: domain::TeamTaskView) -> tool::TeamTaskView {
+    serde_json::to_value(view)
+        .and_then(serde_json::from_value)
+        .expect("task views share their wire form")
+}
+
+fn task_ids(ids: Option<Vec<tool::TeamTaskId>>) -> Option<Vec<String>> {
+    ids.map(|ids| ids.into_iter().map(|id| id.0).collect())
+}
+
+#[async_trait]
+impl tool::AgentTeamsFacade for TeamRuntime {
+    fn is_enabled(&self, caller: &tool::TeamCaller) -> Result<bool, tool::FacadeError> {
+        let member = self.member(caller)?;
+        self.service.is_enabled(&member).map_err(refused)
+    }
+
+    async fn create_task(
+        &self,
+        caller: &tool::TeamCaller,
+        request: tool::CreateTeamTaskRequest,
+        _signal: Option<&dyn tool::CancellationSignal>,
+    ) -> Result<tool::TeamTaskView, tool::FacadeError> {
+        let member = self.member(caller)?;
+        let request = domain::CreateTeamTaskRequest {
+            subject: request.subject,
+            description: request.description,
+            blocked_by: task_ids(request.blocked_by).unwrap_or_default(),
+            write_scopes: request.write_scopes.unwrap_or_default(),
+        };
+        self.service
+            .create_task(&member, &request)
+            .await
+            .map(task_view)
+            .map_err(refused)
+    }
+
+    fn list_tasks(
+        &self,
+        caller: &tool::TeamCaller,
+    ) -> Result<Vec<tool::TeamTaskView>, tool::FacadeError> {
+        let member = self.member(caller)?;
+        self.service
+            .list_tasks(&member)
+            .map(|tasks| tasks.into_iter().map(task_view).collect())
+            .map_err(refused)
+    }
+
+    fn get_task(
+        &self,
+        caller: &tool::TeamCaller,
+        id: &tool::TeamTaskId,
+    ) -> Result<tool::TeamTaskView, tool::FacadeError> {
+        let member = self.member(caller)?;
+        self.service
+            .get_task(&member, id.as_str())
+            .map(task_view)
+            .map_err(refused)
+    }
+
+    async fn update_task(
+        &self,
+        caller: &tool::TeamCaller,
+        request: tool::UpdateTeamTaskRequest,
+        _signal: Option<&dyn tool::CancellationSignal>,
+    ) -> Result<tool::TeamTaskView, tool::FacadeError> {
+        use domain::TeamTaskAction as Next;
+        let member = self.member(caller)?;
+        let request = domain::UpdateTeamTaskRequest {
+            task_id: request.task_id.0,
+            expected_revision: request.expected_revision,
+            action: Some(match request.action {
+                tool::TeamTaskAction::Claim => Next::Claim,
+                tool::TeamTaskAction::Release => Next::Release,
+                tool::TeamTaskAction::Edit => Next::Edit,
+                tool::TeamTaskAction::SetDependencies => Next::SetDependencies,
+                tool::TeamTaskAction::Complete => Next::Complete,
+                tool::TeamTaskAction::Reopen => Next::Reopen,
+                tool::TeamTaskAction::Reassign => Next::Reassign,
+                tool::TeamTaskAction::Delete => Next::Delete,
+            }),
+            subject: request.subject,
+            description: request.description,
+            blocked_by: task_ids(request.blocked_by),
+            write_scopes: request.write_scopes,
+            owner: request.owner.map(|id| id.0),
+        };
+        self.service
+            .update_task(&member, &request)
+            .await
+            .map(task_view)
+            .map_err(refused)
+    }
+}
+
+#[async_trait]
+impl tool::SubagentsFacade for TeamRuntime {
+    async fn resolve_name(
+        &self,
+        caller: &tool::TeamCaller,
+        name: &str,
+        _signal: Option<&dyn tool::CancellationSignal>,
+    ) -> Result<tool::SessionId, tool::FacadeError> {
+        let agent = self.host.live(caller.id.as_str()).ok_or_else(|| {
+            tool::FacadeError::subagent("UNAUTHORIZED", "the calling agent is no longer live")
+        })?;
+        self.host
+            .subagents
+            .resolve_name(agent, name)
+            .await
+            .map(tool::SessionId)
+            .map_err(|message| tool::FacadeError::subagent("AGENT_NAME_NOT_FOUND", message))
+    }
+}
+
+pub(super) fn register(registry: &mut Registry) {
+    registry.register_default(
+        SERVICE_PLUGIN,
+        Arc::new(ServiceFactory(
+            ["agents", "subagents.runtime", "sessionProjectionRuntime"].map(str::to_owned),
+        )),
+    );
+    registry.register_default(
+        TOOL_PLUGIN,
+        Arc::new(ToolFactory(
+            ["agents", "tools", "systemPrompt", SERVICE].map(str::to_owned),
+        )),
+    );
+}
+
+fn required<T: Send + Sync + 'static>(ctx: &Context, key: &'static str) -> Result<Arc<T>> {
+    ctx.get(key)
+        .ok_or_else(|| anyhow!("Agent Teams requires {key}"))
+}
+
+struct ServiceFactory([String; 3]);
+
+impl NativeFactory for ServiceFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let max_tasks = match config.get("maxTasks") {
+            None | Some(Value::Null) => domain::DEFAULT_MAX_TASKS,
+            Some(value) => value
+                .as_u64()
+                .filter(|limit| *limit > 0)
+                .and_then(|limit| usize::try_from(limit).ok())
+                .ok_or_else(|| anyhow!("agent-team: maxTasks must be a positive safe integer"))?,
+        };
+        if config["defaultEnabled"] == true {
+            return Err(anyhow!(
+                "agent-team: defaultEnabled is not supported by the native service"
+            ));
+        }
+        Ok(Arc::new(ServicePlugin { max_tasks }))
+    }
+}
+
+struct ServicePlugin {
+    max_tasks: usize,
+}
+
+#[async_trait]
+impl Plugin for ServicePlugin {
+    fn name(&self) -> &'static str {
+        SERVICE_PLUGIN
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let projections = required::<SessionProjectionRuntime>(ctx, "sessionProjectionRuntime")?;
+        projections
+            .register_projection(Arc::new(TeamProjectionUnit))
+            .map_err(|error| anyhow!(error))?;
+        let host = Arc::new(Host {
+            agents: required(ctx, "agents")?,
+            subagents: required(ctx, "subagents.runtime")?,
+            projections,
+        });
+        let service = TeamService::new(
+            Arc::new(TeamJournal::new(host.clone())),
+            host.clone(),
+            self.max_tasks,
+            false,
+        )?;
+        ctx.provide(SERVICE, Arc::new(TeamRuntime { host, service }))?;
+        Ok(())
+    }
+}
+
+struct ToolFactory([String; 4]);
+
+impl NativeFactory for ToolFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        tool::apply_config_value(Some(&config).filter(|config| !config.is_null()))
+            .map_err(|error| anyhow!(error.message()))?;
+        Ok(Arc::new(ToolPlugin))
+    }
+}
+
+struct ToolPlugin;
+
+#[async_trait]
+impl Plugin for ToolPlugin {
+    fn name(&self) -> &'static str {
+        TOOL_PLUGIN
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let agents = required::<LiveAgentRegistry>(ctx, "agents")?;
+        let tools = required::<ToolRegistry>(ctx, "tools")?;
+        let prompt = required::<SystemPrompt>(ctx, "systemPrompt")?;
+        let runtime = required::<TeamRuntime>(ctx, SERVICE)?;
+        let scope = ctx
+            .get::<ScopeKey>(PRESET_REGISTRATION_SCOPE_SERVICE)
+            .as_deref()
+            .copied();
+        let policy = runtime.clone();
+        let mut section = PromptSection::static_text(
+            tool::TEAM_POLICY_SECTION,
+            section_order(tool::TEAM_POLICY_ORDER_KEY).expect("team policy has an order"),
+            "",
+        );
+        section.text = ContributionText::Dynamic(Arc::new(move |context: &AssembleContext| {
+            let enabled = context
+                .scope
+                .and_then(|scope| agents.get_by_scope(scope))
+                .is_some_and(|agent| policy.enabled(&agent));
+            Ok(if enabled { tool::TEAM_POLICY } else { "" }.to_owned())
+        }));
+        section.retirement = Some(tool::TEAM_POLICY_RETIREMENT.to_owned());
+        prompt.section(ctx, scope, section)?;
+        let dispatcher = tool::TeamToolDispatcher::new(runtime.clone(), runtime.clone());
+        for team_tool in tool::conditional_tools(dispatcher) {
+            let spec = team_tool.spec();
+            let available = runtime.clone();
+            let condition =
+                tools.register_condition(spec.name, move |agent| available.enabled(agent));
+            let registration =
+                tools.register_in_context(ctx, Arc::new(definition(spec, team_tool)))?;
+            ctx.effect(move || async move {
+                drop((registration, condition));
+            })?;
+        }
+        Ok(())
+    }
+}
+
+/// Turn the per-property `required: true` of `defineTool` value schemas into
+/// the `required` list of their object.
+fn json_schema(mut schema: Value) -> Value {
+    if let Some(items) = schema.get_mut("items") {
+        *items = json_schema(items.take());
+    }
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        let mut required = Vec::new();
+        for (name, property) in properties {
+            if property
+                .as_object_mut()
+                .and_then(|property| property.remove("required"))
+                == Some(Value::Bool(true))
+            {
+                required.push(name.clone());
+            }
+            *property = json_schema(property.take());
+        }
+        if !required.is_empty() {
+            schema["required"] = json!(required);
+        }
+    }
+    schema
+}
+
+fn definition(spec: tool::TeamToolSpec, team_tool: tool::ConditionalTeamTool) -> ToolDefinition {
+    let concurrency_safe = spec.concurrency_safe;
+    ToolDefinition {
+        name: spec.name.to_owned(),
+        description: spec.description.to_owned(),
+        parameters: spec
+            .parameters
+            .as_object()
+            .expect("team parameters object")
+            .clone(),
+        defer_loading: None,
+        timeout_ms: None,
+        output: ToolOutputDefinition {
+            schema: json_schema(spec.output_schema),
+            render: Arc::new(|_, value| {
+                Ok(vec![ContentBlock::Text {
+                    text: tool::render_json_value(value),
+                    extra: Default::default(),
+                }])
+            }),
+            presentation_meta: None,
+        },
+        execute: Arc::new(move |args, exec| {
+            let team_tool = team_tool.clone();
+            Box::pin(async move {
+                let caller = exec
+                    .agent
+                    .as_ref()
+                    .map(|agent| tool::TeamCaller::new(agent.id().to_string()));
+                team_tool
+                    .execute_value(caller.as_ref(), args, None)
+                    .await
+                    .map_err(|error| {
+                        let code = error.code().unwrap_or("TOOL_ARGS_INVALID").to_owned();
+                        HarnessError::harness(error.message(), code)
+                    })
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        is_concurrency_safe: concurrency_safe
+            .then(|| Arc::new(|_: &Value| true) as Arc<dyn Fn(&Value) -> bool + Send + Sync>),
+        present_call: None,
+        present_result: None,
+    }
 }
 
 #[cfg(test)]
@@ -222,5 +719,21 @@ mod tests {
                 .as_str()
                 .is_some_and(|text| text.contains("team/task"))
         );
+    }
+
+    #[test]
+    fn task_schemas_are_plain_json_schema() {
+        for spec in tool::tool_specs() {
+            let schema = json_schema(spec.output_schema);
+            dsh_core_tools::units::u022a::assert_supported_json_schema(&schema)
+                .expect("supported output schema");
+            let row = schema["properties"]["tasks"]["items"].clone();
+            let task = if row.is_null() { schema } else { row };
+            assert!(
+                task["required"]
+                    .as_array()
+                    .is_some_and(|names| names.contains(&json!("id")))
+            );
+        }
     }
 }

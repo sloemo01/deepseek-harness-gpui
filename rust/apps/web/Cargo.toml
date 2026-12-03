@@ -18,7 +18,6 @@ dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/cli
 dsh-experimental-speech-to-text-sensevoice = { path = "../../crates/experimental/speech-to-text-sensevoice" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-goal-goal = { path = "../../crates/goal/goal" }
-dsh-team-agent-team = { path = "../../crates/team/agent-team" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
