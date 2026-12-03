@@ -3,13 +3,19 @@
 
 use std::time::Duration;
 
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
+use dsh_ui_prelude::components::hairline;
+use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize};
-use gpui::{AnyElement, Context, Pixels, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, FontWeight, MouseDownEvent, Pixels, SharedString, Window, div, prelude::*,
+    px,
+};
 use serde::Deserialize;
 
 use super::file_image::{Content, INSET, ImageFile, loading, status};
 use super::message_images::{self, Piece};
-use super::{Hero, file_read};
+use super::{Hero, file_read, file_view, press};
 use crate::transport;
 
 /// Space between pages.
@@ -34,6 +40,8 @@ pub(super) struct Page {
 #[derive(Clone)]
 pub(super) enum Failure {
     Password,
+    /// A text of the `sidebarOffice` catalog.
+    Office(&'static str),
     Other(String),
 }
 
@@ -41,6 +49,11 @@ impl Failure {
     fn text(&self, cx: &gpui::App) -> SharedString {
         match self {
             Self::Password => cx.t("sidebarPdf", "password"),
+            Self::Office(key) => cx.t_with(
+                "sidebarDocumentPreview",
+                "error.unavailable",
+                &[("message", &cx.t("sidebarOffice", key))],
+            ),
             Self::Other(message) => cx.t_with("sidebarPdf", "failed", &[("message", message)]),
         }
     }
@@ -66,7 +79,14 @@ async fn request(session: &str, path: &str, page: &str, limit: u32) -> Result<Ve
     }
     Err(match serde_json::from_slice::<Refused>(&bytes) {
         Ok(refused) if refused.code == "password" => Failure::Password,
-        Ok(refused) => Failure::Other(refused.message),
+        Ok(refused) => match refused.code.as_str() {
+            "office-unavailable" => Failure::Office("unavailable"),
+            "office-invalid" => Failure::Office("invalid"),
+            "office-tooLarge" => Failure::Office("tooLarge"),
+            "office-timeout" => Failure::Office("timeout"),
+            "office-failed" => Failure::Office("failed"),
+            _ => Failure::Other(refused.message),
+        },
         Err(_) => Failure::Other(String::from_utf8_lossy(&bytes).into_owned()),
     })
 }
@@ -110,8 +130,11 @@ impl Hero {
         cx.notify();
         cx.spawn(async move |hero, cx| {
             #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
             struct Document {
                 pages: Vec<(f32, f32)>,
+                #[serde(default)]
+                missing_fonts: Vec<String>,
             }
             let sizes = request(&session, &path, "", MAX_PAGES_JSON)
                 .await
@@ -129,6 +152,9 @@ impl Hero {
                 };
                 file.content = match sizes {
                     Ok(document) => {
+                        let fonts = document.missing_fonts.into_iter();
+                        file.missing_fonts = fonts.map(SharedString::from).collect();
+                        file.fonts_open = false;
                         // The pictures of the last version stay until they are redrawn.
                         let mut pieces =
                             old.iter_mut().map(|page| std::mem::take(&mut page.pieces));
@@ -243,6 +269,9 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
+        let office = matches!(failure, Failure::Office(_))
+            .then(|| FileTypeIcon::path(path.to_owned()).size(36.0).render(cx));
+        let centered = office.is_some();
         let path = path.to_owned();
         let id = index.map_or("pdf-retry".into(), |index| format!("pdf-retry-{index}"));
         div()
@@ -252,6 +281,16 @@ impl Hero {
             .p(px(10.0))
             .text_size(px(13.0))
             .line_height(px(19.5))
+            .when(centered, |body| {
+                body.size_full()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(16.0))
+                    .px(px(24.0))
+                    .line_height(px(21.0))
+                    .text_center()
+            })
+            .children(office)
             .text_color(if index.is_some() {
                 p.alias_label_document_preview
             } else {
@@ -260,6 +299,7 @@ impl Hero {
             .child(div().min_w_0().child(failure.text(cx)))
             .child(
                 file_read::action(SharedString::from(id), cx.t("sidebarPdf", "retry"), cx)
+                    .when(centered, |button| button.border_0())
                     .on_click(cx.listener(move |hero, _, _, cx| {
                         let Some(index) = index else {
                             if let Some(file) = hero.image_file(&path) {
@@ -273,7 +313,121 @@ impl Hero {
                         }
                     })),
             )
+            // Centred a little above the middle.
+            .when(centered, |body| {
+                body.child(div().flex_shrink().flex_basis(gpui::relative(0.12)))
+            })
             .into_any_element()
+    }
+
+    /// The toolbar's warning about fonts the Host does not have, with the list.
+    pub(super) fn font_notice(&self, path: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        const NOTICE: &str = "missing-fonts";
+        const NS: &str = "sidebarOffice";
+        let file = self.shown_image(path)?;
+        if file.missing_fonts.is_empty() {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let open = file.fonts_open;
+        let count = file.missing_fonts.len().to_string();
+        let set = |open: bool| {
+            let path = path.to_owned();
+            move |hero: &mut Self, cx: &mut Context<Self>| {
+                if let Some(file) = hero.image_file(&path) {
+                    file.fonts_open = open;
+                    cx.notify();
+                }
+            }
+        };
+        let label = cx.t_with(NS, "viewMissingFonts", &[("count", &count)]);
+        let (toggle, outside, close) = (set(!open), set(false), set(false));
+        let button = file_view::tool(NOTICE, "warning-outline", label, cx)
+            .text_color(p.alias_state_warn_label)
+            .when(open, |button| button.bg(p.alias_state_warn_tertiary))
+            .hover(move |style| style.bg(p.alias_state_warn_tertiary))
+            .on_click(cx.listener(move |hero, event, _, cx| {
+                if !press::closed_by(NOTICE, event) {
+                    toggle(hero, cx);
+                }
+            }));
+        let panel = open.then(|| {
+            let fonts = file.missing_fonts.iter().map(|font| {
+                div()
+                    .py(px(8.0))
+                    .border_t(hairline())
+                    .border_color(p.alias_border_l2)
+                    .child(font.clone())
+            });
+            div()
+                .id("missing-fonts-panel")
+                .occlude()
+                .w(px(340.0))
+                .max_h(px(480.0))
+                .overflow_y_scroll()
+                .p(px(16.0))
+                .rounded(px(radius::LG))
+                .bg(p.alias_bg_layer_2)
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
+                .text_size(px(13.0))
+                .line_height(px(20.8))
+                .text_color(p.alias_label_primary)
+                .on_mouse_down_out(cx.listener(move |hero, event: &MouseDownEvent, _, cx| {
+                    press::dismissed(NOTICE, event.position);
+                    outside(hero, cx);
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(cx.t(NS, "missingFontsTitle")),
+                        )
+                        .child(
+                            file_view::tool(
+                                "missing-fonts-close",
+                                "close-outline",
+                                cx.t(NS, "closeDetails"),
+                                cx,
+                            )
+                            .on_click(cx.listener(move |hero, _, _, cx| close(hero, cx))),
+                        ),
+                )
+                .child(
+                    div()
+                        .mt(px(8.0))
+                        .mb(px(16.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(cx.t(NS, "missingFontsDescription")),
+                )
+                .child(
+                    div()
+                        .mb(px(6.0))
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(cx.t_with(NS, "missingFontsCount", &[("count", &count)])),
+                )
+                .children(fonts)
+        });
+        Some(
+            div()
+                .relative()
+                .flex_none()
+                .child(button)
+                .children(panel.map(|panel| {
+                    gpui::deferred(
+                        gpui::anchored()
+                            .snap_to_window_with_margin(px(12.0))
+                            .child(div().pt(px(8.0)).child(panel)),
+                    )
+                    .with_priority(2)
+                }))
+                .into_any_element(),
+        )
     }
 
     pub(super) fn pdf_file_body(
@@ -289,7 +443,15 @@ impl Hero {
             Some((_, Content::Unreadable(failure))) => {
                 return self.pdf_failure(path, None, failure, cx);
             }
-            _ => return loading(cx.t("sidebarPdf", "loading"), cx),
+            _ => {
+                let office = super::file_view::is_office(path);
+                let catalog = if office {
+                    "sidebarOffice"
+                } else {
+                    "sidebarPdf"
+                };
+                return loading(cx.t(catalog, "loading"), cx);
+            }
         };
         let Some(first) = pages.first() else {
             return status(cx).into_any_element();

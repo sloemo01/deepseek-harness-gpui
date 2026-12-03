@@ -1,5 +1,6 @@
 //! `GET /api/workspace-file.pdf`: the page sizes of a Session workspace's PDF,
-//! or with `page` and `scale` the image of one page.
+//! or with `page` and `scale` the image of one page. Word and PowerPoint files
+//! are converted first.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use tokio::sync::Semaphore;
 
 use super::WebHostState;
 use super::present_api::{authorize, json_response, text};
+use crate::office_preview;
 use crate::pdf_preview::{self, PdfFailure};
 
 /// Documents are read and drawn one at a time, which bounds their memory.
@@ -50,13 +52,22 @@ pub async fn handle(
     let Ok(file) = backend.workspace_document_path(session, path).await else {
         return text(StatusCode::NOT_FOUND, "File unavailable.");
     };
+    let document = match office_preview::format(&file) {
+        None => None,
+        Some(format) => match office_preview::convert(&file, format).await {
+            Ok(document) => Some(document),
+            Err(failure) => return refused(&format!("office-{}", failure.code()), ""),
+        },
+    };
+    let file = document.as_ref().map_or(file, |document| document.pdf());
     let Ok(_turn) = DRAWING.acquire().await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let drawn = tokio::task::spawn_blocking(move || match page {
-        None => {
-            pdf_preview::page_sizes(&file).map(|pages| json_response(json!({ "pages": pages })))
-        }
+        None => pdf_preview::page_sizes(&file).map(|pages| {
+            let fonts = document.map(|document| document.missing_fonts.clone());
+            json_response(json!({ "pages": pages, "missingFonts": fonts.unwrap_or_default() }))
+        }),
         Some((page, scale)) => pdf_preview::page_image(&file, page, scale).map(|png| {
             (
                 [
@@ -70,13 +81,14 @@ pub async fn handle(
     })
     .await
     .unwrap_or_else(|error| Err(PdfFailure::Invalid(error.to_string())));
-    drawn.unwrap_or_else(|failure| {
-        let (code, message) = match failure {
-            PdfFailure::Password => ("password", String::new()),
-            PdfFailure::Invalid(message) => ("invalid", message),
-        };
-        let mut response = json_response(json!({ "code": code, "message": message }));
-        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
-        response
+    drawn.unwrap_or_else(|failure| match failure {
+        PdfFailure::Password => refused("password", ""),
+        PdfFailure::Invalid(message) => refused("invalid", &message),
     })
+}
+
+fn refused(code: &str, message: &str) -> Response<Body> {
+    let mut response = json_response(json!({ "code": code, "message": message }));
+    *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    response
 }

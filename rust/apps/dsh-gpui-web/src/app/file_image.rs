@@ -75,6 +75,9 @@ pub(super) struct ImageFile {
     pub(super) scroll: ScrollHandle,
     pan: Rc<Cell<Option<Point<Pixels>>>>,
     controls: Controls,
+    /// Families an Office file asks for that the Host does not have.
+    pub(super) missing_fonts: Vec<SharedString>,
+    pub(super) fonts_open: bool,
 }
 
 #[derive(Default)]
@@ -99,6 +102,8 @@ impl ImageFile {
             scroll: ScrollHandle::new(),
             pan: Rc::default(),
             controls: Controls::default(),
+            missing_fonts: Vec::new(),
+            fonts_open: false,
         }
     }
 

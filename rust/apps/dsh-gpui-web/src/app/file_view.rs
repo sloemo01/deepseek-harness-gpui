@@ -32,6 +32,15 @@ pub(super) enum Viewer {
     Unsupported,
 }
 
+/// Whether the Host converts the file to a PDF for its preview.
+pub(super) fn is_office(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(_, ext)| {
+        ["doc", "docx", "ppt", "pptx"]
+            .iter()
+            .any(|office| ext.eq_ignore_ascii_case(office))
+    })
+}
+
 /// Suffixes whose bytes are never readable text.
 const BINARY: &[&str] = &[
     "mp4", "mov", "avi", "mkv", "webm", "flv", "wmv", "m4v", "mp3", "wav", "flac", "ogg", "m4a",
@@ -58,7 +67,7 @@ impl Viewer {
         if ext.as_deref().is_some_and(|ext| BINARY.contains(&ext)) {
             return vec![Self::Unsupported];
         }
-        if ext.as_deref() == Some("pdf") {
+        if ext.as_deref() == Some("pdf") || is_office(path) {
             return vec![Self::Pdf];
         }
         if matches!(ext.as_deref(), Some("xlsx" | "xls")) {
@@ -365,6 +374,7 @@ impl Hero {
                 .into_any_element(),
             );
         }
+        out.extend(self.font_notice(path, cx));
         if viewer != Viewer::Unsupported {
             let reloaded = path.to_owned();
             out.push(

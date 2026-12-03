@@ -3540,13 +3540,7 @@ impl Hero {
             _ => None,
         };
         let p = cx.theme().palette;
-        let office = matches!(
-            path.rsplit_once('.')
-                .map(|(_, ext)| ext.to_ascii_lowercase())
-                .as_deref(),
-            Some("docx" | "pptx" | "doc" | "ppt")
-        );
-        let source = !office && rendered.is_none();
+        let source = rendered.is_none();
         let preview = self
             .panels
             .previews
@@ -3586,28 +3580,6 @@ impl Hero {
                             })
                             .children(rendered)
                             .children(empty)
-                            .when(office, |body| {
-                                body.flex()
-                                    .flex_col()
-                                    .items_center()
-                                    .gap(px(12.0))
-                                    .pt(px(20.0))
-                                    .px(px(16.0))
-                                    .font_family(cx.theme().typography.text_family.clone())
-                                    .text_size(px(13.0))
-                                    .line_height(px(20.0))
-                                    .text_color(p.alias_label_secondary)
-                                    .child(
-                                        dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(
-                                            path.to_owned(),
-                                        )
-                                        .size(36.0)
-                                        .render(cx),
-                                    )
-                                    .child(
-                                        div().text_center().child(cx.t("sidebarOffice", "invalid")),
-                                    )
-                            })
                             .when(loading, |body| {
                                 body.child(
                                     PanelState::Loading {

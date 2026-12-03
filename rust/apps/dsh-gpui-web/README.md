@@ -192,6 +192,8 @@ The right sidebar's layout is kept for each session in the browser's storage (`s
 
 A session's chat can stay open in a right-sidebar tab (`src/app/side_chat.rs`): use "Open in sidebar" on a subagent in the session panel, or drag a session row from the left sidebar onto the right side. The tab holds a second `Hero` that draws only the chat column; files, diffs, links and other sessions opened from it go to the window's own `Hero`. Window shortcuts stay with the main chat. A subagent's message box takes images but no other files, commands or references, and has no model menu; its images travel inside `subagents/prompt`.
 
+Word and PowerPoint files are shown as PDF pages. The Host converts them (`apps/web/src/office_preview.rs`) with the native helper of the `@deepseek-ai/libreoffice-kit-<platform>` package: copy or link that package's folder to `dsh-web-office` beside the `dsh-web` executable. Without it the preview says that Office previews are unavailable.
+
 The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`src/app/browser.rs`). Navigation, address validation and history come from `dsh-client-ui-sidebar-browser`; the page is a sandboxed iframe placed over the canvas. Each frame the pane moves the iframe to its viewport and cuts out, with `clip-path`, the mouse-blocking elements and the tooltip GPUI draws in front (`Window::occlusions_above`). Switching tabs or Sessions hides the iframe and keeps its document. The Host's `frame-src http: https:` policy admits the pages, and sites that forbid framing stay blank. Pages are not restored after a browser reload.
 
 ### Known gaps against the oracle
