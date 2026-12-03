@@ -591,7 +591,7 @@ async fn serve_profile(
     backend.remote_connection_state().publish(
         dsh_app_web::remote_connection::RemoteConnectionDeployment {
             entry_url: format!("{deployment_url}/?{query}"),
-            url: deployment_url,
+            url: deployment_url.clone(),
         },
     );
     let bridge = profile
@@ -601,7 +601,7 @@ async fn serve_profile(
     let projection = match bridge {
         Some(bridge) => bridge
             .bridge()
-            .set_web_app_url(&advertised)
+            .set_web_app_url(&deployment_url)
             .await
             .map_err(|error| error.to_string()),
         None => Err("web profile has no JS compatibility bridge".to_owned()),
