@@ -42,6 +42,8 @@ use gpui::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+pub(super) mod store;
+
 use super::Hero;
 use super::browser::BrowserPane;
 use super::file_view::Viewer;
@@ -768,6 +770,10 @@ pub(super) struct Panels {
     roster: Option<Mux>,
     /// Terminals the latest list showed under agent control.
     agent_terminals: HashSet<String>,
+    /// The layout as last written to or read from storage.
+    stored: String,
+    /// Terminals of the saved layout that wait for the Host's list.
+    saved_terminals: Vec<store::SavedTerminal>,
 }
 
 impl std::ops::Deref for Panels {
@@ -952,7 +958,8 @@ impl Hero {
         let session = self.turn.session.clone();
         let next = session
             .as_ref()
-            .and_then(|session| self.parked_panels.remove(session));
+            .and_then(|session| self.parked_panels.remove(session))
+            .or_else(|| self.stored_panels(session.as_ref()?, window, cx));
         let parked = self.panels.swap(next);
         for files in parked.files.iter().chain(
             parked
@@ -1040,6 +1047,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.restore_terminals(session, &terminals, window, cx);
         let agent = |info: &WebTerminalInfo| info.origin == TerminalParty::Agent;
         let controlled = terminals
             .iter()
@@ -1263,13 +1271,22 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        cx.subscribe_in(&pane, window, |hero, pane, event, window, cx| match event {
-            PaneEvent::New => hero.replace_terminal(pane, window, cx),
-        })
-        .detach();
+        self.follow_terminal(&pane, window, cx);
         self.panels.open(Tab::Terminal(pane), true);
         self.panels.prune_previews();
         cx.notify();
+    }
+
+    fn follow_terminal(
+        &self,
+        pane: &Entity<TerminalPane>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(pane, window, |hero, pane, event, window, cx| match event {
+            PaneEvent::New => hero.replace_terminal(pane, window, cx),
+        })
+        .detach();
     }
 
     /// Open a Browser tab, replacing the active Start page.

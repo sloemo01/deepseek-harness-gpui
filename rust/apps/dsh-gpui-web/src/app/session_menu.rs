@@ -495,6 +495,8 @@ impl Hero {
                         let label = local_copy(DELETE_SESSION_FAILED, cx);
                         hero.show_warning_toast(label, window, cx);
                     }
+                } else if let Some(id) = &deleted_session {
+                    super::panels::store::forget(id);
                 }
                 hero.refresh_sessions(window, cx);
             });

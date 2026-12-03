@@ -359,6 +359,11 @@ impl BrowserPane {
         Some(target.title.into())
     }
 
+    /// The requested page's address, once there is one.
+    pub(super) fn url(&self) -> Option<String> {
+        Some(self.controller.state().frame.target?.url)
+    }
+
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
         self.navigate(BrowserController::reload, cx);
     }

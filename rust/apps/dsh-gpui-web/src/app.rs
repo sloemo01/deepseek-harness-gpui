@@ -937,6 +937,7 @@ impl Render for Hero {
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.reset_file_target();
         self.sweep_image_files(cx);
+        self.store_panels(cx);
         self.open_pending_plan_review(window, cx);
         self.focus_pending_answer(window, cx);
         let left = self.left_sidebar(window, cx);
