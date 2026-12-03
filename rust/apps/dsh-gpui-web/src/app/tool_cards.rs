@@ -92,12 +92,16 @@ fn surface(bordered: bool, cx: &App) -> Div {
         })
 }
 
+/// The kept scroll position and bar of the scroller `key`.
+pub(super) fn scroller(key: &str) -> (ScrollHandle, Scrollbar) {
+    SCROLLERS.with_borrow_mut(|all| all.entry(key.to_owned()).or_default().clone())
+}
+
 /// `content` in a box of at most `max` px that scrolls on its own and leaves
 /// a gesture begun at its end to the transcript.
 pub(super) fn capped(key: String, max: f32, content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    let (handle, bar) =
-        SCROLLERS.with_borrow_mut(|all| all.entry(key.clone()).or_default().clone());
+    let (handle, bar) = scroller(&key);
     let (scrolled, scroll_key) = (handle.clone(), key.clone());
     div()
         .relative()

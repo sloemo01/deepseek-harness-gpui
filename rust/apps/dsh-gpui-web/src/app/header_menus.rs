@@ -10,13 +10,13 @@ use dsh_session_query_session_log_export::units::u030b::{
     format_session_markdown, serialize_session_log, session_log_zip_entries,
     session_log_zip_filename, write_zip,
 };
-use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::Catalog};
+use dsh_ui_prelude::{ActiveTheme, Elevation, Locale, Localize, icon, locale::Catalog};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
 };
 use wasm_bindgen::JsCast;
 
-use super::Hero;
+use super::{Hero, composer::SCROLL_GUTTER};
 
 /// The active popover or context menu.
 #[derive(Clone, PartialEq, Eq)]
@@ -166,6 +166,20 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
     )
 }
 
+/// Where the Session panel may grow: 12px clear of the transcript's top and of
+/// the composer.
+fn panel_frame(width: f32, opacity: f32) -> gpui::Div {
+    div()
+        .absolute()
+        .top(px(12.0))
+        .bottom(px(12.0))
+        .right(px(SCROLL_GUTTER + 8.0 * opacity))
+        .opacity(opacity)
+        .w(px(width))
+        .flex()
+        .flex_col()
+}
+
 impl Hero {
     fn session_panel_opacity(&self, now: f64) -> (f32, bool) {
         let target = if self.session_panel_pinned { 1.0 } else { 0.0 };
@@ -293,7 +307,7 @@ impl Hero {
             return None;
         }
         let column = super::column_width(window);
-        let viewport = column - super::composer::SCROLL_GUTTER;
+        let viewport = column - SCROLL_GUTTER;
         let content = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
         let gutter = (viewport - content) / 2.0;
         const RESERVE: f32 = 40.0 + 8.0 + 300.0;
@@ -355,57 +369,79 @@ impl Hero {
         if !open && !moving {
             return None;
         }
-        let p = cx.theme().palette;
-        let panel = div()
-            .absolute()
-            .top(px(12.0))
-            .right(px(8.0 * opacity))
-            .opacity(opacity)
-            .w(px((super::column_width(window) - 16.0).clamp(0.0, 280.0)))
-            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
-            .bg(p.alias_bg_layer_1)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .px(px(8.0))
-            .py(px(6.0))
-            .child(self.environment_section(cx))
-            .children(self.subagents_section(cx))
-            .children(self.jobs_section());
-        Some(if open {
-            panel
-                .id("environment-overlay")
-                .occlude()
-                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+        let theme = cx.theme();
+        let prominent = theme.elevation_prominent(theme.palette.alias_border_l4);
+        let width = (super::column_width(window) - SCROLL_GUTTER - 16.0).clamp(0.0, 280.0);
+        let mut panel = self.session_panel(cx).shadow(prominent);
+        if open {
+            panel = panel.on_mouse_down_out(cx.listener(
+                |this, event: &gpui::MouseDownEvent, _, cx| {
                     if !crate::diagnostics::session_panel_toggle_contains(&event.position) {
                         this.close_environment_overlay(cx);
                     }
-                }))
-                .into_any_element()
-        } else {
-            panel.into_any_element()
-        })
+                },
+            ));
+        }
+        Some(panel_frame(width, opacity).child(panel).into_any_element())
     }
 
     pub(super) fn docked_environment(
         &self,
         width: f32,
         opacity: f32,
-        cx: &App,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .absolute()
+        let theme = cx.theme();
+        let shadow = theme.elevation_panel(theme.palette.alias_border_l4);
+        panel_frame(width, opacity).child(self.session_panel(cx).shadow(shadow))
+    }
+
+    /// The panel's surface and sections. It scrolls where its sections are
+    /// taller than its frame.
+    fn session_panel(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        const SCROLLER: &str = "session-panel";
+        let theme = cx.theme();
+        let p = theme.palette;
+        let (handle, bar) = super::tool_cards::scroller(SCROLLER);
+        let bar = bar
+            .always(
+                &handle,
+                theme.scrollbar_thumb(Elevation::L2, false),
+                theme.scrollbar_thumb(Elevation::L2, true),
+            )
             .top(px(12.0))
-            .right(px(8.0 * opacity))
-            .opacity(opacity)
-            .w(px(width))
+            .bottom(px(12.0))
+            .right(px(2.0));
+        let scrolled = handle.clone();
+        div()
+            .id("session-panel")
+            .occlude()
+            .flex()
+            .flex_col()
+            .min_h_0()
             .rounded(px(dsh_ui_prelude::metrics::radius::LG))
             .bg(p.alias_bg_layer_1)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .px(px(8.0))
-            .py(px(6.0))
-            .child(self.environment_section(cx))
-            .children(self.subagents_section(cx))
-            .children(self.jobs_section())
+            .child(
+                div()
+                    .id(SCROLLER)
+                    .min_h_0()
+                    .overflow_hidden()
+                    .track_scroll(&handle)
+                    .on_scroll_wheel(move |event, window, cx| {
+                        super::wheel::scroll(SCROLLER, &scrolled, event, window, cx);
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .px(px(8.0))
+                            .py(px(6.0))
+                            .child(self.environment_section(cx))
+                            .children(self.subagents_section(cx))
+                            .children(self.team_section(cx))
+                            .children(self.jobs_section()),
+                    ),
+            )
+            .child(bar)
     }
 
     fn environment_section(&self, cx: &App) -> impl IntoElement {
@@ -452,11 +488,7 @@ impl Hero {
                             .h(px(28.0))
                             .px(px(6.0))
                             .text_size(px(13.0))
-                            .child(
-                                icon("folder-close")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
-                            )
+                            .child(icon("folder-close").size(16.0).color(p.alias_label_primary))
                             .child(
                                 div()
                                     .flex()

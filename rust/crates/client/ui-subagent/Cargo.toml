@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-client-ui-session-panel = { path = "../ui-session-panel" }
 web-time = "1"
 
 # The browser client reads the same data over its own transport.

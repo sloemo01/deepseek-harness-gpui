@@ -504,7 +504,7 @@ pub fn image_lightbox(
                 .max_h_full()
                 .object_fit(dsh_ui_prelude::gpui::ObjectFit::Contain)
                 .rounded(px(radius::LG))
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l3)),
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l4)),
         )
         .child(
             div()
@@ -786,7 +786,7 @@ pub fn modal(
         .pb(px(24.0))
         .rounded(px(radius::PANEL))
         .bg(p.alias_bg_layer_2)
-        .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
         .text_color(p.alias_label_primary);
     if props.headless {
         if let Some(children) = children {

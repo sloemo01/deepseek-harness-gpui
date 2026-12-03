@@ -221,6 +221,7 @@ struct Hero {
     session_panel_overlay_motion: Option<(f64, f32)>,
     jobs: Option<jobs::Jobs>,
     subagents: subagents::Subagents,
+    team_board: team::TeamBoard,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -450,6 +451,7 @@ impl Hero {
             session_panel_overlay_motion: None,
             jobs: None,
             subagents: Default::default(),
+            team_board: Default::default(),
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,

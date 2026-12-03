@@ -591,7 +591,7 @@ impl Hero {
             .gap(px(20.0))
             .rounded(px(28.0))
             .bg(p.alias_bg_layer_2)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {

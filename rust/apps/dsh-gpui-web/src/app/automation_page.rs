@@ -1167,7 +1167,7 @@ impl AutomationPage {
             .gap(px(12.0))
             .rounded(px(radius::XL))
             .bg(p.alias_bg_layer_2)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()

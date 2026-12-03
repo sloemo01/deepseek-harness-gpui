@@ -11,12 +11,17 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use dsh_client_ui_session_panel::units::u126b::{
+    PanelDetailsFact, PanelDetailsFactKind, PanelDetailsStatus, PanelDetailsStatusState,
+    panel_details,
+};
 use dsh_ui_prelude::components::marquee_label;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, Animation, AnimationExt, AnyElement, App, Context, Hsla, Instant, Rgba, ScrollHandle,
     SharedString, Transformation, Window, canvas, div, point, px, radians,
 };
+use dsh_ui_prelude::hint::hover_card;
 use dsh_ui_prelude::metrics::{motion, radius};
 use dsh_ui_prelude::{ActiveTheme, icon};
 use web_time::{SystemTime, UNIX_EPOCH};
@@ -204,51 +209,6 @@ fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
         .size(px(10.0))
         .child(div().size(px(6.0)).rounded_full().bg(color))
         .into_any_element()
-}
-
-/// The hover card's content (`conversation.session.panel.details`): the kind
-/// line, the status with its dot, and the duration fact. Facade: the oracle
-/// renders this through the session-panel details factory; until that lane
-/// lands, the same data renders in one tooltip-styled card.
-struct DetailsCard {
-    kind: String,
-    state: StateDotState,
-    status: String,
-    duration: String,
-}
-
-impl Render for DetailsCard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .max_w(px(360.0))
-            .px(px(8.0))
-            .py(px(6.0))
-            .rounded(px(radius::SM))
-            .bg(p.alias_tooltip_bg)
-            .text_color(p.alias_tooltip_label)
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .child(self.kind.clone())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(state_dot(self.state, "details-state".into(), cx))
-                    .child(self.status.clone()),
-            )
-            .child(
-                div().flex().gap(px(6.0)).child(
-                    div()
-                        .text_color(p.alias_label_tertiary)
-                        .child(self.duration.clone()),
-                ),
-            )
-    }
 }
 
 struct SimpleTooltip(SharedString);
@@ -812,15 +772,28 @@ impl JobsSectionView {
         let card_kind = job.kind.clone();
         let card_state = state_text.clone();
         let card_duration = duration.clone();
-        row_line = row_line.tooltip(move |_, cx| {
-            cx.new(|_| DetailsCard {
-                kind: card_kind.clone(),
-                state: dot,
-                status: card_state.clone(),
-                duration: card_duration.clone(),
-            })
-            .into()
-        });
+        row_line = row_line.child(hover_card(format!("job-card-{}", job.id), move |cx| {
+            panel_details(
+                "job-card-dot",
+                None,
+                vec![card_kind.clone()],
+                Some(PanelDetailsStatus {
+                    state: match dot {
+                        StateDotState::Ongoing => PanelDetailsStatusState::Ongoing,
+                        StateDotState::Done => PanelDetailsStatusState::Done,
+                        StateDotState::Warning => PanelDetailsStatusState::Warning,
+                        StateDotState::Error => PanelDetailsStatusState::Error,
+                        StateDotState::Idle => PanelDetailsStatusState::Idle,
+                    },
+                    label: card_state.clone(),
+                }),
+                vec![PanelDetailsFact {
+                    kind: PanelDetailsFactKind::Duration,
+                    label: card_duration.clone(),
+                }],
+                cx,
+            )
+        }));
 
         // The expanded output panel.
         let mut item = div().flex().flex_col().child(row_line);

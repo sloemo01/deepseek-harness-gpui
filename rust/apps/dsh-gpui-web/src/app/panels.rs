@@ -1839,7 +1839,7 @@ impl Hero {
                 }
                 shadows.extend(
                     theme
-                        .elevation_prominent(p.alias_border_l1)
+                        .elevation_prominent(p.alias_border_l2)
                         .into_iter()
                         .rev(),
                 );

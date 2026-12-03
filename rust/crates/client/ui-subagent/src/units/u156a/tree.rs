@@ -8,11 +8,16 @@ use std::time::Duration;
 
 use web_time::{SystemTime, UNIX_EPOCH};
 
+use dsh_client_ui_session_panel::units::u126b::{
+    PanelDetailsFact, PanelDetailsFactKind, PanelDetailsStatus, PanelDetailsStatusState,
+    panel_details,
+};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, AnyView, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
+    self, AnyElement, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
     Transformation, Window, div, px, radians, svg,
 };
+use dsh_ui_prelude::hint::hover_card;
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, InputModality, icon};
@@ -182,122 +187,6 @@ fn chevron(size: f32, open: bool, color: impl Into<gpui::Hsla>) -> AnyElement {
             .into_any_element()
     } else {
         glyph.into_any_element()
-    }
-}
-
-/// Details shown by a dense panel row's hover card.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PanelDetails {
-    pub title: String,
-    pub lines: Vec<String>,
-    pub status: Option<(DotStatePublic, String)>,
-    pub facts: Vec<(PanelFactKind, String)>,
-}
-
-/// Public state semantics of the details card status dot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DotStatePublic {
-    Ongoing,
-    Done,
-    Idle,
-}
-
-/// Fact kinds of `conversation.session.panel.details`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PanelFactKind {
-    Tokens,
-    Duration,
-}
-
-struct DetailsTooltip {
-    details: PanelDetails,
-    reduced_motion: bool,
-}
-
-impl Render for DetailsTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let details = &self.details;
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .w(px(244.0))
-            .px(px(16.0))
-            .py(px(12.0))
-            .rounded(px(radius::LG))
-            .bg(p.alias_hovercard_bg)
-            .text_color(p.alias_hovercard_label_primary)
-            .shadow(cx.theme().elevation_panel(p.alias_border_l1))
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
-                    .child(details.title.clone()),
-            )
-            .children(details.lines.iter().map(|line| {
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_hovercard_label_secondary)
-                    .child(line.clone())
-            }))
-            .children(details.status.as_ref().map(|(state, label)| {
-                let dot = match state {
-                    DotStatePublic::Ongoing => DotState::Ongoing,
-                    DotStatePublic::Done => DotState::Done,
-                    DotStatePublic::Idle => DotState::Idle,
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_hovercard_label_tertiary)
-                    .child(state_dot(dot, self.reduced_motion, cx))
-                    .child(label.clone())
-            }))
-            .children((!details.facts.is_empty()).then(|| {
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(px(12.0))
-                    .font(tabular_font(cx))
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_hovercard_label_tertiary)
-                    .children(details.facts.iter().map(|(kind, label)| {
-                        div()
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .gap(px(4.0))
-                            .whitespace_nowrap()
-                            .child(
-                                icon(match kind {
-                                    PanelFactKind::Tokens => "database-outline",
-                                    PanelFactKind::Duration => "clock-outline",
-                                })
-                                .size(14.0),
-                            )
-                            .child(label.clone())
-                    }))
-            }))
-    }
-}
-
-fn details_tooltip(
-    details: PanelDetails,
-    reduced_motion: bool,
-) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    move |_, cx| {
-        cx.new(|_| DetailsTooltip {
-            details: details.clone(),
-            reduced_motion,
-        })
-        .into()
     }
 }
 
@@ -1053,41 +942,53 @@ impl CatalogTreeView {
         }
 
         let element: AnyElement = if dense {
-            let details = PanelDetails {
-                title: model.primary_label.clone(),
-                lines: model
-                    .secondary_label
-                    .as_ref()
-                    .map(|name| vec![self.copy.text("hover.owner", &[("name", name.clone())])])
-                    .unwrap_or_default(),
-                status: Some((
-                    match model.dot {
-                        DotState::Ongoing => DotStatePublic::Ongoing,
-                        DotState::Done => DotStatePublic::Done,
-                        DotState::Idle => DotStatePublic::Idle,
-                    },
-                    [model.activity.clone(), Some(model.mode.clone())]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" · "),
-                )),
-                facts: [
-                    model
-                        .token_metric
-                        .clone()
-                        .map(|label| (PanelFactKind::Tokens, label)),
-                    model
-                        .duration_metric
-                        .clone()
-                        .map(|duration| (PanelFactKind::Duration, duration.exact)),
-                ]
+            let title = model.primary_label.clone();
+            let lines: Vec<_> = model
+                .secondary_label
+                .as_ref()
+                .map(|name| self.copy.text("hover.owner", &[("name", name.clone())]))
                 .into_iter()
-                .flatten()
-                .collect(),
+                .collect();
+            let status = PanelDetailsStatus {
+                state: match model.dot {
+                    DotState::Ongoing => PanelDetailsStatusState::Ongoing,
+                    DotState::Done => PanelDetailsStatusState::Done,
+                    DotState::Idle => PanelDetailsStatusState::Idle,
+                },
+                label: [model.activity.clone(), Some(model.mode.clone())]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
             };
-            row.tooltip(details_tooltip(details, self.reduced_motion))
-                .into_any_element()
+            let facts: Vec<_> = [
+                model
+                    .token_metric
+                    .clone()
+                    .map(|label| (PanelDetailsFactKind::Tokens, label)),
+                model
+                    .duration_metric
+                    .clone()
+                    .map(|duration| (PanelDetailsFactKind::Duration, duration.exact)),
+            ]
+            .into_iter()
+            .flatten()
+            .map(|(kind, label)| PanelDetailsFact { kind, label })
+            .collect();
+            row.child(hover_card(
+                format!("subagent-card-{}", model.entry.id),
+                move |cx| {
+                    panel_details(
+                        "subagent-card-dot",
+                        Some(title.clone()),
+                        lines.clone(),
+                        Some(status.clone()),
+                        facts.clone(),
+                        cx,
+                    )
+                },
+            ))
+            .into_any_element()
         } else {
             row.into_any_element()
         };

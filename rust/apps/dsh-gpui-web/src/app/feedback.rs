@@ -109,7 +109,7 @@ impl Hero {
         let dialog = self.feedback.as_ref()?;
         let theme = cx.theme();
         let p = theme.palette;
-        let shadow = theme.elevation_prominent(p.alias_border_l1);
+        let shadow = theme.elevation_prominent(p.alias_border_l4);
         let submitting = dialog.submitting;
         let focused = dialog.input.read(cx).focus_handle(cx).is_focused(window);
         let chips = CATEGORIES.iter().map(|&category| {
