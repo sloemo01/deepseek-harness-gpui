@@ -94,6 +94,8 @@ pub(super) struct Sessions {
     /// Window width the sidebar was last laid out for.
     pub(super) viewport: f32,
     loading: bool,
+    /// The list was asked for again while a read was in flight.
+    stale: bool,
     pub(super) baseline_ready: bool,
     pub(super) failed: bool,
     /// Per-workspace group expansion, persisted like the oracle's
@@ -268,6 +270,7 @@ impl Sessions {
             narrow_open: false,
             viewport: f32::from(window.viewport_size().width),
             loading: false,
+            stale: false,
             baseline_ready: false,
             failed: false,
             expansion: load_expansion(),
@@ -517,6 +520,7 @@ impl Hero {
 
     pub(super) fn refresh_sessions(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.sessions.loading {
+            self.sessions.stale = true;
             return;
         }
         self.sessions.loading = true;
@@ -570,13 +574,14 @@ impl Hero {
                 }
                 hero.publish_sessions(window, cx);
                 hero.maybe_initialize_default_workspace(window, cx);
+                if std::mem::take(&mut hero.sessions.stale) {
+                    hero.refresh_sessions(window, cx);
+                }
             });
         })
         .detach();
     }
 
-    /// Publish the oracle tree: each workspace group, then its sessions with a
-    /// compact relative time. Sessions outside every workspace follow last.
     /// Back to the first sessions of a folded workspace and of those inside it.
     fn forget_shown_sessions(&mut self, workspace: &str) {
         let path = self
@@ -613,6 +618,8 @@ impl Hero {
         page.update(cx, |page, cx| page.set_sessions(titles, cx));
     }
 
+    /// Publish the oracle tree: each workspace group, then its sessions with a
+    /// compact relative time. Sessions outside every workspace follow last.
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The oracle expands the current session's workspace once, unless the
         // user already chose a state for it.
