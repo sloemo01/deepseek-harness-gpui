@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
+    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsSessionSuffix, JsToolInvocationHost,
 };
 use dsh_core::events::{EventEnvelope, MessageRole};
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
@@ -843,12 +843,44 @@ impl TurnHooks for AgentHookDispatcher {
 /// durable writes, fallback construction, and final decision validation stay
 /// in the native loop. The mirrored event suffix is reconciled by sequence;
 /// per-composer state is one cursor, not an unbounded duplicate cache.
+/// How much of one Session's log the JavaScript worker has mirrored.
+#[derive(Default)]
+struct JsSessionCursor(Mutex<usize>);
+
+impl JsSessionCursor {
+    fn suffix(&self, agent: &Agent, events: &[EventEnvelope]) -> Result<JsSessionSuffix, Failure> {
+        let start = (*self.0.lock().expect("js session cursor poisoned")).min(events.len());
+        let session_events = events[start..]
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                failure(
+                    "JS_PRE_STEP_SERIALIZATION_FAILED",
+                    format!("failed to serialize session event mirror suffix: {error}"),
+                )
+            })?;
+        let header = agent.header();
+        Ok(JsSessionSuffix {
+            session_cwd: header.cwd,
+            parent_session_id: header.parent_session.map(|id| id.to_string()),
+            delegation_depth: header.delegation_depth,
+            session_events,
+            inherited_event_count: Some(agent.inherited_event_count().get()),
+        })
+    }
+
+    fn sent(&self, events: usize) {
+        *self.0.lock().expect("js session cursor poisoned") = events;
+    }
+}
+
 struct JsPreStepBridgeListener {
     bridge: Arc<dyn JsBridge>,
     agent: Arc<Agent>,
     session: Arc<LiveAgentTurnSession>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
-    mirrored_len: Mutex<usize>,
+    mirror: Arc<JsSessionCursor>,
 }
 
 #[async_trait]
@@ -915,10 +947,7 @@ impl PreStepListener for JsPreStepBridgeListener {
                 }
             }
         }
-        *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned") = events.len();
+        self.mirror.sent(events.len());
         let decision = outcome.decision;
         match decision.get("kind").and_then(Value::as_str) {
             Some("reject") => Ok(PreStepDecision::Reject),
@@ -963,28 +992,13 @@ impl JsPreStepBridgeListener {
         fallback_messages: Vec<Value>,
         runtime_context_only: bool,
     ) -> Result<JsPreStepInvocation, Failure> {
-        let mirrored = *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned");
-        let start = mirrored.min(events.len());
-        let session_events = events[start..]
-            .iter()
-            .map(dsh_prelude::serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| {
-                failure(
-                    "JS_PRE_STEP_SERIALIZATION_FAILED",
-                    format!("failed to serialize session event mirror suffix: {error}"),
-                )
-            })?;
-        let header = self.agent.header();
+        let suffix = self.mirror.suffix(&self.agent, events)?;
         Ok(JsPreStepInvocation {
             agent_id: self.agent.id().as_str().to_owned(),
             scope_key: self.agent.scope_key().id().to_string(),
-            session_cwd: header.cwd,
-            parent_session_id: header.parent_session.map(|id| id.to_string()),
-            delegation_depth: header.delegation_depth,
+            session_cwd: suffix.session_cwd,
+            parent_session_id: suffix.parent_session_id,
+            delegation_depth: suffix.delegation_depth,
             next_step_inbox: self
                 .agent
                 .inbox_state()
@@ -997,8 +1011,8 @@ impl JsPreStepBridgeListener {
             model_selection,
             messages,
             fallback_messages,
-            session_events,
-            inherited_event_count: Some(self.agent.inherited_event_count().get()),
+            session_events: suffix.session_events,
+            inherited_event_count: suffix.inherited_event_count,
             routing_key: self.preset_registry.as_ref().and_then(|registry| {
                 registry.generation_key_for_scope(self.agent.scope_key().id())
             }),
@@ -1024,10 +1038,7 @@ impl JsPreStepBridgeListener {
             .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
             .await
             .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
-        *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned") = events.len();
+        self.mirror.sent(events.len());
         outcome
             .decision
             .get("messages")
@@ -2286,6 +2297,7 @@ pub struct CanonicalToolResolver {
     agent: Arc<Agent>,
     registry: Arc<ToolRegistry>,
     bridge: Option<Arc<dyn JsBridge>>,
+    mirror: Arc<JsSessionCursor>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     plan_mode: Option<Arc<PlanModeService>>,
 }
@@ -2346,6 +2358,7 @@ impl CanonicalToolResolver {
             agent,
             registry,
             bridge: None,
+            mirror: Arc::default(),
             preset_registry: None,
             plan_mode: None,
         }
@@ -2365,6 +2378,7 @@ impl ToolResolver for CanonicalToolResolver {
         }
         let scope = Some(self.agent.scope_key());
         let mut visible = self.registry.definitions(scope);
+        visible.retain(|tool| self.registry.available(&tool.name, &self.agent));
         if visible.iter().any(|tool| tool.name == EXIT_PLAN_MODE)
             && let Some(plan) = plan_service(&self.agent, self.preset_registry.as_deref(), self.plan_mode.as_ref())
             && !plan.with_agent(&self.agent, |controller, session| controller.exit_tool_admitted(session))
@@ -2378,10 +2392,13 @@ impl ToolResolver for CanonicalToolResolver {
             });
             let selection = dsh_prelude::serde_json::to_value(route)
                 .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            let events = self.agent.events();
+            let suffix = self.mirror.suffix(&self.agent, &events)?;
             let unavailable = bridge
-                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection)
+                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection, suffix)
                 .await
                 .map_err(|error| failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()))?;
+            self.mirror.sent(events.len());
             visible.retain(|definition| !unavailable.contains(&definition.name));
         }
         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
@@ -2864,6 +2881,7 @@ impl AgentTurnComposer {
         tools.bridge = services.js_bridge.clone();
         tools.preset_registry = services.preset_registry.clone();
         tools.plan_mode = services.plan_mode.clone();
+        let mirror = tools.mirror.clone();
         let tools = Arc::new(tools);
         let hooks = Arc::new(AgentHookDispatcher::new(
             Some(agent.scope_key()),
@@ -2910,7 +2928,7 @@ impl AgentTurnComposer {
                 agent: agent.clone(),
                 session: session.clone(),
                 preset_registry: services.preset_registry.clone(),
-                mirrored_len: Mutex::new(0),
+                mirror,
             });
             *session.js_retry.lock().expect("js retry lock poisoned") =
                 Some(Arc::downgrade(&listener));

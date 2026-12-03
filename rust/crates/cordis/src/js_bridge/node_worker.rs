@@ -947,6 +947,7 @@ impl JsBridge for NodeJsBridge {
         agent_id: &str,
         routing_key: Option<u64>,
         model_selection: Value,
+        session: crate::js_bridge::JsSessionSuffix,
     ) -> Result<Vec<String>, JsBridgeError> {
         let deepseek_auth = self
             .deepseek_auth_snapshot(model_selection.get("provider"))
@@ -959,6 +960,7 @@ impl JsBridge for NodeJsBridge {
                     "routingKey": routing_key,
                     "modelSelection": model_selection,
                     "deepseekAuth": deepseek_auth,
+                    "session": session,
                 }),
             )
             .await?;
@@ -3235,6 +3237,19 @@ function makeSubagentsProjection() {
     },
     resolveMaxDepth(configured) {
       return configured === 'provider-managed' ? undefined : configured ?? subagentMirror.maxDepth;
+    },
+  };
+}
+
+// Read side of the native `agentTeams` service. Task mutations stay native.
+function makeAgentTeamsProjection() {
+  return {
+    __bridgeProjection: 'agentTeams',
+    isEnabled(agent) {
+      const { session } = serviceRegistry.subagents.rootOf(agent);
+      const mode = session.events.findLast((event) =>
+        event.type === 'team/mode' && event.seq >= (session.inheritedEventCount ?? 0));
+      return mode?.data.enabled === true;
     },
   };
 }
@@ -5690,6 +5705,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.subagents = makeSubagentsProjection();
     serviceOwners.set('subagents', 'bridge-projection');
   }
+  if (names.includes('agentTeams') && serviceRegistry.agentTeams === undefined) {
+    serviceRegistry.agentTeams = makeAgentTeamsProjection();
+    serviceOwners.set('agentTeams', 'bridge-projection');
+  }
   if (scope?.services?.subagentSnapshot !== undefined) {
     applySubagentSnapshot(scope.services.subagentSnapshot);
   }
@@ -7838,6 +7857,9 @@ rl.on('line', async (line) => {
     } else if (method === 'dispose') {
       result = await handleDispose(params);
     } else if (method === 'resolveAgentTools') {
+      // Availability predicates read Session projections, so the mirror has to
+      // be current before they run.
+      applySessionEventsToMirror(params.agentId, params.session ?? {});
       const agent = mirrorAgent(params.agentId);
       agent.routingKey = params.routingKey ?? undefined;
       result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth) ?? [];

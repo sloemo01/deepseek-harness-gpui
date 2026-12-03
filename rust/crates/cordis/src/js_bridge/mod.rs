@@ -904,6 +904,7 @@ pub trait JsBridge: Send + Sync {
         _agent_id: &str,
         _routing_key: Option<u64>,
         _model_selection: Value,
+        _session: JsSessionSuffix,
     ) -> Result<Vec<String>, JsBridgeError> {
         Ok(Vec::new())
     }
@@ -1326,6 +1327,18 @@ impl JsCompatFacade {
             }),
         }
     }
+}
+
+/// Session facts and committed events the worker has not mirrored yet.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsSessionSuffix {
+    pub session_cwd: Option<String>,
+    pub parent_session_id: Option<String>,
+    pub delegation_depth: Option<u64>,
+    pub session_events: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_event_count: Option<u64>,
 }
 
 /// Serializable request facts for one native `agent/pre-step` waterfall.

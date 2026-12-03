@@ -327,9 +327,10 @@ impl JsBridge for NodeJsBridgeDiet {
         agent_id: &str,
         routing_key: Option<u64>,
         model_selection: Value,
+        session: JsSessionSuffix,
     ) -> Result<Vec<String>, JsBridgeError> {
         self.inner
-            .unavailable_agent_tools(agent_id, routing_key, model_selection)
+            .unavailable_agent_tools(agent_id, routing_key, model_selection, session)
             .await
     }
 

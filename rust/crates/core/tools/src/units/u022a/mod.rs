@@ -254,6 +254,27 @@ impl std::fmt::Debug for ToolExecutorRegistration {
     }
 }
 
+type ToolCondition = dyn Fn(&Agent) -> bool + Send + Sync;
+
+/// Registration of one tool condition.
+pub struct ToolConditionGuard {
+    conditions: Arc<RwLock<HashMap<String, Arc<ToolCondition>>>>,
+    name: String,
+    condition: Arc<ToolCondition>,
+}
+
+impl Drop for ToolConditionGuard {
+    fn drop(&mut self) {
+        let mut conditions = self.conditions.write().expect("tool conditions poisoned");
+        if conditions
+            .get(&self.name)
+            .is_some_and(|current| Arc::ptr_eq(current, &self.condition))
+        {
+            conditions.remove(&self.name);
+        }
+    }
+}
+
 /// Canonical registry adapter consumed by tool plugins.
 ///
 /// Global registrations are visible everywhere. A scoped registration shadows
@@ -266,6 +287,7 @@ pub struct ToolRegistry {
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
     approval: Arc<std::sync::Mutex<Option<Arc<dyn PipelineApprovalService>>>>,
     scope_graph: ScopeGraph,
+    conditions: Arc<RwLock<HashMap<String, Arc<ToolCondition>>>>,
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
     mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
@@ -302,11 +324,42 @@ impl ToolRegistry {
             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
             approval: Arc::new(std::sync::Mutex::new(None)),
             scope_graph,
+            conditions: Arc::default(),
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
             mirrored_event_handler: Arc::new(RwLock::new(None)),
             mirrored_file_intent: Arc::new(RwLock::new(None)),
         }
+    }
+
+    /// Offer the named tool only to agents that pass `available`. Dropping the
+    /// returned guard removes the condition.
+    pub fn register_condition(
+        &self,
+        name: &str,
+        available: impl Fn(&Agent) -> bool + Send + Sync + 'static,
+    ) -> ToolConditionGuard {
+        let condition: Arc<ToolCondition> = Arc::new(available);
+        self.conditions
+            .write()
+            .expect("tool conditions poisoned")
+            .insert(name.to_owned(), condition.clone());
+        ToolConditionGuard {
+            conditions: self.conditions.clone(),
+            name: name.to_owned(),
+            condition,
+        }
+    }
+
+    /// Whether the agent's next step may use the named tool.
+    pub fn available(&self, name: &str, agent: &Agent) -> bool {
+        let condition = self
+            .conditions
+            .read()
+            .expect("tool conditions poisoned")
+            .get(name)
+            .cloned();
+        condition.is_none_or(|available| available(agent))
     }
 
     /// The scope graph backing scoped executor selection.
