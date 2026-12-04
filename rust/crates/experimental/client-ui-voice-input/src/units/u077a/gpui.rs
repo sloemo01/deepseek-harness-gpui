@@ -515,8 +515,11 @@ fn setup_dialog(
                 .h(px(28.0))
                 .mb(px(12.0))
                 .child(
+                    // The oracle's title box sits 1px below this row's centre line.
                     div()
                         .flex_1()
+                        .relative()
+                        .top(px(1.0))
                         .text_size(px(16.0))
                         .line_height(px(24.0))
                         .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
