@@ -1449,7 +1449,7 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
                             .py(px(2.0))
                             .rounded(px(4.0))
                             .bg(p.alias_bg_module_platform)
-                            .font_family("monospace")
+                            .font_family(cx.theme().typography.code_family.clone())
                             .text_size(px(12.0))
                             .child(value)
                     } else {
