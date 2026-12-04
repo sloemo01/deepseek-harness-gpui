@@ -591,7 +591,6 @@ export function apply(ctx) {
             })
             .await
             .unwrap();
-        runtime.mount(&ConnectionPresence).await.unwrap();
 
         let spec = JsPluginSpec::new("hub-fixture", "./hub.mjs")
             .with_base_url(dir.to_string_lossy().into_owned());
@@ -1254,19 +1253,6 @@ export function apply(ctx) {
         runtime.shutdown().await;
     }
 
-    struct ConnectionPresence;
-    #[async_trait]
-    impl Plugin for ConnectionPresence {
-        fn name(&self) -> &'static str {
-            "connection-presence"
-        }
-
-        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
-            ctx.provide("connection", Arc::new(()))?;
-            Ok(())
-        }
-    }
-
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn connection_fetch_register_reaches_fetch_closure_with_post_body() {
         let dir = temp_dir("connection-fetch");
@@ -1315,7 +1301,6 @@ export function apply(ctx) {
             })
             .await
             .unwrap();
-        runtime.mount(&ConnectionPresence).await.unwrap();
         runtime
             .mount(&JsBridgePlugin::new(
                 JsPluginSpec::new("fetch-route-fixture", "./fetch-route.mjs")
@@ -1331,6 +1316,85 @@ export function apply(ctx) {
         let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
         assert_eq!(body["method"], "POST");
         assert_eq!(body["body"], "payload");
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn connection_rpc_handle_answers_client_request_envelopes() {
+        let dir = temp_dir("connection-rpc");
+        std::fs::write(
+            dir.join("rpc-channel.mjs"),
+            r#"
+export const name = 'rpc-channel-fixture';
+export const inject = ['connection'];
+export function apply(ctx) {
+  ctx.effect(() => ctx.connection.rpc.handle('/fixture-rpc', async (endpoint, payload) => ({
+    ok: true,
+    value: { endpoint, args: payload.args },
+  })));
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("rpc-channel-fixture", "./rpc-channel.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let peer = WebPeer {
+            id: "owner-fixture".into(),
+            signal: tokio_util::sync::CancellationToken::new(),
+        };
+        let post = |endpoint: &str, body: &str| {
+            let mut request = read("POST", &format!("http://x/fixture-rpc/{endpoint}"), body.as_bytes());
+            request
+                .headers
+                .push(("content-type".into(), "application/json".into()));
+            request
+        };
+        let envelope = r#"{"type":"client-request","rpcId":"r1","method":"describe","payload":{"args":{"a":1}}}"#;
+        let response = server
+            .serve_admitted(post("describe", envelope), Some(peer.clone()))
+            .await;
+        assert_eq!(response.status, 200);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "type": "server-response",
+                "rpcId": "r1",
+                "result": {"ok": true, "value": {"endpoint": "describe", "args": {"a": 1}}},
+            })
+        );
+        let mismatch = server
+            .serve_admitted(post("other", envelope), Some(peer))
+            .await;
+        let body: serde_json::Value = serde_json::from_slice(&mismatch.body).unwrap();
+        assert_eq!(body["result"]["error"]["code"], "gateway/bad-request");
+        assert_eq!(
+            server.serve_admitted(post("describe", envelope), None).await.status,
+            401,
+            "channels require an authenticated Peer"
+        );
         runtime.shutdown().await;
     }
 }
