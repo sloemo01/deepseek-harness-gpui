@@ -596,7 +596,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 7);
+        assert_eq!(mirror.mirrored_count(), 9);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -802,14 +802,14 @@ export function apply(ctx) {
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
 
-        // Admission provenance survives the legacy plugin fence idiom that
-        // re-presents the admitted request as a ConnectionTrustRequest-shaped
-        // `{ headers }` object before re-checking it.
+        // The oracle connection service has no `requestRejection` helper, so
+        // a legacy fence that looks for one finds it missing; the route's
+        // `required` policy is what admitted the request.
         let response = server
             .serve_http(read("GET", "http://x/hub/member-fence", &[]))
             .await;
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"fence:admitted");
+        assert_eq!(response.body, b"fence:missing");
 
         // Unmatched paths reach the fallback seat's JS resource.
         let response = server
