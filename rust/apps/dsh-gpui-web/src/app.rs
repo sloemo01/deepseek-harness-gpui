@@ -420,8 +420,21 @@ impl Hero {
                         let id = id.to_owned();
                         window.defer(cx, move |window, cx| {
                             let _ = select.update(cx, |this, cx| {
-                                this.presets.current = id;
+                                this.presets.current = id.clone();
                                 this.publish_presets(window, cx);
+                                // A blank session created early (e.g. by a
+                                // permission pick) adopts the newly chosen preset.
+                                if let Some(session) = this.turn.session.clone()
+                                    && !this.turn.has_rows()
+                                {
+                                    cx.spawn_in(window, async move |_, _| {
+                                        let args = serde_json::json!({ "agent": session, "agentPreset": id });
+                                        if let Err(error) = transport::call("agentPresets/select", args).await {
+                                            log::warn!("{error}");
+                                        }
+                                    })
+                                    .detach();
+                                }
                             });
                         });
                     }),
