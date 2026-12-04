@@ -248,7 +248,8 @@ impl ReferenceView {
         cx.notify();
     }
 
-    /// Open the reference and request initial search focus.
+    /// Open the reference and focus the dialog itself; the oracle dialog takes
+    /// focus on open and leaves the search field unfocused.
     pub fn show(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.reference.open();
         if self.snapshot.status == super::ConfigStatus::Unreadable {
@@ -269,7 +270,7 @@ impl ReferenceView {
                 cx.notify();
             }));
         }
-        window.focus(&self.input_focus);
+        window.focus(&self.focus);
         cx.notify();
     }
 
