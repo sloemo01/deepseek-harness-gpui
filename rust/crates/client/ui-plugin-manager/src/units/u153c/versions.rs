@@ -495,7 +495,7 @@ pub fn render_section(
     div()
         .flex()
         .flex_col()
-        .gap(px(8.))
+        .gap(px(12.))
         .child(
             div()
                 .flex()
