@@ -325,15 +325,22 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
-    let (profile, permissions) = open_profile(&config).await?;
-    let result = serve_profile(config, options.public_url, &profile, permissions).await;
+    let (profile, permissions, profile_dir) = open_profile(&config).await?;
+    let result = serve_profile(
+        config,
+        options.public_url,
+        &profile,
+        permissions,
+        &profile_dir,
+    )
+    .await;
     profile.shutdown().await;
     result
 }
 
 async fn open_profile(
     config: &WebHostConfig,
-) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>), String> {
+) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>, PathBuf), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let user_home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
@@ -369,6 +376,7 @@ async fn open_profile(
         tracing::warn!("{warning}")
     })
     .map_err(|error| error.to_string())?;
+    let profile_dir = profile.directory.clone();
     dsh_app_web::backend::apply_saved_plugin_settings(
         &dsh_app_web::backend::state_root(),
         &mut profile.tree.entries,
@@ -495,7 +503,7 @@ async fn open_profile(
                 );
             }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
-            Ok((profile, permissions))
+            Ok((profile, permissions, profile_dir))
         }
         BootOutcome::Exited(code) => Err(format!(
             "web profile exited before the server started ({code})"
@@ -508,6 +516,7 @@ async fn serve_profile(
     public_url: Option<String>,
     profile: &ProfileRuntime,
     permissions: Option<PermissionPresetsConfigFile>,
+    profile_dir: &std::path::Path,
 ) -> Result<(), String> {
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
@@ -536,6 +545,7 @@ async fn serve_profile(
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
         Some(&profile.booted.runtime),
         permissions,
+        Some(profile_dir),
     )
     .await?;
     let events = profile

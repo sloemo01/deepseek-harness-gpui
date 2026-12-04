@@ -2435,6 +2435,10 @@ pub struct BrowserBackendOptions {
     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
     /// set this false and inject the booted profile's manager instead.
     pub compose_plugin_manager: bool,
+    /// Directory of the booted profile, whose packages the Loader composes.
+    /// `pluginManager` installs and lists there; without one, a managed
+    /// profile below the state root.
+    pub plugin_profile_dir: Option<PathBuf>,
     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
     pub workspace_file_max_entries: usize,
 }
@@ -2453,6 +2457,7 @@ impl Default for BrowserBackendOptions {
             command_runtime: None,
             profile_settings: None,
             compose_plugin_manager: true,
+            plugin_profile_dir: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
         }
     }
@@ -3052,7 +3057,7 @@ fn register_native_skill_tool(
 /// (official, optional, usable bundles); the `personalized-pages` splice
 /// passes every official bundle.
 fn recommendation_plugin_catalog_json(
-    state_root: &Path,
+    profile: &Path,
     picker_kind: DirectoryPickerBackendKind,
     eligible_only: bool,
 ) -> String {
@@ -3064,8 +3069,7 @@ fn recommendation_plugin_catalog_json(
             crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
         }
     };
-    let profile = state_root.join("profile");
-    let bundles = crate::plugin_inventory::list_bundles(&profile, picker).unwrap_or(Value::Null);
+    let bundles = crate::plugin_inventory::list_bundles(profile, picker).unwrap_or(Value::Null);
     let Some(items) = bundles.as_array() else {
         return "[]".to_owned();
     };
@@ -3300,6 +3304,8 @@ pub struct BrowserBackend {
     home: String,
     cwd: String,
     state_root: PathBuf,
+    /// Profile directory whose packages `pluginManager` installs and lists.
+    plugin_profile_dir: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
@@ -3665,9 +3671,16 @@ impl BrowserBackend {
             })
             .transpose()?;
         let skill_assets = crate::skill_assets::materialize_skill_assets(state_root)?;
+        // A booted profile's plugins are managed in its own directory, the one
+        // its Loader composes; the standalone backend keeps a managed profile
+        // below the state root.
+        let plugin_profile_dir = options
+            .plugin_profile_dir
+            .clone()
+            .unwrap_or_else(|| state_root.join("profile"));
         let recommendation_catalogs = {
-            let official_root = state_root.to_path_buf();
-            let pages_root = state_root.to_path_buf();
+            let official_root = plugin_profile_dir.clone();
+            let pages_root = plugin_profile_dir.clone();
             let picker = options.directory_picker;
             crate::skills::RecommendationCatalogs {
                 official_plugins: Arc::new(move || {
@@ -3801,6 +3814,10 @@ impl BrowserBackend {
         let profile_plugin_manager = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+        // The booted profile's manager reads its directory's installed bundles,
+        // third-party ones included; the embedded inventory serves only a
+        // backend without one.
+        let booted_plugin_manager = profile_plugin_manager.is_some();
         let mut legacy_pre_step_bridge = false;
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
             let system_prompt = profile
@@ -3958,21 +3975,28 @@ impl BrowserBackend {
             home,
             cwd,
             state_root: state_root.to_path_buf(),
-            plugin_market: crate::plugin_market::WebPluginMarket::new(state_root.join("profile")),
+            plugin_profile_dir: plugin_profile_dir.clone(),
+            plugin_market: crate::plugin_market::WebPluginMarket::new(plugin_profile_dir.clone()),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
             session_content_hooks,
             session_content_runtime,
-            plugin_management: match crate::plugin_management::compose_plugin_management(state_root)
-            {
-                Ok(management) => Some(management),
-                Err(error) => {
-                    tracing::warn!("plugin management composition failed: {error}");
-                    None
+            plugin_management: if booted_plugin_manager {
+                None
+            } else {
+                match crate::plugin_management::compose_plugin_management_in(
+                    state_root,
+                    &plugin_profile_dir,
+                ) {
+                    Ok(management) => Some(management),
+                    Err(error) => {
+                        tracing::warn!("plugin management composition failed: {error}");
+                        None
+                    }
                 }
             },
             speech: Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
                 state_root,
-                &state_root.join("profile"),
+                &plugin_profile_dir,
             )?)),
             host_event_bus: Arc::new(SyncMutex::new(None)),
             schedule,
@@ -4073,7 +4097,7 @@ impl BrowserBackend {
     }
 
     fn inventory_profile_dir(&self) -> std::path::PathBuf {
-        self.state_root.join("profile")
+        self.plugin_profile_dir.clone()
     }
 
     /// Oracle `pluginInventory/list`: project the same composed catalog the
@@ -6947,7 +6971,7 @@ pub async fn compose_dispatcher_for_host(
     bind_host: &str,
     allows_remote_authorities: bool,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
-    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None).await
+    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None, None).await
 }
 
 pub async fn compose_dispatcher_for_profile_host(
@@ -6957,6 +6981,7 @@ pub async fn compose_dispatcher_for_profile_host(
     permissions: Option<
         dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile,
     >,
+    profile_dir: Option<&Path>,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let facts = sample_host_facts(
@@ -6985,6 +7010,7 @@ pub async fn compose_dispatcher_for_profile_host(
         BrowserBackendOptions {
             attachment_home,
             directory_picker: resolve_directory_picker_backend(&facts),
+            plugin_profile_dir: profile_dir.map(Path::to_path_buf),
             ..BrowserBackendOptions::default()
         },
         profile.map(|profile| (profile, &mut dispatcher)),
