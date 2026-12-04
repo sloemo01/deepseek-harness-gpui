@@ -2339,6 +2339,69 @@ impl HeaderParts {
             .children(self.toolbar)
     }
 
+    /// Height of the header with its tab strip below it.
+    const TABBED_HEIGHT: f32 = Self::HEIGHT + Self::TABS_GAP + Self::TABS_HEIGHT;
+    const TABS_GAP: f32 = 16.0;
+    const TABS_HEIGHT: f32 = 34.0;
+    /// Compact row height, its bottom hairline included.
+    const TABBED_COMPACT_HEIGHT: f32 = 66.0;
+    const COMPACT_TABS_Y: f32 = 16.0;
+    /// The 32px toolbar centres on the 34px tab strip in the compact row.
+    const COMPACT_TABBED_TOOLBAR_Y: f32 = Self::COMPACT_TABS_Y + 1.0;
+
+    /// The tabbed header over the page at `offset` scrolled pixels: title and
+    /// intro scroll away while the toolbar and then the tab strip stop in one
+    /// compact row with a bottom hairline.
+    fn over_page_with_tabs(self, tabs: AnyElement, offset: f32, inset: f32, cx: &App) -> Div {
+        let p = cx.theme().palette;
+        let height = (Self::TABBED_HEIGHT - offset).max(Self::TABBED_COMPACT_HEIGHT);
+        let tabs_y = (Self::HEIGHT + Self::TABS_GAP - offset).max(Self::COMPACT_TABS_Y);
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .w_full()
+            .h(px(height))
+            .px(px(inset))
+            .flex()
+            .justify_center()
+            .overflow_hidden()
+            .block_mouse_except_scroll()
+            .bg(p.alias_bg_base)
+            .when(height <= Self::TABBED_COMPACT_HEIGHT, |bar| {
+                bar.border_b(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l3)
+            })
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top(px(Self::TITLE_Y - offset))
+                            .child(self.title)
+                            .child(self.intro.mt(px(4.0))),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top(px(tabs_y - Self::TABS_GAP))
+                            .child(tabs),
+                    )
+                    .children(self.toolbar.map(|toolbar| {
+                        div()
+                            .absolute()
+                            .right_0()
+                            .top(px((Self::TITLE_Y - offset).max(Self::COMPACT_TABBED_TOOLBAR_Y)))
+                            .child(toolbar)
+                    })),
+            )
+    }
+
     /// The bar over the page at `offset` scrolled pixels: the title and
     /// toolbar rise to the compact row while the intro slips behind them.
     fn over_page(self, offset: f32, inset: f32, cx: &App) -> Div {
@@ -2645,7 +2708,12 @@ pub fn render_plugin_manager_page(
             dispatch.clone(),
             cx,
         );
-        if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx) {
+        let wide = input.viewport_width >= 768.0;
+        if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx).filter(|_| wide) {
+            let offset = (-f32::from(input.scroll.offset().y)).max(0.0);
+            bar = Some(header.over_page_with_tabs(tabs, offset, inset, cx));
+            body = body.child(div().flex_none().h(px(HeaderParts::TABBED_HEIGHT)));
+        } else if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx) {
             body = body.child(
                 div()
                     .flex()
@@ -2654,7 +2722,7 @@ pub fn render_plugin_manager_page(
                     .child(header.in_flow())
                     .child(tabs),
             );
-        } else if input.viewport_width < 768.0 {
+        } else if !wide {
             body = body.child(header.in_flow());
         } else {
             let offset = (-f32::from(input.scroll.offset().y)).max(0.0);
