@@ -416,6 +416,21 @@ impl AssistantStreamListener {
         }
     }
 
+    /// Take the next already-queued assistant entry without waiting, applying
+    /// the same snapshot-cut and disposal filters as [`Self::next`].
+    pub fn try_next(&self) -> Option<AssistantEntry> {
+        let mut receiver = self.receiver.try_lock().ok()?;
+        loop {
+            let item = receiver.try_recv().ok()?;
+            if self.state.disposed.load(Ordering::SeqCst)
+                || item.ordinal <= self.state.cut.load(Ordering::SeqCst)
+            {
+                continue;
+            }
+            return Some(AssistantEntry { frame: item.frame });
+        }
+    }
+
     /// Dispose this listener and its registration.
     pub fn dispose(&self) {
         if self.state.disposed.swap(true, Ordering::SeqCst) {

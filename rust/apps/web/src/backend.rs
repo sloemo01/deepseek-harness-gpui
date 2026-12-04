@@ -7425,12 +7425,15 @@ impl BrowserBackend {
             }
             // Events drained past a settlement point wait here; being older
             // than anything that can still arrive, they always flush first.
+            let mut stashed_assistant: Option<dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry> = None;
             let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
             loop {
                 while let Some(pending) = pending_events.pop_front() {
                     yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
                 }
-                let selected = tokio::select! {
+                let selected = if let Some(entry) = stashed_assistant.take() {
+                    Follow::Assistant(entry)
+                } else { tokio::select! {
                     received = receiver.recv() => {
                         match received {
                             Ok((id, event)) => Follow::Event(id, event),
@@ -7449,11 +7452,25 @@ impl BrowserBackend {
                             None => Follow::AssistantClosed,
                         }
                     }
-                };
+                } };
                 match selected {
                     Follow::Event(id, event) => {
                         if id != session_key || event.seq <= cursor {
                             continue;
+                        }
+                        // Chunks already queued on the assistant channel were
+                        // produced before this event; the oracle's single queue
+                        // delivers them first. The drain stops at the first
+                        // non-chunk frame, which waits for the next iteration.
+                        if let Some(listener) = listener.filter(|_| assistant_open) {
+                            while stashed_assistant.is_none() {
+                                let Some(entry) = listener.try_next() else { break };
+                                if matches!(entry.frame, dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::Chunk { .. }) {
+                                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
+                                } else {
+                                    stashed_assistant = Some(entry);
+                                }
+                            }
                         }
                         yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
                     }
