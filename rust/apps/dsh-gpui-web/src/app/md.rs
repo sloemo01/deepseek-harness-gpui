@@ -52,7 +52,12 @@ pub(super) type OpenPath = Rc<dyn Fn(FileLink, &mut Window, &mut App)>;
 pub(super) struct Mentions {
     pub(super) paths: Vec<SharedString>,
     pub(super) open: Option<OpenPath>,
+    /// Draws an image destination with its alt text; `None` keeps the alt text.
+    pub(super) image: Option<ImageHook>,
 }
+
+/// Draws one Markdown image from its destination and alt text.
+pub(super) type ImageHook = Rc<dyn Fn(&str, SharedString, &App) -> Option<AnyElement>>;
 
 impl Mentions {
     fn resolve(&self, value: &str) -> Option<String> {
@@ -555,6 +560,39 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         .into_any_element()
 }
 
+/// A paragraph's text, with each image on its own line where the reply's
+/// image hook draws it.
+fn paragraph(children: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement {
+    let image = |node: &MarkdownNode| match &node.kind {
+        MarkdownKind::Container(Tag::Image { dest_url, .. }) => {
+            let hook = ctx.mentions.image.as_ref()?;
+            let mut alt = String::new();
+            plain_text(&node.children, &mut alt);
+            hook(dest_url, alt.into(), cx)
+        }
+        _ => None,
+    };
+    let mut parts = Vec::new();
+    let mut run = 0;
+    for (ix, node) in children.iter().enumerate() {
+        if let Some(drawn) = image(node) {
+            let text = &children[run..ix];
+            if text.iter().any(|node| !matches!(&node.kind, MarkdownKind::Text(text) if text.trim().is_empty()) ) {
+                parts.push(inline_element(text, ctx, cx));
+            }
+            parts.push(drawn);
+            run = ix + 1;
+        }
+    }
+    if run == 0 {
+        return div().child(inline_element(children, ctx, cx)).into_any_element();
+    }
+    if children[run..].iter().any(|node| !matches!(&node.kind, MarkdownKind::Text(text) if text.trim().is_empty())) {
+        parts.push(inline_element(&children[run..], ctx, cx));
+    }
+    div().flex().flex_col().items_start().children(parts).into_any_element()
+}
+
 /// Asset glyph of one link-icon category.
 fn link_glyph(kind: LinkIconKind) -> &'static str {
     match kind {
@@ -660,9 +698,7 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let p = theme.palette;
     match &node.kind {
-        MarkdownKind::Container(Tag::Paragraph) => div()
-            .child(inline_element(&node.children, ctx, cx))
-            .into_any_element(),
+        MarkdownKind::Container(Tag::Paragraph) => paragraph(&node.children, ctx, cx),
         MarkdownKind::Container(Tag::Heading { level, .. }) => {
             let (size, line) = match level {
                 HeadingLevel::H1 if ctx.record => (16.0, 22.0),
@@ -898,6 +934,7 @@ pub(super) fn render_user(text: &str, session: Option<&str>, id: &str, open: Ope
     let mentions = Mentions {
         paths: Vec::new(),
         open: Some(open),
+        image: None,
     };
     let ctx = Ctx {
         id,

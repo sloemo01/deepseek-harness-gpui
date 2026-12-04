@@ -53,6 +53,9 @@ impl Picture {
         match &self.source {
             Source::Stored(reference) => reference["name"].as_str().unwrap_or("image").to_owned(),
             Source::Local(file) => file.name(),
+            Source::Workspace { path, .. } => {
+                path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned()
+            }
         }
     }
 }
@@ -63,6 +66,8 @@ enum Source {
     Stored(Value),
     /// An image still in the composer, or in a message being sent.
     Local(web_sys::File),
+    /// A workspace file a reply's Markdown shows.
+    Workspace { path: String, media: &'static str },
 }
 
 pub(super) struct Loaded {
@@ -168,9 +173,9 @@ pub(super) fn from_files(files: &[attachments::Attachment]) -> Rc<[Attached]> {
         .collect()
 }
 
-async fn decode(blob: web_sys::Blob) -> Option<Loaded> {
+async fn decode(blob: web_sys::Blob, fit: fn((f32, f32)) -> (f32, f32)) -> Option<Loaded> {
     let (drawn, natural) = attachments::decode(&blob, |width, height| {
-        let (w, h) = single_fit((width as f32, height as f32));
+        let (w, h) = fit((width as f32, height as f32));
         let ratio = f64::from(w / h);
         let single = (
             (
@@ -214,19 +219,44 @@ async fn fetch(session: String, reference: Value) -> Result<Loaded, String> {
     let args = json!({"request": {"sessionId": session, "attachment": reference}});
     let value: Value = crate::transport::unary("session/attachment", args).await?;
     let blob = stored_blob(&value).ok_or("unreadable attachment")?;
-    decode(blob).await.ok_or_else(|| "undecodable image".into())
+    decode(blob, single_fit).await.ok_or_else(|| "undecodable image".into())
 }
 
 async fn read(source: Source, session: Option<String>) -> Result<Loaded, String> {
     match source {
         Source::Stored(reference) => fetch(session.ok_or("no session")?, reference).await,
-        Source::Local(file) => decode(file.into())
+        Source::Local(file) => decode(file.into(), single_fit)
             .await
             .ok_or_else(|| "undecodable image".into()),
+        Source::Workspace { path, media } => {
+            let data = crate::transport::read_file_bytes(&session.ok_or("no session")?, &path).await?;
+            let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
+            let options = web_sys::BlobPropertyBag::new();
+            options.set_type(media);
+            let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
+                .map_err(|_| "unreadable image")?;
+            decode(blob, markdown_fit)
+                .await
+                .ok_or_else(|| "undecodable image".into())
+        }
     }
 }
 
 impl Picture {
+    /// A workspace image a reply's Markdown names, `None` for a path that is
+    /// not an image type.
+    pub(super) fn workspace(session: &str, path: &str) -> Option<Self> {
+        let media = super::file_image::media_type(path)?;
+        Some(Self {
+            key: format!("workspace:{session}:{path}"),
+            source: Source::Workspace {
+                path: path.to_owned(),
+                media,
+            },
+            size: None,
+        })
+    }
+
     /// The image of a composer attachment, `None` for other files.
     pub(super) fn local(row: &attachments::Attachment) -> Option<Self> {
         attachments::is_image(&row.file.type_()).then(|| Self {
@@ -447,6 +477,59 @@ fn image(
     }
     .child(outline)
     .into_any_element()
+}
+
+/// Oracle Markdown image size: natural, within 640 by 360.
+fn markdown_fit((width, height): (f32, f32)) -> (f32, f32) {
+    let scale = (640.0 / width).min(360.0 / height).min(1.0);
+    (width * scale, height * scale)
+}
+
+/// A reply's Markdown image (oracle `.imageButton`): its fitted size with
+/// rounded corners; clicking zooms it and a right press opens its menu.
+/// While it loads, or once it fails, the alt text stands in.
+pub(super) fn markdown_image(
+    picture: &Picture,
+    alt: SharedString,
+    session: Option<&str>,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let Ok(Some(loaded)) = picture.loaded(session, cx) else {
+        return div().child(alt).into_any_element();
+    };
+    let (width, height) = markdown_fit(loaded.natural);
+    let (hero, shown) = (hero.clone(), loaded.clone());
+    let path = match &picture.source {
+        Source::Workspace { path, .. } => Some(path.clone()),
+        _ => None,
+    };
+    div()
+        .id(SharedString::from(format!("md-image:{}", picture.key)))
+        .flex_none()
+        .w(px(width))
+        .h(px(height))
+        .cursor_pointer()
+        .on_click(move |_, window, cx| {
+            let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&shown, window, cx));
+        })
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            super::object_menu::trigger(super::object_menu::Object::Image(
+                super::object_menu::ImageObject {
+                    blob: loaded.blob.clone(),
+                    name: picture.name(),
+                    path,
+                },
+            )),
+        )
+        .child(
+            img(loaded.single.clone())
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+                .rounded(px(12.0)),
+        )
+        .into_any_element()
 }
 
 fn file_card(name: &SharedString, bytes: u64, cx: &App) -> AnyElement {

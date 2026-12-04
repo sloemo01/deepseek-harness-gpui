@@ -2713,8 +2713,25 @@ pub(super) fn render_line(
             files,
             stopped,
         } => {
+            let image_hero = hero.clone();
+            let image_session = session.map(str::to_owned);
             let mentions = super::md::Mentions {
                 paths: files.clone(),
+                // Oracle `pathImages`: a workspace path draws its file; other
+                // destinations keep their alt text.
+                image: Some(std::rc::Rc::new(move |dest, alt, cx| {
+                    let session = image_session.as_deref()?;
+                    let picture = (!dest.contains("://"))
+                        .then(|| super::message_images::Picture::workspace(session, dest))
+                        .flatten()?;
+                    Some(super::message_images::markdown_image(
+                        &picture,
+                        alt,
+                        Some(session),
+                        &image_hero,
+                        cx,
+                    ))
+                })),
                 open: Some(std::rc::Rc::new(move |file, window, cx| {
                     let _ = hero.update(cx, |hero, cx| {
                         hero.open_workspace_file(file.path, file.line, window, cx);
