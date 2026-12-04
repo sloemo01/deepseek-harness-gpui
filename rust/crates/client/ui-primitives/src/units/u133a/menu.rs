@@ -877,6 +877,8 @@ impl RenderOnce for Menu {
         let mut popup = div()
             .id("menu-popup")
             .absolute()
+            // Rows hide what is under the popup from the pointer.
+            .occlude()
             .when(self.side == MenuSide::Bottom, |e| {
                 e.top_full().mt(px(geometry::ANCHOR_GAP))
             })
