@@ -1114,12 +1114,14 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                         label: label.clone().into(),
                         selected: *id == listing.url,
                         footer: false,
+                    icon: None,
                     })
                     .chain([MenuEntry {
                         id: "manage".to_owned(),
                         label: manage,
                         selected: false,
                         footer: true,
+                        icon: Some("sliders-two-outline"),
                     }])
                     .collect(),
                 Rc::new(move |id, cx| {
@@ -1186,6 +1188,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                             label: item.title.clone().into(),
                             selected: selected.contains(&item.id),
                             footer: false,
+                    icon: None,
                         })
                         .collect(),
                     Rc::new(move |id, cx| {
@@ -1247,6 +1250,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: label.clone().into(),
                     selected: *id == sort_id,
                     footer: false,
+                    icon: None,
                 })
                 .collect();
             if directed {
@@ -1255,6 +1259,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: direction_label,
                     selected: false,
                     footer: true,
+                    icon: None,
                 });
             }
             sort_button = sort_button.child(deferred(menu_overlay(
@@ -1626,75 +1631,43 @@ pub struct MenuEntry {
     pub selected: bool,
     /// Footer rows are separated from the items.
     pub footer: bool,
+    /// Leading glyph.
+    pub icon: Option<&'static str>,
 }
 
-/// A dropdown menu panel: items in source order, a hairline-separated footer,
-/// aligned under its anchor.
+/// A dropdown menu under its 28px anchor: the primitives `Menu` with items in
+/// source order and a hairline-separated footer.
 pub fn menu_overlay(
-    id: impl Into<ElementId>,
+    _id: impl Into<ElementId>,
     entries: Vec<MenuEntry>,
     on_select: Rc<dyn Fn(String, &mut App)>,
-    cx: &App,
+    _cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let mut list = div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .min_w(px(180.0))
-        .max_w(px(320.0))
-        .py(px(4.0))
-        .rounded(px(radius::MD))
-        .bg(p.alias_bg_overlay)
-        .border(px(0.5))
-        .border_color(p.alias_border_l2)
-        .shadow_lg();
-    let mut first_footer = true;
-    for entry in entries {
-        if entry.footer && first_footer {
-            first_footer = false;
-            list = list.child(
-                div()
-                    .h(px(0.5))
-                    .mx(px(6.0))
-                    .my(px(4.0))
-                    .bg(p.alias_border_l2),
-            );
-        }
-        let select = on_select.clone();
-        let id = entry.id.clone();
-        let mut row = div()
-            .id(ElementId::Name(SharedString::from(format!(
-                "menu-item-{}",
-                entry.id
-            ))))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .px(px(10.0))
-            .py(px(5.0))
-            .mx(px(4.0))
-            .rounded(px(radius::SM))
-            .text_size(px(13.0))
-            .line_height(px(18.0))
-            .cursor_pointer()
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(12.0))
-                    .child(if entry.selected { "✓" } else { "" }),
-            )
-            .child(div().min_w_0().child(entry.label))
-            .on_click(move |_, _, cx| select(id.clone(), cx));
-        row = row.text_color(p.alias_label_primary);
-        list = list.child(row);
-    }
+    use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry as Row, MenuItem};
+    let selected: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.selected)
+        .map(|entry| entry.id.clone())
+        .collect();
+    let row = |entry: &MenuEntry| {
+        Row::Item(MenuItem {
+            icon: entry.icon,
+            ..MenuItem::new(entry.id.clone(), entry.label.to_string())
+        })
+    };
+    let items: Vec<Row> = entries.iter().filter(|entry| !entry.footer).map(row).collect();
+    let footer: Vec<Row> = entries.iter().filter(|entry| entry.footer).map(row).collect();
     div()
         .absolute()
-        .top(px(30.0))
-        .left(px(0.0))
-        .child(list)
+        .top_0()
+        .left_0()
+        .child(
+            Menu::new(true, div().h(px(28.0)).w(px(1.0)).into_any_element(), |_, _| {})
+                .items(items)
+                .footer(footer)
+                .selected_ids(selected)
+                .on_select(move |id, _, cx| on_select(id.to_owned(), cx)),
+        )
         .into_any_element()
 }
 
