@@ -1029,6 +1029,7 @@ impl Render for Hero {
             .children(self.object_menu(cx))
             .child(self.account.overlay.clone())
             .when(self.settings.open, |shell| {
+                plugin_bridge::set_modal(true);
                 shell.child(
                     gpui::deferred(motion::modal_enter(
                         "settings-motion",

@@ -247,7 +247,7 @@ export class SurfaceHost {
       container.id = 'dsh-plugin-surface'
       target.body.append(container)
     }
-    this.surfaces.set(id, { content, container, dispose: mirrorDocument(document, target) })
+    this.surfaces.set(id, { content, container, dispose: mirrorDocument(document, target, frame ?? undefined) })
     this.bump()
     return true
   }
@@ -329,7 +329,11 @@ export class SurfaceHost {
  * Keep `target`'s stylesheets and root/body attributes equal to `source`'s.
  * @returns the disposer that stops mirroring.
  */
-export function mirrorDocument(source: Document, target: Document): () => void {
+export function mirrorDocument(source: Document, target: Document, frame?: HTMLIFrameElement): () => void {
+  // A frame whose color scheme differs from its document's gets an opaque backdrop.
+  const syncScheme = (): void => {
+    if (frame !== undefined) frame.style.colorScheme = source.defaultView?.getComputedStyle(source.documentElement).colorScheme ?? 'normal'
+  }
   const copies = new Map<Node, Node>()
   const isSheet = (node: Node): node is HTMLElement =>
     node.nodeName === 'STYLE' || (node.nodeName === 'LINK' && (node as HTMLLinkElement).rel === 'stylesheet')
@@ -367,11 +371,13 @@ export function mirrorDocument(source: Document, target: Document): () => void {
   for (const node of source.head.childNodes) add(node)
   syncAttributes(source.documentElement, target.documentElement)
   syncAttributes(source.body, target.body)
+  syncScheme()
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'attributes') {
         syncAttributes(source.documentElement, target.documentElement)
         syncAttributes(source.body, target.body)
+        syncScheme()
         continue
       }
       for (const node of record.addedNodes) add(node)

@@ -34,7 +34,19 @@ struct Runtime {
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
     static PAINTED: Cell<bool> = const { Cell::new(false) };
+    /// When a frame last moved; GPUI keeps presenting fresh canvas frames for
+    /// a moment after, because the compositor can otherwise show the canvas
+    /// layer beside the moved frame with a discarded drawing buffer.
+    static LAST_PLACED: Cell<f64> = const { Cell::new(f64::NEG_INFINITY) };
+    /// A modal dialog covers the window this frame; surfaces under it hide,
+    /// since frames always stack above the canvas.
+    static MODAL: Cell<bool> = const { Cell::new(false) };
     static SURFACES: RefCell<std::collections::HashMap<String, Surface>> = RefCell::default();
+}
+
+/// Mark that a modal dialog covers the window in the frame being rendered.
+pub(super) fn set_modal(modal: bool) {
+    MODAL.set(modal);
 }
 
 /// Surface frame page path, relative to the GPUI document.
@@ -167,6 +179,7 @@ fn place_frame(element: &web_sys::HtmlIFrameElement, placed: &RefCell<String>, b
     style.set_property("visibility", "visible").ok();
     *placed.borrow_mut() = key;
     recomposite(element);
+    LAST_PLACED.set(js_sys::Date::now());
 }
 
 /// Chromium can keep presenting stale canvas tiles beside a frame that was
@@ -225,8 +238,9 @@ pub(super) fn sweep() -> impl IntoElement {
         |_, _, _| {},
         |_, (), window, _| {
             ensure_mounted();
+            MODAL.set(false);
             // Plugin launchers and seats appear once the runtime lists them.
-            if booting() {
+            if booting() || js_sys::Date::now() - LAST_PLACED.get() < 400.0 {
                 window.request_animation_frame();
             }
             if !PAINTED.replace(false) {
@@ -356,6 +370,9 @@ pub(super) fn surface(id: String, content: String) -> impl IntoElement {
         |_, _, _| {},
         move |bounds, (), window, _| {
             ensure_mounted();
+            if MODAL.get() {
+                return;
+            }
             SURFACES.with_borrow_mut(|surfaces| {
                 if !surfaces.contains_key(&id) {
                     let Some(surface) = mount_surface(&id) else { return };
@@ -413,9 +430,13 @@ pub(super) fn overlay(id: &'static str, slot: &'static str) -> impl IntoElement 
                             .collect();
                         format!("path('{path}')")
                     };
+                    // An overlay with nothing to show leaves the window's compositing alone.
+                    let visibility = if rects.is_empty() { "hidden" } else { "visible" };
                     SURFACES.with_borrow(|surfaces| {
                         if let Some(surface) = surfaces.get(id) {
-                            surface.element.style().set_property("clip-path", &clip).ok();
+                            let style = surface.element.style();
+                            style.set_property("clip-path", &clip).ok();
+                            style.set_property("visibility", visibility).ok();
                         }
                     });
                 },
