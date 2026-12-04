@@ -11,6 +11,11 @@ use dsh_ui_prelude::metrics::{motion, radius};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
 
 use super::behavior::{DropPlacement, MotionPhase};
+
+/// `dsh-session-panel-enter`/`-exit` easing: `cubic-bezier(0.4, 0, 0.2, 1)`.
+fn panel_ease(t: f32) -> f32 {
+    motion::cubic_bezier((0.4, 0.0, 0.2, 1.0), t)
+}
 use super::geometry::{self, section as section_metrics};
 use super::sections::{ENVIRONMENT_SECTION_ID, SessionPanelSectionEntry};
 use super::visibility::SessionPanelPresentation;
@@ -336,7 +341,7 @@ pub fn session_panel(input: SessionPanelRenderInput, cx: &App) -> AnyElement {
                 .with_animation(
                     "session-panel-enter",
                     Animation::new(Duration::from_millis(geometry::PANEL_MOTION_MS))
-                        .with_easing(motion::ease_in_out),
+                        .with_easing(panel_ease),
                     |element, delta| {
                         element
                             .opacity(delta)
@@ -348,7 +353,7 @@ pub fn session_panel(input: SessionPanelRenderInput, cx: &App) -> AnyElement {
                 .with_animation(
                     "session-panel-exit",
                     Animation::new(Duration::from_millis(geometry::PANEL_MOTION_MS))
-                        .with_easing(motion::ease_in_out),
+                        .with_easing(panel_ease),
                     |element, delta| {
                         element
                             .opacity(1.0 - delta)

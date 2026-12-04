@@ -331,7 +331,9 @@ impl Hero {
                     card.with_animation(
                         "aside-target",
                         gpui::Animation::new(std::time::Duration::from_millis(140))
-                            .with_easing(gpui::ease_out_quint()),
+                            .with_easing(|t| {
+                                dsh_client_ui_core::layout::metrics::motion::cubic_bezier((0.0, 0.0, 0.58, 1.0), t)
+                            }),
                         |card, progress| card.opacity(progress),
                     )
                     .into_any_element()
