@@ -62,6 +62,10 @@ pub struct DirectoryDialog {
     parent_timer: Option<Task<()>>,
     slow: bool,
     busy: bool,
+    /// A submitted path from the open editor is pending: the editor closes
+    /// only when that listing lands, and a failure keeps the draft.
+    closing_editor: bool,
+    refocus: bool,
 }
 
 impl EventEmitter<Request> for DirectoryDialog {}
@@ -83,6 +87,8 @@ impl DirectoryDialog {
             parent_timer: None,
             slow: false,
             busy: false,
+            closing_editor: false,
+            refocus: false,
         }
     }
 
@@ -128,6 +134,10 @@ impl DirectoryDialog {
                 self.scan_timer = None;
                 self.parent_timer = None;
                 self.slow = false;
+                if std::mem::take(&mut self.closing_editor) && self.browser.error.is_none() {
+                    self.editor = None;
+                    self.refocus = true;
+                }
             }
             Step::LoadChildren { request } => {
                 // The chained pick scan restarts the silence window like any
@@ -149,6 +159,10 @@ impl DirectoryDialog {
                         let _ = this.update(cx, |this, cx| {
                             if this.browser.parent_wait_expired(ticket) {
                                 this.slow = false;
+                                if std::mem::take(&mut this.closing_editor) {
+                                    this.editor = None;
+                                    this.refocus = true;
+                                }
                                 cx.notify();
                             }
                         });
@@ -185,9 +199,8 @@ impl DirectoryDialog {
         if self.busy {
             return;
         }
-        if self.editor.take().is_some() {
-            window.focus(&self.focus);
-        }
+        let _ = window;
+        self.closing_editor = self.editor.is_some();
         self.preview_timer = None;
         let request = self.browser.navigate(Some(path), false);
         self.request(request, cx);
@@ -249,6 +262,7 @@ impl DirectoryDialog {
             match event {
                 ComposerInputEvent::DraftChanged => {
                     editor.value = draft;
+                    this.closing_editor = false;
                     // Every keystroke re-arms the debounce; the target is
                     // decided when it fires, off the panes as they stand then.
                     let timer = cx
@@ -542,6 +556,9 @@ impl DirectoryDialog {
 
 impl Render for DirectoryDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.refocus) {
+            window.focus(&self.focus);
+        }
         if !self.browser.open {
             return div();
         }
