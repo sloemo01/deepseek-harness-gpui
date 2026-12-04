@@ -165,6 +165,30 @@ const UNARCHIVED_SESSIONS: &[(Locale, &str)] = &[
     (Locale::Pt, "{count} sessões restauradas"),
 ];
 
+/// Toast after archiving exactly one session in selection mode.
+const ARCHIVED_ONE_SESSION: &[(Locale, &str)] = &[
+    (Locale::Zh, "已归档 1 个会话"),
+    (Locale::En, "Archived 1 session"),
+    (Locale::Ja, "1 件のセッションをアーカイブしました"),
+    (Locale::Es, "1 sesión archivada"),
+    (Locale::Fr, "1 session archivée"),
+    (Locale::De, "1 Sitzung archiviert"),
+    (Locale::Ru, "Архивировано сессий: 1"),
+    (Locale::Pt, "1 sessão arquivada"),
+];
+
+/// Toast after restoring exactly one archived session in selection mode.
+const UNARCHIVED_ONE_SESSION: &[(Locale, &str)] = &[
+    (Locale::Zh, "已恢复 1 个会话"),
+    (Locale::En, "Restored 1 session"),
+    (Locale::Ja, "1 件のセッションを復元しました"),
+    (Locale::Es, "1 sesión restaurada"),
+    (Locale::Fr, "1 session restaurée"),
+    (Locale::De, "1 Sitzung wiederhergestellt"),
+    (Locale::Ru, "Восстановлено сессий: 1"),
+    (Locale::Pt, "1 sessão restaurada"),
+];
+
 fn counted(table: &'static [(Locale, &'static str)], count: usize, cx: &gpui::App) -> SharedString {
     local_copy(table, cx)
         .replace("{count}", &count.to_string())
@@ -279,7 +303,12 @@ impl Hero {
                 changed += 1;
             }
         }
-        let table = if restore { UNARCHIVED_SESSIONS } else { ARCHIVED_SESSIONS };
+        let table = match (restore, changed) {
+            (true, 1) => UNARCHIVED_ONE_SESSION,
+            (true, _) => UNARCHIVED_SESSIONS,
+            (false, 1) => ARCHIVED_ONE_SESSION,
+            (false, _) => ARCHIVED_SESSIONS,
+        };
         let label = counted(table, changed, cx);
         self.show_success_toast(label, window, cx);
         self.exit_selection(window, cx);
