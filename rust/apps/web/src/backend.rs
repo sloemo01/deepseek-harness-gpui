@@ -1233,7 +1233,7 @@ fn settings_defaults() -> Value {
         "ui-theme": {"preference": "system"},
         "permission": {"defaultPreset": null},
         "action-cards": {"enabled": true},
-        "session-log-deepseek": {"enabled": false},
+        "session-log-deepseek": {"enabled": true},
         "llm": {"providers": {}},
         "agent-loop": {},
         "bash-sandbox": {},
@@ -9725,10 +9725,11 @@ mod tests {
         let root = test_root();
         std::fs::create_dir_all(&root).expect("create state root");
         let settings = SettingsBackend::open(&root).await.expect("open settings");
-        let upload = Arc::new(SessionLogUpload::new(true));
+        let upload = Arc::new(SessionLogUpload::new(false));
         settings.bind_session_log(upload.clone());
-        assert!(!upload.enabled());
-        for enabled in [true, false] {
+        // The plugin schema defaults `enabled` to true.
+        assert!(upload.enabled());
+        for enabled in [false, true] {
             settings
                 .update(
                     "session-log-deepseek".to_owned(),
