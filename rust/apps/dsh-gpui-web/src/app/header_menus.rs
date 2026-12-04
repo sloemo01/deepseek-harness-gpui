@@ -621,6 +621,23 @@ impl Hero {
             "feedback" => self.open_feedback(window, cx),
             "plugins" => self.open_panel(super::pages::Panel::Plugins, window, cx),
             "create-plugin" => self.create_plugin("createPrompt.conversation", window, cx),
+            "delete" => {
+                if let Some(session) = self.turn.session.clone() {
+                    let name = self
+                        .sessions
+                        .title_of(&session)
+                        .unwrap_or_else(|| cx.t(dsh_ui_prelude::locale::ns::WORKSPACE, "session.untitled"));
+                    self.open_dialog(
+                        super::session_menu::DialogTarget::DeleteSession {
+                            id: session.into(),
+                            name,
+                        },
+                        None,
+                        window,
+                        cx,
+                    );
+                }
+            }
             _ => {}
         }
         cx.notify();
@@ -692,6 +709,22 @@ impl Hero {
                 },
             )
         };
+        let delete = self.turn.session.as_ref().map(|_| {
+            let owner = owner.clone();
+            super::menu::row(
+                "delete-session",
+                "trash-outline",
+                super::session_menu::local_copy(super::session_menu::DELETE_SESSION, cx),
+                Vec::new(),
+                Some(super::menu::Tone::Danger),
+                cx,
+            )
+            .when(exiting.is_none(), |row| {
+                row.on_click(move |_, window, cx| {
+                    let _ = owner.update(cx, |hero, cx| hero.run_header_item("delete", window, cx));
+                })
+            })
+        });
         let surface = || {
             super::menu::surface(cx).when(exiting.is_none(), |surface| {
                 surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -719,7 +752,8 @@ impl Hero {
                         "feedback",
                         "paper-plane-outline",
                         session_log_text(cx, "menu.feedback"),
-                    )),
+                    ))
+                    .children(delete.map(|row| div().child(separator()).child(row))),
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
                 "header-more-motion",
