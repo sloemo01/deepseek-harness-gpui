@@ -2192,7 +2192,7 @@ impl CredentialsBackend {
                 dsh_credentials_credentials_local::units::u005b::Config {
                     path: Some(path.to_string_lossy().into_owned()),
                     dsh_home: None,
-                    watch: Some(false),
+                    watch: None,
                     debounce_ms: None,
                 },
             )
