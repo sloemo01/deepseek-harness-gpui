@@ -2718,12 +2718,15 @@ pub(super) fn render_line(
             let mentions = super::md::Mentions {
                 paths: files.clone(),
                 // Oracle `pathImages`: a workspace path draws its file; other
-                // destinations keep their alt text.
+                // URL goes through the Host's image proxy; other destinations keep
+                // their alt text.
                 image: Some(std::rc::Rc::new(move |dest, alt, cx| {
                     let session = image_session.as_deref()?;
-                    let picture = (!dest.contains("://"))
-                        .then(|| super::message_images::Picture::workspace(session, dest))
-                        .flatten()?;
+                    let picture = if dest.contains("://") {
+                        super::message_images::Picture::remote(dest)?
+                    } else {
+                        super::message_images::Picture::workspace(session, dest)?
+                    };
                     Some(super::message_images::markdown_image(
                         &picture,
                         alt,
