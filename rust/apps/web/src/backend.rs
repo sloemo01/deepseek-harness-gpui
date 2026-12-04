@@ -6501,6 +6501,43 @@ impl BrowserBackend {
         self.emit_archive_pin();
     }
 
+    /// Refuse a write to `session_id` while it, or the session it is a
+    /// subagent of, is in the trash. A client that still shows a trashed
+    /// session would otherwise restart its agent and write to a log that
+    /// `session/purge` is about to remove.
+    async fn refuse_trashed(&self, session_id: &str) -> Result<(), RemoteFailure> {
+        if self.trash.ids().is_empty() {
+            return Ok(());
+        }
+        let parents = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?
+            .into_iter()
+            .filter(|snapshot| snapshot.header.origin.is_some())
+            .filter_map(|snapshot| {
+                let parent = snapshot.header.parent_session?;
+                Some((snapshot.header.id.as_str().to_owned(), parent.as_str().to_owned()))
+            })
+            .collect::<HashMap<_, _>>();
+        let mut current = session_id.to_owned();
+        for _ in 0..=parents.len() {
+            if self.trash.contains(&current) {
+                return Err(failure_with_details(
+                    "session/trashed",
+                    format!("session \"{session_id}\" is in the trash; restore it first"),
+                    json!({ "sessionId": session_id, "trashedSessionId": current }),
+                ));
+            }
+            match parents.get(&current) {
+                Some(parent) => current = parent.clone(),
+                None => break,
+            }
+        }
+        Ok(())
+    }
+
     /// `session/delete`: move one session to the trash. Its running work stops
     /// as for archiving; its log, workspace membership and order stay, so
     /// `session/restore` brings it back unchanged until `session/purge` or the
@@ -6676,7 +6713,19 @@ impl BrowserBackend {
     }
 
     /// [`Self::session_purge`] with both session locks held by the caller.
+    ///
+    /// Safe against work that is still running when the purge starts:
+    /// - the subagent tree is read again after each round of stopping and
+    ///   deleting, so a child created while its parent was stopping is purged
+    ///   too instead of being left as an orphan log;
+    /// - a log whose write handle is still closing (`AlreadyOwned`) is retried
+    ///   with backoff before the purge fails;
+    /// - a log that reappears after deletion, from a write that landed late,
+    ///   is deleted again;
+    /// - the trash entry is removed only after every other store is cleaned,
+    ///   so an interrupted purge is resumed by the next purge of the same id.
     async fn purge_locked(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        const MAX_ROUNDS: usize = 8;
         if !self.trash.contains(session_id) {
             return Err(failure_with_details(
                 "session/not-trashed",
@@ -6684,40 +6733,60 @@ impl BrowserBackend {
                 json!({ "sessionId": session_id }),
             ));
         }
-        let doomed = match self.session_tree(session_id).await {
-            Ok(doomed) => doomed,
-            Err(error) if error.code == "session/not-found" => {
-                // The log is already gone; only the trash entry remains.
-                self.trash
-                    .remove(&[session_id.to_owned()])
-                    .map_err(|error| failure("session/purge-failed", error))?;
-                return encode(json!({ "deletedSessionIds": [session_id] }));
-            }
-            Err(error) => return Err(error),
-        };
-        self.stop_session_work(&doomed).await;
-        let mut deleted = Vec::new();
+        let mut deleted: Vec<WorkspaceSessionId> = Vec::new();
         let mut outcome = Ok(());
-        for id in doomed.iter().rev() {
-            if let Err(error) = self.persistence.delete_session(id).await {
+        for round in 0.. {
+            let doomed = match self.session_tree(session_id).await {
+                Ok(doomed) => doomed,
+                // The root log is gone: deleted earlier, here or by an
+                // interrupted purge. Its children were deleted before it.
+                Err(error) if error.code == "session/not-found" => break,
+                Err(error) => {
+                    outcome = Err(error);
+                    break;
+                }
+            };
+            if round >= MAX_ROUNDS {
                 outcome = Err(failure_with_details(
-                    "session/delete-failed",
-                    error.to_string(),
-                    json!({ "sessionId": id.as_str() }),
+                    "session/purge-unstable",
+                    format!("session \"{session_id}\" kept gaining subagents while it was purged"),
+                    json!({ "sessionId": session_id }),
                 ));
                 break;
             }
-            let workspace_id = WorkspaceSessionId::from(id.as_str());
-            self.catalog.remove(&workspace_id);
-            self.session_cwds
-                .lock()
-                .expect("terminal session cwd map poisoned")
-                .remove(id.as_str());
-            self.session_event_objects
-                .lock()
-                .expect("poisoned")
-                .remove(id.as_str());
-            deleted.push(workspace_id);
+            self.stop_session_work(&doomed).await;
+            // The root goes only in a round whose fresh read found no
+            // subagents, so a child created during this round is still seen.
+            let targets = if doomed.len() == 1 { &doomed[..] } else { &doomed[1..] };
+            for id in targets.iter().rev() {
+                if let Err(error) = self.delete_log_settled(id).await {
+                    outcome = Err(failure_with_details(
+                        "session/delete-failed",
+                        error,
+                        json!({ "sessionId": id.as_str() }),
+                    ));
+                    break;
+                }
+                let workspace_id = WorkspaceSessionId::from(id.as_str());
+                self.catalog.remove(&workspace_id);
+                self.session_cwds
+                    .lock()
+                    .expect("terminal session cwd map poisoned")
+                    .remove(id.as_str());
+                self.session_event_objects
+                    .lock()
+                    .expect("poisoned")
+                    .remove(id.as_str());
+                if !deleted.contains(&workspace_id) {
+                    deleted.push(workspace_id);
+                }
+            }
+            if outcome.is_err() {
+                break;
+            }
+        }
+        if deleted.is_empty() {
+            deleted.push(WorkspaceSessionId::from(session_id));
         }
         let changed = self
             .workspace
@@ -6728,10 +6797,12 @@ impl BrowserBackend {
             .iter()
             .map(|id| id.as_str().to_owned())
             .collect::<Vec<_>>();
-        if let Err(error) = self.trash.remove(&deleted_ids) {
-            tracing::warn!("removing purged sessions from the trash failed: {error}");
-        }
         self.purge_session_data(&deleted_ids).await;
+        if outcome.is_ok() {
+            if let Err(error) = self.trash.remove(&[session_id.to_owned()]) {
+                tracing::warn!("removing purged session \"{session_id}\" from the trash failed: {error}");
+            }
+        }
         for workspace in &changed {
             self.emit_workspace_upsert(workspace);
         }
@@ -6743,6 +6814,34 @@ impl BrowserBackend {
         }
         outcome?;
         encode(json!({ "deletedSessionIds": deleted_ids }))
+    }
+
+    /// Delete one session log, waiting out a write handle that is still
+    /// closing, and delete it again if a late write recreated it.
+    async fn delete_log_settled(&self, id: &CoreSessionId) -> Result<(), String> {
+        const ATTEMPTS: u32 = 6;
+        let mut delay = Duration::from_millis(50);
+        for attempt in 1..=ATTEMPTS {
+            match self.persistence.delete_session(id).await {
+                Ok(_) => {
+                    // A write admitted before the stop can land after the
+                    // directory is removed; settle once, then check.
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    match self.persistence.has_stored_jsonl(id).await {
+                        Ok(false) => return Ok(()),
+                        Ok(true) if attempt < ATTEMPTS => {}
+                        Ok(true) => return Err(format!("session \"{id}\" was written again after deletion")),
+                        Err(error) => return Err(error.to_string()),
+                    }
+                }
+                Err(dsh_session_session_persistence::SessionPersistenceError::AlreadyOwned { .. })
+                    if attempt < ATTEMPTS => {}
+                Err(error) => return Err(error.to_string()),
+            }
+            tokio::time::sleep(delay).await;
+            delay = (delay * 2).min(Duration::from_secs(1));
+        }
+        Err(format!("session \"{id}\" is still being written"))
     }
 
     /// `session/purgeMany`: [`Self::session_purge`] for each id in order. An id
@@ -6866,6 +6965,7 @@ impl BrowserBackend {
         &self,
         request: SessionSelectModelRequest,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -6886,6 +6986,7 @@ impl BrowserBackend {
         request: SessionPromptRequest,
         invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         if let Some(serving) = self.command_serving() {
             // The command plane carries no cancellation token of its own, so
             // the carrier signal propagates as the admission-time cancellation
@@ -7013,6 +7114,7 @@ impl BrowserBackend {
         &self,
         request: SubagentPromptRequest,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.child_session_id.as_str()).await?;
         use dsh_api_session_controller::units::u002::commands::AttachmentFacade as _;
         use dsh_api_session_controller::units::u003::wire::{PromptContentPart, PromptMode};
         let child_id = request.child_session_id.as_str();
@@ -7124,6 +7226,7 @@ impl BrowserBackend {
     /// `session/fork` through the serving adapter. Without an installed command
     /// plane the endpoint fails loudly rather than fabricating a forked log.
     async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -7154,6 +7257,7 @@ impl BrowserBackend {
         &self,
         request: SessionUpdateQueueRequest,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -14228,6 +14332,145 @@ mod tests {
         assert!(backend.read_session("first").await.is_err());
         assert!(backend.read_session("third").await.is_ok());
         assert!(backend.trash.list().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Store a subagent log of `parent` the way the subagent runtime does.
+    async fn store_child(backend: &BrowserBackend, parent: &str, id: &str) {
+        let (header, _) = backend.read_session(parent).await.unwrap();
+        let mut header = header.clone();
+        header.id = id.into();
+        header.parent_session = Some(parent.into());
+        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
+        let handle = backend.persistence.create(header, Default::default()).await.unwrap();
+        handle.flush().await.unwrap();
+        handle.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_removes_nested_subagents_with_their_parent() {
+        let (root, backend, dispatcher) = trash_fixture("session-purge-tree", 30).await;
+        store_child(&backend, "first", "child").await;
+        store_child(&backend, "child", "grandchild").await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let purged = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let mut ids = purged["deletedSessionIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| id.as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        ids.sort();
+        assert_eq!(ids, ["child", "first", "grandchild"]);
+        for id in ["first", "child", "grandchild"] {
+            assert!(!backend.persistence.has_stored_jsonl(&id.into()).await.unwrap(), "{id} log");
+        }
+        assert!(!backend.trash.contains("first"));
+        assert!(backend.read_session("second").await.is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_waits_for_a_write_handle_that_is_still_closing() {
+        use dsh_session_session_persistence::SessionAccess;
+        let (root, backend, dispatcher) = trash_fixture("session-purge-busy", 30).await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        // A writer that is still finishing when the purge starts.
+        let writer = backend
+            .persistence
+            .open(&"first".into(), SessionAccess::Write)
+            .await
+            .unwrap();
+        let closing = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            writer.close().await.unwrap();
+        });
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        closing.await.unwrap();
+        assert!(!backend.persistence.has_stored_jsonl(&"first".into()).await.unwrap());
+        assert!(!backend.trash.contains("first"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_fails_and_keeps_the_trash_entry_while_a_writer_never_lets_go() {
+        use dsh_session_session_persistence::SessionAccess;
+        let (root, backend, dispatcher) = trash_fixture("session-purge-held", 30).await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let writer = backend
+            .persistence
+            .open(&"first".into(), SessionAccess::Write)
+            .await
+            .unwrap();
+        let error = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "session/delete-failed");
+        assert!(backend.trash.contains("first"), "a failed purge stays retryable");
+        assert!(backend.persistence.has_stored_jsonl(&"first".into()).await.unwrap());
+        writer.close().await.unwrap();
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(!backend.trash.contains("first"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_finishes_a_purge_interrupted_after_the_log_was_removed() {
+        let (root, backend, dispatcher) = trash_fixture("session-purge-resume", 30).await;
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        // The previous attempt removed the log and stopped there.
+        backend.persistence.delete_session(&"first".into()).await.unwrap();
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(!backend.trash.contains("first"));
+        assert!(!backend.workspace.pinned_session_ids().iter().any(|id| id.as_str() == "first"));
+        assert!(!backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == "first")));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trashed_sessions_and_their_subagents_refuse_writes() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-refuse", 30).await;
+        store_child(&backend, "first", "child").await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        for id in ["first", "child"] {
+            let error = backend.refuse_trashed(id).await.unwrap_err();
+            assert_eq!(error.code, "session/trashed", "{id}");
+        }
+        assert!(backend.refuse_trashed("second").await.is_ok());
+        let error = invoke(
+            &dispatcher,
+            "session",
+            "fork",
+            json!({"request": {"sessionId": "first"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, "session/trashed");
+        invoke(&dispatcher, "session", "restore", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(backend.refuse_trashed("child").await.is_ok());
         std::fs::remove_dir_all(root).unwrap();
     }
 
