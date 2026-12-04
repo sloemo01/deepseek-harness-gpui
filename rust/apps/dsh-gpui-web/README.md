@@ -240,7 +240,7 @@ The Trajectory tab (`src/app/trajectory.rs`) hosts `TrajectoryView` from `dsh-cl
 
 The footer account menu's Sign in opens the shared `AccountUi` dialog (`src/app/account.rs`). It drives `account/getState`, `account/startSignIn`, `account/cancelSignIn` and `account/signOut`, polls `account/getState` once a second while an attempt is open, and opens the authorization URL in a new tab. Avatar, profile and balance reads and the `$events` account stream are not wired.
 
-Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the install dialog's registry probe fails over to its default. The clock popover does not scroll the selected hour into view.
+Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the install dialog's registry probe fails over to its default.
 
 `composer-e2e.mjs --pages true` opens Plugins and Automation tasks and asserts that `pluginInventory/list` and `schedule/catalog` answer ok. It then drives the create menu, the manual editor inputs, each popover, the More menu, the account menu, and the Sign in dialog's `account/startSignIn` request, asserting that each step repaints. Add `--debug-shots <dir>` to save screenshots.
 
