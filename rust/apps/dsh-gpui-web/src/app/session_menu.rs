@@ -267,7 +267,7 @@ impl Hero {
     }
 
     /// The workspace feed publishes the resulting pinned/archived sets.
-    fn workspace_session_call(
+    pub(super) fn workspace_session_call(
         &mut self,
         method: &'static str,
         session: String,

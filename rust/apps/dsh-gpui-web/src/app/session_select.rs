@@ -142,6 +142,29 @@ const DELETE_SESSIONS_FAILED: &[(Locale, &str)] = &[
     (Locale::Pt, "Não foi possível excluir {count} das sessões"),
 ];
 
+/// Toast after archiving or restoring several sessions.
+const ARCHIVED_SESSIONS: &[(Locale, &str)] = &[
+    (Locale::Zh, "已归档 {count} 个会话"),
+    (Locale::En, "Archived {count} sessions"),
+    (Locale::Ja, "{count} 件のセッションをアーカイブしました"),
+    (Locale::Es, "{count} sesiones archivadas"),
+    (Locale::Fr, "{count} sessions archivées"),
+    (Locale::De, "{count} Sitzungen archiviert"),
+    (Locale::Ru, "Архивировано сессий: {count}"),
+    (Locale::Pt, "{count} sessões arquivadas"),
+];
+
+const UNARCHIVED_SESSIONS: &[(Locale, &str)] = &[
+    (Locale::Zh, "已恢复 {count} 个会话"),
+    (Locale::En, "Restored {count} sessions"),
+    (Locale::Ja, "{count} 件のセッションを復元しました"),
+    (Locale::Es, "{count} sesiones restauradas"),
+    (Locale::Fr, "{count} sessions restaurées"),
+    (Locale::De, "{count} Sitzungen wiederhergestellt"),
+    (Locale::Ru, "Восстановлено сессий: {count}"),
+    (Locale::Pt, "{count} sessões restauradas"),
+];
+
 fn counted(table: &'static [(Locale, &'static str)], count: usize, cx: &gpui::App) -> SharedString {
     local_copy(table, cx)
         .replace("{count}", &count.to_string())
@@ -224,6 +247,40 @@ impl Hero {
             selection.extend(self.sessions.selectable.iter().cloned());
         }
         self.publish_sessions(window, cx);
+    }
+
+    /// Archives the checked sessions, or restores them when every checked
+    /// session is already archived, then leaves selection mode.
+    fn archive_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self
+            .sessions
+            .selection
+            .iter()
+            .flatten()
+            .map(|id| id.to_string())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let restore = ids.iter().all(|id| self.sessions.archived.contains(id));
+        let mut changed = 0;
+        for id in ids {
+            let archived = self.sessions.archived.contains(&id);
+            if restore {
+                self.unarchive_session(id, window, cx);
+                changed += 1;
+            } else if !archived {
+                if self.turn.session.as_deref() == Some(id.as_str()) {
+                    self.open_session(None, window, cx);
+                }
+                self.workspace_session_call("workspace/archiveSession", id, window, cx);
+                changed += 1;
+            }
+        }
+        let table = if restore { UNARCHIVED_SESSIONS } else { ARCHIVED_SESSIONS };
+        let label = counted(table, changed, cx);
+        self.show_success_toast(label, window, cx);
+        self.exit_selection(window, cx);
     }
 
     /// Opens the delete confirmation for the checked sessions.
@@ -384,6 +441,27 @@ impl Hero {
                     .on_click(cx.listener(|hero, _, window, cx| hero.request_delete_selected(window, cx)))
             })
             .child(local_copy(DELETE, cx));
+        let restore = count > 0
+            && selection
+                .iter()
+                .all(|id| self.sessions.archived.contains(id.as_ref()));
+        let archive_label = if restore {
+            super::session_menu::unarchive_label(cx)
+        } else {
+            cx.t(dsh_ui_prelude::locale::ns::WORKSPACE, "menu.archiveSession")
+        };
+        let archive = icon_button(
+            "session-selection-archive",
+            if restore { "unarchive-outline" } else { "archive-outline" },
+            14.0,
+            cx,
+        )
+        .relative()
+        .child(hint("session-selection-archive-hint", archive_label, Side::Bottom).delay(500))
+        .when(count == 0, |button| button.opacity(0.4))
+        .when(count > 0, |button| {
+            button.on_click(cx.listener(|hero, _, window, cx| hero.archive_selected(window, cx)))
+        });
         let cancel_label = local_copy(CANCEL, cx);
         let close = icon_button("session-selection-cancel", "close-outline", 14.0, cx)
             .relative()
@@ -402,6 +480,7 @@ impl Hero {
                 .rounded(px(sidebar::ROW_RADIUS))
                 .bg(p.alias_interactive_bg_hover)
                 .child(select_all)
+                .child(archive)
                 .child(delete)
                 .child(close)
                 .into_any_element(),
