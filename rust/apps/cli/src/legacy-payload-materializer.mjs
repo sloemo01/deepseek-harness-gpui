@@ -470,6 +470,28 @@ try {
     else if (value && typeof value === 'object') for (const item of Object.values(value)) walkExportTargets(pkg, item);
   };
 
+  // A `dsh.client` package's browser half is the checkout's built bundle
+  // (`window.__ModuleLoader__.load` format), which transpiling sources cannot
+  // produce; the client-modules registry serves it from the payload.
+  const copyBuiltClientBundle = (pkg, destination) => {
+    if (!pkg.manifest.dsh || typeof pkg.manifest.dsh !== 'object' || pkg.manifest.dsh.client === undefined) return;
+    const exportsField = pkg.manifest.exports;
+    if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return;
+    const targets = new Set();
+    const collect = (value) => {
+      if (typeof value === 'string') { if (value.startsWith('./lib/') && value.endsWith('.js')) targets.add(value.slice(2)); return; }
+      if (value && typeof value === 'object') for (const nested of Object.values(value)) collect(nested);
+    };
+    collect(exportsField['./client']);
+    for (const file of [...targets].flatMap(target => [target, `${target}.map`])) {
+      const source = path.join(pkg.dir, file);
+      if (!fs.existsSync(source)) continue;
+      const output = path.join(destination, file);
+      fs.mkdirSync(path.dirname(output), { recursive: true });
+      fs.copyFileSync(source, output);
+    }
+  };
+
   const materializedPackages = [];
   for (const pkg of [...neededPackages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));
@@ -477,6 +499,7 @@ try {
     copyPackageAssets(pkg, destination);
     walkExportTargets(pkg, pkg.manifest.exports);
     copyAliasedOutput(pkg, pkg.manifest.module);
+    copyBuiltClientBundle(pkg, destination);
     materializedPackages.push({ name: pkg.name, dir: destination, version: pkg.manifest.version });
   }
 
