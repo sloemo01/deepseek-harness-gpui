@@ -1679,7 +1679,7 @@ pub(super) fn render_line(
                         .items_center()
                         .gap(px(8.0))
                         .h(px(ACTION_BUTTON))
-                        .mt(px(6.0))
+                        .mt(px(7.0))
                         .when_some(clock(*time), |row, time| {
                             row.child(
                                 div()
