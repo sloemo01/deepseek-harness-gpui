@@ -543,6 +543,12 @@ fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], wrap: bool, cx: &A
 
 /// The comparison of one file: unified, or side by side when `split` and the
 /// change has both sides; long lines wrap when `wrap`.
+thread_local! {
+    /// Horizontal scroll offset shared by the two split-diff columns, so they
+    /// scroll together as in the oracle `FileDiff`.
+    static SPLIT_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
+}
+
 fn diff_lines(
     diff: Option<&DiffView>,
     hover: bool,
@@ -584,6 +590,7 @@ fn diff_lines(
     };
     // Side by side without wrapping: each side is a column of its own.
     let columns = (split && !wrap).then(|| {
+        let shared = SPLIT_SCROLL.with(Clone::clone);
         let column = |old_side: bool| {
             div()
                 .id(if old_side { "diff-left" } else { "diff-right" })
@@ -592,6 +599,7 @@ fn diff_lines(
                 .flex_1()
                 .min_w_0()
                 .overflow_x_scroll()
+                .track_scroll(&shared)
                 .when(!old_side, |column| {
                     column
                         .border_l(dsh_ui_prelude::components::hairline())
@@ -3795,16 +3803,12 @@ impl Hero {
                         hero.panels.review_menu = false;
                         hero.update_review(&key, |selected, _, _| *selected = at, window, cx);
                     }))
-                    .child(div().flex_1().pr(px(6.0)).whitespace_nowrap().child(entry.display.clone()))
+                    .child(div().flex_none().pr(px(6.0)).whitespace_nowrap().child(entry.display.clone()))
+                    .child(div().flex_1())
                     .child(counts(entry, cx))
-                    .child(
-                        div()
-                            .flex_none()
-                            .w(px(14.0))
-                            .when(Some(at) == files.iter().position(|f| f == file), |seat| {
-                                seat.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
-                            }),
-                    )
+                    .when(Some(at) == files.iter().position(|f| f == file), |row| {
+                        row.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                    })
             });
             div()
                 .relative()
