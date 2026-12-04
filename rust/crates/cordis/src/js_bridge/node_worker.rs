@@ -5916,6 +5916,12 @@ function makeContextView(scope, effectiveEnv) {
     // bridge projection. Deliberate shadows still win through own properties
     // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    // A plugin may read a native service with `ctx.get` without declaring it
+    // in `inject`; install that service's bridge projection on first read.
+    if (Object.prototype.hasOwnProperty.call(services, name) || serviceNames.has(name)) {
+      installBridgeProjections({ ...scope, serviceNames: [name] });
+      if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    }
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
@@ -9022,6 +9028,12 @@ try {
     throw new Error('a missing executable must reject');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
+  }
+  delete serviceRegistry.sessions;
+  serviceOwners.delete('sessions');
+  const undeclared = makeContextView({ services: { sessions: {} }, serviceNames: ['sessions'], env: {} }, {}).ctxObj;
+  if (typeof undeclared.get('sessions')?.get !== 'function') {
+    throw new Error('ctx.get of an undeclared native service must return its bridge projection');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
