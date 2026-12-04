@@ -2496,6 +2496,9 @@ pub struct BrowserBackendOptions {
     /// Days a trashed session is kept before it is purged; validated by
     /// [`crate::session_trash::validate_retention_days`] when the backend opens.
     pub trash_retention_days: u32,
+    /// Age below which an unreferenced attachment object is kept, so an upload
+    /// that no session log mentions yet survives the cleanup.
+    pub attachment_sweep_grace: Duration,
 }
 
 impl Default for BrowserBackendOptions {
@@ -2515,6 +2518,7 @@ impl Default for BrowserBackendOptions {
             plugin_profile_dir: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
             trash_retention_days: crate::session_trash::DEFAULT_RETENTION_DAYS,
+            attachment_sweep_grace: Duration::from_secs(24 * 60 * 60),
         }
     }
 }
@@ -3342,6 +3346,10 @@ pub struct BrowserBackend {
     trash: crate::session_trash::TrashStore,
     /// Days a trashed session is kept before the automatic purge.
     trash_retention_days: u32,
+    /// Versioned attachment store root swept for unreferenced objects.
+    attachment_root: PathBuf,
+    /// Unreferenced attachment objects younger than this are kept.
+    attachment_sweep_grace: Duration,
     /// Spill store of the booted profile, when it has one.
     spill: SyncMutex<Option<Arc<dyn dsh_spill_spill::units::u029b::SpillStore>>>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
@@ -4022,6 +4030,13 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             trash,
             trash_retention_days: options.trash_retention_days,
+            attachment_root: options
+                .attachment_home
+                .clone()
+                .unwrap_or_else(|| state_root.to_path_buf())
+                .join("attachments")
+                .join("v1"),
+            attachment_sweep_grace: options.attachment_sweep_grace,
             spill: SyncMutex::new(None),
             command_serving: SyncMutex::new(None),
             skills: browser_skills,
@@ -6494,9 +6509,70 @@ impl BrowserBackend {
     /// so an interrupted purge never leaves a session that cannot open.
     /// Children go before their parent, so a failure keeps the parent purgeable.
     async fn session_purge(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let outcome = self.purge_one(&request.session_id).await;
+        self.sweep_attachments().await;
+        outcome
+    }
+
+    /// Purge one session without the attachment sweep, which batch callers
+    /// run once at the end.
+    async fn purge_one(&self, session_id: &str) -> Result<Value, RemoteFailure> {
         let _create_guard = self.session_create_lock.lock().await;
         let _mutation = self.workspace_mutations.lock().await;
-        self.purge_locked(&request.session_id).await
+        self.purge_locked(session_id).await
+    }
+
+    /// Delete attachment objects that no session log references, trashed
+    /// sessions included. Does nothing when any log cannot be read, because the
+    /// referenced set would be incomplete. Objects younger than the grace
+    /// period stay.
+    pub async fn sweep_attachments(&self) {
+        let snapshots = match self.persistence.list().await {
+            Ok(snapshots) => snapshots,
+            Err(error) => {
+                tracing::warn!("attachment cleanup skipped, listing sessions failed: {error}");
+                return;
+            }
+        };
+        let mut referenced = HashSet::new();
+        for snapshot in snapshots {
+            let id = snapshot.header.id.as_str();
+            match self.read_session(id).await {
+                Ok((_header, events)) => match serde_json::to_string(&events) {
+                    Ok(text) => dsh_attachment_attachment_local::units::u009b::sweep::collect_referenced(
+                        &text,
+                        &mut referenced,
+                    ),
+                    Err(error) => {
+                        tracing::warn!("attachment cleanup skipped, encoding session \"{id}\" failed: {error}");
+                        return;
+                    }
+                },
+                Err(error) => {
+                    tracing::warn!("attachment cleanup skipped, reading session \"{id}\" failed: {}", error.message);
+                    return;
+                }
+            }
+        }
+        let root = self.attachment_root.clone();
+        let grace = self.attachment_sweep_grace;
+        let swept = tokio::task::spawn_blocking(move || {
+            dsh_attachment_attachment_local::units::u009b::sweep::sweep_unreferenced(
+                &root,
+                &referenced,
+                grace,
+                std::time::SystemTime::now(),
+            )
+        })
+        .await;
+        match swept {
+            Ok(Ok(report)) if report.removed > 0 => {
+                tracing::info!("attachment cleanup removed {} objects", report.removed);
+            }
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => tracing::warn!("attachment cleanup failed: {error}"),
+            Err(error) => tracing::warn!("attachment cleanup task failed: {error}"),
+        }
     }
 
     /// [`Self::session_purge`] with both session locks held by the caller.
@@ -6585,12 +6661,7 @@ impl BrowserBackend {
                 deleted.push(session_id);
                 continue;
             }
-            match self
-                .session_purge(SessionDeleteRequest {
-                    session_id: session_id.clone(),
-                })
-                .await
-            {
+            match self.purge_one(&session_id).await {
                 Ok(value) => {
                     if let Some(ids) = value["deletedSessionIds"].as_array() {
                         removed.extend(ids.iter().filter_map(Value::as_str).map(str::to_owned));
@@ -6604,6 +6675,7 @@ impl BrowserBackend {
                 })),
             }
         }
+        self.sweep_attachments().await;
         encode(json!({
             "deleted": deleted,
             "deletedSessionIds": removed,
@@ -6617,16 +6689,12 @@ impl BrowserBackend {
     pub async fn purge_expired_trash(&self, now_ms: i64) -> Vec<String> {
         let mut purged = Vec::new();
         for id in self.trash.expired(now_ms, self.trash_retention_days) {
-            match self
-                .session_purge(SessionDeleteRequest {
-                    session_id: id.clone(),
-                })
-                .await
-            {
+            match self.purge_one(&id).await {
                 Ok(_) => purged.push(id),
                 Err(error) => tracing::warn!("auto-purging trashed session \"{id}\" failed: {}", error.message),
             }
         }
+        self.sweep_attachments().await;
         purged
     }
 
@@ -7447,6 +7515,7 @@ pub async fn compose_dispatcher_for_profile_host(
             directory_picker: resolve_directory_picker_backend(&facts),
             plugin_profile_dir: profile_dir.map(Path::to_path_buf),
             trash_retention_days: crate::session_trash::retention_days_from_env()?,
+            attachment_sweep_grace: crate::session_trash::sweep_grace_from_env()?,
             ..BrowserBackendOptions::default()
         },
         profile.map(|profile| (profile, &mut dispatcher)),
@@ -13841,6 +13910,7 @@ mod tests {
             &root.join("state"),
             BrowserBackendOptions {
                 trash_retention_days: retention_days,
+                attachment_sweep_grace: Duration::ZERO,
                 ..BrowserBackendOptions::default()
             },
         )
@@ -13986,6 +14056,53 @@ mod tests {
         assert_eq!(*spill.0.lock().unwrap(), ["first", "second"]);
         assert_eq!(backend.baseline().items[0].session_ids, ["third"]);
         assert!(backend.read_session("third").await.is_ok(), "other sessions stay");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_removes_orphaned_attachments_but_keeps_ones_a_fork_still_references() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-attachments", 30).await;
+        let objects = root.join("state/attachments/v1/objects");
+        let digest = |seed: char| std::iter::repeat_n(seed, 64).collect::<String>();
+        let object = |seed: char| {
+            let digest = digest(seed);
+            let path = objects.join(&digest[..2]).join(&digest);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"image").unwrap();
+            path
+        };
+        let (shared, only_first, orphan) = (object('a'), object('b'), object('c'));
+        let reference = |seed: char| {
+            event(
+                "session/title",
+                0,
+                json!({"title": "with image", "attachmentId": format!("sha256:{}", digest(seed))}),
+            )
+            .unwrap()
+        };
+        // `second` is a fork of `first`: both reference the shared object.
+        backend
+            .append_events("first", vec![reference('a'), reference('b')])
+            .await
+            .unwrap();
+        backend.append_events("second", vec![reference('a')]).await.unwrap();
+
+        // Nothing is purged yet, but the sweep already removes the orphan.
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists() && !orphan.exists());
+
+        // Trashed sessions still count as references.
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists());
+
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(shared.exists(), "the fork still references the shared image");
+        assert!(!only_first.exists(), "no log references it any more");
         std::fs::remove_dir_all(root).unwrap();
     }
 

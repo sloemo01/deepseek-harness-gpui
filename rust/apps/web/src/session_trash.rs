@@ -66,6 +66,24 @@ pub fn retention_days_from_env() -> Result<u32, String> {
     }
 }
 
+/// Read the attachment cleanup grace period from
+/// `DSH_ATTACHMENT_SWEEP_GRACE_SECONDS`; unset means 24 hours.
+///
+/// # Errors
+/// Returns a message when the variable is not a non-negative integer.
+pub fn sweep_grace_from_env() -> Result<std::time::Duration, String> {
+    match std::env::var("DSH_ATTACHMENT_SWEEP_GRACE_SECONDS") {
+        Err(_) => Ok(std::time::Duration::from_secs(24 * 60 * 60)),
+        Ok(text) => text
+            .trim()
+            .parse::<u64>()
+            .map(std::time::Duration::from_secs)
+            .map_err(|_| {
+                format!("DSH_ATTACHMENT_SWEEP_GRACE_SECONDS must be an integer, got {text:?}")
+            }),
+    }
+}
+
 /// File-backed trashed-session set; every mutation is written before it returns.
 pub struct TrashStore {
     path: PathBuf,
