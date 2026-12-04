@@ -36,6 +36,32 @@ const UNPIN_SIZE: f32 = 28.0;
 pub(super) enum Panel {
     Plugins,
     Schedules,
+    /// A third-party `sidebar.panellist` launcher; its page is the `main`
+    /// slot entry keyed by the same id, shown in a plugin surface frame.
+    External(&'static str),
+}
+
+/// Third-party panel launchers, in catalog order. Ids are interned once each,
+/// so `Panel` stays `Copy`.
+pub(super) fn external_panels() -> Vec<Panel> {
+    thread_local! {
+        static INTERNED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    super::plugin_bridge::catalog()
+        .into_iter()
+        .filter(|entry| entry.slot == "sidebar.panellist")
+        .filter_map(|entry| entry.id)
+        .map(|id| {
+            INTERNED.with_borrow_mut(|interned| {
+                let found = interned.iter().copied().find(|known| *known == id);
+                Panel::External(found.unwrap_or_else(|| {
+                    let leaked: &'static str = Box::leak(id.into_boxed_str());
+                    interned.push(leaked);
+                    leaked
+                }))
+            })
+        })
+        .collect()
 }
 
 impl Panel {
@@ -46,6 +72,7 @@ impl Panel {
         match self {
             Self::Plugins => "plugins",
             Self::Schedules => "schedules",
+            Self::External(id) => id,
         }
     }
 
@@ -53,6 +80,7 @@ impl Panel {
         match self {
             Self::Plugins => "plugin-pinwheel-outline",
             Self::Schedules => "clock-outline",
+            Self::External(_) => "flat-list-outline",
         }
     }
 
@@ -60,12 +88,18 @@ impl Panel {
         match self {
             Self::Plugins => cx.t("pluginManager", "panel"),
             Self::Schedules => cx.t("schedule.manager", "panel"),
+            Self::External(id) => super::plugin_bridge::catalog()
+                .into_iter()
+                .find(|entry| entry.slot == "sidebar.panellist" && entry.id.as_deref() == Some(id))
+                .and_then(|entry| entry.label)
+                .unwrap_or_else(|| id.to_owned())
+                .into(),
         }
     }
 
     /// The Plugins launcher always shows and never enters the More menu.
     pub(super) fn fixed(self) -> bool {
-        self == Self::Plugins
+        matches!(self, Self::Plugins | Self::External(_))
     }
 }
 
@@ -222,6 +256,8 @@ impl Hero {
                     page.update(cx, |page, cx| page.refresh(cx));
                 }
             }
+            // The plugin runtime renders the page; nothing to prepare.
+            Panel::External(_) => {}
         }
         // No session is selected while a panel fills the main column.
         self.publish_sessions(window, cx);
@@ -268,6 +304,13 @@ impl Hero {
         let page = match self.pages.active? {
             Panel::Plugins => self.pages.plugins.clone()?.into_any_element(),
             Panel::Schedules => self.pages.automation.clone()?.into_any_element(),
+            Panel::External(id) => div()
+                .size_full()
+                .child(super::plugin_bridge::surface(
+                    format!("main-{id}"),
+                    serde_json::json!({ "kind": "slot", "slot": "main", "key": id }).to_string(),
+                ))
+                .into_any_element(),
         };
         Some(
             div()
@@ -331,6 +374,7 @@ impl Hero {
             .children(
                 Panel::ALL
                     .into_iter()
+                    .chain(external_panels())
                     .filter(|panel| self.pages.pinned(*panel))
                     .map(|panel| {
                         self.panel_row(panel, wide, enter_opacity, cx)

@@ -9,7 +9,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use gpui::{Bounds, IntoElement, Pixels, Styled};
+use gpui::{Bounds, IntoElement, ParentElement, Pixels, Styled, div};
 use wasm_bindgen::{JsCast, JsValue};
 
 /// Runtime page path, relative to the GPUI document.
@@ -54,6 +54,7 @@ struct Surface {
 pub(super) struct SlotEntry {
     pub slot: String,
     pub key: Option<String>,
+    pub id: Option<String>,
     pub label: Option<String>,
 }
 
@@ -222,8 +223,12 @@ pub(super) fn viewport(id: String) -> impl IntoElement {
 pub(super) fn sweep() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {},
-        |_, (), _, _| {
+        |_, (), window, _| {
             ensure_mounted();
+            // Plugin launchers and seats appear once the runtime lists them.
+            if booting() {
+                window.request_animation_frame();
+            }
             if !PAINTED.replace(false) {
                 RUNTIME.with_borrow(|runtime| {
                     if let Some(runtime) = runtime {
@@ -262,6 +267,21 @@ fn runtime_bridge() -> Option<JsValue> {
 /// Third-party registrations of the slots GPUI hosts; empty until the runtime
 /// has booted.
 pub(super) fn catalog() -> Vec<SlotEntry> {
+    thread_local! {
+        static CACHE: RefCell<(f64, Vec<SlotEntry>)> = const { RefCell::new((f64::NEG_INFINITY, Vec::new())) };
+    }
+    // Seats ask several times per frame; registrations change rarely.
+    let now = js_sys::Date::now();
+    CACHE.with_borrow_mut(|(read_at, entries)| {
+        if now - *read_at > 250.0 {
+            *entries = read_catalog();
+            *read_at = now;
+        }
+        entries.clone()
+    })
+}
+
+fn read_catalog() -> Vec<SlotEntry> {
     ensure_mounted();
     let Some(rows) = runtime_bridge().and_then(|bridge| call(&bridge, "catalog", None)) else {
         return Vec::new();
@@ -269,7 +289,12 @@ pub(super) fn catalog() -> Vec<SlotEntry> {
     js_sys::Array::from(&rows)
         .iter()
         .filter_map(|row| {
-            Some(SlotEntry { slot: text(&row, "slot")?, key: text(&row, "key"), label: text(&row, "label") })
+            Some(SlotEntry {
+                slot: text(&row, "slot")?,
+                key: text(&row, "key"),
+                id: text(&row, "id"),
+                label: text(&row, "label"),
+            })
         })
         .collect()
 }
@@ -277,6 +302,21 @@ pub(super) fn catalog() -> Vec<SlotEntry> {
 /// Whether some third-party plugin registered into `slot`.
 pub(super) fn has_slot(slot: &str) -> bool {
     catalog().iter().any(|entry| entry.slot == slot)
+}
+
+/// Painted rectangles of surface `id`, in frame coordinates.
+fn measured_rects(id: &str) -> Vec<(f64, f64, f64, f64)> {
+    let Some(size) = runtime_bridge().and_then(|bridge| call(&bridge, "measure", Some(&JsValue::from_str(id)))) else {
+        return Vec::new();
+    };
+    let Ok(rects) = js_sys::Reflect::get(&size, &JsValue::from_str("rects")) else { return Vec::new() };
+    js_sys::Array::from(&rects)
+        .iter()
+        .filter_map(|rect| {
+            let field = |name: &str| js_sys::Reflect::get(&rect, &JsValue::from_str(name)).ok()?.as_f64();
+            Some((field("x")?, field("y")?, field("width")?, field("height")?))
+        })
+        .collect()
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.
@@ -349,4 +389,38 @@ pub(super) fn surface(id: String, content: String) -> impl IntoElement {
         },
     )
     .size_full()
+}
+
+/// A window-sized surface for overlay slots: the frame covers the window but
+/// only the rectangles its content paints are visible and take input.
+pub(super) fn overlay(id: &'static str, slot: &'static str) -> impl IntoElement {
+    let content = serde_json::json!({ "kind": "slot", "slot": slot }).to_string();
+    div()
+        .absolute()
+        .inset_0()
+        .child(surface(id.to_owned(), content))
+        .child(
+            gpui::canvas(
+                |_, _, _| {},
+                move |_, (), _, _| {
+                    let rects = measured_rects(id);
+                    let clip = if rects.is_empty() {
+                        "inset(100%)".to_owned()
+                    } else {
+                        let path: String = rects
+                            .iter()
+                            .map(|(x, y, w, h)| format!("M{x} {y}h{w}v{h}h{}z", -w))
+                            .collect();
+                        format!("path('{path}')")
+                    };
+                    SURFACES.with_borrow(|surfaces| {
+                        if let Some(surface) = surfaces.get(id) {
+                            surface.element.style().set_property("clip-path", &clip).ok();
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_0(),
+        )
 }

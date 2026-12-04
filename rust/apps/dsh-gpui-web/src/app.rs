@@ -1069,6 +1069,12 @@ impl Render for Hero {
             )
             .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
             .child(browser::sweep())
+            .when(plugin_bridge::has_slot("conversation.input.overlay"), |root| {
+                root.child(plugin_bridge::overlay("overlay-input", "conversation.input.overlay"))
+            })
+            .when(plugin_bridge::has_slot("shell.overlay"), |root| {
+                root.child(plugin_bridge::overlay("overlay-shell", "shell.overlay"))
+            })
             .child(plugin_bridge::sweep())
             .into_any_element()
     }

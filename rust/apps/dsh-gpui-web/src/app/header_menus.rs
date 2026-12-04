@@ -442,7 +442,8 @@ impl Hero {
                             .child(self.environment_section(cx))
                             .children(self.subagents_section(cx))
                             .children(self.team_section(cx))
-                            .children(self.jobs_section()),
+                            .children(self.jobs_section())
+                            .children(plugin_panel_sections()),
                     ),
             )
             .child(bar)
@@ -833,4 +834,25 @@ fn download(session: &str, log: &ExportedLog) -> Result<(), String> {
     anchor.click();
     web_sys::Url::revoke_object_url(&href).map_err(|value| format!("{value:?}"))?;
     Ok(())
+}
+
+/// Third-party `conversation.session.panel.section` entries, in one surface
+/// frame sized to their content.
+fn plugin_panel_sections() -> Option<AnyElement> {
+    const SLOT: &str = "conversation.session.panel.section";
+    const SURFACE: &str = "session-panel-sections";
+    if !super::plugin_bridge::has_slot(SLOT) {
+        return None;
+    }
+    let height = super::plugin_bridge::measure(SURFACE).map_or(40.0, |(_, height)| height.max(1.0));
+    Some(
+        div()
+            .w_full()
+            .h(px(height))
+            .child(super::plugin_bridge::surface(
+                SURFACE.to_owned(),
+                serde_json::json!({ "kind": "slot", "slot": SLOT }).to_string(),
+            ))
+            .into_any_element(),
+    )
 }

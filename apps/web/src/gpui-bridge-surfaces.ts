@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import { tabInfoFactory } from '@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts'
 
 /** Slots GPUI hosts, with the dispatch kind of their original declaration. */
 export const MAPPED_SLOTS = {
@@ -38,10 +39,18 @@ export function mirrorKey(slot: MappedSlot): string {
   return `gpui.bridge.${slot}`
 }
 
+/** Slot-level injections the original declarations carry, which entry components rely on. */
+const MIRROR_INJECT: Partial<Record<MappedSlot, object>> = {
+  'sidebar.right.pane.tab': { hooks: { tabInfo: tabInfoFactory } },
+  'sidebar.right.pane.tab.title': { hooks: { tabInfo: tabInfoFactory } },
+}
+
 /** Child declarations of the runtime outlet: one root-scoped mirror per mapped slot. */
-export function mirrorChildren(): Record<string, { kind: string; scope: 'root' }> {
-  return Object.fromEntries(Object.entries(MAPPED_SLOTS)
-    .map(([slot, kind]) => [mirrorKey(slot as MappedSlot), { kind, scope: 'root' as const }]))
+export function mirrorChildren(): Record<string, { kind: string; scope: 'root'; inject?: object }> {
+  return Object.fromEntries(Object.entries(MAPPED_SLOTS).map(([slot, kind]) => {
+    const inject = MIRROR_INJECT[slot as MappedSlot]
+    return [mirrorKey(slot as MappedSlot), { kind, scope: 'root' as const, ...inject === undefined ? {} : { inject } }]
+  }))
 }
 
 /** What one surface frame shows. */
@@ -78,12 +87,83 @@ interface Surface {
   dispose: () => void
 }
 
+/** Nearest ancestor that generates a box (`display: contents` elements do not). */
+function layoutParent(element: Element): Element | null {
+  let parent = element.parentElement
+  while (parent !== null && parent.ownerDocument.defaultView?.getComputedStyle(parent).display === 'contents') parent = parent.parentElement
+  return parent
+}
+
+/**
+ * Hook context for one GPUI-hosted plugin tab: the right sidebar's tab
+ * information hooks read a single-pane layout holding just this tab, expanded
+ * and active. Navigation is the tab's own key; tab actions that would move or
+ * open other sidebar tabs are unavailable in the GPUI dock.
+ */
+function tabHookContext(key: string, title: boolean, signal: AbortSignal): Record<string, unknown> {
+  const tabId = `gpui:${key}`
+  const layout = {
+    nodes: { 'gpui-pane': { kind: 'pane', id: 'gpui-pane', tabs: [tabId], activeTabId: tabId, host: 'dock' } },
+    tabs: { [tabId]: { id: tabId, kind: key, contentId: key, title: key } },
+    rootId: 'gpui-pane',
+    floats: [],
+    activePaneId: 'gpui-pane',
+    expanded: true,
+    mode: 'docked',
+  }
+  const state = { bySession: new Proxy({}, { get: () => ({ layout }) }) }
+  const navigation = { address: key, params: undefined, revision: 0 }
+  const unavailable = (operation: string) => (): void => {
+    console.warn(`plugin bridge: tab action ${operation} is not available in the GPUI dock`)
+  }
+  return {
+    shortcuts: [],
+    tabId,
+    title,
+    fullscreen: false,
+    active: true,
+    signal,
+    actions: { bindCommands: () => () => {}, openResource: unavailable('openResource'), openTab: unavailable('openTab'), close: unavailable('close') },
+    useStore: (select: (value: typeof state) => unknown) => select(state),
+    useTabNavigation: () => navigation,
+  }
+}
+
+/** Hidden runtime element the tab title components render into, to read their text. */
+function titleElement(): HTMLElement {
+  let element = document.getElementById('dsh-plugin-titles')
+  if (element === null) {
+    element = document.createElement('div')
+    element.id = 'dsh-plugin-titles'
+    element.setAttribute('aria-hidden', 'true')
+    element.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;white-space:nowrap'
+    document.body.append(element)
+  }
+  return element
+}
+
+/** Text the title entry `key` rendered, when it rendered any. */
+function renderedTitle(key: string): string | undefined {
+  for (const span of titleElement().children) {
+    if (span.getAttribute('data-title-key') !== key) continue
+    const text = span.textContent?.trim()
+    // A title that only echoes the tab record's title shows the key, which is no label.
+    return text === undefined || text === '' || text === key ? undefined : text
+  }
+  return undefined
+}
+
+/** Slots whose entries float over the whole window. */
+const OVERLAY_SLOTS: ReadonlySet<MappedSlot> = new Set(['shell.overlay', 'conversation.input.overlay'])
+
 /** Runtime state for every attached surface and the mirror twins. */
 export class SurfaceHost {
   private readonly surfaces = new Map<string, Surface>()
   private readonly twins = new Map<MappedSlot, (() => void)[]>()
   private readonly listeners = new Set<() => void>()
   private version = 0
+  /** Never aborted: GPUI-hosted tabs live as long as the runtime page. */
+  private readonly lifetime = new AbortController()
   /** Session the session-scoped twins inject. */
   session: string | undefined
 
@@ -132,7 +212,9 @@ export class SurfaceHost {
     for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) {
       for (const entry of this.slots.entries(slot)) {
         if (!isThirdParty(entry)) continue
-        const label = typeof entry.options.label === 'function' ? entry.options.label() : entry.options.label
+        const label = typeof entry.options.label === 'function'
+          ? entry.options.label()
+          : entry.options.label ?? (slot === 'sidebar.right.pane.tab' && entry.options.key !== undefined ? renderedTitle(entry.options.key) : undefined)
         rows.push({
           slot,
           order: entry.options.order ?? 0,
@@ -192,11 +274,18 @@ export class SurfaceHost {
       if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
       if (style?.display !== 'block') width = Math.max(width, rect.right)
       height = Math.max(height, rect.bottom)
-      if (style?.position === 'fixed' || style?.position === 'absolute' || element.parentElement === surface.container) {
+      if (style?.position === 'fixed' || style?.position === 'absolute' || layoutParent(element) === surface.container) {
         rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
       }
     }
     return { width: Math.ceil(width), height: Math.ceil(height), rects }
+  }
+
+  /** Keys of the third-party `sidebar.right.pane.tab.title` entries. */
+  private titleKeys(): string[] {
+    return this.slots.entries('sidebar.right.pane.tab.title')
+      .filter(isThirdParty)
+      .flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key])
   }
 
   subscribe(listener: () => void): () => void {
@@ -210,20 +299,29 @@ export class SurfaceHost {
     renderFactorySlot: (name: string, props: object) => ReactNode
   }): ReactNode => {
     useSyncExternalStore(listener => this.subscribe(listener), () => this.version)
-    return [...this.surfaces].map(([id, surface]) => {
+    const titles = this.titleKeys().map(key => createElement('span', { key, 'data-title-key': key },
+      renderSlot(mirrorKey('sidebar.right.pane.tab.title'), {}, { entryKey: key, hookContext: tabHookContext(key, true, this.lifetime.signal) })))
+    return [createPortal(titles, titleElement(), 'titles'), ...[...this.surfaces].map(([id, surface]) => {
       const { content } = surface
       const body = content.kind === 'settings.section'
         ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
         : renderSlot(mirrorKey(content.slot), content.owner ?? {}, {
           ...content.key === undefined ? {} : { entryKey: content.key },
           ...content.only === undefined ? {} : { only: content.only },
+          ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
+            ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
+            : {},
         })
       // List slots lay their entries out in a row, as the original header and overlay seats do.
-      const style = content.kind === 'slot' && MAPPED_SLOTS[content.slot] === 'list' && content.slot !== 'conversation.session.panel.section'
-        ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
-        : { height: '100%' }
+      const style = content.kind === 'slot' && OVERLAY_SLOTS.has(content.slot)
+        ? { display: 'contents' }
+        : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
+          ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
+          : content.kind === 'slot' && content.slot === 'conversation.session.panel.section'
+            ? {}
+            : { height: '100%' }
       return createPortal(createElement('div', { className: 'dsh-plugin-surface-root', style }, body), surface.container, id)
-    })
+    })]
   }
 }
 
@@ -250,6 +348,22 @@ export function mirrorDocument(source: Document, target: Document): () => void {
     for (const name of to.getAttributeNames()) if (!from.hasAttribute(name)) to.removeAttribute(name)
     for (const name of from.getAttributeNames()) to.setAttribute(name, from.getAttribute(name) ?? '')
   }
+  // Icon sprites are body-level `<svg>` elements whose symbols `<use href="#id">` reaches by fragment.
+  const sprites = new Map<Element, Element>()
+  const syncSprites = (): void => {
+    for (const copy of sprites.values()) copy.remove()
+    sprites.clear()
+    for (const sprite of source.body.children) {
+      if (sprite.nodeName.toLowerCase() !== 'svg' || sprite.querySelector('symbol') === null) continue
+      const copy = target.importNode(sprite, true)
+      sprites.set(sprite, copy)
+      target.body.prepend(copy)
+    }
+  }
+  syncSprites()
+  const spriteObserver = new MutationObserver(syncSprites)
+  spriteObserver.observe(source.body, { childList: true })
+  for (const sprite of sprites.keys()) spriteObserver.observe(sprite, { childList: true, subtree: true, attributes: true })
   for (const node of source.head.childNodes) add(node)
   syncAttributes(source.documentElement, target.documentElement)
   syncAttributes(source.body, target.body)
@@ -277,6 +391,8 @@ export function mirrorDocument(source: Document, target: Document): () => void {
   observer.observe(source.body, { attributes: true })
   return () => {
     observer.disconnect()
+    spriteObserver.disconnect()
+    for (const copy of sprites.values()) copy.remove()
     for (const copy of copies.values()) copy.parentNode?.removeChild(copy)
     copies.clear()
   }

@@ -63,6 +63,11 @@ enum SavedTab {
     Terminal {
         id: String,
     },
+    /// A plugin tab; it shows once the plugin runtime has booted.
+    Plugin {
+        key: String,
+        title: String,
+    },
     /// A subagent's chat names its parent and mode.
     Chat {
         session: String,
@@ -105,8 +110,10 @@ impl SavedPane {
                     id: terminal.id.clone(),
                 }),
                 Tab::Files => SavedTab::Files,
-                // Plugin tabs are not restored: the plugin runtime boots after the dock does.
-                Tab::Plugin { .. } => continue,
+                Tab::Plugin { key, title } => SavedTab::Plugin {
+                    key: key.clone(),
+                    title: title.to_string(),
+                },
                 Tab::File { path, name } => SavedTab::File {
                     path: path.clone(),
                     name: name.to_string(),
@@ -241,6 +248,10 @@ impl Hero {
                 tabs.push(match tab {
                     SavedTab::Start => Tab::Start,
                     SavedTab::Files => Tab::Files,
+                    SavedTab::Plugin { key, title } => Tab::Plugin {
+                        key,
+                        title: title.into(),
+                    },
                     SavedTab::File { path, name } => Tab::File {
                         path,
                         name: name.into(),

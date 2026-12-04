@@ -3100,7 +3100,13 @@ impl Hero {
                         .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
                 ),
                 Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
-                Tab::Plugin { title, .. } => (div().into_any_element(), title.clone()),
+                Tab::Plugin { title, .. } => (
+                    icon("flat-list-outline")
+                        .size(16.0)
+                        .color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    title.clone(),
+                ),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
                         .size(16.0)
@@ -3136,7 +3142,7 @@ impl Hero {
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
             let glyph_width = match tab {
                 Tab::Browser(_) => 23.0,
-                Tab::Chat(_) | Tab::Diff { .. } | Tab::Plugin { .. } => 0.0,
+                Tab::Chat(_) | Tab::Diff { .. } => 0.0,
                 _ => 21.0,
             };
             let content = f32::from(title_width) + glyph_width + badge_width;
