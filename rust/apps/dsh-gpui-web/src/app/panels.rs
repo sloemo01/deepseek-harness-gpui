@@ -3783,7 +3783,7 @@ impl Hero {
                     .id(("review-file", at))
                     .flex()
                     .items_center()
-                    .gap(px(12.0))
+                    .gap(px(6.0))
                     .h(px(30.0))
                     .px(px(8.0))
                     .rounded(px(radius::MD))
@@ -3795,7 +3795,7 @@ impl Hero {
                         hero.panels.review_menu = false;
                         hero.update_review(&key, |selected, _, _| *selected = at, window, cx);
                     }))
-                    .child(div().min_w_0().truncate().child(entry.display.clone()))
+                    .child(div().flex_1().pr(px(6.0)).whitespace_nowrap().child(entry.display.clone()))
                     .child(counts(entry, cx))
                     .child(
                         div()
@@ -3880,7 +3880,7 @@ impl Hero {
             .border_b(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .children(selector)
-            .children(file.map(|file| counts(file, cx)))
+            .children(file.map(|file| counts(file, cx).pl(px(6.0))))
             .child(
                 div()
                     .flex()
