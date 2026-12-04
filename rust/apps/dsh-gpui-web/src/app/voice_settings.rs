@@ -321,7 +321,9 @@ impl VoiceSettingsCard {
             .map(|option| option.id.clone())
             .collect::<Vec<_>>();
         let selected = selected.to_owned();
-        let disabled = disabled || choices.is_empty();
+        // Oracle native `<select>` stays enabled with only unavailable options;
+        // it just has nothing to pick.
+        let inert = choices.is_empty();
         let diagnostic = match id.as_ref() {
             "voice-mic" => Some(0),
             "voice-provider" => Some(1),
@@ -337,8 +339,8 @@ impl VoiceSettingsCard {
             .gap(px(6.0))
             .w_full()
             .min_w_0()
+            .h(px(32.0))
             .px(px(10.0))
-            .py(px(6.0))
             .rounded(px(6.0))
             .border(px(0.5))
             .border_color(palette.alias_border_l1)
@@ -361,6 +363,8 @@ impl VoiceSettingsCard {
         };
         let anchor = if disabled {
             anchor.opacity(0.4)
+        } else if inert {
+            anchor
         } else {
             let click_id = id.clone();
             let click_selected = selected.clone();
@@ -426,7 +430,7 @@ impl VoiceSettingsCard {
         let owner = cx.entity();
         let close_owner = owner.clone();
         let menu = Menu::new(
-            highlight.is_some() && !disabled,
+            highlight.is_some() && !disabled && !inert,
             anchor.into_any_element(),
             move |_, cx| {
                 close_owner.update(cx, |this, cx| {
@@ -456,6 +460,7 @@ impl VoiceSettingsCard {
         let row = div()
             .flex()
             .text_size(px(13.0))
+            .line_height(px(16.0))
             .gap(px(12.0))
             .child(label)
             .child(field);
@@ -501,7 +506,9 @@ impl Render for VoiceSettingsCard {
             .flex()
             .flex_col()
             .gap(px(12.0))
-            .py(px(12.0))
+            // Oracle `.preferences` margin: 18px, after the details divider.
+            .pt(px(20.0))
+            .pb(px(12.0))
             .text_color(palette.alias_label_primary);
 
         let state = self.readiness.state().clone();
@@ -599,7 +606,7 @@ impl Render for VoiceSettingsCard {
                             cx,
                         ),
                     )
-                    .child(label_style(preferences.location_copy));
+                    .child(div().text_size(px(13.0)).line_height(px(16.0)).child(preferences.location_copy));
             }
             for provider in &catalog.providers {
                 let interaction = self.prep.interaction(provider.id.0.as_str());
