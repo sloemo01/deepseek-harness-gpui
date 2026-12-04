@@ -140,6 +140,7 @@ impl Hero {
         self.more_open = false;
         self.pages.account_menu = false;
         self.settings.open = true;
+        super::plugin_bridge::ensure_mounted();
         crate::diagnostics::set_settings_open(true);
         self.settings.focus.focus(window);
         self.load_settings(window, cx);

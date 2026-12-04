@@ -84,6 +84,8 @@ pub(super) struct Settings {
     writable: bool,
     failed: bool,
     section: Section,
+    /// Selected plugin-registered section; overrides `section` while set.
+    plugin: Option<String>,
     /// Accepted General values; read by the conversation.
     pub(super) general: GeneralControlsState,
     revisions: HashMap<String, u64>,
@@ -173,6 +175,7 @@ impl Settings {
             writable: false,
             failed: false,
             section: Section::General,
+            plugin: None,
             general: {
                 // The oracle shows the coding view until the user turns it off.
                 let mut general = GeneralControlsState::for_client(false);
@@ -513,12 +516,19 @@ impl Hero {
         let height = (f32::from(viewport.height) - 48.0).clamp(320.0, 800.0);
         let width = (f32::from(viewport.width) - 32.0).min(824.0);
         crate::diagnostics::clear_pairing_deny_bounds();
-        let body = match self.settings.section {
+        if super::plugin_bridge::pending(self.settings.plugin.as_deref()) {
+            window.request_animation_frame();
+        }
+        let body = if let Some(id) = self.settings.plugin.clone() {
+            div().size_full().child(super::plugin_bridge::viewport(id)).into_any_element()
+        } else {
+            match self.settings.section {
             Section::General => self.general_section(window, cx).into_any_element(),
             Section::Models => self.settings.models.clone().into_any_element(),
             Section::AgentPresets => self.presets_section_view(window, cx),
             Section::RemoteConnection => self.remote_section(cx).into_any_element(),
             other => self.pending_section(other, cx).into_any_element(),
+            }
         };
         div()
             .id("settings-backdrop")
@@ -728,7 +738,7 @@ impl Hero {
             .pt(px(10.0))
             .px(px(12.0))
             .children(Section::ALL.into_iter().map(|section| {
-                let active = self.settings.section == section;
+                let active = self.settings.plugin.is_none() && self.settings.section == section;
                 div()
                     .id(SharedString::from(format!(
                         "settings-nav-{}",
@@ -754,7 +764,8 @@ impl Hero {
                             hero.open_panel(super::pages::Panel::Plugins, window, cx);
                             return;
                         }
-                        let changed = hero.settings.section != section;
+                        let changed = hero.settings.plugin.take().is_some()
+                            || hero.settings.section != section;
                         if changed {
                             hero.settings.remote.stop_pairing_poll();
                         }
@@ -777,6 +788,38 @@ impl Hero {
                             .color(p.alias_label_primary),
                     )
                     .child(section.label(cx))
+            }))
+            .children(super::plugin_bridge::sections().into_iter().map(|section| {
+                let active = self.settings.plugin.as_deref() == Some(section.id.as_str());
+                let id = section.id.clone();
+                div()
+                    .id(SharedString::from(format!("settings-nav-plugin-{}", section.id)))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(40.0))
+                    .pl(px(12.0))
+                    .rounded(px(10.0))
+                    .cursor_pointer()
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .when(active, |row| row.bg(p.specific_sidebar_nav_item_active))
+                    .when(!active, |row| {
+                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    })
+                    .on_click(cx.listener(move |hero, _, _, cx| {
+                        hero.settings.remote.stop_pairing_poll();
+                        hero.settings.plugin = Some(id.clone());
+                        hero.settings.menu = None;
+                        cx.notify();
+                    }))
+                    .child(
+                        icon("personalization-outline")
+                            .medium()
+                            .size(16.0)
+                            .color(p.alias_label_primary),
+                    )
+                    .child(SharedString::from(section.label))
             }))
     }
 
