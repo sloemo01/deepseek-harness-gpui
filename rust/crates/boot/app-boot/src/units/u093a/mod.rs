@@ -300,6 +300,9 @@ pub async fn boot_with(
         json!({
             "name": profile.name,
             "dir": profile.directory,
+            "home": home,
+            "cwd": cwd,
+            "patchPath": profile.directory.join(PATCH_FILENAME),
         }),
     );
     let mut preset_registry = registry.clone();

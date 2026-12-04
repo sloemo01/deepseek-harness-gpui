@@ -86,6 +86,24 @@ pub trait JsCommandMirror: Send + Sync {
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
 
+/// Registers agent preset definitions captured from a JS activation on the
+/// native preset registry, owned by the activating plugin's context.
+#[async_trait]
+pub trait JsAgentPresetMirror: Send + Sync {
+    /// Register `definition` as an effect of `ctx`.
+    ///
+    /// @param ctx - the activating plugin's context, which owns the preset.
+    /// @param definition - the JSON preset definition the plugin passed.
+    /// @returns an error when the definition is invalid or duplicates a preset.
+    async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> anyhow::Result<()>;
+}
+
+/// Sized service wrapper publishing one [`JsAgentPresetMirror`].
+pub struct JsAgentPresetMirrorService(pub Arc<dyn JsAgentPresetMirror>);
+
+/// Canonical Cordis service key of the [`JsAgentPresetMirror`].
+pub const JS_AGENT_PRESET_MIRROR_SERVICE_KEY: &str = "cordis.jsAgentPresetMirror";
+
 /// Canonical Cordis service key under which the native commands composition
 /// mounts its [`JsCommandMirror`].
 pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
@@ -842,6 +860,9 @@ pub struct JsActivation {
     pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
     #[serde(default)]
     pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
+    /// Preset definitions passed to `ctx.agentPresets.register` during apply.
+    #[serde(default)]
+    pub agent_preset_captures: Vec<Value>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -1647,6 +1668,15 @@ impl Plugin for JsBridgePlugin {
                     .0
                     .mirror_directory(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
+            }
+        }
+
+        if !activation.agent_preset_captures.is_empty() {
+            let mirror = ctx
+                .get_str::<JsAgentPresetMirrorService>(JS_AGENT_PRESET_MIRROR_SERVICE_KEY)
+                .ok_or_else(|| anyhow::anyhow!("agentPresets.register needs the native agentPresets registry"))?;
+            for definition in &activation.agent_preset_captures {
+                mirror.0.mirror_preset(ctx, definition).await?;
             }
         }
 
@@ -2894,5 +2924,64 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn agent_presets_register_reaches_the_native_mirror_after_apply() {
+        let dir = temp_dir("agent-presets");
+        std::fs::write(
+            dir.join("presets.mjs"),
+            r#"
+export const name = 'preset-fixture';
+export const inject = ['agentPresets'];
+export async function apply(ctx) {
+  await ctx.effect(() => ctx.agentPresets.register({ id: 'learning', name: 'Learning', plugins: [] }));
+}
+"#,
+        )
+        .unwrap();
+
+        struct Recording(std::sync::Mutex<Vec<Value>>);
+        #[async_trait]
+        impl JsAgentPresetMirror for Recording {
+            async fn mirror_preset(&self, _ctx: &Context, definition: &Value) -> anyhow::Result<()> {
+                self.0.lock().unwrap().push(definition.clone());
+                Ok(())
+            }
+        }
+        struct Registry(Arc<Recording>);
+        #[async_trait]
+        impl Plugin for Registry {
+            fn name(&self) -> &'static str {
+                "agent-presets"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("agentPresets", Arc::new(0_u8))?;
+                ctx.provide(
+                    JS_AGENT_PRESET_MIRROR_SERVICE_KEY,
+                    Arc::new(JsAgentPresetMirrorService(self.0.clone())),
+                )?;
+                Ok(())
+            }
+        }
+
+        let recording = Arc::new(Recording(std::sync::Mutex::new(Vec::new())));
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&Registry(recording.clone())).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("preset-fixture", "./presets.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            *recording.0.lock().unwrap(),
+            vec![json!({ "id": "learning", "name": "Learning", "plugins": [] })]
+        );
     }
 }

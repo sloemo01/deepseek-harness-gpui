@@ -969,6 +969,15 @@ pub async fn run_profile_pnpm(
                             ));
                         }
                     }
+                    // Oracle: a newly written bundle whose patch cannot be read
+                    // is rejected and rolled back, not left installed.
+                    if options.expected.is_none()
+                        && !untouched
+                        && manifest.bundle().is_some()
+                        && let Err(error) = patch_files_validate(&package_dir, &manifest)
+                    {
+                        found.push(format!("Cannot validate installed package {name}: Error: {error}"));
+                    }
                     let mut candidates = vec![manifest_value(&manifest)];
                     candidates.extend(
                         bundle_component_manifests(
