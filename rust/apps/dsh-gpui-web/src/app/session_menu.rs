@@ -319,8 +319,12 @@ impl Hero {
         self.publish_sessions(window, cx);
     }
 
-    /// Viewing a session reads its completed turns, keeping a manual mark.
+    /// Viewing a session in the main chat reads its completed turns, keeping
+    /// a manual mark; a side chat leaves them unread.
     pub(super) fn acknowledge_open_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.embedded() {
+            return;
+        }
         let Some(id) = self.turn.session.clone() else {
             return;
         };
