@@ -537,15 +537,7 @@ fn skeleton_bar(
         .with_animation(
             id,
             Animation::new(Duration::from_millis(2000)).repeat(),
-            |element, progress| {
-                // Piecewise-linear keys of the oracle's keyframes.
-                let opacity = if progress < 0.4 {
-                    1.0 - 0.4 * (progress / 0.4)
-                } else {
-                    0.6 + 0.4 * ((progress - 0.4) / 0.6)
-                };
-                element.opacity(opacity)
-            },
+            |element, progress| element.opacity(super::super::u157a::view::skeleton_opacity(progress)),
         )
         .into_any_element()
 }
