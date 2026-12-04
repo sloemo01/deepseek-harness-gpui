@@ -330,6 +330,13 @@ impl WebHostState {
             .filter(|server| server.has_named_route(pathname))
     }
 
+    /// The plugin route table when `pathname` names one of its upgrade routes.
+    pub(crate) fn plugin_upgrade_owner(&self, pathname: &str) -> Option<&Arc<WebServer>> {
+        self.plugin_routes
+            .get()
+            .filter(|server| server.upgrade_route(pathname).is_some())
+    }
+
     pub(crate) fn backend(&self) -> Option<&Arc<crate::backend::BrowserBackend>> {
         self.backend.get()
     }

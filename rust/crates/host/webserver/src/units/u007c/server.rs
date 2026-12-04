@@ -1351,6 +1351,24 @@ impl WebServer {
         response
     }
 
+    /// Apply `auth` to a caller the embedding host already authenticated, as
+    /// [`Self::serve_admitted`] does for HTTP routes.
+    /// @returns the Peer the route receives, or the status that refuses it.
+    pub fn admit_peer(
+        auth: &WebAuthenticationRule,
+        request: &WebAuthRequest,
+        peer: Option<WebPeer>,
+    ) -> Result<Option<WebPeer>, u16> {
+        match Self::auth_policy(auth, request) {
+            WebAuthPolicy::Deny => Err(403),
+            WebAuthPolicy::Required => match peer {
+                Some(peer) if !peer.signal.is_cancelled() => Ok(Some(peer)),
+                _ => Err(401),
+            },
+            WebAuthPolicy::Anonymous => Ok(peer),
+        }
+    }
+
     /// Dispatch one admitted upgrade through the oracle waterfall and then
     /// its registered protocol handler. The composed chain is per dispatch and
     /// dropped when the socket operation settles; retained memory remains the
