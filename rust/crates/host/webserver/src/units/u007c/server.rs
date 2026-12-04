@@ -1286,6 +1286,71 @@ impl WebServer {
         }
     }
 
+    /// Serve one HTTP exchange whose socket owner already authenticated the
+    /// caller as `peer` (`None`: no valid credential) instead of consulting
+    /// the authorization hooks. Request hooks, exact then longest-prefix
+    /// matching, the fallback seat, and method enforcement are as in
+    /// [`Self::serve_http`]; a deny route answers 403 and a route requiring a
+    /// Peer answers 401 without one.
+    pub async fn serve_admitted(
+        &self,
+        request: WebResourceRequest,
+        peer: Option<WebPeer>,
+    ) -> WebResponse {
+        let request_hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .request_hooks
+            .clone();
+        for (_, hook) in request_hooks {
+            if let Some(response) = hook(request.clone()).await {
+                return response;
+            }
+        }
+        let pathname = url_pathname(&request.url);
+        let Some(responder) = self.responder_for(&pathname) else {
+            return WebResponse::empty(404);
+        };
+        let auth_request = WebAuthRequest {
+            headers: request.headers.clone(),
+            method: Some(request.method.clone()),
+            url: request.url.clone(),
+            transport: WebTransport::Http,
+            signal: request.signal.clone(),
+            socket_destroyed: false,
+        };
+        let peer = match Self::auth_policy(&responder.auth, &auth_request) {
+            WebAuthPolicy::Deny => {
+                return WebResponse::new(403, b"forbidden".to_vec())
+                    .header("cache-control", "no-store");
+            }
+            WebAuthPolicy::Required => match peer {
+                Some(peer) if !peer.signal.is_cancelled() => Some(peer),
+                _ => {
+                    return WebResponse::new(401, b"unauthorized".to_vec())
+                        .header("cache-control", "no-store");
+                }
+            },
+            WebAuthPolicy::Anonymous => peer,
+        };
+        let handler_style = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .handler_routes
+            .contains(&(responder.kind, responder.path.clone()));
+        if !handler_style && request.method != "GET" && request.method != "HEAD" {
+            return WebResponse::empty(405).header("allow", "GET, HEAD");
+        }
+        let mut response = (responder.resource)(request.clone(), peer).await;
+        if request.method == "HEAD" {
+            response.body.clear();
+            response.body_file = None;
+        }
+        response
+    }
+
     /// Dispatch one admitted upgrade through the oracle waterfall and then
     /// its registered protocol handler. The composed chain is per dispatch and
     /// dropped when the socket operation settles; retained memory remains the
@@ -1509,6 +1574,43 @@ mod tests {
                 .body,
             b"fallback"
         );
+    }
+
+    #[tokio::test]
+    async fn serve_admitted_applies_route_policy_to_the_supplied_peer() {
+        let server = WebServer::new(config()).unwrap();
+        let seen = resource(|_, peer: Option<WebPeer>| async move {
+            WebResponse::new(200, peer.map_or_else(|| b"none".to_vec(), |peer| peer.id.into_bytes()))
+        });
+        let route = |path: &str, policy| WebResourceRoute {
+            kind: WebRouteKind::Prefix,
+            path: path.into(),
+            resource: seen.clone(),
+            auth: WebAuthenticationRule::Fixed(policy),
+        };
+        let _required = server.register(route("/req", WebAuthPolicy::Required)).unwrap();
+        let _open = server.register(route("/open", WebAuthPolicy::Anonymous)).unwrap();
+        let _denied = server.register(route("/deny", WebAuthPolicy::Deny)).unwrap();
+        let get = |url: &str| WebResourceRequest {
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        let peer = WebPeer {
+            id: "p".into(),
+            signal: CancellationToken::new(),
+        };
+        let required = server.serve_admitted(get("http://x/req/a"), Some(peer.clone())).await;
+        assert_eq!((required.status, required.body), (200, b"p".to_vec()));
+        assert_eq!(server.serve_admitted(get("http://x/req/a"), None).await.status, 401);
+        let open = server.serve_admitted(get("http://x/open"), None).await;
+        assert_eq!((open.status, open.body), (200, b"none".to_vec()));
+        assert_eq!(server.serve_admitted(get("http://x/deny"), Some(peer)).await.status, 403);
+        assert!(server.has_named_route("/req/a") && !server.has_named_route("/other"));
     }
 
     #[tokio::test]

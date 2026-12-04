@@ -196,7 +196,7 @@ impl AssetService {
     }
 }
 
-async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
+pub(super) async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
     let dsh_host_webserver::units::u007c::WebResponse {
         status,
         headers,
@@ -252,6 +252,9 @@ pub async fn handle(
         .unwrap_or_else(|| parts.uri.path().to_owned());
     if !admission.is_trusted(&parts.method, &target, &parts.headers) {
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
+    }
+    if let Some(server) = state.plugin_route_owner(parts.uri.path()).cloned() {
+        return super::plugin_routes::serve(&admission, &server, parts, body).await;
     }
 
     let auth_requirement = match assets.authorization_for(&target) {

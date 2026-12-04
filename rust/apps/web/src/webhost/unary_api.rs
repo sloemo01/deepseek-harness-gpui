@@ -90,6 +90,9 @@ pub async fn handle(
     if !admission.is_trusted(&parts.method, &target, &parts.headers) {
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
     }
+    if let Some(server) = state.plugin_route_owner(parts.uri.path()).cloned() {
+        return super::plugin_routes::serve(&admission, &server, parts, body).await;
+    }
     let peer = match admission
         .authenticate_api(&parts.method, &target, &parts.headers)
         .await
