@@ -1765,6 +1765,17 @@ impl PluginManager {
     }
 
     /// List newer versions of an installed registry bundle.
+    /// The registry a request names, else the one `name` was installed from
+    /// in this process.
+    fn registry_for(&self, name: &str, requested: Option<RegistryValue>) -> Option<RegistryValue> {
+        requested.or_else(|| {
+            self.installed_from
+                .lock()
+                .ok()
+                .and_then(|installed| installed.get(name).cloned())
+        })
+    }
+
     pub async fn list_versions(
         &self,
         name: &str,
@@ -1806,7 +1817,7 @@ impl PluginManager {
             fallback_registries: self.config.fallback_registries.clone(),
             resolved: None,
         };
-        let requested = options.and_then(|options| options.registry);
+        let requested = self.registry_for(name, options.and_then(|options| options.registry));
         let plan = registry_plan(requested.as_ref(), &configured)
             .unwrap_or_else(|_| vec![configured.registry.clone()]);
         let mut attempts = Vec::new();
@@ -1837,6 +1848,12 @@ impl PluginManager {
                 });
                 continue;
             }
+            // The registry that answered is listed as an attempt with no problem.
+            attempts.push(RegistryAttempt {
+                registry: registry.clone(),
+                problem: None,
+                reason: None,
+            });
             let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) else {
                 return PluginVersionList::Refused {
                     problem: VersionListProblem::Unknown,
@@ -2042,7 +2059,7 @@ impl PluginManager {
                     save_exact: Some(save_exact),
                     request_id: options.request_id.clone(),
                     approved_builds: None,
-                    registry: options.registry.clone(),
+                    registry: self.registry_for(name, options.registry.clone()),
                     expected: Some(ExpectedPackage {
                         name: name.to_owned(),
                         version: version.to_owned(),
@@ -2122,7 +2139,7 @@ impl PluginManager {
                     save_exact: Some(save_exact),
                     request_id: None,
                     approved_builds: None,
-                    registry: options.registry.clone(),
+                    registry: self.registry_for(name, options.registry.clone()),
                     expected: None,
                 }),
             )
@@ -3286,6 +3303,26 @@ print("added dsh-plugin-bad")
             .as_str()
             .is_some_and(|text| text.contains("added dsh-plugin-bad"))));
         assert!(logs.last().expect("closing chunk").get("exitCode").is_some());
+    }
+
+    #[test]
+    fn registry_for_prefers_the_request_then_the_install_registry() {
+        let (_root, config) = fixture();
+        let manager = PluginManager::new(config);
+        assert_eq!(manager.registry_for("pkg", None), None);
+        manager
+            .installed_from
+            .lock()
+            .expect("installed from")
+            .insert("pkg".into(), Some("http://local/".into()));
+        assert_eq!(
+            manager.registry_for("pkg", None),
+            Some(Some("http://local/".into()))
+        );
+        assert_eq!(
+            manager.registry_for("pkg", Some(None)),
+            Some(None)
+        );
     }
 
     fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
