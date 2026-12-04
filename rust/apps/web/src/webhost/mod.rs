@@ -8,6 +8,7 @@
 pub mod admission;
 pub mod assets;
 mod bundle_detail_api;
+mod image_proxy_api;
 mod market_detail_api;
 pub mod pairing_api;
 mod html_preview;
@@ -385,6 +386,7 @@ pub fn router(state: Arc<WebHostState>) -> Router {
                 dsh_boot_plugin_market::units::u099b::service::DETAIL_FILE_PATH,
                 get(market_detail_api::handle),
             )
+            .route("/api/markdown-image", get(image_proxy_api::handle))
             .route("/api/present.host", axum::routing::any(present_api::host))
             .route(open_in_app_api::APPS_PATH, axum::routing::any(open_in_app_api::apps))
             .route(open_in_app_api::OPEN_PATH, axum::routing::any(open_in_app_api::open))
