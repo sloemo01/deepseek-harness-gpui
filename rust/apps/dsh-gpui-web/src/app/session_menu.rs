@@ -649,7 +649,7 @@ impl Hero {
                 )
                 .to_string(),
             ),
-            DialogTarget::PurgeSessions { all: true, ids, .. } => {
+            DialogTarget::PurgeSessions { all: true, ids, .. } if ids.len() > 1 => {
                 Some(super::trash::counted(super::trash::EMPTY_DESC_DIALOG, ids.len(), cx).to_string())
             }
             DialogTarget::PurgeSessions { ids, name, .. } if ids.len() == 1 => {

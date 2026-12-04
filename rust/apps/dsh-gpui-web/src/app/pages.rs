@@ -444,8 +444,12 @@ impl Hero {
             .when(wide && panel == Panel::Trash && self.trash.len() > 0, |row| {
                 row.child(
                     div()
-                        .ml_auto()
-                        .flex_none()
+                        .absolute()
+                        .right(px(sb::ROW_PADDING))
+                        .top_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
                         .text_size(px(sb::FONT_SIZE))
                         .text_color(p.alias_label_tertiary)
                         .opacity(enter_opacity)
