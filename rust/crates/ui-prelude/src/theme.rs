@@ -242,12 +242,12 @@ impl Typography {
         let text = match platform {
             Platform::MacOs => ".SystemUIFont",
             Platform::Windows => "Segoe UI",
-            Platform::Linux => "Helvetica",
+            Platform::Linux => "Inter",
         };
         let code = match platform {
             Platform::MacOs => "SF Mono",
             Platform::Windows => "Consolas",
-            Platform::Linux => "Liberation Mono",
+            Platform::Linux => "JetBrains Mono",
         };
         Self {
             scale: TypographyScale::default(),
