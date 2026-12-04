@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use gpui::prelude::FluentBuilder as _;
 use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry, MenuItem};
 use dsh_experimental_client_ui_voice_input::units::u077a::preparation::VoicePreparationController;
 use dsh_experimental_client_ui_voice_input::units::u077a::{
@@ -480,15 +481,24 @@ impl Render for VoiceSettingsCard {
             self.start_preview(window, cx);
         }
         self.start_ticker(window, cx);
-        let button = |id: SharedString, label: String, disabled: bool| {
+        // Oracle `Button` size sm (28px, 8px corners, 12px/18px text); outline adds a hairline.
+        let button = |id: SharedString, label: String, disabled: bool, outline: bool| {
             let base = div()
                 .id(id)
+                .flex()
+                .items_center()
+                .h(px(28.0))
                 .px(px(10.0))
-                .py(px(5.0))
-                .rounded(px(6.0))
-                .text_size(px(13.0))
+                .rounded(px(8.0))
+                .text_size(px(12.0))
+                .line_height(px(18.0))
                 .text_color(palette.alias_label_primary)
                 .child(label);
+            let base = if outline {
+                base.border(px(0.5)).border_color(palette.alias_border_l3)
+            } else {
+                base
+            };
             if disabled {
                 base.opacity(0.4)
             } else {
@@ -631,15 +641,82 @@ impl Render for VoiceSettingsCard {
                     .border(px(0.5))
                     .border_color(palette.alias_border_l1)
                     .text_size(px(13.0))
-                    .child(provider.name.clone());
+                    .child(
+                        div()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child(provider.name.clone()),
+                    );
+                // Oracle `.setupEstimate`: tinted box with a 72px term column.
+                if let Some(estimate) = &view.setup_estimate {
+                    let mut terms = div().flex().flex_col().gap(px(6.0));
+                    for (name, value) in &estimate.rows {
+                        terms = terms.child(
+                            div()
+                                .flex()
+                                .gap(px(10.0))
+                                .child(
+                                    div()
+                                        .w(px(72.0))
+                                        .flex_none()
+                                        .text_color(palette.alias_label_tertiary)
+                                        .child(name.clone()),
+                                )
+                                .child(div().flex_1().min_w_0().child(value.clone())),
+                        );
+                    }
+                    prep = prep.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(10.0))
+                            .p(px(12.0))
+                            .rounded(px(8.0))
+                            .bg(palette.alias_interactive_bg_hover)
+                            .text_color(palette.alias_label_secondary)
+                            .line_height(px(21.0))
+                            .child(estimate.intro.clone())
+                            .child(terms)
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(palette.alias_label_tertiary)
+                                    .child(estimate.note.clone()),
+                            ),
+                    );
+                }
                 let toggle_id = provider_id.clone();
                 let mut summary = div()
                     .id(SharedString::from(format!(
                         "voice-prep-summary-{provider_id}"
                     )))
                     .flex()
-                    .justify_between()
-                    .child(div().child(view.disclosure.title.clone()))
+                    .items_center()
+                    .min_h(px(28.0))
+                    .gap(px(8.0))
+                    .text_color(palette.alias_label_secondary)
+                    // Oracle `DisclosureRow` with an idle step `StateDot`.
+                    .child(
+                        div()
+                            .size(px(16.0))
+                            .flex_none()
+                            .rounded_full()
+                            .border(px(1.5))
+                            .border_color(palette.alias_label_tertiary),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .flex_1()
+                            .min_w_0()
+                            .child(view.disclosure.title.clone())
+                            .when(view.disclosure.expandable && !view.disclosure.open, |row| {
+                                row.child(
+                                    dsh_ui_prelude::icons::icon("chevron-down-outline").size(12.0),
+                                )
+                            }),
+                    )
                     .child(label_style(view.disclosure.collapsed_metric.clone()));
                 if view.disclosure.expandable {
                     summary =
@@ -684,13 +761,6 @@ impl Render for VoiceSettingsCard {
                 for line in &view.failure_lines {
                     prep = prep.child(label_style(line.clone()));
                 }
-                if let Some(estimate) = &view.setup_estimate {
-                    prep = prep.child(label_style(estimate.intro.clone()));
-                    for (name, value) in &estimate.rows {
-                        prep = prep.child(label_style(format!("{name}: {value}")));
-                    }
-                    prep = prep.child(label_style(estimate.note.clone()));
-                }
                 if let Some(source) = &view.source_choice {
                     let id = provider_id.clone();
                     prep = prep
@@ -714,7 +784,12 @@ impl Render for VoiceSettingsCard {
                                 cx,
                             ),
                         )
-                        .child(label_style(source.help.clone()));
+                        .child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(palette.alias_label_tertiary)
+                                .child(source.help.clone()),
+                        );
                 }
                 let mut actions = div().flex().gap(px(8.0));
                 if let Some(prepare) = &view.prepare {
@@ -724,6 +799,7 @@ impl Render for VoiceSettingsCard {
                         "voice-prepare".into(),
                         prepare.label.clone(),
                         prepare.disabled,
+                        true,
                     );
                     if !prepare.disabled {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
@@ -741,6 +817,7 @@ impl Render for VoiceSettingsCard {
                         "voice-cancel".into(),
                         cancel.label.clone(),
                         cancel.disabled || !allowed,
+                        false,
                     );
                     if !cancel.disabled && allowed {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
