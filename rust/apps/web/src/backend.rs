@@ -1188,7 +1188,7 @@ fn settings_defaults() -> Value {
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
         "ui-settings": {"enabled": true},
-        "locale": {"preference": null},
+        "locale": {},
         "ui-theme": {"preference": "system"},
         "permission": {"defaultPreset": null},
         "action-cards": {"enabled": true},
@@ -1210,6 +1210,11 @@ fn settings_defaults() -> Value {
 fn plugin_row_defaults(ns: &str) -> Option<Value> {
     Some(match ns {
         "agent-loop" => json!({"maxParallelToolCalls": 10}),
+        // `@deepseek-ai/dsh-client-ui-theme` schema defaults.
+        "ui-theme" => json!({
+            "preference": "system", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13,
+            "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""
+        }),
         "bash-sandbox" => json!({
             "timeoutMs": 60_000, "maxTimeoutMs": 600_000, "maxOutputBytes": 64_000,
             "maxSpillBytes": 67_108_864, "graceMs": 3_000
@@ -1232,6 +1237,12 @@ fn plugin_row_defaults(ns: &str) -> Option<Value> {
 /// A namespace's effective value and the base it overrides. Namespaces that
 /// edit no plugin row have no separate base.
 fn settings_layers(ns: &str, stored: &Value) -> (Value, Value) {
+    // The locale preference is optional: absent, never null.
+    if ns == "locale" && stored.get("preference").is_some_and(Value::is_null) {
+        let mut stored = stored.clone();
+        stored.as_object_mut().map(|object| object.remove("preference"));
+        return (stored.clone(), stored);
+    }
     let Some(base) = plugin_row_defaults(ns) else {
         return (stored.clone(), stored.clone());
     };
@@ -8764,6 +8775,20 @@ fn finish_dispatcher(
             handler: Arc::new(UnaryHandler { function: kill }),
         });
     }
+
+    // The dynamic Cordis runner (`@deepseek-ai/dsh-cordis-host-runner`) has no
+    // Host half in this runtime: it holds no dynamic Plugins, and the Client
+    // inspect manifest it mirrors has no Host consumer.
+    register_unary_required(&mut dispatcher, "dynamicCordisRunner", "inventory", vec![], {
+        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Vec::<Value>::new()) }))
+    });
+    register_unary_required(
+        &mut dispatcher,
+        "dynamicCordisRunner",
+        "syncInspectManifest",
+        vec!["providers"],
+        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Value::Null) })),
+    );
 
     let settings_llm = backend.profile_llm.clone();
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
