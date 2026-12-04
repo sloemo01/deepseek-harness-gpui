@@ -70,6 +70,7 @@ mod model_menu;
 mod motion;
 mod object_menu;
 mod pages;
+mod trash;
 mod panels;
 mod permission;
 mod plugin_document;
@@ -84,6 +85,7 @@ mod selection;
 mod session_apps;
 mod session_menu;
 mod session_order;
+mod session_select;
 mod sessions;
 mod plugin_bridge;
 mod settings;
@@ -250,6 +252,8 @@ struct Hero {
     _copy_shortcut: gpui::Subscription,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
+    /// Trashed sessions, the Trash page selection and its focus.
+    trash: trash::TrashState,
     toast: Option<toast::Toast>,
     toast_seq: u64,
     /// Pointer over the hero fish; it swims while hovered.
@@ -515,6 +519,7 @@ impl Hero {
             file_events: composer_files::FileEvents::install(main, window, cx),
             _copy_shortcut: selection::copy_shortcut(cx),
             pages: pages::Pages::default(),
+            trash: trash::TrashState::default(),
             toast: None,
             toast_seq: 0,
             fish_hover: false,

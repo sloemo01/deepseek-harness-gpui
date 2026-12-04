@@ -36,6 +36,8 @@ const UNPIN_SIZE: f32 = 28.0;
 pub(super) enum Panel {
     Plugins,
     Schedules,
+    /// Sessions deleted from the sidebar, restorable until purged.
+    Trash,
     /// A third-party `sidebar.panellist` launcher; its page is the `main`
     /// slot entry keyed by the same id, shown in a plugin surface frame.
     External(&'static str),
@@ -54,12 +56,13 @@ pub(super) fn external_panels() -> Vec<Panel> {
 
 impl Panel {
     /// Registration order of the oracle panel list.
-    pub(super) const ALL: [Self; 2] = [Self::Plugins, Self::Schedules];
+    pub(super) const ALL: [Self; 3] = [Self::Plugins, Self::Schedules, Self::Trash];
 
     pub(super) fn id(self) -> &'static str {
         match self {
             Self::Plugins => "plugins",
             Self::Schedules => "schedules",
+            Self::Trash => "trash",
             Self::External(id) => id,
         }
     }
@@ -68,6 +71,7 @@ impl Panel {
         match self {
             Self::Plugins => "plugin-pinwheel-outline",
             Self::Schedules => "clock-outline",
+            Self::Trash => "trash-outline",
             Self::External(_) => "flat-list-outline",
         }
     }
@@ -76,6 +80,7 @@ impl Panel {
         match self {
             Self::Plugins => cx.t("pluginManager", "panel"),
             Self::Schedules => cx.t("schedule.manager", "panel"),
+            Self::Trash => super::session_menu::local_copy(super::trash::TRASH, cx),
             Self::External(id) => super::plugin_bridge::catalog()
                 .into_iter()
                 .find(|entry| entry.slot == "sidebar.panellist" && entry.id.as_deref() == Some(id))
@@ -85,9 +90,9 @@ impl Panel {
         }
     }
 
-    /// The Plugins launcher always shows and never enters the More menu.
+    /// The Plugins and Trash launchers always show and never enter the More menu.
     pub(super) fn fixed(self) -> bool {
-        matches!(self, Self::Plugins | Self::External(_))
+        matches!(self, Self::Plugins | Self::Trash | Self::External(_))
     }
 }
 
@@ -244,6 +249,11 @@ impl Hero {
                     page.update(cx, |page, cx| page.refresh(cx));
                 }
             }
+            Panel::Trash => {
+                self.trash.selection_clear();
+                self.refresh_trash(window, cx);
+                self.focus_trash(window, cx);
+            }
             // The plugin runtime renders the page; nothing to prepare.
             Panel::External(_) => {}
         }
@@ -292,6 +302,7 @@ impl Hero {
         let page = match self.pages.active? {
             Panel::Plugins => self.pages.plugins.clone()?.into_any_element(),
             Panel::Schedules => self.pages.automation.clone()?.into_any_element(),
+            Panel::Trash => self.trash_page(cx),
             Panel::External(id) => div()
                 .size_full()
                 .child(super::plugin_bridge::surface(
@@ -429,6 +440,21 @@ impl Hero {
             )
             .when(wide, |row| {
                 row.child(truncated(panel.label(cx)).opacity(enter_opacity))
+            })
+            .when(wide && panel == Panel::Trash && self.trash.len() > 0, |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .right(px(sb::ROW_PADDING))
+                        .top_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
+                        .text_size(px(sb::FONT_SIZE))
+                        .text_color(p.alias_label_tertiary)
+                        .opacity(enter_opacity)
+                        .child(self.trash.len().to_string()),
+                )
             })
             .when(wide && !panel.fixed(), |row| {
                 let unpin = format!("unpin-{}", panel.id());

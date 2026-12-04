@@ -1283,7 +1283,10 @@ impl ReferenceView {
             .text_size(px(12.))
             .line_height(px(18.))
             .text_color(p.alias_label_secondary)
-            .child(icon("refresh-outline").size(12.))
+            // The original draws the regular glyph with a 1px stroke that does
+            // not scale; here the stroke scales with the 12px box, so the 1.3
+            // artwork comes out at 1px.
+            .child(icon("refresh-outline").size(12.).medium())
             .child(super::copy::message(self.locale, "reset-all"));
         if reset_disabled {
             reset = reset.opacity(0.45);
@@ -1312,7 +1315,7 @@ impl ReferenceView {
             .focusable()
             .on_key_down(cx.listener(Self::panel_key_down))
             .relative()
-            .mt(px(30.))
+            .top(px(30.))
             .w(px(480.))
             .max_w_full()
             .h(px(600.))

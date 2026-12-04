@@ -242,12 +242,12 @@ impl Typography {
         let text = match platform {
             Platform::MacOs => ".SystemUIFont",
             Platform::Windows => "Segoe UI",
-            Platform::Linux => "Helvetica",
+            Platform::Linux => "Inter",
         };
         let code = match platform {
             Platform::MacOs => "SF Mono",
             Platform::Windows => "Consolas",
-            Platform::Linux => "Liberation Mono",
+            Platform::Linux => "JetBrains Mono",
         };
         Self {
             scale: TypographyScale::default(),
@@ -270,7 +270,10 @@ impl Typography {
                 .unwrap_or_else(|| current.clone())
         };
         if !cfg!(target_os = "macos") {
-            self.text_family = pick(&TEXT_FAMILY_STACK[1..], &self.text_family);
+            let platform_first: Vec<&str> = std::iter::once(self.text_family.as_ref())
+                .chain(TEXT_FAMILY_STACK[1..].iter().copied())
+                .collect();
+            self.text_family = pick(&platform_first, &self.text_family);
         }
         self.code_family = pick(CODE_FAMILY_STACK, &self.code_family);
         if !installed.iter().any(|f| f == BRAND_FAMILY) {

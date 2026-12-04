@@ -432,8 +432,10 @@ void main() {
         if (border_style == 1u) {
             float t = 0.0;
             float max_t = 0.0;
-            float dash_length_per_width = 2.0;
-            float dash_gap_per_width = 1.0;
+            // Chrome draws a 1px dashed CSS border as 3px dashes and 2px
+            // gaps; the native shader's 2:1 pattern looks finer next to it.
+            float dash_length_per_width = 3.0;
+            float dash_gap_per_width = 2.0;
             float dash_period_per_width = dash_length_per_width + dash_gap_per_width;
             float dash_velocity = 0.0;
             float dv_numerator = 1.0 / dash_period_per_width;

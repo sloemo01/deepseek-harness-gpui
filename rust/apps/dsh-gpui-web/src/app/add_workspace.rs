@@ -45,9 +45,15 @@ fn entry(wire: WireEntry) -> Entry {
     }
 }
 
+/// `workspace/create` result: the registered workspace under `workspace`.
+#[derive(Deserialize)]
+struct CreatedWorkspace {
+    workspace: CreatedWorkspaceView,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct CreatedWorkspace {
+struct CreatedWorkspaceView {
     workspace_id: String,
 }
 
@@ -175,7 +181,7 @@ impl Hero {
                 dialog.update(cx, |dialog, cx| dialog.set_busy(false, cx));
                 match result {
                     Ok(created) => {
-                        hero.selected_workspace = Some(created.workspace_id);
+                        hero.selected_workspace = Some(created.workspace.workspace_id);
                         hero.adding_workspace = false;
                         dialog.update(cx, |dialog, cx| dialog.dismiss(window, cx));
                         hero.open_session(None, window, cx);

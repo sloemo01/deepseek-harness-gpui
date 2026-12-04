@@ -49,7 +49,7 @@ pub(super) struct Reorder {
 /// Whether a drag of `row` can start.
 pub(super) fn movable(row: &NavigationRow) -> bool {
     match row {
-        NavigationRow::Session { row, .. } => !row.blank && !row.archived,
+        NavigationRow::Session { row, .. } => !row.blank && !row.archived && row.checked.is_none(),
         NavigationRow::WorkspaceGroup { id, .. } => !id.is_empty(),
         NavigationRow::WorkspaceChoice { .. } | NavigationRow::Overflow { .. } => false,
     }

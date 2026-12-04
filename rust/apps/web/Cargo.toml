@@ -80,6 +80,7 @@ dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-util-ripgrep = { path = "../../crates/util/ripgrep" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-schedule-schedule = { path = "../../crates/schedule/schedule" }
+dsh-spill-spill = { path = "../../crates/spill/spill" }
 dsh-storage-storage = { path = "../../crates/storage/storage" }
 dsh-storage-storage-domain = { path = "../../crates/storage/storage-domain" }
 dsh-storage-storage-json = { path = "../../crates/storage/storage-json" }

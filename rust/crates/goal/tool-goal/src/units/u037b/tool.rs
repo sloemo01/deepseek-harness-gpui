@@ -352,8 +352,8 @@ pub fn update_goal_parameters() -> Value {
             },
             "action": {
                 "type": "string",
-                "enum": ["edit", "pause", "resume", "complete", "blocked"],
-                "description": "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count."
+                "description": "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count.",
+                "enum": ["edit", "pause", "resume", "complete", "blocked"]
             },
             "objective": {
                 "type": "string",

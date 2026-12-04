@@ -655,6 +655,7 @@ impl Hero {
             .min_h_0()
             .mt(px(WORKSPACES_MARGIN_TOP))
             .child(header)
+            .children(self.selection_bar(cx))
             .child(fade(
                 if flat {
                     "workspace-flat-motion"

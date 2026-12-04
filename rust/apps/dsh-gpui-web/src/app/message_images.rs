@@ -30,6 +30,8 @@ const TILE: f64 = 128.0;
 const PIECE: u32 = 512;
 /// Longest edge of a preview, in pixels.
 pub(super) const PREVIEW_EDGE: f32 = 2560.0;
+/// Largest remote image body the page accepts; the Host proxy caps at the same size.
+const REMOTE_IMAGE_LIMIT: u32 = 10 * 1024 * 1024;
 /// Decoded pixels kept in memory.
 const DECODED_BYTES: usize = 32 << 20;
 
@@ -56,6 +58,13 @@ impl Picture {
             Source::Workspace { path, .. } => {
                 path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned()
             }
+            Source::Remote { url } => {
+                let name = url.split(['?', '#']).next().unwrap_or(url);
+                name.rsplit('/')
+                    .find(|part| !part.is_empty() && !part.contains(':'))
+                    .unwrap_or("image")
+                    .to_owned()
+            }
         }
     }
 }
@@ -68,6 +77,9 @@ enum Source {
     Local(web_sys::File),
     /// A workspace file a reply's Markdown shows.
     Workspace { path: String, media: &'static str },
+    /// An `http(s)` image a reply's Markdown names, fetched through the Host's
+    /// image proxy so the page's `img-src` policy stays closed.
+    Remote { url: String },
 }
 
 pub(super) struct Loaded {
@@ -225,6 +237,25 @@ async fn fetch(session: String, reference: Value) -> Result<Loaded, String> {
 async fn read(source: Source, session: Option<String>) -> Result<Loaded, String> {
     match source {
         Source::Stored(reference) => fetch(session.ok_or("no session")?, reference).await,
+        Source::Remote { url } => {
+            let target = format!(
+                "/api/markdown-image?url={}",
+                String::from(js_sys::encode_uri_component(&url))
+            );
+            let (status, media, data) =
+                crate::transport::http_bytes("GET", &target, REMOTE_IMAGE_LIMIT).await?;
+            if status != 200 {
+                return Err(format!("image proxy answered {status}"));
+            }
+            let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
+            let options = web_sys::BlobPropertyBag::new();
+            options.set_type(&media);
+            let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
+                .map_err(|_| "unreadable image")?;
+            decode(blob, markdown_fit)
+                .await
+                .ok_or_else(|| "undecodable image".into())
+        }
         Source::Local(file) => decode(file.into(), single_fit)
             .await
             .ok_or_else(|| "undecodable image".into()),
@@ -253,6 +284,16 @@ impl Picture {
                 path: path.to_owned(),
                 media,
             },
+            size: None,
+        })
+    }
+
+    /// A remote image a reply's Markdown names; `None` unless `url` starts with
+    /// `http://` or `https://`.
+    pub(super) fn remote(url: &str) -> Option<Self> {
+        (url.starts_with("http://") || url.starts_with("https://")).then(|| Self {
+            key: format!("remote:{url}"),
+            source: Source::Remote { url: url.to_owned() },
             size: None,
         })
     }

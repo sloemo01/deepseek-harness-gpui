@@ -2337,6 +2337,7 @@ dependencies = [
  "dsh-skill-skill",
  "dsh-skill-skill-filesystem",
  "dsh-skill-skill-office",
+ "dsh-spill-spill",
  "dsh-storage-storage",
  "dsh-storage-storage-domain",
  "dsh-storage-storage-json",
@@ -5098,6 +5099,7 @@ dependencies = [
  "dsh-ui-prelude",
  "dsh-util-code-language",
  "dsh-util-text-search",
+ "dsh-util-workspace-path",
  "futures",
  "gpui",
  "image",
@@ -6501,6 +6503,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tokio",
  "uuid",
 ]
 

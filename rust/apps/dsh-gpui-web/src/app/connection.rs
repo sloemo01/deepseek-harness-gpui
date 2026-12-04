@@ -56,6 +56,8 @@ impl Hero {
         self.link = Link::Connecting;
         let delay = backoff(self.link_attempt);
         self.link_attempt += 1;
+        // The composer drops controls that need the Host while the link is down.
+        self.sync_composer(window, cx);
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
@@ -124,11 +126,12 @@ impl Hero {
             cx.background_executor()
                 .timer(Duration::from_millis(hold as u64))
                 .await;
-            let shown = this.update(cx, |this, cx| {
+            let shown = this.update_in(cx, |this, window, cx| {
                 if this.link_gen != generation {
                     return false;
                 }
                 this.link = Link::Recovered;
+                this.sync_composer(window, cx);
                 cx.notify();
                 true
             });

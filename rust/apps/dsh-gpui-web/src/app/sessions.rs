@@ -97,6 +97,10 @@ pub(super) struct Sessions {
     /// The list was asked for again while a read was in flight.
     stale: bool,
     pub(super) baseline_ready: bool,
+    /// Host account home, from the directory picker listing; abbreviates hover paths to `~`.
+    home: Option<String>,
+    /// A home read is in flight.
+    home_loading: bool,
     pub(super) failed: bool,
     /// Per-workspace group expansion, persisted like the oracle's
     /// `groupExpansion`; a group without an entry is collapsed unless it
@@ -123,6 +127,10 @@ pub(super) struct Sessions {
     /// Saved session orders, empty unless the view is ordered manually.
     pub(super) orders: SessionOrders,
     pub(super) view_menu: bool,
+    /// Checked sessions while selection mode is on; `None` outside it.
+    pub(super) selection: Option<std::collections::BTreeSet<SharedString>>,
+    /// Non-blank sessions the current view lists, which selection mode can check.
+    pub(super) selectable: Vec<SharedString>,
     pub(super) search: Option<super::sidebar_view::SessionSearch>,
 }
 
@@ -186,6 +194,11 @@ impl Sessions {
             list
         });
         cx.subscribe_in(&list, window, |hero, list, event, window, cx| match event {
+            NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id)
+                if hero.sessions.selection.is_some() =>
+            {
+                hero.toggle_selected(id, window, cx)
+            }
             NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id) => {
                 if !id.starts_with(DRAFT_PREFIX) {
                     hero.open_session(Some(id.as_ref()), window, cx)
@@ -272,6 +285,8 @@ impl Sessions {
             loading: false,
             stale: false,
             baseline_ready: false,
+            home: None,
+            home_loading: false,
             failed: false,
             expansion: load_expansion(),
             shown: Default::default(),
@@ -287,6 +302,8 @@ impl Sessions {
             view,
             orders,
             view_menu: false,
+            selection: None,
+            selectable: Vec::new(),
             search: None,
         }
     }
@@ -524,6 +541,26 @@ impl Hero {
             return;
         }
         self.sessions.loading = true;
+        self.refresh_trash(window, cx);
+        if self.sessions.home.is_none() && !self.sessions.home_loading {
+            self.sessions.home_loading = true;
+            cx.spawn_in(window, async move |owner, cx| {
+                #[derive(serde::Deserialize)]
+                struct Home {
+                    home: String,
+                }
+                let result =
+                    transport::unary::<Home>("directoryPicker/list", json!({ "path": null })).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    hero.sessions.home_loading = false;
+                    if let Ok(found) = result {
+                        hero.sessions.home = Some(found.home);
+                        hero.publish_sessions(window, cx);
+                    }
+                });
+            })
+            .detach();
+        }
         cx.spawn_in(window, async move |owner, cx| {
             let asked = js_sys::Date::now() as i64;
             let result = transport::unary::<SessionList>("session/list", json!({})).await;
@@ -675,7 +712,13 @@ impl Hero {
                         }),
                     card: (!blank).then(|| SessionCard {
                         activity: self.session_activity(row),
-                        path: row.cwd.clone().map(SharedString::from),
+                        path: row.cwd.as_deref().map(|cwd| {
+                            dsh_util_workspace_path::abbreviate_home_path(
+                                cwd,
+                                self.sessions.home.as_deref(),
+                            )
+                            .into()
+                        }),
                         age: (row.updated_at > 0).then(|| {
                             cx.t(ns::WORKSPACE, "time.ago")
                                 .replace("{t}", &super::chat::relative_time(row.updated_at, cx))
@@ -692,6 +735,12 @@ impl Hero {
                             },
                         )),
                     }),
+                    checked: self
+                        .sessions
+                        .selection
+                        .as_ref()
+                        .filter(|_| !blank)
+                        .map(|selection| selection.contains(&row.session_id)),
                     ..SessionRow::default()
                 },
             }
@@ -868,7 +917,13 @@ impl Hero {
                     depth,
                     expanded,
                     card: Some(SessionCard {
-                        path: Some(workspace.path.clone().into()),
+                        path: Some(
+                            dsh_util_workspace_path::abbreviate_home_path(
+                                &workspace.path,
+                                self.sessions.home.as_deref(),
+                            )
+                            .into(),
+                        ),
                         age: created_label(&workspace.created_at).map(|time| {
                             cx.t(ns::WORKSPACE, "hover.created")
                                 .replace("{time}", &time)
@@ -952,7 +1007,19 @@ impl Hero {
                 }
             }
         }
+        let selectable: Vec<SharedString> = self
+            .sessions
+            .items
+            .iter()
+            .filter(visible)
+            .filter(|row| !row.blank)
+            .map(|row| row.session_id.clone())
+            .collect();
         self.sessions.shown = shown;
+        if let Some(selection) = &mut self.sessions.selection {
+            selection.retain(|id| selectable.contains(id));
+        }
+        self.sessions.selectable = selectable;
         crate::diagnostics::set_session_rows(sessions);
         crate::diagnostics::set_card_count("sidebarPending", rows.iter().filter(|row|
             matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.activity == SessionActivity::Waiting)

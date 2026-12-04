@@ -88,7 +88,7 @@ const UNARCHIVE_SESSION: &[(Locale, &str)] = &[
 ];
 
 /// Copy for permanent deletion, which the oracle does not offer.
-const DELETE_SESSION: &[(Locale, &str)] = &[
+pub(super) const DELETE_SESSION: &[(Locale, &str)] = &[
     (Locale::Zh, "删除会话"),
     (Locale::En, "Delete session"),
     (Locale::Ja, "セッションを削除"),
@@ -102,35 +102,35 @@ const DELETE_SESSION: &[(Locale, &str)] = &[
 const DELETE_SESSION_DESC: &[(Locale, &str)] = &[
     (
         Locale::Zh,
-        "“{name}”及其子代理的记录将被永久删除，正在运行的任务会停止。工作区中的文件不受影响。此操作无法撤销。",
+        "“{name}”将移至回收站，{days} 天内可以恢复，之后将被永久删除。正在运行的任务会停止。工作区中的文件不受影响。",
     ),
     (
         Locale::En,
-        "“{name}” and its subagents will be permanently deleted, and anything still running will stop. Files in the workspace are not affected. This cannot be undone.",
+        "“{name}” moves to Trash and anything still running will stop. You can restore it for {days} days, then it is deleted permanently. Files in the workspace are not affected.",
     ),
     (
         Locale::Ja,
-        "「{name}」とそのサブエージェントは完全に削除され、実行中の処理は停止します。ワークスペースのファイルには影響しません。この操作は元に戻せません。",
+        "「{name}」はゴミ箱に移動し、実行中の処理は停止します。{days} 日間は復元でき、その後は完全に削除されます。ワークスペースのファイルには影響しません。",
     ),
     (
         Locale::Es,
-        "«{name}» y sus subagentes se eliminarán de forma permanente y se detendrá todo lo que esté en ejecución. Los archivos del espacio de trabajo no se verán afectados. Esta acción no se puede deshacer.",
+        "«{name}» se moverá a la Papelera y se detendrá todo lo que esté en ejecución. Podrás restaurarla durante {days} días; después se eliminará de forma permanente. Los archivos del espacio de trabajo no se verán afectados.",
     ),
     (
         Locale::Fr,
-        "« {name} » et ses sous-agents seront définitivement supprimés, et tout ce qui est en cours s’arrêtera. Les fichiers de l’espace de travail ne sont pas concernés. Cette action est irréversible.",
+        "« {name} » sera déplacée vers la corbeille et tout ce qui est en cours s’arrêtera. Vous pouvez la restaurer pendant {days} jours, puis elle sera supprimée définitivement. Les fichiers de l’espace de travail ne sont pas concernés.",
     ),
     (
         Locale::De,
-        "„{name}“ und die zugehörigen Subagenten werden endgültig gelöscht, und alles, was noch läuft, wird beendet. Dateien im Arbeitsbereich sind nicht betroffen. Dies kann nicht rückgängig gemacht werden.",
+        "„{name}“ wird in den Papierkorb verschoben und alles, was noch läuft, wird beendet. Du kannst die Sitzung {days} Tage lang wiederherstellen, danach wird sie endgültig gelöscht. Dateien im Arbeitsbereich sind nicht betroffen.",
     ),
     (
         Locale::Ru,
-        "«{name}» и его субагенты будут удалены навсегда, а всё, что ещё выполняется, остановится. Файлы рабочей области не затрагиваются. Это действие нельзя отменить.",
+        "«{name}» будет перемещён в корзину, а всё, что ещё выполняется, остановится. Его можно восстановить в течение {days} дн., после чего он будет удалён навсегда. Файлы рабочей области не затрагиваются.",
     ),
     (
         Locale::Pt,
-        "“{name}” e seus subagentes serão excluídos permanentemente, e tudo o que estiver em execução será interrompido. Os arquivos do espaço de trabalho não são afetados. Esta ação não pode ser desfeita.",
+        "“{name}” será movida para a lixeira e tudo o que estiver em execução será interrompido. Você pode restaurá-la por {days} dias; depois ela será excluída permanentemente. Os arquivos do espaço de trabalho não são afetados.",
     ),
 ];
 
@@ -150,7 +150,7 @@ pub(super) fn unarchive_label(cx: &gpui::App) -> SharedString {
 }
 
 /// `table`'s text in the active language, or in English when it has none.
-fn local_copy(table: &'static [(Locale, &'static str)], cx: &gpui::App) -> SharedString {
+pub(super) fn local_copy(table: &'static [(Locale, &'static str)], cx: &gpui::App) -> SharedString {
     let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
     let find = |locale| table.iter().find(|(l, _)| *l == locale).map(|(_, t)| *t);
     SharedString::from(
@@ -173,13 +173,25 @@ pub(super) enum DialogTarget {
         id: SharedString,
         name: SharedString,
     },
+    /// Two or more sessions checked in selection mode.
+    DeleteSessions(Vec<SharedString>),
+    /// Permanent deletion from the Trash page: the checked sessions, or every
+    /// trashed one when `all`. `name` is the title when there is one session.
+    PurgeSessions {
+        ids: Vec<SharedString>,
+        name: SharedString,
+        all: bool,
+    },
 }
 
 impl DialogTarget {
     fn deletes(&self) -> bool {
         matches!(
             self,
-            Self::DeleteWorkspace { .. } | Self::DeleteSession { .. }
+            Self::DeleteWorkspace { .. }
+                | Self::DeleteSession { .. }
+                | Self::DeleteSessions(_)
+                | Self::PurgeSessions { .. }
         )
     }
 }
@@ -265,7 +277,7 @@ impl Hero {
     }
 
     /// The workspace feed publishes the resulting pinned/archived sets.
-    fn workspace_session_call(
+    pub(super) fn workspace_session_call(
         &mut self,
         method: &'static str,
         session: String,
@@ -457,6 +469,14 @@ impl Hero {
         cx.notify();
     }
 
+    /// Marks the open dialog busy while the Host works on it.
+    pub(super) fn set_dialog_busy(&mut self) {
+        if let Some(dialog) = &mut self.sessions.rename {
+            dialog.busy = true;
+            dialog.error = None;
+        }
+    }
+
     /// The other workspace that already has the name in the field.
     fn rename_conflict(&self, cx: &gpui::App) -> Option<String> {
         let dialog = self.sessions.rename.as_ref()?;
@@ -499,6 +519,18 @@ impl Hero {
         if self.rename_blocked(cx) {
             return;
         }
+        if let Some(DialogTarget::DeleteSessions(ids)) =
+            self.sessions.rename.as_ref().map(|dialog| &dialog.target)
+        {
+            let ids = ids.clone();
+            return self.confirm_delete_sessions(ids, window, cx);
+        }
+        if let Some(DialogTarget::PurgeSessions { ids, .. }) =
+            self.sessions.rename.as_ref().map(|dialog| &dialog.target)
+        {
+            let ids = ids.clone();
+            return self.purge_sessions(ids, window, cx);
+        }
         let Some(dialog) = &mut self.sessions.rename else {
             return;
         };
@@ -526,6 +558,7 @@ impl Hero {
                 "session/delete",
                 json!({ "request": { "sessionId": id.as_ref() } }),
             ),
+            DialogTarget::DeleteSessions(_) | DialogTarget::PurgeSessions { .. } => return,
         };
         let deleted_session = match &dialog.target {
             DialogTarget::DeleteSession { id, .. } => Some(id.clone()),
@@ -559,8 +592,9 @@ impl Hero {
                         hero.show_warning_toast(label, window, cx);
                     }
                 } else if let Some(id) = &deleted_session {
-                    super::panels::store::forget(id);
+                    hero.show_trashed_toast(vec![id.to_string()], window, cx);
                 }
+                hero.refresh_trash(window, cx);
                 hero.refresh_sessions(window, cx);
             });
         })
@@ -582,16 +616,51 @@ impl Hero {
                 let label = local_copy(DELETE_SESSION, cx);
                 (label.clone(), label)
             }
+            DialogTarget::DeleteSessions(ids) => {
+                let label = super::session_select::delete_sessions_label(ids.len(), cx);
+                (label.clone(), label)
+            }
+            DialogTarget::PurgeSessions { all: true, .. } => {
+                let label = local_copy(super::trash::EMPTY_TRASH, cx);
+                (label.clone(), label)
+            }
+            DialogTarget::PurgeSessions { ids, .. } if ids.len() == 1 => {
+                (local_copy(super::trash::PURGE_ONE_TITLE, cx), local_copy(super::trash::DELETE_FOREVER, cx))
+            }
+            DialogTarget::PurgeSessions { ids, .. } => (
+                super::trash::counted(super::trash::PURGE_MANY_TITLE, ids.len(), cx),
+                local_copy(super::trash::DELETE_FOREVER, cx),
+            ),
         };
         let description = match &dialog.target {
             DialogTarget::DeleteWorkspace { name, .. } => {
                 Some(copy("delete.desc").replace("{name}", name))
             }
-            DialogTarget::DeleteSession { name, .. } => {
-                Some(local_copy(DELETE_SESSION_DESC, cx).replace("{name}", name))
+            DialogTarget::DeleteSession { name, .. } => Some(
+                local_copy(DELETE_SESSION_DESC, cx)
+                    .replace("{name}", name)
+                    .replace("{days}", &self.trash.retention_days().to_string()),
+            ),
+            DialogTarget::DeleteSessions(ids) => Some(
+                super::session_select::delete_sessions_description(
+                    ids.len(),
+                    self.trash.retention_days(),
+                    cx,
+                )
+                .to_string(),
+            ),
+            DialogTarget::PurgeSessions { all: true, ids, .. } if ids.len() > 1 => {
+                Some(super::trash::counted(super::trash::EMPTY_DESC_DIALOG, ids.len(), cx).to_string())
+            }
+            DialogTarget::PurgeSessions { ids, name, .. } if ids.len() == 1 => {
+                Some(local_copy(super::trash::PURGE_ONE_DESC, cx).replace("{name}", name))
+            }
+            DialogTarget::PurgeSessions { ids, .. } => {
+                Some(super::trash::counted(super::trash::PURGE_MANY_DESC, ids.len(), cx).to_string())
             }
             _ => None,
         };
+        let has_description = description.is_some();
         let body = match description {
             Some(description) => div()
                 .text_size(px(14.0))
@@ -630,7 +699,6 @@ impl Hero {
             .map(|(_, refusal)| refusal.clone());
         let error = conflict.or(refusal).map(|text| {
             div()
-                .mt(px(-12.0))
                 .text_size(px(12.0))
                 .line_height(px(18.0))
                 .text_color(p.alias_state_error_primary)
@@ -677,8 +745,8 @@ impl Hero {
             .flex()
             .flex_col()
             .w(px(380.0))
-            .p(px(24.0))
-            .gap(px(20.0))
+            .pt(px(22.0))
+            .pb(px(24.0))
             .rounded(px(28.0))
             .bg(p.alias_bg_layer_2)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
@@ -694,8 +762,14 @@ impl Hero {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .px(px(24.0))
+                    .pb(px(12.0))
                     .child(
                         div()
+                            // Chrome seats these glyphs one pixel lower than
+                            // the 24px line box places them here.
+                            .relative()
+                            .top(px(1.0))
                             .text_size(px(16.0))
                             .line_height(px(24.0))
                             .font_weight(FontWeight::MEDIUM)
@@ -720,13 +794,15 @@ impl Hero {
                             ),
                     ),
             )
-            .child(body)
-            .children(error)
+            .child(div().px(px(24.0)).mt(px(if has_description { 0.0 } else { 8.0 })).child(body))
+            .children(error.map(|error| div().px(px(24.0)).mt(px(8.0)).child(error)))
             .child(
                 div()
                     .flex()
                     .justify_end()
                     .gap(px(8.0))
+                    .px(px(24.0))
+                    .mt(px(if has_description { 40.0 } else { 20.0 }))
                     .child(
                         button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
                             .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),

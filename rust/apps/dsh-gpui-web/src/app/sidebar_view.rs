@@ -105,6 +105,8 @@ enum ViewPick {
     Group(GroupBy),
     Order(OrderBy),
     Filter(ArchiveFilter),
+    /// Starts selection mode.
+    Select,
 }
 
 #[derive(Deserialize)]
@@ -186,6 +188,10 @@ impl Hero {
             ViewPick::Group(group) => self.sessions.view.group_by = group,
             ViewPick::Order(order) => self.set_order_by(order),
             ViewPick::Filter(filter) => self.sessions.view.archived_filter = filter,
+            ViewPick::Select => {
+                self.sessions.view_menu = false;
+                return self.enter_selection(window, cx);
+            }
         }
         self.sessions.view.save(&self.sessions.orders);
         self.sessions.view_menu = false;
@@ -212,7 +218,7 @@ impl Hero {
         };
         let separator = || super::menu::separator(cx);
         let item =
-            |id: &'static str, glyph: &'static str, key: &str, selected: bool, pick: ViewPick| {
+            |id: &'static str, glyph: &'static str, text: SharedString, selected: bool, pick: ViewPick| {
                 let owner = owner.clone();
                 div()
                     .id(id)
@@ -234,7 +240,7 @@ impl Hero {
                         div()
                             .flex_1()
                             .whitespace_nowrap()
-                            .child(cx.t(ns::WORKSPACE, key)),
+                            .child(text),
                     )
                     .when(selected, |row| {
                         row.child(
@@ -250,21 +256,21 @@ impl Hero {
             .child(item(
                 "view-group-workspace",
                 "folder-close",
-                "groupBy.workspace",
+                cx.t(ns::WORKSPACE, "groupBy.workspace"),
                 view.group_by == GroupBy::Workspace,
                 ViewPick::Group(GroupBy::Workspace),
             ))
             .child(item(
                 "view-group-tree",
                 "workspace-tree-outline",
-                "groupBy.workspaceTree",
+                cx.t(ns::WORKSPACE, "groupBy.workspaceTree"),
                 view.group_by == GroupBy::Tree,
                 ViewPick::Group(GroupBy::Tree),
             ))
             .child(item(
                 "view-group-flat",
                 "flat-list-outline",
-                "groupBy.flat",
+                cx.t(ns::WORKSPACE, "groupBy.flat"),
                 view.group_by == GroupBy::Flat,
                 ViewPick::Group(GroupBy::Flat),
             ))
@@ -273,14 +279,14 @@ impl Hero {
             .child(item(
                 "view-order-manual",
                 "chevrons-up-down-outline",
-                "orderBy.manual",
+                cx.t(ns::WORKSPACE, "orderBy.manual"),
                 view.order_by == OrderBy::Manual,
                 ViewPick::Order(OrderBy::Manual),
             ))
             .child(item(
                 "view-order-updated",
                 "clock-outline",
-                "orderBy.updated",
+                cx.t(ns::WORKSPACE, "orderBy.updated"),
                 view.order_by == OrderBy::Updated,
                 ViewPick::Order(OrderBy::Updated),
             ))
@@ -289,23 +295,31 @@ impl Hero {
             .child(item(
                 "view-filter-hide",
                 "archive-off-outline",
-                "viewOptions.hideArchived",
+                cx.t(ns::WORKSPACE, "viewOptions.hideArchived"),
                 view.archived_filter == ArchiveFilter::Hide,
                 ViewPick::Filter(ArchiveFilter::Hide),
             ))
             .child(item(
                 "view-filter-all",
                 "queue-outline",
-                "viewOptions.showArchived",
+                cx.t(ns::WORKSPACE, "viewOptions.showArchived"),
                 view.archived_filter == ArchiveFilter::All,
                 ViewPick::Filter(ArchiveFilter::All),
             ))
             .child(item(
                 "view-filter-only",
                 "archive-check-outline",
-                "viewOptions.onlyArchived",
+                cx.t(ns::WORKSPACE, "viewOptions.onlyArchived"),
                 view.archived_filter == ArchiveFilter::Only,
                 ViewPick::Filter(ArchiveFilter::Only),
+            ))
+            .child(separator())
+            .child(item(
+                "view-select",
+                "check-circle-outline",
+                super::session_select::select_label(cx),
+                false,
+                ViewPick::Select,
             ));
         let dismiss = cx.weak_entity();
         Some(

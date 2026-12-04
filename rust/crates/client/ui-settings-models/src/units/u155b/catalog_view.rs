@@ -510,11 +510,6 @@ impl DeepSeekModelsEditor {
              danger,
              action: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 let weak = cx.weak_entity();
-                let color = if danger {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_tertiary
-                };
                 let control = control(
                     format!("{} {position}", copy.text(word)),
                     &row.controls[index],
@@ -527,16 +522,23 @@ impl DeepSeekModelsEditor {
                 .size(px(28.))
                 .flex_none()
                 .rounded(px(radius::SM))
-                .child(icon(glyph).size(size).color(color));
+                // `.iconButton`: tertiary, primary on hover; the delete glyph
+                // takes the danger tint only on hover.
+                .text_color(p.alias_label_tertiary)
+                .child(icon(glyph).size(size));
                 if blocked {
                     control
                 } else {
                     control.hover(move |style| {
-                        style.bg(if danger {
-                            p.alias_interactive_bg_hover_danger
+                        if danger {
+                            style
+                                .bg(p.alias_interactive_bg_hover_danger)
+                                .text_color(p.alias_state_error_primary)
                         } else {
-                            p.alias_interactive_bg_hover
-                        })
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        }
                     })
                 }
             };
@@ -606,15 +608,20 @@ impl DeepSeekModelsEditor {
                 view.changed(cx);
             },
         );
-        let mut line = div().flex().items_center().gap(px(6.)).child(drag).child(
-            div()
-                .flex()
-                .flex_col()
-                .min_w(px(0.))
-                .flex_grow()
-                .flex_basis(px(0.))
-                .child(element(0, copy.text("modelId"), cx)),
-        );
+        // `.modelEntry` columns: the ID takes 1.4 shares and the name 1.
+        let mut id_cell = div()
+            .flex()
+            .flex_col()
+            .min_w(px(0.))
+            .flex_basis(px(0.))
+            .child(element(0, copy.text("modelId"), cx));
+        id_cell.style().flex_grow = Some(if narrow { 1.0 } else { 1.4 });
+        let mut line = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(drag)
+            .child(id_cell);
         if !narrow {
             line = line.child(
                 div()

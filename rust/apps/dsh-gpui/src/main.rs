@@ -21094,6 +21094,7 @@ impl Render for HarnessShell {
             .flex()
             .size_full()
             .bg(background)
+            .font_family(theme.typography.text_family.clone())
             .key_context("HarnessShell")
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::new_session))

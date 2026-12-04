@@ -566,6 +566,12 @@ impl Hero {
                 .unwrap_or_else(|| "workspace-write".to_owned())
         });
         let permission = self.permission.clone();
+        // The original's `PermissionSelect` renders nothing while the Host's
+        // permission catalog is unavailable, which is the case during an outage.
+        let offline = matches!(
+            self.link,
+            super::connection::Link::Connecting | super::connection::Link::Disconnected
+        );
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         let voice = self.voice.view();
@@ -590,6 +596,7 @@ impl Hero {
                         cx,
                     )
                 }
+                InputBarSlot::Permission if offline => None,
                 InputBarSlot::Permission => chat::permission_chip(
                     &values,
                     compact,
@@ -906,7 +913,11 @@ impl Hero {
                                 row.state = Upload::Failed(None);
                             }
                         }
-                        this.turn_failed(error, window, cx);
+                        // The original creates the Session inside its prompt call, so
+                        // a lost connection reports as a failed prompt.
+                        this.submission_failed(&error);
+                        this.show_warning_toast(prompt_transport_text(&error).into(), window, cx);
+                        this.sync_composer(window, cx);
                     }
                 }
             });
@@ -1233,7 +1244,11 @@ impl Hero {
                         this.sync_composer(window, cx);
                     }
                     Ok(_) => this.turn_failed("Host did not accept the prompt".into(), window, cx),
-                    Err(UnaryFailure::Transport(error)) => this.turn_failed(error, window, cx),
+                    Err(UnaryFailure::Transport(error)) => {
+                        this.submission_failed(&error);
+                        this.show_warning_toast(prompt_transport_text(&error).into(), window, cx);
+                        this.sync_composer(window, cx);
+                    }
                     Err(UnaryFailure::Remote(error)) => {
                         this.submission_failed(&error.to_string());
                         let limits = this.turn.projections.borrow().image_limits.clone();
@@ -1880,4 +1895,12 @@ fn resolved_client_time_zone() -> Option<String> {
         .ok()?
         .as_string()
         .filter(|zone| !zone.is_empty())
+}
+
+/// Toast text of a prompt that never reached the Host: the browser's fetch failure.
+fn prompt_transport_text(error: &str) -> String {
+    let reason = error
+        .split_once("TypeError: ")
+        .map_or(error, |(_, rest)| rest.lines().next().unwrap_or(rest));
+    format!("client api: session/prompt failed: {reason} (gateway/internal)")
 }

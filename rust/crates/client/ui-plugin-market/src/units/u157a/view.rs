@@ -53,6 +53,14 @@ pub const TEXT_DELAY: Duration = Duration::from_millis(250);
 
 /// Artwork size inside the 48px icon frame, as on the Installed tab.
 const ICON: f32 = 36.0;
+/// Oracle `.icon`: 48px content box plus a 1px border on each side, so 50px
+/// outer size at every device pixel ratio.
+const ICON_FRAME: f32 = 50.0;
+/// Width of the transparent border around an outline button.
+const OUTLINE_BORDER: f32 = 1.0;
+const ICON_FRAME_BORDER: f32 = 1.0;
+/// Oracle `Input` wrap: 32px content box plus its 1px borders.
+const SEARCH_HEIGHT: f32 = 34.0;
 
 /// Date style of `Intl.DateTimeFormat`, as the oracle uses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -245,16 +253,24 @@ pub fn small_button(
         .child(label.into());
     button = match variant {
         ButtonVariant::Ghost => button.text_color(p.alias_label_primary),
+        // Oracle `.outline`: a 1px transparent border keeps the layout, and the
+        // inset stroke is drawn inside that border, so it sits 1px in from the
+        // button's edge.
         ButtonVariant::Outline => button
+            .relative()
+            .px(px(10.0 + OUTLINE_BORDER))
             .text_color(p.alias_label_primary)
-            .border(px(0.5))
-            .border_color(gpui::transparent_black())
-            .inset_shadow(vec![gpui::BoxShadow {
-                color: p.alias_border_l3.into(),
-                offset: gpui::point(px(0.0), px(0.0)),
-                blur_radius: px(0.0),
-                spread_radius: dsh_ui_prelude::components::hairline(),
-            }]),
+            .child(
+                div()
+                    .absolute()
+                    .top(px(OUTLINE_BORDER))
+                    .left(px(OUTLINE_BORDER))
+                    .right(px(OUTLINE_BORDER))
+                    .bottom(px(OUTLINE_BORDER))
+                    .rounded(px(radius::SM - OUTLINE_BORDER))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l3),
+            ),
         ButtonVariant::Primary => button
             .bg(p.alias_button_primary_fill)
             .text_color(p.alias_label_primary_foreground),
@@ -831,7 +847,7 @@ fn render_list_skeleton(label: &SharedString, reduced: bool, cx: &App) -> AnyEle
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .size(px(48.0))
+                .size(px(ICON_FRAME))
                 .rounded(px(radius::LG))
                 .bg(fill);
             let bar = |width: f32| {
@@ -1369,11 +1385,11 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .items_center()
             .gap(px(6.0))
             // Oracle `Input`: 32px, hairline border-l4, business blue when focused.
-            .h(px(32.0))
+            .h(px(SEARCH_HEIGHT))
             .px(px(8.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_layer_1)
-            .border(px(if focused { 1.0 } else { 0.5 }))
+            .border(px(1.0))
             .border_color(if focused {
                 p.alias_state_business_primary
             } else {
@@ -1590,8 +1606,8 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(48.0))
-            .border(px(0.5))
+            .size(px(ICON_FRAME))
+            .border(px(ICON_FRAME_BORDER))
             .border_color(p.alias_border_l3)
             .rounded(px(radius::LG))
             .text_color(p.alias_label_secondary)
