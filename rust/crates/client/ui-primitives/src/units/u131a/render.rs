@@ -841,6 +841,10 @@ pub fn modal(
             );
         }
         let mut content = div().flex().flex_col().w_full().child(header);
+        let has_description = props
+            .description
+            .as_ref()
+            .is_some_and(|description| !description.is_empty());
         if let Some(description) = &props.description
             && !description.is_empty()
         {
@@ -859,10 +863,12 @@ pub fn modal(
                     .flex()
                     .flex_col()
                     .min_w_0()
-                    .mt(px(if props.tone == ModalTone::Warning {
-                        0.0
-                    } else {
-                        8.0
+                    // Oracle `.body` keeps 20px under a description and 8px right
+                    // under the header, none in the warning tone.
+                    .mt(px(match (props.tone, has_description) {
+                        (_, true) => 20.0,
+                        (ModalTone::Warning, false) => 0.0,
+                        (ModalTone::Normal, false) => 8.0,
                     }))
                     .px(px(24.0))
                     .child(children),
