@@ -17,6 +17,10 @@ const MAX_WIDTH: f32 = 640.0;
 pub(super) enum ToastAction {
     Unarchive(SharedString),
     ShowArchived,
+    /// Take these sessions out of the Trash again.
+    RestoreTrashed(Vec<String>),
+    /// Open one restored session.
+    OpenSession(SharedString),
 }
 
 #[derive(Clone)]
@@ -147,6 +151,52 @@ impl Hero {
         );
     }
 
+    /// A success toast with one trailing link that runs `action`.
+    fn show_link_toast(
+        &mut self,
+        text: SharedString,
+        link: SharedString,
+        action: ToastAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.present_toast(
+            Toast {
+                tone: ToastTone::Success,
+                parts: vec![Part::Text(text), Part::Link(link, action)],
+                over_composer: false,
+                hold_ms: ARCHIVE_HOLD_MS,
+                seq: 0,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// "Moved … to Trash" with an Undo link that restores `ids`.
+    pub(super) fn show_undo_toast(
+        &mut self,
+        text: SharedString,
+        ids: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let link = super::session_menu::local_copy(super::trash::UNDO, cx);
+        self.show_link_toast(text, link, ToastAction::RestoreTrashed(ids), window, cx);
+    }
+
+    /// "Session restored" with an Open link for it.
+    pub(super) fn show_open_toast(
+        &mut self,
+        text: SharedString,
+        session: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let link = super::session_menu::local_copy(super::trash::OPEN, cx);
+        self.show_link_toast(text, link, ToastAction::OpenSession(session), window, cx);
+    }
+
     fn present_toast(&mut self, mut toast: Toast, window: &mut Window, cx: &mut Context<Self>) {
         self.toast_seq += 1;
         let seq = self.toast_seq;
@@ -180,6 +230,11 @@ impl Hero {
                 self.unarchive_session(session.to_string(), window, cx)
             }
             ToastAction::ShowArchived => self.set_archive_filter(ArchiveFilter::All, window, cx),
+            ToastAction::RestoreTrashed(ids) => self.restore_sessions(ids, window, cx),
+            ToastAction::OpenSession(id) => {
+                self.close_panel(window, cx);
+                self.open_session(Some(id.as_ref()), window, cx);
+            }
         }
         cx.notify();
     }
