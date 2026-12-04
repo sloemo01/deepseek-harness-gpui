@@ -40,6 +40,7 @@ async-trait = { workspace = true }
 console_error_panic_hook = "0.1.7"
 gpui = { workspace = true }
 dsh-util-text-search = { path = "../../crates/util/text-search" }
+dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-client-ui-core = { path = "../../crates/client/ui-core" }
 dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }

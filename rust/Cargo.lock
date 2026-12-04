@@ -5099,6 +5099,7 @@ dependencies = [
  "dsh-ui-prelude",
  "dsh-util-code-language",
  "dsh-util-text-search",
+ "dsh-util-workspace-path",
  "futures",
  "gpui",
  "image",
