@@ -588,20 +588,6 @@ async fn serve_profile(
     {
         state.install_plugin_routes(routes);
     }
-    // The profile's client-module registry serves plugins' browser halves from
-    // this host; the guards keep the routes for the server's lifetime.
-    let _client_module_routes = match profile
-        .booted
-        .runtime
-        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
-    {
-        Some(registry) => dsh_boot_app_boot::units::u093a::register_client_module_routes(
-            state.webserver(),
-            &registry,
-        )
-        .map_err(|error| format!("register client module routes: {error:#}"))?,
-        None => Vec::new(),
-    };
     let server_state = state.clone();
     let server = tokio::spawn(serve_until(server_state, async move {
         wait_for_shutdown().await;
