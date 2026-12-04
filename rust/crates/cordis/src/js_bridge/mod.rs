@@ -1177,6 +1177,27 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
+    /// Run one native model request through JS `llm/stream` listeners.
+    /// `operation` is `begin` (payload `{ options }`; returns `{ scopeId }`, or
+    /// `{ passthrough: true }` when no listener exists or no worker runs),
+    /// `send` (`{ scopeId, request: { url, method, headers, bodyBase64 } }`;
+    /// returns `{ status, headers }`), `next` (`{ scopeId }`; returns
+    /// `{ done, chunkBase64 }`), or `close` (`{ scopeId }`).
+    async fn invoke_model_fetch(
+        &self,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = payload;
+        if operation == "begin" {
+            return Ok(serde_json::json!({ "passthrough": true }));
+        }
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_model_fetch",
+            reason: format!("{} backend does not run llm/stream listeners", self.backend_name()),
+        })
+    }
+
     /// Install the native topology owner for post-activation LLM registration
     /// updates. Backends without worker-originated service calls may leave this
     /// as a no-op; the node backend implements it.
@@ -2924,6 +2945,53 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn legacy_plugins_look_up_sessions_through_the_bridge() {
+        let dir = temp_dir("sessions-view");
+        std::fs::write(
+            dir.join("sessions.mjs"),
+            r#"
+export const name = 'sessions-fixture';
+export const inject = ['sessions'];
+export function apply(ctx) {
+  const sessions = ctx.get('sessions');
+  if (typeof sessions.get !== 'function' || typeof sessions.list !== 'function') {
+    throw new Error('sessions view lacks get/list');
+  }
+  if (sessions.get('unknown-session') !== undefined) throw new Error('unknown Session resolved');
+  if (!Array.isArray(sessions.list())) throw new Error('list is not an array');
+}
+"#,
+        )
+        .unwrap();
+
+        struct Sessions;
+        #[async_trait]
+        impl Plugin for Sessions {
+            fn name(&self) -> &'static str {
+                "sessions"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("sessions", Arc::new(0_u8))?;
+                Ok(())
+            }
+        }
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&Sessions).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("sessions-fixture", "./sessions.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

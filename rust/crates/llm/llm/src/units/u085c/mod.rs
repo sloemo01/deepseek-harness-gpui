@@ -10,9 +10,11 @@
 pub mod content;
 pub mod error;
 pub mod js_mirror;
+pub mod model_fetch;
 pub mod runtime;
 
 pub use content::*;
 pub use error::*;
 pub use js_mirror::*;
+pub use model_fetch::*;
 pub use runtime::*;

@@ -1445,6 +1445,40 @@ impl JsBridge for NodeJsBridge {
         Ok(response.result)
     }
 
+    async fn invoke_model_fetch(
+        &self,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        // A worker that never started has no `llm/stream` listener; do not
+        // start one for a model call.
+        if operation == "begin" && self.worker.lock().await.is_none() {
+            return Ok(json!({ "passthrough": true }));
+        }
+        let timeout = match operation {
+            "next" | "send" => Duration::from_secs(24 * 60 * 60),
+            "close" => Duration::from_secs(5),
+            _ => Duration::from_secs(300),
+        };
+        let response = self
+            .call_worker_with_timeout(
+                "modelFetch",
+                json!({ "operation": operation, "payload": payload }),
+                timeout,
+            )
+            .await?;
+        if !response.ok {
+            let message = response
+                .error
+                .map(|error| error.message)
+                .unwrap_or_else(|| "unknown model fetch failure".to_owned());
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("model fetch {operation} failed: {message}"),
+            });
+        }
+        Ok(response.result)
+    }
+
     async fn shutdown(&self) -> Result<(), JsBridgeError> {
         let has_worker = self.worker.lock().await.is_some();
         if !has_worker {
@@ -3095,6 +3129,20 @@ function foldTurnBoundary(events) {
     }
   }
   return state;
+}
+
+// Read-only `sessions` view over the agent mirror: the Host owns Session
+// creation and persistence, so a legacy plugin can look up the Sessions this
+// worker has mirrored (id and header) but cannot create, fork or flush one.
+function makeSessionsProjection() {
+  return {
+    get(id) {
+      return agentMirror.get(id)?.session;
+    },
+    list() {
+      return [...agentMirror.values()].map((agent) => agent.session);
+    },
+  };
 }
 
 function makeAgentsProjection() {
@@ -5795,6 +5843,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.agents = makeAgentsProjection();
     serviceOwners.set('agents', 'bridge-projection');
   }
+  if (names.includes('sessions') && serviceRegistry.sessions === undefined) {
+    serviceRegistry.sessions = makeSessionsProjection();
+    serviceOwners.set('sessions', 'bridge-projection');
+  }
   if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
     serviceRegistry.subagents = makeSubagentsProjection();
     serviceOwners.set('subagents', 'bridge-projection');
@@ -5809,7 +5861,7 @@ function installBridgeProjections(scope, scopeServices) {
   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
   // host pushes afterwards; this pull covers everything admitted before the
   // worker spawned.
-  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined || serviceRegistry.sessions !== undefined) && !mirrorHydrationRequested) {
     mirrorHydrationRequested = true;
     void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
       if (snapshot && typeof snapshot === 'object') {
@@ -5864,6 +5916,12 @@ function makeContextView(scope, effectiveEnv) {
     // bridge projection. Deliberate shadows still win through own properties
     // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    // A plugin may read a native service with `ctx.get` without declaring it
+    // in `inject`; install that service's bridge projection on first read.
+    if (Object.prototype.hasOwnProperty.call(services, name) || serviceNames.has(name)) {
+      installBridgeProjections({ ...scope, serviceNames: [name] });
+      if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    }
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
@@ -7701,6 +7759,71 @@ async function handleInvokeWebRoute(params) {
   throw new Error(`web route callback ${callbackId} has neither a resource nor a handler`);
 }
 
+// Native model requests made while a plugin listens on `llm/stream`. The
+// listeners run as the oracle's waterfall around the call; the terminal
+// performs the native provider's HTTP request through `globalThis.fetch`, so
+// fetch interceptors installed by those listeners see and may rewrite it.
+const modelFetchScopes = new Map();
+let nextModelFetchScope = 1;
+
+async function handleModelFetch(params) {
+  const { operation, payload } = params ?? {};
+  if (operation === 'begin') {
+    if (!(lifecycleListeners.get('llm/stream')?.length)) return { passthrough: true };
+    const scopeId = `model-fetch-${nextModelFetchScope++}`;
+    const controller = new AbortController();
+    let deliver;
+    const requested = new Promise((resolve) => { deliver = resolve; });
+    const terminal = () => (async function* modelFetchTerminal() {
+      const request = await requested;
+      if (!request) return;
+      const response = await globalThis.fetch(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: request.bodyBase64 === undefined ? undefined : Buffer.from(request.bodyBase64, 'base64'),
+        signal: controller.signal,
+      });
+      yield { [MODEL_FETCH_HEAD]: true, status: response.status, headers: [...response.headers.entries()] };
+      if (response.body) {
+        for await (const chunk of response.body) yield { [MODEL_FETCH_CHUNK]: Buffer.from(chunk) };
+      }
+    })();
+    const options = { ...(payload?.options ?? {}), signal: controller.signal };
+    const iterable = await workerEvents.waterfall(null, 'llm/stream', options, terminal);
+    const iterator = iterable[Symbol.asyncIterator]();
+    modelFetchScopes.set(scopeId, { deliver, controller, iterator });
+    return { scopeId };
+  }
+  const state = modelFetchScopes.get(payload?.scopeId);
+  if (operation === 'close') {
+    if (!state) return {};
+    modelFetchScopes.delete(payload.scopeId);
+    state.deliver(undefined);
+    state.controller.abort();
+    await state.iterator.return?.();
+    return {};
+  }
+  if (!state) throw new Error(`unknown model fetch scope ${payload?.scopeId}`);
+  if (operation === 'send') {
+    state.deliver(payload.request);
+    const first = await state.iterator.next();
+    if (first.done || first.value?.[MODEL_FETCH_HEAD] !== true) {
+      throw new Error('an llm/stream listener replaced the model stream; the native provider request was not sent');
+    }
+    return { status: first.value.status, headers: first.value.headers };
+  }
+  if (operation === 'next') {
+    const next = await state.iterator.next();
+    if (next.done) return { done: true };
+    const chunk = next.value?.[MODEL_FETCH_CHUNK];
+    if (!Buffer.isBuffer(chunk)) throw new Error('an llm/stream listener yielded a value that is not a response chunk');
+    return { done: false, chunkBase64: chunk.toString('base64') };
+  }
+  throw new Error(`unknown model fetch operation ${operation}`);
+}
+const MODEL_FETCH_HEAD = Symbol('modelFetchHead');
+const MODEL_FETCH_CHUNK = Symbol('modelFetchChunk');
+
 async function handleInvokeLlmAdapter(params) {
   const { callbackId, operation, payload } = params;
   const record = llmAdapterCallbacks.get(callbackId);
@@ -8010,6 +8133,8 @@ rl.on('line', async (line) => {
       result = await handleInvokeWebIndexTap(params);
     } else if (method === 'invokeLlmAdapter') {
       result = await handleInvokeLlmAdapter(params);
+    } else if (method === 'modelFetch') {
+      result = await handleModelFetch(params);
     } else if (method === 'abortInvoke') {
       result = await handleAbortInvoke(params);
     } else if (method === 'shutdown') {
@@ -8903,6 +9028,12 @@ try {
     throw new Error('a missing executable must reject');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
+  }
+  delete serviceRegistry.sessions;
+  serviceOwners.delete('sessions');
+  const undeclared = makeContextView({ services: { sessions: {} }, serviceNames: ['sessions'], env: {} }, {}).ctxObj;
+  if (typeof undeclared.get('sessions')?.get !== 'function') {
+    throw new Error('ctx.get of an undeclared native service must return its bridge projection');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);

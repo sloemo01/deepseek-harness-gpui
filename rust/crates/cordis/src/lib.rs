@@ -24,6 +24,41 @@ pub use events::{
 };
 pub use waterfall::{Next, Waterfall, WaterfallListener};
 
+/// Service key of the [`HostSettled`] signal a loader realm publishes.
+pub const HOST_SETTLED_SERVICE_KEY: &str = "cordis.hostSettled";
+
+/// Signal that a loader realm has activated every row that does not wait for
+/// a settled host, so services from later groups are visible. Settles once
+/// and stays settled.
+#[derive(Clone)]
+pub struct HostSettled(std::sync::Arc<dsh_prelude::tokio::sync::watch::Sender<bool>>);
+
+impl Default for HostSettled {
+    fn default() -> Self {
+        Self(std::sync::Arc::new(dsh_prelude::tokio::sync::watch::Sender::new(false)))
+    }
+}
+
+impl HostSettled {
+    /// Mark the realm settled and wake every waiter.
+    pub fn settle(&self) {
+        self.0.send_replace(true);
+    }
+
+    /// Whether the realm has settled.
+    ///
+    /// @returns true once [`HostSettled::settle`] ran.
+    pub fn is_settled(&self) -> bool {
+        *self.0.borrow()
+    }
+
+    /// Wait until the realm settles; returns at once when it already has.
+    pub async fn wait(&self) {
+        let mut receiver = self.0.subscribe();
+        let _ = receiver.wait_for(|settled| *settled).await;
+    }
+}
+
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type BoxedEffect = Box<dyn FnOnce() -> BoxFuture<'static, ()> + Send>;
 

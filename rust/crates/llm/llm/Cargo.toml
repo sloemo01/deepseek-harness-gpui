@@ -11,6 +11,9 @@ anyhow.workspace = true
 dsh-attachment-attachment = { path = "../../attachment/attachment" }
 async-stream = "0.3"
 async-trait.workspace = true
+base64 = "0.22"
+bytes = "1"
+http = "1"
 dsh-prelude = { path = "../../prelude" }
 eventsource-stream = "0.2"
 regex = "1"

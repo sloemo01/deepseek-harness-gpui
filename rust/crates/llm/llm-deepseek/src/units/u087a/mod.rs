@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use dsh_llm_llm::units::u085a::*;
 use dsh_llm_llm::units::u085b::types as canonical_types;
+use dsh_llm_llm::units::u085c::model_fetch::send_model_request;
 use dsh_llm_llm::units::u085c as canonical_runtime;
 
 use crate::units::u087b::types::{BoxFutureSend, DeepSeekRequestAuth};
@@ -1479,12 +1480,13 @@ impl LlmAdapter for DeepSeekAdapter {
         let response = tokio::select! {
             response = async {
                 match &prepared_extensions {
-                    Some(prepared) => request
-                        .header(reqwest::header::CONTENT_TYPE, "application/json")
-                        .body(prepared.payload.clone())
-                        .send()
-                        .await,
-                    None => request.json(&body).send().await,
+                    Some(prepared) => send_model_request(
+                        request
+                            .header(reqwest::header::CONTENT_TYPE, "application/json")
+                            .body(prepared.payload.clone()),
+                    )
+                    .await,
+                    None => send_model_request(request.json(&body)).await,
                 }
             } => response,
             _ = wait_cancellation(options.signal.clone()) => {

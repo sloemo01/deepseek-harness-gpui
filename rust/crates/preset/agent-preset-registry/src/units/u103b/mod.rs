@@ -1139,7 +1139,23 @@ impl dsh_cordis::js_bridge::JsAgentPresetMirror for JsPresetMirror {
     async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> Result<()> {
         let definition: Definition = dsh_prelude::serde_json::from_value(definition.clone())
             .map_err(|error| anyhow!("invalid agent preset definition: {error}"))?;
-        self.0.register(ctx, definition).await
+        // A JS plugin applies in boot order, before rows of later groups
+        // provide the agent-level services a preset composes; native preset
+        // rows wait for a settled host, and so does this registration.
+        match ctx.get_str::<dsh_cordis::HostSettled>(dsh_cordis::HOST_SETTLED_SERVICE_KEY) {
+            Some(settled) if !settled.is_settled() => {
+                let registry = self.0.clone();
+                let ctx = ctx.clone();
+                dsh_prelude::tokio::spawn(async move {
+                    settled.wait().await;
+                    if let Err(error) = registry.register(&ctx, definition).await {
+                        dsh_prelude::tracing::warn!(%error, "deferred agent preset registration failed");
+                    }
+                });
+                Ok(())
+            }
+            _ => self.0.register(ctx, definition).await,
+        }
     }
 }
 
