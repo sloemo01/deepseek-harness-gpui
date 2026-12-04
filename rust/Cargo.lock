@@ -2287,6 +2287,7 @@ dependencies = [
  "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
+ "dsh-client-modules",
  "dsh-client-remote-connection",
  "dsh-client-shortcuts",
  "dsh-client-ui-model-selection",

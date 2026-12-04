@@ -38,7 +38,10 @@ pub use composition::{
     resolve_home, template,
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
-pub use factories::{NativeAgentLoopService, WebAppService, register_core_factories};
+pub use factories::{
+    CLIENT_BOOT_ROUTE, NativeAgentLoopService, WebAppService, register_client_module_routes,
+    register_core_factories,
+};
 pub use host_factories::register_host_factories;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
@@ -154,18 +157,38 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
         return;
     };
     let fallback_base = profile.directory.display().to_string();
+    // Native rows for packages that also ship a browser half (the API gateway,
+    // client connection, type registry) resolve that half from the same
+    // node_modules chain as the legacy payload rows.
+    let node_modules = booted.activations.iter().find_map(|activation| match &activation.kind {
+        ActivationKind::Legacy {
+            base_url: Some(base),
+            ..
+        } => Path::new(base)
+            .ancestors()
+            .find(|dir| dir.file_name().is_some_and(|name| name == "node_modules"))
+            .map(Path::to_path_buf),
+        _ => None,
+    });
     let entries = booted
         .activations
         .iter()
         .filter_map(|activation| {
-            let ActivationKind::Legacy {
-                specifier,
-                base_url,
-            } = &activation.kind
-            else {
-                return None;
+            let (specifier, base_url) = match &activation.kind {
+                ActivationKind::Legacy {
+                    specifier,
+                    base_url,
+                } => (specifier.as_str(), base_url.clone()),
+                ActivationKind::Native => {
+                    let package = node_modules.as_ref()?.join(&activation.name);
+                    if !activation.name.starts_with('@') || !package.join("package.json").is_file() {
+                        return None;
+                    }
+                    (activation.name.as_str(), Some(package.display().to_string()))
+                }
+                ActivationKind::Group => return None,
             };
-            let base = base_url.clone().unwrap_or_else(|| fallback_base.clone());
+            let base = base_url.unwrap_or_else(|| fallback_base.clone());
             Some(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
                 name: activation.name.clone(),
                 base_url: base.clone(),
