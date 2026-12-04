@@ -1221,23 +1221,27 @@ pub fn render_dialog(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(12.))
                 .rounded(px(12.))
                 .bg(p.alias_bg_module_platform)
                 .py(px(12.))
                 .px(px(16.))
                 .children(steps.iter().enumerate().map(|(i, &step)| {
                     let state = step_state(step, &update.phase, i + 1 == steps.len());
-                    let (glyph, color) = match state {
-                        StepState::Running => (None, p.alias_state_business_primary),
-                        StepState::Done => (Some("check-outline"), p.alias_state_success_primary),
-                        StepState::Failed => (Some("close-outline"), p.alias_state_error_primary),
-                        StepState::Unknown => (None, p.alias_label_tertiary),
+                    let (glyph, color, tint) = match state {
+                        StepState::Running => (None, p.alias_state_business_primary, 0.0),
+                        StepState::Done => {
+                            (Some("check-outline"), p.alias_state_success_primary, 0.12)
+                        }
+                        StepState::Failed => {
+                            (Some("close-outline"), p.alias_state_error_primary, 0.10)
+                        }
+                        StepState::Unknown => (None, p.alias_label_secondary, 0.0),
                     };
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
+                        .gap(px(10.))
                         .text_size(px(13.))
                         .line_height(px(20.))
                         .child(
@@ -1247,7 +1251,13 @@ pub fn render_dialog(
                                 .flex()
                                 .items_center()
                                 .justify_center()
+                                .flex_none()
                                 .text_color(color)
+                                .when(tint > 0.0, |d| d.bg(Rgba { a: tint, ..color }))
+                                .when(matches!(state, StepState::Unknown), |d| {
+                                    d.border(dsh_ui_prelude::components::hairline())
+                                        .border_color(p.alias_border_l3)
+                                })
                                 .when_some(glyph, |d, glyph| d.child(icon(glyph).size(12.)))
                                 .when(matches!(state, StepState::Running), |d| {
                                     d.child(spinner("update-step-running", 12., cx))
