@@ -588,6 +588,10 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
+        name: "@deepseek-ai/dsh-tool-ralph",
+        reason: "experimental ralph loop tool that third-party presets compose; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-schedule",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -852,6 +856,8 @@ mod tests {
         let admitted = legacy_admission("@deepseek-ai/dsh-acp").expect("admission");
         assert!(admitted.reason.contains("compatibility admission"));
         assert!(legacy_admission("@deepseek-ai/dsh-not-a-product-row").is_none());
+        // Third-party presets (StudyMate's learning mode) compose the ralph tool.
+        assert!(legacy_admission("@deepseek-ai/dsh-tool-ralph").is_some());
     }
 
     #[test]
