@@ -248,7 +248,13 @@ pub fn small_button(
         ButtonVariant::Outline => button
             .text_color(p.alias_label_primary)
             .border(px(0.5))
-            .border_color(p.alias_border_l3),
+            .border_color(gpui::transparent_black())
+            .inset_shadow(vec![gpui::BoxShadow {
+                color: p.alias_border_l3.into(),
+                offset: gpui::point(px(0.0), px(0.0)),
+                blur_radius: px(0.0),
+                spread_radius: dsh_ui_prelude::components::hairline(),
+            }]),
         ButtonVariant::Primary => button
             .bg(p.alias_button_primary_fill)
             .text_color(p.alias_label_primary_foreground),
