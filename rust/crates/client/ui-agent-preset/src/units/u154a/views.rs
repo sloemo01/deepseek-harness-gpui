@@ -473,14 +473,28 @@ impl Render for AgentPresetSeatView {
                 .color(p.alias_label_primary),
         );
         if let Some(run) = self.introducing {
-            let glyph_box = glyph;
+            // `seat-icon-in`: opacity 0 → 1 and scale 0.5 → 1 about the center.
+            let color = p.alias_label_primary;
+            let side = style::seat::ICON;
             glyph = div().child(
-                glyph_box.with_animation(
-                    ("seat-icon", run as usize),
-                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
-                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
-                    |el, t| el.opacity(t),
-                ),
+                div()
+                    .flex_none()
+                    .size(px(side))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .with_animation(
+                        ("seat-icon", run as usize),
+                        Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+                            .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+                        move |el, t| {
+                            el.opacity(t).child(
+                                icon("agent-preset-outline")
+                                    .size(side * (0.5 + 0.5 * t))
+                                    .color(color),
+                            )
+                        },
+                    ),
             );
         }
         let chip = div()

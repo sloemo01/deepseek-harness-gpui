@@ -32,7 +32,7 @@ Keyframes:
 @keyframes reload-spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `seat-icon-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:73`
+## [x] `seat-icon-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:73`
 
 Used by:
 ```css
