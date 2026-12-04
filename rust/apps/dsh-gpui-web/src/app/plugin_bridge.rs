@@ -140,6 +140,28 @@ fn place(runtime: &Runtime, bounds: Bounds<Pixels>) {
     }
     style.set_property("visibility", "visible").ok();
     *runtime.placed.borrow_mut() = key;
+    recomposite(&runtime.element);
+}
+
+/// Chromium can keep presenting stale canvas tiles beside a frame that was
+/// just moved over the canvas, so the dialog chrome around it reads blank
+/// until something repaints. Touch a paint-only property once the move has
+/// been composited so the page recomposites.
+fn recomposite(element: &web_sys::HtmlIFrameElement) {
+    let Some(window) = web_sys::window() else { return };
+    let element = element.clone();
+    let nudge = wasm_bindgen::closure::Closure::once_into_js(move || {
+        let style = element.style();
+        let next = if style.get_property_value("border-radius").ok().as_deref() == Some("0.01px") {
+            "0px"
+        } else {
+            "0.01px"
+        };
+        style.set_property("border-radius", next).ok();
+    });
+    window
+        .set_timeout_with_callback_and_timeout_and_arguments_0(nudge.unchecked_ref(), 100)
+        .ok();
 }
 
 fn hide(runtime: &Runtime) {
