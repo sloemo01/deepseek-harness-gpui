@@ -33,7 +33,7 @@ struct Command {
 const COMMANDS: &[Command] = &[
     Command {
         id: "shortcuts.open",
-        label: "Show keyboard shortcuts",
+        label: "Open keyboard shortcuts",
         aliases: &["shortcuts", "keyboard shortcuts"],
         code: "Slash",
         extra: None,
@@ -54,7 +54,7 @@ const COMMANDS: &[Command] = &[
     },
     Command {
         id: "session.new",
-        label: "New session",
+        label: "New Session",
         aliases: &["new chat"],
         code: "KeyN",
         extra: Some(Modifier::Alt),
@@ -89,7 +89,7 @@ const COMMANDS: &[Command] = &[
     },
     Command {
         id: "session.toggleRead",
-        label: "Toggle unread",
+        label: "Toggle read/unread",
         aliases: &["mark as read", "mark as unread"],
         code: "KeyU",
         extra: Some(Modifier::Shift),
@@ -100,6 +100,13 @@ const COMMANDS: &[Command] = &[
         aliases: &["sidebar"],
         code: "KeyB",
         extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "workspace.openLocal",
+        label: "Open locally",
+        aliases: &["open workspace locally", "open in app"],
+        code: "KeyO",
+        extra: Some(Modifier::Shift),
     },
     Command {
         id: "sidebar.right.toggle",
@@ -124,28 +131,28 @@ const COMMANDS: &[Command] = &[
     },
     Command {
         id: "pane.split",
-        label: "Split pane",
+        label: "Split",
         aliases: &["split", "panel"],
         code: "Backslash",
         extra: None,
     },
     Command {
         id: "pane.fullscreen.toggle",
-        label: "Toggle pane fullscreen",
+        label: "Toggle panel fullscreen",
         aliases: &["fullscreen", "panel"],
         code: "Enter",
         extra: Some(Modifier::Alt),
     },
     Command {
         id: "page.close",
-        label: "Close page",
+        label: "Close current page or window",
         aliases: &["close", "page"],
         code: "KeyW",
         extra: Some(Modifier::Alt),
     },
     Command {
         id: "page.refresh",
-        label: "Refresh page",
+        label: "Refresh current page",
         aliases: &["refresh", "page"],
         code: "KeyR",
         extra: Some(Modifier::Alt),

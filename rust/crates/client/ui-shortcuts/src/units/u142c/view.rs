@@ -1067,7 +1067,7 @@ impl ReferenceView {
             .pb(px(24.))
             .rounded(px(radius::PANEL))
             .bg(p.alias_bg_layer_2)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .shadow(vec![
                 shadow(0.0, 1.0, 0x00000033),
@@ -1177,7 +1177,7 @@ impl ReferenceView {
             .w_full()
             .rounded(px(12.))
             .bg(p.alias_markdown_code_block)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l2)
             .px(px(14.))
             .py(px(8.))
@@ -1205,7 +1205,7 @@ impl ReferenceView {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_label_tertiary)
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
@@ -1361,7 +1361,7 @@ impl ReferenceView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .border_t(px(0.5))
+                    .border_t(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l2)
                     .child(reset)
                     .child(footer_right),
@@ -1513,7 +1513,7 @@ pub fn settings_row<'a>(
         .items_center()
         .justify_between()
         .gap(px(8.))
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(palette.alias_border_l2)
         .child(
             div()
