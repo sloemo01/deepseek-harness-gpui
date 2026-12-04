@@ -140,7 +140,7 @@ enum EditorLayout {
 
 fn layout_of(ns: &str) -> EditorLayout {
     match ns {
-        "llm-deepseek" => EditorLayout::DeepSeek,
+        "llm-deepseek" | "llm-deepseek-api-key" => EditorLayout::DeepSeek,
         "llm-pi-ai" => EditorLayout::PiAi,
         _ => EditorLayout::Unknown,
     }

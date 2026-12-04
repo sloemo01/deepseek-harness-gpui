@@ -17,7 +17,7 @@ pub enum EditorLayout {
 /// The editor layout the owning namespace selects.
 pub fn layout_of(ns: &str) -> EditorLayout {
     match ns {
-        "llm-deepseek" => EditorLayout::Deepseek,
+        "llm-deepseek" | "llm-deepseek-api-key" => EditorLayout::Deepseek,
         "llm-pi-ai" => EditorLayout::PiAi,
         _ => EditorLayout::Unknown,
     }
@@ -302,6 +302,7 @@ mod tests {
     #[test]
     fn layout_follows_the_namespace() {
         assert_eq!(layout_of("llm-deepseek"), EditorLayout::Deepseek);
+        assert_eq!(layout_of("llm-deepseek-api-key"), EditorLayout::Deepseek);
         assert_eq!(layout_of("llm-pi-ai"), EditorLayout::PiAi);
         assert_eq!(layout_of("other"), EditorLayout::Unknown);
     }
