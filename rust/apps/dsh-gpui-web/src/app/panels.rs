@@ -2860,7 +2860,7 @@ impl Hero {
             Some(Tab::Plugin { key, .. }) => div()
                 .flex_1()
                 .min_h_0()
-                .size_full()
+                .w_full()
                 .child(super::plugin_bridge::surface(
                     format!("pane-{ix}-{key}"),
                     serde_json::json!({ "kind": "slot", "slot": "sidebar.right.pane.tab", "key": key }).to_string(),
