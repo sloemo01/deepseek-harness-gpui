@@ -1,6 +1,6 @@
 //! `GET /api/workspace-file.pdf`: the page sizes of a Session workspace's PDF,
-//! or with `page` and `scale` the image of one page. Word and PowerPoint files
-//! are converted first.
+//! or with `page` and `scale` the image of one page, or with `text` the text
+//! lines of one page. Word and PowerPoint files are converted first.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -41,6 +41,11 @@ pub async fn handle(
     let (Some(session), Some(path)) = (query.get("sessionId"), query.get("path")) else {
         return text(StatusCode::BAD_REQUEST, "Invalid file address.");
     };
+    let text_page = match query.get("text").map(|page| page.parse::<usize>()) {
+        None => None,
+        Some(Ok(page)) => Some(page),
+        Some(Err(_)) => return text(StatusCode::BAD_REQUEST, "Invalid page."),
+    };
     let page = match (query.get("page"), query.get("scale")) {
         (None, None) => None,
         (Some(page), Some(scale)) => match (page.parse::<usize>(), scale.parse::<f32>()) {
@@ -64,6 +69,10 @@ pub async fn handle(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let drawn = tokio::task::spawn_blocking(move || match page {
+        None if text_page.is_some() => {
+            pdf_preview::page_text(&file, text_page.unwrap_or_default())
+                .map(|lines| json_response(json!({ "lines": lines })))
+        }
         None => pdf_preview::page_sizes(&file).map(|pages| {
             let fonts = document.map(|document| document.missing_fonts.clone());
             json_response(json!({ "pages": pages, "missingFonts": fonts.unwrap_or_default() }))
