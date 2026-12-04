@@ -73,5 +73,5 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
    send({},'tool_calls')}else send({},'stop');
   usage(); return r.end('data: [DONE]\n\n');}
  if(long&&!title){const t=Array.from({length:N},(_,i)=>para(i+1)).join(''); for(let i=0;i<t.length&&!dead;i+=12){send({reasoning_content:t.slice(i,i+12)});await new Promise(f=>setTimeout(f,MS))}}
- send({content:title?'Mock title':'Done thinking. Here is the **answer**.\n\n'+para(1)+''});send({},'stop');usage();r.end('data: [DONE]\n\n');
+ send({content:title?(/long title/.test(flat)?'A much longer mock session title that has to be cut at the header edge':'Mock title'):'Done thinking. Here is the **answer**.\n\n'+para(1)+''});send({},'stop');usage();r.end('data: [DONE]\n\n');
 })}).listen(3099,'127.0.0.1',()=>console.log('mock up'));
