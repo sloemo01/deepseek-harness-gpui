@@ -274,6 +274,20 @@ mod server {
             dsh_host_webserver::units::u007c::WebAdmission::Allow { peer } => peer,
         };
 
+        accept_upgrade(webserver, route, auth_request, peer, &parts.headers, upgrade_future)
+    }
+
+    /// Answer one upgrade whose caller is already admitted: the response is
+    /// the 101 switch, and once the connection is handed over the route's
+    /// listener waterfall and protocol handler own the byte stream.
+    fn accept_upgrade(
+        webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        route: Arc<dsh_host_webserver::units::u007c::WebUpgradeRoute>,
+        auth_request: dsh_host_webserver::units::u007c::WebAuthRequest,
+        peer: Option<dsh_host_webserver::units::u007c::WebPeer>,
+        headers: &axum::http::HeaderMap,
+        upgrade_future: hyper::upgrade::OnUpgrade,
+    ) -> Response {
         let (io, socket) = dsh_host_webserver::units::u007c::web_upgrade_socket_pair();
         let invocation = dsh_host_webserver::units::u007c::WebUpgradeInvocation {
             request: auth_request,
@@ -281,7 +295,7 @@ mod server {
             socket: socket.clone(),
             head: Vec::new(),
         };
-        let dispatch_server = webserver.clone();
+        let dispatch_server = webserver;
         tokio::spawn(async move {
             match upgrade_future.await {
                 Ok(upgraded) => {
@@ -297,7 +311,7 @@ mod server {
             }
         });
 
-        let upgrade_protocol = header_value(&parts.headers, "upgrade")
+        let upgrade_protocol = header_value(headers, "upgrade")
             .unwrap_or("websocket")
             .to_owned();
         let mut builder = Response::builder()
@@ -305,13 +319,65 @@ mod server {
             .header("connection", "upgrade")
             .header("upgrade", upgrade_protocol.as_str());
         if upgrade_protocol.eq_ignore_ascii_case("websocket")
-            && let Some(key) = header_value(&parts.headers, "sec-websocket-key")
+            && let Some(key) = header_value(headers, "sec-websocket-key")
         {
             builder = builder.header("sec-websocket-accept", websocket_accept(key));
         }
         builder
             .body(axum::body::Body::empty())
             .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    }
+
+    /// Dispatch a plugin upgrade route for an embedding host that authenticates
+    /// callers itself (the Web host's admission controller). The route's own
+    /// authentication rule still applies to the supplied Peer.
+    pub async fn serve_admitted_webserver_upgrade(
+        webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        mut request: Request,
+        peer: Option<dsh_host_webserver::units::u007c::WebPeer>,
+    ) -> Response {
+        let upgrade_future = hyper::upgrade::on(&mut request);
+        let (parts, _body) = request.into_parts();
+        let target = parts
+            .uri
+            .path_and_query()
+            .map(|value| value.as_str().to_owned())
+            .unwrap_or_else(|| parts.uri.path().to_owned());
+        let url = format!("http://x{target}");
+        let pathname = dsh_host_webserver::units::u007c::url_pathname(&url);
+        let Some(route) = webserver.upgrade_route(&pathname) else {
+            return axum::http::StatusCode::NOT_FOUND.into_response();
+        };
+        let auth_request = dsh_host_webserver::units::u007c::WebAuthRequest {
+            headers: parts
+                .headers
+                .iter()
+                .filter_map(|(name, value)| {
+                    Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+                })
+                .collect(),
+            method: Some(parts.method.as_str().to_owned()),
+            url,
+            transport: dsh_host_webserver::units::u007c::WebTransport::Upgrade,
+            signal: None,
+            socket_destroyed: false,
+        };
+        match dsh_host_webserver::units::u007c::WebServer::admit_peer(&route.auth, &auth_request, peer) {
+            Ok(peer) => accept_upgrade(webserver, route, auth_request, peer, &parts.headers, upgrade_future),
+            Err(status) => Response::builder()
+                .status(
+                    axum::http::StatusCode::from_u16(status)
+                        .unwrap_or(axum::http::StatusCode::FORBIDDEN),
+                )
+                .header("cache-control", "no-store")
+                .body(axum::body::Body::from(if status == 401 { "unauthorized" } else { "forbidden" }))
+                .unwrap_or_else(|_| axum::http::StatusCode::FORBIDDEN.into_response()),
+        }
+    }
+
+    /// Whether `headers` ask to switch protocols.
+    pub fn is_upgrade(headers: &axum::http::HeaderMap) -> bool {
+        is_upgrade_request(headers)
     }
 
     /// Socket dispatch for host-webserver plugin routes. The oracle's listener

@@ -1661,6 +1661,26 @@ impl PluginManagerSurface {
             self.voice_card =
                 Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
+        // A third-party bundle's own configuration panel (`plugins.bundle.config`).
+        if let View::Package { name, .. } = &self.navigation.view {
+            let registered = super::plugin_bridge::catalog().into_iter().any(|entry| {
+                entry.slot == "plugins.bundle.config" && entry.key.as_deref() == Some(name.as_str())
+            });
+            if registered {
+                let id = format!("bundle-config-{name}");
+                let height = super::plugin_bridge::measure(&id).map_or(40.0, |(_, height)| height.max(1.0));
+                let content =
+                    serde_json::json!({ "kind": "slot", "slot": "plugins.bundle.config", "key": name }).to_string();
+                slots.bundle_configs.insert(
+                    name.clone(),
+                    vec![gpui::div()
+                        .w_full()
+                        .h(gpui::px(height))
+                        .child(super::plugin_bridge::surface(id, content))
+                        .into_any_element()],
+                );
+            }
+        }
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
                 super::voice_settings::BUNDLE.to_owned(),

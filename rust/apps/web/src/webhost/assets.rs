@@ -253,6 +253,11 @@ pub async fn handle(
     if !admission.is_trusted(&parts.method, &target, &parts.headers) {
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
     }
+    if dsh_host::is_upgrade(&parts.headers)
+        && let Some(server) = state.plugin_upgrade_owner(parts.uri.path()).cloned()
+    {
+        return super::plugin_routes::upgrade(&admission, server, Request::from_parts(parts, body)).await;
+    }
     if let Some(server) = state.plugin_route_owner(parts.uri.path()).cloned() {
         return super::plugin_routes::serve(&admission, &server, parts, body).await;
     }
@@ -357,6 +362,12 @@ mod tests {
     use axum::Router;
 
     async fn fixture() -> Fixture {
+        fixture_with_plugins(None).await
+    }
+
+    async fn fixture_with_plugins(
+        plugins: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
+    ) -> Fixture {
         let dist = Dist::new();
         let mut config = WebHostConfig::ephemeral();
         config.dist_index = Some(dist.0.join("index.html").to_string_lossy().into_owned());
@@ -381,6 +392,9 @@ mod tests {
         let admission = AdmissionController::from_runtime(&config, runtime);
         let state = WebHostState::with_admission(config, None, Some(admission)).unwrap();
         state.install_pairing(crate::pairing::PairingRequests::new(Default::default()));
+        if let Some(plugins) = plugins {
+            state.install_plugin_routes(plugins);
+        }
         Fixture {
             router: router(state),
             launch_target,
@@ -466,6 +480,74 @@ mod tests {
                 StatusCode::FORBIDDEN
             );
         }
+    }
+
+    #[tokio::test]
+    async fn plugin_upgrade_routes_switch_protocols_for_admitted_callers() {
+        use dsh_host_webserver::units::u007c::{
+            WebAuthenticationRule, WebCompression, WebServer, WebServerConfig, WebUpgradeRoute,
+        };
+        let plugins = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let _route = plugins
+            .register_upgrade(WebUpgradeRoute {
+                path: "/plugin/ws".into(),
+                handler: Arc::new(|_invocation| Box::pin(async {})),
+                auth: WebAuthenticationRule::default(),
+            })
+            .unwrap();
+        let Fixture {
+            mut router,
+            launch_target,
+            _dist,
+        } = fixture_with_plugins(Some(plugins)).await;
+        let exchange = router.call(get(&launch_target)).await.unwrap();
+        let set_cookie = exchange.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let upgrade = |cookie: Option<&str>| {
+            let mut request = get("/plugin/ws");
+            let headers = request.headers_mut();
+            headers.insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
+            headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+            headers.insert("sec-websocket-version", HeaderValue::from_static("13"));
+            headers.insert(
+                "sec-websocket-key",
+                HeaderValue::from_static("dGhlIHNhbXBsZSBub25jZQ=="),
+            );
+            if let Some(cookie) = cookie {
+                headers.insert(header::COOKIE, HeaderValue::from_str(cookie).unwrap());
+            }
+            request
+        };
+        let anonymous = router.call(upgrade(None)).await.unwrap();
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+        let admitted = router
+            .call(upgrade(Some(cookie_pair(&set_cookie))))
+            .await
+            .unwrap();
+        assert_eq!(admitted.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(
+            admitted.headers()["sec-websocket-accept"],
+            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        );
+        let missing = router
+            .call({
+                let mut request = upgrade(Some(cookie_pair(&set_cookie)));
+                *request.uri_mut() = "/plugin/other".parse().unwrap();
+                request
+            })
+            .await
+            .unwrap();
+        assert_ne!(missing.status(), StatusCode::SWITCHING_PROTOCOLS);
     }
 
     #[tokio::test]

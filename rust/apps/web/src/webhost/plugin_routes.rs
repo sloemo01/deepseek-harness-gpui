@@ -3,7 +3,8 @@
 //! Plugins register exact, prefix, and Connection Fetch or RPC routes on the
 //! profile's `webServer`. The host authenticates the caller with its own
 //! admission controller and hands the admitted Peer to that table, which
-//! enforces each route's policy.
+//! enforces each route's policy. Upgrade routes (plugin WebSockets) are
+//! admitted the same way and then switch protocols.
 
 use axum::body::{Body, to_bytes};
 use axum::http::request::Parts;
@@ -46,4 +47,25 @@ pub(super) async fn serve(
         local_addr: None,
     };
     super::assets::web_response(server.serve_admitted(request, peer).await).await
+}
+
+/// Switch protocols for one request whose path names a plugin upgrade route.
+/// The caller is authenticated as for HTTP routes; the route's own rule then
+/// decides whether that Peer, or an anonymous caller, may connect.
+pub(super) async fn upgrade(
+    admission: &AdmissionController,
+    server: std::sync::Arc<WebServer>,
+    request: axum::http::Request<Body>,
+) -> Response<Body> {
+    let target = request
+        .uri()
+        .path_and_query()
+        .map(|value| value.as_str().to_owned())
+        .unwrap_or_else(|| request.uri().path().to_owned());
+    let peer = admission
+        .authenticate_api(request.method(), &target, request.headers())
+        .await
+        .ok()
+        .map(|peer| peer.web);
+    dsh_host::serve_admitted_webserver_upgrade(server, request, peer).await
 }
