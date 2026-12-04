@@ -9604,6 +9604,75 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn deleting_a_created_session_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let deleted = backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a created session is deletable");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_listed_session_after_restart_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&session_id, vec![started])
+            .await
+            .expect("append turn start");
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let deleted = backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a stored session is deletable after a restart");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_resumed_live_session_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let agent = AgentHostFacade::live_agent(&backend.agent_host, &session_id)
+            .expect("live agent facade");
+        agent
+            .append_event("turn/start", json!({ "turn": 1 }))
+            .await
+            .expect("append live turn start");
+        let deleted = backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a live session is deletable");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn profile_default_preset_reaches_the_new_session_projection() {
         use dsh_preset_agent_preset_registry::units::u103b::{
             AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
