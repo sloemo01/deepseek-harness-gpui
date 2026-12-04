@@ -3,13 +3,17 @@
 
 use std::collections::BTreeSet;
 
-use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon};
+use dsh_ui_prelude::components::icon_button;
+use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::{ActiveTheme, Locale, Localize, navigation};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use serde::Deserialize;
 use serde_json::json;
+
+use dsh_ui_prelude::metrics::{radius, sidebar};
 
 use super::Hero;
 use super::session_menu::{DialogTarget, local_copy};
@@ -285,6 +289,9 @@ impl Hero {
                         for id in &result.deleted_session_ids {
                             super::panels::store::forget(id);
                         }
+                        for failure in &result.failed {
+                            log::warn!("session/deleteMany refused: {failure}");
+                        }
                         result.failed.len()
                     }
                     Err(error) => {
@@ -311,85 +318,92 @@ impl Hero {
         .detach();
     }
 
-    /// Bar above the session list in selection mode: count, select all,
-    /// delete and cancel.
+    /// Bar above the session list in selection mode: a select-all checkbox
+    /// with the count, delete, and a close button that leaves the mode.
     pub(super) fn selection_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let selection = self.sessions.selection.as_ref()?;
         let p = cx.theme().palette;
         let count = selection.len();
-        let button = |id: &'static str, label: SharedString, danger: bool, enabled: bool| {
-            div()
-                .id(id)
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(24.0))
-                .px(px(8.0))
-                .rounded(px(8.0))
-                .text_size(px(12.0))
-                .text_color(if danger {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_primary
-                })
-                .when(!enabled, |button| button.opacity(0.4))
-                .when(enabled, |button| {
-                    button
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                })
-                .child(label)
-        };
+        let any_selectable = !self.sessions.selectable.is_empty();
         let toggle_all_label = if self.all_selected() {
             local_copy(CLEAR_ALL, cx)
         } else {
             local_copy(SELECT_ALL, cx)
         };
+        let select_all = div()
+            .id("session-selection-all")
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .h(px(sidebar::ICON_BUTTON))
+            .px(px(sidebar::PAINT_INSET))
+            .gap(px(sidebar::LABEL_GAP))
+            .rounded(px(radius::SM))
+            .text_xs()
+            .text_color(p.alias_label_secondary)
+            .when(any_selectable, |row| {
+                row.cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .relative()
+                    .child(hint("session-selection-all-hint", toggle_all_label, Side::Bottom).delay(500))
+                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_all(window, cx)))
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .size(px(sidebar::ICON_BUTTON - 2.0 * sidebar::BLOCK_PADDING))
+                    .items_center()
+                    .justify_center()
+                    .child(navigation::checkbox(self.all_selected(), cx)),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(counted(SELECTED, count, cx)),
+            );
+        let delete = div()
+            .id("session-selection-delete")
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(sidebar::ICON_BUTTON))
+            .px(px(sidebar::INLINE_PADDING))
+            .rounded(px(radius::SM))
+            .text_xs()
+            .text_color(p.alias_state_error_primary)
+            .when(count == 0, |button| button.opacity(0.4))
+            .when(count > 0, |button| {
+                button
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|hero, _, window, cx| hero.request_delete_selected(window, cx)))
+            })
+            .child(local_copy(DELETE, cx));
+        let cancel_label = local_copy(CANCEL, cx);
+        let close = icon_button("session-selection-cancel", "close-outline", 14.0, cx)
+            .relative()
+            .child(hint("session-selection-cancel-hint", cancel_label, Side::Bottom).delay(500))
+            .on_click(cx.listener(|hero, _, window, cx| hero.exit_selection(window, cx)));
         Some(
             div()
                 .id("session-selection-bar")
                 .flex()
                 .items_center()
-                .gap(px(2.0))
-                .mx(px(8.0))
-                .mb(px(4.0))
-                .px(px(6.0))
-                .h(px(32.0))
-                .rounded(px(10.0))
+                .gap(px(sidebar::PAINT_INSET))
+                .mx(px(sidebar::INLINE_PADDING))
+                .mb(px(sidebar::BLOCK_PADDING))
+                .px(px(sidebar::PAINT_INSET))
+                .h(px(sidebar::ICON_BUTTON + 2.0 * sidebar::PAINT_INSET))
+                .rounded(px(sidebar::ROW_RADIUS))
                 .bg(p.alias_interactive_bg_hover)
-                .child(
-                    div()
-                        .flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_center()
-                        .gap(px(6.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(icon("check-circle-outline").size(14.0).color(p.alias_label_secondary))
-                        .child(counted(SELECTED, count, cx)),
-                )
-                .child(
-                    button(
-                        "session-selection-all",
-                        toggle_all_label,
-                        false,
-                        !self.sessions.selectable.is_empty(),
-                    )
-                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_all(window, cx))),
-                )
-                .child(
-                    button("session-selection-delete", local_copy(DELETE, cx), true, count > 0)
-                        .on_click(cx.listener(|hero, _, window, cx| {
-                            hero.request_delete_selected(window, cx)
-                        })),
-                )
-                .child(
-                    button("session-selection-cancel", local_copy(CANCEL, cx), false, true)
-                        .on_click(
-                            cx.listener(|hero, _, window, cx| hero.exit_selection(window, cx)),
-                        ),
-                )
+                .child(select_all)
+                .child(delete)
+                .child(close)
                 .into_any_element(),
         )
     }

@@ -1267,7 +1267,7 @@ fn row_element(
 }
 
 /// Selection-mode checkbox: a filled check circle, or an empty ring.
-fn checkbox(checked: bool, cx: &App) -> AnyElement {
+pub fn checkbox(checked: bool, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     if checked {
         return icon("check-circle-fill").size(14.0).color(p.alias_label_primary).into_any_element();
