@@ -598,6 +598,7 @@ fn diff_lines(
                 .flex_col()
                 .flex_1()
                 .min_w_0()
+                .items_start()
                 .overflow_x_scroll()
                 .track_scroll(&shared)
                 .when(!old_side, |column| {
@@ -3803,7 +3804,7 @@ impl Hero {
                         hero.panels.review_menu = false;
                         hero.update_review(&key, |selected, _, _| *selected = at, window, cx);
                     }))
-                    .child(div().flex_none().pr(px(6.0)).whitespace_nowrap().child(entry.display.clone()))
+                    .child(div().flex_none().whitespace_nowrap().child(entry.display.clone()))
                     .child(div().flex_1())
                     .child(counts(entry, cx))
                     .when(Some(at) == files.iter().position(|f| f == file), |row| {
