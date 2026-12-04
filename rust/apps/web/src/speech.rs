@@ -57,7 +57,8 @@ pub struct SpeechHost {
 }
 
 impl SpeechHost {
-    /// Create the host with the SenseVoice provider unprepared and `auto` language.
+    /// Create the host with the SenseVoice provider in standby when its files are
+    /// installed, otherwise unprepared, and `auto` language.
     ///
     /// `config.data_root` names the directory that stores the managed runtime and models.
     pub fn new(config: SenseVoiceConfig) -> Self {
@@ -65,7 +66,12 @@ impl SpeechHost {
             provider_id: SpeechProviderId::from(PROVIDER_ID),
             language: "auto".into(),
         };
-        let preparation = SpeechPreparationState::simple(SpeechPreparationPhase::Unprepared);
+        // Oracle `inspect()`: installed files start in standby, loaded on first prepare.
+        let preparation = SpeechPreparationState::simple(if assets::installed(&config) {
+            SpeechPreparationPhase::Standby
+        } else {
+            SpeechPreparationPhase::Unprepared
+        });
         let (catalog, _) = watch::channel(build_catalog(&config, &selection, &preparation));
         Self {
             state: Mutex::new((selection, preparation)),

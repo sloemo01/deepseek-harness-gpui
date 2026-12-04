@@ -92,6 +92,38 @@ fn io_error(path: &Path, source: io::Error) -> AssetError {
     AssetError::Io { path: path.display().to_string(), source }
 }
 
+/// Whether every managed runtime and model file is already present, without
+/// hashing them (oracle `inspectRuntime` at startup). `ensure_files` still
+/// verifies each file before loading.
+pub fn installed(config: &SenseVoiceConfig) -> bool {
+    let Some(native) = native_release() else {
+        return false;
+    };
+    let data_root = PathBuf::from(&config.data_root);
+    let native_dir = data_root.join(NATIVE_DIR);
+    let model_root = match &config.model_directory {
+        Some(directory) => PathBuf::from(directory),
+        None => data_root.join(MODEL_DIR),
+    };
+    let model_name = match config.precision {
+        SenseVoicePrecision::Int8 => "model.int8.onnx",
+        SenseVoicePrecision::Fp32 => "model.onnx",
+    };
+    let vad = match &config.vad_model_path {
+        Some(path) => PathBuf::from(path),
+        None => data_root.join(VAD_RELATIVE_PATH),
+    };
+    [
+        native_dir.join(native.onnxruntime),
+        native_dir.join(native.sherpa_c_api),
+        model_root.join(model_name),
+        model_root.join("tokens.txt"),
+        vad,
+    ]
+    .iter()
+    .all(|path| path.is_file())
+}
+
 /// Make the native library, model, tokens, and VAD available under the configured
 /// data root, downloading any missing or mismatched managed file.
 ///
