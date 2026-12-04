@@ -77,8 +77,15 @@ impl InvalidInstallSpecError {
     }
 }
 
+/// Compile `pattern` once per process; listing parses every owned bundle's spec.
 fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap()
+    static CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Regex>>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    cache
+        .entry(pattern.to_owned())
+        .or_insert_with(|| Regex::new(pattern).unwrap())
+        .clone()
 }
 
 fn invalid(spec: &str, reason: &str) -> InvalidInstallSpecError {

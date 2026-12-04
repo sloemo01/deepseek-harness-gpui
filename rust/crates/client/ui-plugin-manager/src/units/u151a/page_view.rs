@@ -1419,13 +1419,13 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
             tr0(locale, "sourceBuiltIn")
         }
     });
-    let mut facts = vec![(tr0(locale, "sourceSpec"), spec)];
+    let mut facts = vec![(tr0(locale, "sourceSpec"), spec, pkg.source.is_some())];
     if let Some(version) = &pkg.version {
-        facts.push((tr0(locale, "sourceVersion"), version.clone()));
+        facts.push((tr0(locale, "sourceVersion"), version.clone(), false));
     }
     if let Some(target) = &pkg.install_target {
-        facts.push((tr0(locale, "sourceTargetSpec"), target.spec.clone()));
-        facts.push((tr0(locale, "sourceTargetVersion"), target.version.clone()));
+        facts.push((tr0(locale, "sourceTargetSpec"), target.spec.clone(), true));
+        facts.push((tr0(locale, "sourceTargetVersion"), target.version.clone(), false));
     }
     Some(
         div()
@@ -1438,28 +1438,38 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
                 style::detail::SECTION_TITLE_LINE,
                 p.alias_label_primary,
             ))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .children(facts.into_iter().map(|(name, value)| {
+            .child(div().flex().flex_col().children(facts.into_iter().map(
+                |(name, value, code)| {
+                    // Oracle `.facts div`: label left, value right, one hairline apart.
+                    let value = if code {
                         div()
-                            .flex()
-                            .gap(px(16.0))
-                            .child(
-                                text(name, 12.0, 18.0, p.alias_label_tertiary)
-                                    .w(px(120.0))
-                                    .flex_none(),
-                            )
-                            .child(
-                                text(value, 12.0, 18.0, p.alias_label_secondary)
-                                    .flex_1()
-                                    .min_w_0(),
-                            )
-                            .into_any_element()
-                    })),
-            )
+                            .px(px(6.0))
+                            .py(px(2.0))
+                            .rounded(px(4.0))
+                            .bg(p.alias_bg_module_platform)
+                            .font_family("monospace")
+                            .text_size(px(12.0))
+                            .child(value)
+                    } else {
+                        div().child(value)
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.0))
+                        .min_h(px(44.0))
+                        .py(px(8.0))
+                        .px(px(2.0))
+                        .border_b(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l2)
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .child(div().flex_none().text_color(p.alias_label_secondary).child(name))
+                        .child(value.min_w_0().text_color(p.alias_label_primary))
+                        .into_any_element()
+                },
+            )))
             .into_any_element(),
     )
 }

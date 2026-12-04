@@ -546,6 +546,23 @@ impl PluginManager {
             .collect())
     }
 
+    /// Live Loader entry ids keyed by tree-local runtime id, read once per
+    /// listing because each inventory read resolves every entry's metadata.
+    fn live_entry_ids(&self) -> HashMap<String, PluginEntryId> {
+        self.inventory_entries()
+            .into_iter()
+            .map(|entry| {
+                let runtime_id = entry
+                    .entry_id
+                    .rsplit(':')
+                    .next()
+                    .unwrap_or(entry.entry_id.as_str())
+                    .to_owned();
+                (runtime_id, entry.entry_id)
+            })
+            .collect()
+    }
+
     /// Oracle `declaredRows`: rows come only from insert operations with group
     /// containers flattened away, each carrying its live Loader entry id and
     /// package display metadata when resolvable; non-insert patch ids the rows
@@ -555,6 +572,7 @@ impl PluginManager {
         package_dir: &Path,
         manifest: &dsh_boot_app_boot::units::u093a::ProfileManifest,
         packages: &PluginPackages,
+        live: &HashMap<String, PluginEntryId>,
     ) -> Result<(Vec<BundleRowInfo>, Vec<String>), String> {
         let Some(bundle) = manifest.bundle().cloned() else {
             return Ok((Vec::new(), Vec::new()));
@@ -571,19 +589,6 @@ impl PluginManager {
             .cloned()
             .collect();
         let composed = leaf_rows(&compose_entries(&[insert_ops]));
-        let live: HashMap<String, PluginEntryId> = self
-            .inventory_entries()
-            .into_iter()
-            .map(|entry| {
-                let runtime_id = entry
-                    .entry_id
-                    .rsplit(':')
-                    .next()
-                    .unwrap_or(entry.entry_id.as_str())
-                    .to_owned();
-                (runtime_id, entry.entry_id)
-            })
-            .collect();
         let base_url = url::Url::from_file_path(package_dir.join("package.json"))
             .map(|url| url.to_string())
             .unwrap_or_default();
@@ -704,6 +709,7 @@ impl PluginManager {
         }
         let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
         let packages = PluginPackages::new(PluginPackagesConfig { resolution: None });
+        let live = self.live_entry_ids();
         let mut bundles = Vec::new();
         for name in names {
             let installed = recorded_specs.contains_key(&name);
@@ -914,7 +920,7 @@ impl PluginManager {
                 listed_by_default = Some(false);
             }
             let (rows, overrides) = self
-                .declared_rows(&package_dir, &info, &packages)
+                .declared_rows(&package_dir, &info, &packages, &live)
                 .unwrap_or_default();
             let read_only = if rows
                 .iter()
@@ -3198,6 +3204,29 @@ print("removed")
         let second = manager.list_plugins().expect("second inventory");
         assert_eq!(second[0].fiber_phase, None);
         assert!(!second[0].enabled);
+    }
+
+    #[test]
+    fn bundle_listing_reads_the_inventory_once() {
+        struct CountingInventory(Mutex<usize>);
+        impl PluginInventoryFacade for CountingInventory {
+            fn plugin_inventory(&self) -> Vec<PluginInfo> {
+                *self.0.lock().expect("count") += 1;
+                vec![plugin_info()]
+            }
+        }
+
+        let (root, config) = fixture();
+        fs::write(&config.install_anchor, r#"{"dependencies":{"first":"1","second":"1","third":"1"}}"#)
+            .unwrap();
+        for name in ["first", "second", "third"] {
+            write_bundle(&root, name);
+        }
+        let inventory = Arc::new(CountingInventory(Mutex::new(0)));
+        let manager = PluginManager::new(config).with_inventory_facade(inventory.clone());
+        let bundles = manager.list_bundles().expect("bundles");
+        assert_eq!(bundles.iter().filter(|bundle| !bundle.rows.is_empty()).count(), 3);
+        assert_eq!(*inventory.0.lock().expect("count"), 1);
     }
 
     #[dsh_prelude::tokio::test]
