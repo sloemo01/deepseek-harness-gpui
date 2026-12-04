@@ -383,6 +383,7 @@ impl Plugin for LiveNativeMount {
 
 struct LoaderServiceProvider {
     service: LoaderService,
+    settled: dsh_cordis::HostSettled,
 }
 
 #[async_trait]
@@ -393,6 +394,10 @@ impl Plugin for LoaderServiceProvider {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("loader", Arc::new(self.service.clone()))?;
+        ctx.provide(
+            dsh_cordis::HOST_SETTLED_SERVICE_KEY,
+            Arc::new(self.settled.clone()),
+        )?;
         Ok(())
     }
 }
@@ -673,8 +678,10 @@ async fn activate_with_bridge_provider(
     let reader = ScopeReader(OnceLock::new());
     runtime.mount(&reader).await?;
     let loader_service = LoaderService::install(flatten_loader_entries(&rows));
+    let settled = dsh_cordis::HostSettled::default();
     let loader_provider = LoaderServiceProvider {
         service: loader_service.clone(),
+        settled: settled.clone(),
     };
     if let Err(error) = runtime.mount(&loader_provider).await {
         runtime.shutdown().await;
@@ -875,6 +882,7 @@ async fn activate_with_bridge_provider(
         if !progress {
             if !deferred.is_empty() {
                 host_settled = true;
+                settled.settle();
                 deferred.append(&mut waiting);
                 pending = std::mem::take(&mut deferred);
                 continue;
@@ -901,6 +909,7 @@ async fn activate_with_bridge_provider(
         }
         pending = waiting;
     }
+    settled.settle();
 
     let failed = required_ids
         .iter()
@@ -1226,6 +1235,28 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(*boot.runtime.get::<u32>("captured").unwrap(), 21);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn activation_publishes_a_settled_host_signal() {
+        let mut registry = Registry::default();
+        registry.register("provider", Arc::new(Factory)).unwrap();
+        let boot = activate(
+            vec![json!({"id": "provider", "name": "provider"})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        let settled = boot
+            .runtime
+            .get::<dsh_cordis::HostSettled>(dsh_cordis::HOST_SETTLED_SERVICE_KEY)
+            .expect("settled signal");
+        assert!(settled.is_settled());
+        settled.wait().await;
         boot.runtime.shutdown().await;
     }
 
