@@ -281,15 +281,44 @@ fn button(
     dispatch: &Dispatch,
     cx: &App,
 ) -> AnyElement {
+    sized_button(id, content, style, disabled, false, action, dispatch, cx)
+}
+
+/// Oracle `Button` size `md`, the default of dialog footers.
+fn dialog_button(
+    id: impl Into<ElementId>,
+    content: impl IntoElement,
+    style: ButtonStyle,
+    disabled: bool,
+    action: Action,
+    dispatch: &Dispatch,
+    cx: &App,
+) -> AnyElement {
+    sized_button(id, content, style, disabled, true, action, dispatch, cx)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sized_button(
+    id: impl Into<ElementId>,
+    content: impl IntoElement,
+    style: ButtonStyle,
+    disabled: bool,
+    md: bool,
+    action: Action,
+    dispatch: &Dispatch,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
+    let (height, inset, size, line) = if md { (36., 14., 14., 22.) } else { (28., 10., 12., 18.) };
     let mut b = div()
         .flex()
         .items_center()
         .justify_center()
-        .h(px(28.))
-        .px(px(10.))
+        .h(px(height))
+        .px(px(inset))
         .rounded(px(8.))
-        .text_size(px(12.))
+        .text_size(px(size))
+        .line_height(px(line))
         .child(content);
     match style {
         ButtonStyle::Ghost => {}
@@ -562,7 +591,7 @@ fn render_expanded(
         div()
             .text_size(px(13.))
             .line_height(px(20.))
-            .font_family("monospace")
+            .font_family(cx.theme().typography.code_family.clone())
             .when(blocked, |d| d.text_color(p.alias_label_tertiary))
             .child(version)
     };
@@ -601,7 +630,7 @@ fn render_expanded(
                                     div()
                                         .text_size(px(11.))
                                         .line_height(px(16.))
-                                        .font_family("monospace")
+                                        .font_family(cx.theme().typography.code_family.clone())
                                         .text_color(p.alias_label_tertiary)
                                         .child(reason),
                                 )
@@ -1092,11 +1121,12 @@ pub fn render_dialog(
                     .text_color(p.alias_label_tertiary)
                     .text_size(px(16.))
                     .line_height(px(24.))
-                    .child(div().font_family("monospace").child(update.from.clone()))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(div().font_family(cx.theme().typography.code_family.clone()).child(update.from.clone()))
                     .child(icon("chevron-right-outline").size(14.))
                     .child(
                         div()
-                            .font_family("monospace")
+                            .font_family(cx.theme().typography.code_family.clone())
                             .text_color(p.alias_label_primary)
                             .child(update.to.clone()),
                     ),
@@ -1113,7 +1143,7 @@ pub fn render_dialog(
                     )),
             );
         footer = footer
-            .child(button(
+            .child(dialog_button(
                 "update-cancel",
                 local("cancel"),
                 ButtonStyle::Outline,
@@ -1122,7 +1152,7 @@ pub fn render_dialog(
                 dispatch,
                 cx,
             ))
-            .child(button(
+            .child(dialog_button(
                 "update-confirm",
                 local("update"),
                 ButtonStyle::Primary,
@@ -1175,7 +1205,7 @@ pub fn render_dialog(
                             .px(px(12.))
                             .rounded(px(12.))
                             .bg(p.alias_bg_module_platform)
-                            .font_family("monospace")
+                            .font_family(cx.theme().typography.code_family.clone())
                             .text_size(px(11.))
                             .line_height(px(16.))
                             .text_color(p.alias_label_secondary)
@@ -1227,7 +1257,7 @@ pub fn render_dialog(
                 })),
         );
         footer = footer.child(if update.dismissible() {
-            button(
+            dialog_button(
                 "update-finish",
                 local("updateFinish"),
                 ButtonStyle::Primary,
@@ -1237,7 +1267,7 @@ pub fn render_dialog(
                 cx,
             )
         } else {
-            button(
+            dialog_button(
                 "update-running",
                 local("updateRunning"),
                 ButtonStyle::Outline,
