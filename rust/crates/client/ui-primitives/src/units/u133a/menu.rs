@@ -768,7 +768,8 @@ impl RenderOnce for Menu {
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(self.min_width.max(if self.compact {
+            // CSS `width: max-content` between the min and max widths.
+            .min_w(px(self.min_width.max(if self.compact {
                 geometry::COMPACT_MIN_WIDTH
             } else if self.search.is_some() {
                 geometry::SEARCH_MIN_WIDTH
