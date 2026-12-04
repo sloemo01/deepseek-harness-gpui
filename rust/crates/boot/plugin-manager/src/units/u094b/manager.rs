@@ -3210,6 +3210,84 @@ print("removed")
         script
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn install_rolls_back_a_bundle_whose_patch_cannot_be_read_and_streams_its_log() {
+        use std::os::unix::fs::PermissionsExt;
+
+        struct Recording(Mutex<Vec<(&'static str, Value)>>);
+        impl PluginManagerEventSink for Recording {
+            fn emit(&self, event: &'static str, payload: Value) {
+                self.0.lock().expect("events").push((event, payload));
+            }
+        }
+
+        let (root, mut config) = fixture();
+        let script = root.path().join("fake-pnpm");
+        fs::write(
+            &script,
+            r#"#!/usr/bin/env python3
+import json, os, sys
+if sys.argv[1] != "add":
+    sys.exit(2)
+name = "dsh-plugin-bad"
+with open("package.json", encoding="utf-8") as source:
+    manifest = json.load(source)
+manifest.setdefault("dependencies", {})[name] = "0.1.0"
+with open("package.json", "w", encoding="utf-8") as target:
+    json.dump(manifest, target)
+package = os.path.join("node_modules", name)
+os.makedirs(package, exist_ok=True)
+with open(os.path.join(package, "package.json"), "w", encoding="utf-8") as target:
+    json.dump({"name": name, "version": "0.1.0", "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}}, target)
+with open(os.path.join(package, "cordis.patch.yml"), "w", encoding="utf-8") as target:
+    target.write("plugins: {}\n")
+print("added dsh-plugin-bad")
+"#,
+        )
+        .expect("fake pnpm");
+        let mut permissions = fs::metadata(&script).expect("metadata").permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&script, permissions).expect("executable");
+        config.pnpm_command = script.display().to_string();
+        let profile = config.profile_dir.clone();
+        let before = fs::read_to_string(profile.join("package.json")).expect("manifest");
+        let events = Arc::new(Recording(Mutex::new(Vec::new())));
+        let manager = PluginManager::new(config).with_events(events.clone());
+
+        let result = manager
+            .install_bundle(
+                "dsh-plugin-bad",
+                Some(InstallBundleOptions {
+                    request_id: Some("request".into()),
+                    ..InstallBundleOptions::default()
+                }),
+            )
+            .await
+            .expect("install result");
+
+        assert_eq!(result.application, ChangeApplication::Failed);
+        let output = &result.package_result.as_ref().expect("package result").output;
+        assert!(output.contains("Cannot validate installed package dsh-plugin-bad: Error:"), "{output}");
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            before
+        );
+        let logs: Vec<Value> = events
+            .0
+            .lock()
+            .expect("events")
+            .iter()
+            .filter(|(event, _)| *event == PLUGIN_MANAGER_INSTALL_LOG_EVENT)
+            .map(|(_, payload)| payload.clone())
+            .collect();
+        assert!(logs.iter().all(|chunk| chunk["requestId"] == "request"));
+        assert!(logs.iter().any(|chunk| chunk["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("added dsh-plugin-bad"))));
+        assert!(logs.last().expect("closing chunk").get("exitCode").is_some());
+    }
+
     fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
         Arc::new(RecordingHmr {
             calls: Mutex::new(Vec::new()),
