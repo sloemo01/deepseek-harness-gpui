@@ -90,7 +90,7 @@ fn mount() -> Option<Runtime> {
     element.set_attribute("title", "Plugins").ok()?;
     element.set_attribute("data-plugin-runtime", "iframe").ok()?;
     let style = element.style();
-    for (name, value) in [("position", "fixed"), ("border", "0"), ("visibility", "hidden"), ("left", "0"), ("top", "0"), ("width", "1px"), ("height", "1px")] {
+    for (name, value) in [("position", "fixed"), ("border", "0"), ("visibility", "hidden"), ("opacity", "0.999"), ("left", "0"), ("top", "0"), ("width", "1px"), ("height", "1px")] {
         style.set_property(name, value).ok()?;
     }
     element.set_src(RUNTIME_PAGE);
@@ -354,7 +354,9 @@ fn mount_surface(id: &str) -> Option<Surface> {
     element.set_attribute("title", "Plugin").ok()?;
     element.set_attribute("data-plugin-surface", id).ok()?;
     let style = element.style();
-    for (name, value) in [("position", "fixed"), ("border", "0"), ("visibility", "hidden"), ("background", "transparent")] {
+    // A fully opaque frame lets Chromium's compositor cull canvas tiles it
+    // only partly covers, which blanks GPUI chrome beside the frame.
+    for (name, value) in [("position", "fixed"), ("border", "0"), ("visibility", "hidden"), ("background", "transparent"), ("opacity", "0.999")] {
         style.set_property(name, value).ok()?;
     }
     element.set_attribute("allowtransparency", "true").ok()?;
