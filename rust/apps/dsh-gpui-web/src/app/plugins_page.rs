@@ -324,12 +324,13 @@ impl agent_loop_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            spec.height,
+            // SettingsValueField's shared geometry, as for the subagent seat.
+            36.0,
             spec.padding_x,
             spec.radius,
             spec.font_size,
             spec.line_height,
-            spec.border_width,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -351,12 +352,13 @@ impl shell_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            spec.height,
+            // SettingsValueField's shared geometry, as for the subagent seat.
+            36.0,
             spec.padding_x,
             spec.radius,
             spec.font_size,
             spec.line_height,
-            spec.border_width,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -498,6 +500,8 @@ pub struct PluginManagerSurface {
     row_filters: HashMap<String, String>,
     version_disclosures: HashMap<String, Disclosure>,
     install_guide_open: bool,
+    /// The package field was created and takes focus on the next frame.
+    install_spec_focus_pending: bool,
     notice_started: Option<(u64, f64)>,
     refresh_toast: RefreshToast,
     activated: Option<String>,
@@ -564,6 +568,7 @@ impl PluginManagerSurface {
             row_filters: HashMap::new(),
             version_disclosures: HashMap::new(),
             install_guide_open: false,
+            install_spec_focus_pending: false,
             notice_started: None,
             refresh_toast: RefreshToast::default(),
             activated: None,
@@ -2371,6 +2376,15 @@ impl PluginManagerSurface {
         if install.open {
             if self.install_spec_editor.is_none() {
                 let editor = self.input(&install.spec, cx);
+                let placeholder = translate(self.locale.code(), "installSpecPlaceholder", &[]);
+                editor.update(cx, |editor, cx| {
+                    editor.inherit_text_size();
+                    // The browser's own placeholder gray, as the oracle input leaves it.
+                    editor.placeholder_color(|palette| palette.alias_label_tertiary);
+                    editor.set_placeholder(placeholder, cx);
+                });
+                // Oracle `data-modal-autofocus`: the field takes focus as the dialog opens.
+                self.install_spec_focus_pending = true;
                 let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
                     if matches!(
                         event,
@@ -2389,6 +2403,12 @@ impl PluginManagerSurface {
                     RegistryChoice::Offered(_) => String::new(),
                 };
                 let editor = self.input(&initial, cx);
+                let placeholder = translate(self.locale.code(), "registryCustomPlaceholder", &[]);
+                editor.update(cx, |editor, cx| {
+                    editor.inherit_text_size();
+                    editor.placeholder_color(|palette| palette.alias_label_tertiary);
+                    editor.set_placeholder(placeholder, cx);
+                });
                 let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
                     if matches!(
                         event,
@@ -2477,8 +2497,14 @@ impl PluginManagerSurface {
 impl Render for PluginManagerSurface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.viewport_width = f32::from(window.viewport_size().width);
+        let viewport_height = f32::from(window.viewport_size().height);
         super::pages::set_plugin_packages(self.manager.snapshot().packages.len());
         self.ensure_inputs(cx);
+        if std::mem::take(&mut self.install_spec_focus_pending)
+            && let Some(editor) = &self.install_spec_editor
+        {
+            window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx));
+        }
         self.ensure_settings_inputs(cx);
         let mut slots = self.render_config_slots(window, cx);
         if self.navigation.tab == DISCOVER_ID
@@ -2497,6 +2523,10 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: !super::motion::reduced(),
             viewport_width: self.viewport_width,
+            viewport_height,
+            install_spec_focused: self.install_spec_editor.as_ref().is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            }),
             scroll: self.scroll.clone(),
             slots,
             row_filters: &self.row_filters,

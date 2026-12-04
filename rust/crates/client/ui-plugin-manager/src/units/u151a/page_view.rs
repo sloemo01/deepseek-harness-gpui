@@ -14,7 +14,10 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
+use dsh_client_ui_primitives::units::{
+    u131a::render::{ModalProps, UiAction, modal},
+    u131b::artwork::{PluginArtworkKind, plugin_artwork_image},
+};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
     components::truncated,
@@ -22,7 +25,7 @@ use dsh_ui_prelude::{
     div,
     gpui::{
         self, Animation, AnimationExt, AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla,
-        MouseButton, SharedString, Window, canvas, deferred, point, prelude::*, rgba,
+        MouseButton, SharedString, Window, anchored, canvas, deferred, point, prelude::*, rgba,
     },
     hint::{Side, hint},
     icon,
@@ -107,6 +110,10 @@ pub struct PageInput<'a> {
     pub animate_loading: bool,
     /// Layout viewport width used by the stylesheet's clamp/media decisions.
     pub viewport_width: f32,
+    /// Window height, which dialog masks cover.
+    pub viewport_height: f32,
+    /// The install dialog's package field has focus.
+    pub install_spec_focused: bool,
     /// Scroll position of the page body; the list header shrinks with it.
     pub scroll: gpui::ScrollHandle,
     pub slots: SlotContent,
@@ -256,7 +263,7 @@ fn paint_state_spinner(
     }
 }
 
-fn state_dot_sized(
+pub(crate) fn state_dot_sized(
     state: page_model::DotState,
     size: Option<f32>,
     id: impl Into<ElementId>,
@@ -388,6 +395,8 @@ pub(crate) enum ButtonSize {
     Small,
     Medium,
     Add,
+    /// Oracle `.wide`: a 40px action across its column.
+    Wide,
 }
 
 /// Destructive buttons keep the primitive shape but rebind ink/outline/fill
@@ -398,7 +407,7 @@ pub(crate) enum ButtonTone {
     Danger,
 }
 
-fn button_element(
+pub(crate) fn button_element(
     id: impl Into<ElementId>,
     content: impl IntoElement,
     primary: bool,
@@ -415,6 +424,7 @@ fn button_element(
     let (height, pad_x, font, line, corner) = match size {
         ButtonSize::Small => (28.0, 10.0, 12.0, 18.0, radius::SM),
         ButtonSize::Medium => (36.0, 14.0, 14.0, 22.0, radius::MD),
+        ButtonSize::Wide => (40.0, 14.0, 14.0, 22.0, radius::MD),
         ButtonSize::Add => (
             style::add_menu::BUTTON_HEIGHT,
             style::add_menu::BUTTON_PAD_X,
@@ -462,6 +472,9 @@ fn button_element(
         .text_color(foreground)
         .whitespace_nowrap()
         .child(content);
+    if size == ButtonSize::Wide {
+        base = base.w_full();
+    }
     if square_right {
         base = base.rounded_tr(px(0.0)).rounded_br(px(0.0));
     }
@@ -487,7 +500,7 @@ fn button_element(
     }
 }
 
-fn button_sized(
+pub(crate) fn button_sized(
     id: impl Into<ElementId>,
     label: String,
     primary: bool,
@@ -2427,97 +2440,61 @@ fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyE
 
 /// Centered modal chrome matching the page's dialog metrics. The host adapter owns
 /// focus containment/restoration; this shell carries the visual, dismissal and Escape contract.
+/// A dialog over the whole window (oracle `Modal`): the shared native modal
+/// card on its mask, placed in the window overlay layer.
 pub(crate) fn modal_shell(
     id: &'static str,
-    title: String,
-    close_label: String,
-    dismissible: bool,
-    max_width: f32,
-    body: Div,
-    footer: Div,
+    shell: ModalShell,
+    body: Option<Div>,
+    footer: Option<Div>,
     close: PageGesture,
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let mut panel = div()
-        .id(SharedString::from(format!("{id}-panel")))
-        .flex()
-        .flex_col()
-        .w_full()
-        .max_w(px(max_width))
-        .max_h(px(style::install::DIALOG_MAX_HEIGHT))
-        .rounded(px(12.0))
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(p.alias_border_l1)
-        .bg(p.alias_bg_module_platform)
-        .shadow_lg()
-        .child(
+    let props = ModalProps {
+        title: shell.title,
+        description: shell.description,
+        close_label: shell.dismissible.then_some(shell.close_label),
+        headless: shell.headless,
+        width: Some(shell.width),
+        ..ModalProps::default()
+    };
+    let on_close: UiAction = if shell.dismissible {
+        Rc::new(move |window, cx| emit(&dispatch, close.clone(), window, cx))
+    } else {
+        Rc::new(|_, _| {})
+    };
+    let card = modal(
+        &props,
+        body.map(IntoElement::into_any_element),
+        footer.map(IntoElement::into_any_element),
+        on_close,
+        cx,
+    );
+    deferred(
+        anchored().position(point(px(0.0), px(0.0))).child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(px(20.0))
-                .pt(px(20.0))
-                .pb(px(12.0))
-                .child(
-                    div()
-                        .text_size(px(16.0))
-                        .line_height(px(24.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
-                )
-                .child(icon_button(
-                    SharedString::from(format!("{id}-close")),
-                    "close-outline",
-                    close_label,
-                    dismissible,
-                    close.clone(),
-                    dispatch.clone(),
-                    cx,
-                )),
-        )
-        .child(
-            div()
-                .id(SharedString::from(format!("{id}-body")))
-                .flex()
-                .flex_col()
-                .min_h_0()
-                .px(px(20.0))
-                .pb(px(12.0))
-                .overflow_y_scroll()
-                .child(body),
-        )
-        .child(div().px(px(20.0)).pb(px(20.0)).child(footer));
-    if dismissible {
-        let key_close = close.clone();
-        let key_dispatch = dispatch.clone();
-        panel = panel.on_key_down(move |event, window, cx| {
-            if event.keystroke.key == "escape" {
-                cx.stop_propagation();
-                emit(&key_dispatch, key_close.clone(), window, cx);
-            }
-        });
-    }
-    let mut overlay = div()
-        .id(SharedString::from(format!("{id}-overlay")))
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(div().absolute().inset_0().bg(rgba(0x00000066)));
-    if dismissible {
-        let click_close = close.clone();
-        let click_dispatch = dispatch.clone();
-        overlay = overlay.on_click(move |_, window, cx| {
-            emit(&click_dispatch, click_close.clone(), window, cx);
-        });
-        panel = panel.on_click(|_, _, cx| cx.stop_propagation());
-    }
-    deferred(overlay.child(panel))
-        .with_priority(1000)
-        .into_any_element()
+                .id(id)
+                .relative()
+                .w(px(shell.viewport.0))
+                .h(px(shell.viewport.1))
+                .child(card),
+        ),
+    )
+    .with_priority(1000)
+    .into_any_element()
+}
+
+/// The chrome of a [`modal_shell`] dialog.
+pub(crate) struct ModalShell {
+    pub(crate) title: String,
+    pub(crate) description: Option<String>,
+    pub(crate) close_label: String,
+    pub(crate) dismissible: bool,
+    pub(crate) headless: bool,
+    pub(crate) width: f32,
+    /// Window width and height the mask covers.
+    pub(crate) viewport: (f32, f32),
 }
 
 /// The package-read failure row of `PluginManagerPage`: a red state dot,
@@ -3064,10 +3041,13 @@ pub fn render_plugin_manager_page(
         });
     }
 
+    let viewport = (input.viewport_width, input.viewport_height);
     if snapshot.install.open {
         root = root.child(super::install_view::install_dialog(
             &snapshot.install,
             input.locale,
+            viewport,
+            input.install_spec_focused,
             input.install_guide_open,
             input.install_spec_editor.clone(),
             input.install_registry_editor.clone(),
@@ -3077,12 +3057,6 @@ pub fn render_plugin_manager_page(
     }
 
     if let Some(name) = &snapshot.confirm {
-        let body = div().child(text(
-            tr0(input.locale, "confirmUninstallDescription"),
-            13.0,
-            20.0,
-            p.alias_label_secondary,
-        ));
         let footer = div()
             .flex()
             .items_center()
@@ -3112,12 +3086,17 @@ pub fn render_plugin_manager_page(
             ));
         root = root.child(modal_shell(
             "plugin-confirm-dialog",
-            tr(input.locale, "confirmUninstallTitle", &[("name", name)]),
-            tr0(input.locale, "close"),
-            true,
-            440.0,
-            body,
-            footer,
+            ModalShell {
+                title: tr(input.locale, "confirmUninstallTitle", &[("name", name)]),
+                description: Some(tr0(input.locale, "confirmUninstallDescription")),
+                close_label: tr0(input.locale, "close"),
+                dismissible: true,
+                headless: false,
+                width: 380.0,
+                viewport,
+            },
+            None,
+            Some(footer),
             PageGesture::Manager(ManagerAction::CancelConfirm),
             dispatch.clone(),
             cx,
@@ -3144,12 +3123,17 @@ pub fn render_plugin_manager_page(
         );
         root = root.child(modal_shell(
             "plugin-update-dialog",
-            dialog.title,
-            dialog.close_label,
-            dialog.dismissible,
-            dialog.max_width,
-            dialog.body,
-            dialog.footer,
+            ModalShell {
+                title: dialog.title,
+                description: None,
+                close_label: dialog.close_label,
+                dismissible: dialog.dismissible,
+                headless: false,
+                width: dialog.max_width,
+                viewport,
+            },
+            Some(dialog.body),
+            Some(dialog.footer),
             PageGesture::Manager(ManagerAction::CloseUpdate),
             dispatch.clone(),
             cx,

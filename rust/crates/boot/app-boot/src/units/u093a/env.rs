@@ -59,8 +59,17 @@ pub const BOOTSTRAP_NAMES: &[&str] = &[
     "NODE_TLS_REJECT_UNAUTHORIZED",
 ];
 
-/// Name prefixes no discovered file may set.
-pub const BOOTSTRAP_PREFIXES: &[&str] = &["DSH_", "XDG_", "DYLD_", "BASH_FUNC_"];
+/// Name prefixes no discovered file may set. `GIT_CONFIG_KEY_n` and
+/// `GIT_CONFIG_VALUE_n` travel with `GIT_CONFIG_COUNT`: git rejects a count
+/// whose numbered pairs are missing.
+pub const BOOTSTRAP_PREFIXES: &[&str] = &[
+    "DSH_",
+    "XDG_",
+    "DYLD_",
+    "BASH_FUNC_",
+    "GIT_CONFIG_KEY_",
+    "GIT_CONFIG_VALUE_",
+];
 
 const HOME_LAYER_PROXY_NAMES: &[&str] = &["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
 const HOME_LAYER_ENDPOINT_NAMES: &[&str] = &["DEEPSEEK_BASE_URL", "DEEPSEEK_SEARCH_BASE_URL"];
@@ -439,6 +448,9 @@ mod tests {
         assert!(is_bootstrap_only("PATH"));
         assert!(is_bootstrap_only("dsh_home"));
         assert!(is_bootstrap_only("XDG_CACHE_HOME"));
+        assert!(is_bootstrap_only("GIT_CONFIG_COUNT"));
+        assert!(is_bootstrap_only("GIT_CONFIG_KEY_0"));
+        assert!(is_bootstrap_only("git_config_value_0"));
         assert!(!is_bootstrap_only("DEEPSEEK_API_KEY"));
         assert!(is_home_layer_route_name("http_proxy"));
         assert!(is_home_layer_route_name("DEEPSEEK_BASE_URL"));

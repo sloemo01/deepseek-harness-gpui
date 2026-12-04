@@ -317,9 +317,20 @@ impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for Startup
     }
 }
 
-/// Compose the persistent plugin manager over the host state root.
+/// Compose the persistent plugin manager over the host state root's own
+/// managed profile.
 pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, String> {
-    let profile_dir = state_root.join("profile");
+    compose_plugin_management_in(state_root, &state_root.join("profile"))
+}
+
+/// Compose the persistent plugin manager over `profile_dir`, seeding its
+/// manifest files when absent; the installation anchor stays below the state
+/// root.
+pub fn compose_plugin_management_in(
+    state_root: &Path,
+    profile_dir: &Path,
+) -> Result<PluginManagement, String> {
+    let profile_dir = profile_dir.to_path_buf();
     let install_anchor = state_root.join("installation").join("package.json");
     seed_profile(&profile_dir, &install_anchor)?;
     let catalog = RustOfficialCatalog;
@@ -556,6 +567,17 @@ mod tests {
             ])),
             "an existing profile that selects the market bundle is not opted out"
         );
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
+    async fn management_uses_the_given_profile_directory() {
+        let root = test_root();
+        let profile = root.join("home").join("profiles").join("web");
+        let management = compose_plugin_management_in(&root, &profile).expect("compose");
+        assert_eq!(management.profile_dir, profile);
+        assert!(profile.join("package.json").is_file());
+        assert!(!root.join("profile").exists(), "no second managed profile is seeded");
         std::fs::remove_dir_all(&root).ok();
     }
 

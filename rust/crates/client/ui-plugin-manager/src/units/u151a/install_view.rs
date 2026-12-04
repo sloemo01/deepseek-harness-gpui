@@ -4,7 +4,8 @@ use dsh_ui_prelude::{
     ActiveTheme,
     composer::ComposerInput,
     div,
-    gpui::{AnyElement, App, Entity, FontWeight, Hsla, SharedString, prelude::*},
+    gpui::{AnyElement, App, Entity, FontWeight, Hsla, SharedString, deferred, prelude::*},
+    icon,
     metrics::radius,
     px,
 };
@@ -20,7 +21,10 @@ use super::{
         failure_text, input_problem_sentence, install_attempt_line, install_screen_facts,
         subject_lines,
     },
-    page_view::{Dispatch, PageGesture, button, modal_shell, text, tr, tr0},
+    page_view::{
+        ButtonSize, ButtonTone, Dispatch, ModalShell, PageGesture, button, button_element,
+        button_sized, modal_shell, state_dot_sized, text, tr, tr0,
+    },
     style,
 };
 
@@ -145,47 +149,479 @@ fn guide_example(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let example = tr0(locale, example_key);
+    // Oracle `.guideItem`: the title, hint and example beside a small Fill
+    // button centred on them; the text column is the taller, so centring the
+    // row places both as the oracle's start-aligned row with a centred button.
     div()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(12.0))
+        .gap(px(10.0))
         .py(px(8.0))
         .child(
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
                 .min_w_0()
-                .gap(px(3.0))
-                .child(text(
-                    tr0(locale, title_key),
-                    12.5,
-                    18.0,
-                    p.alias_label_primary,
-                ))
-                .child(text(
-                    tr0(locale, hint_key),
-                    12.0,
-                    17.0,
-                    p.alias_label_tertiary,
-                ))
+                .child(
+                    text(tr0(locale, title_key), 13.0, 20.0, p.alias_label_primary)
+                        .font_weight(FontWeight::MEDIUM),
+                )
+                .child(
+                    text(
+                        tr0(locale, hint_key),
+                        style::install::HINT_FONT,
+                        style::install::HINT_LINE,
+                        p.alias_label_tertiary,
+                    )
+                    .mt(px(6.0)),
+                )
                 .child(
                     div()
-                        .font_family("monospace")
+                        .flex()
+                        .flex_wrap()
+                        // The width of the space after the label.
+                        .gap(px(3.0))
                         .text_size(px(12.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(example.clone()),
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(tr0(locale, "installGuideExampleLabel"))
+                        .child(div().font_family(cx.theme().typography.code_family.clone()).child(example.clone())),
                 ),
         )
-        .child(button(
-            SharedString::from(format!("install-guide-{key}")),
-            tr0(locale, "installGuideFill"),
-            false,
-            !checking,
-            PageGesture::Manager(ManagerAction::EditInstall(example)),
-            dispatch,
-            cx,
+        .child(
+            div().flex_none().child(button_sized(
+                SharedString::from(format!("install-guide-{key}")),
+                tr0(locale, "installGuideFill"),
+                false,
+                ButtonSize::Small,
+                ButtonTone::Normal,
+                !checking,
+                PageGesture::Manager(ManagerAction::EditInstall(example)),
+                dispatch,
+                cx,
+            )),
+        )
+        .into_any_element()
+}
+
+/// The spec screen (oracle `InstallDialog` idle and checking): the field, the
+/// guide and registry toggles, then the safety note above a wide Install.
+fn spec_screen(
+    install: &InstallState,
+    locale: dsh_ui_prelude::Locale,
+    viewport: (f32, f32),
+    spec_focused: bool,
+    guide_open: bool,
+    spec_editor: Option<Entity<ComposerInput>>,
+    registry_editor: Option<Entity<ComposerInput>>,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let checking = install.phase == InstallPhase::Checking;
+    let empty = install.spec.trim().is_empty();
+    let resolved = install.registries.as_ref().and_then(|r| r.resolved.as_deref());
+    let t = |key: &str, params: &[(&str, &str)]| tr(locale, key, params);
+    let invalid = install.input_error.is_some();
+    let business: Hsla = p.alias_state_business_primary.into();
+    let field_border: Hsla = if invalid {
+        p.alias_state_error_primary.into()
+    } else if spec_focused {
+        business
+    } else {
+        p.alias_border_l4.into()
+    };
+    let field = div()
+        .flex()
+        .items_center()
+        .h(px(style::install::INPUT_HEIGHT))
+        .px(px(style::install::INPUT_PAD_X))
+        .rounded(px(radius::MD))
+        // The focused field's half-pixel border and inset half-pixel ring.
+        .border(if spec_focused && !invalid {
+            px(1.0)
+        } else {
+            dsh_ui_prelude::components::hairline()
+        })
+        .border_color(field_border)
+        .bg(p.alias_bg_layer_3)
+        .text_size(px(style::install::INPUT_FONT))
+        .text_color(p.alias_label_primary)
+        .child(
+            div().flex_1().min_w_0().child(
+                spec_editor
+                    .map(IntoElement::into_any_element)
+                    .unwrap_or_else(|| install.spec.clone().into_any_element()),
+            ),
+        );
+    let mut body = div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .gap(px(style::install::BODY_GAP))
+        .child(div().flex().flex_col().gap(px(style::install::FIELD_GAP)).child(field));
+    if let Some(error) = &install.input_error {
+        let sentence = input_problem_sentence(
+            &error.problem,
+            &error.reason,
+            error.registries.as_deref(),
+            resolved,
+            &t,
+        );
+        body = body.child(
+            text(sentence, 12.0, 18.0, p.alias_state_error_primary).mt(px(-4.0)),
+        );
+    } else {
+        let hint_key = if install.spec == tr0(locale, "installGuideGitExample") {
+            Some("installGitTemplateHint")
+        } else if install.spec == tr0(locale, "installGuidePathExample") {
+            Some("installPathTemplateHint")
+        } else {
+            None
+        };
+        if let Some(key) = hint_key {
+            body = body.child(text(tr0(locale, key), 12.0, 18.0, p.alias_label_secondary).mt(px(-4.0)));
+        }
+    }
+    let chevron = |open: bool| {
+        let glyph = if open { "chevron-up-outline" } else { "chevron-down-outline" };
+        icon(glyph).size(14.0).color(p.alias_label_secondary)
+    };
+    let guide_toggle = div()
+        .id("install-guide-toggle")
+        .focusable()
+        .tab_index(0)
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .mt(px(4.0))
+        .text_size(px(style::install::GUIDE_FONT))
+        .text_color(p.alias_label_secondary)
+        .cursor_pointer()
+        .hover(move |style| style.text_color(p.alias_label_primary))
+        .child(chevron(guide_open))
+        .child(tr0(
+            locale,
+            if guide_open {
+                "installGuideHide"
+            } else {
+                "installGuideToggle"
+            },
         ))
+        .on_click({
+            let dispatch = dispatch.clone();
+            move |_, window, cx| dispatch(PageGesture::InstallGuideToggle, window, cx)
+        });
+    let chosen = match &install.registry {
+        RegistryChoice::Custom(_) => tr0(locale, "registryCustom"),
+        RegistryChoice::Offered(registry) => {
+            crate::units::u153b::presentation::registry_text(registry.as_deref(), resolved, &t).0
+        }
+    };
+    let registry_open = install.registry_open && install.phase == InstallPhase::Idle;
+    let registry_toggle = div()
+        .id("install-registry-toggle")
+        .focusable()
+        .tab_index(0)
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .h(px(28.0))
+        .pl(px(10.0))
+        .pr(px(8.0))
+        .rounded(px(radius::MD))
+        .border(dsh_ui_prelude::components::hairline())
+        .border_color(if registry_open {
+            p.alias_border_l3
+        } else {
+            p.alias_border_l4
+        })
+        .bg(if registry_open {
+            p.alias_bg_layer_3
+        } else {
+            p.alias_bg_layer_2
+        })
+        .text_size(px(style::install::GUIDE_FONT))
+        .text_color(p.alias_label_secondary)
+        .when(checking, |toggle| toggle.opacity(0.6))
+        .when(!checking, |toggle| {
+            let dispatch = dispatch.clone();
+            toggle
+                .cursor_pointer()
+                .hover(move |style| style.text_color(p.alias_label_primary))
+                .on_click(move |_, window, cx| {
+                    dispatch(PageGesture::Manager(ManagerAction::ToggleRegistry), window, cx)
+                })
+        })
+        .child(tr0(locale, "registryToggle"))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(chosen),
+        )
+        .child(chevron(registry_open));
+    let mut registry_anchor = div().relative().child(registry_toggle);
+    if registry_open {
+        registry_anchor = registry_anchor.child(registry_panel(
+            install,
+            locale,
+            viewport,
+            registry_editor,
+            dispatch.clone(),
+            cx,
+        ));
+    }
+    body = body.child(
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_x(px(12.0))
+            .gap_y(px(8.0))
+            .child(guide_toggle)
+            .child(registry_anchor),
+    );
+    if guide_open {
+        body = body.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.0))
+                .py(px(8.0))
+                .px(px(14.0))
+                .rounded(px(radius::LG))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_1)
+                .child(guide_example(
+                    "id",
+                    "installGuideIdTitle",
+                    "installGuideIdExample",
+                    "installGuideIdHint",
+                    locale,
+                    checking,
+                    dispatch.clone(),
+                    cx,
+                )),
+        );
+    }
+    let safety = div()
+        .flex()
+        .items_start()
+        .gap(px(style::install::SAFETY_GAP))
+        .py(px(style::install::SAFETY_PAD))
+        .px(px(12.0))
+        .rounded(px(radius::MD))
+        .bg(p.alias_state_warn_tertiary)
+        .text_size(px(12.0))
+        .line_height(px(18.0))
+        .text_color(p.alias_label_secondary)
+        .child(
+            div()
+                .flex_none()
+                .mt(px(2.0))
+                .child(icon("warning-outline").size(14.0).color(p.alias_state_warn_primary)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .min_w_0()
+                .child(tr0(locale, "installGuideSafety"))
+                .child(tr0(locale, "installUpgradeNotice")),
+        );
+    let run = button_element(
+        "install-run",
+        div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .when(checking, |label| {
+                label.child(state_dot_sized(
+                    super::page_model::DotState::Ongoing,
+                    None,
+                    dsh_ui_prelude::gpui::ElementId::Name("install-checking-dot".into()),
+                    cx,
+                ))
+            })
+            .child(tr0(
+                locale,
+                if checking {
+                    "installChecking"
+                } else {
+                    "installRun"
+                },
+            )),
+        true,
+        ButtonSize::Wide,
+        ButtonTone::Normal,
+        !checking && !empty,
+        false,
+        false,
+        PageGesture::Manager(ManagerAction::RunInstall),
+        dispatch.clone(),
+        cx,
+    );
+    let footer = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .gap(px(style::install::FOOTER_GAP))
+        .child(safety)
+        .child(run);
+    modal_shell(
+        "plugin-install-dialog",
+        ModalShell {
+            title: tr0(locale, "installTitle"),
+            description: (!install.mirror_recovery).then(|| tr0(locale, "installDescription")),
+            close_label: tr0(locale, "close"),
+            dismissible: true,
+            headless: false,
+            width: style::install::DIALOG_WIDTH,
+            viewport,
+        },
+        Some(body),
+        Some(footer),
+        PageGesture::Manager(ManagerAction::CloseInstall),
+        dispatch,
+        cx,
+    )
+}
+
+/// The registry options floating from their toggle (oracle `.registry`).
+fn registry_panel(
+    install: &InstallState,
+    locale: dsh_ui_prelude::Locale,
+    viewport: (f32, f32),
+    registry_editor: Option<Entity<ComposerInput>>,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let resolved = install.registries.as_ref().and_then(|r| r.resolved.as_deref());
+    let t = |key: &str, params: &[(&str, &str)]| tr(locale, key, params);
+    let radio = |checked: bool| {
+        let brand: Hsla = p.alias_brand_primary.into();
+        div()
+            .flex_none()
+            .mt(px(2.0))
+            .size(px(16.0))
+            .rounded_full()
+            .border(px(if checked { 5.0 } else { 1.0 }))
+            .border_color::<Hsla>(if checked {
+                brand
+            } else {
+                p.alias_label_tertiary.into()
+            })
+            .bg(p.alias_bg_layer_1)
+    };
+    let mut panel = div()
+        .id("install-registry-panel")
+        .occlude()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .w(px(440.0_f32.min(viewport.0 - 24.0)))
+        .p(px(8.0))
+        .rounded(px(radius::LG))
+        .bg(p.alias_bg_layer_2)
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        .on_click(|_, _, cx| cx.stop_propagation());
+    for registry in offered_registries(install.registries.as_ref()) {
+        let checked = matches!(&install.registry, RegistryChoice::Offered(current) if current == &registry);
+        let (name, host) = crate::units::u153b::presentation::registry_text(registry.as_deref(), resolved, &t);
+        let choose = dispatch.clone();
+        let choice = RegistryChoice::Offered(registry.clone());
+        panel = panel.child(
+            div()
+                .id(SharedString::from(format!(
+                    "install-registry-{}",
+                    registry.clone().unwrap_or_default()
+                )))
+                .flex()
+                .items_start()
+                .gap(px(10.0))
+                .py(px(8.0))
+                .px(px(10.0))
+                .rounded(px(radius::MD))
+                .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_click(move |_, window, cx| {
+                    choose(
+                        PageGesture::Manager(ManagerAction::ChooseRegistry(choice.clone())),
+                        window,
+                        cx,
+                    )
+                })
+                .child(radio(checked))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(8.0))
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
+                        .child(name.clone())
+                        .when(name != host, |title| {
+                            title.child(text(host, 12.0, 18.0, p.alias_label_tertiary))
+                        }),
+                ),
+        );
+    }
+    let custom = matches!(install.registry, RegistryChoice::Custom(_));
+    let mut custom_option = div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .py(px(8.0))
+        .px(px(10.0))
+        .rounded(px(radius::MD))
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(10.0))
+                .child(radio(custom))
+                .child(text(tr0(locale, "registryCustom"), 13.0, 20.0, p.alias_label_primary)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(px(style::install::CUSTOM_FIELD_HEIGHT))
+                .ml(px(26.0))
+                .px(px(10.0))
+                .rounded(px(radius::MD))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color::<Hsla>(if install.registry_error {
+                    p.alias_state_error_primary.into()
+                } else {
+                    p.alias_border_l4.into()
+                })
+                .bg(p.alias_bg_layer_3)
+                .text_size(px(13.0))
+                .text_color(p.alias_label_primary)
+                .child(div().flex_1().min_w_0().children(registry_editor)),
+        );
+    if install.registry_error {
+        custom_option = custom_option.child(
+            text(tr0(locale, "registryCustomInvalid"), 12.0, 18.0, p.alias_state_error_primary)
+                .ml(px(26.0)),
+        );
+    }
+    custom_option = custom_option.child(
+        text(tr0(locale, "registryCustomHint"), 12.0, 18.0, p.alias_label_tertiary).ml(px(26.0)),
+    );
+    panel = panel.child(custom_option);
+    deferred(div().absolute().top_full().right_0().mt(px(6.0)).child(panel))
+        .with_priority(1100)
         .into_any_element()
 }
 
@@ -193,6 +629,8 @@ fn guide_example(
 pub fn install_dialog(
     install: &InstallState,
     locale: dsh_ui_prelude::Locale,
+    viewport: (f32, f32),
+    spec_focused: bool,
     guide_open: bool,
     spec_editor: Option<Entity<ComposerInput>>,
     registry_editor: Option<Entity<ComposerInput>>,
@@ -202,6 +640,19 @@ pub fn install_dialog(
     let p = cx.theme().palette;
     let facts = install_screen_facts(install);
     let spec_screen = matches!(install.phase, InstallPhase::Idle | InstallPhase::Checking);
+    if spec_screen {
+        return self::spec_screen(
+            install,
+            locale,
+            viewport,
+            spec_focused,
+            guide_open,
+            spec_editor,
+            registry_editor,
+            dispatch,
+            cx,
+        );
+    }
     let checking = install.phase == InstallPhase::Checking;
     let heading = tr0(locale, &facts.heading_key);
     let close_label = tr0(
@@ -661,12 +1112,17 @@ pub fn install_dialog(
 
     modal_shell(
         "plugin-install-dialog",
-        heading,
-        close_label,
-        true,
-        style::install::DIALOG_WIDTH,
-        body,
-        footer,
+        ModalShell {
+            title: heading,
+            description: None,
+            close_label,
+            dismissible: true,
+            headless: false,
+            width: style::install::DIALOG_WIDTH,
+            viewport,
+        },
+        Some(body),
+        Some(footer),
         PageGesture::Manager(ManagerAction::CloseInstall),
         dispatch,
         cx,

@@ -616,6 +616,16 @@ pub fn list_bundles(
         if let Some(listed) = fact.get("listedByDefault") {
             object.insert("listedByDefault".into(), listed.clone());
         }
+        // Oracle `assertBundlePlatform`: a bundle for other platforms is held
+        // back from the list and carries the refusal.
+        let platform_error = dsh_boot_app_boot::units::u093a::profile::assert_bundle_platform(
+            fact.get("platforms"),
+            dsh_boot_plugin_manager::units::u094c::run_tree::node_platform(),
+        )
+        .err();
+        if platform_error.is_some() {
+            object.insert("listedByDefault".into(), json!(false));
+        }
         if let Some(target) = fact.get("installTarget") {
             object.insert("installTarget".into(), target.clone());
         }
@@ -634,6 +644,12 @@ pub fn list_bundles(
         }
         object.insert("rows".into(), Value::Array(rows));
         object.insert("overrides".into(), Value::Array(overrides));
+        if let Some(diagnostic) = platform_error {
+            object.insert(
+                "error".into(),
+                json!({"code": "unsupported-platform", "diagnostic": diagnostic}),
+            );
+        }
         output.push(Value::Object(object));
     }
     Ok(Value::Array(output))

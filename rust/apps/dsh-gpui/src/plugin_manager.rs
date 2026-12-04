@@ -2177,6 +2177,10 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: false,
             viewport_width: self.viewport_width,
+            viewport_height: f32::from(window.viewport_size().height),
+            install_spec_focused: self.install_spec_editor.as_ref().is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            }),
             scroll: self.scroll.clone(),
             slots,
             row_filters: &self.row_filters,
