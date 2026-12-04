@@ -162,6 +162,25 @@ pub mod states {
     pub const SKELETON_LOW_AT: f32 = 0.4;
     pub const SKELETON_RECOVERY_AT: f32 = 0.8;
 
+    /// Opacity of the shared skeleton pulse at `progress` in `[0, 1]`:
+    /// 1 → 0.6 at 40% → 1 at 80–100%, each segment eased by
+    /// [`SKELETON_PULSE_EASE`].
+    ///
+    /// @param progress Linear progress through one pulse period.
+    /// @returns The opacity for that progress.
+    pub fn skeleton_opacity(progress: f32) -> f32 {
+        let ease = |t: f32| super::motion::cubic_bezier(SKELETON_PULSE_EASE, t.clamp(0.0, 1.0));
+        let depth = 1.0 - SKELETON_OPACITY_LOW;
+        if progress < SKELETON_LOW_AT {
+            1.0 - depth * ease(progress / SKELETON_LOW_AT)
+        } else if progress < SKELETON_RECOVERY_AT {
+            SKELETON_OPACITY_LOW
+                + depth * ease((progress - SKELETON_LOW_AT) / (SKELETON_RECOVERY_AT - SKELETON_LOW_AT))
+        } else {
+            1.0
+        }
+    }
+
     /// Input-trigger menu pending rows.
     pub const MENU_SKELETON_ROW_MIN_HEIGHT: f32 = 34.0;
     pub const MENU_SKELETON_ROW_PADDING_X: f32 = 8.0;

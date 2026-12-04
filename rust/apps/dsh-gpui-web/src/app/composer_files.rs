@@ -843,7 +843,9 @@ impl Hero {
         } else {
             mask.with_animation(
                 "drop-overlay",
-                Animation::new(Duration::from_millis(160)).with_easing(gpui::ease_out_quint()),
+                Animation::new(Duration::from_millis(160)).with_easing(|t| {
+                    dsh_client_ui_core::layout::metrics::motion::cubic_bezier((0.0, 0.0, 0.58, 1.0), t)
+                }),
                 |mask, t| mask.opacity(t),
             )
             .into_any_element()

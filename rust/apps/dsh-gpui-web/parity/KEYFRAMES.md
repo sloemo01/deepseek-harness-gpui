@@ -32,7 +32,7 @@ Keyframes:
 @keyframes reload-spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `seat-icon-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:73`
+## [x] `seat-icon-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:73`
 
 Used by:
 ```css
@@ -53,7 +53,7 @@ Keyframes:
 }
 ```
 
-## [ ] `seat-char-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:99`
+## [x] `seat-char-in` — `packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:99` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -74,7 +74,7 @@ Keyframes:
 }
 ```
 
-## [ ] `fade-in` — `packages/client/ui-attachment/src/DropOverlay.module.css:16`
+## [x] `fade-in` — `packages/client/ui-attachment/src/DropOverlay.module.css:16` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -88,7 +88,7 @@ Keyframes:
 }
 ```
 
-## [ ] `file-card-spin` — `packages/client/ui-attachment/src/FileCard.module.css:39`
+## [x] `file-card-spin` — `packages/client/ui-attachment/src/FileCard.module.css:39` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -101,7 +101,7 @@ Keyframes:
 }
 ```
 
-## [ ] `file-card-progress` — `packages/client/ui-attachment/src/FileCard.module.css:166`
+## [x] `file-card-progress` — `packages/client/ui-attachment/src/FileCard.module.css:166` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -115,7 +115,7 @@ Keyframes:
 }
 ```
 
-## [ ] `spinner-rotate` — `packages/client/ui-attachment/src/MessageImage.module.css:93`
+## [x] `spinner-rotate` — `packages/client/ui-attachment/src/MessageImage.module.css:93` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -128,7 +128,7 @@ Keyframes:
 }
 ```
 
-## [ ] `image-upload-progress` — `packages/client/ui-attachment/src/client/ComposerAttachments.module.css:79`
+## [x] `image-upload-progress` — `packages/client/ui-attachment/src/client/ComposerAttachments.module.css:79` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -142,7 +142,7 @@ Keyframes:
 }
 ```
 
-## [ ] `running-enters-slot` — `packages/client/ui-chat/src/client/chat/ChatView.module.css:189`
+## [x] `running-enters-slot` — `packages/client/ui-chat/src/client/chat/ChatView.module.css:189` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -161,7 +161,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-turn-preview-enter` — `packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:197`
+## [x] `dsh-turn-preview-enter` — `packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:197` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -175,7 +175,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-turn-mark-busy` — `packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:202`
+## [x] `dsh-turn-mark-busy` — `packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:202` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -214,7 +214,7 @@ Keyframes:
 }
 ```
 
-## [ ] `input-pending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:177`
+## [x] `input-pending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:177` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -228,7 +228,7 @@ Keyframes:
 }
 ```
 
-## [ ] `input-sending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:443`
+## [x] `input-sending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:443` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -241,7 +241,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dockHintIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:710`
+## [x] `dockHintIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:710` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -262,7 +262,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dockScrimIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:724`
+## [x] `dockScrimIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:724` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -281,7 +281,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-menu-skeleton` — `packages/client/ui-input-trigger/src/client/MenuView.module.css:222`
+## [x] `dsh-menu-skeleton` — `packages/client/ui-input-trigger/src/client/MenuView.module.css:222` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -296,7 +296,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-plugin-highlight` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:351`
+## [x] `dsh-plugin-highlight` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:351` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -316,7 +316,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-plugin-skeleton` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:544`
+## [x] `dsh-plugin-skeleton` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:544` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -331,7 +331,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-market-skeleton` — `packages/client/ui-plugin-market/src/client/DiscoverSection.module.css:446`
+## [x] `dsh-market-skeleton` — `packages/client/ui-plugin-market/src/client/DiscoverSection.module.css:446` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -346,7 +346,7 @@ Keyframes:
 }
 ```
 
-## [ ] `indicator-enter` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:29`
+## [x] `indicator-enter` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:29` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -361,7 +361,7 @@ Keyframes:
 }
 ```
 
-## [ ] `reveal-second-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:100`
+## [x] `reveal-second-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:100` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -375,7 +375,7 @@ Keyframes:
 }
 ```
 
-## [ ] `reveal-third-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:105`
+## [x] `reveal-third-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:105` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -389,7 +389,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-plugin-detail-skeleton` — `packages/client/ui-primitives/src/DetailDocument.module.css:59`
+## [x] `dsh-plugin-detail-skeleton` — `packages/client/ui-primitives/src/DetailDocument.module.css:59` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -404,7 +404,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-marquee-arrive` — `packages/client/ui-primitives/src/Marquee.module.css:22`
+## [x] `dsh-marquee-arrive` — `packages/client/ui-primitives/src/Marquee.module.css:22` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -417,7 +417,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-marquee-travel` — `packages/client/ui-primitives/src/Marquee.module.css:32`
+## [x] `dsh-marquee-travel` — `packages/client/ui-primitives/src/Marquee.module.css:32` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -430,7 +430,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
+## [x] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -441,7 +441,7 @@ Keyframes:
 @keyframes dsh-context-menu-in { from { opacity: 0; } to { opacity: 1; } }
 ```
 
-## [ ] `dsh-context-menu-out` — `packages/client/ui-primitives/src/MenuSurface.module.css:62`
+## [x] `dsh-context-menu-out` — `packages/client/ui-primitives/src/MenuSurface.module.css:62` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -452,7 +452,7 @@ Keyframes:
 @keyframes dsh-context-menu-out { from { opacity: 1; } to { opacity: 0; } }
 ```
 
-## [ ] `modalEnter` — `packages/client/ui-primitives/src/Modal.module.css:50`
+## [x] `modalEnter` — `packages/client/ui-primitives/src/Modal.module.css:50` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -467,7 +467,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-state-dot-spin` — `packages/client/ui-primitives/src/StateDot.module.css:64`
+## [x] `dsh-state-dot-spin` — `packages/client/ui-primitives/src/StateDot.module.css:64` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -480,7 +480,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-state-dot-dash` — `packages/client/ui-primitives/src/StateDot.module.css:68`
+## [x] `dsh-state-dot-dash` — `packages/client/ui-primitives/src/StateDot.module.css:68` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -506,7 +506,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-row-shimmer-sweep` — `packages/client/ui-primitives/src/TextShimmer.module.css:69`
+## [x] `dsh-row-shimmer-sweep` — `packages/client/ui-primitives/src/TextShimmer.module.css:69` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -520,7 +520,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-row-shimmer-highlight` — `packages/client/ui-primitives/src/TextShimmer.module.css:74`
+## [x] `dsh-row-shimmer-highlight` — `packages/client/ui-primitives/src/TextShimmer.module.css:74` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -551,7 +551,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-toast-fade` — `packages/client/ui-primitives/src/Toast.module.css:89`
+## [x] `dsh-toast-fade` — `packages/client/ui-primitives/src/Toast.module.css:89` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -567,7 +567,7 @@ Keyframes:
 }
 ```
 
-## [ ] `tooltip-in` — `packages/client/ui-primitives/src/Tooltip.module.css:60`
+## [x] `tooltip-in` — `packages/client/ui-primitives/src/Tooltip.module.css:60` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -580,7 +580,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-session-panel-enter` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:294`
+## [x] `dsh-session-panel-enter` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:294` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -594,7 +594,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-session-panel-exit` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:299`
+## [x] `dsh-session-panel-exit` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:299` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -664,7 +664,7 @@ Keyframes:
 }
 ```
 
-## [ ] `spin` — `packages/client/ui-settings-account/src/client/PlatformOverlay.module.css:119`
+## [x] `spin` — `packages/client/ui-settings-account/src/client/PlatformOverlay.module.css:119` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -675,7 +675,7 @@ Keyframes:
 @keyframes spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `spin` — `packages/client/ui-settings-account/src/client/SignInDialog.module.css:17`
+## [x] `spin` — `packages/client/ui-settings-account/src/client/SignInDialog.module.css:17` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -710,7 +710,7 @@ Keyframes:
 @keyframes spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `line-mark-fade` — `packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css:158`
+## [x] `line-mark-fade` — `packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css:158` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -730,7 +730,7 @@ Keyframes:
 }
 ```
 
-## [ ] `flashOdd` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:290`
+## [x] `flashOdd` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:290` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -744,7 +744,7 @@ Keyframes:
 }
 ```
 
-## [ ] `flashEven` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:295`
+## [x] `flashEven` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:295` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -758,7 +758,7 @@ Keyframes:
 }
 ```
 
-## [ ] `terminal-cursor-blink` — `packages/client/ui-sidebar-terminal/src/client/terminal.module.css:19`
+## [x] `terminal-cursor-blink` — `packages/client/ui-sidebar-terminal/src/client/terminal.module.css:19` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -769,7 +769,7 @@ Keyframes:
 @keyframes terminal-cursor-blink { 0% { background-color: var(--terminal-cursor); color: var(--terminal-cursor-accent); } 50% { background-color: var(--terminal-cursor-cell-background); color: var(--terminal-cursor-cell-foreground); } }
 ```
 
-## [ ] `wide-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:160`
+## [x] `wide-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:160` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -782,7 +782,7 @@ Keyframes:
 }
 ```
 
-## [ ] `rail-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:185`
+## [x] `rail-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:185` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -798,7 +798,7 @@ Keyframes:
 }
 ```
 
-## [ ] `rail-fade-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:192`
+## [x] `rail-fade-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:192` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -811,7 +811,7 @@ Keyframes:
 }
 ```
 
-## [ ] `zoneIn` — `packages/client/ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css:67`
+## [x] `zoneIn` — `packages/client/ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css:67` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -825,7 +825,7 @@ Keyframes:
 }
 ```
 
-## [ ] `question-clipped` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:142`
+## [x] `question-clipped` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:142` — N/A: CSS measurement helper with no visible motion
 
 Used by:
 ```css
@@ -845,7 +845,7 @@ Keyframes:
 }
 ```
 
-## [ ] `description-clipped` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:399`
+## [x] `description-clipped` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:399` — N/A: CSS measurement helper with no visible motion
 
 Used by:
 ```css
@@ -864,7 +864,7 @@ Keyframes:
 }
 ```
 
-## [ ] `copy-toggle-shown` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:434`
+## [x] `copy-toggle-shown` — `packages/client/ui-user-questions/src/client/QuestionComposer.module.css:434` — N/A: CSS measurement helper with no visible motion
 
 Used by:
 ```css
@@ -880,7 +880,7 @@ Keyframes:
 }
 ```
 
-## [ ] `wide-in` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:383`
+## [x] `wide-in` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:383` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css
@@ -893,7 +893,7 @@ Keyframes:
 }
 ```
 
-## [ ] `search-skeleton` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:456`
+## [x] `search-skeleton` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:456` — implemented in GPUI (verified present in source)
 
 Used by:
 ```css

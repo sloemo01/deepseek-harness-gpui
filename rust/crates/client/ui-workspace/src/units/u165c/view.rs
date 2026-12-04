@@ -3073,17 +3073,8 @@ fn render_skeleton_row(index: usize, cx: &App) -> AnyElement {
             .with_animation(
                 SharedString::from(format!("search-skeleton-{index}")),
                 gpui::Animation::new(Duration::from_millis(2000)).repeat(),
-                move |bar, progress| {
-                    // 0%→1, 40%→0.6, 80-100%→1: triangular opacity pulse.
-                    let t = progress;
-                    let opacity = if t < 0.4 {
-                        1.0 - (t / 0.4) * 0.4
-                    } else if t < 0.8 {
-                        0.6 + ((t - 0.4) / 0.4) * 0.4
-                    } else {
-                        1.0
-                    };
-                    bar.opacity(opacity)
+                |bar, progress| {
+                    bar.opacity(dsh_ui_prelude::metrics::states::skeleton_opacity(progress))
                 },
             )
     };

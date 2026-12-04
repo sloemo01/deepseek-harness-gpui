@@ -961,10 +961,6 @@ fn package_card(
         dispatch.clone(),
         cx,
     )
-    .when(highlighted, |el| {
-        el.border(px(2.0))
-            .border_color(Hsla::from(p.alias_state_business_primary).opacity(0.4))
-    })
     .child(card_head(
         &title,
         description,
@@ -1011,7 +1007,26 @@ fn package_card(
             cx,
         ));
     }
-    card.into_any_element()
+    if !highlighted {
+        return card.into_any_element();
+    }
+    // `dsh-plugin-highlight`: a 2 px ring at 40% accent fading out over
+    // 2400 ms ease-out.
+    let accent = Hsla::from(p.alias_state_business_primary);
+    card.with_animation(
+        SharedString::from(format!("plugin-highlight-{}", pkg.name)),
+        Animation::new(Duration::from_millis(2400))
+            .with_easing(|t| motion::cubic_bezier((0.0, 0.0, 0.58, 1.0), t)),
+        move |card, t| {
+            card.shadow(vec![gpui::BoxShadow {
+                color: accent.opacity(0.4 * (1.0 - t)),
+                offset: point(px(0.0), px(0.0)),
+                blur_radius: px(0.0),
+                spread_radius: px(2.0 * (1.0 - t)),
+            }])
+        },
+    )
+    .into_any_element()
 }
 
 fn item_card(

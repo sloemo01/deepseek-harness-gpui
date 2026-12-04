@@ -17,7 +17,7 @@ use dsh_ui_prelude::gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, SharedString, Window,
     canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, relative, size,
 };
-use dsh_ui_prelude::metrics::{motion::cubic_bezier, radius};
+use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::theme::Appearance;
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 
@@ -159,12 +159,7 @@ enum ViewportItem<'a> {
 }
 
 fn skeleton_opacity(progress: f32) -> f32 {
-    let ease = |t| cubic_bezier((0.36, 0.0, 0.64, 1.0), t);
-    if progress < 0.4 {
-        1.0 - 0.4 * ease(progress / 0.4)
-    } else {
-        0.6 + 0.4 * ease((progress - 0.4) / 0.4)
-    }
+    dsh_ui_prelude::metrics::states::skeleton_opacity(progress)
 }
 
 /// Project the reducer and header stores through the same rules as MenuView.

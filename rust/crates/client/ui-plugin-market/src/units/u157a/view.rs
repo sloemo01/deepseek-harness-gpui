@@ -393,14 +393,7 @@ pub fn state_dot(color: Hsla) -> Div {
 /// The skeleton pulse of `dsh-market-skeleton`: 2s cubic-bezier(0.36, 0,
 /// 0.64, 1), opacity 1 → 0.6 at 40% → 1.
 pub(super) fn skeleton_opacity(progress: f32) -> f32 {
-    let curve = (0.36, 0.0, 0.64, 1.0);
-    if progress < 0.4 {
-        1.0 - 0.4 * cubic_bezier(curve, progress / 0.4)
-    } else if progress < 0.8 {
-        0.6 + 0.4 * cubic_bezier(curve, (progress - 0.4) / 0.4)
-    } else {
-        1.0
-    }
+    dsh_ui_prelude::metrics::states::skeleton_opacity(progress)
 }
 
 fn skeleton_fill(id: impl Into<ElementId>, frame: Div, reduced_motion: bool) -> AnyElement {
