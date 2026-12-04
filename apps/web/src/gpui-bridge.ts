@@ -94,6 +94,7 @@ interface OutletProps {
   renderFactorySlot: (name: string, props: object) => ReactNode
   renderSlot: (key: string, owner: object, opts?: object) => ReactNode
   renderSlotChain: (key: string, owner: object, opts?: object) => ReactNode
+  SessionProvider: (props: { session: object; children: ReactNode }) => ReactNode
 }
 
 /** Renders the shown surface into the frame through the original slot renderer. */
@@ -201,17 +202,36 @@ const bridge: PluginBridge = {
   },
   show(content) { setShown(content) },
   clear() { setShown(undefined) },
-  catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),
-  attach: (id, content) => surfaces.attach(id, content),
+  catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),  attach: (id, content) => surfaces.attach(id, content),
   detach(id) { surfaces.detach(id) },
   measure: id => surfaces.measure(id),
   setSession(id) {
     if (surfaces.session === id) return
     surfaces.session = id
+    retainShownSession(id)
     for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
   },
 }
-bridge.ready.then(() => { for (const listener of sectionListeners) listener() }, (reason: unknown) => {
+/** Retained reference to the Session GPUI shows; released when another is shown. */
+let shownReference: { release(): void } | undefined
+
+/** Hold the Session GPUI shows so session-scoped mirrors render in its scope. */
+function retainShownSession(id: string | undefined): void {
+  shownReference?.release()
+  shownReference = undefined
+  surfaces.sessionReference = undefined
+  const sessions = (ctx as never as { get(name: string): unknown }).get('sessions') as { retain(id: string, options: object): { release(): void } } | undefined
+  if (id !== undefined && sessions !== undefined) {
+    shownReference = sessions.retain(id, { source: 'mainView', facets: { conversation: true } })
+    surfaces.sessionReference = shownReference
+  }
+  surfaces.refresh()
+}
+
+bridge.ready.then(() => {
+  if (surfaces.session !== undefined) retainShownSession(surfaces.session)
+  for (const listener of sectionListeners) listener()
+}, (reason: unknown) => {
   console.error('plugin bridge: boot failed', reason)
 })
 ;(globalThis as { __dshPluginBridge?: PluginBridge }).__dshPluginBridge = bridge

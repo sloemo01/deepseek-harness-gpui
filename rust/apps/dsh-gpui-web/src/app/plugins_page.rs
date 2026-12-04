@@ -1667,6 +1667,8 @@ impl PluginManagerSurface {
                 entry.slot == "plugins.bundle.config" && entry.key.as_deref() == Some(name.as_str())
             });
             if registered {
+                // The detail page shows bundle configs only for ledger bundles.
+                self.ledger.bundles.insert(name.clone());
                 let id = format!("bundle-config-{name}");
                 let height = super::plugin_bridge::measure(&id).map_or(40.0, |(_, height)| height.max(1.0));
                 let content =
@@ -1676,6 +1678,9 @@ impl PluginManagerSurface {
                     vec![gpui::div()
                         .w_full()
                         .h(gpui::px(height))
+                        .flex_shrink_0()
+                        .flex()
+                        .flex_col()
                         .child(super::plugin_bridge::surface(id, content))
                         .into_any_element()],
                 );

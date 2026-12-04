@@ -49,12 +49,22 @@ const MIRROR_INJECT: Partial<Record<MappedSlot, object>> = {
 }
 
 /** Child declarations of the runtime outlet: one root-scoped mirror per mapped slot. */
-export function mirrorChildren(): Record<string, { kind: string; scope: 'root'; inject?: object }> {
+export function mirrorChildren(): Record<string, { kind: string; scope: 'root' | 'session'; inject?: object }> {
   return Object.fromEntries(Object.entries(MAPPED_SLOTS).map(([slot, kind]) => {
     const inject = MIRROR_INJECT[slot as MappedSlot]
-    return [mirrorKey(slot as MappedSlot), { kind, scope: 'root' as const, ...inject === undefined ? {} : { inject } }]
+    const scope = SESSION_SLOTS.has(slot as MappedSlot) ? 'session' as const : 'root' as const
+    return [mirrorKey(slot as MappedSlot), { kind, scope, ...inject === undefined ? {} : { inject } }]
   }))
 }
+
+/**
+ * Mapped slots whose mirrors keep the original's Session scope, so their
+ * entries read the shown Session's standard props (`useSession`, `sessionId`).
+ * Their surfaces render only while the runtime holds a reference to that Session.
+ */
+const SESSION_SLOTS: ReadonlySet<MappedSlot> = new Set([
+  'conversation.view', 'conversation.session.panel.section',
+])
 
 /** What one surface frame shows. */
 export type SurfaceContent =
@@ -180,6 +190,11 @@ export class SurfaceHost {
 
   private get slots(): SlotsFace {
     return this.ctx.slots as never as SlotsFace
+  }
+
+  /** Re-render every attached surface. */
+  refresh(): void {
+    this.bump()
   }
 
   private bump(): void {
@@ -311,7 +326,11 @@ export class SurfaceHost {
   }
 
   /** The outlet component: portals every attached surface into its frame. */
-  readonly Outlet = ({ renderSlot, renderSlotChain, renderFactorySlot }: {
+  /** Reference to the shown Session that session-scoped mirrors render in. */
+  sessionReference: object | undefined
+
+  readonly Outlet = ({ renderSlot, renderSlotChain, renderFactorySlot, SessionProvider }: {
+    SessionProvider: (props: { session: object; children: ReactNode }) => ReactNode
     renderSlot: (key: string, owner: object, opts?: object) => ReactNode
     renderSlotChain: (key: string, owner: object, opts?: object) => ReactNode
     renderFactorySlot: (name: string, props: object) => ReactNode
@@ -337,10 +356,14 @@ export class SurfaceHost {
         ? { display: 'contents' }
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
           ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
-          : content.kind === 'slot' && content.slot === 'conversation.session.panel.section'
+          // Content-height seats: GPUI sizes their frames from the measured height.
+          : content.kind === 'slot' && (content.slot === 'conversation.session.panel.section' || content.slot === 'plugins.bundle.config')
             ? {}
             : { height: '100%' }
-      return createPortal(createElement('div', { className: 'dsh-plugin-surface-root', style }, body), surface.container, id)
+      const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)
+      const reference = this.sessionReference
+      const shown = !scoped ? body : reference === undefined ? null : createElement(SessionProvider, { session: reference, children: body })
+      return createPortal(createElement('div', { className: 'dsh-plugin-surface-root', style }, shown), surface.container, id)
     })]
   }
 }
