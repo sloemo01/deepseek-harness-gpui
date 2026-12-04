@@ -158,7 +158,7 @@ impl Hero {
                 .mt(px(2.0))
                 .pt(px(8.0))
                 .pb(px(6.0))
-                .border_t(px(0.5))
+                .border_t(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .child(
                     div()
@@ -166,6 +166,8 @@ impl Hero {
                         .items_center()
                         .gap(px(8.0))
                         .min_h(px(24.0))
+                        // The original's rows start one pixel below this header.
+                        .mb(px(1.0))
                         .px(px(6.0))
                         .text_size(px(12.0))
                         .line_height(px(18.0))
