@@ -695,14 +695,30 @@ impl Render for VoiceSettingsCard {
                     .gap(px(8.0))
                     .text_color(palette.alias_label_secondary)
                     // Oracle `DisclosureRow` with an idle step `StateDot`.
-                    .child(
-                        div()
-                            .size(px(16.0))
-                            .flex_none()
-                            .rounded_full()
-                            .border(px(1.5))
-                            .border_color(palette.alias_label_tertiary),
-                    )
+                    .child({
+                        use dsh_experimental_client_ui_voice_input::units::u077a::types::SpeechPreparationPhase;
+                        use dsh_client_ui_primitives::units::u131b::{
+                            StateDotAppearance, StateDotState, state_dot,
+                        };
+                        // Oracle `preparationTone`.
+                        let tone = match provider.preparation.phase {
+                            SpeechPreparationPhase::Ready | SpeechPreparationPhase::Standby => {
+                                StateDotState::Done
+                            }
+                            SpeechPreparationPhase::Failed => StateDotState::Error,
+                            SpeechPreparationPhase::Unprepared
+                            | SpeechPreparationPhase::Cancelled => StateDotState::Idle,
+                            _ => StateDotState::Ongoing,
+                        };
+                        state_dot(
+                            tone,
+                            Some(16.0),
+                            StateDotAppearance::Step,
+                            false,
+                            SharedString::from(format!("voice-prep-dot-{provider_id}")),
+                            cx,
+                        )
+                    })
                     .child(
                         div()
                             .flex()
