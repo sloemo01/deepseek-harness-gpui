@@ -286,11 +286,18 @@ fn build_catalog(config: &SenseVoiceConfig, selection: &SpeechSelection, prepara
             }),
             location: SpeechProviderLocation::HostLocal,
             languages: LANGUAGES.map(str::to_owned).to_vec(),
-            setup_estimate: Some(SpeechSetupEstimate {
-                recommended_disk_bytes: 1_000_000_000,
-                expected_memory_bytes: 1_500_000_000,
-                minimum_minutes: 2,
-                maximum_minutes: 20,
+            // Oracle sensevoice `setupEstimate`: one size for disk and memory by precision.
+            setup_estimate: Some({
+                let bytes = match config.precision {
+                    SenseVoicePrecision::Int8 => 1_000_000_000,
+                    SenseVoicePrecision::Fp32 => 2_000_000_000,
+                };
+                SpeechSetupEstimate {
+                    recommended_disk_bytes: bytes,
+                    expected_memory_bytes: bytes,
+                    minimum_minutes: 1,
+                    maximum_minutes: 10,
+                }
             }),
             download_sources: (!sources.is_empty()).then_some(sources),
             preparation: preparation.clone(),
