@@ -394,6 +394,7 @@ impl Hero {
             if let Some(id) = id {
                 self.turn.session = Some(id.to_owned());
                 self.follow_session(id.to_owned(), window, cx);
+                self.fetch_prompt_suggestion(id.to_owned(), window, cx);
             }
             self.acknowledge_open_session(window, cx);
             if !self.embedded() {
@@ -484,6 +485,7 @@ impl Hero {
                 "placeholder.workspace",
             ));
         }
+        props.facts.suggestion = self.shown_prompt_suggestion().map(|text| text.to_owned().into());
         props.facts.submission_pending = self.turn.busy();
         props.facts.reduced_motion = super::motion::reduced();
         props.facts.attachment_count = self.turn.attachments.len();
@@ -692,6 +694,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.clear_prompt_suggestion();
         if let Some(session) = self.turn.session.clone()
             && let Some(command) = self.command_line(draft)
         {

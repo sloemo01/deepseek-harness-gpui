@@ -95,6 +95,9 @@ pub struct InputBarFacts {
     pub notice: Option<(NoticeKind, SharedString, u64)>,
     pub toast: Option<(SharedString, u64)>,
     pub owner_placeholder: Option<SharedString>,
+    /// Model-suggested next prompt: the placeholder of an empty composer
+    /// below the owner placeholder; Tab accepts it into the draft.
+    pub suggestion: Option<SharedString>,
     pub session_present: bool,
     /// Render the Permission and Model seats before a session exists (the
     /// web hero shows the defaults a new session starts with).
@@ -275,6 +278,11 @@ pub fn input_placeholder(
 ) -> String {
     if let Some(owner) = &facts.owner_placeholder {
         return owner.to_string();
+    }
+    if let Some(suggestion) = &facts.suggestion
+        && !decision.disabled
+    {
+        return suggestion.to_string();
     }
     let key = if decision.disabled {
         "placeholder.unavailable"
@@ -532,6 +540,8 @@ pub enum InputBarEvent {
     /// Keyboard navigation while a trigger menu owns the composer.
     CommandMenuKey(String),
     RequestWorkspace,
+    /// Tab in an empty composer accepts the shown suggestion as the draft.
+    AcceptSuggestion(SharedString),
 }
 
 /// Complete construction/update inputs for the composer bar.
@@ -624,11 +634,19 @@ impl InputBar {
                 return;
             }
             let _ = owner.update(cx, |this, cx| {
-                if this.props.facts.command_menu_open
-                    && this.editor.read(cx).focus_handle(cx).is_focused(window)
-                {
+                if !this.editor.read(cx).focus_handle(cx).is_focused(window) {
+                    return;
+                }
+                if this.props.facts.command_menu_open {
                     cx.stop_propagation();
                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+                } else if key == "tab"
+                    && this.props.facts.owner_placeholder.is_none()
+                    && this.editor.read(cx).draft().text().is_empty()
+                    && let Some(suggestion) = this.props.facts.suggestion.clone()
+                {
+                    cx.stop_propagation();
+                    cx.emit(InputBarEvent::AcceptSuggestion(suggestion));
                 }
             });
         });
@@ -1381,6 +1399,16 @@ mod tests {
     fn compact_toolbar_gap_uses_content_width_inside_the_row_padding() {
         assert_eq!(toolbar_gap(576.0), 8.0);
         assert_eq!(toolbar_gap(577.0), 12.0);
+    }
+
+    #[test]
+    fn suggestion_is_the_placeholder_below_the_owner_value() {
+        let mut facts = facts();
+        facts.suggestion = Some("Run the tests".into());
+        let decision = derive_input_bar(&facts);
+        assert_eq!(input_placeholder("en", &facts, &decision), "Run the tests");
+        facts.owner_placeholder = Some("Pick a workspace".into());
+        assert_eq!(input_placeholder("en", &facts, &decision), "Pick a workspace");
     }
 
     fn facts() -> InputBarFacts {

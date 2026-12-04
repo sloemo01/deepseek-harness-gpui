@@ -99,6 +99,7 @@ mod sidebar_view;
 mod steps;
 mod sticky;
 mod subagents;
+mod suggestion;
 mod team;
 mod terminal;
 mod toast;
@@ -197,6 +198,8 @@ struct Hero {
     voice: voice::Voice,
     /// Where the reader left each session that was not following its floor.
     reading_positions: std::collections::HashMap<String, gpui::ListOffset>,
+    /// Latest next-prompt suggestion per session, until the user sends.
+    prompt_suggestions: std::collections::HashMap<String, String>,
     /// Unsent messages of the conversations that are not open, by session;
     /// the empty key is the next new conversation's.
     drafts: std::collections::HashMap<String, (String, Vec<attachments::Attachment>)>,
@@ -364,6 +367,9 @@ impl Hero {
                 InputBarEvent::RetryContinuation => this.retry_continuation(window, cx),
                 InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
                 InputBarEvent::CommandMenuKey(key) => this.trigger_key(key, window, cx),
+                InputBarEvent::AcceptSuggestion(text) => {
+                    this.accept_prompt_suggestion(text.to_string(), window, cx)
+                }
                 InputBarEvent::RequestWorkspace => {
                     this.workspace_open = !this.workspaces.is_empty();
                     this.sync_composer(window, cx);
@@ -471,6 +477,7 @@ impl Hero {
             composer,
             voice,
             reading_positions: Default::default(),
+            prompt_suggestions: Default::default(),
             drafts: Default::default(),
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
@@ -580,6 +587,7 @@ impl Hero {
                             }
                             Some("emit") => {
                                 this.session_event(&value, window, cx);
+                                this.prompt_suggestion_event(&value, window, cx);
                                 this.invalidate(&value, window, cx);
                                 this.forward_page_event(&value, cx);
                             }

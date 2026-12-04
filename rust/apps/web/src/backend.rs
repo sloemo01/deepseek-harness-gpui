@@ -31,6 +31,9 @@ use dsh_api_session_controller::units::u002::catalog::{
     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
     build_model_catalog,
 };
+use dsh_api_session_controller::units::u002::suggestions::{
+    PromptSuggestion, PromptSuggestionBackend, PromptSuggestionConfig, PromptSuggestionRequest,
+};
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
 use dsh_api_session_controller::units::u002::commands::LlmCommandFacade;
 use dsh_api_session_controller::units::u002::composer::{
@@ -2599,6 +2602,8 @@ pub struct BrowserBackendOptions {
     /// Age below which an unreferenced attachment object is kept, so an upload
     /// that no session log mentions yet survives the cleanup.
     pub attachment_sweep_grace: Duration,
+    /// Next-prompt suggestions requested after each completed top-level turn.
+    pub prompt_suggestions: PromptSuggestionConfig,
 }
 
 impl Default for BrowserBackendOptions {
@@ -2618,6 +2623,10 @@ impl Default for BrowserBackendOptions {
             plugin_profile_dir: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
             trash_retention_days: crate::session_trash::DEFAULT_RETENTION_DAYS,
+            prompt_suggestions: PromptSuggestionConfig::resolve(
+                PromptSuggestionRequest::default(),
+            )
+            .expect("default prompt suggestion policy is valid"),
             attachment_sweep_grace: Duration::from_secs(24 * 60 * 60),
         }
     }
@@ -3490,6 +3499,8 @@ pub struct BrowserBackend {
     pub(crate) plugin_market: crate::plugin_market::WebPluginMarket,
     speech: Arc<crate::speech::SpeechHost>,
     host_event_bus: Arc<SyncMutex<Option<Arc<WebHostEventBus>>>>,
+    /// Kept alive for the backend's lifetime; generation stops when dropped.
+    prompt_suggestions: Arc<PromptSuggestionBackend>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
     schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
     _schedule_storage_registration: dsh_storage_storage::units::u034c::BackendRegistration,
@@ -4046,6 +4057,7 @@ impl BrowserBackend {
         );
         runtime.install_projection_runtime(projections.clone());
         let model_registry = services.llm.clone();
+        let suggestion_model = services.turn_composition.model.clone();
         let composition =
             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
                 services,
@@ -4105,7 +4117,31 @@ impl BrowserBackend {
         } else {
             None
         };
+        let host_event_bus: Arc<SyncMutex<Option<Arc<WebHostEventBus>>>> =
+            Arc::new(SyncMutex::new(None));
+        let prompt_suggestions = {
+            let bus = host_event_bus.clone();
+            PromptSuggestionBackend::install(
+                &agent_host.live_registry(),
+                suggestion_model,
+                options.prompt_suggestions.clone(),
+                Arc::new(move |suggestion: PromptSuggestion| {
+                    let Some(bus) = bus.lock().expect("poisoned").clone() else {
+                        return;
+                    };
+                    let payload = json!({
+                        "sessionId": suggestion.session_id,
+                        "turn": suggestion.turn,
+                        "text": suggestion.text,
+                    });
+                    if let Err(error) = bus.emit("prompt-suggestion/ready", vec![payload]) {
+                        tracing::debug!(error = %error.message, "could not publish prompt suggestion");
+                    }
+                }),
+            )
+        };
         let backend = Arc::new(Self {
+            prompt_suggestions,
             workspace,
             persistence,
             runtime,
@@ -4187,7 +4223,7 @@ impl BrowserBackend {
                 state_root,
                 &plugin_profile_dir,
             )?)),
-            host_event_bus: Arc::new(SyncMutex::new(None)),
+            host_event_bus,
             schedule,
             schedule_host,
             _schedule_storage_registration: schedule_storage_registration,
@@ -15913,17 +15949,41 @@ fn register_plugin_market(dispatcher: &mut TypertGatewayDispatcher, backend: &Ar
             }),
         );
     }
-    let backend = backend.clone();
+    let probe_backend = backend.clone();
     register_unary(
         dispatcher,
         "pluginRegistryProbe",
         "fastest",
         vec![],
         Arc::new(move |_, invocation| {
-            let backend = backend.clone();
+            let backend = probe_backend.clone();
             Box::pin(async move {
                 require_plugin_market_owner(&invocation)?;
                 backend.plugin_market.fastest_registry().await
+            })
+        }),
+    );
+    let backend = backend.clone();
+    register_unary(
+        dispatcher,
+        "promptSuggestion",
+        "latest",
+        vec!["sessionId"],
+        Arc::new(move |args, _| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let id = args
+                    .first()
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("expected session id"))?;
+                Ok(match backend.prompt_suggestions.latest(id) {
+                    Some(suggestion) => json!({
+                        "sessionId": suggestion.session_id,
+                        "turn": suggestion.turn,
+                        "text": suggestion.text,
+                    }),
+                    None => Value::Null,
+                })
             })
         }),
     );

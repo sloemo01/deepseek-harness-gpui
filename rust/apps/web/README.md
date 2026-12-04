@@ -72,6 +72,14 @@ projections, subagent/assistant streaming, jobs, settings,
 uploads, workspace file actions, and multi-process live-session coordination
 remain migration gaps.
 
+## Prompt suggestions
+
+After a top-level turn ends with `completed`, the host asks the session's own model for the message the user is most likely to send next. The request reuses the turn's last `request/header` (route, adapter defaults and tool definitions) and the projected model messages unchanged, then appends one user instruction, so the turn's last request is an exact prefix and any provider with prompt caching serves it from cache. Subagent sessions get no suggestions.
+
+The host publishes each suggestion as the `prompt-suggestion/ready` event (`{ sessionId, turn, text }`) and answers `promptSuggestion/latest(sessionId)` with the current one or `null`. A suggestion is dropped at the next `user/message` or `turn/start`, and an in-flight request is cancelled then. Suggestions are not written to the session log; one becomes model-visible only when the user sends it as an ordinary message. `BrowserBackendOptions::prompt_suggestions` (`PromptSuggestionConfig::resolve`) sets whether suggestions run, the output-token cap (default 1024) and the timeout (default 30 s).
+
+The GPUI composer shows the suggestion as its placeholder while the draft is empty and no turn is running; Tab accepts it into the draft.
+
 ## Secrets
 
 The Host keeps secret values out of every read the browser makes, as the TypeScript Host does with `redactSecrets`.

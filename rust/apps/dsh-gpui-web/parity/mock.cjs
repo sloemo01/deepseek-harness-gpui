@@ -69,6 +69,7 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
   else if(rounds===2)calls=[0].map(j=>['team_task_update',{task_id:res[j]?.id,expected_revision:2,action:'complete'}]);
   if(calls.length){send({content:rounds?'':'I will put the work on the shared board.'});calls.forEach((c,j)=>send({tool_calls:[{index:j,id:'call_t'+rounds+'_'+j+'_'+Date.now(),type:'function',function:{name:c[0],arguments:JSON.stringify(c[1])}}]}));send({},'tool_calls')}else{send({content:'The board is ready.'});send({},'stop')}
   usage();return r.end('data: [DONE]\n\n')}}
+ if(!title){const last=msgs[msgs.length-1];if(last&&last.role==='user'&&/\[Suggestion mode\]/.test(JSON.stringify(last.content))){send({content:'Run the tests next'});send({},'stop');usage();return r.end('data: [DONE]\n\n')}}
  const child=/CHILD-TASK/.test(JSON.stringify(msgs.filter(m=>m.role==='user')));
  if(!title&&!long&&(child||/run demo/i.test(flat))){
   const n=msgs.filter(m=>m.role==='tool').length, script=child?CHILD:PARENT, st=script[n]||{text:n>=script.length||/finished/.test(flat)?'All done. The subagent confirmed the module works.':'ok'};

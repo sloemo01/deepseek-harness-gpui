@@ -19278,6 +19278,7 @@ impl HarnessShell {
             notice: None,
             toast: None,
             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            suggestion: None,
             session_present,
             column_width: column,
             user_width: None,

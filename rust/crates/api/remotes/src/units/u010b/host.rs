@@ -467,7 +467,7 @@ mod tests {
         let source = remote_event_source(Arc::new(bus.clone()));
         let token = CancelToken::new();
         let mut stream = source(token);
-        assert_eq!(bus.counts(), (29, 2, 0));
+        assert_eq!(bus.counts(), (30, 2, 0));
 
         bus.emit("commands/change", vec![json!({"revision": 1})])
             .unwrap();
@@ -480,10 +480,10 @@ mod tests {
         assert!(frame.resources.is_none());
 
         drop(stream);
-        assert_eq!(bus.counts(), (0, 0, 31));
+        assert_eq!(bus.counts(), (0, 0, 32));
         assert_eq!(
             bus.state.lock().unwrap().disposals,
-            (1..=31).collect::<Vec<_>>()
+            (1..=32).collect::<Vec<_>>()
         );
     }
 

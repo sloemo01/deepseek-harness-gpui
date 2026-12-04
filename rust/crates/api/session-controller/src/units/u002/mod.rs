@@ -28,6 +28,7 @@ pub mod projection_publication;
 pub mod projection_store;
 pub mod skill_catalog;
 pub mod state;
+pub mod suggestions;
 pub mod titles;
 pub mod transport;
 pub mod wire;
