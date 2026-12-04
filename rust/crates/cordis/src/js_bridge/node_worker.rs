@@ -2823,7 +2823,9 @@ function mirrorAgent(id) {
     session: {
       id,
       header: {
-        parentSession: facts.parentSessionId,
+        id,
+        // A root Session's header has no parentSession; the host sends null.
+        parentSession: facts.parentSessionId ?? undefined,
         delegationDepth: facts.delegationDepth,
         cwd: facts.cwd,
         origin: facts.isSubagent ? 'subagent' : undefined,
@@ -2998,7 +3000,7 @@ function applyAgentFacts(facts) {
   agentFactsById.set(facts.id, facts);
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
-    agent.session.header.parentSession = facts.parentSessionId;
+    agent.session.header.parentSession = facts.parentSessionId ?? undefined;
     agent.session.header.delegationDepth = facts.delegationDepth;
     agent.session.header.cwd = facts.cwd;
     agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
@@ -8752,6 +8754,11 @@ try {
   });
   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+  if (session.header.id !== 'agent-fiber-test') throw new Error('mirrored session header must carry the Session id');
+  agentFactsById.set('root-null-parent-test', { id: 'root-null-parent-test', parentSessionId: null });
+  if (mirrorAgent('root-null-parent-test').session.header.parentSession !== undefined) {
+    throw new Error('a root session header must not carry a null parentSession');
+  }
   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
     throw new Error('delegation depth must be readable from the agent mirror');
   }
