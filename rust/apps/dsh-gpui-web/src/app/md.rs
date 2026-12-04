@@ -85,15 +85,20 @@ const CHIP_HEIGHT: f32 = 20.0;
 /// Space reserved for the oracle's inline `LinkIconMedium` (1.1em box with a
 /// 0.25em lead and 0.125em trail); `GlyphOverlay` paints the SVG over it.
 const ICON_SLOT: &str = "\u{2003}\u{2009}\u{2009}\u{2006}";
+/// The same for a user message reference (oracle `.refChip` 2px margin, 1em
+/// icon and 4px gap).
+const REFERENCE_SLOT: &str = "\u{2003}\u{2009}\u{2006}\u{200A}";
 
 /// Selected text without the spaces that make room for chips and icons.
 pub(super) fn without_padding(text: &str) -> String {
-    [ICON_SLOT, CHIP_PAD[0], CHIP_PAD[1], COMPACT_PAD]
+    [ICON_SLOT, REFERENCE_SLOT, CHIP_PAD[0], CHIP_PAD[1], COMPACT_PAD]
         .iter()
         .fold(text.to_owned(), |text, pad| text.replace(pad, ""))
 }
 
 const BLOCK_GAP: f32 = 16.0;
+/// Destination prefix marking a user message's folder reference.
+const FOLDER_REFERENCE: &str = "dsh-folder-reference:";
 const LIST_INDENT: f32 = 18.0;
 const ITEM_GAP: f32 = 6.0;
 
@@ -261,7 +266,11 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                     },
                     _ => style,
                 };
+                // A user message's folder reference: a glyph and label, no action.
+                let folder = matches!(tag, Tag::Link { dest_url, .. }
+                    if out.reference && dest_url.starts_with(FOLDER_REFERENCE));
                 let target = match tag {
+                    _ if folder => None,
                     Tag::Link { dest_url, .. } => match parse_file_link(dest_url) {
                         Some(file) => Some((classify_link_path(&file.path), Target::File(file))),
                         None => is_safe_url(dest_url)
@@ -274,6 +283,8 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                 let start = out.text.len();
                 if let Some((kind, _)) = &target {
                     push_slot(out, *kind, nested);
+                } else if folder {
+                    push_slot(out, LinkIconKind::Folder, nested);
                 }
                 collect_inline(&node.children, nested, out, cx);
                 if let Some((_, target)) = target {
@@ -298,7 +309,7 @@ fn is_safe_url(url: &str) -> bool {
 /// Reserves icon space before a link and records where to paint it.
 fn push_slot(out: &mut Inline<'_>, kind: LinkIconKind, style: HighlightStyle) {
     out.glyphs.push((out.text.len(), kind));
-    push(out, ICON_SLOT, style);
+    push(out, if out.reference { REFERENCE_SLOT } else { ICON_SLOT }, style);
 }
 
 fn push(out: &mut Inline<'_>, text: &str, style: HighlightStyle) {
@@ -450,6 +461,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
     let (chip_fill, chip_border) = (p.alias_markdown_inline_code, p.alias_border_l1);
     let compact = ctx.compact;
     let reference = ctx.reference;
+    let slot_len = if reference { REFERENCE_SLOT.len() } else { ICON_SLOT.len() };
     let behind = layout.clone();
     div()
         .relative()
@@ -500,21 +512,22 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 move |_, (), window, cx| {
                     let line = layout.line_height();
                     let font = window.text_style().font_size.to_pixels(window.rem_size());
-                    let size = font * 1.1;
+                    let size = if reference { font } else { font * 1.1 };
+                    let lead = if reference { px(2.0) } else { font * 0.18 };
                     for (index, kind) in &glyphs {
-                        let slot = layout.range_bounds(*index..*index + ICON_SLOT.len());
+                        let slot = layout.range_bounds(*index..*index + slot_len);
                         let Some(origin) = slot.first().map(|slot| slot.origin) else {
                             continue;
                         };
                         let bounds = gpui::Bounds {
-                            origin: gpui::point(origin.x + font * 0.18, origin.y + (line - size) / 2.0),
+                            origin: gpui::point(origin.x + lead, origin.y + (line - size) / 2.0),
                             size: gpui::size(size, size),
                         };
                         let _ = window.paint_svg(
                             bounds,
                             if reference {
                                 dsh_ui_prelude::icons::icon_asset_path(
-                                    "browse-outline",
+                                    if matches!(kind, LinkIconKind::Folder) { "folder-close" } else { "browse-outline" },
                                     dsh_ui_prelude::icons::IconWeight::Regular,
                                 )
                             } else {
@@ -536,7 +549,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     for (_, range) in lined {
                         let mut range = range.clone();
                         if glyphs.iter().any(|(index, _)| *index == range.start) {
-                            range.start += ICON_SLOT.len();
+                            range.start += slot_len;
                         }
                         for span in layout.range_bounds(range) {
                             // A dotted line 3px under the baseline.
@@ -912,13 +925,18 @@ pub(super) fn render_user(text: &str, session: Option<&str>, id: &str, open: Ope
     };
     let mut at = 0;
     for mention in super::mentions::mentions(text) {
-        let Some(session) = session.filter(|_| !mention.folder) else {
+        let Some(session) = session else {
             continue;
         };
         if !super::mentions::present(session, &mention.path) {
             continue;
         }
-        let link = markdown::parse(&format!("[x](<{}>)", mention.path))
+        let dest = if mention.folder {
+            format!("{FOLDER_REFERENCE}{}", mention.path)
+        } else {
+            mention.path.clone()
+        };
+        let link = markdown::parse(&format!("[x](<{dest}>)"))
             .into_iter()
             .flat_map(|paragraph| paragraph.children)
             .find(|node| matches!(node.kind, MarkdownKind::Container(Tag::Link { .. })));
