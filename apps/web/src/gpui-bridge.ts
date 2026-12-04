@@ -15,7 +15,7 @@ import { registrationQueue } from './gpui-bridge-queue.ts'
 // The Web client's base styles and brand font, as `main.ts` and `boot.ts` load them.
 import '@deepseek-ai/dsh-client-ui-theme/brand-font.css'
 import '@deepseek-ai/dsh-client-web/src/base.css'
-import { useSyncExternalStore } from 'react'
+import { createElement, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Context } from '@deepseek-ai/cordis'
@@ -25,6 +25,8 @@ import type { ClientModuleLoaderTarget, WebBootGraph } from '@deepseek-ai/dsh-cl
 import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
+import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
+import type { MappedSlot, SlotRow, SurfaceContent as FrameContent } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -51,6 +53,16 @@ interface PluginBridge {
   show(content: SurfaceContent): void
   /** Show nothing. */
   clear(): void
+  /** Third-party registrations of the slots GPUI hosts. */
+  catalog(): SlotRow[]
+  /** Show `content` in the GPUI frame `[data-plugin-surface="id"]`; false until that frame has loaded. */
+  attach(id: string, content: FrameContent): boolean
+  /** Stop showing anything in frame `id`. */
+  detach(id: string): void
+  /** Content size and painted rectangles of frame `id`. */
+  measure(id: string): ReturnType<SurfaceHost['measure']>
+  /** Session whose scope session-scoped plugin entries render in. */
+  setSession(id: string | undefined): void
 }
 
 let shown: SurfaceContent | undefined
@@ -80,10 +92,16 @@ function surfaceElement(): HTMLElement {
 /** Props the slot renderer injects into a registered entry component. */
 interface OutletProps {
   renderFactorySlot: (name: string, props: object) => ReactNode
+  renderSlot: (key: string, owner: object, opts?: object) => ReactNode
 }
 
 /** Renders the shown surface into the frame through the original slot renderer. */
-function BridgeOutlet({ renderFactorySlot }: OutletProps): ReactNode {
+function BridgeOutlet(props: OutletProps): ReactNode {
+  return [createElement(surfaces.Outlet, { ...props, key: 'frames' }), createElement(SettingsOutlet, { ...props, key: 'settings' })]
+}
+
+/** Renders the settings section the runtime document itself shows. */
+function SettingsOutlet({ renderFactorySlot }: OutletProps): ReactNode {
   useSyncExternalStore(
     (listener) => { shownListeners.add(listener); return () => { shownListeners.delete(listener) } },
     () => shownVersion,
@@ -155,16 +173,24 @@ async function boot(ctx: Context): Promise<void> {
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden'
   document.body.append(host)
   ctx.slots.inject('shell.overlay' as never, () => ctx.slots.register(
-    { name: 'shell.overlay', id: 'gpui.plugin-bridge' } as never,
+    { name: 'shell.overlay', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
     BridgeOutlet as never,
   ) as never)
   ctx.on('slots/changed', (key: string) => {
     if (key === 'settings.section') for (const listener of sectionListeners) listener()
+    if (key in MAPPED_SLOTS) {
+      surfaces.syncTwins(key as MappedSlot)
+      for (const listener of sectionListeners) listener()
+    }
   })
+  for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
   await mountClient(ctx, host)
 }
 
 const ctx = new Context()
+const surfaces = new SurfaceHost(ctx, id => window.parent.document.querySelector<HTMLIFrameElement>(
+  `iframe[data-plugin-surface="${CSS.escape(id)}"]`,
+))
 const bridge: PluginBridge = {
   ready: boot(ctx),
   sections: () => (ctx.get('slots') === undefined ? [] : sectionRows(ctx)),
@@ -174,6 +200,15 @@ const bridge: PluginBridge = {
   },
   show(content) { setShown(content) },
   clear() { setShown(undefined) },
+  catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),
+  attach: (id, content) => surfaces.attach(id, content),
+  detach(id) { surfaces.detach(id) },
+  measure: id => surfaces.measure(id),
+  setSession(id) {
+    if (surfaces.session === id) return
+    surfaces.session = id
+    for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
+  },
 }
 bridge.ready.then(() => { for (const listener of sectionListeners) listener() }, (reason: unknown) => {
   console.error('plugin bridge: boot failed', reason)
