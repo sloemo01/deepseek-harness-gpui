@@ -835,6 +835,9 @@ impl RenderOnce for Menu {
             body = body.child(
                 div()
                     .flex_none()
+                    // Oracle `.footer`: 3px above and below its hairline.
+                    .mt(px(3.))
+                    .pt(px(3.))
                     .border_t(px(geometry::FOOTER_BORDER_WIDTH))
                     .border_color(p.alias_border_l2)
                     .children(footer_rows),
