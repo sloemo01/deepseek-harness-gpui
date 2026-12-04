@@ -459,6 +459,11 @@ async fn open_profile(
         profile_context.context.clone(),
         &profile,
     );
+    let live_profile = LiveProfileProvider {
+        home: home.clone(),
+        cwd: cwd.clone(),
+        installation: installation.clone(),
+    };
     let required = required_startup_entry_ids()
         .into_iter()
         .map(str::to_owned)
@@ -471,7 +476,7 @@ async fn open_profile(
         &registry,
         bridge.clone(),
         &required,
-        &[&plugin_packages, &profile_context],
+        &[&plugin_packages, &profile_context, &live_profile],
     )
     .await
     .map_err(|error| error.to_string())?
@@ -682,5 +687,125 @@ async fn main() -> ExitCode {
             eprintln!("dsh-web: error: {error}\n\n{HELP}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Publishes the web profile's live reload for the plugin manager (oracle
+/// `Hmr.reconcileProfile`): the profile is composed again from its manifest
+/// and patches, saved plugin settings are applied, and the booted loader
+/// mounts the rows the composition adds and disposes those it drops or
+/// disables, so install, enable, disable and remove take effect without a
+/// restart.
+struct LiveProfileProvider {
+    home: PathBuf,
+    cwd: PathBuf,
+    installation: PathBuf,
+}
+
+#[async_trait::async_trait]
+impl dsh_cordis::Plugin for LiveProfileProvider {
+    fn name(&self) -> &'static str {
+        "web-live-profile"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        let facade: Arc<dyn dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade> =
+            Arc::new(LiveProfileReload {
+                home: self.home.clone(),
+                cwd: self.cwd.clone(),
+                installation: self.installation.clone(),
+                services: ctx.weak_services(),
+                exclusive: tokio::sync::Mutex::new(()),
+            });
+        ctx.provide(
+            dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_HMR_SERVICE_KEY,
+            Arc::new(facade),
+        )?;
+        Ok(())
+    }
+}
+
+struct LiveProfileReload {
+    home: PathBuf,
+    cwd: PathBuf,
+    installation: PathBuf,
+    services: dsh_cordis::WeakServices,
+    /// One recomposition at a time, as the oracle's `runExclusive`.
+    exclusive: tokio::sync::Mutex<()>,
+}
+
+impl LiveProfileReload {
+    fn compose(&self) -> Result<Vec<serde_json::Value>, String> {
+        let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
+            dsh_boot_app_boot::units::u093a::profile_directory(&self.home, "web")
+                .map_err(|error| error.to_string())?,
+        );
+        let location = LaunchLocation {
+            home: &self.home,
+            cwd: &self.cwd,
+            install_directory: &self.installation,
+            platform: Platform::current(),
+            bundle_admission: Some(&admission),
+        };
+        let invocation = ProfileInvocation {
+            profile: "web".into(),
+            from_default_profile: None,
+            patches: Vec::new(),
+            args: Vec::new(),
+            dump: None,
+        };
+        let profile = prepare_profile(&invocation, &location, |warning| {
+            tracing::warn!("{warning}")
+        })
+        .map_err(|error| error.to_string())?;
+        Ok(profile.tree.entries)
+    }
+}
+
+#[async_trait::async_trait]
+impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for LiveProfileReload {
+    async fn reconcile_profile(
+        &self,
+        required: &[String],
+    ) -> Result<
+        (
+            Vec<String>,
+            Option<dsh_boot_plugin_manager::units::u094c::types::RestartReason>,
+        ),
+        String,
+    > {
+        let _exclusive = self.exclusive.lock().await;
+        let live = self
+            .services
+            .get::<dsh_vendor_loader::units::u101b::LiveLoader>(
+                dsh_vendor_loader::units::u101b::LIVE_LOADER_SERVICE_KEY,
+            )
+            .ok_or_else(|| "the web profile loader is not running".to_owned())?;
+        let mut entries = self.compose()?;
+        dsh_app_web::backend::apply_saved_plugin_settings(
+            &dsh_app_web::backend::state_root(),
+            &mut entries,
+        )
+        .await?;
+        let change = live
+            .reconcile(entries)
+            .await
+            .map_err(|error| format!("{error:#}"))?;
+        tracing::info!(added = ?change.added, removed = ?change.removed, "web profile reloaded live");
+        if let Some(failure) = change
+            .warnings
+            .iter()
+            .find(|warning| required.contains(&warning.id))
+        {
+            return Err(format!("{}: {}", failure.id, failure.message));
+        }
+        Ok((
+            change
+                .warnings
+                .iter()
+                .map(|warning| format!("{}: {}", warning.id, warning.message))
+                .collect(),
+            None,
+        ))
     }
 }
