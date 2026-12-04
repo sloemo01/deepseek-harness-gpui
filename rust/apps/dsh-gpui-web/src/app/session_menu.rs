@@ -660,6 +660,7 @@ impl Hero {
             }
             _ => None,
         };
+        let has_description = description.is_some();
         let body = match description {
             Some(description) => div()
                 .text_size(px(14.0))
@@ -698,7 +699,6 @@ impl Hero {
             .map(|(_, refusal)| refusal.clone());
         let error = conflict.or(refusal).map(|text| {
             div()
-                .mt(px(-12.0))
                 .text_size(px(12.0))
                 .line_height(px(18.0))
                 .text_color(p.alias_state_error_primary)
@@ -745,8 +745,8 @@ impl Hero {
             .flex()
             .flex_col()
             .w(px(380.0))
-            .p(px(24.0))
-            .gap(px(20.0))
+            .pt(px(22.0))
+            .pb(px(24.0))
             .rounded(px(28.0))
             .bg(p.alias_bg_layer_2)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
@@ -762,6 +762,8 @@ impl Hero {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .px(px(24.0))
+                    .pb(px(12.0))
                     .child(
                         div()
                             .text_size(px(16.0))
@@ -788,13 +790,15 @@ impl Hero {
                             ),
                     ),
             )
-            .child(body)
-            .children(error)
+            .child(div().px(px(24.0)).mt(px(if has_description { 0.0 } else { 8.0 })).child(body))
+            .children(error.map(|error| div().px(px(24.0)).mt(px(8.0)).child(error)))
             .child(
                 div()
                     .flex()
                     .justify_end()
                     .gap(px(8.0))
+                    .px(px(24.0))
+                    .mt(px(if has_description { 40.0 } else { 20.0 }))
                     .child(
                         button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
                             .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),

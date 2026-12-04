@@ -97,6 +97,10 @@ pub(super) struct Sessions {
     /// The list was asked for again while a read was in flight.
     stale: bool,
     pub(super) baseline_ready: bool,
+    /// Host account home, from the directory picker listing; abbreviates hover paths to `~`.
+    home: Option<String>,
+    /// A home read is in flight.
+    home_loading: bool,
     pub(super) failed: bool,
     /// Per-workspace group expansion, persisted like the oracle's
     /// `groupExpansion`; a group without an entry is collapsed unless it
@@ -281,6 +285,8 @@ impl Sessions {
             loading: false,
             stale: false,
             baseline_ready: false,
+            home: None,
+            home_loading: false,
             failed: false,
             expansion: load_expansion(),
             shown: Default::default(),
@@ -536,6 +542,25 @@ impl Hero {
         }
         self.sessions.loading = true;
         self.refresh_trash(window, cx);
+        if self.sessions.home.is_none() && !self.sessions.home_loading {
+            self.sessions.home_loading = true;
+            cx.spawn_in(window, async move |owner, cx| {
+                #[derive(serde::Deserialize)]
+                struct Home {
+                    home: String,
+                }
+                let result =
+                    transport::unary::<Home>("directoryPicker/list", json!({ "path": null })).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    hero.sessions.home_loading = false;
+                    if let Ok(found) = result {
+                        hero.sessions.home = Some(found.home);
+                        hero.publish_sessions(window, cx);
+                    }
+                });
+            })
+            .detach();
+        }
         cx.spawn_in(window, async move |owner, cx| {
             let asked = js_sys::Date::now() as i64;
             let result = transport::unary::<SessionList>("session/list", json!({})).await;
@@ -687,7 +712,13 @@ impl Hero {
                         }),
                     card: (!blank).then(|| SessionCard {
                         activity: self.session_activity(row),
-                        path: row.cwd.clone().map(SharedString::from),
+                        path: row.cwd.as_deref().map(|cwd| {
+                            dsh_util_workspace_path::abbreviate_home_path(
+                                cwd,
+                                self.sessions.home.as_deref(),
+                            )
+                            .into()
+                        }),
                         age: (row.updated_at > 0).then(|| {
                             cx.t(ns::WORKSPACE, "time.ago")
                                 .replace("{t}", &super::chat::relative_time(row.updated_at, cx))
@@ -886,7 +917,13 @@ impl Hero {
                     depth,
                     expanded,
                     card: Some(SessionCard {
-                        path: Some(workspace.path.clone().into()),
+                        path: Some(
+                            dsh_util_workspace_path::abbreviate_home_path(
+                                &workspace.path,
+                                self.sessions.home.as_deref(),
+                            )
+                            .into(),
+                        ),
                         age: created_label(&workspace.created_at).map(|time| {
                             cx.t(ns::WORKSPACE, "hover.created")
                                 .replace("{time}", &time)
