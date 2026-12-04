@@ -1,0 +1,273 @@
+/**
+ * Plugin surfaces beyond Settings for the GPUI plugin runtime. Each mapped
+ * slot is declared under a private mirror key by the runtime's outlet entry;
+ * every third-party registration in the original slot gets a twin there, so
+ * the outlet may render it under the slot ownership rules. A surface is one
+ * GPUI-owned `plugin-surface.html` frame: the runtime portals the requested
+ * content into that frame's body and mirrors the runtime document's styles
+ * and theme attributes into it, so several frames share one runtime.
+ * @module apps/web/src/gpui-bridge-surfaces
+ */
+import { createElement, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+
+/** Slots GPUI hosts, with the dispatch kind of their original declaration. */
+export const MAPPED_SLOTS = {
+  'sidebar.right.pane.tab': 'keyed',
+  'sidebar.right.pane.tab.title': 'keyed',
+  'conversation.session.header.utilities': 'list',
+  'shell.overlay': 'list',
+  'sidebar.panellist': 'list',
+  'main': 'keyed',
+  'conversation.session.panel.section': 'list',
+  'plugins.bundle.config': 'keyed',
+  'conversation.input.overlay': 'list',
+} as const
+
+/** One mapped slot name. */
+export type MappedSlot = keyof typeof MAPPED_SLOTS
+
+/** Registrant of the runtime's own entries. */
+export const BRIDGE_REGISTRANT = 'gpui-plugin-bridge'
+
+/** Private key mirroring `slot` under the runtime outlet. */
+export function mirrorKey(slot: MappedSlot): string {
+  return `gpui.bridge.${slot}`
+}
+
+/** Child declarations of the runtime outlet: one root-scoped mirror per mapped slot. */
+export function mirrorChildren(): Record<string, { kind: string; scope: 'root' }> {
+  return Object.fromEntries(Object.entries(MAPPED_SLOTS)
+    .map(([slot, kind]) => [mirrorKey(slot as MappedSlot), { kind, scope: 'root' as const }]))
+}
+
+/** What one surface frame shows. */
+export type SurfaceContent =
+  | { kind: 'settings.section'; id: string }
+  | { kind: 'slot'; slot: MappedSlot; key?: string; only?: string; owner?: Record<string, unknown> }
+
+/** One third-party registration of a mapped slot. */
+export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: string; order: number; module?: string }
+
+interface Stored {
+  component: unknown
+  options: { key?: string; id?: string; order?: number; label?: string | (() => string) }
+  inject?: (...args: never[]) => Record<string, unknown>
+  locale?: string
+  registrant?: string
+  module?: string
+}
+
+interface SlotsFace {
+  entries(key: string): readonly Stored[]
+  register(options: object, component: unknown): () => void
+}
+
+/** Whether a registration comes from a third-party package rather than the product or this runtime. */
+export function isThirdParty(entry: Pick<Stored, 'module' | 'registrant'>): boolean {
+  if (entry.registrant === BRIDGE_REGISTRANT) return false
+  return entry.module === undefined || !entry.module.startsWith('@deepseek-ai/')
+}
+
+interface Surface {
+  content: SurfaceContent
+  container: HTMLElement
+  dispose: () => void
+}
+
+/** Runtime state for every attached surface and the mirror twins. */
+export class SurfaceHost {
+  private readonly surfaces = new Map<string, Surface>()
+  private readonly twins = new Map<MappedSlot, (() => void)[]>()
+  private readonly listeners = new Set<() => void>()
+  private version = 0
+  /** Session the session-scoped twins inject. */
+  session: string | undefined
+
+  constructor(private readonly ctx: Context, private readonly locate: (id: string) => HTMLIFrameElement | null) {}
+
+  private get slots(): SlotsFace {
+    return this.ctx.slots as never as SlotsFace
+  }
+
+  private bump(): void {
+    this.version++
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Re-register the twins of `slot` from its current third-party entries. */
+  syncTwins(slot: MappedSlot): void {
+    for (const dispose of this.twins.get(slot) ?? []) dispose()
+    const disposers: (() => void)[] = []
+    for (const entry of this.slots.entries(slot)) {
+      if (!isThirdParty(entry)) continue
+      const inject = entry.inject
+      const options = {
+        name: mirrorKey(slot),
+        ...entry.options.key === undefined ? {} : { key: entry.options.key },
+        ...entry.options.id === undefined ? {} : { id: entry.options.id },
+        ...entry.options.order === undefined ? {} : { order: entry.options.order },
+        ...entry.locale === undefined ? {} : { locale: entry.locale },
+        registrant: BRIDGE_REGISTRANT,
+        ...inject === undefined ? {} : {
+          inject: () => (inject as (session?: string) => Record<string, unknown>)(this.session),
+        },
+      }
+      try {
+        disposers.push(this.slots.register(options, entry.component))
+      } catch (error) {
+        console.error(`plugin bridge: mirroring ${slot} entry failed`, error)
+      }
+    }
+    this.twins.set(slot, disposers)
+    this.bump()
+  }
+
+  /** Third-party registrations of every mapped slot. */
+  catalog(): SlotRow[] {
+    const rows: SlotRow[] = []
+    for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) {
+      for (const entry of this.slots.entries(slot)) {
+        if (!isThirdParty(entry)) continue
+        const label = typeof entry.options.label === 'function' ? entry.options.label() : entry.options.label
+        rows.push({
+          slot,
+          order: entry.options.order ?? 0,
+          ...entry.options.key === undefined ? {} : { key: entry.options.key },
+          ...entry.options.id === undefined ? {} : { id: entry.options.id },
+          ...label === undefined ? {} : { label },
+          ...entry.module === undefined ? {} : { module: entry.module },
+        })
+      }
+    }
+    return rows
+  }
+
+  /**
+   * Show `content` in the GPUI frame `[data-plugin-surface="id"]`.
+   * @returns false when that frame is not ready.
+   */
+  attach(id: string, content: SurfaceContent): boolean {
+    const current = this.surfaces.get(id)
+    if (current !== undefined && JSON.stringify(current.content) === JSON.stringify(content)) return true
+    const frame = this.locate(id)
+    const target = frame?.contentDocument
+    if (target === null || target === undefined || target.readyState !== 'complete' || target.body === null) return false
+    current?.dispose()
+    let container = target.getElementById('dsh-plugin-surface')
+    if (container === null) {
+      container = target.createElement('div')
+      container.id = 'dsh-plugin-surface'
+      target.body.append(container)
+    }
+    this.surfaces.set(id, { content, container, dispose: mirrorDocument(document, target) })
+    this.bump()
+    return true
+  }
+
+  /** Stop showing anything in frame `id`. */
+  detach(id: string): void {
+    const surface = this.surfaces.get(id)
+    if (surface === undefined) return
+    surface.dispose()
+    this.surfaces.delete(id)
+    this.bump()
+  }
+
+  /** Content size of frame `id` in CSS pixels, or undefined before attachment. */
+  measure(id: string): { width: number; height: number; rects: { x: number; y: number; width: number; height: number }[] } | undefined {
+    const surface = this.surfaces.get(id)
+    if (surface === undefined) return undefined
+    const rects: { x: number; y: number; width: number; height: number }[] = []
+    for (const element of surface.container.querySelectorAll('*')) {
+      const rect = element.getBoundingClientRect()
+      const style = element.ownerDocument.defaultView?.getComputedStyle(element)
+      if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
+      if (style?.position === 'fixed' || style?.position === 'absolute' || element.parentElement === surface.container) {
+        rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+      }
+    }
+    return { width: surface.container.scrollWidth, height: surface.container.scrollHeight, rects }
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  /** The outlet component: portals every attached surface into its frame. */
+  readonly Outlet = ({ renderSlot, renderFactorySlot }: {
+    renderSlot: (key: string, owner: object, opts?: object) => ReactNode
+    renderFactorySlot: (name: string, props: object) => ReactNode
+  }): ReactNode => {
+    useSyncExternalStore(listener => this.subscribe(listener), () => this.version)
+    return [...this.surfaces].map(([id, surface]) => {
+      const { content } = surface
+      const body = content.kind === 'settings.section'
+        ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
+        : renderSlot(mirrorKey(content.slot), content.owner ?? {}, {
+          ...content.key === undefined ? {} : { entryKey: content.key },
+          ...content.only === undefined ? {} : { only: content.only },
+        })
+      return createPortal(createElement('div', { className: 'dsh-plugin-surface-root' }, body), surface.container, id)
+    })
+  }
+}
+
+/**
+ * Keep `target`'s stylesheets and root/body attributes equal to `source`'s.
+ * @returns the disposer that stops mirroring.
+ */
+export function mirrorDocument(source: Document, target: Document): () => void {
+  const copies = new Map<Node, Node>()
+  const isSheet = (node: Node): node is HTMLElement =>
+    node.nodeName === 'STYLE' || (node.nodeName === 'LINK' && (node as HTMLLinkElement).rel === 'stylesheet')
+  const drop = (node: Node): void => {
+    const copy = copies.get(node)
+    copy?.parentNode?.removeChild(copy)
+    copies.delete(node)
+  }
+  const add = (node: Node): void => {
+    if (!isSheet(node) || copies.has(node)) return
+    const copy = target.importNode(node, true)
+    copies.set(node, copy)
+    target.head.append(copy)
+  }
+  const syncAttributes = (from: Element, to: Element): void => {
+    for (const name of to.getAttributeNames()) if (!from.hasAttribute(name)) to.removeAttribute(name)
+    for (const name of from.getAttributeNames()) to.setAttribute(name, from.getAttribute(name) ?? '')
+  }
+  for (const node of source.head.childNodes) add(node)
+  syncAttributes(source.documentElement, target.documentElement)
+  syncAttributes(source.body, target.body)
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        syncAttributes(source.documentElement, target.documentElement)
+        syncAttributes(source.body, target.body)
+        continue
+      }
+      for (const node of record.addedNodes) add(node)
+      for (const node of record.removedNodes) {
+        drop(node)
+      }
+      // Style text edited in place (CSS-in-JS) re-copies the element.
+      if (record.target !== source.head && isSheet(record.target.parentNode ?? record.target)) {
+        const sheet = (record.target.parentNode ?? record.target) as HTMLElement
+        drop(sheet)
+        add(sheet)
+      }
+    }
+  })
+  observer.observe(source.head, { childList: true, subtree: true, characterData: true })
+  observer.observe(source.documentElement, { attributes: true })
+  observer.observe(source.body, { attributes: true })
+  return () => {
+    observer.disconnect()
+    for (const copy of copies.values()) copy.parentNode?.removeChild(copy)
+    copies.clear()
+  }
+}

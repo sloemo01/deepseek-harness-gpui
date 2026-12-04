@@ -34,6 +34,10 @@ pub const CONTENT_SECURITY_POLICY: &str = concat!(
 /// Path of the plugin runtime document the GPUI shell frames.
 pub const PLUGIN_RUNTIME_PATH: &str = "/gpui/plugin-runtime.html";
 
+/// Path of the script-free surface document the GPUI shell frames once per
+/// plugin surface; the runtime renders into it and copies its styles in.
+pub const PLUGIN_SURFACE_PATH: &str = "/gpui/plugin-surface.html";
+
 /// Content-Security-Policy for the plugin runtime document. Plugins' browser
 /// halves are the original Web client's modules: the Cordis loader compiles
 /// configuration expressions at runtime and plugin bundles inject stylesheets,
@@ -103,7 +107,10 @@ pub async fn apply(
         request.uri().path(),
         "/" | "/index.html" | "/gpui/" | "/gpui/index.html"
     );
-    let plugin_runtime_route = request.uri().path() == PLUGIN_RUNTIME_PATH;
+    let plugin_runtime_route = matches!(
+        request.uri().path(),
+        PLUGIN_RUNTIME_PATH | PLUGIN_SURFACE_PATH
+    );
     let mut response = next.run(request).await;
     let plugin_runtime = plugin_runtime_route
         && response

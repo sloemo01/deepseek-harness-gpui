@@ -40,7 +40,7 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     rollupOptions: {
-      input: { 'plugin-runtime': src('./plugin-runtime.html') },
+      input: { 'plugin-runtime': src('./plugin-runtime.html'), 'plugin-surface': src('./plugin-surface.html') },
       output: {
         entryFileNames: 'plugin-runtime/[name]-[hash].js',
         chunkFileNames: 'plugin-runtime/[name]-[hash].js',

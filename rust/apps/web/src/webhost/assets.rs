@@ -334,6 +334,7 @@ mod tests {
             std::fs::create_dir(root.join("gpui")).unwrap();
             std::fs::write(root.join("gpui/index.html"), "<body>GPUI</body>").unwrap();
             std::fs::write(root.join("gpui/plugin-runtime.html"), "<body>plugins</body>").unwrap();
+            std::fs::write(root.join("gpui/plugin-surface.html"), "<body></body>").unwrap();
             std::fs::write(root.join("client-12345678_bg.wasm"), b"\0asm").unwrap();
             std::fs::write(root.join("large-12345678.wasm"), vec![b'x'; 300 * 1024]).unwrap();
             std::fs::write(root.join("app.js"), "export {}").unwrap();
@@ -497,6 +498,15 @@ mod tests {
             super::super::security::PLUGIN_RUNTIME_CSP
         );
         assert_eq!(runtime.headers()["x-frame-options"], "SAMEORIGIN");
+        let surface = router
+            .call(authenticated(super::super::security::PLUGIN_SURFACE_PATH))
+            .await
+            .unwrap();
+        assert_eq!(
+            surface.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(surface.headers()["x-frame-options"], "SAMEORIGIN");
         let shell = router.call(authenticated("/gpui/")).await.unwrap();
         assert_eq!(shell.status(), StatusCode::OK);
         assert_eq!(
