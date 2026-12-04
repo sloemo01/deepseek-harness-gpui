@@ -123,6 +123,10 @@ pub(super) struct Sessions {
     /// Saved session orders, empty unless the view is ordered manually.
     pub(super) orders: SessionOrders,
     pub(super) view_menu: bool,
+    /// Checked sessions while selection mode is on; `None` outside it.
+    pub(super) selection: Option<std::collections::BTreeSet<SharedString>>,
+    /// Non-blank sessions the current view lists, which selection mode can check.
+    pub(super) selectable: Vec<SharedString>,
     pub(super) search: Option<super::sidebar_view::SessionSearch>,
 }
 
@@ -186,6 +190,11 @@ impl Sessions {
             list
         });
         cx.subscribe_in(&list, window, |hero, list, event, window, cx| match event {
+            NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id)
+                if hero.sessions.selection.is_some() =>
+            {
+                hero.toggle_selected(id, window, cx)
+            }
             NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id) => {
                 if !id.starts_with(DRAFT_PREFIX) {
                     hero.open_session(Some(id.as_ref()), window, cx)
@@ -287,6 +296,8 @@ impl Sessions {
             view,
             orders,
             view_menu: false,
+            selection: None,
+            selectable: Vec::new(),
             search: None,
         }
     }
@@ -692,6 +703,12 @@ impl Hero {
                             },
                         )),
                     }),
+                    checked: self
+                        .sessions
+                        .selection
+                        .as_ref()
+                        .filter(|_| !blank)
+                        .map(|selection| selection.contains(&row.session_id)),
                     ..SessionRow::default()
                 },
             }
@@ -952,7 +969,19 @@ impl Hero {
                 }
             }
         }
+        let selectable: Vec<SharedString> = self
+            .sessions
+            .items
+            .iter()
+            .filter(visible)
+            .filter(|row| !row.blank)
+            .map(|row| row.session_id.clone())
+            .collect();
         self.sessions.shown = shown;
+        if let Some(selection) = &mut self.sessions.selection {
+            selection.retain(|id| selectable.contains(id));
+        }
+        self.sessions.selectable = selectable;
         crate::diagnostics::set_session_rows(sessions);
         crate::diagnostics::set_card_count("sidebarPending", rows.iter().filter(|row|
             matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.activity == SessionActivity::Waiting)

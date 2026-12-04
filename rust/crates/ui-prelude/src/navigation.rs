@@ -145,6 +145,10 @@ pub struct SessionRow {
     pub trailing: Option<SharedString>,
     /// Hover card details; rows without one keep the plain title tooltip.
     pub card: Option<SessionCard>,
+    /// In selection mode, whether the row is checked. A checkbox replaces the
+    /// activity marker, hover actions, renaming and dragging, and activating
+    /// the row still emits its open event for the owner to toggle.
+    pub checked: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -556,7 +560,7 @@ impl Render for NavigationList {
             let click_id = id.clone();
             let dragged = (self.row_actions.is_some() && reorder::movable(row))
                 .then(|| (reorder::DraggedRow(id.clone()), row.clone()));
-            let renames = matches!(row, NavigationRow::Session { row, .. } if !row.blank);
+            let renames = matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.checked.is_none());
             let title_left =
                 px(sidebar::ROW_PADDING + TREE_INDENT * row.indent() as f32 + SLOT_WIDTH);
             let scroll = self.scroll.clone();
@@ -864,7 +868,7 @@ impl NavigationList {
         let NavigationRow::Session { id, row, .. } = row else {
             return None;
         };
-        if row.blank {
+        if row.blank || row.checked.is_some() {
             return None;
         }
         let plain = self.plain_rows;
@@ -1221,11 +1225,12 @@ fn row_element(
         NavigationRow::Session { title, row, .. } => root
             .gap(px(0.0))
             .child(
-                leading_slot().children(
-                    (!row.blank && !row.archived)
+                leading_slot().children(match row.checked {
+                    Some(checked) => Some(checkbox(checked, cx)),
+                    None => (!row.blank && !row.archived)
                         .then(|| activity_marker(row.activity, spinner_clock, cx))
                         .flatten(),
-                ),
+                }),
             )
             .child(
                 marquee_label(title.clone(), marquee)
@@ -1259,6 +1264,20 @@ fn row_element(
             })
             .children(actions),
     }
+}
+
+/// Selection-mode checkbox: a filled check circle, or an empty ring.
+pub fn checkbox(checked: bool, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    if checked {
+        return icon("check-circle-fill").size(14.0).color(p.alias_label_primary).into_any_element();
+    }
+    div()
+        .size(px(12.0))
+        .rounded_full()
+        .border_1()
+        .border_color(p.alias_label_tertiary)
+        .into_any_element()
 }
 
 fn leading_slot() -> Div {

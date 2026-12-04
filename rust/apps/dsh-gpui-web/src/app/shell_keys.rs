@@ -111,6 +111,14 @@ impl Hero {
                         return;
                     }
                     if keystroke.key == "escape"
+                        && hero.sessions.selection.is_some()
+                        && hero.sessions.rename.is_none()
+                    {
+                        hero.exit_selection(window, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape"
                         && !hero.settings.open
                         && (hero.dismiss_launcher_menu(cx) || hero.dismiss_turn_usage(cx))
                     {

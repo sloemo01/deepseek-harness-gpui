@@ -3303,6 +3303,13 @@ struct SessionDeleteRequest {
     session_id: String,
 }
 
+/// `session/deleteMany` arguments.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionDeleteManyRequest {
+    session_ids: Vec<String>,
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -6307,6 +6314,49 @@ impl BrowserBackend {
         }))
     }
 
+    /// `session/deleteMany`: [`Self::session_delete`] for each id in order.
+    /// One failure does not stop the rest; an id already removed as an earlier
+    /// session's subagent counts as deleted. `deleted` lists the requested ids
+    /// that are gone, `deletedSessionIds` every removed session, subagents
+    /// included, and `failed` each refused id with its code and message.
+    async fn session_delete_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let mut deleted = Vec::new();
+        let mut removed: Vec<String> = Vec::new();
+        let mut failed = Vec::new();
+        for session_id in request.session_ids {
+            if removed.contains(&session_id) {
+                deleted.push(session_id);
+                continue;
+            }
+            let outcome = self
+                .session_delete(SessionDeleteRequest {
+                    session_id: session_id.clone(),
+                })
+                .await;
+            match outcome {
+                Ok(value) => {
+                    if let Some(ids) = value["deletedSessionIds"].as_array() {
+                        removed.extend(ids.iter().filter_map(Value::as_str).map(str::to_owned));
+                    }
+                    deleted.push(session_id);
+                }
+                Err(error) => failed.push(json!({
+                    "sessionId": session_id,
+                    "code": error.code,
+                    "message": error.message,
+                })),
+            }
+        }
+        encode(json!({
+            "deleted": deleted,
+            "deletedSessionIds": removed,
+            "failed": failed,
+        }))
+    }
+
     /// `session/selectModel` through the oracle command plane. Validation,
     /// durable `model/selection` admission, and background default persistence
     /// all remain in the Session command controller; this adapter only carries
@@ -8160,6 +8210,16 @@ fn finish_dispatcher(
             Box::pin(async move {
                 let request = decode(&args, 0, "session/delete request")?;
                 backend.session_delete(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "deleteMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/deleteMany request")?;
+                backend.session_delete_many(request).await
             })
         })
     });
@@ -13333,10 +13393,25 @@ mod tests {
             .unwrap_err();
         assert_eq!(again.code, "session/not-found");
 
+        // Many at once: a missing id fails alone and the rest still go.
+        let many = invoke(
+            &dispatcher,
+            "session",
+            "deleteMany",
+            json!({"request": {"sessionIds": ["fork", "doomed", "kept"]}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(many["deleted"], json!(["fork", "kept"]));
+        assert_eq!(many["deletedSessionIds"], json!(["fork", "kept"]));
+        assert_eq!(many["failed"][0]["sessionId"], json!("doomed"));
+        assert_eq!(many["failed"][0]["code"], json!("session/not-found"));
+        assert!(!logs("kept") && !logs("fork"));
+
         backend.runtime.close_all().await.unwrap();
         drop((dispatcher, backend));
         let reopened = browse_backend(&state, None).await;
-        assert_eq!(reopened.baseline().items[0].session_ids, ["kept"]);
+        assert!(reopened.baseline().items[0].session_ids.is_empty());
     }
 
     #[tokio::test]
