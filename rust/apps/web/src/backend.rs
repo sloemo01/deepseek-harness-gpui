@@ -5695,9 +5695,7 @@ impl BrowserBackend {
             agent_available: true,
             format_status: None,
             session_id: id.as_str().into(),
-            updated_at: events
-                .last()
-                .map_or(header.created_at as i64, |event| event.time),
+            updated_at: list_updated_at(header.created_at as i64, &events),
             running: CommandAgentResolver::live_agent(&self.agent_host, id.as_str())
                 .is_some_and(|agent| agent.status() == "running"),
             blank: !events.iter().any(|event| event.kind == "turn/start"),
@@ -5730,9 +5728,7 @@ impl BrowserBackend {
             let mut blank = snapshot.event_count.unwrap_or(0) == 0;
             let mut projections = None;
             if let Ok((header, events)) = self.read_session(snapshot.header.id.as_str()).await {
-                if let Some(last) = events.last() {
-                    updated_at = last.time;
-                }
+                updated_at = list_updated_at(updated_at, &events);
                 blank = !events.iter().any(|event| event.kind == "turn/start");
                 projections = self.projection_hints_for_session(
                     snapshot.header.id.as_str(),
@@ -14662,4 +14658,22 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
             })
         })
     });
+}
+
+/// A list row's recency: its creation or its latest human prompt, whichever
+/// is later, as the oracle `sessionListMetadata` folds `lastPromptAt`.
+fn list_updated_at(created_at: i64, events: &[EventEnvelope]) -> i64 {
+    events
+        .iter()
+        .rev()
+        .find(|event| {
+            event.kind == "user/message"
+                && event
+                    .data
+                    .get("source")
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("user")
+        })
+        .map_or(created_at, |event| created_at.max(event.time))
 }
