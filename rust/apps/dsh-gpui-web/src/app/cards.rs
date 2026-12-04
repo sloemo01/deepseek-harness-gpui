@@ -15,6 +15,7 @@ use dsh_client_ui_primitives::units::u131b::controls::{
 };
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::hover_fade::hover_fade_bg;
 use dsh_ui_prelude::metrics::{composer as cm, radius, scrollbar};
 use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon, locale::ns};
@@ -740,9 +741,19 @@ impl Hero {
                     row.bg(p.alias_interactive_bg_hover)
                         .border_color(p.alias_border_l2)
                 })
+                .when(!busy && !(selected && !multi), |row| {
+                    // `.optionRow` fades `background-color` over 120 ms.
+                    hover_fade_bg(
+                        row,
+                        format!("question-option-fade-{ix}"),
+                        gpui::transparent_black(),
+                        p.alias_interactive_bg_hover.into(),
+                        super::motion::reduced(),
+                        window,
+                    )
+                })
                 .when(!busy, |row| {
                     row.cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                         .on_click(cx.listener(move |hero, _, window, cx| {
                             if !advances && let Some(row) = hero.question_mut(&id) {
                                 window.focus(&row.options);
@@ -889,7 +900,17 @@ impl Hero {
                     row.bg(p.alias_interactive_bg_hover)
                         .border_color(p.alias_border_l2)
                 })
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .when(!(custom_active || (focused && !yielded)), |row| {
+                    // `.customRow` fades `background-color` over 120 ms.
+                    hover_fade_bg(
+                        row,
+                        "question-custom-fade",
+                        gpui::transparent_black(),
+                        p.alias_interactive_bg_hover.into(),
+                        super::motion::reduced(),
+                        window,
+                    )
+                })
                 .child(if multi {
                     checkbox(custom_active, cx)
                 } else {

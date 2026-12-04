@@ -19,6 +19,7 @@ pub mod caret;
 pub mod components;
 pub mod composer;
 pub mod hint;
+pub mod hover_fade;
 pub mod icons;
 pub mod layout;
 pub mod locale;
