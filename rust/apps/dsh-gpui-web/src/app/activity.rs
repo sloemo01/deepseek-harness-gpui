@@ -1771,6 +1771,9 @@ impl Activity {
         for path in self
             .steps(turn)
             .iter()
+            // Oracle `deliverablesDefinition`: only a mutation whose result
+            // arrived without an error produces its path.
+            .filter(|step| !step.awaiting_result && !step.error)
             .filter_map(|step| step.produced.as_ref())
         {
             if !paths.contains(path) {
