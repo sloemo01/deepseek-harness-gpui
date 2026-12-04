@@ -62,6 +62,7 @@ mod home_whale;
 mod image_limits;
 mod jobs;
 mod md;
+mod mentions;
 mod menu;
 mod mic;
 mod more_menu;
@@ -963,6 +964,7 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        self.probe_mentions(window, cx);
         if self.embedded() {
             return self.side_chat_body(window, cx);
         }

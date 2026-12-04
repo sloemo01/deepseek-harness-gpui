@@ -1653,7 +1653,20 @@ pub(super) fn render_line(
                                 .line_height(px(bubble_line))
                                 .text_color(p.alias_label_primary)
                                 .whitespace_normal()
-                                .child(text.clone())
+                                .child({
+                                    let hero = hero.clone();
+                                    super::md::render_user(
+                                        text,
+                                        session,
+                                        key,
+                                        std::rc::Rc::new(move |file, window, cx| {
+                                            let _ = hero.update(cx, |hero, cx| {
+                                                hero.open_workspace_file(file.path, file.line, window, cx);
+                                            });
+                                        }),
+                                        cx,
+                                    )
+                                })
                         })),
                 )
                 .child(super::motion::fading(

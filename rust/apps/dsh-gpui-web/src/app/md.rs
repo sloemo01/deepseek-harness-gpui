@@ -104,6 +104,8 @@ struct Inline<'m> {
     mentions: &'m Mentions,
     in_link: bool,
     compact: bool,
+    /// Links are user-message file references.
+    reference: bool,
     /// Weight of strong text.
     strong: FontWeight,
 }
@@ -244,7 +246,11 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                         ..style
                     },
                     Tag::Link { .. } if !out.compact => HighlightStyle {
-                        color: Some(p.alias_link.into()),
+                        color: Some(if out.reference {
+                            p.alias_state_business_primary.into()
+                        } else {
+                            p.alias_link.into()
+                        }),
                         font_weight: Some(FontWeight::MEDIUM),
                         ..style
                     },
@@ -308,6 +314,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         mentions: ctx.mentions,
         in_link: false,
         compact: ctx.compact,
+        reference: ctx.reference,
         strong: ctx.heading.unwrap_or(FontWeight::SEMIBOLD),
     };
     collect_inline(nodes, HighlightStyle::default(), &mut inline, cx);
@@ -428,9 +435,16 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         return text_element;
     }
     let p = cx.theme().palette;
-    let link_color: Hsla = if ctx.compact { ctx.color } else { p.alias_link.into() };
+    let link_color: Hsla = if ctx.compact {
+        ctx.color
+    } else if ctx.reference {
+        p.alias_state_business_primary.into()
+    } else {
+        p.alias_link.into()
+    };
     let (chip_fill, chip_border) = (p.alias_markdown_inline_code, p.alias_border_l1);
     let compact = ctx.compact;
+    let reference = ctx.reference;
     let behind = layout.clone();
     div()
         .relative()
@@ -493,10 +507,17 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                         };
                         let _ = window.paint_svg(
                             bounds,
-                            dsh_ui_prelude::icons::icon_asset_path(
-                                link_glyph(*kind),
-                                dsh_ui_prelude::icons::IconWeight::Medium,
-                            ),
+                            if reference {
+                                dsh_ui_prelude::icons::icon_asset_path(
+                                    "browse-outline",
+                                    dsh_ui_prelude::icons::IconWeight::Regular,
+                                )
+                            } else {
+                                dsh_ui_prelude::icons::icon_asset_path(
+                                    link_glyph(*kind),
+                                    dsh_ui_prelude::icons::IconWeight::Medium,
+                                )
+                            },
                             gpui::TransformationMatrix::default(),
                             link_color,
                             cx,
@@ -563,6 +584,8 @@ struct Ctx<'a> {
     compact: bool,
     /// Trajectory record: smaller headings.
     record: bool,
+    /// User-message file references: the oracle `ReferenceChip` file glyph.
+    reference: bool,
 }
 
 /// Disc, circle, then square, as CSS nests them. Drawn rather than typeset:
@@ -821,8 +844,73 @@ pub(super) fn render(source: &str, id: &str, mentions: &Mentions, cx: &App) -> A
         heading: None,
         compact: false,
         record: false,
+        reference: false,
     };
     blocks(&markdown::parse_with_html_text(source), &ctx, cx)
+}
+
+/// Render a user message's text: verbatim, except that each `@path` mention
+/// the Host confirmed becomes a file link that opens the file and has the
+/// file's right-click menu (oracle `FileReference`). Folder mentions and
+/// unconfirmed paths keep their spelling.
+pub(super) fn render_user(text: &str, session: Option<&str>, id: &str, open: OpenPath, cx: &App) -> AnyElement {
+    let text_node = |text: &str| MarkdownNode {
+        source: 0..0,
+        kind: MarkdownKind::Text(text.to_owned()),
+        children: Vec::new(),
+    };
+    let mut nodes = Vec::new();
+    let push_text = |nodes: &mut Vec<MarkdownNode>, text: &str| {
+        for (ix, line) in text.split('\n').enumerate() {
+            if ix > 0 {
+                nodes.push(MarkdownNode {
+                    source: 0..0,
+                    kind: MarkdownKind::HardBreak,
+                    children: Vec::new(),
+                });
+            }
+            if !line.is_empty() {
+                nodes.push(text_node(line));
+            }
+        }
+    };
+    let mut at = 0;
+    for mention in super::mentions::mentions(text) {
+        let Some(session) = session.filter(|_| !mention.folder) else {
+            continue;
+        };
+        if !super::mentions::present(session, &mention.path) {
+            continue;
+        }
+        let link = markdown::parse(&format!("[x](<{}>)", mention.path))
+            .into_iter()
+            .flat_map(|paragraph| paragraph.children)
+            .find(|node| matches!(node.kind, MarkdownKind::Container(Tag::Link { .. })));
+        let Some(mut link) = link else {
+            continue;
+        };
+        link.children = vec![text_node(&mention.label)];
+        push_text(&mut nodes, &text[at..mention.range.start]);
+        nodes.push(link);
+        at = mention.range.end;
+    }
+    push_text(&mut nodes, &text[at..]);
+    let mentions = Mentions {
+        paths: Vec::new(),
+        open: Some(open),
+    };
+    let ctx = Ctx {
+        id,
+        mentions: &mentions,
+        color: cx.theme().palette.alias_label_primary.into(),
+        quoted: false,
+        depth: 0,
+        heading: None,
+        compact: false,
+        record: false,
+        reference: true,
+    };
+    inline_element(&nodes, &ctx, cx)
 }
 
 /// Render a Think body: every block in the surrounding 13px tertiary text.
@@ -836,6 +924,7 @@ pub(super) fn render_compact(source: &str, id: &str, cx: &App) -> AnyElement {
         heading: None,
         compact: true,
         record: false,
+        reference: false,
     };
     blocks(&markdown::parse_with_html_text(source), &ctx, cx)
 }
@@ -852,6 +941,7 @@ pub(super) fn render_record(source: &str, preview: bool, cx: &App) -> AnyElement
         heading: None,
         compact: false,
         record: true,
+        reference: false,
     };
     let nodes = markdown::parse_with_html_text(source);
     if !preview {
