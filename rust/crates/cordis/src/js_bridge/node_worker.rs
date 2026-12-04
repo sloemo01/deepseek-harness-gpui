@@ -632,6 +632,8 @@ struct ActivateWireResult {
     llm_directory_captures: Vec<crate::js_bridge::JsLlmDirectoryCapture>,
     #[serde(default)]
     web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
+    #[serde(default)]
+    agent_preset_captures: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -905,6 +907,7 @@ impl JsBridge for NodeJsBridge {
             llm_adapter_captures: parsed.llm_adapter_captures,
             llm_directory_captures: parsed.llm_directory_captures,
             web_upgrade_captures: parsed.web_upgrade_captures,
+            agent_preset_captures: parsed.agent_preset_captures,
         })
     }
 
@@ -5723,6 +5726,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.tools = makeToolsProjection();
     serviceOwners.set('tools', 'bridge-projection');
   }
+  if (names.includes('agentPresets') && serviceRegistry.agentPresets === undefined) {
+    serviceRegistry.agentPresets = makeAgentPresetsProjection();
+    serviceOwners.set('agentPresets', 'bridge-projection');
+  }
   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
@@ -5814,6 +5821,27 @@ function installBridgeProjections(scope, scopeServices) {
 }
 
 let mirrorHydrationRequested = false;
+
+// Oracle `ctx.agentPresets.register(definition)`. The definition is captured on
+// the registering activation and registered natively once apply commits, so
+// the preset lives exactly as long as the plugin; the returned disposer is
+// therefore a no-op until then.
+function makeAgentPresetsProjection() {
+  return {
+    __bridgeProjection: 'agentPresets',
+    async register(definition) {
+      const activation = activationContext.getStore();
+      if (!activation || activation.committed) {
+        throw new Error('agentPresets.register is supported only while a plugin applies');
+      }
+      if (definition === null || typeof definition !== 'object' || typeof definition.id !== 'string') {
+        throw new TypeError('agentPresets.register expects a preset definition with a string id');
+      }
+      activation.agentPresetCaptures.push(sanitizeJson(definition));
+      return async () => {};
+    },
+  };
+}
 
 function makeContextView(scope, effectiveEnv) {
   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
@@ -6175,6 +6203,7 @@ async function handleActivate(params) {
     llmAdapterCaptures: [],
     llmDirectoryCaptures: [],
     webUpgradeCaptures: [],
+    agentPresetCaptures: [],
   };
   const pendingEffects = [];
 
@@ -6380,6 +6409,7 @@ async function handleActivate(params) {
         webUpgradeCaptures: activation.webUpgradeCaptures,
         llmAdapterCaptures: activation.llmAdapterCaptures,
         llmDirectoryCaptures: activation.llmDirectoryCaptures,
+        agentPresetCaptures: activation.agentPresetCaptures,
       };
       // A nested fiber belongs to the owner's activation frame: while the
       // owner is uncommitted the child's captures travel inside the same
@@ -6924,6 +6954,7 @@ async function handleActivate(params) {
     llmAdapterCaptures: activation.llmAdapterCaptures,
     llmDirectoryCaptures: activation.llmDirectoryCaptures,
     webUpgradeCaptures: activation.webUpgradeCaptures,
+    agentPresetCaptures: activation.agentPresetCaptures,
   };
 }
 

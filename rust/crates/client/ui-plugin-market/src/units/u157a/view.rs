@@ -2158,7 +2158,7 @@ fn warn_notice(body: SharedString, cx: &App) -> AnyElement {
                 .text_color(p.alias_state_warn_primary)
                 .child(icon("warning-outline").size(14.0)),
         )
-        .child(div().min_w_0().child(body))
+        .child(div().flex_1().min_w_0().child(body))
         .into_any_element()
 }
 
@@ -2392,75 +2392,39 @@ fn dialog_panel(
     description: Option<SharedString>,
     body: AnyElement,
     footer: Option<AnyElement>,
+    close_label: SharedString,
     on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+    window: &Window,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let close = on_close.clone();
-    let mut panel = div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .gap(px(12.0))
-        .w(px(480.0))
-        .p(px(16.0))
-        .rounded(px(radius::LG))
-        .bg(p.alias_bg_layer_3)
-        .border(px(0.5))
-        .border_color(p.alias_border_l2)
-        .shadow_lg()
+    use dsh_client_ui_primitives::units::u131a::render::{ModalProps, modal};
+    // Oracle `Modal` with `.dialog`: the shared card on a window-wide mask,
+    // 480px wide, its body a 12px column.
+    let props = ModalProps {
+        title: title.to_string(),
+        description: description.map(|text| text.to_string()),
+        close_label: Some(close_label.to_string()),
+        width: Some(480.0),
+        ..ModalProps::default()
+    };
+    let card = modal(
+        &props,
+        Some(div().flex().flex_col().gap(px(12.0)).child(body).into_any_element()),
+        footer.map(|footer| div().flex().gap(px(8.0)).child(footer).into_any_element()),
+        on_close,
+        cx,
+    );
+    let viewport = window.viewport_size();
+    gpui::anchored()
+        .position(gpui::point(px(0.0), px(0.0)))
         .child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .line_height(px(20.0))
-                        .font_weight(gpui_weight_medium())
-                        .child(title),
-                )
-                .child(
-                    div()
-                        .id(ElementId::Name(SharedString::from(format!(
-                            "dialog-close-{id}"
-                        ))))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(20.0))
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
-                        .text_color(p.alias_label_tertiary)
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .child("✕")
-                        .on_click(move |_, window, cx| close(window, cx)),
-                ),
-        );
-    if let Some(description) = description {
-        panel = panel.child(
-            div()
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_label_tertiary)
-                .child(description),
-        );
-    }
-    panel = panel.child(body);
-    if let Some(footer) = footer {
-        panel = panel.child(div().flex().justify_end().gap(px(8.0)).child(footer));
-    }
-    div()
-        .absolute()
-        .size_full()
-        .top(px(0.0))
-        .left(px(0.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(p.alias_bg_mask_1)
-        .child(panel)
+                .id(id)
+                .relative()
+                .w(viewport.width)
+                .h(viewport.height)
+                .child(card),
+        )
         .into_any_element()
 }
 
@@ -2617,7 +2581,9 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
         Some(view.t("sourcesDescription")),
         body.into_any_element(),
         None,
+        view.t("close"),
         close,
+        window,
         cx,
     )
 }
@@ -2662,17 +2628,19 @@ fn render_field(
                 .id(field_id)
                 .flex()
                 .items_center()
-                .h(px(28.0))
+                // Oracle `Input`: 32px, hairline border-l4, business blue when focused.
+                .h(px(32.0))
                 .px(px(8.0))
-                .rounded(px(radius::SM))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_layer_1)
                 .border(px(0.5))
                 .border_color(if focused {
-                    p.alias_border_selected
+                    p.alias_state_business_primary
                 } else {
-                    p.alias_border_l3
+                    p.alias_border_l4
                 })
-                .text_size(px(13.0))
-                .line_height(px(18.0))
+                .text_size(px(14.0))
+                .line_height(px(22.0))
                 .track_focus(&focus_key)
                 .tab_index(0)
                 .focus_ring(cx)
@@ -2719,7 +2687,7 @@ fn render_field(
 
 fn render_confirm_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
     view: &DiscoverView<R, P>,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<DiscoverView<R, P>>,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -2819,7 +2787,9 @@ fn render_confirm_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
         None,
         body.into_any_element(),
         Some(footer),
+        view.t("close"),
         cancel,
+        window,
         cx,
     )
 }

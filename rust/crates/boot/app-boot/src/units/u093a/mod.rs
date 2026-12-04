@@ -33,7 +33,7 @@ pub mod startup;
 pub mod subagent_service;
 
 pub use composition::{
-    BundleAdmission, ComposeProfile, Composition, PATCH_FILENAME, Platform, ProfileLayer,
+    BundleAdmission, ComposeProfile, CompatibilityAdmission, Composition, PATCH_FILENAME, Platform, ProfileLayer,
     SkippedBundle, compose_profile, embedded_bundle_patches, init_profile, profile_directory,
     resolve_home, template,
 };
@@ -300,6 +300,9 @@ pub async fn boot_with(
         json!({
             "name": profile.name,
             "dir": profile.directory,
+            "home": home,
+            "cwd": cwd,
+            "patchPath": profile.directory.join(PATCH_FILENAME),
         }),
     );
     let mut preset_registry = registry.clone();

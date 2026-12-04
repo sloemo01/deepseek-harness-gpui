@@ -184,6 +184,45 @@ pub trait BundleAdmission {
     fn admit_bundle(&self, manifest: &Value) -> Result<()>;
 }
 
+/// Oracle `loadProfileDirectory` version gate: a bundle whose declared dsh
+/// requirements exclude the running runtime is refused unless the profile's
+/// compatibility file grants its exact version an exemption.
+pub struct CompatibilityAdmission {
+    /// Profile directory whose compatibility file holds the exemptions.
+    pub profile_dir: PathBuf,
+    /// Runtime version the requirements are evaluated against.
+    pub runtime_version: String,
+}
+
+impl CompatibilityAdmission {
+    /// Admission for `profile_dir` against the current dsh runtime version.
+    ///
+    /// @param profile_dir - the profile directory being composed.
+    /// @returns the admission reading that profile's exemptions on each check.
+    pub fn for_profile(profile_dir: PathBuf) -> Self {
+        Self {
+            profile_dir,
+            runtime_version: super::compatibility::dsh_runtime_version(),
+        }
+    }
+}
+
+impl BundleAdmission for CompatibilityAdmission {
+    fn admit_bundle(&self, manifest: &Value) -> Result<()> {
+        let exemptions = super::compatibility::read_profile_version_exemptions(&self.profile_dir);
+        let issue = super::compatibility::evaluate_plugin_compatibility(
+            manifest,
+            &exemptions,
+            &self.runtime_version,
+        )
+        .map_err(|error| anyhow!(error))?;
+        match issue.filter(|issue| !issue.exempted) {
+            Some(issue) => bail!(super::compatibility::plugin_compatibility_warning(&issue)),
+            None => Ok(()),
+        }
+    }
+}
+
 pub struct ComposeProfile<'a> {
     pub name: &'a str,
     pub home: &'a Path,
@@ -503,5 +542,23 @@ mod tests {
                 .1
                 .contains("name: '@deepseek-ai/dsh-client-ui-plugin-market'")
         );
+    }
+
+    #[test]
+    fn compatibility_admission_refuses_unexempted_version_mismatches() {
+        let dir = std::env::temp_dir().join(format!("dsh-admit-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let admission = CompatibilityAdmission {
+            profile_dir: dir.clone(),
+            runtime_version: "0.2.3".into(),
+        };
+        let manifest = |range: &str| {
+            json!({"name": "old-plugin", "version": "1.0.0",
+                "peerDependencies": {"@deepseek-ai/dsh": range}, "dsh": {"bundle": {"patch": "p.yml"}}})
+        };
+        assert!(admission.admit_bundle(&manifest(">=0.2.0 <0.3.0")).is_ok());
+        let refused = admission.admit_bundle(&manifest("<0.2.0")).unwrap_err();
+        assert!(refused.to_string().contains("old-plugin@1.0.0 is incompatible"), "{refused}");
+        let _ = fs::remove_dir_all(dir);
     }
 }

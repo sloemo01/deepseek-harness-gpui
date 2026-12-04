@@ -1131,6 +1131,18 @@ pub struct SessionEventNotice {
 
 pub struct RegistryPlugin(pub Arc<AgentPresetRegistry>);
 
+/// Registers presets that bridged JS plugins pass to `ctx.agentPresets.register`.
+struct JsPresetMirror(Arc<AgentPresetRegistry>);
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsAgentPresetMirror for JsPresetMirror {
+    async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> Result<()> {
+        let definition: Definition = dsh_prelude::serde_json::from_value(definition.clone())
+            .map_err(|error| anyhow!("invalid agent preset definition: {error}"))?;
+        self.0.register(ctx, definition).await
+    }
+}
+
 #[async_trait]
 impl Plugin for RegistryPlugin {
     fn name(&self) -> &'static str {
@@ -1139,6 +1151,12 @@ impl Plugin for RegistryPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide(SERVICE, self.0.clone())?;
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_AGENT_PRESET_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsAgentPresetMirrorService(Arc::new(
+                JsPresetMirror(self.0.clone()),
+            ))),
+        )?;
 
         // Durable projection registration is an activation effect. Keeping the
         // handle inside the effect preserves the oracle's unregister-without-
