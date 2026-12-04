@@ -851,7 +851,11 @@ impl Hero {
                     .justify_center()
                     .child(navigation::checkbox(all, cx)),
             )
-            .child(counted(super::session_select::SELECTED, selected, cx));
+            .child(if selected == 0 {
+                local_copy(super::session_select::SELECT_ALL, cx)
+            } else {
+                counted(super::session_select::SELECTED, selected, cx)
+            });
         let bar = div()
             .id("trash-bar")
             .flex()
@@ -1034,14 +1038,20 @@ impl Hero {
                 .into_any_element()
         };
 
-        let mut page = div()
-            .id("trash-page")
+        let column = div()
             .flex()
             .flex_col()
             .size_full()
+            .max_w(px(conversation::CHAT_CONTENT_MAX))
             .child(heading)
             .child(bar)
-            .child(body)
+            .child(body);
+        let mut page = div()
+            .id("trash-page")
+            .flex()
+            .justify_center()
+            .size_full()
+            .child(column)
             .on_key_down(cx.listener(|hero, event: &KeyDownEvent, window, cx| {
                 hero.trash_key(event.keystroke.key.as_str(), window, cx)
             }));
