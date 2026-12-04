@@ -1110,7 +1110,12 @@ impl Hero {
                 return;
             }
             let _ = toggle.update(cx, |this, cx| {
-                this.workspace_open = !this.workspace_open && !this.workspaces.is_empty();
+                if this.workspaces.is_empty() {
+                    this.workspace_open = false;
+                    this.open_add_workspace(window, cx);
+                    return;
+                }
+                this.workspace_open = !this.workspace_open;
                 this.workspace_search
                     .update(cx, |search, cx| search.set_value("", cx));
                 cx.notify();
