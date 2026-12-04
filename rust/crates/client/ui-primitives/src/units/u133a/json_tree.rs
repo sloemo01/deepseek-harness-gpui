@@ -991,7 +991,7 @@ impl JsonTreeView {
                     value: Value::String(value.into()),
                 },
                 false,
-                "json-string-collapsed",
+                "json-tree-row",
                 cx,
             )
         });
