@@ -577,8 +577,8 @@ mod tests {
             0
         }
 
-        fn stored_delegation_depth(&self, _session_id: &str) -> Result<Option<u32>, String> {
-            Ok(None)
+        fn stored_delegation_depth(&self, session_id: &str) -> Result<Option<u32>, String> {
+            Ok(matches!(session_id, "gone" | "kept").then_some(0))
         }
 
         fn can_create_sessions(&self) -> bool {
@@ -702,6 +702,23 @@ mod tests {
         assert_eq!(deleted["deleted"], json!(true));
         assert!(endpoints.catalog().unwrap().as_array().unwrap().is_empty());
         service.close().await.expect("close schedule service");
+    }
+
+    #[tokio::test]
+    async fn purging_a_session_removes_only_the_tasks_that_deliver_to_it() {
+        let (endpoints, service) = endpoints().await;
+        for session in ["gone", "kept"] {
+            let mut request = create_request();
+            request.target = Some(ScheduleTargetRequest::Session {
+                session_id: session.into(),
+            });
+            endpoints.create(request, uncancelled()).await.unwrap();
+        }
+        endpoints.create(create_request(), uncancelled()).await.unwrap();
+        assert_eq!(service.purge_session_tasks("gone").await.unwrap(), 1);
+        assert_eq!(service.purge_session_tasks("gone").await.unwrap(), 0);
+        let listed = endpoints.list(ScheduleListRequest::default()).await.unwrap();
+        assert_eq!(listed["total"], json!(2));
     }
 
     #[tokio::test]

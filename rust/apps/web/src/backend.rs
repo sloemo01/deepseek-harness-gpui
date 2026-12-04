@@ -3342,6 +3342,8 @@ pub struct BrowserBackend {
     trash: crate::session_trash::TrashStore,
     /// Days a trashed session is kept before the automatic purge.
     trash_retention_days: u32,
+    /// Spill store of the booted profile, when it has one.
+    spill: SyncMutex<Option<Arc<dyn dsh_spill_spill::units::u029b::SpillStore>>>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     /// Canonical slash-command registry owning the `commands/list` Remote
     /// surface. Command plugins register into this one runtime as their
@@ -4020,6 +4022,7 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             trash,
             trash_retention_days: options.trash_retention_days,
+            spill: SyncMutex::new(None),
             command_serving: SyncMutex::new(None),
             skills: browser_skills,
             command_runtime: options
@@ -6356,6 +6359,9 @@ impl BrowserBackend {
                 tracing::warn!("closing session \"{id}\" failed: {error}");
             }
             agents.dispose(id);
+            if let Err(error) = self.schedule.stop_session_tasks(id.as_str()).await {
+                tracing::warn!("stopping follow-ups of session \"{id}\" failed: {error}");
+            }
             if let Some(jobs) = &self.background_jobs {
                 use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
                 for job in jobs.list(id.as_str()) {
@@ -6625,8 +6631,29 @@ impl BrowserBackend {
     }
 
     /// Remove the data other stores keep for the purged `ids`.
+    ///
+    /// Plan, todo and goal state are folded from the session log, jobs are
+    /// owned by the disposed live agent and the sidebar sets are updated by
+    /// the caller, so this covers the stores that outlive the log: schedule
+    /// rows, spilled tool output and live terminals. Failures are logged; the
+    /// log is already gone and a leftover is swept by its own store's cleanup.
     async fn purge_session_data(&self, ids: &[String]) {
-        let _ = ids;
+        let spill = self.spill.lock().expect("spill cell poisoned").clone();
+        for id in ids {
+            if let Err(error) = self.schedule.purge_session_tasks(id).await {
+                tracing::warn!("removing the schedule rows of purged session \"{id}\" failed: {error}");
+            }
+            if let Some(spill) = &spill {
+                if let Err(error) = spill.purge_session(id).await {
+                    tracing::warn!("removing the spill files of purged session \"{id}\" failed: {error}");
+                }
+            }
+            for terminal in self.terminals.list(id) {
+                if let Err(error) = self.terminals.close(id, &terminal.id).await {
+                    tracing::warn!("closing terminal of purged session \"{id}\" failed: {error}");
+                }
+            }
+        }
     }
 
     /// `session/trashList`: trashed sessions, newest first, with the summary
@@ -7436,6 +7463,11 @@ pub async fn compose_dispatcher_for_profile_host(
         }
         if let Some(upload) = profile.get::<SessionLogUpload>(SESSION_LOG_UPLOAD_SERVICE) {
             backend.settings.bind_session_log(upload);
+        }
+        if let Some(provider) = profile.get::<dsh_spill_spill::units::u029b::SpillStoreProvider>(
+            dsh_spill_spill::units::u029b::SERVICE_KEY,
+        ) {
+            *backend.spill.lock().expect("spill cell poisoned") = Some(provider.0.clone());
         }
         register_web_providers(&mut dispatcher, profile);
     }
@@ -13887,6 +13919,73 @@ mod tests {
         assert!(backend.read_session("first").await.is_err());
         assert!(backend.read_session("third").await.is_ok());
         assert!(backend.trash.list().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purging_a_session_removes_it_from_every_session_keyed_store() {
+        struct RecordingSpill(SyncMutex<Vec<String>>);
+        #[async_trait::async_trait]
+        impl dsh_spill_spill::units::u029b::SpillStore for RecordingSpill {
+            async fn save_text(
+                &self,
+                _input: dsh_spill_spill::units::u029b::SaveTextSpill,
+            ) -> std::io::Result<dsh_spill_spill::units::u029b::SpillRef> {
+                Err(std::io::Error::other("unused"))
+            }
+            async fn purge_session(&self, session_id: &str) -> std::io::Result<()> {
+                self.0.lock().unwrap().push(session_id.to_owned());
+                Ok(())
+            }
+        }
+        let (root, backend, dispatcher) = trash_fixture("session-trash-stores", 30).await;
+        let spill = Arc::new(RecordingSpill(SyncMutex::new(Vec::new())));
+        *backend.spill.lock().unwrap() = Some(spill.clone());
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "second"}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": id}}))
+                .await
+                .unwrap();
+        }
+        invoke(
+            &dispatcher,
+            "session",
+            "purgeMany",
+            json!({"request": {"sessionIds": ["first", "second"]}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            assert!(backend.read_session(id).await.is_err(), "{id} log");
+            assert!(!backend.trash.contains(id), "{id} trash");
+            assert!(
+                !backend.workspace.pinned_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} pinned"
+            );
+            assert!(
+                !backend.workspace.archived_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} archived"
+            );
+            assert!(
+                !backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == id)),
+                "{id} workspace order"
+            );
+            assert!(!backend.session_cwds.lock().unwrap().contains_key(id), "{id} cwd");
+            assert!(backend.terminals.list(&id.to_owned()).is_empty(), "{id} terminals");
+        }
+        assert_eq!(*spill.0.lock().unwrap(), ["first", "second"]);
+        assert_eq!(backend.baseline().items[0].session_ids, ["third"]);
+        assert!(backend.read_session("third").await.is_ok(), "other sessions stay");
         std::fs::remove_dir_all(root).unwrap();
     }
 
