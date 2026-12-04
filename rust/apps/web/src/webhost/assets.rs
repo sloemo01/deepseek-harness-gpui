@@ -507,6 +507,17 @@ mod tests {
             super::super::security::PLUGIN_RUNTIME_CSP
         );
         assert_eq!(surface.headers()["x-frame-options"], "SAMEORIGIN");
+        let mut revalidate = authenticated(super::super::security::PLUGIN_SURFACE_PATH);
+        revalidate
+            .headers_mut()
+            .insert(header::IF_NONE_MATCH, surface.headers()[header::ETAG].clone());
+        let cached = router.call(revalidate).await.unwrap();
+        assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(
+            cached.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(cached.headers()["x-frame-options"], "SAMEORIGIN");
         let shell = router.call(authenticated("/gpui/")).await.unwrap();
         assert_eq!(shell.status(), StatusCode::OK);
         assert_eq!(

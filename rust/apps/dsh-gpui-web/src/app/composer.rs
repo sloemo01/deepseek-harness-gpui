@@ -1700,6 +1700,9 @@ impl Hero {
         let selection = self.turn.selection.clone();
         let font_size = self.turn.prefs.font_size;
         let session = self.turn.session.clone();
+        if !self.embedded() {
+            super::plugin_bridge::set_session(session.as_deref());
+        }
         let hero = cx.weak_entity();
         let title = self.session_title();
         let preset = self.preset_label(cx);

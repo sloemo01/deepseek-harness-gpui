@@ -105,6 +105,8 @@ impl SavedPane {
                     id: terminal.id.clone(),
                 }),
                 Tab::Files => SavedTab::Files,
+                // Plugin tabs are not restored: the plugin runtime boots after the dock does.
+                Tab::Plugin { .. } => continue,
                 Tab::File { path, name } => SavedTab::File {
                     path: path.clone(),
                     name: name.to_string(),

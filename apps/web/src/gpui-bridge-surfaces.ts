@@ -155,7 +155,9 @@ export class SurfaceHost {
     if (current !== undefined && JSON.stringify(current.content) === JSON.stringify(content)) return true
     const frame = this.locate(id)
     const target = frame?.contentDocument
-    if (target === null || target === undefined || target.readyState !== 'complete' || target.body === null) return false
+    // The frame's initial about:blank document inherits the GPUI page's policy and is replaced on load.
+    if (target === null || target === undefined || !target.URL.endsWith('/plugin-surface.html')
+      || target.readyState !== 'complete' || target.body === null) return false
     current?.dispose()
     let container = target.getElementById('dsh-plugin-surface')
     if (container === null) {
@@ -182,15 +184,19 @@ export class SurfaceHost {
     const surface = this.surfaces.get(id)
     if (surface === undefined) return undefined
     const rects: { x: number; y: number; width: number; height: number }[] = []
+    let width = 0
+    let height = 0
     for (const element of surface.container.querySelectorAll('*')) {
       const rect = element.getBoundingClientRect()
       const style = element.ownerDocument.defaultView?.getComputedStyle(element)
       if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
+      if (style?.display !== 'block') width = Math.max(width, rect.right)
+      height = Math.max(height, rect.bottom)
       if (style?.position === 'fixed' || style?.position === 'absolute' || element.parentElement === surface.container) {
         rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
       }
     }
-    return { width: surface.container.scrollWidth, height: surface.container.scrollHeight, rects }
+    return { width: Math.ceil(width), height: Math.ceil(height), rects }
   }
 
   subscribe(listener: () => void): () => void {
@@ -212,7 +218,11 @@ export class SurfaceHost {
           ...content.key === undefined ? {} : { entryKey: content.key },
           ...content.only === undefined ? {} : { only: content.only },
         })
-      return createPortal(createElement('div', { className: 'dsh-plugin-surface-root' }, body), surface.container, id)
+      // List slots lay their entries out in a row, as the original header and overlay seats do.
+      const style = content.kind === 'slot' && MAPPED_SLOTS[content.slot] === 'list' && content.slot !== 'conversation.session.panel.section'
+        ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
+        : { height: '100%' }
+      return createPortal(createElement('div', { className: 'dsh-plugin-surface-root', style }, body), surface.container, id)
     })
   }
 }

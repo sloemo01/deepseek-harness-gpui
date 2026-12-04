@@ -112,11 +112,13 @@ pub async fn apply(
         PLUGIN_RUNTIME_PATH | PLUGIN_SURFACE_PATH
     );
     let mut response = next.run(request).await;
+    // A revalidated page answers 304 without a content type; it keeps the framed policy.
     let plugin_runtime = plugin_runtime_route
-        && response
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .is_some_and(|value| value.as_bytes().starts_with(b"text/html"));
+        && (response.status() == StatusCode::NOT_MODIFIED
+            || response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .is_some_and(|value| value.as_bytes().starts_with(b"text/html")));
     let app_document = app_route
         && (response.status() == StatusCode::NOT_MODIFIED
             || response.status().is_success()

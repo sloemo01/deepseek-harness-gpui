@@ -3973,6 +3973,13 @@ pub(super) fn header(
                     )
                 })
                 .child(div().flex_1())
+                .when(super::plugin_bridge::has_slot("conversation.session.header.utilities"), |row| {
+                    let width = super::plugin_bridge::measure("header-utilities").map_or(28.0, |(w, _)| w.max(1.0));
+                    row.child(div().flex_none().w(px(width)).h(px(28.0)).child(super::plugin_bridge::surface(
+                        "header-utilities".to_owned(),
+                        serde_json::json!({ "kind": "slot", "slot": "conversation.session.header.utilities" }).to_string(),
+                    )))
+                })
                 .child(
                     header_button("session-panel", "flat-list-outline", 16.0, panel_open)
                         .when(subagents_running && !panel_open, |button| {
