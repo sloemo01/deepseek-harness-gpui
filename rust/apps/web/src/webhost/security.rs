@@ -31,6 +31,30 @@ pub const CONTENT_SECURITY_POLICY: &str = concat!(
     "frame-ancestors 'none'"
 );
 
+/// Path of the plugin runtime document the GPUI shell frames.
+pub const PLUGIN_RUNTIME_PATH: &str = "/gpui/plugin-runtime.html";
+
+/// Content-Security-Policy for the plugin runtime document. Plugins' browser
+/// halves are the original Web client's modules: the Cordis loader compiles
+/// configuration expressions at runtime and plugin bundles inject stylesheets,
+/// so this document admits JavaScript eval and inline styles, which the shell
+/// document never does. It is framed only by this origin.
+pub const PLUGIN_RUNTIME_CSP: &str = concat!(
+    "default-src 'none'; ",
+    "script-src 'self' 'unsafe-eval'; ",
+    "style-src 'self' 'unsafe-inline'; ",
+    "img-src 'self' data: blob: https:; ",
+    "media-src 'self' data: blob: https:; ",
+    "font-src 'self' data:; ",
+    "connect-src 'self' ws: wss:; ",
+    "worker-src 'self' blob:; ",
+    "frame-src http: https:; ",
+    "object-src 'none'; ",
+    "base-uri 'self'; ",
+    "form-action 'none'; ",
+    "frame-ancestors 'self'"
+);
+
 /// Alias used by the browser-shell security contract.
 pub const WEB_SHELL_CSP: &str = CONTENT_SECURITY_POLICY;
 
@@ -79,7 +103,13 @@ pub async fn apply(
         request.uri().path(),
         "/" | "/index.html" | "/gpui/" | "/gpui/index.html"
     );
+    let plugin_runtime_route = request.uri().path() == PLUGIN_RUNTIME_PATH;
     let mut response = next.run(request).await;
+    let plugin_runtime = plugin_runtime_route
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|value| value.as_bytes().starts_with(b"text/html"));
     let app_document = app_route
         && (response.status() == StatusCode::NOT_MODIFIED
             || response.status().is_success()
@@ -91,9 +121,11 @@ pub async fn apply(
         .extensions()
         .get::<super::html_preview::Policy>()
         .map(|policy| policy.0.clone());
-    let framed = preview.is_some();
+    let framed = preview.is_some() || plugin_runtime;
     let policy = if let Some(policy) = preview {
         policy
+    } else if plugin_runtime {
+        HeaderValue::from_static(PLUGIN_RUNTIME_CSP)
     } else if response
         .extensions()
         .get::<super::pairing_page::Document>()
