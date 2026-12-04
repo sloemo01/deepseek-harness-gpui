@@ -150,7 +150,7 @@ pub(super) fn unarchive_label(cx: &gpui::App) -> SharedString {
 }
 
 /// `table`'s text in the active language, or in English when it has none.
-fn local_copy(table: &'static [(Locale, &'static str)], cx: &gpui::App) -> SharedString {
+pub(super) fn local_copy(table: &'static [(Locale, &'static str)], cx: &gpui::App) -> SharedString {
     let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
     let find = |locale| table.iter().find(|(l, _)| *l == locale).map(|(_, t)| *t);
     SharedString::from(
@@ -173,13 +173,15 @@ pub(super) enum DialogTarget {
         id: SharedString,
         name: SharedString,
     },
+    /// Two or more sessions checked in selection mode.
+    DeleteSessions(Vec<SharedString>),
 }
 
 impl DialogTarget {
     fn deletes(&self) -> bool {
         matches!(
             self,
-            Self::DeleteWorkspace { .. } | Self::DeleteSession { .. }
+            Self::DeleteWorkspace { .. } | Self::DeleteSession { .. } | Self::DeleteSessions(_)
         )
     }
 }
@@ -457,6 +459,14 @@ impl Hero {
         cx.notify();
     }
 
+    /// Marks the open dialog busy while the Host works on it.
+    pub(super) fn set_dialog_busy(&mut self) {
+        if let Some(dialog) = &mut self.sessions.rename {
+            dialog.busy = true;
+            dialog.error = None;
+        }
+    }
+
     /// The other workspace that already has the name in the field.
     fn rename_conflict(&self, cx: &gpui::App) -> Option<String> {
         let dialog = self.sessions.rename.as_ref()?;
@@ -499,6 +509,12 @@ impl Hero {
         if self.rename_blocked(cx) {
             return;
         }
+        if let Some(DialogTarget::DeleteSessions(ids)) =
+            self.sessions.rename.as_ref().map(|dialog| &dialog.target)
+        {
+            let ids = ids.clone();
+            return self.confirm_delete_sessions(ids, window, cx);
+        }
         let Some(dialog) = &mut self.sessions.rename else {
             return;
         };
@@ -526,6 +542,7 @@ impl Hero {
                 "session/delete",
                 json!({ "request": { "sessionId": id.as_ref() } }),
             ),
+            DialogTarget::DeleteSessions(_) => return,
         };
         let deleted_session = match &dialog.target {
             DialogTarget::DeleteSession { id, .. } => Some(id.clone()),
@@ -582,6 +599,10 @@ impl Hero {
                 let label = local_copy(DELETE_SESSION, cx);
                 (label.clone(), label)
             }
+            DialogTarget::DeleteSessions(ids) => {
+                let label = super::session_select::delete_sessions_label(ids.len(), cx);
+                (label.clone(), label)
+            }
         };
         let description = match &dialog.target {
             DialogTarget::DeleteWorkspace { name, .. } => {
@@ -589,6 +610,9 @@ impl Hero {
             }
             DialogTarget::DeleteSession { name, .. } => {
                 Some(local_copy(DELETE_SESSION_DESC, cx).replace("{name}", name))
+            }
+            DialogTarget::DeleteSessions(ids) => {
+                Some(super::session_select::delete_sessions_description(ids.len(), cx).to_string())
             }
             _ => None,
         };

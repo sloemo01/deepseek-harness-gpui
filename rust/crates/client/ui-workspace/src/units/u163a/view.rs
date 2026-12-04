@@ -86,6 +86,7 @@ fn session_row(
             activity: activity(node),
             trailing,
             card: None,
+            checked: None,
         },
     }
 }
