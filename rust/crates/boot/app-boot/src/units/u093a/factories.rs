@@ -51,7 +51,7 @@ use dsh_extensions_tool_cordis::units::u101a::{
     InspectPlatform, InspectQueryFailure, RegistrationDisposer, ToolExecutionContext,
 };
 use dsh_host_webserver::units::u007c::{
-    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule,
+    IndexInjection, IndexInjectionPlacement, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule,
     WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
 };
 use dsh_interaction_commands::units::u007c::CommandRuntime;
@@ -516,6 +516,95 @@ impl NativeFactory for WebRuntimeFactory {
     }
 }
 
+/// Authenticated route serving the composed client entry graph (the value the
+/// index carries as `window.__DSH_BOOT__`) as JSON.
+pub const CLIENT_BOOT_ROUTE: &str = "/plugins-boot.json";
+
+/// Response of [`CLIENT_BOOT_ROUTE`]: the current graph, never cached.
+fn client_boot_response(registry: &ClientModuleRegistry, method: &str) -> WebResponse {
+    if method != "GET" && method != "HEAD" {
+        return WebResponse::empty(405).header("allow", "GET, HEAD");
+    }
+    match serde_json::to_vec(&registry.graph_for(None)) {
+        Ok(body) => {
+            let mut response = WebResponse::empty(200)
+                .header("content-type", "application/json; charset=utf-8")
+                .header("cache-control", "no-store");
+            if method == "GET" {
+                response.body = body;
+            }
+            response
+        }
+        Err(error) => {
+            dsh_prelude::tracing::warn!(%error, "client-modules: boot graph does not serialize");
+            WebResponse::empty(500)
+        }
+    }
+}
+
+/// Register the client-modules routes on `webserver`: anonymous bundle, chunk
+/// and asset bytes under `/plugins`, and the authenticated
+/// [`CLIENT_BOOT_ROUTE`] for pages whose script policy admits no inline boot
+/// rows. Each returned guard removes its route when disposed.
+/// @param webserver - server the routes are added to.
+/// @param registry - the registry whose graph and bundles they serve.
+/// @returns one guard per registered route.
+pub fn register_client_module_routes(
+    webserver: &WebServer,
+    registry: &Arc<ClientModuleRegistry>,
+) -> Result<Vec<RegistrationGuard>> {
+    let bundles = registry.clone();
+    let route = WebResourceRoute {
+        kind: WebRouteKind::Prefix,
+        path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
+        auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        resource: resource(move |request, _peer| {
+            let registry = bundles.clone();
+            async move {
+                let if_none_match = request
+                    .headers
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
+                    .map(|(_, value)| value.clone());
+                let response = registry
+                    .fetch_bundle(&BundleRequest {
+                        method: request.method,
+                        url: request.url,
+                        if_none_match,
+                    })
+                    .await;
+                let mut out = WebResponse::empty(response.status);
+                for (name, value) in response.headers {
+                    out = out.header(name, value);
+                }
+                out.body = response.body.unwrap_or_default();
+                out
+            }
+        }),
+    };
+    let route_guard = webserver
+        .register(route)
+        .map_err(|error| anyhow!("{error}"))?;
+    let graph = registry.clone();
+    let boot_route = WebResourceRoute {
+        kind: WebRouteKind::Exact,
+        path: CLIENT_BOOT_ROUTE.to_owned(),
+        auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Required),
+        resource: resource(move |request, _peer| {
+            let registry = graph.clone();
+            async move { client_boot_response(&registry, &request.method) }
+        }),
+    };
+    let boot_guard = match webserver.register(boot_route) {
+        Ok(guard) => guard,
+        Err(error) => {
+            route_guard.dispose();
+            return Err(anyhow!("{error}"));
+        }
+    };
+    Ok(vec![route_guard, boot_guard])
+}
+
 struct ClientModulesPlugin {
     registry: Arc<ClientModuleRegistry>,
 }
@@ -529,40 +618,11 @@ impl Plugin for ClientModulesPlugin {
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("clientModules", self.registry.clone())?;
         if let Some(webserver) = ctx.get::<WebServer>("webServer") {
-            let registry = self.registry.clone();
-            let route = WebResourceRoute {
-                kind: WebRouteKind::Prefix,
-                path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
-                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
-                resource: resource(move |request, _peer| {
-                    let registry = registry.clone();
-                    async move {
-                        let if_none_match = request
-                            .headers
-                            .iter()
-                            .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
-                            .map(|(_, value)| value.clone());
-                        let response = registry
-                            .fetch_bundle(&BundleRequest {
-                                method: request.method,
-                                url: request.url,
-                                if_none_match,
-                            })
-                            .await;
-                        let mut out = WebResponse::empty(response.status);
-                        for (name, value) in response.headers {
-                            out = out.header(name, value);
-                        }
-                        out.body = response.body.unwrap_or_default();
-                        out
-                    }
-                }),
-            };
-            let route_guard = webserver
-                .register(route)
-                .map_err(|error| anyhow!("{error}"))?;
+            let guards = register_client_module_routes(&webserver, &self.registry)?;
             ctx.effect(move || async move {
-                route_guard.dispose();
+                for guard in guards {
+                    guard.dispose();
+                }
             })?;
 
             let registry = self.registry.clone();

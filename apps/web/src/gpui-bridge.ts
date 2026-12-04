@@ -1,0 +1,178 @@
+/**
+ * Plugin client runtime for the GPUI web client. The GPUI page draws its own
+ * interface on a canvas under a strict script policy, so it frames this entry
+ * (`gpui/plugin-runtime.html`) to run the `dsh.client` halves of installed
+ * plugins with the same module system, Cordis loader, shared modules, and Host
+ * RPC as the original Web client. The original interface mounts into a hidden
+ * container so every client service and slot a plugin injects exists; the one
+ * surface the GPUI client shows renders through a portal that fills the frame,
+ * and the GPUI client places the frame over the rectangle it reserved.
+ *
+ * Frame face: `window.__dshPluginBridge` (see {@link PluginBridge}).
+ * @module apps/web/src/gpui-bridge
+ */
+import { registrationQueue } from './gpui-bridge-queue.ts'
+import { useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import * as modulesClient from '@deepseek-ai/dsh-client-modules/client'
+import type { ClientModuleLoaderTarget, WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
+import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
+import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
+import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
+
+const { createClientModuleSystem } = modulesClient
+
+/** Package id of the module system; the Host's bootstrap batch row. */
+const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
+/** Host route serving the composed client graph (`CLIENT_BOOT_ROUTE` in app-boot). */
+const CLIENT_BOOT_PATH = 'plugins-boot.json'
+
+/** What the frame shows. */
+interface SurfaceContent { kind: 'settings.section'; id: string }
+
+/** One plugin settings section, as listed in Settings navigation. */
+interface SectionRow { id: string; label: string; order: number }
+
+/** The frame face the GPUI client calls through `window.__dshPluginBridge`. */
+interface PluginBridge {
+  /** Resolves once the plugin tree is active; rejects with the boot failure. */
+  ready: Promise<void>
+  /** Plugin-registered settings sections in navigation order. */
+  sections(): SectionRow[]
+  /** Calls `listener` whenever {@link sections} may have changed; returns the unsubscribe. */
+  subscribe(listener: () => void): () => void
+  /** Show `content` filling the frame, replacing what it showed. */
+  show(content: SurfaceContent): void
+  /** Show nothing. */
+  clear(): void
+}
+
+let shown: SurfaceContent | undefined
+let shownVersion = 0
+const shownListeners = new Set<() => void>()
+const sectionListeners = new Set<() => void>()
+
+function setShown(content: SurfaceContent | undefined): void {
+  if (shown?.kind === content?.kind && shown?.id === content?.id) return
+  shown = content
+  shownVersion++
+  for (const listener of shownListeners) listener()
+}
+
+/** Element the shown surface renders into; fills the frame. */
+function surfaceElement(): HTMLElement {
+  let element = document.getElementById('dsh-plugin-surface')
+  if (element === null) {
+    element = document.createElement('div')
+    element.id = 'dsh-plugin-surface'
+    element.style.cssText = 'position:fixed;inset:0;overflow:auto'
+    document.body.append(element)
+  }
+  return element
+}
+
+/** Props the slot renderer injects into a registered entry component. */
+interface OutletProps {
+  renderFactorySlot: (name: string, props: object) => ReactNode
+}
+
+/** Renders the shown surface into the frame through the original slot renderer. */
+function BridgeOutlet({ renderFactorySlot }: OutletProps): ReactNode {
+  useSyncExternalStore(
+    (listener) => { shownListeners.add(listener); return () => { shownListeners.delete(listener) } },
+    () => shownVersion,
+  )
+  if (shown === undefined) return null
+  switch (shown.kind) {
+    case 'settings.section':
+      return createPortal(
+        renderFactorySlot('settings.section.view', { id: shown.id, close: () => { setShown(undefined) } }),
+        surfaceElement(),
+        `${shown.kind}:${shown.id}`,
+      )
+  }
+}
+
+/** Registered `settings.section` entries as navigation rows. */
+function sectionRows(ctx: Context): SectionRow[] {
+  const entries = ctx.slots.entriesOfSlot('settings.section' as never) as unknown as {
+    options: { id?: string; order?: number; label?: string | (() => string) }
+  }[]
+  return entries
+    .map(({ options }) => ({
+      id: options.id ?? '',
+      label: typeof options.label === 'function' ? options.label() : options.label ?? options.id ?? '',
+      order: options.order ?? 0,
+    }))
+    .filter(row => row.id !== '')
+    .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * Read the Host's composed client graph. The page's `<base>` is the site root,
+ * where Host routes live.
+ * @returns the graph, with a static row for the module system when the Host lists none.
+ */
+async function readGraph(): Promise<WebBootGraph> {
+  const root = new URL(document.baseURI)
+  const response = await fetch(new URL(CLIENT_BOOT_PATH, root), { credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`plugin bridge: ${CLIENT_BOOT_PATH} answered ${response.status}`)
+  const graph = await response.json() as WebBootGraph
+  const absolute = (url: string): string => new URL(url, root).href
+  for (const entry of graph.entries) entry.url = absolute(entry.url)
+  for (const batch of graph.batches) batch.url = absolute(batch.url)
+  // The module system package boots the others, so this runtime links it
+  // statically; its row is adopted from that bootstrap module, never fetched.
+  if (!graph.entries.some(entry => entry.id === CLIENT_MODULES_ID)) {
+    graph.entries.unshift({ id: CLIENT_MODULES_ID, url: '', rev: 'static', inject: [], immediately: true })
+    graph.batches.unshift({ phase: 'bootstrap', url: '', rev: 'static', entries: [CLIENT_MODULES_ID] })
+  }
+  return graph
+}
+
+async function boot(ctx: Context): Promise<void> {
+  const graph = await readGraph()
+  const modules = createClientModuleSystem(
+    registrationQueue as unknown as ClientModuleLoaderTarget,
+    { id: CLIENT_MODULES_ID, exports: modulesClient },
+    { boot: graph, staticModules: getStaticModules() },
+  )
+  await Promise.all(modules.manifest.plugins
+    .filter(row => row.immediately)
+    .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {
+      // Prefetch only starts transport early; the Loader import reports a failed bundle.
+    })))
+  await bootClient({ ctx, modules, manifest: modules.manifest })
+  const host = document.createElement('div')
+  host.id = 'dsh-plugin-host'
+  host.setAttribute('aria-hidden', 'true')
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden'
+  document.body.append(host)
+  ctx.slots.inject('shell.overlay' as never, () => ctx.slots.register(
+    { name: 'shell.overlay', id: 'gpui.plugin-bridge' } as never,
+    BridgeOutlet as never,
+  ) as never)
+  ctx.on('slots/changed', (key: string) => {
+    if (key === 'settings.section') for (const listener of sectionListeners) listener()
+  })
+  await mountClient(ctx, host)
+}
+
+const ctx = new Context()
+const bridge: PluginBridge = {
+  ready: boot(ctx),
+  sections: () => (ctx.get('slots') === undefined ? [] : sectionRows(ctx)),
+  subscribe(listener) {
+    sectionListeners.add(listener)
+    return () => { sectionListeners.delete(listener) }
+  },
+  show(content) { setShown(content) },
+  clear() { setShown(undefined) },
+}
+bridge.ready.then(() => { for (const listener of sectionListeners) listener() }, (reason: unknown) => {
+  console.error('plugin bridge: boot failed', reason)
+})
+;(globalThis as { __dshPluginBridge?: PluginBridge }).__dshPluginBridge = bridge

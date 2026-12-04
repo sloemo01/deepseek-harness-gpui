@@ -285,7 +285,7 @@ impl WebHostState {
         self.lifecycle.is_ready()
     }
 
-    pub(crate) fn webserver(&self) -> &Arc<WebServer> {
+    pub fn webserver(&self) -> &Arc<WebServer> {
         &self.webserver
     }
 
