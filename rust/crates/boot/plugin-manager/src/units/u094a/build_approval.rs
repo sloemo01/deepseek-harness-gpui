@@ -33,6 +33,45 @@ pub fn blocked_build_names(output: &str) -> Vec<String> {
         .collect()
 }
 
+/// Split one `allowBuilds` line into its key and value. A quoted key may
+/// itself contain `:` (`"pkg@file:../x"`, `"github:owner/repo"`), so the
+/// separator is the first `:` after the closing quote, or for a plain key the
+/// first `:` followed by whitespace or the end of the line.
+fn split_entry(line: &str) -> Option<(String, String)> {
+    let line = line.trim();
+    let (key, rest) = match line.chars().next()? {
+        quote @ ('"' | '\'') => {
+            let mut end = None;
+            let mut escaped = false;
+            for (index, character) in line.char_indices().skip(1) {
+                if escaped {
+                    escaped = false;
+                } else if character == '\\' && quote == '"' {
+                    escaped = true;
+                } else if character == quote {
+                    end = Some(index);
+                    break;
+                }
+            }
+            let end = end?;
+            let key = if quote == '"' {
+                serde_json::from_str::<String>(&line[..=end]).unwrap_or_else(|_| line[1..end].to_owned())
+            } else {
+                line[1..end].to_owned()
+            };
+            (key, line[end + 1..].trim_start())
+        }
+        _ => {
+            let bytes = line.as_bytes();
+            let at = (0..bytes.len())
+                .find(|&i| bytes[i] == b':' && bytes.get(i + 1).is_none_or(|b| b.is_ascii_whitespace()))?;
+            (line[..at].to_owned(), &line[at..])
+        }
+    };
+    let value = rest.strip_prefix(':')?.trim().to_owned();
+    Some((key, value))
+}
+
 fn policy_path(dir: &Path) -> std::path::PathBuf {
     dir.join("pnpm-workspace.yaml")
 }
@@ -52,11 +91,9 @@ fn parse_policy(text: &str) -> (Vec<String>, Vec<String>) {
         if !in_builds {
             continue;
         }
-        let trimmed = line.trim();
-        let Some((key, value)) = trimmed.split_once(':') else {
+        let Some((key, value)) = split_entry(line) else {
             continue;
         };
-        let key = key.trim_matches(['\'', '"']).to_owned();
         if key.is_empty() || key.contains(['*', '?']) {
             continue;
         }
@@ -131,11 +168,8 @@ fn current_entries(dir: &Path) -> Vec<(String, String)> {
             break;
         }
         if in_builds {
-            if let Some((key, value)) = line.trim().split_once(':') {
-                entries.push((
-                    key.trim_matches(['\'', '"']).to_owned(),
-                    value.trim().to_owned(),
-                ));
+            if let Some(entry) = split_entry(line) {
+                entries.push(entry);
             }
         }
     }
@@ -178,6 +212,21 @@ pub fn approve_builds(dir: &Path, names: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keys_containing_colons_round_trip_through_the_policy_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = "Ignored build scripts: scr-demo@file:../pk/x.tgz, github:owner/repo, esbuild.";
+        let first = record_pending_builds(dir.path(), output).unwrap();
+        let again = record_pending_builds(dir.path(), "").unwrap();
+        assert_eq!(first, again);
+        assert!(first.contains(&"scr-demo@file:../pk/x.tgz".to_owned()), "{first:?}");
+        assert!(first.contains(&"github:owner/repo".to_owned()), "{first:?}");
+        approve_builds(dir.path(), &["github:owner/repo".to_owned()]).unwrap();
+        let text = std::fs::read_to_string(dir.path().join("pnpm-workspace.yaml")).unwrap();
+        assert!(text.contains("\"github:owner/repo\": true"), "{text}");
+        assert!(text.contains("\"scr-demo@file:../pk/x.tgz\": 'ignored-builds'"), "{text}");
+    }
+
     #[test]
     fn extracts_blocked_names_without_wildcards_or_credentials() {
         let names = blocked_build_names(
