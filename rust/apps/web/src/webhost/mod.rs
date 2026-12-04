@@ -12,6 +12,7 @@ mod market_detail_api;
 pub mod pairing_api;
 mod html_preview;
 mod pdf_api;
+mod open_in_app_api;
 mod plugin_routes;
 mod pairing_page;
 pub mod present_api;
@@ -290,7 +291,7 @@ impl WebHostState {
         self.lifecycle.is_ready()
     }
 
-    pub fn webserver(&self) -> &Arc<WebServer> {
+    pub(crate) fn webserver(&self) -> &Arc<WebServer> {
         &self.webserver
     }
 
@@ -378,6 +379,8 @@ pub fn router(state: Arc<WebHostState>) -> Router {
                 get(market_detail_api::handle),
             )
             .route("/api/present.host", axum::routing::any(present_api::host))
+            .route(open_in_app_api::APPS_PATH, axum::routing::any(open_in_app_api::apps))
+            .route(open_in_app_api::OPEN_PATH, axum::routing::any(open_in_app_api::open))
             .route("/api/present.open", axum::routing::any(present_api::open))
             .route("/api/workspace-file.pdf", axum::routing::any(pdf_api::handle))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));

@@ -12,6 +12,9 @@
  * @module apps/web/src/gpui-bridge
  */
 import { registrationQueue } from './gpui-bridge-queue.ts'
+// The Web client's base styles and brand font, as `main.ts` and `boot.ts` load them.
+import '@deepseek-ai/dsh-client-ui-theme/brand-font.css'
+import '@deepseek-ai/dsh-client-web/src/base.css'
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
