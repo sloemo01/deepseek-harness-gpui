@@ -28,6 +28,7 @@ export const MAPPED_SLOTS = {
   'conversation.input.overlay': 'list',
   'sidebar.right.tab.guide': 'chain',
   'conversation.view': 'list',
+  'settings.models.footer': 'list',
 } as const
 
 /** One mapped slot name. */
