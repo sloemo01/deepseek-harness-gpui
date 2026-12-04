@@ -254,25 +254,14 @@ impl AccountBackend {
     }
 
     async fn persist(&self, stored: StoredAccount) -> Result<(), String> {
-        if let Some(parent) = self.file.parent() {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(|error| error.to_string())?;
-        }
         let text = serde_json::to_string(&stored).map_err(|error| error.to_string())?;
-        let temporary = self.file.with_extension("json.tmp");
-        tokio::fs::write(&temporary, text)
-            .await
-            .map_err(|error| error.to_string())?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = tokio::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o600))
-                .await;
-        }
-        tokio::fs::rename(&temporary, &*self.file)
-            .await
-            .map_err(|error| error.to_string())?;
+        dsh_util_atomic_write::write_file_atomic(
+            &*self.file,
+            text,
+            dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
+        )
+        .await
+        .map_err(|error| error.to_string())?;
         self.inner.lock().expect("account state poisoned").stored = stored;
         Ok(())
     }

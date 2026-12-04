@@ -1729,13 +1729,14 @@ impl SettingsBackend {
         let text =
             serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
                 .map_err(|error| internal(error.to_string()))?;
-        let tmp = self.file.with_extension("json.tmp");
-        tokio::fs::write(&tmp, text)
-            .await
-            .map_err(|error| internal(error.to_string()))?;
-        tokio::fs::rename(&tmp, &*self.file)
-            .await
-            .map_err(|error| internal(error.to_string()))
+        // Settings can hold secret fields, so the file is owner-only like the oracle's.
+        dsh_util_atomic_write::write_file_atomic(
+            &*self.file,
+            text,
+            dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
+        )
+        .await
+        .map_err(|error| internal(error.to_string()))
     }
 
     async fn persist(&self) -> Result<(), RemoteFailure> {

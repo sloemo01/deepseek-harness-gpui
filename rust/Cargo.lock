@@ -2344,6 +2344,7 @@ dependencies = [
  "dsh-subprocess-subprocess",
  "dsh-subprocess-subprocess-local",
  "dsh-ui-prelude",
+ "dsh-util-atomic-write",
  "dsh-util-native-command",
  "dsh-util-ripgrep",
  "dsh-vendor-include",
