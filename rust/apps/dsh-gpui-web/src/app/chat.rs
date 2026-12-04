@@ -1502,10 +1502,8 @@ pub(super) fn render_line(
                     "message.compaction.completed",
                     &[
                         ("items", &items.to_string()),
-                        (
-                            "tokens",
-                            &format_tokens(tokens, cx.global::<Catalog>().locale()),
-                        ),
+                        // Oracle `CompactionItem` interpolates the raw count.
+                        ("tokens", &tokens.to_string()),
                     ],
                 ),
                 _ => fallback
@@ -4301,7 +4299,7 @@ pub(super) fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedStrin
             "message.compaction.completed",
             &[
                 ("items", &items.to_string()),
-                ("tokens", &format_tokens(*tokens, Locale::En)),
+                ("tokens", &tokens.to_string()),
             ],
         ),
         Notice::Compacted { items: None, .. } => cx.t("chat", "message.compaction.landed"),
