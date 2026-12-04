@@ -2025,8 +2025,13 @@ impl PluginManagerSurface {
                         .unwrap_or_default()
                 },
                 Rc::new(|future| wasm_bindgen_futures::spawn_local(future)),
+                // Deferred: a click handler that changes the store still
+                // holds the App borrow, so a synchronous update would panic.
                 move || {
-                    let _ = app.update(|cx| cx.notify(id));
+                    let app = app.clone();
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let _ = app.update(|cx| cx.notify(id));
+                    });
                 },
             );
             MarketView::new(controller, actions, seams, cx)

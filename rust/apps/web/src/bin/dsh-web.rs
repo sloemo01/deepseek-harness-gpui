@@ -354,12 +354,16 @@ async fn open_profile(
         .or_else(|| env::var_os("DSH_INSTALL_DIR"))
         .map(PathBuf::from)
         .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
+    let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
+        dsh_boot_app_boot::units::u093a::profile_directory(&home, "web")
+            .map_err(|error| error.to_string())?,
+    );
     let location = LaunchLocation {
         home: &home,
         cwd: &cwd,
         install_directory: &installation,
         platform: Platform::current(),
-        bundle_admission: None,
+        bundle_admission: Some(&admission),
     };
     let invocation = ProfileInvocation {
         profile: "web".into(),
@@ -372,9 +376,8 @@ async fn open_profile(
         ],
         dump: None,
     };
-    let mut profile = prepare_profile(&invocation, &location, |warning| {
-        tracing::warn!("{warning}")
-    })
+    // Oracle `reportSkippedBundles` prints boot warnings to stderr.
+    let mut profile = prepare_profile(&invocation, &location, |warning| eprintln!("{warning}"))
     .map_err(|error| error.to_string())?;
     let profile_dir = profile.directory.clone();
     dsh_app_web::backend::apply_saved_plugin_settings(
