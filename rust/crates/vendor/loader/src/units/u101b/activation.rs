@@ -674,20 +674,62 @@ async fn mount_row(
 /// The activation groups of the mounted rows, newest last. The bound is the
 /// composed row count plus rows added live.
 #[derive(Clone, Default)]
-pub struct LiveRows(Arc<std::sync::Mutex<Vec<(String, Runtime)>>>);
+pub struct LiveRows(Arc<std::sync::Mutex<Vec<LiveRow>>>);
+
+/// One mounted row: its activation group, the entry fields it was mounted
+/// from, and the service keys it consumes.
+struct LiveRow {
+    id: String,
+    runtime: Runtime,
+    mounted_from: Value,
+    needs: Vec<String>,
+}
+
+impl Row {
+    /// Entry fields whose change requires remounting the row.
+    fn mounted_from(&self) -> Value {
+        json!({ "name": self.name, "config": self.config, "inject": self.inject })
+    }
+
+    fn needs(&self, resolved: &Resolved, scope: &EvalScope) -> Vec<String> {
+        self.inject
+            .iter()
+            .chain(resolved.services())
+            .map(|service| scope.service_key(service).into_owned())
+            .collect()
+    }
+}
 
 impl LiveRows {
-    fn insert(&self, id: &str, runtime: Runtime) {
-        self.0
-            .lock()
-            .expect("live rows poisoned")
-            .push((id.to_owned(), runtime));
+    fn insert(&self, row: &Row, runtime: Runtime, needs: Vec<String>) {
+        self.0.lock().expect("live rows poisoned").push(LiveRow {
+            id: row.id.clone(),
+            runtime,
+            mounted_from: row.mounted_from(),
+            needs,
+        });
+    }
+
+    fn mounted_from(&self, id: &str) -> Option<Value> {
+        let rows = self.0.lock().expect("live rows poisoned");
+        rows.iter().find(|row| row.id == id).map(|row| row.mounted_from.clone())
+    }
+
+    /// Newest-first ids of running rows that consume a service key the realm
+    /// no longer provides.
+    fn orphaned(&self, context: &Context) -> Vec<String> {
+        let rows = self.0.lock().expect("live rows poisoned");
+        rows.iter()
+            .rev()
+            .filter(|row| row.needs.iter().any(|key| !context.has(key)))
+            .map(|row| row.id.clone())
+            .collect()
     }
 
     /// Ids of the rows with a running activation group.
     pub fn ids(&self) -> Vec<String> {
         let rows = self.0.lock().expect("live rows poisoned");
-        rows.iter().map(|(id, _)| id.clone()).collect()
+        rows.iter().map(|row| row.id.clone()).collect()
     }
 
     /// Dispose one row's activation group; `false` when none runs.
@@ -695,8 +737,8 @@ impl LiveRows {
         let taken = {
             let mut rows = self.0.lock().expect("live rows poisoned");
             rows.iter()
-                .rposition(|(row, _)| row == id)
-                .map(|index| rows.remove(index).1)
+                .rposition(|row| row.id == id)
+                .map(|index| rows.remove(index).runtime)
         };
         match taken {
             Some(runtime) => {
@@ -711,7 +753,7 @@ impl LiveRows {
         loop {
             let next = self.0.lock().expect("live rows poisoned").pop();
             match next {
-                Some((_, runtime)) => runtime.shutdown().await,
+                Some(row) => row.runtime.shutdown().await,
                 None => break,
             }
         }
@@ -745,6 +787,12 @@ pub struct LiveChange {
     pub added: Vec<String>,
     /// Rows whose activation group this call disposed.
     pub removed: Vec<String>,
+    /// Rows disposed because their entry fields changed; they remount in
+    /// `added` unless a warning names them.
+    pub reloaded: Vec<String>,
+    /// Rows disposed because a service they consume stopped; they remount in
+    /// `added` once a provider runs again.
+    pub stopped: Vec<String>,
     /// Rows that could not be mounted, with the reason.
     pub warnings: Vec<Diagnostic>,
 }
@@ -805,14 +853,43 @@ impl LiveLoader {
             }
         }
         let wanted_ids: HashSet<String> = wanted.iter().map(|(row, _)| row.id.clone()).collect();
+        // A running row whose entry fields changed is remounted.
+        let changed: HashSet<String> = wanted
+            .iter()
+            .filter(|(row, _)| {
+                self.rows
+                    .mounted_from(&row.id)
+                    .is_some_and(|mounted| mounted != row.mounted_from())
+            })
+            .map(|(row, _)| row.id.clone())
+            .collect();
         // Consumers stop before the providers they read, newest first.
         for id in self.rows.ids().into_iter().rev() {
-            if !wanted_ids.contains(&id) && self.rows.dispose(&id).await {
+            let dropped = !wanted_ids.contains(&id);
+            if (dropped || changed.contains(&id)) && self.rows.dispose(&id).await {
                 self.loader.update(&id, |entry| {
                     entry.fiber_live = false;
-                    entry.disabled = true;
+                    entry.disabled = dropped;
                 });
-                change.removed.push(id);
+                if dropped {
+                    change.removed.push(id);
+                } else {
+                    change.reloaded.push(id);
+                }
+            }
+        }
+        // Rows consuming a service that stopped are disposed with it; they
+        // remount below once a provider returns.
+        loop {
+            let orphaned = self.rows.orphaned(&self.context);
+            if orphaned.is_empty() {
+                break;
+            }
+            for id in orphaned {
+                if self.rows.dispose(&id).await {
+                    self.loader.update(&id, |entry| entry.fiber_live = false);
+                    change.stopped.push(id);
+                }
             }
         }
         let running: HashSet<String> = self.rows.ids().into_iter().collect();
@@ -841,13 +918,14 @@ impl LiveLoader {
                     waiting.push((row, scope));
                     continue;
                 }
+                let needs = row.needs(&resolved, &scope);
                 let (mounted, _) =
                     mount_row(&row, resolved, scope, &self.context, &self.facade, &self.loader)
                         .await;
                 match mounted {
                     Ok(runtime) => {
                         progress = true;
-                        self.rows.insert(&row.id, runtime);
+                        self.rows.insert(&row, runtime, needs);
                         self.loader.upsert(LoaderEntrySnapshot {
                             id: row.id.clone(),
                             patch_id: row.id.clone(),
@@ -1101,9 +1179,10 @@ async fn activate_with_bridge_provider(
                     (Ok(()), ActivationKind::Group)
                 }
                 resolved => {
+                    let needs = row.needs(&resolved, &scope);
                     let (mounted, kind) =
                         mount_row(&row, resolved, scope, context, &facade, &loader_service).await;
-                    (mounted.map(|child| live_rows.insert(&row.id, child)), kind)
+                    (mounted.map(|child| live_rows.insert(&row, child, needs)), kind)
                 }
             };
             match result {
@@ -1391,25 +1470,43 @@ mod tests {
         assert_eq!(change.added, ["use"]);
         assert!(change.removed.is_empty());
         assert_eq!(boot.live.running(), ["provide", "use"]);
-        // Disable: the row's services leave the realm.
+        // Disable: the row's services leave the realm and its consumer stops.
+        let both = |provide: Value| {
+            vec![json!({"id":"use", "name":"use", "inject":["data"]}), provide]
+        };
         let change = boot
             .live
-            .reconcile(vec![
-                json!({"id":"use", "name":"use", "inject":["data"]}),
-                json!({"id":"provide", "name":"provide", "disabled": true}),
-            ])
+            .reconcile(both(json!({"id":"provide", "name":"provide", "disabled": true})))
             .await
             .unwrap();
         assert_eq!(change.removed, ["provide"]);
+        assert_eq!(change.stopped, ["use"]);
         assert!(!boot.runtime.has("data"));
-        // Remove: dropped rows dispose; listing a row again mounts it afresh.
+        assert!(boot.live.running().is_empty());
+        // Enable: the consumer remounts once its provider runs again.
         let change = boot
             .live
-            .reconcile(vec![json!({"id":"provide", "name":"provide"})])
+            .reconcile(both(json!({"id":"provide", "name":"provide"})))
+            .await
+            .unwrap();
+        assert_eq!(change.added, ["provide", "use"]);
+        // Config change: the row remounts and restarts its consumer.
+        let change = boot
+            .live
+            .reconcile(both(json!({"id":"provide", "name":"provide", "config":{"v":2}})))
+            .await
+            .unwrap();
+        assert_eq!(change.reloaded, ["provide"]);
+        assert_eq!(change.stopped, ["use"]);
+        assert_eq!(change.added, ["provide", "use"]);
+        // Remove: dropped rows dispose.
+        let change = boot
+            .live
+            .reconcile(vec![json!({"id":"provide", "name":"provide", "config":{"v":2}})])
             .await
             .unwrap();
         assert_eq!(change.removed, ["use"]);
-        assert_eq!(change.added, ["provide"]);
+        assert!(change.added.is_empty());
         assert!(boot.runtime.has("data"));
         boot.runtime.shutdown().await;
         assert!(boot.live.running().is_empty());
