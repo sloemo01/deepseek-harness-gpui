@@ -3958,10 +3958,12 @@ pub(super) fn header(
                         .into_any_element()
                 }))
                 .when(show_preset, |row| {
+                    // The original lays the label 2px after the title's 10px gap.
                     row.child(
                         div()
                             .flex()
                             .items_center()
+                            .ml(px(2.0))
                             .gap(px(4.0))
                             .text_size(px(12.0))
                             .line_height(px(22.0))
