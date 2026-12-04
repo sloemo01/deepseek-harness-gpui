@@ -1969,6 +1969,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn client_module_routes_serve_the_boot_graph_until_disposed() {
+        use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
+        use dsh_host_webserver::units::u007c::{WebCompression, WebPeer, WebResourceRequest};
+        let server = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let registry = ClientModuleRegistry::new_arc(release_for_version("0.0.0-test")).unwrap();
+        let guards = register_client_module_routes(&server, &registry).unwrap();
+        assert_eq!(guards.len(), 2);
+        let peer = WebPeer {
+            id: "p".into(),
+            signal: tokio_util::sync::CancellationToken::new(),
+        };
+        let read = |method: &str, url: &str| WebResourceRequest {
+            method: method.into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        let url = format!("http://x{CLIENT_BOOT_ROUTE}");
+        let get = server.read_resource(read("GET", &url), peer.clone()).await.unwrap();
+        assert_eq!(get.status, 200);
+        let graph: dsh_prelude::serde_json::Value = dsh_prelude::serde_json::from_slice(&get.body).unwrap();
+        assert!(graph["entries"].is_array());
+        assert!(graph["batches"].is_array());
+        let head = server.read_resource(read("HEAD", &url), peer.clone()).await.unwrap();
+        assert_eq!(head.status, 200);
+        assert!(head.body.is_empty());
+        let post = server.read_resource(read("POST", &url), peer.clone()).await.unwrap();
+        assert_eq!(post.status, 405);
+        for guard in guards {
+            guard.dispose();
+        }
+        let gone = server.read_resource(read("GET", &url), peer).await;
+        assert!(gone.is_err() || gone.is_ok_and(|response| response.status == 404));
+    }
+
+    #[tokio::test]
     async fn web_connection_rows_boot_natively() {
         let root = tempfile::tempdir().unwrap();
         let credential_home = root.path().to_string_lossy().to_string();

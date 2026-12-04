@@ -216,6 +216,17 @@ mod tests {
     }
 
     #[test]
+    fn plugin_runtime_csp_admits_eval_only_for_its_framed_document() {
+        assert!(PLUGIN_RUNTIME_CSP.contains("script-src 'self' 'unsafe-eval';"));
+        assert!(PLUGIN_RUNTIME_CSP.contains("style-src 'self' 'unsafe-inline';"));
+        assert!(PLUGIN_RUNTIME_CSP.contains("frame-ancestors 'self'"));
+        assert!(PLUGIN_RUNTIME_CSP.contains("object-src 'none'"));
+        assert!(!PLUGIN_RUNTIME_CSP.contains("script-src 'self' 'unsafe-eval' 'unsafe-inline'"));
+        assert_eq!(PLUGIN_RUNTIME_PATH, "/gpui/plugin-runtime.html");
+        assert_ne!(PLUGIN_RUNTIME_CSP, CONTENT_SECURITY_POLICY);
+    }
+
+    #[test]
     fn wasm_eval_is_not_javascript_eval() {
         assert!(CONTENT_SECURITY_POLICY.contains("'wasm-unsafe-eval'"));
         assert!(!CONTENT_SECURITY_POLICY.contains("'unsafe-eval'"));

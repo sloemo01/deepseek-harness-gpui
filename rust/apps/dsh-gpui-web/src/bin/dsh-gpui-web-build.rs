@@ -151,11 +151,39 @@ fn build(options: &Options) -> Result<(), String> {
         INDEX_HTML.replace("{version}", &version),
     )
     .map_err(|error| format!("cannot write index.html: {error}"))?;
+    copy_plugin_runtime(&root, &output)?;
     let wasm_size = wasm.len();
     println!(
         "dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)",
         output.display()
     );
+    Ok(())
+}
+
+/// Copy the plugin client runtime page (`apps/web/dist-gpui-bridge`, built by
+/// `vite build -c vite.gpui-bridge.config.ts`) beside the client when present.
+/// Without it the client runs without third-party plugin surfaces.
+fn copy_plugin_runtime(rust_root: &Path, output: &Path) -> Result<(), String> {
+    let source = rust_root.join("../apps/web/dist-gpui-bridge");
+    if !source.join("plugin-runtime.html").is_file() {
+        println!("dsh-gpui-web: no plugin runtime at {}; skipped", source.display());
+        return Ok(());
+    }
+    copy_tree(&source, output)
+        .map_err(|error| format!("cannot copy plugin runtime: {error}"))
+}
+
+fn copy_tree(source: &Path, destination: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(destination)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let target = destination.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
     Ok(())
 }
 

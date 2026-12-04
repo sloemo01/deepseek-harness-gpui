@@ -142,6 +142,27 @@ fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf
     None
 }
 
+/// Collect enabled package rows of a composed tree, descending into groups.
+fn unactivated_composed_names(values: &[dsh_prelude::serde_json::Value], output: &mut Vec<String>) {
+    for value in values {
+        if !value["disabled"].is_null() && value["disabled"] != false {
+            continue;
+        }
+        let Some(name) = value["name"].as_str() else {
+            continue;
+        };
+        if value["group"].as_bool() == Some(true) {
+            if let Some(children) = value["config"].as_array() {
+                unactivated_composed_names(children, output);
+            }
+            continue;
+        }
+        if name.starts_with('@') {
+            output.push(name.to_owned());
+        }
+    }
+}
+
 /// Seed dynamic browser package discovery after activation.
 ///
 /// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
@@ -198,6 +219,34 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
             })
         })
         .collect::<Vec<_>>();
+    // Composed rows the native runtime serves without an activation record of
+    // their own (for example the Session controller, whose browser half
+    // provides `sessions`) still contribute their browser half. Rows disabled
+    // literally or by expression are skipped.
+    let mut entries = entries;
+    if let Some(node_modules) = node_modules.as_ref() {
+        let mut composed = Vec::new();
+        unactivated_composed_names(&profile.tree.entries, &mut composed);
+        for name in composed {
+            if booted.activations.iter().any(|activation| activation.name == name)
+                || entries.iter().any(|entry| entry.name == name)
+            {
+                continue;
+            }
+            let package = node_modules.join(&name);
+            if !package.join("package.json").is_file() {
+                continue;
+            }
+            let base = package.display().to_string();
+            entries.push(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
+                name: name.clone(),
+                base_url: base.clone(),
+                disabled: false,
+                has_fiber: true,
+                module_path: legacy_module_path(&name, Some(&base)),
+            });
+        }
+    }
     if entries.is_empty() {
         return;
     }

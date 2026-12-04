@@ -85,6 +85,7 @@ mod session_apps;
 mod session_menu;
 mod session_order;
 mod sessions;
+mod plugin_bridge;
 mod settings;
 mod settings_host;
 mod settings_remote;
@@ -1068,6 +1069,7 @@ impl Render for Hero {
             )
             .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
             .child(browser::sweep())
+            .child(plugin_bridge::sweep())
             .into_any_element()
     }
 }

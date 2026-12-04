@@ -333,6 +333,7 @@ mod tests {
             std::fs::write(root.join("index.html"), "<head></head><body>shell</body>").unwrap();
             std::fs::create_dir(root.join("gpui")).unwrap();
             std::fs::write(root.join("gpui/index.html"), "<body>GPUI</body>").unwrap();
+            std::fs::write(root.join("gpui/plugin-runtime.html"), "<body>plugins</body>").unwrap();
             std::fs::write(root.join("client-12345678_bg.wasm"), b"\0asm").unwrap();
             std::fs::write(root.join("large-12345678.wasm"), vec![b'x'; 300 * 1024]).unwrap();
             std::fs::write(root.join("app.js"), "export {}").unwrap();
@@ -464,6 +465,45 @@ mod tests {
                 StatusCode::FORBIDDEN
             );
         }
+    }
+
+    #[tokio::test]
+    async fn plugin_runtime_document_alone_gets_the_framed_plugin_policy() {
+        let Fixture {
+            mut router,
+            launch_target,
+            _dist,
+        } = fixture().await;
+        let exchange = router.call(get(&launch_target)).await.unwrap();
+        let set_cookie = exchange.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let authenticated = |path: &str| {
+            let mut request = get(path);
+            request.headers_mut().insert(
+                header::COOKIE,
+                HeaderValue::from_str(cookie_pair(&set_cookie)).unwrap(),
+            );
+            request
+        };
+        let runtime = router
+            .call(authenticated(super::super::security::PLUGIN_RUNTIME_PATH))
+            .await
+            .unwrap();
+        assert_eq!(runtime.status(), StatusCode::OK);
+        assert_eq!(
+            runtime.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(runtime.headers()["x-frame-options"], "SAMEORIGIN");
+        let shell = router.call(authenticated("/gpui/")).await.unwrap();
+        assert_eq!(shell.status(), StatusCode::OK);
+        assert_eq!(
+            shell.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::CONTENT_SECURITY_POLICY
+        );
+        assert_eq!(shell.headers()["x-frame-options"], "DENY");
     }
 
     #[tokio::test]
