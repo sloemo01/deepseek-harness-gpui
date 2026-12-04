@@ -549,9 +549,11 @@ fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], wrap: bool, cx: &A
 /// The comparison of one file: unified, or side by side when `split` and the
 /// change has both sides; long lines wrap when `wrap`.
 thread_local! {
-    /// Horizontal scroll offset shared by the two split-diff columns, so they
-    /// scroll together as in the oracle `FileDiff`.
-    static SPLIT_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
+    /// Horizontal scroll offset of each comparison's two split-diff columns,
+    /// shared by the pair so they scroll together as in the oracle
+    /// `FileDiff`, and kept per comparison so each tab keeps its own offset.
+    static SPLIT_SCROLL: std::cell::RefCell<std::collections::HashMap<String, gpui::ScrollHandle>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
 fn diff_lines(
@@ -595,7 +597,8 @@ fn diff_lines(
     };
     // Side by side without wrapping: each side is a column of its own.
     let columns = (split && !wrap).then(|| {
-        let shared = SPLIT_SCROLL.with(Clone::clone);
+        let key = format!("{:?}/{}/{}", diff.session, diff.seq, diff.index);
+        let shared = SPLIT_SCROLL.with_borrow_mut(|handles| handles.entry(key).or_default().clone());
         let column = |old_side: bool| {
             div()
                 .id(if old_side { "diff-left" } else { "diff-right" })
