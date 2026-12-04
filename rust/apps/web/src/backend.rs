@@ -1234,6 +1234,7 @@ fn settings_defaults() -> Value {
         "permission": {"defaultPreset": null},
         "action-cards": {"enabled": true},
         "session-log-deepseek": {"enabled": false},
+        (crate::session_trash::SETTINGS_NAMESPACE): {},
         "llm": {"providers": {}},
         "agent-loop": {},
         "bash-sandbox": {},
@@ -1553,6 +1554,13 @@ impl SettingsBackend {
                 .entry(ns.clone())
                 .or_insert_with(|| json!({"value": value, "revision": 0}));
         }
+        if let Some(saved) = rows
+            .get(crate::session_trash::SETTINGS_NAMESPACE)
+            .and_then(|row| row.get("value"))
+        {
+            crate::session_trash::validate_settings(saved)
+                .map_err(|message| format!("invalid settings store: {message}"))?;
+        }
         let file = Arc::new(file);
         let state = Arc::new(SyncMutex::new(rows));
         let events = Arc::new(SyncMutex::new(None));
@@ -1574,6 +1582,27 @@ impl SettingsBackend {
         };
         backend.persist().await.map_err(|error| error.message)?;
         Ok(backend)
+    }
+
+    /// Saved value of the `session-trash` namespace, or an empty object.
+    fn trash_settings(&self) -> Value {
+        self.state
+            .lock()
+            .expect("settings state poisoned")
+            .get(crate::session_trash::SETTINGS_NAMESPACE)
+            .and_then(|row| row.get("value"))
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    }
+
+    /// Days a trashed session is kept: the saved setting, else `fallback`.
+    pub(crate) fn trash_retention_days(&self, fallback: u32) -> u32 {
+        crate::session_trash::saved_retention_days(&self.trash_settings()).unwrap_or(fallback)
+    }
+
+    /// Age below which an unreferenced attachment is kept: the saved setting, else `fallback`.
+    pub(crate) fn attachment_sweep_grace(&self, fallback: Duration) -> Duration {
+        crate::session_trash::saved_sweep_grace(&self.trash_settings()).unwrap_or(fallback)
     }
 
     /// Apply saved subagent limits to the running service, now and on each write.
@@ -1721,6 +1750,15 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
+            if namespace == crate::session_trash::SETTINGS_NAMESPACE {
+                crate::session_trash::validate_settings(&next).map_err(|message| {
+                    RemoteFailure::with_details(
+                        "settings/rejected",
+                        message,
+                        json!({"ns": namespace}).as_object().expect("details object").clone(),
+                    )
+                })?;
+            }
             if next == before {
                 false
             } else {
@@ -6555,7 +6593,7 @@ impl BrowserBackend {
             }
         }
         let root = self.attachment_root.clone();
-        let grace = self.attachment_sweep_grace;
+        let grace = self.settings.attachment_sweep_grace(self.attachment_sweep_grace);
         let swept = tokio::task::spawn_blocking(move || {
             dsh_attachment_attachment_local::units::u009b::sweep::sweep_unreferenced(
                 &root,
@@ -6688,7 +6726,7 @@ impl BrowserBackend {
     /// session stays trashed for the next run.
     pub async fn purge_expired_trash(&self, now_ms: i64) -> Vec<String> {
         let mut purged = Vec::new();
-        for id in self.trash.expired(now_ms, self.trash_retention_days) {
+        for id in self.trash.expired(now_ms, self.settings.trash_retention_days(self.trash_retention_days)) {
             match self.purge_one(&id).await {
                 Ok(_) => purged.push(id),
                 Err(error) => tracing::warn!("auto-purging trashed session \"{id}\" failed: {}", error.message),
@@ -6753,7 +6791,7 @@ impl BrowserBackend {
         }
         encode(json!({
             "items": items,
-            "retentionDays": self.trash_retention_days,
+            "retentionDays": self.settings.trash_retention_days(self.trash_retention_days),
             "nowMs": now_ms(),
         }))
     }
@@ -10186,6 +10224,39 @@ mod tests {
         )
         .await
         .expect("write settings document");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn session_trash_settings_validate_on_write_and_override_the_fallback() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let fallback = Duration::from_secs(86_400);
+        assert_eq!(settings.trash_retention_days(30), 30);
+        assert_eq!(settings.attachment_sweep_grace(fallback), fallback);
+        for invalid in [
+            json!({"retentionDays": 0}),
+            json!({"retentionDays": "soon"}),
+            json!({"attachmentSweepGraceSeconds": -5}),
+            json!({"unknown": true}),
+        ] {
+            let rejected = settings
+                .update("session-trash".into(), invalid, None)
+                .await
+                .expect_err("invalid trash settings are rejected");
+            assert_eq!(rejected.code, "settings/rejected");
+        }
+        assert_eq!(settings.trash_retention_days(30), 30, "a rejected write saves nothing");
+        settings
+            .update(
+                "session-trash".into(),
+                json!({"retentionDays": 7, "attachmentSweepGraceSeconds": 90}),
+                None,
+            )
+            .await
+            .expect("valid trash settings are saved");
+        assert_eq!(settings.trash_retention_days(30), 7);
+        assert_eq!(settings.attachment_sweep_grace(fallback), Duration::from_secs(90));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

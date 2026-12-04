@@ -84,6 +84,70 @@ pub fn sweep_grace_from_env() -> Result<std::time::Duration, String> {
     }
 }
 
+/// Settings namespace that holds the saved trash and attachment cleanup values.
+pub const SETTINGS_NAMESPACE: &str = "session-trash";
+
+/// Longest attachment cleanup grace period [`validate_settings`] accepts: one year.
+pub const MAX_SWEEP_GRACE_SECONDS: u64 = 365 * 24 * 60 * 60;
+
+/// Validate a saved `session-trash` namespace value.
+///
+/// The value is an object that may hold `retentionDays` (an integer in
+/// `1..=`[`MAX_RETENTION_DAYS`]) and `attachmentSweepGraceSeconds` (an integer
+/// in `0..=`[`MAX_SWEEP_GRACE_SECONDS`]); absent fields fall back to the
+/// environment variables or the defaults. Other fields are rejected.
+///
+/// # Errors
+/// Returns a message naming the offending field.
+pub fn validate_settings(value: &serde_json::Value) -> Result<(), String> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("settings namespace \"{SETTINGS_NAMESPACE}\" must be an object"))?;
+    for (key, field) in object {
+        match key.as_str() {
+            "retentionDays" => {
+                let days = field
+                    .as_u64()
+                    .and_then(|days| u32::try_from(days).ok())
+                    .ok_or_else(|| format!("retentionDays must be an integer, got {field}"))?;
+                validate_retention_days(days).map_err(|_| {
+                    format!("retentionDays must be between 1 and {MAX_RETENTION_DAYS}, got {days}")
+                })?;
+            }
+            "attachmentSweepGraceSeconds" => {
+                let seconds = field.as_u64().filter(|seconds| *seconds <= MAX_SWEEP_GRACE_SECONDS);
+                if seconds.is_none() {
+                    return Err(format!(
+                        "attachmentSweepGraceSeconds must be an integer between 0 and {MAX_SWEEP_GRACE_SECONDS}, got {field}"
+                    ));
+                }
+            }
+            other => {
+                return Err(format!(
+                    "unknown field \"{other}\" in settings namespace \"{SETTINGS_NAMESPACE}\""
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Retention days saved in a validated `session-trash` value, if any.
+pub fn saved_retention_days(value: &serde_json::Value) -> Option<u32> {
+    value
+        .get("retentionDays")?
+        .as_u64()
+        .and_then(|days| u32::try_from(days).ok())
+}
+
+/// Attachment cleanup grace period saved in a validated `session-trash` value, if any.
+pub fn saved_sweep_grace(value: &serde_json::Value) -> Option<std::time::Duration> {
+    value
+        .get("attachmentSweepGraceSeconds")?
+        .as_u64()
+        .map(std::time::Duration::from_secs)
+}
+
 /// File-backed trashed-session set; every mutation is written before it returns.
 pub struct TrashStore {
     path: PathBuf,
@@ -247,6 +311,29 @@ mod tests {
         assert!(trash.expired(29 * MS_PER_DAY, 30).is_empty());
         assert_eq!(trash.expired(30 * MS_PER_DAY, 30), ["old"]);
         assert_eq!(trash.expired(41 * MS_PER_DAY, 30).len(), 2);
+    }
+
+    #[test]
+    fn saved_settings_are_validated() {
+        use serde_json::json;
+        assert!(validate_settings(&json!({})).is_ok());
+        assert!(validate_settings(&json!({"retentionDays": 7, "attachmentSweepGraceSeconds": 0})).is_ok());
+        for bad in [
+            json!({"retentionDays": 0}),
+            json!({"retentionDays": 3651}),
+            json!({"retentionDays": "7"}),
+            json!({"retentionDays": 1.5}),
+            json!({"attachmentSweepGraceSeconds": -1}),
+            json!({"attachmentSweepGraceSeconds": MAX_SWEEP_GRACE_SECONDS + 1}),
+            json!({"unknown": 1}),
+            json!([]),
+        ] {
+            assert!(validate_settings(&bad).is_err(), "{bad} should be rejected");
+        }
+        let saved = json!({"retentionDays": 7, "attachmentSweepGraceSeconds": 90});
+        assert_eq!(saved_retention_days(&saved), Some(7));
+        assert_eq!(saved_sweep_grace(&saved), Some(std::time::Duration::from_secs(90)));
+        assert_eq!(saved_retention_days(&json!({})), None);
     }
 
     #[test]
