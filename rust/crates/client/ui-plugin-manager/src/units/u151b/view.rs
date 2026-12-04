@@ -1147,12 +1147,21 @@ fn package_detail(
     );
     if let Some(version) = &pkg.version {
         title_row = title_row.child(
-            tag(
-                copy.text("versionTag", &[("version", version)]),
-                TagTone::Neutral,
-                cx,
-            )
-            .into_any_element(),
+            {
+                // Oracle `.versionTag`: tabular numerals.
+                let mut font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+                font.features = dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![(
+                    "tnum".into(),
+                    1,
+                )]));
+                tag(
+                    copy.text("versionTag", &[("version", version)]),
+                    TagTone::Neutral,
+                    cx,
+                )
+                .font(font)
+                .into_any_element()
+            },
         );
     }
     if beta {

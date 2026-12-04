@@ -1630,11 +1630,17 @@ fn package_detail(
 
     let mut tags = Vec::new();
     if let Some(version) = &pkg.version {
-        tags.push(tag(
-            tr(locale, "versionTag", &[("version", version)]),
-            None,
-            cx,
-        ));
+        // Oracle `.versionTag`: tabular numerals.
+        let mut font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+        font.features =
+            dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+        tags.push(
+            div()
+                .flex_none()
+                .font(font)
+                .child(tag(tr(locale, "versionTag", &[("version", version)]), None, cx))
+                .into_any_element(),
+        );
     }
     if beta {
         tags.push(tag(
