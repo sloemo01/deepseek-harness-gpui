@@ -10,7 +10,7 @@ To do each one:
 3. Respect `prefers-reduced-motion` where the CSS does.
 4. Compare it frame by frame against the TS UI.
 
-## [ ] `spin` — `apps/desktop/renderer/policy-login-loading.html:32`
+## [x] `spin` — `apps/desktop/renderer/policy-login-loading.html:32` — N/A: Electron-only renderer page, not served by the Web app
 
 Used by:
 ```css
@@ -21,7 +21,7 @@ Keyframes:
       @keyframes spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `reload-spin` — `apps/desktop/renderer/update-dialog.css:41`
+## [x] `reload-spin` — `apps/desktop/renderer/update-dialog.css:41` — N/A: Electron-only renderer page, not served by the Web app
 
 Used by:
 ```css
@@ -608,7 +608,7 @@ Keyframes:
 }
 ```
 
-## [ ] `pageEnter` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:15`
+## [x] `pageEnter` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:15` — N/A: desktop-only onboarding
 
 Used by:
 ```css
@@ -622,7 +622,7 @@ Keyframes:
 }
 ```
 
-## [ ] `borderSweep` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:206`
+## [x] `borderSweep` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:206` — N/A: desktop-only onboarding
 
 Used by:
 ```css
@@ -636,7 +636,7 @@ Keyframes:
 }
 ```
 
-## [ ] `iconEnter` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:224`
+## [x] `iconEnter` — `packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css:224` — N/A: desktop-only onboarding
 
 Used by:
 ```css
@@ -650,7 +650,7 @@ Keyframes:
 }
 ```
 
-## [ ] `onboardingExit` — `packages/client/ui-settings-account/src/client/OnboardingSurface.module.css:20`
+## [x] `onboardingExit` — `packages/client/ui-settings-account/src/client/OnboardingSurface.module.css:20` — N/A: desktop-only onboarding
 
 Used by:
 ```css
@@ -686,7 +686,7 @@ Keyframes:
 @keyframes spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `spin` — `packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css:73`
+## [x] `spin` — `packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css:73` — N/A: desktop update channel row
 
 Used by:
 ```css
@@ -699,7 +699,7 @@ Keyframes:
 }
 ```
 
-## [ ] `spin` — `packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css:49`
+## [x] `spin` — `packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css:49` — N/A: desktop update indicator
 
 Used by:
 ```css
@@ -908,7 +908,7 @@ Keyframes:
 }
 ```
 
-## [ ] `spin` — `packages/client/web/src/boot-page.module.css:69`
+## [x] `spin` — `packages/client/web/src/boot-page.module.css:69` — N/A: JS boot page replaced by the wasm loader
 
 Used by:
 ```css
@@ -921,7 +921,7 @@ Keyframes:
 }
 ```
 
-## [ ] `cot-translation-spin` — `packages/experimental/client-ui-cot-translation/src/client/Translation.module.css:17`
+## [x] `cot-translation-spin` — `packages/experimental/client-ui-cot-translation/src/client/Translation.module.css:17` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -932,7 +932,7 @@ Keyframes:
 @keyframes cot-translation-spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `forge-skeleton-pulse` — `packages/experimental/client-ui-forge/src/client/ChangesLoading.module.css:21`
+## [x] `forge-skeleton-pulse` — `packages/experimental/client-ui-forge/src/client/ChangesLoading.module.css:21` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -947,7 +947,7 @@ Keyframes:
 }
 ```
 
-## [ ] `lens-spin` — `packages/experimental/client-ui-forge/src/client/LensFilter.module.css:63`
+## [x] `lens-spin` — `packages/experimental/client-ui-forge/src/client/LensFilter.module.css:63` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -962,7 +962,7 @@ Keyframes:
 }
 ```
 
-## [ ] `forge-refresh-turn` — `packages/experimental/client-ui-forge/src/client/RefreshGlyph.module.css:9`
+## [x] `forge-refresh-turn` — `packages/experimental/client-ui-forge/src/client/RefreshGlyph.module.css:9` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -975,7 +975,7 @@ Keyframes:
 }
 ```
 
-## [ ] `forge-refresh-dim` — `packages/experimental/client-ui-forge/src/client/RefreshGlyph.module.css:20`
+## [x] `forge-refresh-dim` — `packages/experimental/client-ui-forge/src/client/RefreshGlyph.module.css:20` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -988,7 +988,7 @@ Keyframes:
 }
 ```
 
-## [ ] `timeline-enter` — `packages/experimental/timeline/src/client/timeline.css:63`
+## [x] `timeline-enter` — `packages/experimental/timeline/src/client/timeline.css:63` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
@@ -1000,7 +1000,7 @@ Keyframes:
 @keyframes timeline-enter{from{opacity:.65}to{opacity:1}}
 ```
 
-## [ ] `timeline-flow` — `packages/experimental/timeline/src/client/timeline.css:106`
+## [x] `timeline-flow` — `packages/experimental/timeline/src/client/timeline.css:106` — N/A: experimental package not shipped in the Web profile
 
 Used by:
 ```css
