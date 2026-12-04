@@ -30,7 +30,7 @@ const SELECT: &[(Locale, &str)] = &[
     (Locale::Pt, "Selecionar sessões"),
 ];
 
-const SELECTED: &[(Locale, &str)] = &[
+pub(super) const SELECTED: &[(Locale, &str)] = &[
     (Locale::Zh, "已选择 {count} 个"),
     (Locale::En, "{count} selected"),
     (Locale::Ja, "{count} 件選択中"),
@@ -41,7 +41,7 @@ const SELECTED: &[(Locale, &str)] = &[
     (Locale::Pt, "{count} selecionada(s)"),
 ];
 
-const SELECT_ALL: &[(Locale, &str)] = &[
+pub(super) const SELECT_ALL: &[(Locale, &str)] = &[
     (Locale::Zh, "全选"),
     (Locale::En, "Select all"),
     (Locale::Ja, "すべて選択"),
@@ -52,7 +52,7 @@ const SELECT_ALL: &[(Locale, &str)] = &[
     (Locale::Pt, "Selecionar tudo"),
 ];
 
-const CLEAR_ALL: &[(Locale, &str)] = &[
+pub(super) const CLEAR_ALL: &[(Locale, &str)] = &[
     (Locale::Zh, "取消全选"),
     (Locale::En, "Clear all"),
     (Locale::Ja, "すべて解除"),
@@ -99,35 +99,35 @@ const DELETE_SESSIONS: &[(Locale, &str)] = &[
 const DELETE_SESSIONS_DESC: &[(Locale, &str)] = &[
     (
         Locale::Zh,
-        "{count} 个会话及其子代理的记录将被永久删除，正在运行的任务会停止。工作区中的文件不受影响。此操作无法撤销。",
+        "{count} 个会话将移至回收站，正在运行的任务会停止。{days} 天内可以恢复，之后将被永久删除。工作区中的文件不受影响。",
     ),
     (
         Locale::En,
-        "{count} sessions and their subagents will be permanently deleted, and anything still running will stop. Files in the workspace are not affected. This cannot be undone.",
+        "{count} sessions move to Trash and anything still running will stop. You can restore them for {days} days, then they are deleted permanently. Files in the workspace are not affected.",
     ),
     (
         Locale::Ja,
-        "{count} 件のセッションとそのサブエージェントは完全に削除され、実行中の処理は停止します。ワークスペースのファイルには影響しません。この操作は元に戻せません。",
+        "{count} 件のセッションはゴミ箱に移動し、実行中の処理は停止します。{days} 日間は復元でき、その後は完全に削除されます。ワークスペースのファイルには影響しません。",
     ),
     (
         Locale::Es,
-        "{count} sesiones y sus subagentes se eliminarán de forma permanente y se detendrá todo lo que esté en ejecución. Los archivos del espacio de trabajo no se verán afectados. Esta acción no se puede deshacer.",
+        "{count} sesiones se moverán a la Papelera y se detendrá todo lo que esté en ejecución. Podrás restaurarlas durante {days} días; después se eliminarán de forma permanente. Los archivos del espacio de trabajo no se verán afectados.",
     ),
     (
         Locale::Fr,
-        "{count} sessions et leurs sous-agents seront définitivement supprimés, et tout ce qui est en cours s’arrêtera. Les fichiers de l’espace de travail ne sont pas concernés. Cette action est irréversible.",
+        "{count} sessions seront déplacées vers la corbeille et tout ce qui est en cours s’arrêtera. Vous pouvez les restaurer pendant {days} jours, puis elles seront supprimées définitivement. Les fichiers de l’espace de travail ne sont pas concernés.",
     ),
     (
         Locale::De,
-        "{count} Sitzungen und die zugehörigen Subagenten werden endgültig gelöscht, und alles, was noch läuft, wird beendet. Dateien im Arbeitsbereich sind nicht betroffen. Dies kann nicht rückgängig gemacht werden.",
+        "{count} Sitzungen werden in den Papierkorb verschoben und alles, was noch läuft, wird beendet. Du kannst sie {days} Tage lang wiederherstellen, danach werden sie endgültig gelöscht. Dateien im Arbeitsbereich sind nicht betroffen.",
     ),
     (
         Locale::Ru,
-        "Сеансы ({count}) и их субагенты будут удалены навсегда, а всё, что ещё выполняется, остановится. Файлы рабочей области не затрагиваются. Это действие нельзя отменить.",
+        "Сеансы ({count}) будут перемещены в корзину, а всё, что ещё выполняется, остановится. Их можно восстановить в течение {days} дн., после чего они будут удалены навсегда. Файлы рабочей области не затрагиваются.",
     ),
     (
         Locale::Pt,
-        "{count} sessões e seus subagentes serão excluídos permanentemente, e tudo o que estiver em execução será interrompido. Os arquivos do espaço de trabalho não são afetados. Esta ação não pode ser desfeita.",
+        "{count} sessões serão movidas para a lixeira e tudo o que estiver em execução será interrompido. Você pode restaurá-las por {days} dias; depois elas serão excluídas permanentemente. Os arquivos do espaço de trabalho não são afetados.",
     ),
 ];
 
@@ -182,16 +182,18 @@ pub(super) fn delete_sessions_label(count: usize, cx: &gpui::App) -> SharedStrin
 }
 
 /// Body of the dialog for `count` sessions.
-pub(super) fn delete_sessions_description(count: usize, cx: &gpui::App) -> SharedString {
+pub(super) fn delete_sessions_description(count: usize, days: u32, cx: &gpui::App) -> SharedString {
     counted(DELETE_SESSIONS_DESC, count, cx)
+        .replace("{days}", &days.to_string())
+        .into()
 }
 
 /// `session/deleteMany` result.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DeleteManyResult {
-    /// Every removed session, subagents included.
-    deleted_session_ids: Vec<String>,
+    /// The requested sessions now in the Trash.
+    deleted: Vec<String>,
     failed: Vec<serde_json::Value>,
 }
 
@@ -343,12 +345,10 @@ impl Hero {
                 let failed = match result {
                     Ok(None) => 0,
                     Ok(Some(result)) => {
-                        for id in &result.deleted_session_ids {
-                            super::panels::store::forget(id);
-                        }
                         for failure in &result.failed {
                             log::warn!("session/deleteMany refused: {failure}");
                         }
+                        hero.show_trashed_toast(result.deleted, window, cx);
                         result.failed.len()
                     }
                     Err(error) => {
@@ -368,6 +368,7 @@ impl Hero {
                     hero.show_warning_toast(label, window, cx);
                 }
                 hero.sessions.selection = None;
+                hero.refresh_trash(window, cx);
                 hero.refresh_sessions(window, cx);
                 hero.publish_sessions(window, cx);
             });

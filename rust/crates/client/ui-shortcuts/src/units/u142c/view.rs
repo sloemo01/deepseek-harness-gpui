@@ -1312,7 +1312,7 @@ impl ReferenceView {
             .focusable()
             .on_key_down(cx.listener(Self::panel_key_down))
             .relative()
-            .mt(px(30.))
+            .top(px(30.))
             .w(px(480.))
             .max_w_full()
             .h(px(600.))

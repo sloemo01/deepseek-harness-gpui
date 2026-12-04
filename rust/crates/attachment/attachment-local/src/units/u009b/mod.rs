@@ -5,6 +5,7 @@
 //! management, bounded compression concurrency, and request-image variants.
 
 pub mod canonical_store;
+pub mod sweep;
 mod request_image;
 
 use std::path::{Path, PathBuf};

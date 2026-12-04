@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dsh_client_ui_shortcuts::units::u142c::{
-    self as ui, Chord, ConfigStatus, Modifier, Platform, ReferenceView, Row, SaveResult, Snapshot,
+    self as ui, Chord, ConfigStatus, Group, Modifier, Platform, ReferenceView, Row, SaveResult, Snapshot,
     Write, WriteEvent, gpui_key_identity,
 };
 use dsh_ui_prelude::Locale;
@@ -33,30 +33,23 @@ struct Command {
 const COMMANDS: &[Command] = &[
     Command {
         id: "shortcuts.open",
-        label: "Show keyboard shortcuts",
+        label: "Open keyboard shortcuts",
         aliases: &["shortcuts", "keyboard shortcuts"],
         code: "Slash",
         extra: None,
     },
     Command {
-        id: "settings.open",
-        label: "Open settings",
-        aliases: &["settings", "preferences"],
-        code: "Comma",
+        id: "session.new",
+        label: "New Session",
+        aliases: &["new chat"],
+        code: "KeyN",
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "session.fork",
-        label: "Fork session",
-        aliases: &["fork session"],
-        code: "KeyF",
-        extra: Some(Modifier::Shift),
-    },
-    Command {
-        id: "session.new",
-        label: "New session",
-        aliases: &["new chat"],
-        code: "KeyN",
+        id: "sidebar.left.toggle",
+        label: "Toggle left sidebar",
+        aliases: &["sidebar"],
+        code: "KeyB",
         extra: Some(Modifier::Alt),
     },
     Command {
@@ -81,6 +74,13 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Alt),
     },
     Command {
+        id: "session.fork",
+        label: "Fork session",
+        aliases: &["fork session"],
+        code: "KeyF",
+        extra: Some(Modifier::Shift),
+    },
+    Command {
         id: "session.archive",
         label: "Archive session",
         aliases: &[],
@@ -88,18 +88,18 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "session.toggleRead",
-        label: "Toggle unread",
-        aliases: &["mark as read", "mark as unread"],
-        code: "KeyU",
-        extra: Some(Modifier::Shift),
+        id: "settings.open",
+        label: "Open settings",
+        aliases: &["settings", "preferences"],
+        code: "Comma",
+        extra: Some(Modifier::Alt),
     },
     Command {
-        id: "sidebar.left.toggle",
-        label: "Toggle left sidebar",
-        aliases: &["sidebar"],
-        code: "KeyB",
-        extra: Some(Modifier::Alt),
+        id: "workspace.openLocal",
+        label: "Open locally",
+        aliases: &["open workspace locally", "open in app"],
+        code: "KeyO",
+        extra: Some(Modifier::Shift),
     },
     Command {
         id: "sidebar.right.toggle",
@@ -124,31 +124,38 @@ const COMMANDS: &[Command] = &[
     },
     Command {
         id: "pane.split",
-        label: "Split pane",
+        label: "Split",
         aliases: &["split", "panel"],
         code: "Backslash",
         extra: None,
     },
     Command {
         id: "pane.fullscreen.toggle",
-        label: "Toggle pane fullscreen",
+        label: "Toggle panel fullscreen",
         aliases: &["fullscreen", "panel"],
         code: "Enter",
         extra: Some(Modifier::Alt),
     },
     Command {
+        id: "page.refresh",
+        label: "Refresh current page",
+        aliases: &["refresh", "page"],
+        code: "KeyR",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
         id: "page.close",
-        label: "Close page",
+        label: "Close current page or window",
         aliases: &["close", "page"],
         code: "KeyW",
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "page.refresh",
-        label: "Refresh page",
-        aliases: &["refresh", "page"],
-        code: "KeyR",
-        extra: Some(Modifier::Alt),
+        id: "session.toggleRead",
+        label: "Toggle read/unread",
+        aliases: &["mark as read", "mark as unread"],
+        code: "KeyU",
+        extra: Some(Modifier::Shift),
     },
 ];
 
@@ -330,6 +337,30 @@ impl State {
                 fixed.label,
                 fixed.group,
                 fixed.keys.iter().map(|key| (*key).to_string()).collect(),
+            )
+        }));
+        // Composer and approval keys the original registers as fixed rows of its own plugins.
+        let composer_and_approval: [(&str, &str, Group, &[&str]); 8] = [
+            (
+                "fixed.input.a-queue",
+                "Use the complementary Queue / Steer action",
+                Group::Input,
+                &["Ctrl", "Enter"],
+            ),
+            ("fixed.input.b-reference", "Open reference menu", Group::Input, &["@"]),
+            ("fixed.input.c-newline", "New line", Group::Input, &["Shift", "Enter"]),
+            ("fixed.input.d-send", "Send message", Group::Input, &["Enter"]),
+            ("fixed.input.e-command", "Open command menu", Group::Input, &["/"]),
+            ("response.stop", "Stop generating", Group::Input, &["Esc", "Esc"]),
+            ("fixed.approval.allow", "Allow", Group::Approval, &["Enter"]),
+            ("fixed.approval.reject", "Reject", Group::Approval, &["Esc"]),
+        ];
+        rows.extend(composer_and_approval.into_iter().map(|(id, label, group, keys)| {
+            Row::fixed(
+                id,
+                label,
+                group,
+                keys.iter().map(|key| (*key).to_string()).collect(),
             )
         }));
         rows.sort_by(|left, right| ui::row_sort_key(&left.id).cmp(&ui::row_sort_key(&right.id)));

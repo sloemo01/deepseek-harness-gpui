@@ -4,7 +4,7 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -2493,6 +2493,12 @@ pub struct BrowserBackendOptions {
     pub plugin_profile_dir: Option<PathBuf>,
     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
     pub workspace_file_max_entries: usize,
+    /// Days a trashed session is kept before it is purged; validated by
+    /// [`crate::session_trash::validate_retention_days`] when the backend opens.
+    pub trash_retention_days: u32,
+    /// Age below which an unreferenced attachment object is kept, so an upload
+    /// that no session log mentions yet survives the cleanup.
+    pub attachment_sweep_grace: Duration,
 }
 
 impl Default for BrowserBackendOptions {
@@ -2511,6 +2517,8 @@ impl Default for BrowserBackendOptions {
             compose_plugin_manager: true,
             plugin_profile_dir: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+            trash_retention_days: crate::session_trash::DEFAULT_RETENTION_DAYS,
+            attachment_sweep_grace: Duration::from_secs(24 * 60 * 60),
         }
     }
 }
@@ -3334,6 +3342,16 @@ pub struct BrowserBackend {
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     session_create_lock: AsyncMutex<()>,
+    /// Trashed sessions: hidden from every list, restorable until purged.
+    trash: crate::session_trash::TrashStore,
+    /// Days a trashed session is kept before the automatic purge.
+    trash_retention_days: u32,
+    /// Versioned attachment store root swept for unreferenced objects.
+    attachment_root: PathBuf,
+    /// Unreferenced attachment objects younger than this are kept.
+    attachment_sweep_grace: Duration,
+    /// Spill store of the booted profile, when it has one.
+    spill: SyncMutex<Option<Arc<dyn dsh_spill_spill::units::u029b::SpillStore>>>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     /// Canonical slash-command registry owning the `commands/list` Remote
     /// surface. Command plugins register into this one runtime as their
@@ -3527,6 +3545,8 @@ impl BrowserBackend {
         if options.workspace_file_max_entries == 0 {
             return Err("workspaceFileMaxEntries must be at least 1".into());
         }
+        crate::session_trash::validate_retention_days(options.trash_retention_days)?;
+        let trash = crate::session_trash::TrashStore::open(&state_root.join("session-trash.json"))?;
         let workspace_root = state_root.join("workspace");
         let session_root = state_root.join("sessions");
         std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
@@ -4008,6 +4028,16 @@ impl BrowserBackend {
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             session_create_lock: AsyncMutex::new(()),
+            trash,
+            trash_retention_days: options.trash_retention_days,
+            attachment_root: options
+                .attachment_home
+                .clone()
+                .unwrap_or_else(|| state_root.to_path_buf())
+                .join("attachments")
+                .join("v1"),
+            attachment_sweep_grace: options.attachment_sweep_grace,
+            spill: SyncMutex::new(None),
             command_serving: SyncMutex::new(None),
             skills: browser_skills,
             command_runtime: options
@@ -4067,6 +4097,20 @@ impl BrowserBackend {
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         let weak = Arc::downgrade(&backend);
+        {
+            // Purge expired trash at startup and once a day while the backend lives.
+            let weak = weak.clone();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(Duration::from_secs(24 * 60 * 60));
+                loop {
+                    tick.tick().await;
+                    let Some(backend) = weak.upgrade() else {
+                        return;
+                    };
+                    backend.purge_expired_trash(now_ms()).await;
+                }
+            });
+        }
         backend
             .agent_host
             .live_registry()
@@ -4431,20 +4475,37 @@ impl BrowserBackend {
         })
     }
 
+    /// Wire view of `workspace` without its trashed sessions.
+    fn workspace_view(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
+        let mut view = workspace_view(workspace);
+        let trashed = self.trash.ids();
+        if !trashed.is_empty() {
+            view.session_ids.retain(|id| !trashed.contains(id));
+        }
+        view
+    }
+
     fn baseline(&self) -> WorkspaceBaseline {
         WorkspaceBaseline {
-            items: self.workspace.list().iter().map(workspace_view).collect(),
+            items: self
+                .workspace
+                .list()
+                .iter()
+                .map(|workspace| self.workspace_view(workspace))
+                .collect(),
             archived_session_ids: self
                 .workspace
                 .archived_session_ids()
                 .into_iter()
                 .map(|id| id.as_str().to_owned())
+                .filter(|id| !self.trash.contains(id))
                 .collect(),
             pinned_session_ids: self
                 .workspace
                 .pinned_session_ids()
                 .into_iter()
                 .map(|id| id.as_str().to_owned())
+                .filter(|id| !self.trash.contains(id))
                 .collect(),
         }
     }
@@ -4455,7 +4516,7 @@ impl BrowserBackend {
 
     fn emit_workspace_upsert(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) {
         self.emit_workspace(WorkspaceFollowFrame::Upsert {
-            workspace: Box::new(workspace_view(workspace)),
+            workspace: Box::new(self.workspace_view(workspace)),
         });
     }
 
@@ -5363,7 +5424,7 @@ impl BrowserBackend {
                 self.emit_workspace_order();
             }
             encode(Some(WorkspaceValue {
-                workspace: workspace_view(workspace),
+                workspace: self.workspace_view(workspace),
             }))
         } else {
             Ok(Value::Null)
@@ -5396,7 +5457,7 @@ impl BrowserBackend {
             .await
             .map_err(invalid_path)?;
         let created = before != Some(workspace.id.as_str().to_owned());
-        let view = workspace_view(&workspace);
+        let view = self.workspace_view(&workspace);
         if created {
             self.emit_workspace_upsert(&workspace);
             self.emit_workspace_order();
@@ -5443,7 +5504,7 @@ impl BrowserBackend {
             self.emit_workspace_upsert(&workspace);
         }
         encode(WorkspaceValue {
-            workspace: workspace_view(&workspace),
+            workspace: self.workspace_view(&workspace),
         })
     }
 
@@ -5530,7 +5591,7 @@ impl BrowserBackend {
             })?;
         self.emit_workspace_upsert(&workspace);
         encode(WorkspaceValue {
-            workspace: workspace_view(&workspace),
+            workspace: self.workspace_view(&workspace),
         })
     }
 
@@ -5800,13 +5861,65 @@ impl BrowserBackend {
     }
 
     async fn session_list(&self) -> Result<Value, RemoteFailure> {
+        encode(SessionListValue {
+            items: self.summary_rows(false).await?,
+        })
+    }
+
+    /// Ids hidden from lists: trashed sessions and their subagents.
+    fn trash_hidden(&self, headers: &[&CoreSessionHeader]) -> HashSet<String> {
+        let trashed = self.trash.ids();
+        if trashed.is_empty() {
+            return trashed;
+        }
+        let parents = headers
+            .iter()
+            .map(|header| {
+                (
+                    header.id.as_str(),
+                    header
+                        .origin
+                        .as_ref()
+                        .and_then(|_| header.parent_session.as_ref().map(|id| id.as_str())),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let mut hidden = trashed.clone();
+        for header in headers {
+            let mut current = Some(header.id.as_str());
+            while let Some(id) = current {
+                if trashed.contains(id) {
+                    hidden.insert(header.id.as_str().to_owned());
+                    break;
+                }
+                current = parents.get(id).copied().flatten();
+            }
+        }
+        hidden
+    }
+
+    /// Summary rows, newest first: the listed sessions, or only the trashed
+    /// roots when `trashed_only`.
+    async fn summary_rows(&self, trashed_only: bool) -> Result<Vec<SessionSummary>, RemoteFailure> {
         let snapshots = self
             .persistence
             .list()
             .await
             .map_err(|error| failure("session/list-failed", error.to_string()))?;
+        let headers = snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>();
+        let hidden = self.trash_hidden(&headers);
+        let trashed = self.trash.ids();
         let mut items = Vec::new();
         for snapshot in snapshots {
+            let id = snapshot.header.id.as_str();
+            let wanted = if trashed_only {
+                trashed.contains(id)
+            } else {
+                !hidden.contains(id)
+            };
+            if !wanted {
+                continue;
+            }
             let mut updated_at = snapshot.header.created_at as i64;
             let mut blank = snapshot.event_count.unwrap_or(0) == 0;
             let mut projections = None;
@@ -5846,7 +5959,7 @@ impl BrowserBackend {
             });
         }
         items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
-        encode(SessionListValue { items })
+        Ok(items)
     }
 
     async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
@@ -5868,10 +5981,11 @@ impl BrowserBackend {
             .list()
             .await
             .map_err(|error| failure("session/list-failed", error.to_string()))?;
+        let hidden = self.trash_hidden(&snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>());
         let mut items = Vec::new();
         let mut has_more = false;
         for snapshot in snapshots {
-            if snapshot.header.cwd.is_none() {
+            if snapshot.header.cwd.is_none() || hidden.contains(snapshot.header.id.as_str()) {
                 continue;
             }
             let Ok((_header, events)) = self.read_session(snapshot.header.id.as_str()).await else {
@@ -6045,7 +6159,8 @@ impl BrowserBackend {
         }
         let _create_guard = self.session_create_lock.lock().await;
         let reusable = |session_id: &str| {
-            !self
+            !self.trash.contains(session_id)
+                && !self
                 .workspace
                 .archived_session_ids()
                 .iter()
@@ -6202,17 +6317,10 @@ impl BrowserBackend {
         })
     }
 
-    /// `session/delete`: stop one session and permanently remove its log, its
-    /// subagents' logs and its workspace entries. The oracle has no counterpart.
-    ///
-    /// Logs go before workspace entries: startup drops an entry without a log,
-    /// so an interrupted deletion never leaves a session that cannot open.
-    /// Children go before their parent, so a failure keeps the parent deletable.
-    async fn session_delete(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
-        const STOP_GRACE: Duration = Duration::from_secs(5);
-        let _create_guard = self.session_create_lock.lock().await;
-        let _mutation = self.workspace_mutations.lock().await;
-        let root = CoreSessionId::from(request.session_id.as_str());
+    /// The session `root` and its subagents, parents before children. A fork
+    /// also names its parent, but it is a conversation of its own.
+    async fn session_tree(&self, root: &str) -> Result<Vec<CoreSessionId>, RemoteFailure> {
+        let root = CoreSessionId::from(root);
         let headers = self
             .persistence
             .list()
@@ -6228,7 +6336,6 @@ impl BrowserBackend {
                 json!({ "sessionId": root.as_str() }),
             ));
         }
-        // A fork also names its parent, but it is a conversation of its own.
         let mut doomed = vec![root];
         let mut next = 0;
         while let Some(parent) = doomed.get(next).cloned() {
@@ -6242,25 +6349,34 @@ impl BrowserBackend {
                     .map(|header| header.id.clone()),
             );
         }
+        Ok(doomed)
+    }
 
-        // Parents stop first so none of them reacts to a child ending.
+    /// Stop the running work of `ids` the way archiving does: cancel the
+    /// agent, close the log, dispose the live agent and kill background jobs.
+    /// Parents stop first so none of them reacts to a child ending.
+    async fn stop_session_work(&self, ids: &[CoreSessionId]) {
+        const STOP_GRACE: Duration = Duration::from_secs(5);
         let agents = self.agent_host.live_registry();
-        for id in &doomed {
+        for id in ids {
             if let Some(agent) = agents.get(id) {
                 let _ = agent.cancel(dsh_core_agent::CancelCause::User, false);
                 if tokio::time::timeout(STOP_GRACE, agent.when_idle())
                     .await
                     .is_err()
                 {
-                    tracing::warn!("session \"{id}\" did not stop before its deletion");
+                    tracing::warn!("session \"{id}\" did not stop before leaving the sidebar");
                 }
             }
             // Disposal closes the log in the background; closing it first means
             // the write lock is free when the directory is removed.
             if let Err(error) = self.runtime.close_session(id).await {
-                tracing::warn!("closing session \"{id}\" before its deletion failed: {error}");
+                tracing::warn!("closing session \"{id}\" failed: {error}");
             }
             agents.dispose(id);
+            if let Err(error) = self.schedule.stop_session_tasks(id.as_str()).await {
+                tracing::warn!("stopping follow-ups of session \"{id}\" failed: {error}");
+            }
             if let Some(jobs) = &self.background_jobs {
                 use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
                 for job in jobs.list(id.as_str()) {
@@ -6269,6 +6385,217 @@ impl BrowserBackend {
                 }
             }
         }
+    }
+
+    /// Tell open clients that the workspaces listing `ids` changed.
+    fn emit_workspaces_containing(&self, ids: &[String]) {
+        for workspace in self.workspace.list() {
+            if workspace
+                .session_ids()
+                .iter()
+                .any(|member| ids.iter().any(|id| id == member.as_str()))
+            {
+                self.emit_workspace_upsert(&workspace);
+            }
+        }
+        self.emit_archive_pin();
+    }
+
+    /// `session/delete`: move one session to the trash. Its running work stops
+    /// as for archiving; its log, workspace membership and order stay, so
+    /// `session/restore` brings it back unchanged until `session/purge` or the
+    /// retention period removes it. The oracle has no counterpart.
+    async fn session_delete(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let _create_guard = self.session_create_lock.lock().await;
+        let _mutation = self.workspace_mutations.lock().await;
+        let tree = self.session_tree(&request.session_id).await?;
+        self.stop_session_work(&tree).await;
+        self.trash
+            .insert(&[request.session_id.clone()], now_ms())
+            .map_err(|error| failure("session/trash-failed", error))?;
+        self.emit_workspaces_containing(&[request.session_id.clone()]);
+        if let Err(error) = self.emit_host_event("api-session/removed", vec![json!(request.session_id)])
+        {
+            tracing::warn!("api-session/removed listener failed: {error}");
+        }
+        encode(json!({ "trashedSessionIds": [request.session_id] }))
+    }
+
+    /// `session/deleteMany`: [`Self::session_delete`] for each id in order.
+    /// One failure does not stop the rest. `deleted` lists the trashed
+    /// requested ids and `failed` each refused id with its code and message.
+    async fn session_delete_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let (deleted, failed) = self
+            .each_session(request.session_ids, |id| {
+                self.session_delete(SessionDeleteRequest { session_id: id })
+            })
+            .await;
+        encode(json!({ "deleted": deleted, "trashedSessionIds": deleted, "failed": failed }))
+    }
+
+    /// Run `action` for each id, collecting the ids that succeeded and a
+    /// `{sessionId, code, message}` row for each that failed.
+    async fn each_session<F, Fut>(&self, ids: Vec<String>, action: F) -> (Vec<String>, Vec<Value>)
+    where
+        F: Fn(String) -> Fut,
+        Fut: std::future::Future<Output = Result<Value, RemoteFailure>>,
+    {
+        let mut done = Vec::new();
+        let mut failed = Vec::new();
+        for session_id in ids {
+            match action(session_id.clone()).await {
+                Ok(_) => done.push(session_id),
+                Err(error) => failed.push(json!({
+                    "sessionId": session_id,
+                    "code": error.code,
+                    "message": error.message,
+                })),
+            }
+        }
+        (done, failed)
+    }
+
+    /// `session/restore`: take one session out of the trash. Workspace
+    /// membership, order, pin and archive state were never touched.
+    async fn session_restore(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let _mutation = self.workspace_mutations.lock().await;
+        let removed = self
+            .trash
+            .remove(&[request.session_id.clone()])
+            .map_err(|error| failure("session/restore-failed", error))?;
+        if removed.is_empty() {
+            return Err(failure_with_details(
+                "session/not-trashed",
+                format!("session \"{}\" is not in the trash", request.session_id),
+                json!({ "sessionId": request.session_id }),
+            ));
+        }
+        self.emit_workspaces_containing(&removed);
+        if let Ok(rows) = self.summary_rows(false).await {
+            for row in rows.into_iter().filter(|row| row.session_id.as_str() == request.session_id) {
+                match serde_json::to_value(row) {
+                    Ok(summary) => {
+                        if let Err(error) = self.emit_host_event("api-session/added", vec![summary]) {
+                            tracing::warn!("api-session/added listener failed: {error}");
+                        }
+                    }
+                    Err(error) => tracing::warn!("session summary: {error}"),
+                }
+            }
+        }
+        encode(json!({ "restoredSessionIds": [request.session_id] }))
+    }
+
+    /// `session/restoreMany`: [`Self::session_restore`] for each id in order.
+    async fn session_restore_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let (restored, failed) = self
+            .each_session(request.session_ids, |id| {
+                self.session_restore(SessionDeleteRequest { session_id: id })
+            })
+            .await;
+        encode(json!({ "restored": restored, "failed": failed }))
+    }
+
+    /// `session/purge`: permanently remove one trashed session, its subagents'
+    /// logs, its workspace entries and the per-session data other stores keep.
+    ///
+    /// Logs go before workspace entries: startup drops an entry without a log,
+    /// so an interrupted purge never leaves a session that cannot open.
+    /// Children go before their parent, so a failure keeps the parent purgeable.
+    async fn session_purge(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let outcome = self.purge_one(&request.session_id).await;
+        self.sweep_attachments().await;
+        outcome
+    }
+
+    /// Purge one session without the attachment sweep, which batch callers
+    /// run once at the end.
+    async fn purge_one(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        let _create_guard = self.session_create_lock.lock().await;
+        let _mutation = self.workspace_mutations.lock().await;
+        self.purge_locked(session_id).await
+    }
+
+    /// Delete attachment objects that no session log references, trashed
+    /// sessions included. Does nothing when any log cannot be read, because the
+    /// referenced set would be incomplete. Objects younger than the grace
+    /// period stay.
+    pub async fn sweep_attachments(&self) {
+        let snapshots = match self.persistence.list().await {
+            Ok(snapshots) => snapshots,
+            Err(error) => {
+                tracing::warn!("attachment cleanup skipped, listing sessions failed: {error}");
+                return;
+            }
+        };
+        let mut referenced = HashSet::new();
+        for snapshot in snapshots {
+            let id = snapshot.header.id.as_str();
+            match self.read_session(id).await {
+                Ok((_header, events)) => match serde_json::to_string(&events) {
+                    Ok(text) => dsh_attachment_attachment_local::units::u009b::sweep::collect_referenced(
+                        &text,
+                        &mut referenced,
+                    ),
+                    Err(error) => {
+                        tracing::warn!("attachment cleanup skipped, encoding session \"{id}\" failed: {error}");
+                        return;
+                    }
+                },
+                Err(error) => {
+                    tracing::warn!("attachment cleanup skipped, reading session \"{id}\" failed: {}", error.message);
+                    return;
+                }
+            }
+        }
+        let root = self.attachment_root.clone();
+        let grace = self.attachment_sweep_grace;
+        let swept = tokio::task::spawn_blocking(move || {
+            dsh_attachment_attachment_local::units::u009b::sweep::sweep_unreferenced(
+                &root,
+                &referenced,
+                grace,
+                std::time::SystemTime::now(),
+            )
+        })
+        .await;
+        match swept {
+            Ok(Ok(report)) if report.removed > 0 => {
+                tracing::info!("attachment cleanup removed {} objects", report.removed);
+            }
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => tracing::warn!("attachment cleanup failed: {error}"),
+            Err(error) => tracing::warn!("attachment cleanup task failed: {error}"),
+        }
+    }
+
+    /// [`Self::session_purge`] with both session locks held by the caller.
+    async fn purge_locked(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        if !self.trash.contains(session_id) {
+            return Err(failure_with_details(
+                "session/not-trashed",
+                format!("session \"{session_id}\" is not in the trash"),
+                json!({ "sessionId": session_id }),
+            ));
+        }
+        let doomed = match self.session_tree(session_id).await {
+            Ok(doomed) => doomed,
+            Err(error) if error.code == "session/not-found" => {
+                // The log is already gone; only the trash entry remains.
+                self.trash
+                    .remove(&[session_id.to_owned()])
+                    .map_err(|error| failure("session/purge-failed", error))?;
+                return encode(json!({ "deletedSessionIds": [session_id] }));
+            }
+            Err(error) => return Err(error),
+        };
+        self.stop_session_work(&doomed).await;
         let mut deleted = Vec::new();
         let mut outcome = Ok(());
         for id in doomed.iter().rev() {
@@ -6297,29 +6624,32 @@ impl BrowserBackend {
             .forget_sessions(&deleted)
             .await
             .map_err(workspace_command_failure)?;
+        let deleted_ids = deleted
+            .iter()
+            .map(|id| id.as_str().to_owned())
+            .collect::<Vec<_>>();
+        if let Err(error) = self.trash.remove(&deleted_ids) {
+            tracing::warn!("removing purged sessions from the trash failed: {error}");
+        }
+        self.purge_session_data(&deleted_ids).await;
         for workspace in &changed {
             self.emit_workspace_upsert(workspace);
         }
         self.emit_archive_pin();
-        for id in &deleted {
-            if let Err(error) =
-                self.emit_host_event("api-session/removed", vec![json!(id.as_str())])
-            {
+        for id in &deleted_ids {
+            if let Err(error) = self.emit_host_event("api-session/removed", vec![json!(id)]) {
                 tracing::warn!("api-session/removed listener failed: {error}");
             }
         }
         outcome?;
-        encode(json!({
-            "deletedSessionIds": deleted.iter().map(WorkspaceSessionId::as_str).collect::<Vec<_>>(),
-        }))
+        encode(json!({ "deletedSessionIds": deleted_ids }))
     }
 
-    /// `session/deleteMany`: [`Self::session_delete`] for each id in order.
-    /// One failure does not stop the rest; an id already removed as an earlier
-    /// session's subagent counts as deleted. `deleted` lists the requested ids
-    /// that are gone, `deletedSessionIds` every removed session, subagents
-    /// included, and `failed` each refused id with its code and message.
-    async fn session_delete_many(
+    /// `session/purgeMany`: [`Self::session_purge`] for each id in order. An id
+    /// already removed as an earlier session's subagent counts as deleted.
+    /// `deleted` lists the requested ids that are gone, `deletedSessionIds`
+    /// every removed session, subagents included, and `failed` each refused id.
+    async fn session_purge_many(
         &self,
         request: SessionDeleteManyRequest,
     ) -> Result<Value, RemoteFailure> {
@@ -6331,12 +6661,7 @@ impl BrowserBackend {
                 deleted.push(session_id);
                 continue;
             }
-            let outcome = self
-                .session_delete(SessionDeleteRequest {
-                    session_id: session_id.clone(),
-                })
-                .await;
-            match outcome {
+            match self.purge_one(&session_id).await {
                 Ok(value) => {
                     if let Some(ids) = value["deletedSessionIds"].as_array() {
                         removed.extend(ids.iter().filter_map(Value::as_str).map(str::to_owned));
@@ -6350,10 +6675,86 @@ impl BrowserBackend {
                 })),
             }
         }
+        self.sweep_attachments().await;
         encode(json!({
             "deleted": deleted,
             "deletedSessionIds": removed,
             "failed": failed,
+        }))
+    }
+
+    /// Purge every trashed session trashed `trash_retention_days` or more
+    /// before `now_ms`; returns the purged ids. Failures are logged and the
+    /// session stays trashed for the next run.
+    pub async fn purge_expired_trash(&self, now_ms: i64) -> Vec<String> {
+        let mut purged = Vec::new();
+        for id in self.trash.expired(now_ms, self.trash_retention_days) {
+            match self.purge_one(&id).await {
+                Ok(_) => purged.push(id),
+                Err(error) => tracing::warn!("auto-purging trashed session \"{id}\" failed: {}", error.message),
+            }
+        }
+        self.sweep_attachments().await;
+        purged
+    }
+
+    /// Remove the data other stores keep for the purged `ids`.
+    ///
+    /// Plan, todo and goal state are folded from the session log, jobs are
+    /// owned by the disposed live agent and the sidebar sets are updated by
+    /// the caller, so this covers the stores that outlive the log: schedule
+    /// rows, spilled tool output and live terminals. Failures are logged; the
+    /// log is already gone and a leftover is swept by its own store's cleanup.
+    async fn purge_session_data(&self, ids: &[String]) {
+        let spill = self.spill.lock().expect("spill cell poisoned").clone();
+        for id in ids {
+            if let Err(error) = self.schedule.purge_session_tasks(id).await {
+                tracing::warn!("removing the schedule rows of purged session \"{id}\" failed: {error}");
+            }
+            if let Some(spill) = &spill {
+                if let Err(error) = spill.purge_session(id).await {
+                    tracing::warn!("removing the spill files of purged session \"{id}\" failed: {error}");
+                }
+            }
+            for terminal in self.terminals.list(id) {
+                if let Err(error) = self.terminals.close(id, &terminal.id).await {
+                    tracing::warn!("closing terminal of purged session \"{id}\" failed: {error}");
+                }
+            }
+        }
+    }
+
+    /// `session/trashList`: trashed sessions, newest first, with the summary
+    /// row the sidebar uses for titles, the owning workspace and the days kept.
+    async fn session_trash_list(&self) -> Result<Value, RemoteFailure> {
+        let rows = self.summary_rows(true).await?;
+        let mut items = Vec::new();
+        for entry in self.trash.list() {
+            let Some(row) = rows
+                .iter()
+                .find(|row| row.session_id.as_str() == entry.session_id)
+            else {
+                continue;
+            };
+            let owner = self.workspace.list().into_iter().find(|workspace| {
+                workspace
+                    .session_ids()
+                    .iter()
+                    .any(|id| id.as_str() == entry.session_id)
+            });
+            items.push(json!({
+                "sessionId": entry.session_id,
+                "trashedAtMs": entry.trashed_at_ms,
+                "workspaceId": owner.as_ref().map(|workspace| workspace.id.as_str().to_owned()),
+                "workspaceTitle": owner.as_ref().map(|workspace| workspace.title()),
+                "workspacePath": owner.as_ref().map(|workspace| workspace.path()),
+                "summary": row,
+            }));
+        }
+        encode(json!({
+            "items": items,
+            "retentionDays": self.trash_retention_days,
+            "nowMs": now_ms(),
         }))
     }
 
@@ -7113,6 +7514,8 @@ pub async fn compose_dispatcher_for_profile_host(
             attachment_home,
             directory_picker: resolve_directory_picker_backend(&facts),
             plugin_profile_dir: profile_dir.map(Path::to_path_buf),
+            trash_retention_days: crate::session_trash::retention_days_from_env()?,
+            attachment_sweep_grace: crate::session_trash::sweep_grace_from_env()?,
             ..BrowserBackendOptions::default()
         },
         profile.map(|profile| (profile, &mut dispatcher)),
@@ -7129,6 +7532,11 @@ pub async fn compose_dispatcher_for_profile_host(
         }
         if let Some(upload) = profile.get::<SessionLogUpload>(SESSION_LOG_UPLOAD_SERVICE) {
             backend.settings.bind_session_log(upload);
+        }
+        if let Some(provider) = profile.get::<dsh_spill_spill::units::u029b::SpillStoreProvider>(
+            dsh_spill_spill::units::u029b::SERVICE_KEY,
+        ) {
+            *backend.spill.lock().expect("spill cell poisoned") = Some(provider.0.clone());
         }
         register_web_providers(&mut dispatcher, profile);
     }
@@ -8221,6 +8629,53 @@ fn finish_dispatcher(
                 let request = decode(&args, 0, "session/deleteMany request")?;
                 backend.session_delete_many(request).await
             })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "restore", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/restore request")?;
+                backend.session_restore(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "restoreMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/restoreMany request")?;
+                backend.session_restore_many(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "purge", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/purge request")?;
+                backend.session_purge(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "purgeMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/purgeMany request")?;
+                backend.session_purge_many(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "trashList", vec!["_request"], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.session_trash_list().await })
         })
     });
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
@@ -13446,27 +13901,56 @@ mod tests {
         }
 
         let request = json!({"request": {"sessionId": "doomed"}});
-        let deleted = invoke(&dispatcher, "session", "delete", request.clone())
+        // Delete only trashes: the logs stay and the session leaves every list.
+        let trashed = invoke(&dispatcher, "session", "delete", request.clone())
+            .await
+            .unwrap();
+        assert_eq!(trashed, json!({"trashedSessionIds": ["doomed"]}));
+        assert!(logs("doomed") && logs("child") && logs("fork"));
+        let listed = backend.session_list().await.unwrap();
+        let ids = listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["sessionId"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert!(!ids.contains(&"doomed") && !ids.contains(&"child"));
+        assert!(ids.contains(&"kept") && ids.contains(&"fork"));
+        let baseline = backend.baseline();
+        assert_eq!(baseline.items[0].session_ids, ["kept"]);
+        assert!(baseline.pinned_session_ids.is_empty());
+
+        let unlisted = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "kept"}}))
+            .await
+            .unwrap_err();
+        assert_eq!(unlisted.code, "session/not-trashed");
+
+        let deleted = invoke(&dispatcher, "session", "purge", request.clone())
             .await
             .unwrap();
         assert_eq!(deleted, json!({"deletedSessionIds": ["child", "doomed"]}));
         assert!(!logs("doomed") && !logs("child"));
         assert!(logs("kept") && logs("fork"));
-        let baseline = backend.baseline();
-        assert_eq!(baseline.items[0].session_ids, ["kept"]);
-        assert!(baseline.pinned_session_ids.is_empty());
         assert!(backend.read_session("doomed").await.is_err());
 
-        let again = invoke(&dispatcher, "session", "delete", request)
+        let again = invoke(&dispatcher, "session", "purge", request)
             .await
             .unwrap_err();
-        assert_eq!(again.code, "session/not-found");
+        assert_eq!(again.code, "session/not-trashed");
 
-        // Many at once: a missing id fails alone and the rest still go.
-        let many = invoke(
+        // Many at once: a session outside the trash fails alone and the rest still go.
+        invoke(
             &dispatcher,
             "session",
             "deleteMany",
+            json!({"request": {"sessionIds": ["fork", "kept"]}}),
+        )
+        .await
+        .unwrap();
+        let many = invoke(
+            &dispatcher,
+            "session",
+            "purgeMany",
             json!({"request": {"sessionIds": ["fork", "doomed", "kept"]}}),
         )
         .await
@@ -13474,13 +13958,238 @@ mod tests {
         assert_eq!(many["deleted"], json!(["fork", "kept"]));
         assert_eq!(many["deletedSessionIds"], json!(["fork", "kept"]));
         assert_eq!(many["failed"][0]["sessionId"], json!("doomed"));
-        assert_eq!(many["failed"][0]["code"], json!("session/not-found"));
+        assert_eq!(many["failed"][0]["code"], json!("session/not-trashed"));
         assert!(!logs("kept") && !logs("fork"));
 
         backend.runtime.close_all().await.unwrap();
         drop((dispatcher, backend));
         let reopened = browse_backend(&state, None).await;
         assert!(reopened.baseline().items[0].session_ids.is_empty());
+    }
+
+    /// Two sessions in one workspace, created in order `first`, `second`.
+    async fn trash_fixture(
+        label: &str,
+        retention_days: u32,
+    ) -> (PathBuf, Arc<BrowserBackend>, TypertGatewayDispatcher) {
+        let root = labeled_root(label);
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root.join("state"),
+            BrowserBackendOptions {
+                trash_retention_days: retention_days,
+                attachment_sweep_grace: Duration::ZERO,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": workspace_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let workspace_id = created["workspace"]["workspaceId"].as_str().unwrap();
+        for session_id in ["first", "second", "third"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(workspace_id.into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+        }
+        (root, backend, dispatcher)
+    }
+
+    #[tokio::test]
+    async fn trash_hides_sessions_and_restore_keeps_workspace_order() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-restore", 30).await;
+        let order_before = backend.baseline().items[0].session_ids.clone();
+        assert_eq!(order_before.len(), 3);
+        let second = order_before[1].clone();
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": second}}))
+            .await
+            .unwrap();
+        let hidden = backend.baseline().items[0].session_ids.clone();
+        assert_eq!(hidden.len(), 2);
+        assert!(!hidden.contains(&second));
+        let list = invoke(&dispatcher, "session", "trashList", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(list["items"][0]["sessionId"], json!(second));
+        assert_eq!(list["items"][0]["workspaceId"], json!(backend.baseline().items[0].workspace_id));
+        assert_eq!(list["retentionDays"], json!(30));
+
+        let restored = invoke(&dispatcher, "session", "restoreMany", json!({"request": {"sessionIds": [second, "missing"]}}))
+            .await
+            .unwrap();
+        assert_eq!(restored["restored"], json!([second]));
+        assert_eq!(restored["failed"][0]["code"], json!("session/not-trashed"));
+        assert_eq!(backend.baseline().items[0].session_ids, order_before);
+        let list = invoke(&dispatcher, "session", "trashList", json!({}))
+            .await
+            .unwrap();
+        assert!(list["items"].as_array().unwrap().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn expired_trash_is_purged_with_an_injected_clock() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-expiry", 30).await;
+        for id in ["first", "second"] {
+            invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": id}}))
+                .await
+                .unwrap();
+        }
+        let now = now_ms();
+        let day = 86_400_000;
+        assert!(backend.purge_expired_trash(now + 29 * day).await.is_empty());
+        let mut purged = backend.purge_expired_trash(now + 31 * day).await;
+        purged.sort();
+        assert_eq!(purged, ["first", "second"]);
+        assert!(backend.read_session("first").await.is_err());
+        assert!(backend.read_session("third").await.is_ok());
+        assert!(backend.trash.list().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purging_a_session_removes_it_from_every_session_keyed_store() {
+        struct RecordingSpill(SyncMutex<Vec<String>>);
+        #[async_trait::async_trait]
+        impl dsh_spill_spill::units::u029b::SpillStore for RecordingSpill {
+            async fn save_text(
+                &self,
+                _input: dsh_spill_spill::units::u029b::SaveTextSpill,
+            ) -> std::io::Result<dsh_spill_spill::units::u029b::SpillRef> {
+                Err(std::io::Error::other("unused"))
+            }
+            async fn purge_session(&self, session_id: &str) -> std::io::Result<()> {
+                self.0.lock().unwrap().push(session_id.to_owned());
+                Ok(())
+            }
+        }
+        let (root, backend, dispatcher) = trash_fixture("session-trash-stores", 30).await;
+        let spill = Arc::new(RecordingSpill(SyncMutex::new(Vec::new())));
+        *backend.spill.lock().unwrap() = Some(spill.clone());
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "second"}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": id}}))
+                .await
+                .unwrap();
+        }
+        invoke(
+            &dispatcher,
+            "session",
+            "purgeMany",
+            json!({"request": {"sessionIds": ["first", "second"]}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            assert!(backend.read_session(id).await.is_err(), "{id} log");
+            assert!(!backend.trash.contains(id), "{id} trash");
+            assert!(
+                !backend.workspace.pinned_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} pinned"
+            );
+            assert!(
+                !backend.workspace.archived_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} archived"
+            );
+            assert!(
+                !backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == id)),
+                "{id} workspace order"
+            );
+            assert!(!backend.session_cwds.lock().unwrap().contains_key(id), "{id} cwd");
+            assert!(backend.terminals.list(&id.to_owned()).is_empty(), "{id} terminals");
+        }
+        assert_eq!(*spill.0.lock().unwrap(), ["first", "second"]);
+        assert_eq!(backend.baseline().items[0].session_ids, ["third"]);
+        assert!(backend.read_session("third").await.is_ok(), "other sessions stay");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_removes_orphaned_attachments_but_keeps_ones_a_fork_still_references() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-attachments", 30).await;
+        let objects = root.join("state/attachments/v1/objects");
+        let digest = |seed: char| std::iter::repeat_n(seed, 64).collect::<String>();
+        let object = |seed: char| {
+            let digest = digest(seed);
+            let path = objects.join(&digest[..2]).join(&digest);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"image").unwrap();
+            path
+        };
+        let (shared, only_first, orphan) = (object('a'), object('b'), object('c'));
+        let reference = |seed: char| {
+            event(
+                "session/title",
+                0,
+                json!({"title": "with image", "attachmentId": format!("sha256:{}", digest(seed))}),
+            )
+            .unwrap()
+        };
+        // `second` is a fork of `first`: both reference the shared object.
+        backend
+            .append_events("first", vec![reference('a'), reference('b')])
+            .await
+            .unwrap();
+        backend.append_events("second", vec![reference('a')]).await.unwrap();
+
+        // Nothing is purged yet, but the sweep already removes the orphan.
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists() && !orphan.exists());
+
+        // Trashed sessions still count as references.
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists());
+
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(shared.exists(), "the fork still references the shared image");
+        assert!(!only_first.exists(), "no log references it any more");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trash_retention_is_validated_when_opening() {
+        let root = labeled_root("session-trash-config");
+        let error = BrowserBackend::open_with_options(
+            &root.join("state"),
+            BrowserBackendOptions {
+                trash_retention_days: 0,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .err()
+        .expect("zero days is refused");
+        assert!(error.contains("trashRetentionDays"), "{error}");
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]
