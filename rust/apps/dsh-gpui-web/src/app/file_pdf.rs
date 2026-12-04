@@ -1,6 +1,7 @@
 //! PDF files in the sidebar preview. The Host draws the pages; the client keeps
 //! the pictures of those near the visible part.
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
@@ -9,8 +10,9 @@ use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    AnyElement, Context, FontWeight, MouseDownEvent, Pixels, SharedString, Window, div, prelude::*,
-    px,
+    AnyElement, ClipboardItem, Context, CursorStyle, FocusHandle, FontWeight, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, SharedString, Window, div,
+    prelude::*, px,
 };
 use serde::Deserialize;
 
@@ -27,6 +29,81 @@ const EDGE: f32 = 4096.0;
 const SETTLE: Duration = Duration::from_millis(140);
 const MAX_PAGES_JSON: u32 = 4 << 20;
 const MAX_PAGE_BYTES: u32 = 64 << 20;
+const MAX_TEXT_JSON: u32 = 4 << 20;
+
+/// One line of a page's text in CSS pixels at 100%.
+#[derive(Deserialize)]
+pub(super) struct TextLine {
+    text: String,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+}
+
+impl TextLine {
+    fn chars(&self) -> usize {
+        self.text.chars().count()
+    }
+
+    /// Left edge of character `index`, spacing characters evenly.
+    fn edge(&self, index: usize) -> f32 {
+        self.x + self.width * index as f32 / self.chars().max(1) as f32
+    }
+}
+
+/// A place between two characters of a document.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Spot {
+    page: usize,
+    line: usize,
+    char: usize,
+}
+
+/// Text selected by dragging over the pages of one document.
+struct Selection {
+    path: String,
+    anchor: Spot,
+    focus: Spot,
+    dragging: bool,
+}
+
+impl Selection {
+    fn range(&self) -> (Spot, Spot) {
+        (self.anchor.min(self.focus), self.anchor.max(self.focus))
+    }
+}
+
+thread_local! {
+    static SELECTION: RefCell<Option<Selection>> = const { RefCell::new(None) };
+    static FOCUS: RefCell<Option<FocusHandle>> = const { RefCell::new(None) };
+}
+
+/// The place nearest `point` (page pixels at 100%) among `lines`.
+fn spot_at(page: usize, lines: &[TextLine], point: (f32, f32)) -> Option<Spot> {
+    let distance = |line: &TextLine| {
+        let (top, bottom) = (line.y, line.y + line.height);
+        if point.1 < top { top - point.1 } else { (point.1 - bottom).max(0.0) }
+    };
+    let (index, line) = lines
+        .iter()
+        .enumerate()
+        .min_by(|a, b| distance(a.1).total_cmp(&distance(b.1)))?;
+    let count = line.chars();
+    let fraction = ((point.0 - line.x) / line.width.max(1.0)).clamp(0.0, 1.0);
+    Some(Spot {
+        page,
+        line: index,
+        char: (fraction * count as f32).round() as usize,
+    })
+}
+
+/// The characters of `line` (page, index) inside `range`.
+fn selected_chars(range: (Spot, Spot), page: usize, line: usize, count: usize) -> Option<(usize, usize)> {
+    let here = |char| Spot { page, line, char };
+    let (start, end) = (range.0.max(here(0)), range.1.min(here(count)));
+    (start < end).then_some((start.char, end.char))
+}
 
 /// One page of an open document.
 pub(super) struct Page {
@@ -36,6 +113,8 @@ pub(super) struct Page {
     /// Device width the pieces were, or are being, drawn at.
     drawn: u32,
     failure: Option<Failure>,
+    /// The page's text lines once fetched; `Some(empty)` while fetching.
+    text: Option<Vec<TextLine>>,
 }
 
 #[derive(Clone)]
@@ -157,17 +236,22 @@ impl Hero {
                         file.missing_fonts = fonts.map(SharedString::from).collect();
                         file.fonts_open = false;
                         // The pictures of the last version stay until they are redrawn.
-                        let mut pieces =
-                            old.iter_mut().map(|page| std::mem::take(&mut page.pieces));
+                        let mut pieces = old.iter_mut().map(|page| {
+                            (std::mem::take(&mut page.pieces), page.text.take())
+                        });
                         Content::Pages(
                             document
                                 .pages
                                 .into_iter()
-                                .map(|size| Page {
-                                    size,
-                                    pieces: pieces.next().unwrap_or_default(),
-                                    drawn: 0,
-                                    failure: None,
+                                .map(|size| {
+                                    let (pieces, text) = pieces.next().unwrap_or_default();
+                                    Page {
+                                        size,
+                                        pieces,
+                                        drawn: 0,
+                                        failure: None,
+                                        text,
+                                    }
                                 })
                                 .collect(),
                         )
@@ -236,6 +320,76 @@ impl Hero {
         .detach();
     }
 
+    /// Fetch the text lines of a page once, for selection.
+    fn load_pdf_text(&mut self, path: &str, index: usize, cx: &mut Context<Self>) {
+        let Some(session) = self.file_scope() else {
+            return;
+        };
+        let Some(page) = self.pdf_page(path, index).filter(|page| page.text.is_none()) else {
+            return;
+        };
+        page.text = Some(Vec::new());
+        let path = path.to_owned();
+        cx.spawn(async move |hero, cx| {
+            #[derive(Deserialize)]
+            struct Text {
+                lines: Vec<TextLine>,
+            }
+            let query = format!("&text={index}");
+            let lines = request(&session, &path, &query, MAX_TEXT_JSON)
+                .await
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Text>(&bytes).ok())
+                .map_or_else(Vec::new, |text| text.lines);
+            let _ = hero.update(cx, |hero, cx| {
+                if let Some(page) = hero.pdf_page(&path, index) {
+                    page.text = Some(lines);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The place under `position` in the shown pages of `path`.
+    fn pdf_spot(&self, path: &str, places: &[(usize, f32, f32, f32)], position: Point<Pixels>) -> Option<Spot> {
+        let file = self.shown_image(path)?;
+        let Content::Pages(pages) = &file.content else {
+            return None;
+        };
+        let origin = file.scroll.bounds().origin + file.scroll.offset();
+        let (x, y) = (f32::from(position.x - origin.x), f32::from(position.y - origin.y));
+        // The page whose vertical span is nearest the pointer.
+        let &(index, left, top, scale) = places.iter().min_by(|a, b| {
+            let gap = |place: &(usize, f32, f32, f32)| {
+                let height = pages[place.0].size.1 * place.3;
+                if y < place.2 { place.2 - y } else { (y - place.2 - height).max(0.0) }
+            };
+            gap(a).total_cmp(&gap(b))
+        })?;
+        let lines = pages[index].text.as_deref()?;
+        spot_at(index, lines, ((x - left) / scale, (y - top) / scale))
+    }
+
+    /// The selected text of `path`, lines joined by newlines.
+    fn pdf_selected_text(&self, path: &str) -> Option<String> {
+        let range = SELECTION.with_borrow(|selection| {
+            selection.as_ref().filter(|selection| selection.path == path).map(Selection::range)
+        })?;
+        let Content::Pages(pages) = &self.shown_image(path)?.content else {
+            return None;
+        };
+        let mut parts = Vec::new();
+        for (page_index, page) in pages.iter().enumerate().take(range.1.page + 1).skip(range.0.page) {
+            for (line_index, line) in page.text.iter().flatten().enumerate() {
+                if let Some((from, to)) = selected_chars(range, page_index, line_index, line.chars()) {
+                    parts.push(line.text.chars().skip(from).take(to - from).collect::<String>());
+                }
+            }
+        }
+        (!parts.is_empty()).then(|| parts.join("\n"))
+    }
+
     /// Draw the pages in `near` and release the pictures outside `kept`.
     fn sync_pdf_pages(
         &mut self,
@@ -246,6 +400,7 @@ impl Hero {
     ) {
         for &(index, width) in near {
             self.draw_pdf_page(path, index, width, cx);
+            self.load_pdf_text(path, index, cx);
         }
         if let Some(ImageFile {
             content: Content::Pages(pages),
@@ -512,6 +667,15 @@ impl Hero {
             });
         }
         let across = widest.max(room) + 2.0 * INSET;
+        let selected = SELECTION.with_borrow(|selection| {
+            selection.as_ref().filter(|selection| selection.path == path).map(Selection::range)
+        });
+        let places: Vec<(usize, f32, f32, f32)> = shown
+            .iter()
+            .map(|(index, page, top, (width, _))| {
+                (*index, snap((across - width) / 2.0), *top, width / page.size.0)
+            })
+            .collect();
         let sheets: Vec<AnyElement> = shown
             .into_iter()
             .map(|(index, page, top, (width, height))| {
@@ -529,6 +693,23 @@ impl Hero {
                 if page.pieces.is_empty() {
                     return place.bg(p.alias_bg_skeleton).into_any_element();
                 }
+                let scale = width / page.size.0;
+                let marks = selected.into_iter().flat_map(|range| {
+                    let lines = page.text.iter().flatten().enumerate();
+                    lines.filter_map(move |(line_index, line)| {
+                        let (from, to) = selected_chars(range, index, line_index, line.chars())?;
+                        let (start, end) = (line.edge(from), line.edge(to));
+                        Some(
+                            div()
+                                .absolute()
+                                .left(px(start * scale))
+                                .top(px(line.y * scale))
+                                .w(px((end - start) * scale))
+                                .h(px(line.height * scale))
+                                .bg(p.alias_bg_document_selection),
+                        )
+                    })
+                });
                 place
                     .bg(gpui::white())
                     .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
@@ -537,14 +718,77 @@ impl Hero {
                         (width, height),
                         0.0,
                     ))
+                    .children(marks)
                     .into_any_element()
             })
             .collect();
+        let focus = FOCUS.with_borrow_mut(|focus| focus.get_or_insert_with(|| cx.focus_handle()).clone());
+        let (pressed, moved, copied) = (path.to_owned(), path.to_owned(), path.to_owned());
+        let move_places = places.clone();
         let content = div()
             .relative()
             .flex_none()
             .w(px(across))
             .h(px((top - GAP + INSET).max(Pixels::into(pane.height))))
+            .cursor(CursorStyle::IBeam)
+            .track_focus(&focus)
+            .on_key_down(cx.listener(move |hero, event: &KeyDownEvent, _, cx| {
+                let keys = &event.keystroke;
+                if (keys.modifiers.platform || keys.modifiers.control) && keys.key == "c" {
+                    if let Some(text) = hero.pdf_selected_text(&copied) {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    }
+                    cx.stop_propagation();
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |hero, event: &MouseDownEvent, window, cx| {
+                    window.focus(&focus);
+                    let spot = hero.pdf_spot(&pressed, &places, event.position);
+                    SELECTION.set(spot.map(|spot| Selection {
+                        path: pressed.clone(),
+                        anchor: spot,
+                        focus: spot,
+                        dragging: true,
+                    }));
+                    cx.notify();
+                }),
+            )
+            .on_mouse_move(cx.listener(move |hero, event: &MouseMoveEvent, _, cx| {
+                let dragging = SELECTION.with_borrow(|selection| {
+                    selection.as_ref().is_some_and(|selection| selection.dragging && selection.path == moved)
+                });
+                if !dragging {
+                    return;
+                }
+                if event.pressed_button != Some(MouseButton::Left) {
+                    SELECTION.with_borrow_mut(|selection| {
+                        if let Some(selection) = selection {
+                            selection.dragging = false;
+                        }
+                    });
+                    return;
+                }
+                if let Some(spot) = hero.pdf_spot(&moved, &move_places, event.position) {
+                    SELECTION.with_borrow_mut(|selection| {
+                        if let Some(selection) = selection {
+                            selection.focus = spot;
+                        }
+                    });
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(move |_, _: &gpui::MouseUpEvent, _, _| {
+                    SELECTION.with_borrow_mut(|selection| {
+                        if let Some(selection) = selection {
+                            selection.dragging = false;
+                        }
+                    });
+                }),
+            )
             .children(sheets);
         self.zoom_frame(path, zoom, div().child(content), cx)
             .bg(p.alias_bg_document_preview)
