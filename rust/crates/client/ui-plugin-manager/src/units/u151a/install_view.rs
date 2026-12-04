@@ -59,9 +59,9 @@ fn subject_card(
     if let Some(version) = lines.version {
         card = card.child(text(
             tr(locale, "installVersion", &[("version", &version)]),
-            12.0,
-            18.0,
-            p.alias_label_tertiary,
+            13.0,
+            20.0,
+            p.alias_label_secondary,
         ));
     }
     if lines.show_spec {
@@ -765,6 +765,7 @@ fn wizard_screen(
             .text_size(px(13.0))
             .line_height(px(20.0))
             .text_color(p.alias_label_secondary)
+            .text_center()
             .child(value)
     };
     let mut hero = div()
@@ -774,6 +775,7 @@ fn wizard_screen(
         .gap(px(10.0))
         .pt(px(8.0))
         .pb(px(4.0))
+        .text_center()
         .child(
             div()
                 .flex()
@@ -888,7 +890,14 @@ fn wizard_screen(
         scroll = scroll.child(result(tr0(locale, "installDoneNothing"), false));
     }
     if phase == InstallPhase::Done && install.restart_required {
-        scroll = scroll.child(result(tr0(locale, "installDoneRestart"), true));
+        scroll = scroll.child(result(
+            crate::units::u153b::presentation::restart_text(
+                "installDoneRestart",
+                install.restart_reason,
+                &t,
+            ),
+            true,
+        ));
     }
     if phase == InstallPhase::Done && !install.approved_builds.is_empty() {
         scroll = scroll.child(result(
