@@ -708,7 +708,9 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for Dis
             .child(body);
         // Sources dialog overlay.
         if state.editing && !self.ui.sources_open {
-            window.focus(&self.ui.draft_focus);
+            // After the opening click finishes, which would otherwise move focus.
+            let focus = self.ui.draft_focus.clone();
+            window.on_next_frame(move |window, _| window.focus(&focus));
         }
         self.ui.sources_open = state.editing;
         if state.editing {
@@ -2641,7 +2643,8 @@ fn render_field(
                 .px(px(8.0))
                 .rounded(px(radius::MD))
                 .bg(p.alias_bg_layer_1)
-                .border(px(0.5))
+                // Focus adds a 0.5px ring outside the hairline.
+                .border(px(if focused { 1.0 } else { 0.5 }))
                 .border_color(if focused {
                     p.alias_state_business_primary
                 } else {
