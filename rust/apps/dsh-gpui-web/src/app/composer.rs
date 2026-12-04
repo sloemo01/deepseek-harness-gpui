@@ -566,6 +566,12 @@ impl Hero {
                 .unwrap_or_else(|| "workspace-write".to_owned())
         });
         let permission = self.permission.clone();
+        // The original's `PermissionSelect` renders nothing while the Host's
+        // permission catalog is unavailable, which is the case during an outage.
+        let offline = matches!(
+            self.link,
+            super::connection::Link::Connecting | super::connection::Link::Disconnected
+        );
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         let voice = self.voice.view();
@@ -590,6 +596,7 @@ impl Hero {
                         cx,
                     )
                 }
+                InputBarSlot::Permission if offline => None,
                 InputBarSlot::Permission => chat::permission_chip(
                     &values,
                     compact,
