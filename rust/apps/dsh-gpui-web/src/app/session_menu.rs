@@ -88,7 +88,7 @@ const UNARCHIVE_SESSION: &[(Locale, &str)] = &[
 ];
 
 /// Copy for permanent deletion, which the oracle does not offer.
-const DELETE_SESSION: &[(Locale, &str)] = &[
+pub(super) const DELETE_SESSION: &[(Locale, &str)] = &[
     (Locale::Zh, "删除会话"),
     (Locale::En, "Delete session"),
     (Locale::Ja, "セッションを削除"),
@@ -267,7 +267,7 @@ impl Hero {
     }
 
     /// The workspace feed publishes the resulting pinned/archived sets.
-    fn workspace_session_call(
+    pub(super) fn workspace_session_call(
         &mut self,
         method: &'static str,
         session: String,

@@ -3,13 +3,17 @@
 
 use std::collections::BTreeSet;
 
-use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon};
+use dsh_ui_prelude::components::icon_button;
+use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::{ActiveTheme, Locale, Localize, navigation};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use serde::Deserialize;
 use serde_json::json;
+
+use dsh_ui_prelude::metrics::{radius, sidebar};
 
 use super::Hero;
 use super::session_menu::{DialogTarget, local_copy};
@@ -138,6 +142,29 @@ const DELETE_SESSIONS_FAILED: &[(Locale, &str)] = &[
     (Locale::Pt, "Não foi possível excluir {count} das sessões"),
 ];
 
+/// Toast after archiving or restoring several sessions.
+const ARCHIVED_SESSIONS: &[(Locale, &str)] = &[
+    (Locale::Zh, "已归档 {count} 个会话"),
+    (Locale::En, "Archived {count} sessions"),
+    (Locale::Ja, "{count} 件のセッションをアーカイブしました"),
+    (Locale::Es, "{count} sesiones archivadas"),
+    (Locale::Fr, "{count} sessions archivées"),
+    (Locale::De, "{count} Sitzungen archiviert"),
+    (Locale::Ru, "Архивировано сессий: {count}"),
+    (Locale::Pt, "{count} sessões arquivadas"),
+];
+
+const UNARCHIVED_SESSIONS: &[(Locale, &str)] = &[
+    (Locale::Zh, "已恢复 {count} 个会话"),
+    (Locale::En, "Restored {count} sessions"),
+    (Locale::Ja, "{count} 件のセッションを復元しました"),
+    (Locale::Es, "{count} sesiones restauradas"),
+    (Locale::Fr, "{count} sessions restaurées"),
+    (Locale::De, "{count} Sitzungen wiederhergestellt"),
+    (Locale::Ru, "Восстановлено сессий: {count}"),
+    (Locale::Pt, "{count} sessões restauradas"),
+];
+
 fn counted(table: &'static [(Locale, &'static str)], count: usize, cx: &gpui::App) -> SharedString {
     local_copy(table, cx)
         .replace("{count}", &count.to_string())
@@ -222,6 +249,40 @@ impl Hero {
         self.publish_sessions(window, cx);
     }
 
+    /// Archives the checked sessions, or restores them when every checked
+    /// session is already archived, then leaves selection mode.
+    fn archive_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self
+            .sessions
+            .selection
+            .iter()
+            .flatten()
+            .map(|id| id.to_string())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let restore = ids.iter().all(|id| self.sessions.archived.contains(id));
+        let mut changed = 0;
+        for id in ids {
+            let archived = self.sessions.archived.contains(&id);
+            if restore {
+                self.unarchive_session(id, window, cx);
+                changed += 1;
+            } else if !archived {
+                if self.turn.session.as_deref() == Some(id.as_str()) {
+                    self.open_session(None, window, cx);
+                }
+                self.workspace_session_call("workspace/archiveSession", id, window, cx);
+                changed += 1;
+            }
+        }
+        let table = if restore { UNARCHIVED_SESSIONS } else { ARCHIVED_SESSIONS };
+        let label = counted(table, changed, cx);
+        self.show_success_toast(label, window, cx);
+        self.exit_selection(window, cx);
+    }
+
     /// Opens the delete confirmation for the checked sessions.
     fn request_delete_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<SharedString> = self
@@ -285,6 +346,9 @@ impl Hero {
                         for id in &result.deleted_session_ids {
                             super::panels::store::forget(id);
                         }
+                        for failure in &result.failed {
+                            log::warn!("session/deleteMany refused: {failure}");
+                        }
                         result.failed.len()
                     }
                     Err(error) => {
@@ -311,85 +375,114 @@ impl Hero {
         .detach();
     }
 
-    /// Bar above the session list in selection mode: count, select all,
-    /// delete and cancel.
+    /// Bar above the session list in selection mode: a select-all checkbox
+    /// with the count, delete, and a close button that leaves the mode.
     pub(super) fn selection_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let selection = self.sessions.selection.as_ref()?;
         let p = cx.theme().palette;
         let count = selection.len();
-        let button = |id: &'static str, label: SharedString, danger: bool, enabled: bool| {
-            div()
-                .id(id)
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(24.0))
-                .px(px(8.0))
-                .rounded(px(8.0))
-                .text_size(px(12.0))
-                .text_color(if danger {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_primary
-                })
-                .when(!enabled, |button| button.opacity(0.4))
-                .when(enabled, |button| {
-                    button
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                })
-                .child(label)
-        };
+        let any_selectable = !self.sessions.selectable.is_empty();
         let toggle_all_label = if self.all_selected() {
             local_copy(CLEAR_ALL, cx)
         } else {
             local_copy(SELECT_ALL, cx)
         };
+        let select_all = div()
+            .id("session-selection-all")
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .h(px(sidebar::ICON_BUTTON))
+            .px(px(sidebar::PAINT_INSET))
+            .gap(px(sidebar::LABEL_GAP))
+            .rounded(px(radius::SM))
+            .text_xs()
+            .text_color(p.alias_label_secondary)
+            .when(any_selectable, |row| {
+                row.cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .relative()
+                    .child(hint("session-selection-all-hint", toggle_all_label, Side::Bottom).delay(500))
+                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_all(window, cx)))
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .size(px(sidebar::ICON_BUTTON - 2.0 * sidebar::BLOCK_PADDING))
+                    .items_center()
+                    .justify_center()
+                    .child(navigation::checkbox(self.all_selected(), cx)),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(counted(SELECTED, count, cx)),
+            );
+        let delete = div()
+            .id("session-selection-delete")
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(sidebar::ICON_BUTTON))
+            .px(px(sidebar::INLINE_PADDING))
+            .rounded(px(radius::SM))
+            .text_xs()
+            .text_color(p.alias_state_error_primary)
+            .when(count == 0, |button| button.opacity(0.4))
+            .when(count > 0, |button| {
+                button
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|hero, _, window, cx| hero.request_delete_selected(window, cx)))
+            })
+            .child(local_copy(DELETE, cx));
+        let restore = count > 0
+            && selection
+                .iter()
+                .all(|id| self.sessions.archived.contains(id.as_ref()));
+        let archive_label = if restore {
+            super::session_menu::unarchive_label(cx)
+        } else {
+            cx.t(dsh_ui_prelude::locale::ns::WORKSPACE, "menu.archiveSession")
+        };
+        let archive = icon_button(
+            "session-selection-archive",
+            if restore { "unarchive-outline" } else { "archive-outline" },
+            14.0,
+            cx,
+        )
+        .relative()
+        .child(hint("session-selection-archive-hint", archive_label, Side::Bottom).delay(500))
+        .when(count == 0, |button| button.opacity(0.4))
+        .when(count > 0, |button| {
+            button.on_click(cx.listener(|hero, _, window, cx| hero.archive_selected(window, cx)))
+        });
+        let cancel_label = local_copy(CANCEL, cx);
+        let close = icon_button("session-selection-cancel", "close-outline", 14.0, cx)
+            .relative()
+            .child(hint("session-selection-cancel-hint", cancel_label, Side::Bottom).delay(500))
+            .on_click(cx.listener(|hero, _, window, cx| hero.exit_selection(window, cx)));
         Some(
             div()
                 .id("session-selection-bar")
                 .flex()
                 .items_center()
-                .gap(px(2.0))
-                .mx(px(8.0))
-                .mb(px(4.0))
-                .px(px(6.0))
-                .h(px(32.0))
-                .rounded(px(10.0))
+                .gap(px(sidebar::PAINT_INSET))
+                .mx(px(sidebar::INLINE_PADDING))
+                .mb(px(sidebar::BLOCK_PADDING))
+                .px(px(sidebar::PAINT_INSET))
+                .h(px(sidebar::ICON_BUTTON + 2.0 * sidebar::PAINT_INSET))
+                .rounded(px(sidebar::ROW_RADIUS))
                 .bg(p.alias_interactive_bg_hover)
-                .child(
-                    div()
-                        .flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_center()
-                        .gap(px(6.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(icon("check-circle-outline").size(14.0).color(p.alias_label_secondary))
-                        .child(counted(SELECTED, count, cx)),
-                )
-                .child(
-                    button(
-                        "session-selection-all",
-                        toggle_all_label,
-                        false,
-                        !self.sessions.selectable.is_empty(),
-                    )
-                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_all(window, cx))),
-                )
-                .child(
-                    button("session-selection-delete", local_copy(DELETE, cx), true, count > 0)
-                        .on_click(cx.listener(|hero, _, window, cx| {
-                            hero.request_delete_selected(window, cx)
-                        })),
-                )
-                .child(
-                    button("session-selection-cancel", local_copy(CANCEL, cx), false, true)
-                        .on_click(
-                            cx.listener(|hero, _, window, cx| hero.exit_selection(window, cx)),
-                        ),
-                )
+                .child(select_all)
+                .child(archive)
+                .child(delete)
+                .child(close)
                 .into_any_element(),
         )
     }

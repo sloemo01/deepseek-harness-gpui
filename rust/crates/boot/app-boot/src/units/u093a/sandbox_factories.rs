@@ -830,8 +830,8 @@ fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
             },
             "sandbox_permissions": {
                 "type": "string",
-                "enum": ["workspace-write", "danger-full-access"],
-                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject()),
+                "enum": ["workspace-write", "danger-full-access"]
             },
             "justification": {
                 "type": "string",
