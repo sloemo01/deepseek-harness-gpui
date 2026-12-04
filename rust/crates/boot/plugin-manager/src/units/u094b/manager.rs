@@ -2301,6 +2301,10 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
     }
 }
 
+/// Service key of a host-provided [`PluginHmrFacade`], read when no `hmr`
+/// service is mounted.
+pub const PLUGIN_HMR_SERVICE_KEY: &str = "pluginHmr";
+
 /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
 /// this narrow interface lets production construction prove presence while test
 /// or embedding owners supply the exact runtime they own.
@@ -2571,8 +2575,15 @@ impl Plugin for PluginManagerPlugin {
                 dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
             })?;
         let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
-        let hmr =
-            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+        // A host without the Node HMR service may publish its own live profile
+        // reload under [`PLUGIN_HMR_SERVICE_KEY`].
+        let hmr: Option<Arc<dyn PluginHmrFacade>> = ctx
+            .get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE)
+            .map(|hmr| hmr as Arc<dyn PluginHmrFacade>)
+            .or_else(|| {
+                ctx.get::<Arc<dyn PluginHmrFacade>>(PLUGIN_HMR_SERVICE_KEY)
+                    .map(|hmr| (*hmr).clone())
+            });
         let events: Arc<dyn PluginManagerEventSink> = ctx
             .get::<EventPlane>(EVENT_PLANE_SERVICE_KEY)
             .map(|plane| {
