@@ -641,8 +641,6 @@ pub fn install_dialog(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let facts = install_screen_facts(install);
     let spec_screen = matches!(install.phase, InstallPhase::Idle | InstallPhase::Checking);
     if spec_screen {
         return self::spec_screen(
@@ -657,7 +655,23 @@ pub fn install_dialog(
             cx,
         );
     }
-    let checking = install.phase == InstallPhase::Checking;
+    wizard_screen(install, locale, viewport, dispatch, cx)
+}
+
+/// Oracle `.wizard`: the headless screens after the spec (running, failed,
+/// done, unknown) with a back/close head, a centred hero, the subject card,
+/// the details toggle beside the run actions, and the wide closing action.
+fn wizard_screen(
+    install: &InstallState,
+    locale: dsh_ui_prelude::Locale,
+    viewport: (f32, f32),
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let facts = install_screen_facts(install);
+    let t = |key: &str, params: &[(&str, &str)]| tr(locale, key, params);
+    let phase = install.phase;
     let heading = tr0(locale, &facts.heading_key);
     let close_label = tr0(
         locale,
@@ -667,452 +681,364 @@ pub fn install_dialog(
             "close"
         },
     );
-    let mut body = div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .gap(px(style::install::BODY_GAP));
-    let mut footer = div().flex().items_center().justify_end().gap(px(8.0));
 
-    if spec_screen {
-        let input_color: Hsla = if install.spec.is_empty() {
-            p.alias_label_tertiary.into()
-        } else {
-            p.alias_label_primary.into()
-        };
-        body = body
-            .child(text(
-                tr0(locale, "installDescription"),
-                13.0,
-                20.0,
-                p.alias_label_secondary,
-            ))
-            .child(
-                div()
-                    .h(px(style::install::INPUT_HEIGHT))
-                    .px(px(style::install::INPUT_PAD_X))
-                    .rounded(px(radius::MD))
-                    .border(dsh_ui_prelude::components::hairline())
-                    .border_color::<Hsla>(if install.input_error.is_some() {
-                        p.alias_state_error_primary.into()
-                    } else {
-                        p.alias_border_l2.into()
-                    })
-                    .text_size(px(style::install::INPUT_FONT))
-                    .line_height(px(style::install::INPUT_HEIGHT - 1.0))
-                    .text_color(input_color)
-                    .child(
-                        spec_editor
-                            .map(IntoElement::into_any_element)
-                            .unwrap_or_else(|| {
-                                (if install.spec.is_empty() {
-                                    tr0(locale, "installSpecPlaceholder")
-                                } else {
-                                    install.spec.clone()
-                                })
-                                .into_any_element()
-                            }),
-                    ),
-            );
-        if let Some(error) = &install.input_error {
-            let sentence = input_problem_sentence(
-                &error.problem,
-                &error.reason,
-                error.registries.as_deref(),
-                install
-                    .registries
-                    .as_ref()
-                    .and_then(|r| r.resolved.as_deref()),
-                &|key, params| tr(locale, key, params),
-            );
-            body = body.child(text(sentence, 12.0, 18.0, p.alias_state_error_primary));
-        }
-        if install.mirror_recovery {
-            body = body.child(text(
-                tr0(locale, "installGithubFailedDescription"),
-                12.0,
-                18.0,
-                p.alias_state_warn_label,
-            ));
-        }
-        let mut options = div().flex().items_center().gap(px(10.0));
-        let guide_dispatch = dispatch.clone();
-        let guide_label = tr0(
+    let back_hidden =
+        phase == InstallPhase::Done || (install.confirmed.is_some() && !facts.pending);
+    let back: AnyElement = if back_hidden {
+        div().into_any_element()
+    } else {
+        let label = tr0(
             locale,
-            if guide_open {
-                "installGuideHide"
+            if install.confirmed.is_some() {
+                "cancel"
+            } else if facts.pending {
+                "installCancelAndEdit"
             } else {
-                "installGuideToggle"
+                "installEdit"
             },
         );
-        options = options.child(button(
-            "install-guide-toggle",
-            guide_label,
-            false,
-            true,
-            PageGesture::InstallGuideToggle,
-            guide_dispatch,
+        let stoppable = facts.stoppable;
+        let dispatch = dispatch.clone();
+        div()
+            .id("install-wizard-back")
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .text_size(px(15.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(p.alias_label_primary)
+            .when(stoppable, |el| el.cursor_pointer())
+            .when(!stoppable, |el| el.opacity(0.5))
+            .child(icon("chevron-left-outline").size(16.0).color(p.alias_label_primary))
+            .child(label)
+            .on_click(move |_, window, cx| {
+                if stoppable {
+                    dispatch(PageGesture::Manager(ManagerAction::CancelInstall), window, cx)
+                }
+            })
+            .into_any_element()
+    };
+    let close = {
+        let dispatch = dispatch.clone();
+        div()
+            .id("install-wizard-close")
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(24.0))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .hover(move |style| style.bg(p.alias_bg_layer_3))
+            .child(icon("close-outline").size(14.0).color(p.alias_label_tertiary))
+            .on_click(move |_, window, cx| {
+                dispatch(PageGesture::Manager(ManagerAction::CloseInstall), window, cx)
+            })
+    };
+    let head = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .min_h(px(24.0))
+        .child(back)
+        .child(close);
+
+    let hero_icon: AnyElement = if facts.pending {
+        state_dot_sized(
+            super::page_model::DotState::Ongoing,
+            Some(28.0),
+            "install-wizard-dot",
             cx,
-        ));
-        options = options.child(button(
-            "install-registry-toggle",
-            tr(locale, "registryToggle", &[]),
+        )
+    } else if phase == InstallPhase::Done {
+        icon("check-circle-fill")
+            .size(28.0)
+            .color(p.alias_state_success_secondary)
+            .into_any_element()
+    } else {
+        icon("warning-outline")
+            .size(28.0)
+            .color(p.alias_state_warn_label)
+            .into_any_element()
+    };
+    let sub = |value: String| {
+        div()
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_secondary)
+            .child(value)
+    };
+    let mut hero = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(10.0))
+        .pt(px(8.0))
+        .pb(px(4.0))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(44.0))
+                .child(hero_icon),
+        )
+        .child(
+            div()
+                .text_size(px(18.0))
+                .line_height(px(26.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.alias_label_primary)
+                .child(heading.clone()),
+        );
+    let bundled = install.subject.as_ref().is_some_and(|subject| subject.bundled);
+    if phase == InstallPhase::Done && bundled {
+        hero = hero.child(sub(tr0(locale, "installBundledDescription")));
+    }
+    if phase == InstallPhase::Failed {
+        hero = hero.child(sub(failure_text(install.failure.as_ref(), install, &t)));
+    }
+    if let Some(attempt) = install_attempt_line(install, &t) {
+        hero = hero.child(sub(attempt));
+    }
+    if phase == InstallPhase::Unknown {
+        hero = hero.child(sub(tr0(locale, "installUnknownDescription")));
+    }
+
+    let mut scroll = div()
+        .id("install-wizard-scroll")
+        .flex()
+        .flex_col()
+        .gap(px(16.0))
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(hero);
+    if let Some(card) = subject_card(install, locale, cx) {
+        scroll = scroll.child(card);
+    }
+    if facts.approvable {
+        let builds = install
+            .failure
+            .as_ref()
+            .map_or(&[][..], |f| f.pending_builds.as_slice());
+        let approval_text =
+            |key: &str| text(tr0(locale, key), 12.5, 18.0, p.alias_label_secondary);
+        scroll = scroll.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .px(px(14.0))
+                .py(px(12.0))
+                .rounded(px(radius::LG))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color(Hsla::from(p.alias_state_warn_primary).opacity(0.4))
+                .bg(p.alias_state_warn_tertiary)
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.alias_label_primary)
+                        .child(tr0(locale, "installApprovalTitle")),
+                )
+                .child(approval_text("installApprovalDescription"))
+                .child(div().flex().flex_wrap().gap(px(6.0)).children(builds.iter().map(
+                    |name| {
+                        div()
+                            .px(px(8.0))
+                            .py(px(2.0))
+                            .rounded(px(radius::SM))
+                            .bg(p.alias_bg_layer_3)
+                            .font_family("monospace")
+                            .text_size(px(12.0))
+                            .text_color(p.alias_label_primary)
+                            .child(name.clone())
+                    },
+                )))
+                .child(approval_text("installApprovalConsequence"))
+                .child(approval_text("installApprovalCaution").font_weight(FontWeight::MEDIUM))
+                .child(button_sized(
+                    "install-approve-builds",
+                    tr0(locale, "installApproveAndRetry"),
+                    true,
+                    ButtonSize::Wide,
+                    ButtonTone::Normal,
+                    true,
+                    PageGesture::Manager(ManagerAction::ApproveBuildsAndRetry),
+                    dispatch.clone(),
+                    cx,
+                )),
+        );
+    }
+    let result = |value: String, warn: bool| {
+        div()
+            .px(px(12.0))
+            .py(px(8.0))
+            .rounded(px(radius::MD))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_primary)
+            .bg::<Hsla>(if warn {
+                p.alias_state_warn_tertiary.into()
+            } else {
+                Hsla::from(p.alias_state_success_primary).opacity(0.1)
+            })
+            .child(value)
+    };
+    if phase == InstallPhase::Done && install.installed.is_none() {
+        scroll = scroll.child(result(tr0(locale, "installDoneNothing"), false));
+    }
+    if phase == InstallPhase::Done && install.restart_required {
+        scroll = scroll.child(result(tr0(locale, "installDoneRestart"), true));
+    }
+    if phase == InstallPhase::Done && !install.approved_builds.is_empty() {
+        scroll = scroll.child(result(
+            tr(locale, "installDoneApproved", &[("names", &install.approved_builds.join(", "))]),
             false,
-            !checking,
-            PageGesture::Manager(ManagerAction::ToggleRegistry),
+        ));
+    }
+
+    let mut foot = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.0));
+    if bundled {
+        foot = foot.child(div());
+    } else {
+        let dispatch = dispatch.clone();
+        let glyph = if install.details_open {
+            "chevron-up-outline"
+        } else {
+            "chevron-down-outline"
+        };
+        foot = foot.child(
+            div()
+                .id("install-details-toggle")
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .text_size(px(13.0))
+                .text_color(p.alias_label_secondary)
+                .cursor_pointer()
+                .child(tr0(
+                    locale,
+                    if install.details_open {
+                        "installDetailsHide"
+                    } else {
+                        "installDetailsShow"
+                    },
+                ))
+                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
+                .on_click(move |_, window, cx| {
+                    dispatch(PageGesture::Manager(ManagerAction::ToggleInstallDetails), window, cx)
+                }),
+        );
+    }
+    if facts.pending {
+        foot = foot.child(button(
+            "install-cancel-run",
+            tr0(
+                locale,
+                if phase == InstallPhase::Cancelling {
+                    "installCancelling"
+                } else {
+                    "installCancel"
+                },
+            ),
+            false,
+            facts.cancellable,
+            PageGesture::Manager(ManagerAction::CancelInstall),
             dispatch.clone(),
             cx,
         ));
-        body = body.child(options);
-        if guide_open {
-            body = body.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.0))
-                    .rounded(px(radius::MD))
-                    .bg(p.alias_bg_layer_2)
-                    .p(px(8.0))
-                    .child(guide_example(
-                        "git",
-                        "installGuideGitTitle",
-                        "installGuideGitExample",
-                        "installGuideGitHint",
-                        locale,
-                        checking,
-                        dispatch.clone(),
-                        cx,
-                    ))
-                    .child(guide_example(
-                        "path",
-                        "installGuidePathTitle",
-                        "installGuidePathExample",
-                        "installGuidePathHint",
-                        locale,
-                        checking,
-                        dispatch.clone(),
-                        cx,
-                    ))
-                    .child(guide_example(
-                        "id",
-                        "installGuideIdTitle",
-                        "installGuideIdExample",
-                        "installGuideIdHint",
-                        locale,
-                        checking,
-                        dispatch.clone(),
-                        cx,
-                    ))
-                    .child(text(
-                        tr0(locale, "installGuideSafety"),
-                        12.0,
-                        18.0,
-                        p.alias_label_tertiary,
-                    )),
-            );
-        }
-        if install.registry_open && install.phase == InstallPhase::Idle {
-            let mut panel = div()
-                .flex()
-                .flex_col()
-                .gap(px(style::install::REGISTRY_OPTION_GAP))
-                .rounded(px(radius::MD))
-                .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_layer_1)
-                .p(px(style::install::REGISTRY_PAD));
-            for registry in offered_registries(install.registries.as_ref()) {
-                let checked = matches!(&install.registry, RegistryChoice::Offered(current) if current == &registry);
-                let label = crate::units::u153b::presentation::registry_text(
-                    registry.as_deref(),
-                    install
-                        .registries
-                        .as_ref()
-                        .and_then(|r| r.resolved.as_deref()),
-                    &|key, params| tr(locale, key, params),
-                )
-                .0;
-                panel = panel.child(button(
-                    SharedString::from(format!(
-                        "install-registry-{}",
-                        registry.clone().unwrap_or_default()
-                    )),
-                    format!("{} {}", if checked { "●" } else { "○" }, label),
-                    false,
-                    true,
-                    PageGesture::Manager(ManagerAction::ChooseRegistry(RegistryChoice::Offered(
-                        registry.clone(),
-                    ))),
-                    dispatch.clone(),
-                    cx,
-                ));
-            }
-            if let Some(editor) = registry_editor {
-                panel = panel.child(
-                    div()
-                        .h(px(32.0))
-                        .px(px(8.0))
-                        .rounded(px(radius::SM))
-                        .border(dsh_ui_prelude::components::hairline())
-                        .border_color::<Hsla>(if install.registry_error {
-                            p.alias_state_error_primary.into()
-                        } else {
-                            p.alias_border_l2.into()
-                        })
-                        .child(editor),
-                );
-            } else {
-                panel = panel.child(text(
-                    format!(
-                        "{} — {}",
-                        tr0(locale, "registryCustom"),
-                        tr0(locale, "registryCustomHint")
-                    ),
-                    12.0,
-                    18.0,
-                    p.alias_label_secondary,
-                ));
-            }
-            if install.registry_error {
-                panel = panel.child(text(
-                    tr0(locale, "registryCustomInvalid"),
-                    12.0,
-                    18.0,
-                    p.alias_state_error_primary,
-                ));
-            }
-            body = body.child(panel);
-        }
-        footer = footer
-            .child(button(
-                "install-cancel-spec",
-                tr0(locale, "cancel"),
+    }
+    if phase == InstallPhase::Failed && !facts.approvable {
+        let mut actions = div().flex().items_center().gap(px(8.0));
+        if facts.changeable_registry {
+            actions = actions.child(button(
+                "install-change-registry",
+                tr0(locale, "installChangeRegistry"),
                 false,
+                true,
+                PageGesture::Manager(ManagerAction::ChangeRegistry),
+                dispatch.clone(),
+                cx,
+            ));
+        }
+        actions = actions.child(button(
+            "install-retry",
+            tr0(locale, "installRetry"),
+            true,
+            true,
+            PageGesture::Manager(ManagerAction::RunInstall),
+            dispatch.clone(),
+            cx,
+        ));
+        foot = foot.child(actions);
+    }
+    scroll = scroll.child(foot);
+
+    if install.details_open {
+        let total = install.runs.len().max(1);
+        let mut details = div().flex().flex_col().gap(px(8.0)).min_w_0();
+        let location = |value: String| text(value, 12.0, 18.0, p.alias_label_tertiary);
+        if let Some(first) = install.runs.first() {
+            details = details.child(location(tr(locale, "installLocation", &[("dir", &first.cwd)])));
+        } else if facts.settled_details {
+            details = details.child(location(tr0(locale, "installDetailsNoOutput")));
+        }
+        for (index, run) in install.runs.iter().enumerate() {
+            details = details.child(terminal(run, index + 1, total, locale, cx));
+        }
+        if let Some(path) = &install.log_path {
+            details = details.child(location(tr(locale, "installLogPath", &[("path", path)])));
+        }
+        scroll = scroll.child(details);
+    }
+
+    if phase == InstallPhase::Done {
+        let enable_now = install.installed.is_some()
+            && install
+                .subject
+                .as_ref()
+                .is_some_and(|subject| subject.selection.is_none());
+        scroll = scroll.child(if enable_now {
+            button_sized(
+                "install-enable-now",
+                tr0(locale, "installEnableNow"),
+                true,
+                ButtonSize::Wide,
+                ButtonTone::Normal,
+                !install.enabling,
+                PageGesture::Manager(ManagerAction::EnableInstalled),
+                dispatch.clone(),
+                cx,
+            )
+        } else {
+            button_sized(
+                "install-close-done",
+                tr0(locale, "installClose"),
+                true,
+                ButtonSize::Wide,
+                ButtonTone::Normal,
                 true,
                 PageGesture::Manager(ManagerAction::CloseInstall),
                 dispatch.clone(),
                 cx,
-            ))
-            .child(button(
-                "install-run",
-                tr0(
-                    locale,
-                    if checking {
-                        "installChecking"
-                    } else {
-                        "install"
-                    },
-                ),
-                true,
-                !checking && !install.spec.trim().is_empty(),
-                PageGesture::Manager(ManagerAction::RunInstall),
-                dispatch.clone(),
-                cx,
-            ));
-    } else {
-        if let Some(card) = subject_card(install, locale, cx) {
-            body = body.child(card);
-        }
-        if install.phase == InstallPhase::Failed {
-            body = body.child(text(
-                failure_text(install.failure.as_ref(), install, &|key, params| {
-                    tr(locale, key, params)
-                }),
-                13.0,
-                20.0,
-                p.alias_state_error_primary,
-            ));
-        }
-        if let Some(attempt) = install_attempt_line(install, &|key, params| tr(locale, key, params))
-        {
-            body = body.child(text(attempt, 12.0, 18.0, p.alias_label_tertiary));
-        }
-        if install.phase == InstallPhase::Unknown {
-            body = body.child(text(
-                tr0(locale, "installUnknownDescription"),
-                13.0,
-                20.0,
-                p.alias_label_secondary,
-            ));
-        }
-        if install.phase == InstallPhase::Done && install.restart_required {
-            body = body.child(text(
-                tr0(locale, "installDoneRestart"),
-                13.0,
-                20.0,
-                p.alias_state_warn_label,
-            ));
-        }
-        if facts.approvable {
-            let builds = install
-                .failure
-                .as_ref()
-                .map_or(&[][..], |f| f.pending_builds.as_slice());
-            body = body.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .rounded(px(radius::MD))
-                    .border(dsh_ui_prelude::components::hairline())
-                    .border_color(p.alias_state_warn_label)
-                    .p(px(12.0))
-                    .child(text(
-                        tr0(locale, "installApprovalTitle"),
-                        14.0,
-                        20.0,
-                        p.alias_label_primary,
-                    ))
-                    .child(text(
-                        tr0(locale, "installApprovalDescription"),
-                        13.0,
-                        20.0,
-                        p.alias_label_secondary,
-                    ))
-                    .child(
-                        div()
-                            .font_family("monospace")
-                            .children(builds.iter().map(|name| div().child(name.clone()))),
-                    )
-                    .child(text(
-                        tr0(locale, "installApprovalConsequence"),
-                        12.0,
-                        18.0,
-                        p.alias_label_tertiary,
-                    ))
-                    .child(text(
-                        tr0(locale, "installApprovalCaution"),
-                        12.0,
-                        18.0,
-                        p.alias_state_warn_label,
-                    )),
-            );
-            footer = footer.child(button(
-                "install-approve-builds",
-                tr0(locale, "installApproveAndRetry"),
-                true,
-                true,
-                PageGesture::Manager(ManagerAction::ApproveBuildsAndRetry),
-                dispatch.clone(),
-                cx,
-            ));
-        }
-        if install.details_open {
-            let total = install.runs.len().max(1);
-            let mut details = div().flex().flex_col().gap(px(8.0));
-            if let Some(first) = install.runs.first() {
-                details = details.child(text(
-                    tr(locale, "installLocation", &[("dir", &first.cwd)]),
-                    12.0,
-                    18.0,
-                    p.alias_label_tertiary,
-                ));
-            } else if facts.settled_details {
-                details = details.child(text(
-                    tr0(locale, "installDetailsNoOutput"),
-                    12.0,
-                    18.0,
-                    p.alias_label_tertiary,
-                ));
-            }
-            for (index, run) in install.runs.iter().enumerate() {
-                details = details.child(terminal(run, index + 1, total, locale, cx));
-            }
-            if let Some(path) = &install.log_path {
-                details = details.child(text(
-                    tr(locale, "installLogPath", &[("path", path)]),
-                    12.0,
-                    18.0,
-                    p.alias_label_tertiary,
-                ));
-            }
-            body = body.child(details);
-        }
-        footer = footer.child(button(
-            "install-details-toggle",
-            tr0(
-                locale,
-                if install.details_open {
-                    "installDetailsHide"
-                } else {
-                    "installDetailsShow"
-                },
-            ),
-            false,
-            true,
-            PageGesture::Manager(ManagerAction::ToggleInstallDetails),
-            dispatch.clone(),
-            cx,
-        ));
-        if facts.pending {
-            footer = footer.child(button(
-                "install-cancel-run",
-                tr0(
-                    locale,
-                    if install.phase == InstallPhase::Cancelling {
-                        "installCancelling"
-                    } else {
-                        "installCancel"
-                    },
-                ),
-                false,
-                facts.cancellable,
-                PageGesture::Manager(ManagerAction::CancelInstall),
-                dispatch.clone(),
-                cx,
-            ));
-        }
-        if install.phase == InstallPhase::Failed && !facts.approvable {
-            if facts.changeable_registry {
-                footer = footer.child(button(
-                    "install-change-registry",
-                    tr0(locale, "installChangeRegistry"),
-                    false,
-                    true,
-                    PageGesture::Manager(ManagerAction::ChangeRegistry),
-                    dispatch.clone(),
-                    cx,
-                ));
-            }
-            footer = footer.child(button(
-                "install-retry",
-                tr0(locale, "installRetry"),
-                true,
-                true,
-                PageGesture::Manager(ManagerAction::RunInstall),
-                dispatch.clone(),
-                cx,
-            ));
-        }
-        if install.phase == InstallPhase::Done {
-            if install.installed.is_some()
-                && install
-                    .subject
-                    .as_ref()
-                    .is_some_and(|subject| subject.selection.is_none())
-            {
-                footer = footer.child(button(
-                    "install-enable-now",
-                    tr0(locale, "installEnableNow"),
-                    true,
-                    !install.enabling,
-                    PageGesture::Manager(ManagerAction::EnableInstalled),
-                    dispatch.clone(),
-                    cx,
-                ));
-            } else {
-                footer = footer.child(button(
-                    "install-close-done",
-                    tr0(locale, "installClose"),
-                    true,
-                    true,
-                    PageGesture::Manager(ManagerAction::CloseInstall),
-                    dispatch.clone(),
-                    cx,
-                ));
-            }
-        }
+            )
+        });
     }
+
+    let body = div()
+        .flex()
+        .flex_col()
+        .gap(px(16.0))
+        .min_w_0()
+        .min_h_0()
+        .pt(px(16.0))
+        .px(px(20.0))
+        .child(head)
+        .child(scroll);
 
     modal_shell(
         "plugin-install-dialog",
@@ -1121,12 +1047,12 @@ pub fn install_dialog(
             description: None,
             close_label,
             dismissible: true,
-            headless: false,
+            headless: true,
             width: style::install::DIALOG_WIDTH,
             viewport,
         },
         Some(body),
-        Some(footer),
+        None,
         PageGesture::Manager(ManagerAction::CloseInstall),
         dispatch,
         cx,
