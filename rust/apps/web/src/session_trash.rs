@@ -1,0 +1,258 @@
+//! Durable set of trashed sessions with the time each one was trashed.
+//!
+//! The set lives in `<state root>/session-trash.json`, next to the workspace
+//! registry. Trashing only records an id: the session log, its workspace
+//! membership and its workspace order stay untouched, so restoring one is a
+//! set removal. Permanent deletion is the backend's `session/purge`.
+
+use std::collections::HashSet;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+const MS_PER_DAY: i64 = 86_400_000;
+
+/// Largest retention accepted by [`validate_retention_days`]: ten years.
+pub const MAX_RETENTION_DAYS: u32 = 3650;
+
+/// Retention applied when the deployment does not configure one.
+pub const DEFAULT_RETENTION_DAYS: u32 = 30;
+
+/// One trashed session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashEntry {
+    pub session_id: String,
+    /// Unix milliseconds at which the session moved to the trash.
+    pub trashed_at_ms: i64,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TrashFile {
+    #[serde(default)]
+    trashed: Vec<TrashEntry>,
+}
+
+/// Validate the trash retention in days (`1..=`[`MAX_RETENTION_DAYS`]).
+///
+/// # Errors
+/// Returns a message naming the field when `days` is out of range.
+pub fn validate_retention_days(days: u32) -> Result<u32, String> {
+    if (1..=MAX_RETENTION_DAYS).contains(&days) {
+        Ok(days)
+    } else {
+        Err(format!(
+            "trashRetentionDays must be between 1 and {MAX_RETENTION_DAYS}, got {days}"
+        ))
+    }
+}
+
+/// Read the retention from `DSH_TRASH_RETENTION_DAYS`; unset means
+/// [`DEFAULT_RETENTION_DAYS`].
+///
+/// # Errors
+/// Returns a message when the variable is not an integer in range.
+pub fn retention_days_from_env() -> Result<u32, String> {
+    match std::env::var("DSH_TRASH_RETENTION_DAYS") {
+        Err(_) => Ok(DEFAULT_RETENTION_DAYS),
+        Ok(text) => text
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| format!("DSH_TRASH_RETENTION_DAYS must be an integer, got {text:?}"))
+            .and_then(validate_retention_days),
+    }
+}
+
+/// Read the attachment cleanup grace period from
+/// `DSH_ATTACHMENT_SWEEP_GRACE_SECONDS`; unset means 24 hours.
+///
+/// # Errors
+/// Returns a message when the variable is not a non-negative integer.
+pub fn sweep_grace_from_env() -> Result<std::time::Duration, String> {
+    match std::env::var("DSH_ATTACHMENT_SWEEP_GRACE_SECONDS") {
+        Err(_) => Ok(std::time::Duration::from_secs(24 * 60 * 60)),
+        Ok(text) => text
+            .trim()
+            .parse::<u64>()
+            .map(std::time::Duration::from_secs)
+            .map_err(|_| {
+                format!("DSH_ATTACHMENT_SWEEP_GRACE_SECONDS must be an integer, got {text:?}")
+            }),
+    }
+}
+
+/// File-backed trashed-session set; every mutation is written before it returns.
+pub struct TrashStore {
+    path: PathBuf,
+    entries: Mutex<Vec<TrashEntry>>,
+}
+
+impl TrashStore {
+    /// Open the store at `path`; a missing file is an empty trash.
+    ///
+    /// # Errors
+    /// Returns the read or JSON error of an existing but unreadable file.
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let entries = match std::fs::read(path) {
+            Ok(bytes) => serde_json::from_slice::<TrashFile>(&bytes)
+                .map_err(|error| format!("invalid {}: {error}", path.display()))?
+                .trashed,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(format!("reading {}: {error}", path.display())),
+        };
+        Ok(Self {
+            path: path.to_owned(),
+            entries: Mutex::new(entries),
+        })
+    }
+
+    fn persist(&self, entries: &[TrashEntry]) -> Result<(), String> {
+        let file = TrashFile {
+            trashed: entries.to_vec(),
+        };
+        let bytes = serde_json::to_vec_pretty(&file).map_err(|error| error.to_string())?;
+        let temporary = self.path.with_extension("json.tmp");
+        let mut handle = std::fs::File::create(&temporary).map_err(|error| error.to_string())?;
+        handle.write_all(&bytes).map_err(|error| error.to_string())?;
+        handle.sync_all().map_err(|error| error.to_string())?;
+        drop(handle);
+        std::fs::rename(&temporary, &self.path).map_err(|error| error.to_string())
+    }
+
+    /// Entries, most recently trashed first.
+    #[must_use]
+    pub fn list(&self) -> Vec<TrashEntry> {
+        let mut entries = self.entries.lock().expect("trash mutex poisoned").clone();
+        entries.sort_by(|left, right| right.trashed_at_ms.cmp(&left.trashed_at_ms));
+        entries
+    }
+
+    /// Ids of every trashed session.
+    #[must_use]
+    pub fn ids(&self) -> HashSet<String> {
+        self.entries
+            .lock()
+            .expect("trash mutex poisoned")
+            .iter()
+            .map(|entry| entry.session_id.clone())
+            .collect()
+    }
+
+    /// Whether `session_id` is trashed.
+    #[must_use]
+    pub fn contains(&self, session_id: &str) -> bool {
+        self.entries
+            .lock()
+            .expect("trash mutex poisoned")
+            .iter()
+            .any(|entry| entry.session_id == session_id)
+    }
+
+    /// Trash `ids` at `now_ms`. An id already trashed keeps its original time.
+    ///
+    /// # Errors
+    /// Returns the write error; memory is unchanged then.
+    pub fn insert(&self, ids: &[String], now_ms: i64) -> Result<(), String> {
+        let mut entries = self.entries.lock().expect("trash mutex poisoned");
+        let mut next = entries.clone();
+        for id in ids {
+            if !next.iter().any(|entry| &entry.session_id == id) {
+                next.push(TrashEntry {
+                    session_id: id.clone(),
+                    trashed_at_ms: now_ms,
+                });
+            }
+        }
+        self.persist(&next)?;
+        *entries = next;
+        Ok(())
+    }
+
+    /// Remove `ids` from the trash and return the ones that were in it.
+    ///
+    /// # Errors
+    /// Returns the write error; memory is unchanged then.
+    pub fn remove(&self, ids: &[String]) -> Result<Vec<String>, String> {
+        let mut entries = self.entries.lock().expect("trash mutex poisoned");
+        let removed = entries
+            .iter()
+            .filter(|entry| ids.contains(&entry.session_id))
+            .map(|entry| entry.session_id.clone())
+            .collect::<Vec<_>>();
+        if removed.is_empty() {
+            return Ok(removed);
+        }
+        let next = entries
+            .iter()
+            .filter(|entry| !ids.contains(&entry.session_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        self.persist(&next)?;
+        *entries = next;
+        Ok(removed)
+    }
+
+    /// Ids trashed at least `retention_days` days before `now_ms`.
+    #[must_use]
+    pub fn expired(&self, now_ms: i64, retention_days: u32) -> Vec<String> {
+        let limit = i64::from(retention_days) * MS_PER_DAY;
+        self.entries
+            .lock()
+            .expect("trash mutex poisoned")
+            .iter()
+            .filter(|entry| now_ms - entry.trashed_at_ms >= limit)
+            .map(|entry| entry.session_id.clone())
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store(name: &str) -> (PathBuf, TrashStore) {
+        let dir = std::env::temp_dir().join(format!("dsh-trash-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("session-trash.json");
+        let _ = std::fs::remove_file(&path);
+        let store = TrashStore::open(&path).unwrap();
+        (path, store)
+    }
+
+    #[test]
+    fn insert_remove_and_reopen() {
+        let (path, trash) = store("roundtrip");
+        trash.insert(&["a".into()], 1_000).unwrap();
+        trash.insert(&["b".into()], 1_500).unwrap();
+        trash.insert(&["a".into(), "c".into()], 2_000).unwrap();
+        let listed = trash.list();
+        assert_eq!(
+            listed.iter().map(|e| e.session_id.as_str()).collect::<Vec<_>>(),
+            ["c", "b", "a"]
+        );
+        assert_eq!(listed[2].trashed_at_ms, 1_000, "repeat keeps first time");
+        assert_eq!(trash.remove(&["b".into(), "zz".into()]).unwrap(), ["b"]);
+        let reopened = TrashStore::open(&path).unwrap();
+        assert!(reopened.contains("a") && reopened.contains("c") && !reopened.contains("b"));
+    }
+
+    #[test]
+    fn expiry_uses_injected_clock() {
+        let (_, trash) = store("expiry");
+        trash.insert(&["old".into()], 0).unwrap();
+        trash.insert(&["new".into()], 10 * MS_PER_DAY).unwrap();
+        assert!(trash.expired(29 * MS_PER_DAY, 30).is_empty());
+        assert_eq!(trash.expired(30 * MS_PER_DAY, 30), ["old"]);
+        assert_eq!(trash.expired(41 * MS_PER_DAY, 30).len(), 2);
+    }
+
+    #[test]
+    fn retention_is_validated() {
+        assert!(validate_retention_days(0).is_err());
+        assert!(validate_retention_days(MAX_RETENTION_DAYS + 1).is_err());
+        assert_eq!(validate_retention_days(30), Ok(30));
+    }
+}

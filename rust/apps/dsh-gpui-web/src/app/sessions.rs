@@ -535,6 +535,7 @@ impl Hero {
             return;
         }
         self.sessions.loading = true;
+        self.refresh_trash(window, cx);
         cx.spawn_in(window, async move |owner, cx| {
             let asked = js_sys::Date::now() as i64;
             let result = transport::unary::<SessionList>("session/list", json!({})).await;

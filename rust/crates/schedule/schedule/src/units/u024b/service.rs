@@ -739,6 +739,25 @@ impl ScheduleService {
         Ok(ScheduleEditResult::Entry(self.entry(&task)))
     }
 
+    /// Remove every task of any status that delivers to one Session, inside the
+    /// shared FIFO. Used when the Session is permanently deleted; returns the
+    /// number of removed rows. Tasks that only mention the Session stay.
+    pub async fn purge_session_tasks(self: &Arc<Self>, session_id: &str) -> ServiceResult<usize> {
+        let _serialization = self.operation_lock.lock().await;
+        let ids: Vec<String> = self
+            .cache
+            .read()
+            .expect("schedule cache poisoned")
+            .values()
+            .filter(|task| {
+                !matches!(task.target, ScheduleTarget::New { .. })
+                    && task.target.session_id() == Some(session_id)
+            })
+            .map(|task| task.record.id().to_owned())
+            .collect();
+        self.remove_rows(&ids, "schedule purge failed", true).await
+    }
+
     /// Remove every active task that delivers to one Session, inside the shared FIFO.
     pub async fn stop_session_tasks(self: &Arc<Self>, session_id: &str) -> ServiceResult<()> {
         let _serialization = self.operation_lock.lock().await;
