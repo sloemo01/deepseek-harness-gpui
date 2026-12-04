@@ -2870,7 +2870,21 @@ impl Hero {
                 if super::plugin_bridge::booting() {
                     window.request_animation_frame();
                 }
-                self.start_body(ix, cx).into_any_element()
+                // A plugin guide replaces the shipped Start page, as the
+                // original's `sidebar.right.tab.guide` chain does.
+                if super::plugin_bridge::has_slot("sidebar.right.tab.guide") {
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .child(super::plugin_bridge::surface(
+                            format!("guide-{ix}"),
+                            serde_json::json!({ "kind": "slot", "slot": "sidebar.right.tab.guide" }).to_string(),
+                        ))
+                        .into_any_element()
+                } else {
+                    self.start_body(ix, cx).into_any_element()
+                }
             }
         };
         div()

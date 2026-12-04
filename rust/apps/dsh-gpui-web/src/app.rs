@@ -228,6 +228,8 @@ struct Hero {
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
+    /// Id of the plugin Conversation View shown instead of Chat.
+    plugin_view: Option<String>,
     header_menu: Option<header_menus::HeaderMenu>,
     /// Row menu the latest press outside it closed.
     dismissed_row: Option<header_menus::HeaderMenu>,
@@ -494,6 +496,7 @@ impl Hero {
             adding_workspace: false,
             workspace_search,
             trajectory: None,
+            plugin_view: None,
             header_menu: None,
             dismissed_row: None,
             session_apps: Default::default(),
@@ -1070,7 +1073,9 @@ impl Render for Hero {
             )
             .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
             .child(browser::sweep())
-            .when(plugin_bridge::has_slot("conversation.input.overlay"), |root| {
+            // The original mounts input overlays with the conversation, so a
+            // panel page (Plugins, Automation, a plugin panel) hides them.
+            .when(self.pages.active.is_none() && plugin_bridge::has_slot("conversation.input.overlay"), |root| {
                 root.child(plugin_bridge::overlay("overlay-input", "conversation.input.overlay"))
             })
             .when(plugin_bridge::has_slot("shell.overlay"), |root| {

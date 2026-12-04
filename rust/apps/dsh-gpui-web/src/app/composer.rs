@@ -1723,6 +1723,7 @@ impl Hero {
                 self.panels.is_open(),
                 column,
                 self.trajectory.is_some(),
+                self.plugin_view.clone(),
                 if self.session_panel_layout(window, true).is_some() {
                     self.session_panel_pinned
                 } else {
@@ -1733,7 +1734,15 @@ impl Hero {
                 cx,
             )))
             .children(self.trajectory_view())
-            .when(self.trajectory.is_none(), |conversation| {
+            .when_some(self.plugin_view.clone().filter(|_| self.trajectory.is_none()), |body, id| {
+                body.child(
+                    div().flex_1().min_h_0().w_full().child(super::plugin_bridge::surface(
+                        format!("view-{id}"),
+                        serde_json::json!({ "kind": "slot", "slot": "conversation.view", "only": id }).to_string(),
+                    )),
+                )
+            })
+            .when(self.trajectory.is_none() && self.plugin_view.is_none(), |conversation| {
                 conversation.child(
                     div()
                         .relative()

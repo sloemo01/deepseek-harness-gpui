@@ -70,6 +70,21 @@ pub(super) struct SlotEntry {
     pub label: Option<String>,
 }
 
+/// A `'static` copy of `id`, leaked once per distinct value; plugin ids and
+/// element ids derived from them form a small, bounded set.
+pub(super) fn intern(id: &str) -> &'static str {
+    thread_local! {
+        static INTERNED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    INTERNED.with_borrow_mut(|interned| {
+        interned.iter().copied().find(|known| *known == id).unwrap_or_else(|| {
+            let leaked: &'static str = Box::leak(id.to_owned().into_boxed_str());
+            interned.push(leaked);
+            leaked
+        })
+    })
+}
+
 /// Mount the hidden runtime iframe once.
 pub(super) fn ensure_mounted() {
     RUNTIME.with_borrow_mut(|runtime| {

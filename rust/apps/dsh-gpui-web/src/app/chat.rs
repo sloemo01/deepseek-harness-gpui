@@ -3815,6 +3815,7 @@ pub(super) fn header(
     right_open: bool,
     header_width: f32,
     trajectory: bool,
+    plugin_view: Option<String>,
     panel_open: bool,
     drawer: bool,
     hero: WeakEntity<Hero>,
@@ -3831,11 +3832,21 @@ pub(super) fn header(
             });
         }
     };
+    let plugin_views: Vec<(String, String)> = super::plugin_bridge::catalog()
+        .into_iter()
+        .filter(|entry| entry.slot == "conversation.view")
+        .filter_map(|entry| {
+            let id = entry.id?;
+            Some((id.clone(), entry.label.unwrap_or(id)))
+        })
+        .collect();
+    let view_owner = hero.clone();
     let tab_owner = hero.clone();
     let select_tab = move |to_trajectory: bool| {
         let owner = tab_owner.clone();
         move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
             let _ = owner.update(cx, |hero, cx| {
+                hero.plugin_view = None;
                 if to_trajectory {
                     hero.open_trajectory(window, cx);
                 } else {
@@ -4066,7 +4077,7 @@ pub(super) fn header(
                 .ml(px(-2.0))
                 .gap(px(12.0))
                 .child(
-                    tab("view-chat", cx.t("chat", "view.chat"), !trajectory)
+                    tab("view-chat", cx.t("chat", "view.chat"), !trajectory && plugin_view.is_none())
                         .on_click(select_tab(false)),
                 )
                 .child(
@@ -4077,6 +4088,20 @@ pub(super) fn header(
                     )
                     .on_click(select_tab(true)),
                 )
+                .children(plugin_views.into_iter().map(|(id, label)| {
+                    let owner = view_owner.clone();
+                    let active = !trajectory && plugin_view.as_deref() == Some(id.as_str());
+                    let target = id.clone();
+                    tab(super::plugin_bridge::intern(&format!("view-plugin-{id}")), label.into(), active)
+                        .on_click(move |_, _, cx| {
+                            let target = target.clone();
+                            let _ = owner.update(cx, |hero, cx| {
+                                hero.close_trajectory();
+                                hero.plugin_view = Some(target);
+                                cx.notify();
+                            });
+                        })
+                }))
                 .child(
                     div()
                         .id("more-views")

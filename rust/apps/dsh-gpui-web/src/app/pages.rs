@@ -41,26 +41,14 @@ pub(super) enum Panel {
     External(&'static str),
 }
 
-/// Third-party panel launchers, in catalog order. Ids are interned once each,
-/// so `Panel` stays `Copy`.
+/// Third-party panel launchers, in catalog order. Ids are interned, so
+/// `Panel` stays `Copy`.
 pub(super) fn external_panels() -> Vec<Panel> {
-    thread_local! {
-        static INTERNED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
-    }
     super::plugin_bridge::catalog()
         .into_iter()
         .filter(|entry| entry.slot == "sidebar.panellist")
         .filter_map(|entry| entry.id)
-        .map(|id| {
-            INTERNED.with_borrow_mut(|interned| {
-                let found = interned.iter().copied().find(|known| *known == id);
-                Panel::External(found.unwrap_or_else(|| {
-                    let leaked: &'static str = Box::leak(id.into_boxed_str());
-                    interned.push(leaked);
-                    leaked
-                }))
-            })
-        })
+        .map(|id| Panel::External(super::plugin_bridge::intern(&id)))
         .collect()
 }
 

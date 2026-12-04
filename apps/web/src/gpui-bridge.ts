@@ -93,6 +93,7 @@ function surfaceElement(): HTMLElement {
 interface OutletProps {
   renderFactorySlot: (name: string, props: object) => ReactNode
   renderSlot: (key: string, owner: object, opts?: object) => ReactNode
+  renderSlotChain: (key: string, owner: object, opts?: object) => ReactNode
 }
 
 /** Renders the shown surface into the frame through the original slot renderer. */

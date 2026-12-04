@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { tabInfoFactory } from '@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts'
+import { guideTabInfoFactory, tabInfoFactory } from '@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts'
 
 /** Slots GPUI hosts, with the dispatch kind of their original declaration. */
 export const MAPPED_SLOTS = {
@@ -26,6 +26,8 @@ export const MAPPED_SLOTS = {
   'conversation.session.panel.section': 'list',
   'plugins.bundle.config': 'keyed',
   'conversation.input.overlay': 'list',
+  'sidebar.right.tab.guide': 'chain',
+  'conversation.view': 'list',
 } as const
 
 /** One mapped slot name. */
@@ -43,6 +45,7 @@ export function mirrorKey(slot: MappedSlot): string {
 const MIRROR_INJECT: Partial<Record<MappedSlot, object>> = {
   'sidebar.right.pane.tab': { hooks: { tabInfo: tabInfoFactory } },
   'sidebar.right.pane.tab.title': { hooks: { tabInfo: tabInfoFactory } },
+  'sidebar.right.tab.guide': { hooks: { tabInfo: guideTabInfoFactory } },
 }
 
 /** Child declarations of the runtime outlet: one root-scoped mirror per mapped slot. */
@@ -64,6 +67,7 @@ export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: 
 interface Stored {
   component: unknown
   options: { key?: string; id?: string; order?: number; label?: string | (() => string) }
+  select?: (owner: object) => unknown
   inject?: (...args: never[]) => Record<string, unknown>
   locale?: string
   registrant?: string
@@ -154,6 +158,11 @@ function renderedTitle(key: string): string | undefined {
 }
 
 /** Slots whose entries float over the whole window. */
+/** Owner props of a Conversation View shown alone in a GPUI frame: no inspector and no focus requests. */
+function viewOwner(): Record<string, unknown> {
+  return { inspectCall: undefined, viewRequest: null, openView: () => {}, completeViewRequest: () => {} }
+}
+
 const OVERLAY_SLOTS: ReadonlySet<MappedSlot> = new Set(['shell.overlay', 'conversation.input.overlay'])
 
 /** Runtime state for every attached surface and the mirror twins. */
@@ -190,6 +199,8 @@ export class SurfaceHost {
         ...entry.options.key === undefined ? {} : { key: entry.options.key },
         ...entry.options.id === undefined ? {} : { id: entry.options.id },
         ...entry.options.order === undefined ? {} : { order: entry.options.order },
+        ...entry.options.label === undefined ? {} : { label: entry.options.label },
+        ...entry.select === undefined ? {} : { select: entry.select },
         ...entry.locale === undefined ? {} : { locale: entry.locale },
         registrant: BRIDGE_REGISTRANT,
         ...inject === undefined ? {} : {
@@ -293,9 +304,16 @@ export class SurfaceHost {
     return () => { this.listeners.delete(listener) }
   }
 
+  /** The guide chain's hook context: the tab-info hook of a lone docked Start tab. */
+  private guideTabInfo(): unknown {
+    // The factory reads only `sessionId` from the standard props.
+    return tabInfoFactory({ sessionId: this.session ?? '' } as never, tabHookContext('guide', false, this.lifetime.signal) as never)
+  }
+
   /** The outlet component: portals every attached surface into its frame. */
-  readonly Outlet = ({ renderSlot, renderFactorySlot }: {
+  readonly Outlet = ({ renderSlot, renderSlotChain, renderFactorySlot }: {
     renderSlot: (key: string, owner: object, opts?: object) => ReactNode
+    renderSlotChain: (key: string, owner: object, opts?: object) => ReactNode
     renderFactorySlot: (name: string, props: object) => ReactNode
   }): ReactNode => {
     useSyncExternalStore(listener => this.subscribe(listener), () => this.version)
@@ -305,13 +323,15 @@ export class SurfaceHost {
       const { content } = surface
       const body = content.kind === 'settings.section'
         ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
-        : renderSlot(mirrorKey(content.slot), content.owner ?? {}, {
-          ...content.key === undefined ? {} : { entryKey: content.key },
-          ...content.only === undefined ? {} : { only: content.only },
-          ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
-            ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
-            : {},
-        })
+        : content.slot === 'sidebar.right.tab.guide'
+          ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo() })
+          : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : content.owner ?? {}, {
+            ...content.key === undefined ? {} : { entryKey: content.key },
+            ...content.only === undefined ? {} : { only: content.only },
+            ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
+              ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
+              : {},
+          })
       // List slots lay their entries out in a row, as the original header and overlay seats do.
       const style = content.kind === 'slot' && OVERLAY_SLOTS.has(content.slot)
         ? { display: 'contents' }
