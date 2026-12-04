@@ -495,8 +495,10 @@ impl DirectoryDialog {
                                 .items_center()
                                 .gap(px(4.))
                                 .w_full()
+                                .flex_none()
                                 .h(px(28.))
-                                .px(px(4.))
+                                // 4px oracle padding less the 2px focus-ring border.
+                                .px(px(2.))
                                 .rounded(px(8.))
                                 .text_size(px(13.))
                                 .line_height(px(20.))
@@ -569,14 +571,23 @@ impl Render for DirectoryDialog {
                             .gap(px(4.))
                             .items_center()
                             .when(index > 0, |row| {
-                                row.child(icon("chevron-right-outline").size(12.))
+                                row.child(
+                                    icon("chevron-right-outline")
+                                        .size(12.)
+                                        .color(p.alias_label_caption),
+                                )
                             })
                             .child(Self::act(
+                                // Oracle `.crumb`: 13px/20px medium caption text.
                                 div()
-                                    .px(px(4.))
+                                    // Cancels the 2px focus-ring border.
+                                    .mx(px(-2.))
                                     .rounded(px(4.))
                                     .max_w(px(160.))
                                     .text_size(px(13.))
+                                    .line_height(px(20.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(p.alias_label_caption)
                                     .child(truncated(crumb.name)),
                                 ("directory-crumb", index),
                                 self.busy || self.create.is_some(),
@@ -622,13 +633,13 @@ impl Render for DirectoryDialog {
         let columns = div()
             .id("directory-columns")
             .flex()
-            .gap(px(8.))
+            .gap(px(12.))
             .flex_1()
             .min_h_0()
             .overflow_x_scroll()
             .pl(px(24.))
             .pr(px(16.))
-            .pt(px(16.))
+            .py(px(16.))
             .children(
                 self.browser
                     .left
@@ -636,7 +647,7 @@ impl Render for DirectoryDialog {
                     .map(|listing| self.entries(listing, false, cx)),
             )
             .when(self.browser.selected.is_some(), |row| {
-                row.child(div().w(px(0.5)).flex_none().bg(p.alias_border_l3))
+                row.child(div().w(px(1.)).flex_none().bg(p.alias_border_l3))
                     .child(
                         div().min_w(px(256.)).min_h_0().flex_1().flex().children(
                             self.browser
@@ -783,8 +794,11 @@ impl Render for DirectoryDialog {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .px(px(4.))
                             .rounded(px(6.))
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_tertiary)
                             .child(label("showHidden"))
                             .child(div().w(px(14.)).when(self.browser.show_hidden, |row| {
                                 row.child(icon("check-outline").size(14.))
