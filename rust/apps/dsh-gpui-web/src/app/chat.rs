@@ -4077,7 +4077,8 @@ pub(super) fn header(
                 .flex()
                 .items_end()
                 .flex_1()
-                .ml(px(-2.0))
+                // Oracle `.tabs` drops its 8px left padding below 768px.
+                .ml(px(if drawer { -10.0 } else { -2.0 }))
                 .gap(px(12.0))
                 .child(
                     tab("view-chat", cx.t("chat", "view.chat"), !trajectory && plugin_view.is_none())
