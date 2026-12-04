@@ -123,6 +123,53 @@ pub async fn send_model_request(
     Ok(reqwest::Response::from(response))
 }
 
+/// The `llm/stream` options JS listeners receive for a canonical call.
+fn listener_options(options: &GenerateOptions) -> Value {
+    json!({
+        "provider": options.provider,
+        "model": options.model,
+        "sessionId": options.session_id,
+        "purpose": options.purpose,
+        "messages": serde_json::to_value(&options.messages).unwrap_or(Value::Null),
+    })
+}
+
+/// Open a listener scope for one model call, or `None` when no JS
+/// `llm/stream` listener exists or the worker cannot be asked.
+async fn begin_scope(bridge: &Arc<dyn JsBridge>, options: Value) -> Option<Arc<ModelFetchScope>> {
+    match bridge.invoke_model_fetch("begin", json!({ "options": options })).await {
+        Ok(value) => value["scopeId"].as_str().map(|scope_id| {
+            Arc::new(ModelFetchScope {
+                bridge: bridge.clone(),
+                scope_id: scope_id.to_owned(),
+            })
+        }),
+        Err(error) => {
+            tracing::warn!(%error, "llm/stream JS listeners unavailable; sending natively");
+            None
+        }
+    }
+}
+
+/// Run one model call's provider work with its requests bound to the JS
+/// `llm/stream` listeners of `bridge`, sending natively when none exist.
+///
+/// @param bridge - the worker bridge whose listeners observe the call.
+/// @param options - the call as the listeners receive it (`provider`, `model`,
+/// `sessionId`, `purpose`, `messages`).
+/// @param work - provider work that sends through [`send_model_request`].
+/// @returns the output of `work`.
+pub async fn with_model_fetch_listeners<F: std::future::Future>(
+    bridge: &Arc<dyn JsBridge>,
+    options: Value,
+    work: F,
+) -> F::Output {
+    match begin_scope(bridge, options).await {
+        Some(scope) => MODEL_FETCH_SCOPE.scope(scope, work).await,
+        None => work.await,
+    }
+}
+
 /// Native `llm/stream` interceptor that runs each call through the worker's
 /// JS listeners when any exist, binding the call's provider requests to them.
 pub struct JsModelFetchInterceptor {
@@ -138,28 +185,8 @@ impl LlmStreamInterceptor for JsModelFetchInterceptor {
         let Some(bridge) = bridge else {
             return next();
         };
-        let begin = json!({
-            "options": {
-                "provider": options.provider,
-                "model": options.model,
-                "sessionId": options.session_id,
-                "purpose": options.purpose,
-                "messages": serde_json::to_value(&options.messages).unwrap_or(Value::Null),
-            }
-        });
         futures::stream::once(async move {
-            let scope = match bridge.invoke_model_fetch("begin", begin).await {
-                Ok(value) => value["scopeId"].as_str().map(|scope_id| {
-                    Arc::new(ModelFetchScope {
-                        bridge: bridge.clone(),
-                        scope_id: scope_id.to_owned(),
-                    })
-                }),
-                Err(error) => {
-                    tracing::warn!(%error, "llm/stream JS listeners unavailable; sending natively");
-                    None
-                }
-            };
+            let scope = begin_scope(&bridge, listener_options(&options)).await;
             let inner = next();
             match scope {
                 Some(scope) => ScopedStream { scope, inner }.boxed(),

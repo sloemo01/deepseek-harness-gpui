@@ -2039,6 +2039,101 @@ mod tests {
         }
     }
 
+    /// Worker bridge whose `llm/stream` listener answers the provider request
+    /// with one SSE chunk, recording what was sent.
+    struct ListenerBridge {
+        sent: std::sync::Mutex<Vec<Value>>,
+        body: &'static [u8],
+        drained: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait]
+    impl dsh_cordis::js_bridge::JsBridge for ListenerBridge {
+        fn backend_name(&self) -> &'static str {
+            "listener"
+        }
+        async fn dispose_plugin(
+            &self,
+            _: &str,
+        ) -> Result<dsh_cordis::js_bridge::JsDisposeReport, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            Ok(Default::default())
+        }
+        async fn shutdown(&self) -> Result<(), dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(())
+        }
+        async fn eval_expression(
+            &self,
+            _: &str,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("model fetch test bridge")
+        }
+        async fn inspect_plugin(
+            &self,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<dsh_cordis::js_bridge::JsPluginMetadata, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            unreachable!("model fetch test bridge")
+        }
+        async fn activate_plugin(
+            &self,
+            _: &dsh_cordis::js_bridge::JsPluginSpec,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("model fetch test bridge")
+        }
+        async fn invoke_model_fetch(
+            &self,
+            operation: &str,
+            payload: Value,
+        ) -> Result<Value, dsh_cordis::js_bridge::JsBridgeError> {
+            use base64::Engine;
+            Ok(match operation {
+                "begin" => json!({ "scopeId": "scope" }),
+                "send" => {
+                    self.sent.lock().unwrap().push(payload["request"].clone());
+                    json!({ "status": 200, "headers": [["content-type", "text/event-stream"]] })
+                }
+                "next" if !self.drained.swap(true, std::sync::atomic::Ordering::SeqCst) => json!({
+                    "done": false,
+                    "chunkBase64": base64::engine::general_purpose::STANDARD.encode(self.body),
+                }),
+                "next" => json!({ "done": true }),
+                _ => json!({}),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_go_through_js_llm_stream_listeners_when_present() {
+        let bridge = Arc::new(ListenerBridge {
+            sent: Default::default(),
+            body: b"data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"hello\"}}\n\n",
+            drained: Default::default(),
+        });
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+        adapter.base_url = "http://deepseek.invalid".into();
+        let dyn_bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> = bridge.clone();
+        let first = dsh_llm_llm::units::u085c::model_fetch::with_model_fetch_listeners(
+            &dyn_bridge,
+            json!({ "sessionId": "s-1" }),
+            async {
+                let mut stream = <DeepSeekAdapter as LlmAdapter>::stream(&adapter, credential_test_options())
+                    .await
+                    .unwrap();
+                stream.next().await
+            },
+        )
+        .await;
+        assert!(matches!(first, Some(StreamChunk::BlockStart { .. })), "{first:?}");
+        let sent = bridge.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["url"], "http://deepseek.invalid/v1/messages");
+        assert_eq!(sent[0]["method"], "POST");
+    }
+
     #[tokio::test]
     async fn caller_cancellation_before_first_response_closes_the_socket() {
         use tokio::io::AsyncReadExt;
