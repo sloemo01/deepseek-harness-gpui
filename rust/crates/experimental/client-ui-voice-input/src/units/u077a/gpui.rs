@@ -487,8 +487,9 @@ fn setup_dialog(
         .max_w_full()
         .flex()
         .flex_col()
-        .gap(px(16.0))
-        .p(px(24.0))
+        .pt(px(22.0))
+        .px(px(24.0))
+        .pb(px(24.0))
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_key_down({
             let details = dialog.details_label.is_some();
@@ -503,11 +504,14 @@ fn setup_dialog(
         .bg(palette.alias_bg_layer_2)
         .text_color(palette.alias_label_primary)
         .child(
+            // Modal `.header`: 28px close button row, 12px below.
             div()
                 .flex()
                 .items_center()
                 .justify_between()
                 .gap(px(8.0))
+                .h(px(28.0))
+                .mb(px(12.0))
                 .child(
                     div()
                         .flex_1()
@@ -532,7 +536,7 @@ fn setup_dialog(
                 .line_height(px(22.0))
                 .child(dialog.description.clone()),
         )
-        .child(footer)
+        .child(div().mt(px(20.0)).child(footer))
         .into_any_element();
     deferred(
         anchored().position(point(px(0.0), px(0.0))).child(
