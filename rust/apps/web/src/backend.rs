@@ -1537,6 +1537,56 @@ async fn watch_settings_file(
     }
 }
 
+/// Settings fields the original declares `role('secret')`, by namespace. A
+/// remote settings read never carries their values; it reports only whether
+/// each one is set (oracle `settings-controller` `redactSecrets: true`).
+const SECRET_SETTINGS: &[(&str, &str, SecretShape)] = &[
+    ("web-search-deepseek", "apiKey", SecretShape::Field),
+    ("account", "requestHeaders", SecretShape::Dict),
+    ("account", "accountRequestHeaders", SecretShape::Dict),
+    ("deepseek-account", "requestHeaders", SecretShape::Dict),
+    ("deepseek-account", "accountRequestHeaders", SecretShape::Dict),
+    ("browser-use-stagehand-native", "apiKey", SecretShape::Field),
+];
+
+/// Where a secret sits under its field.
+#[derive(Clone, Copy)]
+enum SecretShape {
+    /// The field's own value is secret.
+    Field,
+    /// Every entry of the field's dictionary is secret; the empty dictionary stays.
+    Dict,
+}
+
+/// Remove the secret values of `ns` from `value`, returning each removed or
+/// declared position and whether it held a value (oracle `redactSecrets`:
+/// object properties always, dictionary entries only where present).
+fn redact_settings(ns: &str, value: &mut Value) -> Vec<(Vec<String>, bool)> {
+    let mut secrets = Vec::new();
+    for (_, field, shape) in SECRET_SETTINGS.iter().filter(|(owner, ..)| *owner == ns) {
+        let object = value.as_object_mut();
+        match shape {
+            SecretShape::Field => {
+                let set = object
+                    .and_then(|object| object.remove(*field))
+                    .is_some_and(|removed| !removed.is_null());
+                secrets.push((vec![(*field).to_owned()], set));
+            }
+            SecretShape::Dict => {
+                if let Some(entries) = object
+                    .and_then(|object| object.get_mut(*field))
+                    .and_then(Value::as_object_mut)
+                {
+                    for (key, _) in std::mem::take(entries) {
+                        secrets.push((vec![(*field).to_owned(), key], true));
+                    }
+                }
+            }
+        }
+    }
+    secrets
+}
+
 impl SettingsBackend {
     pub(crate) async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
@@ -1653,17 +1703,25 @@ impl SettingsBackend {
     }
 
     fn namespace_row(ns: &str, stored: &Value, revision: u64) -> Value {
-        let (value, base) = settings_layers(ns, stored);
+        let (mut value, mut base) = settings_layers(ns, stored);
+        let mut user = stored.clone();
+        let secrets = redact_settings(ns, &mut value);
+        redact_settings(ns, &mut base);
+        redact_settings(ns, &mut user);
+        let secrets: Vec<Value> = secrets
+            .into_iter()
+            .map(|(path, set)| json!({"path": path, "set": set}))
+            .collect();
         json!({
             "ns": ns,
             "autoGenerate": false,
             "schema": {"type": "object"},
             "value": value,
             "base": base,
-            "user": stored,
+            "user": user,
             "revision": revision,
             "applies": "live",
-            "secrets": []
+            "secrets": secrets
         })
     }
 
@@ -2017,8 +2075,11 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
             .map(|rows| {
                 rows.iter()
                     .map(|(ns, row)| {
-                        let stored = row.get("value").cloned().unwrap_or(Value::Null);
-                        let (value, base) = settings_layers(ns, &stored);
+                        let mut stored = row.get("value").cloned().unwrap_or(Value::Null);
+                        let (mut value, mut base) = settings_layers(ns, &stored);
+                        let secrets = redact_settings(ns, &mut value);
+                        redact_settings(ns, &mut base);
+                        redact_settings(ns, &mut stored);
                         settings_controller::SettingsDescriptor {
                             ns: ns.clone(),
                             auto_generate: false,
@@ -2028,7 +2089,7 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
                             user: Some(stored),
                             revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
                             applies: settings_controller::SettingsApplies::Live,
-                            secrets: Some(Vec::new()),
+                            secrets: Some(secrets),
                         }
                     })
                     .collect::<Vec<_>>()
@@ -9639,6 +9700,21 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[test]
+    fn settings_reads_strip_secret_values() {
+        let mut value = serde_json::json!({
+            "apiKey": "sk-secret-value",
+            "other": 1
+        });
+        let secrets = super::redact_settings("web-search-deepseek", &mut value);
+        assert_eq!(secrets, vec![(vec!["apiKey".to_owned()], true)]);
+        assert!(!value.to_string().contains("sk-secret-value"));
+        let mut headers = serde_json::json!({ "requestHeaders": { "Authorization": "Bearer x" } });
+        let secrets = super::redact_settings("account", &mut headers);
+        assert_eq!(secrets, vec![(vec!["requestHeaders".to_owned(), "Authorization".to_owned()], true)]);
+        assert_eq!(headers, serde_json::json!({ "requestHeaders": {} }));
     }
 
     #[tokio::test]
