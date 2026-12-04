@@ -960,6 +960,27 @@ fn register_stream_with_uplink(
     });
 }
 
+/// The dynamic Cordis runner (`@deepseek-ai/dsh-cordis-host-runner`) has no
+/// Host half in this runtime: it holds no dynamic Plugins, and the Client
+/// inspect manifest it mirrors has no Host consumer.
+fn register_dynamic_cordis_runner(dispatcher: &mut TypertGatewayDispatcher) {
+    register_unary_required(dispatcher, "dynamicCordisRunner", "inventory", vec![], {
+        Arc::new(move |_args, _invocation| Box::pin(async move { dynamic_cordis_inventory() }))
+    });
+    register_unary_required(
+        dispatcher,
+        "dynamicCordisRunner",
+        "syncInspectManifest",
+        vec!["providers"],
+        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Value::Null) })),
+    );
+}
+
+/// `dynamicCordisRunner/inventory`: no dynamic Plugins exist.
+fn dynamic_cordis_inventory() -> Result<Value, RemoteFailure> {
+    encode(Vec::<Value>::new())
+}
+
 fn register_unary(
     dispatcher: &mut TypertGatewayDispatcher,
     namespace: &str,
@@ -8776,19 +8797,7 @@ fn finish_dispatcher(
         });
     }
 
-    // The dynamic Cordis runner (`@deepseek-ai/dsh-cordis-host-runner`) has no
-    // Host half in this runtime: it holds no dynamic Plugins, and the Client
-    // inspect manifest it mirrors has no Host consumer.
-    register_unary_required(&mut dispatcher, "dynamicCordisRunner", "inventory", vec![], {
-        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Vec::<Value>::new()) }))
-    });
-    register_unary_required(
-        &mut dispatcher,
-        "dynamicCordisRunner",
-        "syncInspectManifest",
-        vec!["providers"],
-        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Value::Null) })),
-    );
+    register_dynamic_cordis_runner(&mut dispatcher);
 
     let settings_llm = backend.profile_llm.clone();
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
@@ -9621,6 +9630,35 @@ mod tests {
             serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn theme_and_locale_settings_serve_the_client_schema_defaults() {
+        let (value, base) = settings_layers("ui-theme", &json!({"preference": "dark"}));
+        assert_eq!(
+            value,
+            json!({
+                "preference": "dark", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13,
+                "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""
+            })
+        );
+        assert_eq!(base["preference"], json!("system"));
+        let (value, base) = settings_layers("locale", &json!({"preference": null}));
+        assert_eq!(value, json!({}));
+        assert_eq!(base, json!({}));
+        let (value, _) = settings_layers("locale", &json!({"preference": "zh"}));
+        assert_eq!(value, json!({"preference": "zh"}));
+        assert_eq!(settings_defaults()["locale"], json!({}));
+    }
+
+    #[test]
+    fn dynamic_cordis_runner_answers_without_dynamic_plugins() {
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        register_dynamic_cordis_runner(&mut dispatcher);
+        let endpoints = dispatcher.unary_endpoints();
+        assert!(endpoints.iter().any(|endpoint| endpoint == "dynamicCordisRunner/inventory"));
+        assert!(endpoints.iter().any(|endpoint| endpoint == "dynamicCordisRunner/syncInspectManifest"));
+        assert_eq!(dynamic_cordis_inventory().unwrap(), json!([]));
     }
 
     #[test]
