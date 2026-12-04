@@ -62,6 +62,8 @@ pub struct DirectoryDialog {
     parent_timer: Option<Task<()>>,
     slow: bool,
     busy: bool,
+    /// Refocus the dialog on the next render after a path draft closed on landing.
+    refocus: bool,
 }
 
 impl EventEmitter<Request> for DirectoryDialog {}
@@ -82,6 +84,7 @@ impl DirectoryDialog {
             scan_timer: None,
             parent_timer: None,
             slow: false,
+            refocus: false,
             busy: false,
         }
     }
@@ -128,6 +131,11 @@ impl DirectoryDialog {
                 self.scan_timer = None;
                 self.parent_timer = None;
                 self.slow = false;
+                // The path draft stays open while its listing fails and
+                // closes on arrival, as the oracle's `closeEditor`.
+                if self.editor.take().is_some() {
+                    self.refocus = true;
+                }
             }
             Step::LoadChildren { request } => {
                 // The chained pick scan restarts the silence window like any
@@ -187,6 +195,16 @@ impl DirectoryDialog {
         }
         if self.editor.take().is_some() {
             window.focus(&self.focus);
+        }
+        self.preview_timer = None;
+        let request = self.browser.navigate(Some(path), false);
+        self.request(request, cx);
+    }
+
+    /// Submit the path draft: the editor stays open until the listing lands.
+    fn navigate_from_draft(&mut self, path: String, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
         }
         self.preview_timer = None;
         let request = self.browser.navigate(Some(path), false);
@@ -287,7 +305,7 @@ impl DirectoryDialog {
                     cx.notify();
                 }
                 ComposerInputEvent::Submit { .. } if !draft.trim().is_empty() => {
-                    this.navigate(draft, window, cx)
+                    this.navigate_from_draft(draft, cx)
                 }
                 _ => {}
             }
@@ -542,6 +560,9 @@ impl Render for DirectoryDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.browser.open {
             return div();
+        }
+        if std::mem::take(&mut self.refocus) {
+            window.focus(&self.focus);
         }
         let theme = cx.theme();
         let p = theme.palette;

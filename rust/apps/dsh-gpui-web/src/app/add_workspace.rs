@@ -139,7 +139,14 @@ impl Hero {
                         entries: wire.entries.into_iter().map(entry).collect(),
                         truncated: wire.truncated,
                     })
-                    .map_err(|error| failure_text(&Value::String(error)));
+                    .map_err(|error| {
+                        // The oracle shows the Host's message without the RPC method prefix.
+                        let message = error
+                            .strip_prefix("directoryPicker/list: ")
+                            .unwrap_or(&error)
+                            .to_owned();
+                        failure_text(&Value::String(message))
+                    });
             let _ = dialog.update(cx, |dialog, cx| dialog.settle(ticket, result, cx));
         })
         .detach();
@@ -157,7 +164,13 @@ impl Hero {
         cx.spawn_in(window, async move |_, cx| {
             let result = transport::unary::<String>("directoryPicker/createDirectory", args)
                 .await
-                .map_err(|error| failure_text(&Value::String(error)));
+                .map_err(|error| {
+                    let message = error
+                        .strip_prefix("directoryPicker/createDirectory: ")
+                        .unwrap_or(&error)
+                        .to_owned();
+                    failure_text(&Value::String(message))
+                });
             let _ = dialog.update(cx, |dialog, cx| dialog.settle_created(ticket, result, cx));
         })
         .detach();
