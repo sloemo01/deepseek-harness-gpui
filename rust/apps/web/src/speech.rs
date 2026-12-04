@@ -141,6 +141,37 @@ impl SpeechHost {
         }
     }
 
+    fn phase(&self) -> SpeechPreparationPhase {
+        self.state.lock().unwrap_or_else(|poison| poison.into_inner()).1.phase.clone()
+    }
+
+    fn engine_settings(&self) -> EngineSettings {
+        EngineSettings {
+            threads: self.config.threads,
+            segment_seconds: self.config.segment_seconds as f32,
+            vad_threshold: self.config.vad_threshold as f32,
+            min_speech_seconds: self.config.min_speech_seconds as f32,
+            min_silence_seconds: self.config.min_silence_seconds as f32,
+            vad_onset_padding_seconds: self.config.vad_onset_padding_seconds as f32,
+        }
+    }
+
+    /// Load the engine from already-installed files without downloading; the
+    /// provider stays in standby, as the oracle's on-demand worker does.
+    async fn load_installed(&self) -> Result<Arc<SenseVoiceEngine>, SpeechFailure> {
+        let files = assets::ensure_files(&self.config, &|_: DownloadProgress| {})
+            .await
+            .map_err(|error| transcription_failed(error.to_string()))?;
+        let settings = self.engine_settings();
+        let engine = tokio::task::spawn_blocking(move || SenseVoiceEngine::load(&files, settings))
+            .await
+            .map_err(|join| transcription_failed(join.to_string()))?
+            .map_err(|error| transcription_failed(error.to_string()))?;
+        let engine = Arc::new(engine);
+        *self.engine.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(Arc::clone(&engine));
+        Ok(engine)
+    }
+
     fn engine_ready(&self) -> Option<Arc<SenseVoiceEngine>> {
         self.engine.lock().unwrap_or_else(|poison| poison.into_inner()).clone()
     }
@@ -179,14 +210,7 @@ impl SpeechHost {
             started_at: Some(started_at),
             ..SpeechPreparationState::default()
         });
-        let settings = EngineSettings {
-            threads: self.config.threads,
-            segment_seconds: self.config.segment_seconds as f32,
-            vad_threshold: self.config.vad_threshold as f32,
-            min_speech_seconds: self.config.min_speech_seconds as f32,
-            min_silence_seconds: self.config.min_silence_seconds as f32,
-            vad_onset_padding_seconds: self.config.vad_onset_padding_seconds as f32,
-        };
+        let settings = self.engine_settings();
         match tokio::task::spawn_blocking(move || SenseVoiceEngine::load(&files, settings)).await {
             Ok(Ok(engine)) => {
                 *self.engine.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(Arc::new(engine));
@@ -236,9 +260,12 @@ impl SpeechHost {
             MAX_AUDIO_BYTES,
         )
         .map_err(|error| transcription_failed(error.0))?;
-        let engine = self
-            .engine_ready()
-            .ok_or_else(|| transcription_failed("SenseVoice is not prepared; prepare the provider first"))?;
+        let engine = match self.engine_ready() {
+            Some(engine) => engine,
+            // Oracle `execute()`: installed files in standby start the recognizer on demand.
+            None if self.phase() == SpeechPreparationPhase::Standby => self.load_installed().await?,
+            None => return Err(transcription_failed("SenseVoice is not prepared; prepare the provider first")),
+        };
         let (text, inference_seconds) = tokio::task::spawn_blocking(move || {
             let started = Instant::now();
             engine
