@@ -247,6 +247,8 @@ pub(super) enum ChatLine {
         unfolded: bool,
         /// `workspace/changes` event sequence, for the diff route.
         seq: i64,
+        /// The summarized turn, for the review tab's title.
+        turn: u64,
     },
 }
 
@@ -967,6 +969,7 @@ pub(super) fn derive_lines(
                 files: activity.changes(turn).to_vec(),
                 unfolded: expanded.contains(&format!("{turn_key}:changes")),
                 seq: activity.changes_seq(turn).unwrap_or_default(),
+                turn,
             });
         }
         if let Some(turn) = group.turn
@@ -1150,7 +1153,7 @@ pub(super) fn derive_lines(
 }
 
 /// A count with the `en-US` digit grouping.
-fn grouped(count: u64) -> String {
+pub(super) fn grouped(count: u64) -> String {
     let digits = count.to_string();
     let mut text = String::with_capacity(digits.len() + digits.len() / 3);
     for (at, digit) in digits.chars().enumerate() {
@@ -2726,6 +2729,7 @@ pub(super) fn render_line(
             files,
             unfolded,
             seq,
+            turn,
         } => {
             let title = match files.as_slice() {
                 [one] => cx.t_with(
@@ -2787,13 +2791,14 @@ pub(super) fn render_line(
             } else {
                 files.len()
             };
-            let open_diff = |id: String, index: usize, name: SharedString| {
+            let listed = std::rc::Rc::new(files.clone());
+            let open_diff = |id: String, index: usize, _name: SharedString| {
                 let hero = hero.clone();
-                let seq = *seq;
+                let (seq, turn, listed) = (*seq, *turn, listed.clone());
                 move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                    let name = name.clone();
+                    let listed = listed.clone();
                     let _ = hero.update(cx, |hero, cx| {
-                        hero.open_changes_diff(seq, index, name, window, cx)
+                        hero.open_changes_review(seq, turn, index, listed, window, cx)
                     });
                     let _ = &id;
                 }

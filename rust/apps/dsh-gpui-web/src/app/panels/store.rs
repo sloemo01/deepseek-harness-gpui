@@ -47,7 +47,15 @@ enum SavedTab {
         session: Option<String>,
         seq: i64,
         index: usize,
-        name: String,
+        #[serde(default)]
+        turn: u64,
+        /// The turn's changed files as `(display, path, added, deleted)`.
+        #[serde(default)]
+        files: Vec<(String, String, u64, u64)>,
+        #[serde(default)]
+        split: Option<bool>,
+        #[serde(default)]
+        wrap: bool,
     },
     Browser {
         url: Option<String>,
@@ -104,13 +112,22 @@ impl SavedPane {
                 Tab::Diff {
                     session,
                     seq,
+                    turn,
                     index,
-                    name,
+                    files,
+                    split,
+                    wrap,
                 } => SavedTab::Diff {
                     session: session.clone(),
                     seq: *seq,
                     index: *index,
-                    name: name.to_string(),
+                    turn: *turn,
+                    files: files
+                        .iter()
+                        .map(|file| (file.display.to_string(), file.path.to_string(), file.added, file.deleted))
+                        .collect(),
+                    split: Some(*split),
+                    wrap: *wrap,
                 },
                 Tab::Browser(browser) => SavedTab::Browser {
                     url: browser.read(cx).url(),
@@ -230,12 +247,29 @@ impl Hero {
                         session,
                         seq,
                         index,
-                        name,
+                        turn,
+                        files,
+                        split,
+                        wrap,
                     } => Tab::Diff {
                         session,
                         seq,
                         index,
-                        name: name.into(),
+                        turn,
+                        files: std::rc::Rc::new(
+                            files
+                                .into_iter()
+                                .map(|(display, path, added, deleted)| super::super::activity::ChangedFile {
+                                    display: display.into(),
+                                    path: path.into(),
+                                    added,
+                                    deleted,
+                                    uncounted: None,
+                                })
+                                .collect(),
+                        ),
+                        split: split.unwrap_or(true),
+                        wrap,
                     },
                     SavedTab::Browser { url } => {
                         let browser = cx.new(|cx| BrowserPane::new(window, cx));

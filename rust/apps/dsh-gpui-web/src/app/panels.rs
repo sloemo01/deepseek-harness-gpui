@@ -162,13 +162,19 @@ pub(super) enum Tab {
         seq: u64,
         text: SharedString,
     },
-    /// One changed file's turn diff, from `workspaceChanges/diff`.
+    /// One turn's changes behind a file selector, each file's diff from
+    /// `workspaceChanges/diff`.
     Diff {
         /// The session that made the change; `None` for the open one.
         session: Option<String>,
         seq: i64,
+        turn: u64,
+        /// The selected file of `files`.
         index: usize,
-        name: SharedString,
+        files: Rc<Vec<super::activity::ChangedFile>>,
+        /// Side by side; a one-sided comparison stays unified.
+        split: bool,
+        wrap: bool,
     },
     Terminal(Entity<TerminalPane>),
     Browser(Entity<BrowserPane>),
@@ -185,6 +191,8 @@ enum GuideMenu {
 
 /// Press-guard ids of the Start page menus.
 const SHELL_MENU: &str = "guide-shells";
+/// Press-guard id of the review tab's file selector.
+const REVIEW_MENU: &str = "review-files";
 pub(super) const TOOLS_MENU: &str = "guide-tools";
 
 struct DiffView {
@@ -360,7 +368,119 @@ fn diff_status(text: SharedString, cx: &App) -> gpui::Stateful<gpui::Div> {
         .child(text)
 }
 
-fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], cx: &App) -> gpui::Div {
+/// The fill, gutter fill and marker of an added or deleted line.
+fn diff_tint(kind: DiffRowKind, cx: &App) -> Option<(gpui::Rgba, gpui::Rgba, gpui::Rgba)> {
+    let p = cx.theme().palette;
+    match kind {
+        DiffRowKind::Add => Some((
+            p.alias_file_diff_added_bg,
+            p.alias_file_diff_added_gutter,
+            p.alias_file_diff_added_marker,
+        )),
+        DiffRowKind::Del => Some((
+            p.alias_file_diff_deleted_bg,
+            p.alias_file_diff_deleted_gutter,
+            p.alias_file_diff_deleted_marker,
+        )),
+        DiffRowKind::Context => None,
+    }
+}
+
+/// A line's code, wrapped anywhere or kept on one line.
+fn diff_text(
+    text: &str,
+    spans: &[super::highlight::Span],
+    context: bool,
+    wrap: bool,
+    cx: &App,
+) -> gpui::Div {
+    let p = cx.theme().palette;
+    div()
+        .pr(px(16.0))
+        .map(|cell| {
+            if wrap {
+                cell.flex_1().min_w_0()
+            } else {
+                cell.flex_none().whitespace_nowrap()
+            }
+        })
+        .when(context, |cell| cell.text_color(p.alias_label_secondary))
+        .child(
+            gpui::StyledText::new(text.to_owned()).with_highlights(
+                spans
+                    .iter()
+                    .filter_map(|span| Some((span.range.clone(), span.style(cx.theme().appearance)?)))
+                    .collect::<Vec<_>>(),
+            ),
+        )
+}
+
+/// One side of a side-by-side line: its number and code, or the empty fill.
+fn diff_cell(
+    cell: Option<(&DiffRow, &[super::highlight::Span])>,
+    old_side: bool,
+    wrap: bool,
+    cx: &App,
+) -> gpui::Div {
+    let p = cx.theme().palette;
+    let Some((line, spans)) = cell else {
+        let empty = gpui::Rgba {
+            a: p.alias_interactive_bg_hover.a * 0.5,
+            ..p.alias_interactive_bg_hover
+        };
+        return div().flex().min_h(px(22.0)).bg(empty);
+    };
+    let tint = diff_tint(line.kind, cx);
+    let marker = tint.map_or(p.alias_label_tertiary, |(_, _, marker)| marker);
+    let number = if old_side { line.old } else { line.new };
+    div()
+        .relative()
+        .flex()
+        .min_h(px(22.0))
+        .when_some(tint, |row, (fill, _, _)| row.bg(fill))
+        .child(
+            div()
+                .w(px(38.5))
+                .flex_none()
+                .pr(px(8.0))
+                .text_right()
+                .text_color(marker)
+                .when_some(tint, |cell, (_, gutter, _)| cell.bg(gutter))
+                .child(number.map(|n| n.to_string()).unwrap_or_default()),
+        )
+        .when_some(tint, |row, (_, _, marker)| {
+            row.child(div().absolute().left_0().top_0().bottom_0().w(px(3.0)).bg(marker))
+        })
+        .child(diff_text(&line.text, spans, tint.is_none(), wrap, cx))
+}
+
+/// Each side-by-side line as the unified rows on its left and right: deletions
+/// pair with the additions that follow them, context sits on both sides.
+fn split_pairs(rows: &[DiffRow]) -> Vec<(Option<usize>, Option<usize>)> {
+    let mut pairs = Vec::new();
+    let (mut dels, mut adds) = (Vec::new(), Vec::new());
+    let flush = |pairs: &mut Vec<_>, dels: &mut Vec<usize>, adds: &mut Vec<usize>| {
+        for at in 0..dels.len().max(adds.len()) {
+            pairs.push((dels.get(at).copied(), adds.get(at).copied()));
+        }
+        dels.clear();
+        adds.clear();
+    };
+    for (ix, row) in rows.iter().enumerate() {
+        match row.kind {
+            DiffRowKind::Del => dels.push(ix),
+            DiffRowKind::Add => adds.push(ix),
+            DiffRowKind::Context => {
+                flush(&mut pairs, &mut dels, &mut adds);
+                pairs.push((Some(ix), Some(ix)));
+            }
+        }
+    }
+    flush(&mut pairs, &mut dels, &mut adds);
+    pairs
+}
+
+fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], wrap: bool, cx: &App) -> gpui::Div {
     let p = cx.theme().palette;
     let (sign, tint) = match line.kind {
         DiffRowKind::Add => (
@@ -418,28 +538,18 @@ fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], cx: &App) -> gpui:
                 .text_color(marker)
                 .child(sign),
         )
-        .child(
-            div()
-                .flex_none()
-                .pr(px(16.0))
-                .whitespace_nowrap()
-                .when(tint.is_none(), |text| {
-                    text.text_color(p.alias_label_secondary)
-                })
-                .child(
-                    gpui::StyledText::new(line.text.clone()).with_highlights(
-                        spans
-                            .iter()
-                            .filter_map(|span| {
-                                Some((span.range.clone(), span.style(cx.theme().appearance)?))
-                            })
-                            .collect::<Vec<_>>(),
-                    ),
-                ),
-        )
+        .child(diff_text(&line.text, spans, tint.is_none(), wrap, cx))
 }
 
-fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
+/// The comparison of one file: unified, or side by side when `split` and the
+/// change has both sides; long lines wrap when `wrap`.
+fn diff_lines(
+    diff: Option<&DiffView>,
+    hover: bool,
+    split: bool,
+    wrap: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let Some(diff) = diff else {
         return diff_status(cx.t("deliverables", "diff.loading"), cx);
@@ -458,6 +568,56 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
             .text_color(p.alias_label_tertiary)
             .child(text)
     };
+    let two_sided = {
+        let rows = || diff.hunks.iter().flat_map(|hunk| hunk.rows.iter());
+        rows().any(|row| row.kind == DiffRowKind::Add) && rows().any(|row| row.kind == DiffRowKind::Del)
+    };
+    let split = split && two_sided;
+    let hunk_header = |header: &str| {
+        div()
+            .px(px(16.0))
+            .py(px(4.0))
+            .line_height(px(19.0))
+            .whitespace_nowrap()
+            .text_color(p.alias_label_tertiary)
+            .child(header.to_owned())
+    };
+    // Side by side without wrapping: each side is a column of its own.
+    let columns = (split && !wrap).then(|| {
+        let column = |old_side: bool| {
+            div()
+                .id(if old_side { "diff-left" } else { "diff-right" })
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .overflow_x_scroll()
+                .when(!old_side, |column| {
+                    column
+                        .border_l(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l3)
+                })
+                .child(
+                    div().flex().flex_col().min_w_full().children(diff.hunks.iter().map(|hunk| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .mb(px(8.0))
+                            .child(hunk_header(&hunk.header))
+                            .children(split_pairs(&hunk.rows).into_iter().map(|(left, right)| {
+                                let at = if old_side { left } else { right };
+                                diff_cell(
+                                    at.map(|ix| (&hunk.rows[ix], hunk.highlights[ix].as_slice())),
+                                    old_side,
+                                    false,
+                                    cx,
+                                )
+                            }))
+                    })),
+                )
+        };
+        div().flex().w_full().child(column(true)).child(column(false))
+    });
     div()
         .id("diff-preview")
         .flex()
@@ -470,7 +630,13 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
             }
         })
         .min_h_0()
-        .overflow_scroll()
+        .map(|body| {
+            if wrap || columns.is_some() {
+                body.overflow_y_scroll()
+            } else {
+                body.overflow_scroll()
+            }
+        })
         .font_family(cx.theme().typography.code_family.clone())
         .text_size(px(11.0))
         .line_height(px(22.0))
@@ -504,28 +670,52 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
                         ),
                     ))
                 })
-                .children(diff.hunks.iter().map(|hunk| {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .mb(px(8.0))
-                        .when(!hover, |section| {
-                            section.child(
-                                div()
-                                    .px(px(16.0))
-                                    .py(px(4.0))
-                                    .line_height(px(19.0))
-                                    .text_color(p.alias_label_tertiary)
-                                    .child(hunk.header.clone()),
-                            )
-                        })
-                        .children(
-                            hunk.rows
-                                .iter()
-                                .zip(&hunk.highlights)
-                                .map(|(line, spans)| diff_row(line, spans, cx)),
-                        )
-                })),
+                .when(wrap || columns.is_some(), |body| body.w_full())
+                .children(columns)
+                .when(!(split && !wrap), |body| {
+                    body.children(diff.hunks.iter().map(|hunk| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .mb(px(8.0))
+                            .when(!hover, |section| section.child(hunk_header(&hunk.header)))
+                            .map(|section| {
+                                if split {
+                                    section.children(split_pairs(&hunk.rows).into_iter().map(
+                                        |(left, right)| {
+                                            let cell = |at: Option<usize>, old_side| {
+                                                diff_cell(
+                                                    at.map(|ix| {
+                                                        (&hunk.rows[ix], hunk.highlights[ix].as_slice())
+                                                    }),
+                                                    old_side,
+                                                    true,
+                                                    cx,
+                                                )
+                                                .flex_1()
+                                                .min_w_0()
+                                            };
+                                            div()
+                                                .flex()
+                                                .child(cell(left, true))
+                                                .child(
+                                                    cell(right, false)
+                                                        .border_l(dsh_ui_prelude::components::hairline())
+                                                        .border_color(p.alias_border_l3),
+                                                )
+                                        },
+                                    ))
+                                } else {
+                                    section.children(
+                                        hunk.rows
+                                            .iter()
+                                            .zip(&hunk.highlights)
+                                            .map(|(line, spans)| diff_row(line, spans, wrap, cx)),
+                                    )
+                                }
+                            })
+                    }))
+                }),
         )
 }
 
@@ -595,6 +785,8 @@ impl gpui::Render for DiffHover {
                 result => diff_lines(
                     result.as_ref().and_then(|result| result.as_ref().ok()),
                     true,
+                    false,
+                    false,
                     cx,
                 ),
             });
@@ -778,6 +970,8 @@ pub(super) struct Panels {
     pub(super) viewers: HashMap<String, super::file_view::Viewer>,
     /// File whose viewer menu is open.
     pub(super) viewer_menu: Option<String>,
+    /// Whether the review tab's file selector is open.
+    review_menu: bool,
     pub(super) pending: bool,
     failed: bool,
     pub(super) generation: u64,
@@ -1571,42 +1765,69 @@ impl Hero {
         })
     }
 
-    /// Open the right sidebar on a diff tab for one file of a turn's changes.
-    pub(super) fn open_changes_diff(
+    /// Open the right sidebar on the turn's review tab at one changed file.
+    pub(super) fn open_changes_review(
         &mut self,
         seq: i64,
+        turn: u64,
         index: usize,
-        name: SharedString,
+        files: Rc<Vec<super::activity::ChangedFile>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
-        let shown = name.clone();
+        let listed = files.clone();
         if !self.in_host(window, cx, move |hero, window, cx| {
-            hero.show_diff(Some(session), seq, index, shown, window, cx);
+            hero.show_diff(Some(session), seq, turn, index, listed, window, cx);
         }) {
-            self.show_diff(None, seq, index, name, window, cx);
+            self.show_diff(None, seq, turn, index, files, window, cx);
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn show_diff(
         &mut self,
         session: Option<String>,
         seq: i64,
+        turn: u64,
         index: usize,
-        name: SharedString,
+        files: Rc<Vec<super::activity::ChangedFile>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let already_open = self.panels.open;
         self.open_right();
+        // A turn has one review tab; another file of it moves that tab.
+        let (mut split, mut wrap) = (true, false);
+        for pane in &mut self.panels.panes {
+            for tab in &mut pane.tabs {
+                if let Tab::Diff {
+                    session: open,
+                    seq: open_seq,
+                    index: selected,
+                    split: open_split,
+                    wrap: open_wrap,
+                    ..
+                } = tab
+                    && *open == session
+                    && *open_seq == seq
+                {
+                    *selected = index;
+                    (split, wrap) = (*open_split, *open_wrap);
+                }
+            }
+        }
+        self.panels.review_menu = false;
         let tab = Tab::Diff {
             session: session.clone(),
             seq,
+            turn,
             index,
-            name,
+            files,
+            split,
+            wrap,
         };
         self.panels.reveal(tab, true, already_open);
         self.panels.prune_previews();
@@ -2831,12 +3052,9 @@ impl Hero {
                     DocumentCopy::new("documentMarkdown", cx.global::<Catalog>().locale())
                         .t("summary.title"),
                 ),
-                Tab::Diff { name, .. } => (
-                    FileTypeIcon::path(name.to_string())
-                        .size(16.0)
-                        .render(cx)
-                        .into_any_element(),
-                    name.clone(),
+                Tab::Diff { turn, .. } => (
+                    div().into_any_element(),
+                    cx.t_with("deliverables", "review.title", &[("turn", &turn.to_string())]),
                 ),
                 Tab::Terminal(pane) => (
                     icon("api-outline").size(16.0).into_any_element(),
@@ -2889,7 +3107,7 @@ impl Hero {
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
             let glyph_width = match tab {
                 Tab::Browser(_) => 23.0,
-                Tab::Chat(_) => 0.0,
+                Tab::Chat(_) | Tab::Diff { .. } => 0.0,
                 _ => 21.0,
             };
             let content = f32::from(title_width) + glyph_width + badge_width;
@@ -2998,7 +3216,7 @@ impl Hero {
                         }
                     }))
                     .children(
-                        (!matches!(tab, Tab::Chat(_))).then(|| div().flex_none().child(glyph)),
+                        (!matches!(tab, Tab::Chat(_) | Tab::Diff { .. })).then(|| div().flex_none().child(glyph)),
                     )
                     .children(badge)
                     .child(match rename.clone().zip(terminal) {
@@ -3494,17 +3712,257 @@ impl Hero {
 
     fn diff_body(&self, tab: &Tab, cx: &mut Context<Self>) -> impl IntoElement {
         let diff = self.panels.diffs.iter().find(|diff| diff.belongs_to(tab));
-        let name = match tab {
-            Tab::Diff { name, .. } => name,
-            _ => "",
+        let (split, wrap) = match tab {
+            Tab::Diff { split, wrap, .. } => (*split, *wrap),
+            _ => (false, false),
         };
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
-            .child(self.tool_header(name, Vec::new(), cx))
-            .child(diff_lines(diff, false, cx))
+            .child(self.review_header(tab, cx))
+            .child(diff_lines(diff, false, split, wrap, cx))
+    }
+
+    /// The oracle `ReviewTab` header: the file selector, the file's counts,
+    /// and the split, wrap and open-file tools.
+    fn review_header(&self, tab: &Tab, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let Tab::Diff {
+            session,
+            seq,
+            index,
+            files,
+            split,
+            wrap,
+            ..
+        } = tab
+        else {
+            return div();
+        };
+        let key = (session.clone(), *seq);
+        let code = cx.theme().typography.code_family.clone();
+        let counts = |file: &super::activity::ChangedFile, cx: &App| {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.0))
+                .font_family(code.clone())
+                .text_size(px(12.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_label_tertiary)
+                .map(|row| match file.uncounted {
+                    Some(label) => row.child(cx.t("deliverables", label)),
+                    None => row
+                        .child(div().text_color(p.alias_state_success_primary).child(cx.t_with(
+                            "deliverables",
+                            "changes.added",
+                            &[("count", &super::chat::grouped(file.added))],
+                        )))
+                        .child(div().text_color(p.alias_state_error_primary).child(cx.t_with(
+                            "deliverables",
+                            "changes.deleted",
+                            &[("count", &super::chat::grouped(file.deleted))],
+                        ))),
+                })
+        };
+        let file = files.get(*index).or(files.first());
+        let open = self.panels.review_menu;
+        let hover = p.alias_interactive_bg_hover;
+        let selector = file.map(|file| {
+            let display = file.display.to_string();
+            let (directory, name) = match display.rfind('/') {
+                Some(ix) => (display[..=ix].to_owned(), display[ix + 1..].to_owned()),
+                None => (String::new(), display.clone()),
+            };
+            let rows = files.iter().enumerate().map(|(at, entry)| {
+                let key = key.clone();
+                div()
+                    .id(("review-file", at))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .h(px(30.0))
+                    .px(px(8.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |hero, _, window, cx| {
+                        hero.panels.review_menu = false;
+                        hero.update_review(&key, |selected, _, _| *selected = at, window, cx);
+                    }))
+                    .child(div().min_w_0().truncate().child(entry.display.clone()))
+                    .child(counts(entry, cx))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(14.0))
+                            .when(Some(at) == files.iter().position(|f| f == file), |seat| {
+                                seat.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                            }),
+                    )
+            });
+            div()
+                .relative()
+                .flex()
+                .flex_initial()
+                .min_w_0()
+                .child(
+                    div()
+                        .id("review-file-selector")
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .max_w_full()
+                        .h(px(28.0))
+                        .pl(px(8.0))
+                        .pr(px(6.0))
+                        .rounded(px(radius::SM))
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .line_height(px(20.0))
+                        .when(open, |button| button.bg(hover))
+                        .hover(move |style| style.bg(hover))
+                        .on_click(cx.listener(|hero, event, _, cx| {
+                            if !super::press::closed_by(REVIEW_MENU, event) {
+                                hero.panels.review_menu = !hero.panels.review_menu;
+                                cx.notify();
+                            }
+                        }))
+                        .child(
+                            div()
+                                .flex()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .child(div().flex_none().text_color(p.alias_label_tertiary).child(directory))
+                                .child(div().flex_none().text_color(p.alias_label_primary).child(name)),
+                        )
+                        .child(icon("chevron-down-outline").size(12.0).color(p.alias_label_primary)),
+                )
+                .when(open, |seat| {
+                    seat.child(
+                        gpui::deferred(
+                            super::menu::surface(cx)
+                                .absolute()
+                                .top(px(32.0))
+                                .left_0()
+                                .children(rows)
+                                .on_mouse_down_out(cx.listener(
+                                    |hero, event: &gpui::MouseDownEvent, _, cx| {
+                                        super::press::dismissed(REVIEW_MENU, event.position);
+                                        hero.panels.review_menu = false;
+                                        cx.notify();
+                                    },
+                                )),
+                        )
+                        .with_priority(2),
+                    )
+                })
+        });
+        let tool = |id: &'static str, tip: &'static str, cx: &App| {
+            super::file_view::bare_tool(id, "", p.alias_label_secondary, hover, false)
+                .child(dsh_ui_prelude::hint::hint(id, cx.t("deliverables", tip), dsh_ui_prelude::hint::Side::Bottom).delay(500).live())
+        };
+        let (split_key, wrap_key, open_key) = (key.clone(), key.clone(), file.map(|f| f.path.to_string()));
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(HEADER_ROW))
+            .pl(px(8.0))
+            .pr(px(6.0))
+            .border_b(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l3)
+            .children(selector)
+            .children(file.map(|file| counts(file, cx)))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(2.0))
+                    .ml_auto()
+                    .child(
+                        tool("review-split", if *split { "review.unified" } else { "review.split" }, cx)
+                            .child(gpui::svg()
+                                .path(dsh_ui_prelude::icons::icon_asset_path(
+                                    "compare-split-outline",
+                                    dsh_ui_prelude::IconWeight::Regular,
+                                ))
+                                .size(px(15.0))
+                                .text_color(p.alias_label_secondary)
+                                .when(*split, |glyph| {
+                                    glyph.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                                        std::f32::consts::FRAC_PI_2,
+                                    )))
+                                }))
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.update_review(&split_key, |_, split, _| *split = !*split, window, cx);
+                            })),
+                    )
+                    .child(
+                        tool("review-wrap", if *wrap { "review.nowrap" } else { "review.wrap" }, cx)
+                            .child(
+                                icon(if *wrap { "nowrap-fill" } else { "wrap-fill" })
+                                    .size(15.0)
+                                    .color(p.alias_label_secondary),
+                            )
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.update_review(&wrap_key, |_, _, wrap| *wrap = !*wrap, window, cx);
+                            })),
+                    )
+                    .children(open_key.map(|path| {
+                        tool("review-open-file", "review.openFile", cx)
+                            .child(icon("inspect-outline").size(15.0).color(p.alias_label_secondary))
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.open_workspace_file(path.clone(), None, window, cx);
+                            }))
+                    })),
+            )
+    }
+
+    /// Change the selected file or layout of the review tab for `key`'s turn.
+    fn update_review(
+        &mut self,
+        key: &(Option<String>, i64),
+        change: impl Fn(&mut usize, &mut bool, &mut bool),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut load = None;
+        for pane in &mut self.panels.panes {
+            for tab in &mut pane.tabs {
+                if let Tab::Diff {
+                    session,
+                    seq,
+                    index,
+                    split,
+                    wrap,
+                    ..
+                } = tab
+                    && (session.clone(), *seq) == *key
+                {
+                    change(index, split, wrap);
+                    load = Some((session.clone(), *seq, *index));
+                }
+            }
+        }
+        if let Some((session, seq, index)) = load
+            && !self
+                .panels
+                .diffs
+                .iter()
+                .any(|diff| (&diff.session, diff.seq, diff.index) == (&session, seq, index))
+        {
+            self.load_diff(session, seq, index, window, cx);
+        }
+        cx.notify();
     }
 
     fn file_body(
