@@ -2158,7 +2158,7 @@ fn warn_notice(body: SharedString, cx: &App) -> AnyElement {
                 .text_color(p.alias_state_warn_primary)
                 .child(icon("warning-outline").size(14.0)),
         )
-        .child(div().min_w_0().child(body))
+        .child(div().flex_1().min_w_0().child(body))
         .into_any_element()
 }
 
@@ -2628,17 +2628,19 @@ fn render_field(
                 .id(field_id)
                 .flex()
                 .items_center()
-                .h(px(28.0))
+                // Oracle `Input`: 32px, hairline border-l4, business blue when focused.
+                .h(px(32.0))
                 .px(px(8.0))
-                .rounded(px(radius::SM))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_layer_1)
                 .border(px(0.5))
                 .border_color(if focused {
-                    p.alias_border_selected
+                    p.alias_state_business_primary
                 } else {
-                    p.alias_border_l3
+                    p.alias_border_l4
                 })
-                .text_size(px(13.0))
-                .line_height(px(18.0))
+                .text_size(px(14.0))
+                .line_height(px(22.0))
                 .track_focus(&focus_key)
                 .tab_index(0)
                 .focus_ring(cx)
