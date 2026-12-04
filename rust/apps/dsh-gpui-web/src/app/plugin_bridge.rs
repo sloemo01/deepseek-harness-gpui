@@ -34,6 +34,27 @@ struct Runtime {
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
     static PAINTED: Cell<bool> = const { Cell::new(false) };
+    static SURFACES: RefCell<std::collections::HashMap<String, Surface>> = RefCell::default();
+}
+
+/// Surface frame page path, relative to the GPUI document.
+const SURFACE_PAGE: &str = "plugin-surface.html";
+
+/// One GPUI-owned frame the runtime portals plugin content into.
+struct Surface {
+    element: web_sys::HtmlIFrameElement,
+    placed: RefCell<String>,
+    attached: RefCell<Option<String>>,
+    painted: Cell<bool>,
+    measured: Cell<(f32, f32)>,
+}
+
+/// One third-party registration of a slot GPUI hosts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SlotEntry {
+    pub slot: String,
+    pub key: Option<String>,
+    pub label: Option<String>,
 }
 
 /// Mount the hidden runtime iframe once.
@@ -125,11 +146,15 @@ fn show(runtime: &Runtime, id: &str) {
 }
 
 fn place(runtime: &Runtime, bounds: Bounds<Pixels>) {
+    place_frame(&runtime.element, &runtime.placed, bounds);
+}
+
+fn place_frame(element: &web_sys::HtmlIFrameElement, placed: &RefCell<String>, bounds: Bounds<Pixels>) {
     let key = format!("{bounds:?}");
-    if *runtime.placed.borrow() == key {
+    if *placed.borrow() == key {
         return;
     }
-    let style = runtime.element.style();
+    let style = element.style();
     for (name, value) in [
         ("left", f32::from(bounds.left())),
         ("top", f32::from(bounds.top())),
@@ -139,8 +164,8 @@ fn place(runtime: &Runtime, bounds: Bounds<Pixels>) {
         style.set_property(name, &format!("{value}px")).ok();
     }
     style.set_property("visibility", "visible").ok();
-    *runtime.placed.borrow_mut() = key;
-    recomposite(&runtime.element);
+    *placed.borrow_mut() = key;
+    recomposite(element);
 }
 
 /// Chromium can keep presenting stale canvas tiles beside a frame that was
@@ -198,6 +223,7 @@ pub(super) fn sweep() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {},
         |_, (), _, _| {
+            ensure_mounted();
             if !PAINTED.replace(false) {
                 RUNTIME.with_borrow(|runtime| {
                     if let Some(runtime) = runtime {
@@ -205,6 +231,15 @@ pub(super) fn sweep() -> impl IntoElement {
                     }
                 });
             }
+            SURFACES.with_borrow(|surfaces| {
+                for surface in surfaces.values() {
+                    if !surface.painted.replace(false)
+                        && !std::mem::take(&mut *surface.placed.borrow_mut()).is_empty()
+                    {
+                        surface.element.style().set_property("visibility", "hidden").ok();
+                    }
+                }
+            });
         },
     )
     .absolute()
@@ -218,4 +253,100 @@ pub(super) fn pending(id: Option<&str>) -> bool {
         let Some(runtime) = runtime else { return false };
         bridge(runtime).is_none() || id.is_some_and(|id| runtime.shown.borrow().as_deref() != Some(id))
     })
+}
+
+fn runtime_bridge() -> Option<JsValue> {
+    RUNTIME.with_borrow(|runtime| runtime.as_ref().and_then(bridge))
+}
+
+/// Third-party registrations of the slots GPUI hosts; empty until the runtime
+/// has booted.
+pub(super) fn catalog() -> Vec<SlotEntry> {
+    ensure_mounted();
+    let Some(rows) = runtime_bridge().and_then(|bridge| call(&bridge, "catalog", None)) else {
+        return Vec::new();
+    };
+    js_sys::Array::from(&rows)
+        .iter()
+        .filter_map(|row| {
+            Some(SlotEntry { slot: text(&row, "slot")?, key: text(&row, "key"), label: text(&row, "label") })
+        })
+        .collect()
+}
+
+/// Whether some third-party plugin registered into `slot`.
+pub(super) fn has_slot(slot: &str) -> bool {
+    catalog().iter().any(|entry| entry.slot == slot)
+}
+
+/// Content size of surface `id` in CSS pixels, once attached.
+pub(super) fn measure(id: &str) -> Option<(f32, f32)> {
+    let size = runtime_bridge().and_then(|bridge| call(&bridge, "measure", Some(&JsValue::from_str(id))))?;
+    let field = |name: &str| js_sys::Reflect::get(&size, &JsValue::from_str(name)).ok()?.as_f64();
+    Some((field("width")? as f32, field("height")? as f32))
+}
+
+/// Scope session-scoped plugin entries render in.
+pub(super) fn set_session(session: Option<&str>) {
+    if let Some(bridge) = runtime_bridge() {
+        let session = session.map_or(JsValue::UNDEFINED, JsValue::from_str);
+        call(&bridge, "setSession", Some(&session));
+    }
+}
+
+fn mount_surface(id: &str) -> Option<Surface> {
+    let document = web_sys::window()?.document()?;
+    let element = document.create_element("iframe").ok()?.dyn_into::<web_sys::HtmlIFrameElement>().ok()?;
+    element.set_attribute("title", "Plugin").ok()?;
+    element.set_attribute("data-plugin-surface", id).ok()?;
+    let style = element.style();
+    for (name, value) in [("position", "fixed"), ("border", "0"), ("visibility", "hidden"), ("background", "transparent")] {
+        style.set_property(name, value).ok()?;
+    }
+    element.set_attribute("allowtransparency", "true").ok()?;
+    element.set_src(SURFACE_PAGE);
+    document.body()?.append_child(&element).ok()?;
+    Some(Surface { element, placed: RefCell::default(), attached: RefCell::default(), painted: Cell::new(false), measured: Cell::new((0.0, 0.0)) })
+}
+
+/// The area surface `id` covers, showing `content` (the JSON of a runtime
+/// `SurfaceContent`) there while painted.
+pub(super) fn surface(id: String, content: String) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            ensure_mounted();
+            SURFACES.with_borrow_mut(|surfaces| {
+                if !surfaces.contains_key(&id) {
+                    let Some(surface) = mount_surface(&id) else { return };
+                    surfaces.insert(id.clone(), surface);
+                }
+                let surface = &surfaces[&id];
+                if surface.attached.borrow().as_deref() != Some(content.as_str()) {
+                    let parsed = js_sys::JSON::parse(&content).unwrap_or(JsValue::NULL);
+                    let attached = runtime_bridge()
+                        .and_then(|bridge| {
+                            let args = js_sys::Array::of2(&JsValue::from_str(&id), &parsed);
+                            let function = js_sys::Reflect::get(&bridge, &JsValue::from_str("attach")).ok()?;
+                            function.dyn_into::<js_sys::Function>().ok()?.apply(&bridge, &args).ok()
+                        })
+                        .is_some_and(|value| value.is_truthy());
+                    if attached {
+                        *surface.attached.borrow_mut() = Some(content.clone());
+                    } else {
+                        window.request_animation_frame();
+                    }
+                }
+                // A size change re-lays out seats sized from `measure`.
+                if let Some(size) = measure(&id) {
+                    if surface.measured.replace(size) != size {
+                        window.request_animation_frame();
+                    }
+                }
+                place_frame(&surface.element, &surface.placed, bounds);
+                surface.painted.set(true);
+            });
+        },
+    )
+    .size_full()
 }

@@ -180,6 +180,11 @@ pub(super) enum Tab {
     Browser(Entity<BrowserPane>),
     /// Another session's chat.
     Chat(Entity<Hero>),
+    /// A third-party plugin's `sidebar.right.pane.tab` entry.
+    Plugin {
+        key: String,
+        title: SharedString,
+    },
 }
 
 /// The Start page menu that is open.
@@ -2852,7 +2857,21 @@ impl Hero {
             Some(Tab::Terminal(pane)) => pane.into_any_element(),
             Some(Tab::Browser(pane)) => pane.into_any_element(),
             Some(Tab::Chat(chat)) => chat.into_any_element(),
-            _ => self.start_body(ix, cx).into_any_element(),
+            Some(Tab::Plugin { key, .. }) => div()
+                .flex_1()
+                .min_h_0()
+                .size_full()
+                .child(super::plugin_bridge::surface(
+                    format!("pane-{ix}-{key}"),
+                    serde_json::json!({ "kind": "slot", "slot": "sidebar.right.pane.tab", "key": key }).to_string(),
+                ))
+                .into_any_element(),
+            _ => {
+                if super::plugin_bridge::booting() {
+                    window.request_animation_frame();
+                }
+                self.start_body(ix, cx).into_any_element()
+            }
         };
         div()
             .id(("dock-pane", ix))
@@ -3081,6 +3100,7 @@ impl Hero {
                         .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
                 ),
                 Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
+                Tab::Plugin { title, .. } => (div().into_any_element(), title.clone()),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
                         .size(16.0)
@@ -3116,7 +3136,7 @@ impl Hero {
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
             let glyph_width = match tab {
                 Tab::Browser(_) => 23.0,
-                Tab::Chat(_) | Tab::Diff { .. } => 0.0,
+                Tab::Chat(_) | Tab::Diff { .. } | Tab::Plugin { .. } => 0.0,
                 _ => 21.0,
             };
             let content = f32::from(title_width) + glyph_width + badge_width;
@@ -3598,8 +3618,58 @@ impl Hero {
                         )
                     }),
             )
+            .children(self.plugin_tab_cards(cx))
             // The oracle column rises 5% of the pane above the middle.
             .child(div().h(px(75.0)))
+    }
+
+    /// Start page cards opening each third-party `sidebar.right.pane.tab`.
+    fn plugin_tab_cards(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = cx.theme().palette;
+        let entries = super::plugin_bridge::catalog();
+        entries
+            .into_iter()
+            .filter(|entry| entry.slot == "sidebar.right.pane.tab")
+            .filter_map(|entry| {
+                let key = entry.key?;
+                let title: SharedString = entry
+                    .label
+                    .unwrap_or_else(|| {
+                        let name = key.rsplit(':').next().unwrap_or(&key).replace(['-', '_'], " ");
+                        let mut chars = name.chars();
+                        chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+                    })
+                    .into();
+                let open_key = key.clone();
+                let open_title = title.clone();
+                Some(
+                    div()
+                        .id(SharedString::from(format!("guide-plugin-{key}")))
+                        .flex()
+                        .items_center()
+                        .w(px(380.0))
+                        .max_w_full()
+                        .min_h(px(56.0))
+                        .px(px(20.0))
+                        .py(px(14.0))
+                        .rounded(px(radius::XL))
+                        .border(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l3)
+                        .bg(p.alias_bg_layer_1)
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .text_size(px(14.0))
+                        .text_color(p.alias_label_primary)
+                        .on_click(cx.listener(move |hero, _, _, cx| {
+                            let tab = Tab::Plugin { key: open_key.clone(), title: open_title.clone() };
+                            hero.panels.reveal(tab, true, hero.panels.open);
+                            cx.notify();
+                        }))
+                        .child(truncated(title))
+                        .into_any_element(),
+                )
+            })
+            .collect()
     }
 
     fn crumb(&self, path: &str, cx: &App) -> impl IntoElement {
