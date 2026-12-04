@@ -269,8 +269,21 @@ impl SettingsInputSeat {
         border: Rgba,
         fill: Rgba,
         ink: Rgba,
+        window: &Window,
         cx: &mut App,
     ) -> AnyElement {
+        // The focused field takes the accent border; an invalid one keeps
+        // its error border while focused.
+        let focused = writable
+            && self
+                .inputs
+                .get(id)
+                .is_some_and(|editor| gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window));
+        let border = if focused && !invalid {
+            cx.theme().palette.alias_state_business_primary
+        } else {
+            border
+        };
         let content: AnyElement = if writable {
             let Some(editor) = self.inputs.get(id) else {
                 return dsh_ui_prelude::div().into_any_element();
@@ -316,7 +329,7 @@ impl agent_loop_card::Input for SettingsInputSeat {
         &self,
         spec: agent_loop_card::InputSpec<'_>,
         _dispatch: &agent_loop_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -334,6 +347,7 @@ impl agent_loop_card::Input for SettingsInputSeat {
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -344,7 +358,7 @@ impl shell_card::Input for SettingsInputSeat {
         &self,
         spec: shell_card::InputSpec<'_>,
         _dispatch: &shell_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -362,6 +376,7 @@ impl shell_card::Input for SettingsInputSeat {
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -372,7 +387,7 @@ impl subagent_card::Input for SettingsInputSeat {
         &self,
         spec: subagent_card::InputSpec<'_>,
         _dispatch: &subagent_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         // SettingsValueField's shared geometry: the oracle's subagent CSS sizes
@@ -391,6 +406,7 @@ impl subagent_card::Input for SettingsInputSeat {
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -401,7 +417,7 @@ impl web_search_card::Input for SettingsInputSeat {
         &self,
         spec: web_search_card::InputSpec<'_>,
         _dispatch: &web_search_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -418,6 +434,7 @@ impl web_search_card::Input for SettingsInputSeat {
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
