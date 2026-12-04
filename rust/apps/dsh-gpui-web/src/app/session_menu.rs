@@ -766,6 +766,10 @@ impl Hero {
                     .pb(px(12.0))
                     .child(
                         div()
+                            // Chrome seats these glyphs one pixel lower than
+                            // the 24px line box places them here.
+                            .relative()
+                            .top(px(1.0))
                             .text_size(px(16.0))
                             .line_height(px(24.0))
                             .font_weight(FontWeight::MEDIUM)
