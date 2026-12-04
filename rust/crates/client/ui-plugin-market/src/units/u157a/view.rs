@@ -136,6 +136,9 @@ pub struct BrowserUi {
     pub ref_focus: FocusHandle,
     /// Scroll of the section.
     pub scroll: ScrollHandle,
+    /// The sources dialog was open at the last render; its opening focuses
+    /// the address field, as the original's autofocused input.
+    pub sources_open: bool,
 }
 
 impl BrowserUi {
@@ -152,6 +155,7 @@ impl BrowserUi {
             path_focus: cx.focus_handle(),
             ref_focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
+            sources_open: false,
         }
     }
 }
@@ -703,6 +707,10 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for Dis
             .size_full()
             .child(body);
         // Sources dialog overlay.
+        if state.editing && !self.ui.sources_open {
+            window.focus(&self.ui.draft_focus);
+        }
+        self.ui.sources_open = state.editing;
         if state.editing {
             section = section.child(deferred(render_sources_dialog(self, &state, window, cx)));
         }
