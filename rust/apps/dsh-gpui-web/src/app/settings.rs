@@ -524,7 +524,7 @@ impl Hero {
         } else {
             match self.settings.section {
             Section::General => self.general_section(window, cx).into_any_element(),
-            Section::Models => self.settings.models.clone().into_any_element(),
+            Section::Models => models_with_plugin_footer(self.settings.models.clone()),
             Section::AgentPresets => self.presets_section_view(window, cx),
             Section::RemoteConnection => self.remote_section(cx).into_any_element(),
             other => self.pending_section(other, cx).into_any_element(),
@@ -1451,4 +1451,31 @@ fn language_label(code: &str) -> &'static str {
         "pt" => "Português",
         _ => "English",
     }
+}
+
+/// The Models section followed by third-party `settings.models.footer`
+/// entries (provider sign-in cards), in one surface frame sized to their content.
+fn models_with_plugin_footer(models: gpui::Entity<NativeModelsSection>) -> AnyElement {
+    const SLOT: &str = "settings.models.footer";
+    const SURFACE: &str = "settings-models-footer";
+    if !super::plugin_bridge::has_slot(SLOT) {
+        return models.into_any_element();
+    }
+    let height = super::plugin_bridge::measure(SURFACE).map_or(40.0, |(_, height)| height.max(1.0));
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(div().flex_1().min_h_0().child(models))
+        .child(
+            div()
+                .flex_none()
+                .w_full()
+                .h(px(height))
+                .child(super::plugin_bridge::surface(
+                    SURFACE.to_owned(),
+                    serde_json::json!({ "kind": "slot", "slot": SLOT }).to_string(),
+                )),
+        )
+        .into_any_element()
 }
