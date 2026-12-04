@@ -292,6 +292,9 @@ pub struct ToolRegistry {
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
     mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
     mirrored_file_intent: Arc<RwLock<Option<js_mirror::FileIntentHandler>>>,
+    /// The definitions the latest admitted step offered in each scope, after
+    /// availability, plan, and readiness filters.
+    step_visible: Arc<RwLock<HashMap<ScopeKey, Vec<Arc<ToolDefinition>>>>>,
 }
 
 impl Default for ToolRegistry {
@@ -329,7 +332,48 @@ impl ToolRegistry {
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
             mirrored_event_handler: Arc::new(RwLock::new(None)),
             mirrored_file_intent: Arc::new(RwLock::new(None)),
+            step_visible: Arc::default(),
         }
+    }
+
+    /// Record the definitions a step admitted in `scope`. Tool admission runs
+    /// before prompt assembly, so the step's prompt sections read this set.
+    ///
+    /// @param scope the admitting agent's scope.
+    /// @param tools the step's visible definitions.
+    pub fn record_step_visible(&self, scope: ScopeKey, tools: Vec<Arc<ToolDefinition>>) {
+        self.step_visible
+            .write()
+            .expect("step visible tools poisoned")
+            .insert(scope, tools);
+    }
+
+    /// Drop the recorded step set of a scope whose agent is gone.
+    ///
+    /// @param scope the disposed agent's scope.
+    pub fn forget_step_visible(&self, scope: ScopeKey) {
+        self.step_visible
+            .write()
+            .expect("step visible tools poisoned")
+            .remove(&scope);
+    }
+
+    /// Definitions that executor prompt sections describe: the latest admitted
+    /// step's set for `scope`, or every definition in scope before any step.
+    ///
+    /// @param scope the assembling scope.
+    /// @returns the definitions to render.
+    pub fn prompt_definitions(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+        if let Some(scope) = scope
+            && let Some(tools) = self
+                .step_visible
+                .read()
+                .expect("step visible tools poisoned")
+                .get(&scope)
+        {
+            return tools.clone();
+        }
+        self.definitions(scope)
     }
 
     /// Offer the named tool only to agents that pass `available`. Dropping the

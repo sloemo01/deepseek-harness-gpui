@@ -751,6 +751,14 @@ impl LiveAgentHost {
                 services.model.clone(),
             ));
         }
+        let tools = Arc::downgrade(&services.tool_registry);
+        self.registry.observe_lifecycle(move |agent, edge| {
+            if edge == AgentLifecycleEdge::Disposed
+                && let Some(tools) = tools.upgrade()
+            {
+                tools.forget_step_visible(agent.scope_key());
+            }
+        });
         self.turn_composition = Some(services);
         self
     }

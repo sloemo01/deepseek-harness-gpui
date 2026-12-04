@@ -239,7 +239,7 @@ impl Plugin for ToolExecutorPtcPlugin {
                     let section_text = section.text.clone();
                     let registry = registry.clone();
                     ContributionText::Dynamic(Arc::new(move |context| {
-                        Ok(section_text.render(&registry.definitions(context.scope)))
+                        Ok(section_text.render(&registry.prompt_definitions(context.scope)))
                     }))
                 }
             };

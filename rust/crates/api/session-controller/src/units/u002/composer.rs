@@ -2402,10 +2402,19 @@ impl ToolResolver for CanonicalToolResolver {
             visible.retain(|definition| !unavailable.contains(&definition.name));
         }
         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
-        let mut definitions: Vec<_> = visible
-            .iter()
-            .map(|definition| {
-                let schema = definition.schema();
+        self.registry
+            .record_step_visible(self.agent.scope_key(), visible.clone());
+        // The scope's executor decides what the model can call: the native
+        // executor exposes every visible tool, PTC exposes `run_code` over them.
+        let executor = self
+            .registry
+            .select_executor(scope)
+            .map_err(|error| failure("TOOL_EXECUTOR_UNAVAILABLE", error.to_string()))?;
+        let mut definitions: Vec<_> = executor
+            .describe(&visible)
+            .schemas
+            .into_iter()
+            .map(|schema| {
                 ToolDefinition {
                     name: schema.name,
                     description: schema.description,
