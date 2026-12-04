@@ -792,6 +792,8 @@ fn render_empty<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
                     move |_, _| controller.toggle_sources(),
                     cx,
                 )
+                // Oracle: the plus leads the label.
+                .flex_row_reverse()
                 .child(icon("plus-outline").size(13.0)),
             ),
         )
@@ -2592,6 +2594,7 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
                 move |_, _| add.add_source(),
                 cx,
             )
+            .flex_row_reverse()
             .child(icon("plus-outline").size(13.0)),
         ),
     );
