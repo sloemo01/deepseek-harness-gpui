@@ -1375,7 +1375,8 @@ fn rows_section(
                 p.alias_label_tertiary,
             ))
         })
-        .child(
+        .when(!shown.is_empty(), |el| {
+            el.child(
             div()
                 .flex()
                 .flex_col()
@@ -1392,7 +1393,8 @@ fn rows_section(
                         cx,
                     )
                 })),
-        )
+            )
+        })
         .into_any_element()
 }
 
@@ -1458,7 +1460,8 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
                         .items_center()
                         .justify_between()
                         .gap(px(16.0))
-                        .min_h(px(44.0))
+                        // CSS min-height 44 is content-box: plus 8px padding twice and the 1px rule.
+                        .min_h(px(61.0))
                         .py(px(8.0))
                         .px(px(2.0))
                         .border_b(dsh_ui_prelude::components::hairline())
