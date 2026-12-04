@@ -224,6 +224,9 @@ pub(super) enum ChatLine {
     },
     Actions {
         key: String,
+        /// Follows the turn's changed or presented files card, whose group
+        /// adds 4px above the row.
+        after_card: bool,
         /// Reply rows whose text Copy joins when clicked.
         copy_text: SharedString,
         total_tokens: u64,
@@ -1027,7 +1030,12 @@ pub(super) fn derive_lines(
                 .filter(|_| !prefs.compact_usage);
             let total = usage.map_or(0, |usage| usage.total_tokens);
             crate::diagnostics::set_turn_usage_tokens(total);
+            let after_card = matches!(
+                lines.last(),
+                Some(ChatLine::Changes { .. } | ChatLine::Presented { .. })
+            );
             lines.push(ChatLine::Actions {
+                after_card,
                 key: format!("{}:actions", closing.key),
                 copy_text: shared(&closing.key, text),
                 total_tokens: total,
@@ -1657,6 +1665,7 @@ pub(super) fn render_line(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
+                        .h(px(ACTION_BUTTON))
                         .mt(px(6.0))
                         .when_some(clock(*time), |row, time| {
                             row.child(
@@ -1838,7 +1847,7 @@ pub(super) fn render_line(
                             )
                             .children(
                                 clock(trigger.time)
-                                    .map(|time| div().flex_none().text_size(px(12.0)).child(time)),
+                                    .map(|time| div().flex_none().text_size(px(12.0)).line_height(px(18.0)).child(time)),
                             )
                             .child(
                                 icon(if *expanded {
@@ -3042,6 +3051,7 @@ pub(super) fn render_line(
                 .into_any_element(),
         ),
         ChatLine::Actions {
+            after_card,
             key,
             copy_text,
             total_tokens,
@@ -3244,7 +3254,7 @@ pub(super) fn render_line(
                     )
                 });
             (
-                16.0,
+                if *after_card { 20.0 } else { 16.0 },
                 div()
                     .id(reveal_group.clone())
                     .on_hover(super::motion::track_area(reveal_group.clone()))
@@ -3879,7 +3889,7 @@ pub(super) fn header(
         .flex_col()
         .flex_none()
         .h(px(HEADER_HEIGHT))
-        .pt(px(10.0))
+        .pt(px(11.0))
         .pl(px(20.0))
         .pr(px(12.0))
         .border_b_1()
