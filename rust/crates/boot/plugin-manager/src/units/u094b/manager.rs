@@ -243,6 +243,65 @@ impl PluginManager {
         }
     }
 
+    /// Run one pnpm command in the profile, streaming its output as
+    /// `plugin-manager/install-log` chunks of one job, closed by a chunk that
+    /// carries the exit code (`null` when cancelled or when the run failed to
+    /// start).
+    async fn run_logged(
+        &self,
+        args: &[String],
+        options: &mut PackageOperationOptions,
+        request_id: Option<&PluginInstallRequestId>,
+    ) -> Result<PackageResult, String> {
+        static JOBS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let job = JOBS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let chunk = PluginInstallLogChunk {
+            request_id: request_id.cloned(),
+            job_id: format!("{}-{job}", std::process::id()),
+            argv: std::iter::once("pnpm".to_owned())
+                .chain(args.iter().cloned())
+                .collect(),
+            cwd: self.config.profile_dir.display().to_string(),
+            stream: InstallLogStream::Stdout,
+            text: String::new(),
+            exit_code: None,
+        };
+        let events = self.events.clone();
+        let template = chunk.clone();
+        options.on_output = Some(Arc::new(move |text: &str, stream| {
+            let chunk = PluginInstallLogChunk {
+                stream,
+                text: text.to_owned(),
+                ..template.clone()
+            };
+            if let Ok(payload) = serde_json::to_value(&chunk) {
+                events.emit(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+            }
+        }));
+        let result = run_plugin_command(&self.operation_context(), args, options).await;
+        options.on_output = None;
+        let cancelled = options
+            .cancellation
+            .as_ref()
+            .is_some_and(OperationCancellation::is_cancelled);
+        let last = match &result {
+            Ok(package) => PluginInstallLogChunk {
+                exit_code: Some((!cancelled).then_some(package.exit_code)),
+                ..chunk
+            },
+            Err(error) => PluginInstallLogChunk {
+                stream: InstallLogStream::Stderr,
+                text: error.clone(),
+                exit_code: Some(None),
+                ..chunk
+            },
+        };
+        if let Ok(payload) = serde_json::to_value(&last) {
+            self.emit_event(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+        }
+        result
+    }
+
     fn operation_options(&self) -> PackageOperationOptions {
         PackageOperationOptions {
             command: Some(self.config.pnpm_command.clone()),
@@ -1358,8 +1417,9 @@ impl PluginManager {
                 }
                 args.extend(registry_arguments(&registry));
                 registries_asked.push(registry.clone());
-                let attempt =
-                    run_plugin_command(&this.operation_context(), &args, &package_options).await;
+                let attempt = this
+                    .run_logged(&args, &mut package_options, request_id.as_ref())
+                    .await;
                 let attribution = attempt.as_ref().ok().and_then(|package| {
                     package.kind.and_then(|kind| {
                         parsed_for_failure
