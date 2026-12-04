@@ -886,9 +886,10 @@ fn shell_output_schema() -> Value {
             }
         }
     });
+    // Variant order is model-visible through PTC declarations; it follows
+    // the oracle: background, promoted, foreground.
     json!({
         "oneOf": [
-            foreground,
             {
                 "type": "object",
                 "additionalProperties": false,
@@ -910,7 +911,8 @@ fn shell_output_schema() -> Value {
                     "timeoutMs": { "type": "number" },
                     "output": { "type": "string" }
                 }
-            }
+            },
+            foreground
         ]
     })
 }
