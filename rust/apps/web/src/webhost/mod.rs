@@ -12,6 +12,7 @@ mod market_detail_api;
 pub mod pairing_api;
 mod html_preview;
 mod pdf_api;
+mod plugin_routes;
 mod pairing_page;
 pub mod present_api;
 pub mod remote_events;
@@ -182,6 +183,9 @@ pub struct WebHostState {
     assets: Option<Arc<AssetService>>,
     pairing: std::sync::OnceLock<Arc<crate::pairing::PairingRequests>>,
     backend: std::sync::OnceLock<Arc<crate::backend::BrowserBackend>>,
+    /// The booted profile's `webServer` route table, where plugins register
+    /// their HTTP routes; requests naming one of its routes are served there.
+    plugin_routes: std::sync::OnceLock<Arc<WebServer>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
     _strict_index_seat: Option<RegistrationGuard>,
@@ -266,6 +270,7 @@ impl WebHostState {
             assets: assets.clone(),
             pairing: std::sync::OnceLock::new(),
             backend: std::sync::OnceLock::new(),
+            plugin_routes: std::sync::OnceLock::new(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
             _strict_index_seat: strict_index_seat,
@@ -309,6 +314,19 @@ impl WebHostState {
     /// Install the backend that resolves presented-file coordinates.
     pub fn install_backend(&self, backend: Arc<crate::backend::BrowserBackend>) {
         let _ = self.backend.set(backend);
+    }
+
+    /// Install the booted profile's plugin route table.
+    pub fn install_plugin_routes(&self, server: Arc<WebServer>) {
+        let _ = self.plugin_routes.set(server);
+    }
+
+    /// The plugin route table when `pathname` names one of its exact or prefix
+    /// routes.
+    pub(crate) fn plugin_route_owner(&self, pathname: &str) -> Option<&Arc<WebServer>> {
+        self.plugin_routes
+            .get()
+            .filter(|server| server.has_named_route(pathname))
     }
 
     pub(crate) fn backend(&self) -> Option<&Arc<crate::backend::BrowserBackend>> {

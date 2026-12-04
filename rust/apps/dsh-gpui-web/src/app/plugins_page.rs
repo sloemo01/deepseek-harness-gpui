@@ -2386,12 +2386,15 @@ impl PluginManagerSurface {
                 // Oracle `data-modal-autofocus`: the field takes focus as the dialog opens.
                 self.install_spec_focus_pending = true;
                 let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
-                    if matches!(
-                        event,
-                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged
-                    ) {
-                        let text = editor.read(cx).draft().text().to_owned();
-                        this.act(Action::EditInstall(text), cx);
+                    match event {
+                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged => {
+                            let text = editor.read(cx).draft().text().to_owned();
+                            this.act(Action::EditInstall(text), cx);
+                        }
+                        // Oracle: Enter runs the install of a non-empty spec.
+                        dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } => {
+                            this.act(Action::RunInstall, cx);
+                        }
                     }
                 });
                 self.install_spec_subscription = Some(subscription);

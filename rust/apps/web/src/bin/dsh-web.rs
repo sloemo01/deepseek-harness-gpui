@@ -581,6 +581,13 @@ async fn serve_profile(
 
     state.install_backend(backend.clone());
     state.install_pairing(backend.remote_connection_state().pairing());
+    if let Some(routes) = profile
+        .booted
+        .runtime
+        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+    {
+        state.install_plugin_routes(routes);
+    }
     // The profile's client-module registry serves plugins' browser halves from
     // this host; the guards keep the routes for the server's lifetime.
     let _client_module_routes = match profile

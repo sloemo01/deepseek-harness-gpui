@@ -4998,6 +4998,78 @@ function makeConnectionProjection() {
         };
       },
     },
+    rpc: {
+      // Mirrors packages/client/connection/src/rpc-host.ts register() and
+      // rpcFetchHandler(): one authenticated absolute channel prefix whose
+      // POST `<channel>/<endpoint>` requests carry a client-request envelope.
+      handle(channel, rpcHandler) {
+        if (typeof channel !== 'string' || !/^\/[A-Za-z0-9._~-]+$/.test(channel) || channel === '/api') {
+          throw new Error(`connection: invalid or reserved RPC channel ${JSON.stringify(channel)}`);
+        }
+        if (typeof rpcHandler !== 'function') {
+          throw new TypeError('connection.rpc.handle requires a handler function');
+        }
+        const respond = (res, status, body, type = 'application/json') => {
+          res.writeHead(status, { 'content-type': type });
+          res.end(type === 'application/json' ? JSON.stringify(body) : body);
+        };
+        const failure = (rpcId, message, issues = []) => ({
+          type: 'server-response',
+          rpcId,
+          result: { ok: false, error: { code: 'gateway/bad-request', message, details: { issues } } },
+        });
+        const handler = async (req, res) => {
+          const pathname = (() => {
+            try { return new URL(req.url, 'http://127.0.0.1').pathname; } catch { return ''; }
+          })();
+          const endpoint = pathname.startsWith(`${channel}/`) ? pathname.slice(channel.length + 1) : undefined;
+          if (req.method !== 'POST' || endpoint === undefined
+            || endpoint.split('/').some((segment) => !validEndpointSegment(segment))) {
+            respond(res, 404, 'not found', 'text/plain');
+            return;
+          }
+          const mediaType = String(req.headers?.['content-type'] ?? '').split(';', 1)[0].trim().toLowerCase();
+          if (mediaType !== 'application/json') {
+            respond(res, 415, 'content type must be application/json', 'text/plain');
+            return;
+          }
+          const chunks = [];
+          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          let message;
+          try {
+            message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          } catch {
+            respond(res, 400, 'body is not JSON', 'text/plain');
+            return;
+          }
+          const rpcId = typeof message?.rpcId === 'string' ? message.rpcId : '';
+          if (message?.type !== 'client-request' || rpcId === '' || typeof message.method !== 'string'
+            || message.payload === null || typeof message.payload !== 'object') {
+            respond(res, 200, failure(rpcId, 'invalid client-request message'));
+            return;
+          }
+          if (message.method !== endpoint) {
+            respond(res, 200, failure(rpcId, `method ${JSON.stringify(message.method)} does not match endpoint ${JSON.stringify(endpoint)}`));
+            return;
+          }
+          const abort = new AbortController();
+          res.on?.('close', () => { if (!res.writableEnded) abort.abort(); });
+          let result;
+          try {
+            result = await rpcHandler(endpoint, message.payload, abort.signal, req?.[BRIDGE_WEB_PEER]);
+          } catch (error) {
+            respond(res, 500, `handler failure: ${String(error)}`, 'text/plain');
+            return;
+          }
+          const { attachments: _attachments, ...settled } = result ?? {};
+          respond(res, 200, { type: 'server-response', rpcId, result: settled });
+        };
+        const dispose = captureWebRoute('prefix', channel, { handler }, false, 'required');
+        return async () => {
+          dispose();
+        };
+      },
+    },
   };
 }
 
