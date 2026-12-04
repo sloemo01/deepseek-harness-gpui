@@ -469,6 +469,14 @@ impl JsBridge for NodeJsBridgeDiet {
             .await
     }
 
+    async fn invoke_model_fetch(
+        &self,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner.invoke_model_fetch(operation, payload).await
+    }
+
     fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
         self.inner.set_llm_topology_handler(handler);
     }

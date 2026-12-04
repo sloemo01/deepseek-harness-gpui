@@ -8,6 +8,7 @@
 //! the consumer drops it, which is also the consumer-stopped-early cancellation
 //! path.
 
+use dsh_llm_llm::units::u085c::model_fetch::{ModelSendError, send_model_request};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -1856,16 +1857,23 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                         }
                         return;
                     }
-                    response = request.send() => response,
+                    response = send_model_request(request) => response,
                 }
             } else {
-                request.send().await
+                send_model_request(request).await
             };
             let response = match response {
                 Ok(response) => response,
                 Err(error) => {
                     let aborted = cancellation.as_ref().is_some_and(CancellationToken::is_cancelled);
-                    let message = if aborted { "Request was aborted".into() } else { transport_message("pi-ai request failed", error) };
+                    let message = if aborted {
+                        "Request was aborted".into()
+                    } else {
+                        match error {
+                            ModelSendError::Native(error) => transport_message("pi-ai request failed", error),
+                            ModelSendError::Bridged(message) => format!("pi-ai request failed: {message}"),
+                        }
+                    };
                     match assembler.finish_error(message, aborted) {
                         Ok(chunks) => for chunk in chunks { yield chunk; },
                         Err(error) => yield finish_error_chunk(error.failure.message, &error.failure.code),

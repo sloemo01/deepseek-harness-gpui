@@ -1535,6 +1535,12 @@ impl dsh_cordis::Plugin for LlmServicePlugin {
 
     async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
         ctx.provide(LLM_RUNTIME_SERVICE_KEY, Arc::new(self.runtime.clone()))?;
+        let interceptor = self
+            .runtime
+            .on_stream_interceptor(Arc::new(super::model_fetch::JsModelFetchInterceptor {
+                services: ctx.weak_services(),
+            }));
+        ctx.effect(move || async move { interceptor.dispose() })?;
         ctx.provide(
             JS_LLM_MIRROR_SERVICE_KEY,
             Arc::new(JsLlmMirrorService(Arc::new(JsLlmRuntimeMirror::new(
