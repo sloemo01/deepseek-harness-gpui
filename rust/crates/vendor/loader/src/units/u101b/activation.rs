@@ -172,6 +172,8 @@ pub struct ActivationRecord {
 
 pub struct Booted {
     pub runtime: Runtime,
+    /// Adds and removes rows after activation (oracle Loader entry updates).
+    pub live: LiveLoader,
     pub active: Vec<String>,
     pub activations: Vec<ActivationRecord>,
     pub warnings: Vec<Diagnostic>,
@@ -246,6 +248,14 @@ impl LoaderService {
 
     pub fn mark_disabled(&self, id: &str) {
         self.update(id, |entry| entry.disabled = true);
+    }
+
+    fn upsert(&self, snapshot: LoaderEntrySnapshot) {
+        let mut entries = self.entries.write().expect("loader entries poisoned");
+        match entries.iter_mut().find(|entry| entry.patch_id == snapshot.patch_id) {
+            Some(entry) => *entry = snapshot,
+            None => entries.push(snapshot),
+        }
     }
 }
 
@@ -586,6 +596,285 @@ async fn resolve(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Resul
     Ok(Resolved::Legacy(module, metadata.declared_inject))
 }
 
+/// One row's own activation group, so the row can be disposed without its
+/// siblings (oracle: each Loader entry owns a fiber).
+async fn mount_row(
+    row: &Row,
+    resolved: Resolved,
+    scope: EvalScope,
+    context: &Context,
+    facade: &Arc<JsCompatFacade>,
+    loader_service: &LoaderService,
+) -> (Result<Runtime>, ActivationKind) {
+    let mut runtime = context.child_runtime();
+    let (result, kind) = match resolved {
+        Resolved::Group => unreachable!("groups expand into their rows"),
+        Resolved::Native(factory) if factory.supports_live_config() => {
+            let mount = LiveNativeMount {
+                id: row.id.clone(),
+                entry: Arc::new(LiveNativeEntry {
+                    name: row.name.clone(),
+                    factory,
+                    facade: facade.clone(),
+                    scope,
+                    activation: Mutex::new(None),
+                    config: RwLock::new(None),
+                }),
+                raw: row.config.clone(),
+                loader: loader_service.clone(),
+            };
+            (runtime.mount(&mount).await, ActivationKind::Native)
+        }
+        Resolved::Native(factory) => {
+            let config = if factory.defers_config_interpolation() {
+                Ok(row.config.clone())
+            } else {
+                facade.interpolate_value(&row.config, &scope).await
+            };
+            let result = match config
+                .map_err(Into::into)
+                .and_then(|config| factory.create(config))
+            {
+                Ok(plugin) if scope.isolation_realms.is_empty() => {
+                    runtime.mount(plugin.as_ref()).await
+                }
+                Ok(plugin) => {
+                    runtime
+                        .mount(&IsolatedNative {
+                            inner: plugin,
+                            scope: scope.clone(),
+                        })
+                        .await
+                }
+                Err(error) => Err(error.into()),
+            };
+            (result, ActivationKind::Native)
+        }
+        Resolved::Legacy(module, _) => {
+            let specifier = module.specifier.clone();
+            let base_url = module.base_url.clone();
+            let mut spec = JsPluginSpec::new(&row.id, module.specifier)
+                .with_config(row.config.clone())
+                .with_inject(row.inject.clone());
+            spec.base_url = module.base_url;
+            (
+                runtime
+                    .mount(&JsBridgePlugin::new(spec).with_scope(scope))
+                    .await,
+                ActivationKind::Legacy {
+                    specifier,
+                    base_url,
+                },
+            )
+        }
+    };
+    (result.map(|()| runtime), kind)
+}
+
+/// The activation groups of the mounted rows, newest last. The bound is the
+/// composed row count plus rows added live.
+#[derive(Clone, Default)]
+pub struct LiveRows(Arc<std::sync::Mutex<Vec<(String, Runtime)>>>);
+
+impl LiveRows {
+    fn insert(&self, id: &str, runtime: Runtime) {
+        self.0
+            .lock()
+            .expect("live rows poisoned")
+            .push((id.to_owned(), runtime));
+    }
+
+    /// Ids of the rows with a running activation group.
+    pub fn ids(&self) -> Vec<String> {
+        let rows = self.0.lock().expect("live rows poisoned");
+        rows.iter().map(|(id, _)| id.clone()).collect()
+    }
+
+    /// Dispose one row's activation group; `false` when none runs.
+    pub async fn dispose(&self, id: &str) -> bool {
+        let taken = {
+            let mut rows = self.0.lock().expect("live rows poisoned");
+            rows.iter()
+                .rposition(|(row, _)| row == id)
+                .map(|index| rows.remove(index).1)
+        };
+        match taken {
+            Some(runtime) => {
+                runtime.shutdown().await;
+                true
+            }
+            None => false,
+        }
+    }
+
+    async fn dispose_all(&self) {
+        loop {
+            let next = self.0.lock().expect("live rows poisoned").pop();
+            match next {
+                Some((_, runtime)) => runtime.shutdown().await,
+                None => break,
+            }
+        }
+    }
+}
+
+/// Mounted after the providers, so runtime shutdown disposes every row,
+/// newest first, while the providers they consume still run.
+struct RowsHost(LiveRows);
+
+#[async_trait]
+impl Plugin for RowsHost {
+    fn name(&self) -> &'static str {
+        "cordis-loader-rows"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let rows = self.0.clone();
+        ctx.effect(move || async move { rows.dispose_all().await })?;
+        Ok(())
+    }
+}
+
+/// Service key of the [`LiveLoader`] a booted realm publishes.
+pub const LIVE_LOADER_SERVICE_KEY: &str = "cordis.liveLoader";
+
+/// What one [`LiveLoader::reconcile`] changed.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct LiveChange {
+    /// Rows mounted by this call.
+    pub added: Vec<String>,
+    /// Rows whose activation group this call disposed.
+    pub removed: Vec<String>,
+    /// Rows that could not be mounted, with the reason.
+    pub warnings: Vec<Diagnostic>,
+}
+
+/// Runtime entry updates of a booted realm (oracle `Group.update` on the root
+/// Include): rows the composition no longer lists, or now disables, are
+/// disposed; listed enabled rows without an activation group are resolved
+/// and mounted. Rows already running keep their activation.
+#[derive(Clone)]
+pub struct LiveLoader {
+    rows: LiveRows,
+    registry: Registry,
+    bridge: Arc<dyn JsBridge>,
+    facade: Arc<JsCompatFacade>,
+    base_scope: EvalScope,
+    context: Context,
+    loader: LoaderService,
+    namespace: u64,
+}
+
+impl LiveLoader {
+    /// Ids of the rows with a running activation group.
+    pub fn running(&self) -> Vec<String> {
+        self.rows.ids()
+    }
+
+    /// Apply the complete composed entry list.
+    ///
+    /// @param entries The composed profile rows, as activation received them.
+    /// @returns The rows added and removed, and those that failed to mount.
+    pub async fn reconcile(&self, entries: Vec<Value>) -> Result<LiveChange> {
+        let rows: Vec<Row> = entries
+            .into_iter()
+            .map(|value| Row::parse(value, self.namespace, &self.base_scope.isolation_realms))
+            .collect::<Result<_>>()?;
+        let mut ids = HashSet::new();
+        for row in &rows {
+            row.validate_ids(&mut ids)?;
+        }
+        let mut leaves = Vec::new();
+        let mut stack: Vec<Row> = rows.into_iter().rev().collect();
+        while let Some(mut row) = stack.pop() {
+            match row.children.take() {
+                Some(children) => stack.extend(children.into_iter().rev()),
+                None => leaves.push(row),
+            }
+        }
+        let mut change = LiveChange::default();
+        let mut wanted = Vec::new();
+        for row in leaves {
+            let mut scope = self.base_scope.clone();
+            scope.merge_context(&self.context);
+            scope.isolation_realms.clone_from(&row.realms);
+            match self.facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
+                Ok(true) => {}
+                Ok(false) => wanted.push((row, scope)),
+                Err(error) => change.warnings.push(row.diagnostic(error.to_string())),
+            }
+        }
+        let wanted_ids: HashSet<String> = wanted.iter().map(|(row, _)| row.id.clone()).collect();
+        // Consumers stop before the providers they read, newest first.
+        for id in self.rows.ids().into_iter().rev() {
+            if !wanted_ids.contains(&id) && self.rows.dispose(&id).await {
+                self.loader.update(&id, |entry| {
+                    entry.fiber_live = false;
+                    entry.disabled = true;
+                });
+                change.removed.push(id);
+            }
+        }
+        let running: HashSet<String> = self.rows.ids().into_iter().collect();
+        let mut pending: Vec<(Row, EvalScope)> = wanted
+            .into_iter()
+            .filter(|(row, _)| !running.contains(&row.id))
+            .collect();
+        // A row waits for the services an earlier row of this call provides.
+        loop {
+            let mut progress = false;
+            let mut waiting = Vec::new();
+            for (row, scope) in pending {
+                let resolved = match resolve(&row, &self.registry, self.bridge.as_ref()).await {
+                    Ok(resolved) => resolved,
+                    Err(error) => {
+                        change.warnings.push(row.diagnostic(format!("{error:#}")));
+                        continue;
+                    }
+                };
+                if row
+                    .inject
+                    .iter()
+                    .chain(resolved.services())
+                    .any(|service| !self.context.has(&scope.service_key(service)))
+                {
+                    waiting.push((row, scope));
+                    continue;
+                }
+                let (mounted, _) =
+                    mount_row(&row, resolved, scope, &self.context, &self.facade, &self.loader)
+                        .await;
+                match mounted {
+                    Ok(runtime) => {
+                        progress = true;
+                        self.rows.insert(&row.id, runtime);
+                        self.loader.upsert(LoaderEntrySnapshot {
+                            id: row.id.clone(),
+                            patch_id: row.id.clone(),
+                            name: row.name.clone(),
+                            is_tree: false,
+                            fiber_live: true,
+                            disabled: false,
+                        });
+                        change.added.push(row.id);
+                    }
+                    Err(error) => change.warnings.push(row.diagnostic(format!("{error:#}"))),
+                }
+            }
+            if !progress || waiting.is_empty() {
+                for (row, _) in waiting {
+                    change
+                        .warnings
+                        .push(row.diagnostic("missing required services"));
+                }
+                break;
+            }
+            pending = waiting;
+        }
+        Ok(change)
+    }
+}
+
 /// Mount providers before waiting consumers. Required failures unwind the runtime.
 /// Optional failures are returned as diagnostics once no further activation can progress.
 pub async fn activate(
@@ -697,6 +986,11 @@ async fn activate_with_bridge_provider(
             return Err(error);
         }
     }
+    let live_rows = LiveRows::default();
+    if let Err(error) = runtime.mount(&RowsHost(live_rows.clone())).await {
+        runtime.shutdown().await;
+        return Err(error);
+    }
     let context = reader.0.get().expect("mounted loader scope");
     let facade = provider.facade();
     let mut pending: Vec<Pending> = rows.into_iter().map(Into::into).collect();
@@ -806,63 +1100,10 @@ async fn activate_with_bridge_provider(
                     );
                     (Ok(()), ActivationKind::Group)
                 }
-                Resolved::Native(factory) if factory.supports_live_config() => {
-                    let mount = LiveNativeMount {
-                        id: row.id.clone(),
-                        entry: Arc::new(LiveNativeEntry {
-                            name: row.name.clone(),
-                            factory,
-                            facade: facade.clone(),
-                            scope,
-                            activation: Mutex::new(None),
-                            config: RwLock::new(None),
-                        }),
-                        raw: row.config.clone(),
-                        loader: loader_service.clone(),
-                    };
-                    (runtime.mount(&mount).await, ActivationKind::Native)
-                }
-                Resolved::Native(factory) => {
-                    let config = if factory.defers_config_interpolation() {
-                        Ok(row.config.clone())
-                    } else {
-                        facade.interpolate_value(&row.config, &scope).await
-                    };
-                    let result = match config
-                        .map_err(Into::into)
-                        .and_then(|config| factory.create(config))
-                    {
-                        Ok(plugin) if scope.isolation_realms.is_empty() => {
-                            runtime.mount(plugin.as_ref()).await
-                        }
-                        Ok(plugin) => {
-                            runtime
-                                .mount(&IsolatedNative {
-                                    inner: plugin,
-                                    scope: scope.clone(),
-                                })
-                                .await
-                        }
-                        Err(error) => Err(error.into()),
-                    };
-                    (result, ActivationKind::Native)
-                }
-                Resolved::Legacy(module, _) => {
-                    let specifier = module.specifier.clone();
-                    let base_url = module.base_url.clone();
-                    let mut spec = JsPluginSpec::new(&row.id, module.specifier)
-                        .with_config(row.config.clone())
-                        .with_inject(row.inject.clone());
-                    spec.base_url = module.base_url;
-                    (
-                        runtime
-                            .mount(&JsBridgePlugin::new(spec).with_scope(scope))
-                            .await,
-                        ActivationKind::Legacy {
-                            specifier,
-                            base_url,
-                        },
-                    )
+                resolved => {
+                    let (mounted, kind) =
+                        mount_row(&row, resolved, scope, context, &facade, &loader_service).await;
+                    (mounted.map(|child| live_rows.insert(&row.id, child)), kind)
                 }
             };
             match result {
@@ -930,8 +1171,23 @@ async fn activate_with_bridge_provider(
         runtime.shutdown().await;
         return Err(StartupError(failed).into());
     }
+    let live = LiveLoader {
+        rows: live_rows,
+        registry: registry.clone(),
+        bridge,
+        facade,
+        base_scope,
+        context: context.clone(),
+        loader: loader_service,
+        namespace,
+    };
+    if let Err(error) = context.provide(LIVE_LOADER_SERVICE_KEY, Arc::new(live.clone())) {
+        runtime.shutdown().await;
+        return Err(error.into());
+    }
     Ok(Booted {
         runtime,
+        live,
         active,
         activations,
         warnings,
@@ -1106,6 +1362,57 @@ mod tests {
         .unwrap();
         assert!(boot.active.is_empty());
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn live_loader_mounts_added_rows_and_disposes_dropped_or_disabled_rows() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let boot = activate(
+            vec![json!({"id":"provide", "name":"provide"})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(boot.runtime.has("data"));
+        // Install: a row that waits for an earlier added provider mounts after it.
+        let change = boot
+            .live
+            .reconcile(vec![
+                json!({"id":"use", "name":"use", "inject":["data"]}),
+                json!({"id":"provide", "name":"provide"}),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(change.added, ["use"]);
+        assert!(change.removed.is_empty());
+        assert_eq!(boot.live.running(), ["provide", "use"]);
+        // Disable: the row's services leave the realm.
+        let change = boot
+            .live
+            .reconcile(vec![
+                json!({"id":"use", "name":"use", "inject":["data"]}),
+                json!({"id":"provide", "name":"provide", "disabled": true}),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(change.removed, ["provide"]);
+        assert!(!boot.runtime.has("data"));
+        // Remove: dropped rows dispose; listing a row again mounts it afresh.
+        let change = boot
+            .live
+            .reconcile(vec![json!({"id":"provide", "name":"provide"})])
+            .await
+            .unwrap();
+        assert_eq!(change.removed, ["use"]);
+        assert_eq!(change.added, ["provide"]);
+        assert!(boot.runtime.has("data"));
+        boot.runtime.shutdown().await;
+        assert!(boot.live.running().is_empty());
     }
 
     #[tokio::test]
