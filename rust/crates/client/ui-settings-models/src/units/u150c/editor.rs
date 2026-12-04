@@ -1376,7 +1376,15 @@ impl ProviderEditor {
         .font_weight(FontWeight::MEDIUM)
         .text_color(p.alias_label_secondary)
         .hover(move |s| s.text_color(p.alias_label_primary))
-        .child(chevron.medium().size(12.).color(p.alias_label_secondary))
+        // Oracle draws a 5px CSS chevron; the glyph overflows a 5px slot.
+        .child(
+            div()
+                .flex_none()
+                .w(px(5.))
+                .flex()
+                .justify_center()
+                .child(chevron.medium().size(10.).color(p.alias_label_secondary)),
+        )
         .child(copy.text("customized"));
         customized = customized.child(div().flex().child(summary));
 
