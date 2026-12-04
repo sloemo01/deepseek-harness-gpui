@@ -71,3 +71,17 @@ registry rather than the complete production tool/preset/provider catalog. Full
 projections, subagent/assistant streaming, jobs, settings,
 uploads, workspace file actions, and multi-process live-session coordination
 remain migration gaps.
+
+## Secrets
+
+The Host keeps secret values out of every read the browser makes, as the TypeScript Host does with `redactSecrets`.
+
+| Store | Location | What it holds | Protection |
+| --- | --- | --- | --- |
+| Settings | `<state>/settings.json` | Plugin settings by namespace | Written atomically with mode `0600`; secret fields are removed from reads |
+| Credentials | `$DSH_HOME/.credentials.yaml` (profile) or `<state>/.credentials.yaml` | API keys by reference | Mode `0600`, owner check on open, watched for outside edits; `credentials/describe` returns only whether a reference is set |
+| Account | `<state>/account-credentials.json` | DeepSeek sign-in tokens | Written atomically with mode `0600` |
+
+Secret settings fields (`SECRET_SETTINGS` in `src/backend.rs`) are the Web search `apiKey`, the account `requestHeaders` and `accountRequestHeaders` entries, and the Stagehand `apiKey`. A read removes the value and lists the field under `secrets` with `set: true` or `set: false`; a header map keeps its empty map and lists each removed entry.
+
+The Host serves no `authorization/*` endpoints, which matches the TypeScript web Host. The Models page therefore shows no per-provider OAuth card in the browser.

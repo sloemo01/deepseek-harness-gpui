@@ -4,6 +4,17 @@ Browser build of the DSH GPUI client. On `wasm32-unknown-unknown` the library bo
 
 The Leptos client (`apps/web`, `crates/client/web`) remains the shipped browser client until this crate reaches parity.
 
+## Contents
+
+- [Build](#build) and [run against dsh-web](#run-against-dsh-web)
+- [Smoke test](#smoke-test) and [measurements](#measurements)
+- [Client features](#client-features): composer menus, sidebar, workspaces, settings, files, terminal, browser
+- [Global panels](#global-panels): Trash, selection mode, plugins, automation, trajectory, account
+- [PTC smoke test](#ptc-smoke-test)
+- [Parity with the original client](#parity-with-the-original-client)
+- [Secrets](#secrets)
+- [Troubleshooting](#troubleshooting)
+
 ## Build
 
 Requires the `wasm32-unknown-unknown` target and a `wasm-bindgen` CLI matching the `wasm-bindgen` version in `rust/Cargo.lock` (or `WASM_BINDGEN` pointing at one).
@@ -140,6 +151,10 @@ Two allocation patterns used to break this gate intermittently. GPUI's `#[stacks
 
 The same dark run against the previous eager transcript render failed the gate: linear memory was 22,282,240 bytes at turn 2 and reached 24,444,928 bytes at turn 33, because every frame laid out every retained row.
 
+## Client features
+
+Each subsection names the source file that owns the feature and the smoke flag that exercises it.
+
 ### Composer menus
 
 In a session, typing `/` opens the oracle command menu above the composer. Add lists File, Goal, Plan and Feedback; Commands lists Compact, Permission, Model and Export; Skills lists the Host skill catalog. The Host rows come from `commands/list` and `skills/list`; File and Model are client rows. A query filters the rows, arrow keys and Enter pick, and Escape dismisses the menu until the draft changes. A command with input, such as `/goal`, is claimed as a link-colored token with its argument hint as inline ghost text; Enter then sends the line through `commands/execute`. An argument-free command runs immediately. A skill inserts `/name `. The `+` button opens the same menu without skills.
@@ -267,3 +282,36 @@ node apps/dsh-gpui-web/smoke/ptc-e2e.mjs --sandbox unavailable
 ```
 
 The default run sets `DSH_PERMISSION_MODE=danger-full-access`. `--sandbox unavailable` keeps the `workspace-write` default and expects `code run failed (sandbox-unavailable)` on hosts without bubblewrap or Landlock, the same failure the TypeScript executor reports.
+
+## Parity with the original client
+
+The TypeScript web client (`apps/cli` `web`, the oracle) is the reference for layout, copy, motion and Host calls. [`parity/README.md`](parity/README.md) describes the scripts that drive both clients with the same input and put their screenshots side by side; [`parity/KEYFRAMES.md`](parity/KEYFRAMES.md) lists the oracle's CSS animations.
+
+A typical comparison run:
+
+1. Start the mock model: `node apps/dsh-gpui-web/parity/mock.cjs` (port 3099).
+2. Give each client its own `DSH_HOME` whose `profiles/web/cordis.patch.yml` adds a `mock` provider (`api: openai-completions`, `baseURL: http://127.0.0.1:3099/v1`, `contextWindow` of at least 16,000) and selects it with `agent-default-model`.
+3. Start the oracle on port 3091 with its output in `$PARITY_DIR/ref.log`, and `dsh-web` on port 3092 with its output in `$PARITY_DIR/lab.log`.
+4. Run the same operations against each: `node parity/wc.cjs ref <tag> <ops…>` and `node parity/wc.cjs lab <tag> <ops…>`, then compare the screenshots in `$PARITY_DIR/cmp/`.
+
+The mock speaks only `/chat/completions`, so the DeepSeek provider, which uses another protocol, ends every turn with a stream error against it. Headless Chromium hides native scrollbars; a custom scrollbar visible only in the GPUI client is not a difference.
+
+Additions that the oracle does not have are listed under [Global panels](#global-panels): the session Trash, selection mode with bulk archive and delete, and Delete session in the row and header menus.
+
+## Secrets
+
+`dsh-web` follows the oracle's handling of keys and other secrets. Details of the Host side are in [`../web/README.md`](../web/README.md#secrets).
+
+- Settings reads never contain secret values. Secret fields are removed from `settings/describe` and namespace reads and reported only as `{ path, set }`.
+- API keys typed into Settings go to the credentials store, never into `settings.json`. The client shows a stored key as set without reading it back.
+- Settings, the account store and the credentials store are written atomically with mode `0600`.
+- Model routes read keys by reference (`apiKeyEnv` or a credentials reference), so profile files hold names, not values.
+
+## Troubleshooting
+
+- **A rebuilt client does not change.** `dsh-web` keeps the dist directory in memory; restart it after each `dsh-gpui-web-build`. If cargo reports nothing to do after an edit, `touch` the edited file and build again.
+- **"No space left on device" during a build.** Remove `rust/target/*/incremental` and `rust/target/wasm/*/incremental`; they are rebuilt on demand. Set `CARGO_INCREMENTAL=0` for one-off test runs.
+- **The mock model is refused in the model menu.** The provider entry needs `api: openai-completions`; the Settings → Models page shows the validation error.
+- **Every mock turn ends with `CONTEXT_WINDOW_EXCEEDED`.** Raise the mock model's `contextWindow`; 8,000 is too small for the system prompt.
+- **The page shows only the canvas background.** Open the token-bearing URL that `dsh-web` prints before `/gpui/`; the client needs the login cookie.
+- **A site in the Browser tab stays blank.** The site forbids framing; the client cannot show it.
