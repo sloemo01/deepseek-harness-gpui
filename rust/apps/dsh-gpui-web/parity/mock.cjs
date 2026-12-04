@@ -27,7 +27,7 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
  const send=(delta,fin=null)=>r.write('data: '+JSON.stringify({id:'x',object:'chat.completion.chunk',created:1,model:body.model,choices:[{index:0,delta,finish_reason:fin}]})+'\n\n');
  const usage=()=>r.write('data: '+JSON.stringify({id:'x',object:'chat.completion.chunk',created:1,model:body.model,choices:[],usage:{prompt_tokens:9000+Math.round(b.length/40),completion_tokens:220,total_tokens:9220+Math.round(b.length/40)}})+'\n\n'); let dead=false; r.on('close',()=>dead=true);
  send({role:'assistant',content:''});
- const msgs=body.messages||[], flat=JSON.stringify(msgs); fs.appendFileSync((process.env.PARITY_DIR||require('os').tmpdir()+'/dsh-parity')+'/mock-req.jsonl',JSON.stringify({t:Date.now(),tools:(body.tools||[]).map(t=>t.function.name),msgs})+'\n');
+ const msgs=body.messages||[], flat=JSON.stringify(msgs); fs.appendFileSync((process.env.PARITY_DIR||require('os').tmpdir()+'/dsh-parity')+'/mock-req.jsonl',JSON.stringify({t:Date.now(),tools:(body.tools||[]).map(t=>t.function.name),msgs})+'\n'); if(body.tools&&body.tools.length)fs.writeFileSync((process.env.PARITY_DIR||require('os').tmpdir()+'/dsh-parity')+'/mock-tools.json',JSON.stringify(body.tools));
   if(!title){const lm=msgs.filter(m=>m.role==='user').map(m=>JSON.stringify(m.content)).filter(t=>/"(ask demo|approve demo|think long|run demo|write slow|bash slow)"/.test(t)).pop()||'';const sm=/(write|bash) slow/.exec(lm);if(sm){
   const a=sm[1]==='write'?JSON.stringify({file_path:'minidb/very_slow.py',content:'def f():\n    return 1\n'.repeat(4000)}):JSON.stringify({command:'python3 -m unittest discover -s minidb/tests',description:'Run the whole unit test suite of the minidb package'});
   send({tool_calls:[{index:0,id:'call_s'+Date.now(),type:'function',function:{name:sm[1],arguments:''}}]});const st=sm[1]==='write'?60:3;
@@ -42,6 +42,12 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
   if(done){send({content:'Thanks, I will go on with that.'});send({},'stop');usage();return r.end('data: [DONE]\n\n')}
   const c=m[0]==='ask demo'?['ask_user_question',ASKQ]:['bash',{command:'mkdir -p /tmp/outside-demo && echo "a fairly long command that has to wrap in the approval card so that its layout shows" > /tmp/outside-demo/a.txt && ls -la /tmp/outside-demo',description:'Write a file outside the workspace',sandbox_permissions:'danger-full-access',justification:'Do you want to let me write a short example file outside the workspace folder?'}];
   send({content:'One moment.'});send({tool_calls:[{index:0,id:'call_q'+Date.now(),type:'function',function:{name:c[0],arguments:JSON.stringify(c[1])}}]});send({},'tool_calls');usage();return r.end('data: [DONE]\n\n')}}
+ if(!title){const i=msgs.map(m=>m.role==='user'&&/call [a-z_0-9]+ \{/.test(JSON.stringify(m.content))).lastIndexOf(true);if(i>=0){
+  // "call TOOL {json}": call one tool with those arguments, then quote its result.
+  const text=JSON.stringify(msgs[i].content).replace(/\\"/g,'"');const m=/call ([a-z_0-9]+) (\{.*?\})(?=\s*["\]<\\])/.exec(text);const after=msgs.slice(i+1);const res=after.filter(x=>x.role==='tool').pop();
+  if(m&&!res){send({tool_calls:[{index:0,id:'call_x'+Date.now(),type:'function',function:{name:m[1],arguments:m[2]}}]});send({},'tool_calls')}
+  else{send({content:'Tool result: '+String(typeof res?.content==='string'?res.content:JSON.stringify(res?.content)).slice(0,600)});send({},'stop')}
+  usage();return r.end('data: [DONE]\n\n')}}
  if(!title){const i=msgs.map(m=>m.role==='user'&&/"tools demo"/.test(JSON.stringify(m.content))).lastIndexOf(true);if(i>=0){
   const rounds=msgs.slice(i+1).filter(m=>m.role==='assistant'&&m.tool_calls).length;
   const calls=rounds===0?[['bash',{command:'echo one; echo two',description:'Print two lines'}],['read',{file_path:'no-such-file.txt'}]]:rounds===1?[['bash',{command:'ls /nonexistent-dir; exit 3',description:'List a missing folder'}]]:[];
