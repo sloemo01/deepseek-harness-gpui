@@ -9606,12 +9606,19 @@ mod tests {
     #[tokio::test]
     async fn deleting_a_created_session_releases_its_write_handle() {
         let (backend, session_id, root) = backend_with_session().await;
-        let deleted = backend
+        backend
             .session_delete(SessionDeleteRequest {
                 session_id: session_id.clone(),
             })
             .await
             .expect("a created session is deletable");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a created session is deletable for good");
         assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -9630,12 +9637,19 @@ mod tests {
         drop(backend);
 
         let backend = BrowserBackend::open(&root).await.expect("reopen backend");
-        let deleted = backend
+        backend
             .session_delete(SessionDeleteRequest {
                 session_id: session_id.clone(),
             })
             .await
             .expect("a stored session is deletable after a restart");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a stored session is deletable after a restart for good");
         assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -9662,12 +9676,19 @@ mod tests {
             .append_event("turn/start", json!({ "turn": 1 }))
             .await
             .expect("append live turn start");
-        let deleted = backend
+        backend
             .session_delete(SessionDeleteRequest {
                 session_id: session_id.clone(),
             })
             .await
             .expect("a live session is deletable");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a live session is deletable for good");
         assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
         let _ = std::fs::remove_dir_all(root);
     }
