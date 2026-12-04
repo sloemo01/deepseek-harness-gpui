@@ -281,15 +281,44 @@ fn button(
     dispatch: &Dispatch,
     cx: &App,
 ) -> AnyElement {
+    sized_button(id, content, style, disabled, false, action, dispatch, cx)
+}
+
+/// Oracle `Button` size `md`, the default of dialog footers.
+fn dialog_button(
+    id: impl Into<ElementId>,
+    content: impl IntoElement,
+    style: ButtonStyle,
+    disabled: bool,
+    action: Action,
+    dispatch: &Dispatch,
+    cx: &App,
+) -> AnyElement {
+    sized_button(id, content, style, disabled, true, action, dispatch, cx)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sized_button(
+    id: impl Into<ElementId>,
+    content: impl IntoElement,
+    style: ButtonStyle,
+    disabled: bool,
+    md: bool,
+    action: Action,
+    dispatch: &Dispatch,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
+    let (height, inset, size, line) = if md { (36., 14., 14., 22.) } else { (28., 10., 12., 18.) };
     let mut b = div()
         .flex()
         .items_center()
         .justify_center()
-        .h(px(28.))
-        .px(px(10.))
+        .h(px(height))
+        .px(px(inset))
         .rounded(px(8.))
-        .text_size(px(12.))
+        .text_size(px(size))
+        .line_height(px(line))
         .child(content);
     match style {
         ButtonStyle::Ghost => {}
@@ -495,7 +524,7 @@ pub fn render_section(
     div()
         .flex()
         .flex_col()
-        .gap(px(8.))
+        .gap(px(12.))
         .child(
             div()
                 .flex()
@@ -562,7 +591,7 @@ fn render_expanded(
         div()
             .text_size(px(13.))
             .line_height(px(20.))
-            .font_family("monospace")
+            .font_family(cx.theme().typography.code_family.clone())
             .when(blocked, |d| d.text_color(p.alias_label_tertiary))
             .child(version)
     };
@@ -601,7 +630,7 @@ fn render_expanded(
                                     div()
                                         .text_size(px(11.))
                                         .line_height(px(16.))
-                                        .font_family("monospace")
+                                        .font_family(cx.theme().typography.code_family.clone())
                                         .text_color(p.alias_label_tertiary)
                                         .child(reason),
                                 )
@@ -1092,11 +1121,12 @@ pub fn render_dialog(
                     .text_color(p.alias_label_tertiary)
                     .text_size(px(16.))
                     .line_height(px(24.))
-                    .child(div().font_family("monospace").child(update.from.clone()))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(div().font_family(cx.theme().typography.code_family.clone()).child(update.from.clone()))
                     .child(icon("chevron-right-outline").size(14.))
                     .child(
                         div()
-                            .font_family("monospace")
+                            .font_family(cx.theme().typography.code_family.clone())
                             .text_color(p.alias_label_primary)
                             .child(update.to.clone()),
                     ),
@@ -1113,7 +1143,7 @@ pub fn render_dialog(
                     )),
             );
         footer = footer
-            .child(button(
+            .child(dialog_button(
                 "update-cancel",
                 local("cancel"),
                 ButtonStyle::Outline,
@@ -1122,7 +1152,7 @@ pub fn render_dialog(
                 dispatch,
                 cx,
             ))
-            .child(button(
+            .child(dialog_button(
                 "update-confirm",
                 local("update"),
                 ButtonStyle::Primary,
@@ -1175,7 +1205,7 @@ pub fn render_dialog(
                             .px(px(12.))
                             .rounded(px(12.))
                             .bg(p.alias_bg_module_platform)
-                            .font_family("monospace")
+                            .font_family(cx.theme().typography.code_family.clone())
                             .text_size(px(11.))
                             .line_height(px(16.))
                             .text_color(p.alias_label_secondary)
@@ -1191,23 +1221,27 @@ pub fn render_dialog(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(12.))
                 .rounded(px(12.))
                 .bg(p.alias_bg_module_platform)
                 .py(px(12.))
                 .px(px(16.))
                 .children(steps.iter().enumerate().map(|(i, &step)| {
                     let state = step_state(step, &update.phase, i + 1 == steps.len());
-                    let (glyph, color) = match state {
-                        StepState::Running => (None, p.alias_state_business_primary),
-                        StepState::Done => (Some("check-outline"), p.alias_state_success_primary),
-                        StepState::Failed => (Some("close-outline"), p.alias_state_error_primary),
-                        StepState::Unknown => (None, p.alias_label_tertiary),
+                    let (glyph, color, tint) = match state {
+                        StepState::Running => (None, p.alias_state_business_primary, 0.0),
+                        StepState::Done => {
+                            (Some("check-outline"), p.alias_state_success_primary, 0.12)
+                        }
+                        StepState::Failed => {
+                            (Some("close-outline"), p.alias_state_error_primary, 0.10)
+                        }
+                        StepState::Unknown => (None, p.alias_label_secondary, 0.0),
                     };
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
+                        .gap(px(10.))
                         .text_size(px(13.))
                         .line_height(px(20.))
                         .child(
@@ -1217,7 +1251,13 @@ pub fn render_dialog(
                                 .flex()
                                 .items_center()
                                 .justify_center()
+                                .flex_none()
                                 .text_color(color)
+                                .when(tint > 0.0, |d| d.bg(Rgba { a: tint, ..color }))
+                                .when(matches!(state, StepState::Unknown), |d| {
+                                    d.border(dsh_ui_prelude::components::hairline())
+                                        .border_color(p.alias_border_l3)
+                                })
                                 .when_some(glyph, |d, glyph| d.child(icon(glyph).size(12.)))
                                 .when(matches!(state, StepState::Running), |d| {
                                     d.child(spinner("update-step-running", 12., cx))
@@ -1227,7 +1267,7 @@ pub fn render_dialog(
                 })),
         );
         footer = footer.child(if update.dismissible() {
-            button(
+            dialog_button(
                 "update-finish",
                 local("updateFinish"),
                 ButtonStyle::Primary,
@@ -1237,7 +1277,7 @@ pub fn render_dialog(
                 cx,
             )
         } else {
-            button(
+            dialog_button(
                 "update-running",
                 local("updateRunning"),
                 ButtonStyle::Outline,

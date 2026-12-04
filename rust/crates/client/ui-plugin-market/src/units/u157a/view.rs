@@ -273,6 +273,8 @@ pub fn small_button(
 /// Tag tones of `Tag.tsx`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TagTone {
+    /// Hairline outline, tertiary text: the oracle default.
+    Outline,
     /// Neutral module fill.
     Neutral,
     /// Business/info tint.
@@ -294,6 +296,7 @@ fn mix(color: Hsla, percent: f32) -> Hsla {
 pub fn tag(label: impl Into<SharedString>, tone: TagTone, cx: &App) -> Div {
     let p = cx.theme().palette;
     let (bg, fg) = match tone {
+        TagTone::Outline => (None, p.alias_label_tertiary),
         TagTone::Neutral => (Some(p.alias_bg_module_platform), p.alias_label_secondary),
         TagTone::Info => (
             Some(mix(p.alias_state_business_primary.into(), 0.10).into()),
@@ -323,6 +326,11 @@ pub fn tag(label: impl Into<SharedString>, tone: TagTone, cx: &App) -> Div {
         .child(label.into());
     if let Some(bg) = bg {
         capsule = capsule.bg(bg);
+    }
+    if tone == TagTone::Outline {
+        capsule = capsule
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l4);
     }
     capsule
 }
@@ -1106,12 +1114,14 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                         label: label.clone().into(),
                         selected: *id == listing.url,
                         footer: false,
+                    icon: None,
                     })
                     .chain([MenuEntry {
                         id: "manage".to_owned(),
                         label: manage,
                         selected: false,
                         footer: true,
+                        icon: Some("sliders-two-outline"),
                     }])
                     .collect(),
                 Rc::new(move |id, cx| {
@@ -1178,6 +1188,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                             label: item.title.clone().into(),
                             selected: selected.contains(&item.id),
                             footer: false,
+                    icon: None,
                         })
                         .collect(),
                     Rc::new(move |id, cx| {
@@ -1239,6 +1250,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: label.clone().into(),
                     selected: *id == sort_id,
                     footer: false,
+                    icon: None,
                 })
                 .collect();
             if directed {
@@ -1247,6 +1259,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: direction_label,
                     selected: false,
                     footer: true,
+                    icon: None,
                 });
             }
             sort_button = sort_button.child(deferred(menu_overlay(
@@ -1356,17 +1369,19 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .min_w(px(120.0))
             .items_center()
             .gap(px(6.0))
-            .h(px(28.0))
+            // Oracle `Input`: 32px, hairline border-l4, business blue when focused.
+            .h(px(32.0))
             .px(px(8.0))
-            .rounded(px(radius::SM))
-            .border(px(0.5))
+            .rounded(px(radius::MD))
+            .bg(p.alias_bg_layer_1)
+            .border(px(if focused { 1.0 } else { 0.5 }))
             .border_color(if focused {
-                p.alias_border_selected
+                p.alias_state_business_primary
             } else {
-                p.alias_border_l3
+                p.alias_border_l4
             })
-            .text_size(px(13.0))
-            .line_height(px(18.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .track_focus(&self.ui.search_focus)
             .focus_ring(cx)
             .tab_index(0)
@@ -1535,7 +1550,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                                     .iter()
                                     .filter(|label| entry.metadata.labels.contains(&label.id))
                                     .map(|label| {
-                                        tag(label.title.clone(), TagTone::Neutral, cx)
+                                        tag(label.title.clone(), TagTone::Outline, cx)
                                             .into_any_element()
                                     }),
                             ),
@@ -1616,75 +1631,43 @@ pub struct MenuEntry {
     pub selected: bool,
     /// Footer rows are separated from the items.
     pub footer: bool,
+    /// Leading glyph.
+    pub icon: Option<&'static str>,
 }
 
-/// A dropdown menu panel: items in source order, a hairline-separated footer,
-/// aligned under its anchor.
+/// A dropdown menu under its 28px anchor: the primitives `Menu` with items in
+/// source order and a hairline-separated footer.
 pub fn menu_overlay(
-    id: impl Into<ElementId>,
+    _id: impl Into<ElementId>,
     entries: Vec<MenuEntry>,
     on_select: Rc<dyn Fn(String, &mut App)>,
-    cx: &App,
+    _cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let mut list = div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .min_w(px(180.0))
-        .max_w(px(320.0))
-        .py(px(4.0))
-        .rounded(px(radius::MD))
-        .bg(p.alias_bg_overlay)
-        .border(px(0.5))
-        .border_color(p.alias_border_l2)
-        .shadow_lg();
-    let mut first_footer = true;
-    for entry in entries {
-        if entry.footer && first_footer {
-            first_footer = false;
-            list = list.child(
-                div()
-                    .h(px(0.5))
-                    .mx(px(6.0))
-                    .my(px(4.0))
-                    .bg(p.alias_border_l2),
-            );
-        }
-        let select = on_select.clone();
-        let id = entry.id.clone();
-        let mut row = div()
-            .id(ElementId::Name(SharedString::from(format!(
-                "menu-item-{}",
-                entry.id
-            ))))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .px(px(10.0))
-            .py(px(5.0))
-            .mx(px(4.0))
-            .rounded(px(radius::SM))
-            .text_size(px(13.0))
-            .line_height(px(18.0))
-            .cursor_pointer()
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(12.0))
-                    .child(if entry.selected { "✓" } else { "" }),
-            )
-            .child(div().min_w_0().child(entry.label))
-            .on_click(move |_, _, cx| select(id.clone(), cx));
-        row = row.text_color(p.alias_label_primary);
-        list = list.child(row);
-    }
+    use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry as Row, MenuItem};
+    let selected: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.selected)
+        .map(|entry| entry.id.clone())
+        .collect();
+    let row = |entry: &MenuEntry| {
+        Row::Item(MenuItem {
+            icon: entry.icon,
+            ..MenuItem::new(entry.id.clone(), entry.label.to_string())
+        })
+    };
+    let items: Vec<Row> = entries.iter().filter(|entry| !entry.footer).map(row).collect();
+    let footer: Vec<Row> = entries.iter().filter(|entry| entry.footer).map(row).collect();
     div()
         .absolute()
-        .top(px(30.0))
-        .left(px(0.0))
-        .child(list)
+        .top_0()
+        .left_0()
+        .child(
+            Menu::new(true, div().h(px(28.0)).w(px(1.0)).into_any_element(), |_, _| {})
+                .items(items)
+                .footer(footer)
+                .selected_ids(selected)
+                .on_select(move |id, _, cx| on_select(id.to_owned(), cx)),
+        )
         .into_any_element()
 }
 
@@ -2123,7 +2106,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     .justify_end()
                     .gap(px(6.0))
                     .children(labels.iter().map(|label| {
-                        tag(label.title.clone(), TagTone::Neutral, cx).into_any_element()
+                        tag(label.title.clone(), TagTone::Outline, cx).into_any_element()
                     }))
                     .into_any_element();
             fact!(self.t("factLabels"), chips);
@@ -2506,10 +2489,14 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
                         ElementId::Name(SharedString::from(format!("source-remove-{}", index.url))),
                         ButtonVariant::Ghost,
                         !state.saving,
-                        view.t("removeSource"),
+                        SharedString::default(),
                         move |_, _| remove_controller.remove_source(&url),
                         cx,
-                    )),
+                    )
+                    // Oracle: an icon-only ghost button.
+                    .w(px(28.0))
+                    .px(px(0.0))
+                    .child(icon("trash-outline").size(13.0))),
             );
         }
         body = body.child(list);
@@ -2532,6 +2519,10 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
         &view.ui.draft_focus,
         cx,
         move |text| edit.edit_draft(&text),
+        {
+            let submit = view.controller.clone();
+            move || submit.add_source()
+        },
     ));
     if git {
         let edit = view.controller.clone();
@@ -2544,6 +2535,10 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
             &view.ui.path_focus,
             cx,
             move |text| edit.edit_source_options(Some(&text), None),
+            {
+                let submit = view.controller.clone();
+                move || submit.add_source()
+            },
         ));
         let edit = view.controller.clone();
         form = form.child(render_field(
@@ -2555,6 +2550,10 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
             &view.ui.ref_focus,
             cx,
             move |text| edit.edit_source_options(None, Some(&text)),
+            {
+                let submit = view.controller.clone();
+                move || submit.add_source()
+            },
         ));
     }
     let add = view.controller.clone();
@@ -2611,6 +2610,7 @@ fn render_field(
     focus: &FocusHandle,
     cx: &App,
     on_edit: impl Fn(String) + 'static,
+    on_submit: impl Fn() + 'static,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let shown: SharedString = if value.is_empty() {
@@ -2682,6 +2682,11 @@ fn render_field(
                         let _ = cx;
                     } else if key == "escape" {
                         window.blur();
+                    } else if key == "enter" {
+                        // Oracle: Enter submits the source form, whose fields
+                        // are disabled, and so unfocused, while it saves.
+                        window.blur();
+                        on_submit();
                     } else if let Some(chars) = &event.keystroke.key_char {
                         if !event.keystroke.modifiers.control && !event.keystroke.modifiers.platform
                         {

@@ -768,7 +768,8 @@ impl RenderOnce for Menu {
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(self.min_width.max(if self.compact {
+            // CSS `width: max-content` between the min and max widths.
+            .min_w(px(self.min_width.max(if self.compact {
                 geometry::COMPACT_MIN_WIDTH
             } else if self.search.is_some() {
                 geometry::SEARCH_MIN_WIDTH
@@ -834,6 +835,9 @@ impl RenderOnce for Menu {
             body = body.child(
                 div()
                     .flex_none()
+                    // Oracle `.footer`: 3px above and below its hairline.
+                    .mt(px(3.))
+                    .pt(px(3.))
                     .border_t(px(geometry::FOOTER_BORDER_WIDTH))
                     .border_color(p.alias_border_l2)
                     .children(footer_rows),
@@ -873,6 +877,8 @@ impl RenderOnce for Menu {
         let mut popup = div()
             .id("menu-popup")
             .absolute()
+            // Rows hide what is under the popup from the pointer.
+            .occlude()
             .when(self.side == MenuSide::Bottom, |e| {
                 e.top_full().mt(px(geometry::ANCHOR_GAP))
             })
