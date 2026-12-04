@@ -674,7 +674,14 @@ async fn mount_row(
 /// The activation groups of the mounted rows, newest last. The bound is the
 /// composed row count plus rows added live.
 #[derive(Clone, Default)]
-pub struct LiveRows(Arc<std::sync::Mutex<Vec<LiveRow>>>);
+pub struct LiveRows(
+    Arc<std::sync::Mutex<Vec<LiveRow>>>,
+    /// Rows already reported as not mounted, keyed by id, with the entry
+    /// fields they were tried with and whether their apply failed. A later
+    /// reconcile retries an apply failure only after its fields change and
+    /// reports a missing service only once per fields.
+    Arc<std::sync::Mutex<HashMap<String, (Value, bool)>>>,
+);
 
 /// One mounted row: its activation group, the entry fields it was mounted
 /// from, and the service keys it consumes.
@@ -702,12 +709,29 @@ impl Row {
 
 impl LiveRows {
     fn insert(&self, row: &Row, runtime: Runtime, needs: Vec<String>) {
+        self.1.lock().expect("live rows poisoned").remove(&row.id);
         self.0.lock().expect("live rows poisoned").push(LiveRow {
             id: row.id.clone(),
             runtime,
             mounted_from: row.mounted_from(),
             needs,
         });
+    }
+
+    fn note_failure(&self, row: &Row, apply_failed: bool) {
+        self.1
+            .lock()
+            .expect("live rows poisoned")
+            .insert(row.id.clone(), (row.mounted_from(), apply_failed));
+    }
+
+    /// `Some(apply_failed)` when this row was reported with the same fields.
+    fn reported(&self, row: &Row) -> Option<bool> {
+        let notes = self.1.lock().expect("live rows poisoned");
+        notes
+            .get(&row.id)
+            .filter(|(fields, _)| *fields == row.mounted_from())
+            .map(|(_, apply_failed)| *apply_failed)
     }
 
     fn mounted_from(&self, id: &str) -> Option<Value> {
@@ -895,7 +919,7 @@ impl LiveLoader {
         let running: HashSet<String> = self.rows.ids().into_iter().collect();
         let mut pending: Vec<(Row, EvalScope)> = wanted
             .into_iter()
-            .filter(|(row, _)| !running.contains(&row.id))
+            .filter(|(row, _)| !running.contains(&row.id) && self.rows.reported(row) != Some(true))
             .collect();
         // A row waits for the services an earlier row of this call provides.
         loop {
@@ -936,14 +960,20 @@ impl LiveLoader {
                         });
                         change.added.push(row.id);
                     }
-                    Err(error) => change.warnings.push(row.diagnostic(format!("{error:#}"))),
+                    Err(error) => {
+                        self.rows.note_failure(&row, true);
+                        change.warnings.push(row.diagnostic(format!("{error:#}")));
+                    }
                 }
             }
             if !progress || waiting.is_empty() {
                 for (row, _) in waiting {
-                    change
-                        .warnings
-                        .push(row.diagnostic("missing required services"));
+                    if self.rows.reported(&row).is_none() {
+                        self.rows.note_failure(&row, false);
+                        change
+                            .warnings
+                            .push(row.diagnostic("missing required services"));
+                    }
                 }
                 break;
             }
@@ -1196,7 +1226,10 @@ async fn activate_with_bridge_provider(
                     });
                     active.push(row.id);
                 }
-                Err(error) => warnings.push(row.diagnostic(format!("{error:#}"))),
+                Err(error) => {
+                    live_rows.note_failure(&row, true);
+                    warnings.push(row.diagnostic(format!("{error:#}")));
+                }
             }
         }
         if !progress {
@@ -1220,6 +1253,7 @@ async fn activate_with_bridge_provider(
                     .filter(|key| !context.has(&scope.service_key(key)))
                     .map(String::as_str)
                     .collect();
+                live_rows.note_failure(&item.row, false);
                 warnings.push(
                     item.row
                         .diagnostic(format!("missing required services: {}", missing.join(", "))),
