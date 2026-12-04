@@ -509,7 +509,7 @@ pub(super) fn markdown_image(
         .flex_none()
         .w(px(width))
         .h(px(height))
-        .cursor_pointer()
+        .cursor(gpui::CursorStyle::ZoomIn)
         .on_click(move |_, window, cx| {
             let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&shown, window, cx));
         })

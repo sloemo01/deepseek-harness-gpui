@@ -91,6 +91,7 @@ fn cursor_css(style: CursorStyle) -> &'static str {
         CursorStyle::OperationNotAllowed => "not-allowed",
         CursorStyle::DragLink => "alias",
         CursorStyle::DragCopy => "copy",
+        CursorStyle::ZoomIn => "zoom-in",
         CursorStyle::ContextualMenu => "context-menu",
         CursorStyle::None => "none",
     }
