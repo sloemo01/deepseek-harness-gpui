@@ -281,6 +281,26 @@ fn principal_of(
     }
 }
 
+/// `remoteAccess/follow` for JavaScript Clients (the plugin runtime page): the
+/// owner's baseline grants everything; another Peer's baseline grants nothing,
+/// since this host registers no access policies. Grants never change while the
+/// stream is open, so it stays open without further frames.
+fn remote_access_stream(
+    invocation: &GatewayInvocation,
+) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+    let owner =
+        invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner;
+    let baseline = if owner {
+        json!({ "type": "baseline", "owner": true })
+    } else {
+        json!({ "type": "baseline", "owner": false, "grants": [] })
+    };
+    Box::pin(stream! {
+        yield Ok(Some(baseline));
+        futures::future::pending::<()>().await;
+    })
+}
+
 fn require_reading_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
     if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
         Ok(())
@@ -7904,6 +7924,11 @@ fn finish_dispatcher(
             }),
         );
     }
+    register_stream(&mut dispatcher, "remoteAccess", "follow", vec![], {
+        Arc::new(move |_, invocation| {
+            Box::pin(async move { Ok(remote_access_stream(&invocation)) })
+        })
+    });
     register_stream(&mut dispatcher, "sessionStatus", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_, invocation| {
