@@ -39,15 +39,17 @@ fn subject_card(
     let mut card = div()
         .flex()
         .flex_col()
+        .items_center()
         .min_w_0()
-        .gap(px(4.0))
-        .p(px(12.0))
-        .rounded(px(radius::MD))
-        .bg(p.alias_bg_layer_2)
+        .gap(px(6.0))
+        .p(px(16.0))
+        .rounded(px(radius::LG))
+        .border(dsh_ui_prelude::components::hairline())
+        .border_color(p.alias_border_l3)
         .child(
             div()
-                .text_size(px(14.0))
-                .line_height(px(20.0))
+                .text_size(px(15.0))
+                .line_height(px(22.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(lines.title),
         );
@@ -63,7 +65,9 @@ fn subject_card(
         ));
     }
     if lines.show_spec {
-        card = card.child(text(lines.spec, 12.0, 18.0, p.alias_label_tertiary));
+        card = card.child(
+            text(lines.spec, 12.0, 18.0, p.alias_label_tertiary).font_family("monospace"),
+        );
     }
     Some(card.into_any_element())
 }
