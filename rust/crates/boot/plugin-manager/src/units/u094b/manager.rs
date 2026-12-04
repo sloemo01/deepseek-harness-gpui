@@ -1964,6 +1964,16 @@ impl PluginManager {
                 restore: None,
             }
         };
+        let announced = options.as_ref().and_then(|options| options.request_id.clone());
+        let announce = |step: &str| {
+            if let Some(request_id) = &announced {
+                self.emit_event(
+                    PLUGIN_MANAGER_UPDATE_STATE_EVENT,
+                    serde_json::json!({"requestId": request_id, "step": step}),
+                );
+            }
+        };
+        announce("checking");
         let bundles = match self.list_bundles() {
             Ok(bundles) => bundles,
             Err(error) => {
@@ -2051,6 +2061,9 @@ impl PluginManager {
             }
             (format!("{name}@{version}"), true)
         };
+        // Asked before removal forgets where the installed version came from.
+        let target_registry = self.registry_for(name, options.registry.clone());
+        let previous_registry = self.registry_for(name, None);
         let install_target = || {
             self.install_bundle(
                 &spec,
@@ -2059,7 +2072,7 @@ impl PluginManager {
                     save_exact: Some(save_exact),
                     request_id: options.request_id.clone(),
                     approved_builds: None,
-                    registry: self.registry_for(name, options.registry.clone()),
+                    registry: target_registry.clone(),
                     expected: Some(ExpectedPackage {
                         name: name.to_owned(),
                         version: version.to_owned(),
@@ -2068,6 +2081,7 @@ impl PluginManager {
             )
         };
         if !self.config.hmr {
+            announce("installing");
             return match install_target().await {
                 Ok(result) => PluginUpdateResult {
                     from,
@@ -2083,6 +2097,7 @@ impl PluginManager {
                 ),
             };
         }
+        announce("removing");
         let removal = match self.remove_bundle(name).await {
             Ok(result) => result,
             Err(error) => {
@@ -2105,6 +2120,7 @@ impl PluginManager {
                 restore: None,
             };
         }
+        announce("installing");
         let result = match install_target().await {
             Ok(result) => result,
             Err(error) => {
@@ -2127,6 +2143,12 @@ impl PluginManager {
                 restore: None,
             };
         }
+        announce("restoring");
+        // A target that installed but failed to start is still a dependency;
+        // it goes before the removed version returns.
+        if result.stage == ChangeStage::Enable {
+            let _ = self.remove_bundle(name).await;
+        }
         let previous = bundle
             .source
             .clone()
@@ -2139,7 +2161,7 @@ impl PluginManager {
                     save_exact: Some(save_exact),
                     request_id: None,
                     approved_builds: None,
-                    registry: self.registry_for(name, options.registry.clone()),
+                    registry: previous_registry,
                     expected: None,
                 }),
             )
