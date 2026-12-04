@@ -885,10 +885,19 @@ pub async fn run_profile_pnpm(
         return Ok(result);
     }
 
-    let anchored: Vec<String> = args
+    let mut anchored: Vec<String> = args
         .iter()
         .map(|arg| anchor_path_spec(arg, &context.cwd))
         .collect();
+    // Plugins may verify their own files and reject hard-linked ones
+    // (`nlink > 1`), which pnpm's default store import creates.
+    if options.command.is_none()
+        && !anchored
+            .iter()
+            .any(|arg| arg.starts_with("--config.package-import-method"))
+    {
+        anchored.push("--config.package-import-method=copy".into());
+    }
     let (run, captured, stalled) = run_captured_process(
         &dir,
         &command_name(options),
