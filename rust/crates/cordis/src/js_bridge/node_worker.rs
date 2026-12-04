@@ -7779,6 +7779,11 @@ async function handleModelFetch(params) {
     const terminal = () => (async function* modelFetchTerminal() {
       const request = await requested;
       if (!request) return;
+      if (typeof request.adapterStream === 'function') {
+        // A plugin-registered provider adapter streams inside the listener chain.
+        yield* request.adapterStream();
+        return;
+      }
       const response = await globalThis.fetch(request.url, {
         method: request.method,
         headers: request.headers,
@@ -7841,6 +7846,15 @@ async function handleInvokeLlmAdapter(params) {
   if (operation === 'streamStart') {
     const streamId = `llm-stream-${nextLlmStreamId++}`;
     const controller = new AbortController();
+    const scope = payload?.scopeId === undefined ? undefined : modelFetchScopes.get(payload.scopeId);
+    if (scope) {
+      // Run the adapter as the terminal of the call's open llm/stream
+      // listener chain, so listeners wrap this provider like any other.
+      const options = { ...(payload?.options ?? {}), signal: scope.controller.signal };
+      scope.deliver({ adapterStream: () => record.adapter.stream(options) });
+      llmStreamStates.set(streamId, { callbackId, controller: scope.controller, iterator: scope.iterator });
+      return { streamId };
+    }
     const options = { ...(payload?.options ?? {}), signal: controller.signal };
     const stream = record.adapter.stream(options);
     const iterator = stream[Symbol.asyncIterator]();

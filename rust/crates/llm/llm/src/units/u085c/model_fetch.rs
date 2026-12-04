@@ -49,6 +49,14 @@ tokio::task_local! {
     static MODEL_FETCH_SCOPE: Arc<ModelFetchScope>;
 }
 
+/// The id of the JS `llm/stream` listener scope the current model call runs
+/// in, when a listener observes it.
+///
+/// @returns the worker-side scope id, or `None` outside an observed call.
+pub fn current_scope_id() -> Option<String> {
+    MODEL_FETCH_SCOPE.try_with(|scope| scope.scope_id.clone()).ok()
+}
+
 /// Failure of [`send_model_request`], displayed like a transport error.
 #[derive(Debug, thiserror::Error)]
 pub enum ModelSendError {

@@ -289,7 +289,10 @@ impl LlmAdapter for JsRemoteLlmAdapter {
                 &bridge,
                 &callback_id,
                 "streamStart",
-                json!({ "options": options }),
+                json!({
+                    "options": options,
+                    "scopeId": super::model_fetch::current_scope_id(),
+                }),
                 signal.clone(),
             )
             .await
@@ -372,6 +375,81 @@ mod tests {
                 .apply(ctx)
                 .await
         }
+    }
+
+    #[tokio::test]
+    async fn js_adapter_streams_inside_llm_stream_listeners() {
+        let dir = std::env::temp_dir().join(format!("dsh-js-llm-listener-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("plugin.mjs"),
+            r#"import { AsyncLocalStorage } from 'node:async_hooks'
+export const name = 'js-llm-listener'
+export const inject = ['llm']
+const als = new AsyncLocalStorage()
+export function apply(ctx) {
+  ctx.on('llm/stream', (options, next) => {
+    const inner = next()[Symbol.asyncIterator]()
+    return { [Symbol.asyncIterator]() { return {
+      next: () => als.run(options.sessionId, () => inner.next()),
+      return: (value) => inner.return?.(value) ?? { done: true, value },
+    } } }
+  })
+  ctx.llm.registerAdapter(['js-scoped'], {
+    providerInfo(provider) { return { id: provider, name: 'Scoped' } },
+    providerRetryPolicy() { return undefined },
+    async listModels(provider) { return [{ provider, id: 'm', name: 'M' }] },
+    async resolveModel(provider, model) {
+      return { provider, id: model, name: 'M', inputModalities: ['text'], context: { contextWindow: 128 } }
+    },
+    async *stream() {
+      yield { type: 'text-delta', index: 0, text: String(als.getStore()) }
+    },
+  })
+}
+"#,
+        )
+        .unwrap();
+        let mut cordis = Runtime::new();
+        cordis
+            .mount(&JsBridgeProvider::shared(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let llm = LlmRuntime::new();
+        cordis.mount(&MountLlm { runtime: llm.clone() }).await.unwrap();
+        cordis
+            .mount(&JsBridgePlugin::new(JsPluginSpec {
+                id: "js-llm-listener".into(),
+                specifier: "./plugin.mjs".into(),
+                base_url: Some(dir.to_string_lossy().into_owned()),
+                config: Value::Null,
+                inject: vec!["llm".into()],
+                disabled: None,
+            }))
+            .await
+            .unwrap();
+        let mut stream = llm.stream(GenerateOptions {
+            provider: "js-scoped".into(),
+            model: "m".into(),
+            reasoning_effort: None,
+            messages: Vec::new(),
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: None,
+            stop: None,
+            signal: None,
+            session_id: Some("s-9".into()),
+            purpose: None,
+        });
+        match stream.next().await {
+            Some(Ok(StreamChunk::TextDelta { text, .. })) => assert_eq!(text, "s-9"),
+            other => panic!("unexpected chunk {other:?}"),
+        }
+        drop(stream);
+        cordis.shutdown().await;
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
