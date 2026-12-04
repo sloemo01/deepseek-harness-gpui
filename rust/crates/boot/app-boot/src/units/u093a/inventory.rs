@@ -588,6 +588,22 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-speech-to-text",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-speech-to-text-sensevoice",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-api-speech-to-text",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-voice-input",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-ralph",
         reason: "experimental ralph loop tool that third-party presets compose; runs from its JS package through the bridge",
     },
