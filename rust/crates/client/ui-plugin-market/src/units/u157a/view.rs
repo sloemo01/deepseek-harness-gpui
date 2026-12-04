@@ -392,7 +392,7 @@ pub fn state_dot(color: Hsla) -> Div {
 
 /// The skeleton pulse of `dsh-market-skeleton`: 2s cubic-bezier(0.36, 0,
 /// 0.64, 1), opacity 1 → 0.6 at 40% → 1.
-pub(super) fn skeleton_opacity(progress: f32) -> f32 {
+pub(in crate::units) fn skeleton_opacity(progress: f32) -> f32 {
     dsh_ui_prelude::metrics::states::skeleton_opacity(progress)
 }
 
