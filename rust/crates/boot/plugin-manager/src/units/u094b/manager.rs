@@ -243,6 +243,65 @@ impl PluginManager {
         }
     }
 
+    /// Run one pnpm command in the profile, streaming its output as
+    /// `plugin-manager/install-log` chunks of one job, closed by a chunk that
+    /// carries the exit code (`null` when cancelled or when the run failed to
+    /// start).
+    async fn run_logged(
+        &self,
+        args: &[String],
+        options: &mut PackageOperationOptions,
+        request_id: Option<&PluginInstallRequestId>,
+    ) -> Result<PackageResult, String> {
+        static JOBS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let job = JOBS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let chunk = PluginInstallLogChunk {
+            request_id: request_id.cloned(),
+            job_id: format!("{}-{job}", std::process::id()),
+            argv: std::iter::once("pnpm".to_owned())
+                .chain(args.iter().cloned())
+                .collect(),
+            cwd: self.config.profile_dir.display().to_string(),
+            stream: InstallLogStream::Stdout,
+            text: String::new(),
+            exit_code: None,
+        };
+        let events = self.events.clone();
+        let template = chunk.clone();
+        options.on_output = Some(Arc::new(move |text: &str, stream| {
+            let chunk = PluginInstallLogChunk {
+                stream,
+                text: text.to_owned(),
+                ..template.clone()
+            };
+            if let Ok(payload) = serde_json::to_value(&chunk) {
+                events.emit(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+            }
+        }));
+        let result = run_plugin_command(&self.operation_context(), args, options).await;
+        options.on_output = None;
+        let cancelled = options
+            .cancellation
+            .as_ref()
+            .is_some_and(OperationCancellation::is_cancelled);
+        let last = match &result {
+            Ok(package) => PluginInstallLogChunk {
+                exit_code: Some((!cancelled).then_some(package.exit_code)),
+                ..chunk
+            },
+            Err(error) => PluginInstallLogChunk {
+                stream: InstallLogStream::Stderr,
+                text: error.clone(),
+                exit_code: Some(None),
+                ..chunk
+            },
+        };
+        if let Ok(payload) = serde_json::to_value(&last) {
+            self.emit_event(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+        }
+        result
+    }
+
     fn operation_options(&self) -> PackageOperationOptions {
         PackageOperationOptions {
             command: Some(self.config.pnpm_command.clone()),
@@ -1358,8 +1417,9 @@ impl PluginManager {
                 }
                 args.extend(registry_arguments(&registry));
                 registries_asked.push(registry.clone());
-                let attempt =
-                    run_plugin_command(&this.operation_context(), &args, &package_options).await;
+                let attempt = this
+                    .run_logged(&args, &mut package_options, request_id.as_ref())
+                    .await;
                 let attribution = attempt.as_ref().ok().and_then(|package| {
                     package.kind.and_then(|kind| {
                         parsed_for_failure
@@ -3148,6 +3208,84 @@ print("removed")
         permissions.set_mode(0o755);
         fs::set_permissions(&script, permissions).expect("fake pnpm executable");
         script
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn install_rolls_back_a_bundle_whose_patch_cannot_be_read_and_streams_its_log() {
+        use std::os::unix::fs::PermissionsExt;
+
+        struct Recording(Mutex<Vec<(&'static str, Value)>>);
+        impl PluginManagerEventSink for Recording {
+            fn emit(&self, event: &'static str, payload: Value) {
+                self.0.lock().expect("events").push((event, payload));
+            }
+        }
+
+        let (root, mut config) = fixture();
+        let script = root.path().join("fake-pnpm");
+        fs::write(
+            &script,
+            r#"#!/usr/bin/env python3
+import json, os, sys
+if sys.argv[1] != "add":
+    sys.exit(2)
+name = "dsh-plugin-bad"
+with open("package.json", encoding="utf-8") as source:
+    manifest = json.load(source)
+manifest.setdefault("dependencies", {})[name] = "0.1.0"
+with open("package.json", "w", encoding="utf-8") as target:
+    json.dump(manifest, target)
+package = os.path.join("node_modules", name)
+os.makedirs(package, exist_ok=True)
+with open(os.path.join(package, "package.json"), "w", encoding="utf-8") as target:
+    json.dump({"name": name, "version": "0.1.0", "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}}, target)
+with open(os.path.join(package, "cordis.patch.yml"), "w", encoding="utf-8") as target:
+    target.write("plugins: {}\n")
+print("added dsh-plugin-bad")
+"#,
+        )
+        .expect("fake pnpm");
+        let mut permissions = fs::metadata(&script).expect("metadata").permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&script, permissions).expect("executable");
+        config.pnpm_command = script.display().to_string();
+        let profile = config.profile_dir.clone();
+        let before = fs::read_to_string(profile.join("package.json")).expect("manifest");
+        let events = Arc::new(Recording(Mutex::new(Vec::new())));
+        let manager = PluginManager::new(config).with_events(events.clone());
+
+        let result = manager
+            .install_bundle(
+                "dsh-plugin-bad",
+                Some(InstallBundleOptions {
+                    request_id: Some("request".into()),
+                    ..InstallBundleOptions::default()
+                }),
+            )
+            .await
+            .expect("install result");
+
+        assert_eq!(result.application, ChangeApplication::Failed);
+        let output = &result.package_result.as_ref().expect("package result").output;
+        assert!(output.contains("Cannot validate installed package dsh-plugin-bad: Error:"), "{output}");
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            before
+        );
+        let logs: Vec<Value> = events
+            .0
+            .lock()
+            .expect("events")
+            .iter()
+            .filter(|(event, _)| *event == PLUGIN_MANAGER_INSTALL_LOG_EVENT)
+            .map(|(_, payload)| payload.clone())
+            .collect();
+        assert!(logs.iter().all(|chunk| chunk["requestId"] == "request"));
+        assert!(logs.iter().any(|chunk| chunk["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("added dsh-plugin-bad"))));
+        assert!(logs.last().expect("closing chunk").get("exitCode").is_some());
     }
 
     fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
