@@ -84,6 +84,7 @@ mod selection;
 mod session_apps;
 mod session_menu;
 mod session_order;
+mod session_select;
 mod sessions;
 mod plugin_bridge;
 mod settings;
