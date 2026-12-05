@@ -821,6 +821,8 @@ fn card_link(
     let p = cx.theme().palette;
     clickable(
         div()
+            .flex()
+            .flex_col()
             .flex_none()
             .min_w_0()
             .mx(px(style::cards::CARD_MARGIN_X))
