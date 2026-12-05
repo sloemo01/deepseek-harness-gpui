@@ -7,7 +7,7 @@
 //! drawn with WebGL2 (see `renderer.rs`); text uses fontdb, rustybuzz, and
 //! tiny-skia. Design and memory budget: `rust/vendor/GPUI-WASM-PLAN.md`.
 
-mod atlas;
+pub(crate) mod atlas;
 mod browser_glyphs;
 mod dispatcher;
 mod display;

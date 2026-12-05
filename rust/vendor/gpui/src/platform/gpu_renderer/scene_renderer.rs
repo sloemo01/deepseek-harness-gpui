@@ -1,0 +1,1399 @@
+//! Scene drawing for [`super::GpuRenderer`]: the WebGL2 renderer's pipelines
+//! (`platform/web/renderer.rs`) on `wgpu`, batch for batch.
+//!
+//! The frame is drawn into an intermediate texture, because backdrop filters
+//! read back what is under them, then copied to the surface. Paths and
+//! backdrop filters end the frame's render pass, draw offscreen, and resume it.
+
+use super::atlas::{PendingUpload, TextureSpec, WebAtlas};
+use crate::{
+    AtlasTextureId, AtlasTextureKind, Background, Bounds, DevicePixels, LinearColorStop,
+    MonochromeSprite, Path, PolychromeSprite, PrimitiveBatch, Quad, ScaledPixels, Scene, Shadow,
+    Size, Underline,
+};
+use std::mem::{offset_of, size_of};
+use wgpu::util::DeviceExt as _;
+
+/// Format of the intermediate frame and of the offscreen targets.
+const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// Path MSAA sample count, as in the WebGL2 renderer.
+const PATH_SAMPLE_COUNT: u32 = 4;
+/// The longest side of a backdrop capture, in texels.
+const MAX_BACKDROP_SIDE: i32 = 1024;
+/// Size of the shader's `Backdrop` uniform.
+const BACKDROP_UNIFORM_SIZE: usize = 112;
+
+/// Smallest rect of whole device pixels that contains `bounds`.
+fn pixel_bounds(bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+    let left = bounds.origin.x.0.floor();
+    let top = bounds.origin.y.0.floor();
+    Bounds {
+        origin: crate::point(ScaledPixels(left), ScaledPixels(top)),
+        size: crate::size(
+            ScaledPixels((bounds.origin.x.0 + bounds.size.width.0).ceil() - left),
+            ScaledPixels((bounds.origin.y.0 + bounds.size.height.0).ceil() - top),
+        ),
+    }
+}
+
+/// One vertex of the path rasterization pass.
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct PathRasterizationVertex {
+    xy_position: [f32; 2],
+    st_position: [f32; 2],
+    color: Background,
+    bounds: Bounds<ScaledPixels>,
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct PathSprite {
+    bounds: Bounds<ScaledPixels>,
+}
+
+fn as_bytes<T>(items: &[T]) -> &[u8] {
+    // SAFETY: only `#[repr(C)]` scene primitives built from 4-byte fields
+    // (plus `PolychromeSprite`'s explicitly padded bool) are passed here.
+    unsafe { std::slice::from_raw_parts(items.as_ptr().cast::<u8>(), std::mem::size_of_val(items)) }
+}
+
+/// Vertex attributes at consecutive shader locations.
+fn attributes(list: &[(wgpu::VertexFormat, usize)]) -> Vec<wgpu::VertexAttribute> {
+    list.iter()
+        .enumerate()
+        .map(|(location, &(format, offset))| wgpu::VertexAttribute {
+            format,
+            offset: offset as u64,
+            shader_location: location as u32,
+        })
+        .collect()
+}
+
+/// Attributes for a `Background` that starts at `base` within its struct.
+fn background_attributes(base: usize) -> [(wgpu::VertexFormat, usize); 7] {
+    use wgpu::VertexFormat::{Float32, Float32x4, Uint32x2};
+    let stop =
+        |index: usize| base + offset_of!(Background, colors) + index * size_of::<LinearColorStop>();
+    [
+        (Uint32x2, base + offset_of!(Background, tag)),
+        (Float32x4, base + offset_of!(Background, solid)),
+        (Float32, base + offset_of!(Background, gradient_angle_or_pattern_height)),
+        (Float32x4, stop(0) + offset_of!(LinearColorStop, color)),
+        (Float32, stop(0) + offset_of!(LinearColorStop, percentage)),
+        (Float32x4, stop(1) + offset_of!(LinearColorStop, color)),
+        (Float32, stop(1) + offset_of!(LinearColorStop, percentage)),
+    ]
+}
+
+const NORMAL_BLEND: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::SrcAlpha,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+};
+
+const PREMULTIPLIED_BLEND: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+};
+
+/// Paths composite premultiplied color and add coverage.
+const PATH_COMPOSITE_BLEND: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    },
+};
+
+struct Pipelines {
+    quads: wgpu::RenderPipeline,
+    shadows: wgpu::RenderPipeline,
+    underlines: wgpu::RenderPipeline,
+    mono_sprites: wgpu::RenderPipeline,
+    poly_sprites: wgpu::RenderPipeline,
+    path_rasterization: wgpu::RenderPipeline,
+    paths: wgpu::RenderPipeline,
+    backdrop_copy: wgpu::RenderPipeline,
+    backdrop_blur: wgpu::RenderPipeline,
+    backdrop_composite: wgpu::RenderPipeline,
+    present: wgpu::RenderPipeline,
+}
+
+struct Layouts {
+    globals: wgpu::BindGroupLayout,
+    texture: wgpu::BindGroupLayout,
+    backdrop: wgpu::BindGroupLayout,
+}
+
+struct Samplers {
+    /// Atlas sprites: linear, clamped.
+    linear: wgpu::Sampler,
+    /// Path coverage and the final copy: nearest, clamped.
+    nearest: wgpu::Sampler,
+    /// Backdrop captures: linear, mirrored at the edges like a CSS backdrop.
+    mirror: wgpu::Sampler,
+}
+
+struct PathTargets {
+    size: Size<DevicePixels>,
+    msaa: Option<wgpu::TextureView>,
+    resolve: wgpu::TextureView,
+    bind_group: wgpu::BindGroup,
+}
+
+/// A backdrop capture with its mip chain, and the two small targets its blur
+/// alternates between. Every blurred surface on screen keeps its own.
+struct BackdropTargets {
+    capture_size: [i32; 2],
+    blur_size: [i32; 2],
+    level: i32,
+    /// The capture, then the two blur targets.
+    textures: [wgpu::Texture; 3],
+    used: bool,
+}
+
+/// What the frame draws, in order. Instance data lives in `instances` at
+/// `offset`; paths and backdrops leave the main render pass.
+enum Op {
+    Draw {
+        kind: DrawKind,
+        offset: u64,
+        bytes: u64,
+        instances: u32,
+    },
+    Paths {
+        vertex_offset: u64,
+        vertex_bytes: u64,
+        vertices: u32,
+        sprite_offset: u64,
+        sprite_bytes: u64,
+        sprites: u32,
+    },
+    Backdrop {
+        targets: usize,
+        /// First of this backdrop's uniform records: the copy, one per mip
+        /// level, the two blur passes, then the composite.
+        uniforms: u32,
+        blurred: bool,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum DrawKind {
+    Quads,
+    Shadows,
+    Underlines,
+    MonoSprites(AtlasTextureId),
+    PolySprites(AtlasTextureId),
+}
+
+pub(super) struct SceneRenderer {
+    pipelines: Pipelines,
+    layouts: Layouts,
+    samplers: Samplers,
+    globals: wgpu::Buffer,
+    globals_bind_group: wgpu::BindGroup,
+    atlas_textures: [Vec<(wgpu::Texture, wgpu::BindGroup)>; 2],
+    frame: Option<(Size<DevicePixels>, wgpu::Texture, wgpu::TextureView, wgpu::BindGroup)>,
+    path_targets: Option<PathTargets>,
+    path_samples: u32,
+    backdrop_targets: Vec<BackdropTargets>,
+    instance_buffer: Option<wgpu::Buffer>,
+    backdrop_buffer: Option<(wgpu::Buffer, wgpu::BindGroup)>,
+    uniform_stride: usize,
+    instances: Vec<u8>,
+    backdrop_uniforms: Vec<u8>,
+    ops: Vec<Op>,
+    pending_textures: Vec<TextureSpec>,
+    pending_uploads: Vec<PendingUpload>,
+    path_vertices: Vec<PathRasterizationVertex>,
+    path_sprites: Vec<PathSprite>,
+}
+
+impl SceneRenderer {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        adapter: &wgpu::Adapter,
+        surface_format: wgpu::TextureFormat,
+    ) -> Self {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("gpui shaders"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders.wgsl").into()),
+        });
+        let visible = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
+        let uniform_entry = |dynamic: bool| wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: visible,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: dynamic,
+                min_binding_size: None,
+            },
+            count: None,
+        };
+        let layouts = Layouts {
+            globals: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("globals"),
+                entries: &[uniform_entry(false)],
+            }),
+            texture: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("texture"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: visible,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: visible,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            }),
+            backdrop: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("backdrop"),
+                entries: &[uniform_entry(true)],
+            }),
+        };
+        let layout = |groups: &[&wgpu::BindGroupLayout]| {
+            let groups: Vec<Option<&wgpu::BindGroupLayout>> =
+                groups.iter().copied().map(Some).collect();
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: None,
+                bind_group_layouts: &groups,
+                immediate_size: 0,
+            })
+        };
+        let plain_layout = layout(&[&layouts.globals]);
+        let texture_layout = layout(&[&layouts.globals, &layouts.texture]);
+        let backdrop_layout = layout(&[&layouts.globals, &layouts.texture, &layouts.backdrop]);
+
+        let path_samples = if adapter
+            .get_texture_format_features(TARGET_FORMAT)
+            .flags
+            .sample_count_supported(PATH_SAMPLE_COUNT)
+        {
+            PATH_SAMPLE_COUNT
+        } else {
+            1
+        };
+
+        struct Spec<'a> {
+            name: &'a str,
+            /// Vertex entry point when it is not `vs_{name}`.
+            vertex: Option<&'a str>,
+            layout: &'a wgpu::PipelineLayout,
+            stride: usize,
+            step_mode: wgpu::VertexStepMode,
+            attributes: Vec<wgpu::VertexAttribute>,
+            topology: wgpu::PrimitiveTopology,
+            format: wgpu::TextureFormat,
+            blend: Option<wgpu::BlendState>,
+            samples: u32,
+        }
+        let pipeline = |spec: Spec| {
+            let buffers = [Some(wgpu::VertexBufferLayout {
+                array_stride: spec.stride as u64,
+                step_mode: spec.step_mode,
+                attributes: &spec.attributes,
+            })];
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(spec.name),
+                layout: Some(spec.layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(
+                        &spec
+                            .vertex
+                            .map_or_else(|| format!("vs_{}", spec.name), str::to_owned),
+                    ),
+                    compilation_options: Default::default(),
+                    buffers: if spec.attributes.is_empty() {
+                        &[]
+                    } else {
+                        &buffers
+                    },
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: spec.topology,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState {
+                    count: spec.samples,
+                    ..Default::default()
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(&format!("fs_{}", spec.name)),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: spec.format,
+                        blend: spec.blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let instanced = |name, layout, stride, list: &[(wgpu::VertexFormat, usize)], blend| Spec {
+            name,
+            vertex: None,
+            layout,
+            stride,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: attributes(list),
+            topology: wgpu::PrimitiveTopology::TriangleStrip,
+            format: TARGET_FORMAT,
+            blend: Some(blend),
+            samples: 1,
+        };
+        let fullscreen = |name, layout, format, blend| Spec {
+            name,
+            vertex: Some("vs_backdrop"),
+            layout,
+            stride: 0,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: Vec::new(),
+            topology: wgpu::PrimitiveTopology::TriangleStrip,
+            format,
+            blend,
+            samples: 1,
+        };
+
+        use wgpu::VertexFormat::{Float32, Float32x2, Float32x4, Sint32x4, Uint32};
+        let mut quad_attributes = vec![
+            (Uint32, offset_of!(Quad, border_style)),
+            (Float32x4, offset_of!(Quad, bounds)),
+            (Float32x4, offset_of!(Quad, content_mask)),
+        ];
+        quad_attributes.extend(background_attributes(offset_of!(Quad, background)));
+        quad_attributes.extend([
+            (Float32x4, offset_of!(Quad, border_color)),
+            (Float32x4, offset_of!(Quad, corner_radii)),
+            (Float32x4, offset_of!(Quad, border_widths)),
+            (Uint32, offset_of!(Quad, smooth_corners)),
+        ]);
+        let mut path_attributes = vec![
+            (Float32x2, offset_of!(PathRasterizationVertex, xy_position)),
+            (Float32x2, offset_of!(PathRasterizationVertex, st_position)),
+        ];
+        path_attributes.extend(background_attributes(offset_of!(
+            PathRasterizationVertex,
+            color
+        )));
+        path_attributes.push((Float32x4, offset_of!(PathRasterizationVertex, bounds)));
+
+        let pipelines = Pipelines {
+            quads: pipeline(instanced(
+                "quad",
+                &plain_layout,
+                size_of::<Quad>(),
+                &quad_attributes,
+                NORMAL_BLEND,
+            )),
+            shadows: pipeline(instanced(
+                "shadow",
+                &plain_layout,
+                size_of::<Shadow>(),
+                &[
+                    (Float32, offset_of!(Shadow, blur_radius)),
+                    (Float32x4, offset_of!(Shadow, bounds)),
+                    (Float32x4, offset_of!(Shadow, corner_radii)),
+                    (Float32x4, offset_of!(Shadow, content_mask)),
+                    (Float32x4, offset_of!(Shadow, color)),
+                    (Uint32, offset_of!(Shadow, smooth_corners)),
+                    (Float32x4, offset_of!(Shadow, interior)),
+                    (Float32x4, offset_of!(Shadow, inset_hole)),
+                    (Uint32, offset_of!(Shadow, inset)),
+                ],
+                NORMAL_BLEND,
+            )),
+            underlines: pipeline(instanced(
+                "underline",
+                &plain_layout,
+                size_of::<Underline>(),
+                &[
+                    (Float32x4, offset_of!(Underline, bounds)),
+                    (Float32x4, offset_of!(Underline, content_mask)),
+                    (Float32x4, offset_of!(Underline, color)),
+                    (Float32, offset_of!(Underline, thickness)),
+                    (Uint32, offset_of!(Underline, wavy)),
+                ],
+                NORMAL_BLEND,
+            )),
+            mono_sprites: pipeline(instanced(
+                "mono_sprite",
+                &texture_layout,
+                size_of::<MonochromeSprite>(),
+                &[
+                    (Float32x4, offset_of!(MonochromeSprite, bounds)),
+                    (Float32x4, offset_of!(MonochromeSprite, content_mask)),
+                    (Float32x4, offset_of!(MonochromeSprite, color)),
+                    (Sint32x4, offset_of!(MonochromeSprite, tile.bounds)),
+                    (
+                        Float32x4,
+                        offset_of!(MonochromeSprite, transformation.rotation_scale),
+                    ),
+                    (
+                        Float32x2,
+                        offset_of!(MonochromeSprite, transformation.translation),
+                    ),
+                    (
+                        Float32x4,
+                        offset_of!(MonochromeSprite, glyph_highlight_bounds),
+                    ),
+                    (Float32x4, offset_of!(MonochromeSprite, glyph_highlight_color)),
+                    (Float32, offset_of!(MonochromeSprite, glyph_highlight_offset)),
+                    (Float32x4, offset_of!(MonochromeSprite, glyph_edge_fade)),
+                ],
+                NORMAL_BLEND,
+            )),
+            poly_sprites: pipeline(instanced(
+                "poly_sprite",
+                &texture_layout,
+                size_of::<PolychromeSprite>(),
+                &[
+                    // A bool; the shader masks off its padding bytes.
+                    (Uint32, offset_of!(PolychromeSprite, grayscale)),
+                    (Float32, offset_of!(PolychromeSprite, opacity)),
+                    (Float32x4, offset_of!(PolychromeSprite, bounds)),
+                    (Float32x4, offset_of!(PolychromeSprite, content_mask)),
+                    (Float32x4, offset_of!(PolychromeSprite, corner_radii)),
+                    (Sint32x4, offset_of!(PolychromeSprite, tile.bounds)),
+                    (Float32x4, offset_of!(PolychromeSprite, glyph_edge_fade)),
+                ],
+                NORMAL_BLEND,
+            )),
+            path_rasterization: pipeline(Spec {
+                name: "path_raster",
+                vertex: None,
+                layout: &plain_layout,
+                stride: size_of::<PathRasterizationVertex>(),
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: attributes(&path_attributes),
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                format: TARGET_FORMAT,
+                blend: Some(PREMULTIPLIED_BLEND),
+                samples: path_samples,
+            }),
+            paths: pipeline(instanced(
+                "path",
+                &texture_layout,
+                size_of::<PathSprite>(),
+                &[(Float32x4, offset_of!(PathSprite, bounds))],
+                PATH_COMPOSITE_BLEND,
+            )),
+            backdrop_copy: pipeline(fullscreen(
+                "backdrop_copy",
+                &backdrop_layout,
+                TARGET_FORMAT,
+                None,
+            )),
+            backdrop_blur: pipeline(fullscreen(
+                "backdrop_blur",
+                &backdrop_layout,
+                TARGET_FORMAT,
+                None,
+            )),
+            backdrop_composite: pipeline(fullscreen(
+                "backdrop_composite",
+                &backdrop_layout,
+                TARGET_FORMAT,
+                Some(NORMAL_BLEND),
+            )),
+            present: pipeline(Spec {
+                vertex: None,
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                ..fullscreen("present", &texture_layout, surface_format, None)
+            }),
+        };
+
+        let sampler = |filter, address_mode| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                address_mode_u: address_mode,
+                address_mode_v: address_mode,
+                mag_filter: filter,
+                min_filter: filter,
+                mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+                ..Default::default()
+            })
+        };
+        let samplers = Samplers {
+            linear: sampler(wgpu::FilterMode::Linear, wgpu::AddressMode::ClampToEdge),
+            nearest: sampler(wgpu::FilterMode::Nearest, wgpu::AddressMode::ClampToEdge),
+            mirror: sampler(wgpu::FilterMode::Linear, wgpu::AddressMode::MirrorRepeat),
+        };
+        let globals = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("globals"),
+            contents: &[0; 16],
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let globals_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("globals"),
+            layout: &layouts.globals,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: globals.as_entire_binding(),
+            }],
+        });
+        let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
+        Self {
+            pipelines,
+            layouts,
+            samplers,
+            globals,
+            globals_bind_group,
+            atlas_textures: [Vec::new(), Vec::new()],
+            frame: None,
+            path_targets: None,
+            path_samples,
+            backdrop_targets: Vec::new(),
+            instance_buffer: None,
+            backdrop_buffer: None,
+            uniform_stride: BACKDROP_UNIFORM_SIZE.next_multiple_of(alignment),
+            instances: Vec::new(),
+            backdrop_uniforms: Vec::new(),
+            ops: Vec::new(),
+            pending_textures: Vec::new(),
+            pending_uploads: Vec::new(),
+            path_vertices: Vec::new(),
+            path_sprites: Vec::new(),
+        }
+    }
+
+    fn texture_bind_group(
+        &self,
+        device: &wgpu::Device,
+        view: &wgpu::TextureView,
+        sampler: &wgpu::Sampler,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.layouts.texture,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    fn sync_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, atlas: &WebAtlas) {
+        atlas.take_pending(&mut self.pending_textures, &mut self.pending_uploads);
+        for spec in std::mem::take(&mut self.pending_textures) {
+            let format = match spec.id.kind {
+                AtlasTextureKind::Monochrome => wgpu::TextureFormat::R8Unorm,
+                AtlasTextureKind::Polychrome => wgpu::TextureFormat::Rgba8Unorm,
+            };
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("atlas"),
+                size: wgpu::Extent3d {
+                    width: spec.size.width.0 as u32,
+                    height: spec.size.height.0 as u32,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = texture.create_view(&Default::default());
+            let bind_group = self.texture_bind_group(device, &view, &self.samplers.linear);
+            let textures = &mut self.atlas_textures[spec.id.kind as usize];
+            debug_assert_eq!(textures.len(), spec.id.index as usize);
+            textures.push((texture, bind_group));
+        }
+        for upload in self.pending_uploads.drain(..) {
+            let (texture, _) =
+                &self.atlas_textures[upload.texture.kind as usize][upload.texture.index as usize];
+            let bytes_per_pixel = match upload.texture.kind {
+                AtlasTextureKind::Monochrome => 1,
+                AtlasTextureKind::Polychrome => 4,
+            };
+            let size = upload.bounds.size;
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: upload.bounds.origin.x.0 as u32,
+                        y: upload.bounds.origin.y.0 as u32,
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &upload.bytes,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(size.width.0 as u32 * bytes_per_pixel),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width: size.width.0 as u32,
+                    height: size.height.0 as u32,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+
+    fn target(
+        device: &wgpu::Device,
+        label: &str,
+        size: [u32; 2],
+        mip_level_count: u32,
+        sample_count: u32,
+    ) -> wgpu::Texture {
+        let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        if sample_count == 1 {
+            usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+        }
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: size[0].max(1),
+                height: size[1].max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count,
+            sample_count,
+            dimension: wgpu::TextureDimension::D2,
+            format: TARGET_FORMAT,
+            usage,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
+    fn ensure_targets(&mut self, device: &wgpu::Device, size: Size<DevicePixels>) {
+        let dimensions = [size.width.0 as u32, size.height.0 as u32];
+        if self.frame.as_ref().is_none_or(|frame| frame.0 != size) {
+            let texture = Self::target(device, "frame", dimensions, 1, 1);
+            let view = texture.create_view(&Default::default());
+            let bind_group = self.texture_bind_group(device, &view, &self.samplers.mirror);
+            self.frame = Some((size, texture, view, bind_group));
+        }
+    }
+
+    fn ensure_path_targets(&mut self, device: &wgpu::Device, size: Size<DevicePixels>) {
+        if self
+            .path_targets
+            .as_ref()
+            .is_some_and(|targets| targets.size == size)
+        {
+            return;
+        }
+        let dimensions = [size.width.0 as u32, size.height.0 as u32];
+        let resolve = Self::target(device, "path coverage", dimensions, 1, 1)
+            .create_view(&Default::default());
+        let msaa = (self.path_samples > 1).then(|| {
+            Self::target(device, "path msaa", dimensions, 1, self.path_samples)
+                .create_view(&Default::default())
+        });
+        let bind_group = self.texture_bind_group(device, &resolve, &self.samplers.nearest);
+        self.path_targets = Some(PathTargets {
+            size,
+            msaa,
+            resolve,
+            bind_group,
+        });
+    }
+
+    /// Append `bytes` to the frame's instance data, aligned for a vertex
+    /// buffer offset, and return their offset.
+    fn push_instances(&mut self, bytes: &[u8]) -> u64 {
+        let offset = self.instances.len().next_multiple_of(16);
+        self.instances.resize(offset, 0);
+        self.instances.extend_from_slice(bytes);
+        offset as u64
+    }
+
+    fn push_draw(&mut self, kind: DrawKind, bytes: &[u8], instances: usize) {
+        if instances == 0 {
+            return;
+        }
+        let offset = self.push_instances(bytes);
+        self.ops.push(Op::Draw {
+            kind,
+            offset,
+            bytes: bytes.len() as u64,
+            instances: instances as u32,
+        });
+    }
+
+    /// Append one `Backdrop` uniform record.
+    fn push_backdrop_uniform(
+        &mut self,
+        rect: [f32; 4],
+        sample_rect: [f32; 4],
+        step: [f32; 2],
+        sigma: f32,
+        level: f32,
+        quad: Option<&Quad>,
+    ) {
+        let start = self.backdrop_uniforms.len();
+        self.backdrop_uniforms.resize(start + self.uniform_stride, 0);
+        let mut words = [0u32; BACKDROP_UNIFORM_SIZE / 4];
+        let mut floats = Vec::with_capacity(28);
+        let rect_of = |bounds: Bounds<ScaledPixels>| {
+            [
+                bounds.origin.x.0,
+                bounds.origin.y.0,
+                bounds.size.width.0,
+                bounds.size.height.0,
+            ]
+        };
+        let (bounds, clip, corners, material, smooth) = match quad {
+            Some(quad) => {
+                let c = quad.corner_radii;
+                (
+                    rect_of(quad.bounds),
+                    rect_of(quad.content_mask.bounds),
+                    [
+                        c.top_left.0,
+                        c.top_right.0,
+                        c.bottom_right.0,
+                        c.bottom_left.0,
+                    ],
+                    [quad.backdrop_filter[1], quad.backdrop_filter[2]],
+                    quad.smooth_corners,
+                )
+            }
+            None => ([0.; 4], [0.; 4], [0.; 4], [0.; 2], 0),
+        };
+        floats.extend(rect);
+        floats.extend(sample_rect);
+        floats.extend(bounds);
+        floats.extend(clip);
+        floats.extend(corners);
+        floats.extend(step);
+        floats.extend(material);
+        floats.extend([sigma, level]);
+        for (word, value) in words.iter_mut().zip(floats) {
+            *word = value.to_bits();
+        }
+        words[26] = smooth;
+        for (chunk, word) in self.backdrop_uniforms[start..]
+            .chunks_exact_mut(4)
+            .zip(words)
+        {
+            chunk.copy_from_slice(&word.to_ne_bytes());
+        }
+    }
+
+    fn plan_backdrop(&mut self, device: &wgpu::Device, quad: &Quad, viewport: [f32; 2]) {
+        let [sigma, _, _] = quad.backdrop_filter;
+        let (x, y) = (quad.bounds.origin.x.0, quad.bounds.origin.y.0);
+        let (width, height) = (quad.bounds.size.width.0, quad.bounds.size.height.0);
+        let [vx, vy] = viewport;
+        // Like a CSS backdrop filter, read only what the element covers and
+        // mirror it at the edges.
+        let left = x.floor().max(0.0);
+        let right = (x + width).ceil().min(vx);
+        let top = y.floor().max(0.0);
+        let bottom = (y + height).ceil().min(vy);
+        let span = [right - left, bottom - top];
+        if span[0] <= 0.0 || span[1] <= 0.0 {
+            return;
+        }
+        // Blur at a power-of-two scale that leaves sigma 4 to 8 texels wide.
+        // The capture is halved at most once by its copy, where linear
+        // filtering still averages every pixel; mip levels do the rest.
+        let scale = (sigma / 4.0).max(1.0).log2().floor() as i32;
+        let halved = scale.min(1);
+        let capture_size =
+            span.map(|side| ((side as i32 + halved) >> halved).clamp(1, MAX_BACKDROP_SIDE));
+        let level = (scale - halved).min(capture_size[0].max(capture_size[1]).ilog2() as i32);
+        let index = self
+            .backdrop_targets
+            .iter()
+            .position(|t| !t.used && t.capture_size == capture_size && t.level == level)
+            .unwrap_or_else(|| {
+                let blur_size = capture_size.map(|side| (side >> level).max(1));
+                let as_u32 = |size: [i32; 2]| size.map(|side| side as u32);
+                self.backdrop_targets.push(BackdropTargets {
+                    capture_size,
+                    blur_size,
+                    level,
+                    textures: [
+                        Self::target(
+                            device,
+                            "backdrop capture",
+                            as_u32(capture_size),
+                            level as u32 + 1,
+                            1,
+                        ),
+                        Self::target(device, "backdrop blur", as_u32(blur_size), 1, 1),
+                        Self::target(device, "backdrop blur", as_u32(blur_size), 1, 1),
+                    ],
+                    used: true,
+                });
+                self.backdrop_targets.len() - 1
+            });
+        let targets = &mut self.backdrop_targets[index];
+        targets.used = true;
+        let blur_size = targets.blur_size;
+        let full = [-1., -1., 1., 1.];
+        let uniforms = (self.backdrop_uniforms.len() / self.uniform_stride) as u32;
+        // The copy reads the covered region of the frame.
+        self.push_backdrop_uniform(
+            full,
+            [left / vx, top / vy, span[0] / vx, span[1] / vy],
+            [0.; 2],
+            0.,
+            0.,
+            None,
+        );
+        for _ in 0..level {
+            self.push_backdrop_uniform(full, [0., 0., 1., 1.], [0.; 2], 0., 0., None);
+        }
+        let steps = [[1. / blur_size[0] as f32, 0.], [0., 1. / blur_size[1] as f32]];
+        for (pass, step) in steps.into_iter().enumerate() {
+            // Sigma in texels of the blur targets along this pass.
+            let pass_sigma = sigma / (span[pass] * step[pass]);
+            self.push_backdrop_uniform(full, [0.; 4], step, pass_sigma, 0., None);
+        }
+        self.push_backdrop_uniform(
+            [
+                2. * x / vx - 1.,
+                1. - 2. * (y + height) / vy,
+                2. * (x + width) / vx - 1.,
+                1. - 2. * y / vy,
+            ],
+            [left, top, span[0], span[1]],
+            [0.; 2],
+            0.,
+            0.,
+            Some(quad),
+        );
+        self.ops.push(Op::Backdrop {
+            targets: index,
+            uniforms,
+            blurred: sigma > 0.0,
+        });
+    }
+
+    fn plan_quads(&mut self, device: &wgpu::Device, quads: &[Quad], viewport: [f32; 2]) {
+        let mut start = 0;
+        for end in 0..=quads.len() {
+            if end < quads.len() && quads[end].backdrop_filter[2] <= 0.0 {
+                continue;
+            }
+            let batch = &quads[start..end];
+            self.push_draw(DrawKind::Quads, as_bytes(batch), batch.len());
+            if let Some(quad) = quads.get(end) {
+                self.plan_backdrop(device, quad, viewport);
+                start = end + 1;
+            }
+        }
+    }
+
+    fn plan_paths(&mut self, paths: &[Path<ScaledPixels>]) {
+        self.path_vertices.clear();
+        for path in paths {
+            let bounds = path.clipped_bounds();
+            self.path_vertices
+                .extend(path.vertices.iter().map(|vertex| PathRasterizationVertex {
+                    xy_position: [vertex.xy_position.x.0, vertex.xy_position.y.0],
+                    st_position: [vertex.st_position.x, vertex.st_position.y],
+                    color: path.color,
+                    bounds: bounds.clone(),
+                }));
+        }
+        // Every pixel of the coverage must be copied once: disjoint
+        // same-order paths copy their own bounds, mixed orders one span.
+        self.path_sprites.clear();
+        let first = &paths[0];
+        if paths.last().is_some_and(|last| last.order == first.order) {
+            for path in paths {
+                // Edge pixels are only partly covered, and their centers can
+                // lie outside the path's own bounds.
+                let mut bounds = pixel_bounds(path.clipped_bounds());
+                while let Some(ix) = self
+                    .path_sprites
+                    .iter()
+                    .position(|sprite| sprite.bounds.intersects(&bounds))
+                {
+                    bounds = bounds.union(&self.path_sprites.swap_remove(ix).bounds);
+                }
+                self.path_sprites.push(PathSprite { bounds });
+            }
+        } else {
+            let mut bounds = first.clipped_bounds();
+            for path in &paths[1..] {
+                bounds = bounds.union(&path.clipped_bounds());
+            }
+            self.path_sprites.push(PathSprite {
+                bounds: pixel_bounds(bounds),
+            });
+        }
+        let vertices = std::mem::take(&mut self.path_vertices);
+        let sprites = std::mem::take(&mut self.path_sprites);
+        let vertex_bytes = as_bytes(&vertices);
+        let sprite_bytes = as_bytes(&sprites);
+        let vertex_offset = self.push_instances(vertex_bytes);
+        let sprite_offset = self.push_instances(sprite_bytes);
+        self.ops.push(Op::Paths {
+            vertex_offset,
+            vertex_bytes: vertex_bytes.len() as u64,
+            vertices: vertices.len() as u32,
+            sprite_offset,
+            sprite_bytes: sprite_bytes.len() as u64,
+            sprites: sprites.len() as u32,
+        });
+        self.path_vertices = vertices;
+        self.path_sprites = sprites;
+    }
+
+    /// Upload `data` into `buffer`, growing it geometrically.
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        buffer: &mut Option<wgpu::Buffer>,
+        data: &[u8],
+        usage: wgpu::BufferUsages,
+    ) -> bool {
+        let needed = (data.len() as u64).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT);
+        let mut grew = false;
+        if buffer.as_ref().is_none_or(|buffer| buffer.size() < needed) {
+            *buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: needed.next_power_of_two().max(4096),
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            grew = true;
+        }
+        if !data.is_empty() {
+            let padded;
+            let data = if data.len() as u64 == needed {
+                data
+            } else {
+                let mut bytes = data.to_vec();
+                bytes.resize(needed as usize, 0);
+                padded = bytes;
+                &padded
+            };
+            queue.write_buffer(buffer.as_ref().expect("buffer exists"), 0, data);
+        }
+        grew
+    }
+
+    /// Draw `scene` into `target`, a surface texture of `size` device pixels.
+    pub(super) fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        atlas: &WebAtlas,
+        size: Size<DevicePixels>,
+        target: &wgpu::TextureView,
+    ) {
+        atlas.finish_frame(
+            scene
+                .monochrome_sprites
+                .iter()
+                .map(|sprite| &sprite.tile)
+                .chain(scene.polychrome_sprites.iter().map(|sprite| &sprite.tile)),
+        );
+        self.sync_atlas(device, queue, atlas);
+        self.ensure_targets(device, size);
+        let viewport = [size.width.0 as f32, size.height.0 as f32];
+        let mut globals = [0u8; 16];
+        globals[0..4].copy_from_slice(&viewport[0].to_ne_bytes());
+        globals[4..8].copy_from_slice(&viewport[1].to_ne_bytes());
+        queue.write_buffer(&self.globals, 0, &globals);
+
+        self.instances.clear();
+        self.backdrop_uniforms.clear();
+        self.ops.clear();
+        // Ops index these targets, so only drop the ones the last frame left
+        // unused before planning this one.
+        self.backdrop_targets.retain(|targets| targets.used);
+        for targets in &mut self.backdrop_targets {
+            targets.used = false;
+        }
+        for batch in scene.batches() {
+            match batch {
+                PrimitiveBatch::Quads(quads) => self.plan_quads(device, quads, viewport),
+                PrimitiveBatch::Shadows(shadows) => {
+                    self.push_draw(DrawKind::Shadows, as_bytes(shadows), shadows.len())
+                }
+                PrimitiveBatch::Underlines(underlines) => {
+                    self.push_draw(DrawKind::Underlines, as_bytes(underlines), underlines.len())
+                }
+                PrimitiveBatch::MonochromeSprites {
+                    texture_id,
+                    sprites,
+                } => self.push_draw(
+                    DrawKind::MonoSprites(texture_id),
+                    as_bytes(sprites),
+                    sprites.len(),
+                ),
+                PrimitiveBatch::PolychromeSprites {
+                    texture_id,
+                    sprites,
+                } => self.push_draw(
+                    DrawKind::PolySprites(texture_id),
+                    as_bytes(sprites),
+                    sprites.len(),
+                ),
+                PrimitiveBatch::Paths(paths) => {
+                    if !paths.is_empty() {
+                        self.plan_paths(paths);
+                    }
+                }
+                // Surfaces carry platform video buffers; the browser has none.
+                PrimitiveBatch::Surfaces(_) => {}
+            }
+        }
+        if self.ops.iter().any(|op| matches!(op, Op::Paths { .. })) {
+            self.ensure_path_targets(device, size);
+        }
+        Self::upload(
+            device,
+            queue,
+            &mut self.instance_buffer,
+            &self.instances,
+            wgpu::BufferUsages::VERTEX,
+        );
+        let mut backdrop_buffer = self.backdrop_buffer.take().map(|(buffer, _)| buffer);
+        let grew = Self::upload(
+            device,
+            queue,
+            &mut backdrop_buffer,
+            &self.backdrop_uniforms,
+            wgpu::BufferUsages::UNIFORM,
+        );
+        let backdrop_buffer = backdrop_buffer.expect("backdrop buffer exists");
+        let backdrop_bind_group = match (grew, self.backdrop_buffer.take()) {
+            (false, Some((_, bind_group))) => bind_group,
+            _ => device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("backdrop"),
+                layout: &self.layouts.backdrop,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &backdrop_buffer,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(BACKDROP_UNIFORM_SIZE as u64),
+                    }),
+                }],
+            }),
+        };
+
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let frame_view = self.frame.as_ref().expect("frame target exists").2.clone();
+        let mut index = 0;
+        let mut resume: Option<usize> = None;
+        loop {
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("frame"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &frame_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: if resume.is_some() {
+                                wgpu::LoadOp::Load
+                            } else {
+                                wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                            },
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &self.globals_bind_group, &[]);
+                if let Some(op) = resume.take() {
+                    self.encode_composite(device, &mut pass, &self.ops[op], &backdrop_bind_group);
+                }
+                while let Some(op) = self.ops.get(index) {
+                    if !matches!(op, Op::Draw { .. }) {
+                        break;
+                    }
+                    self.encode_draw(&mut pass, op);
+                    index += 1;
+                }
+            }
+            let Some(op) = self.ops.get(index) else {
+                break;
+            };
+            self.encode_offscreen(device, &mut encoder, op, &backdrop_bind_group);
+            resume = Some(index);
+            index += 1;
+        }
+        {
+            let present_bind_group = self.texture_bind_group(device, &frame_view, &self.samplers.nearest);
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("present"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipelines.present);
+            pass.set_bind_group(0, &self.globals_bind_group, &[]);
+            pass.set_bind_group(1, &present_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        queue.submit([encoder.finish()]);
+        self.backdrop_buffer = Some((backdrop_buffer, backdrop_bind_group));
+    }
+
+    fn instance_slice(&self, offset: u64, bytes: u64) -> wgpu::BufferSlice<'_> {
+        self.instance_buffer
+            .as_ref()
+            .expect("instance buffer exists")
+            .slice(offset..offset + bytes)
+    }
+
+    fn encode_draw(&self, pass: &mut wgpu::RenderPass<'_>, op: &Op) {
+        let Op::Draw {
+            kind,
+            offset,
+            bytes,
+            instances,
+        } = op
+        else {
+            return;
+        };
+        let (pipeline, texture) = match kind {
+            DrawKind::Quads => (&self.pipelines.quads, None),
+            DrawKind::Shadows => (&self.pipelines.shadows, None),
+            DrawKind::Underlines => (&self.pipelines.underlines, None),
+            DrawKind::MonoSprites(id) => (&self.pipelines.mono_sprites, Some(id)),
+            DrawKind::PolySprites(id) => (&self.pipelines.poly_sprites, Some(id)),
+        };
+        pass.set_pipeline(pipeline);
+        if let Some(id) = texture {
+            let (_, bind_group) = &self.atlas_textures[id.kind as usize][id.index as usize];
+            pass.set_bind_group(1, bind_group, &[]);
+        }
+        pass.set_vertex_buffer(0, self.instance_slice(*offset, *bytes));
+        pass.draw(0..4, 0..*instances);
+    }
+
+    /// Draw the offscreen part of a path batch or backdrop filter.
+    fn encode_offscreen(
+        &self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        op: &Op,
+        backdrop_bind_group: &wgpu::BindGroup,
+    ) {
+        match *op {
+            Op::Paths {
+                vertex_offset,
+                vertex_bytes,
+                vertices,
+                ..
+            } => {
+                let targets = self.path_targets.as_ref().expect("path targets exist");
+                let (view, resolve_target) = match &targets.msaa {
+                    Some(msaa) => (msaa, Some(&targets.resolve)),
+                    None => (&targets.resolve, None),
+                };
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("paths"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: if resolve_target.is_some() {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&self.pipelines.path_rasterization);
+                pass.set_bind_group(0, &self.globals_bind_group, &[]);
+                pass.set_vertex_buffer(0, self.instance_slice(vertex_offset, vertex_bytes));
+                pass.draw(0..vertices, 0..1);
+            }
+            Op::Backdrop {
+                targets,
+                uniforms,
+                blurred,
+            } => {
+                let targets = &self.backdrop_targets[targets];
+                let frame_bind_group = &self.frame.as_ref().expect("frame target exists").3;
+                let level_view = |texture: &wgpu::Texture, level: u32| {
+                    texture.create_view(&wgpu::TextureViewDescriptor {
+                        base_mip_level: level,
+                        mip_level_count: Some(1),
+                        ..Default::default()
+                    })
+                };
+                let mut record = uniforms;
+                let mut pass = |label: &str,
+                                view: &wgpu::TextureView,
+                                source: &wgpu::BindGroup,
+                                pipeline: &wgpu::RenderPipeline| {
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some(label),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view,
+                            depth_slice: None,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        ..Default::default()
+                    });
+                    pass.set_pipeline(pipeline);
+                    pass.set_bind_group(0, &self.globals_bind_group, &[]);
+                    pass.set_bind_group(1, source, &[]);
+                    pass.set_bind_group(
+                        2,
+                        backdrop_bind_group,
+                        &[record * self.uniform_stride as u32],
+                    );
+                    pass.draw(0..4, 0..1);
+                    record += 1;
+                };
+                let capture = &targets.textures[0];
+                pass(
+                    "backdrop capture",
+                    &level_view(capture, 0),
+                    frame_bind_group,
+                    &self.pipelines.backdrop_copy,
+                );
+                for level in 1..=targets.level as u32 {
+                    let source = self.texture_bind_group(
+                        device,
+                        &level_view(capture, level - 1),
+                        &self.samplers.mirror,
+                    );
+                    pass(
+                        "backdrop mip",
+                        &level_view(capture, level),
+                        &source,
+                        &self.pipelines.backdrop_copy,
+                    );
+                }
+                if blurred {
+                    let sources = [
+                        level_view(capture, targets.level as u32),
+                        targets.textures[1].create_view(&Default::default()),
+                    ];
+                    for (pass_index, source) in sources.iter().enumerate() {
+                        let source =
+                            self.texture_bind_group(device, source, &self.samplers.mirror);
+                        let target = targets.textures[pass_index + 1].create_view(&Default::default());
+                        pass(
+                            "backdrop blur",
+                            &target,
+                            &source,
+                            &self.pipelines.backdrop_blur,
+                        );
+                    }
+                }
+            }
+            Op::Draw { .. } => {}
+        }
+    }
+
+    /// Draw a path batch's or backdrop filter's result into the frame.
+    fn encode_composite(
+        &self,
+        device: &wgpu::Device,
+        pass: &mut wgpu::RenderPass<'_>,
+        op: &Op,
+        backdrop_bind_group: &wgpu::BindGroup,
+    ) {
+        match *op {
+            Op::Paths {
+                sprite_offset,
+                sprite_bytes,
+                sprites,
+                ..
+            } => {
+                let targets = self.path_targets.as_ref().expect("path targets exist");
+                pass.set_pipeline(&self.pipelines.paths);
+                pass.set_bind_group(1, &targets.bind_group, &[]);
+                pass.set_vertex_buffer(0, self.instance_slice(sprite_offset, sprite_bytes));
+                pass.draw(0..4, 0..sprites);
+            }
+            Op::Backdrop {
+                targets,
+                uniforms,
+                blurred,
+            } => {
+                let targets = &self.backdrop_targets[targets];
+                // Copy, mip levels, two blur passes, then the composite.
+                let record = uniforms + 1 + targets.level as u32 + 2;
+                let source = if blurred {
+                    targets.textures[2].create_view(&Default::default())
+                } else {
+                    targets.textures[0].create_view(&wgpu::TextureViewDescriptor {
+                        mip_level_count: Some(1),
+                        ..Default::default()
+                    })
+                };
+                let source = self.texture_bind_group(device, &source, &self.samplers.mirror);
+                pass.set_pipeline(&self.pipelines.backdrop_composite);
+                pass.set_bind_group(1, &source, &[]);
+                pass.set_bind_group(
+                    2,
+                    backdrop_bind_group,
+                    &[record * self.uniform_stride as u32],
+                );
+                pass.draw(0..4, 0..1);
+            }
+            Op::Draw { .. } => {}
+        }
+    }
+}

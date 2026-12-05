@@ -991,7 +991,7 @@ impl PlatformWindow for WebWindow {
                 LAST_STATS.set(renderer.stats(&state.atlas));
             }
             #[cfg(feature = "wgpu-renderer")]
-            Renderer::Gpu(Some(renderer)) => renderer.draw(scene, device_size),
+            Renderer::Gpu(Some(renderer)) => renderer.draw(scene, &state.atlas, device_size),
             #[cfg(feature = "wgpu-renderer")]
             Renderer::Gpu(None) => {}
         }

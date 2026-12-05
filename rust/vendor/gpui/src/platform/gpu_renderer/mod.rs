@@ -6,6 +6,12 @@
 use crate::{DevicePixels, Scene, Size};
 use anyhow::{Context as _, Result};
 
+#[cfg(target_arch = "wasm32")]
+pub(crate) use super::web::atlas;
+// Scene pipelines read wasm-only scene fields until native shares them.
+#[cfg(target_arch = "wasm32")]
+mod scene_renderer;
+
 /// A `wgpu` device drawing into one window's surface.
 pub(crate) struct GpuRenderer {
     surface: ::wgpu::Surface<'static>,
@@ -13,6 +19,8 @@ pub(crate) struct GpuRenderer {
     queue: ::wgpu::Queue,
     config: ::wgpu::SurfaceConfiguration,
     adapter_info: ::wgpu::AdapterInfo,
+    #[cfg(target_arch = "wasm32")]
+    scene: scene_renderer::SceneRenderer,
 }
 
 impl GpuRenderer {
@@ -61,7 +69,11 @@ impl GpuRenderer {
             color_space: ::wgpu::SurfaceColorSpace::Auto,
         };
         surface.configure(&device, &config);
+        #[cfg(target_arch = "wasm32")]
+        let scene = scene_renderer::SceneRenderer::new(&device, &adapter, format);
         Ok(Self {
+            #[cfg(target_arch = "wasm32")]
+            scene,
             surface,
             device,
             queue,
@@ -79,7 +91,12 @@ impl GpuRenderer {
     }
 
     /// Draw `scene` into a frame of `size` device pixels.
-    pub(crate) fn draw(&mut self, _scene: &Scene, size: Size<DevicePixels>) {
+    pub(crate) fn draw(
+        &mut self,
+        scene: &Scene,
+        #[cfg(target_arch = "wasm32")] atlas: &atlas::WebAtlas,
+        size: Size<DevicePixels>,
+    ) {
         if size.width.0 <= 0 || size.height.0 <= 0 {
             return;
         }
@@ -98,29 +115,37 @@ impl GpuRenderer {
             }
         };
         let view = frame.texture.create_view(&Default::default());
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
-            let _pass = encoder.begin_render_pass(&::wgpu::RenderPassDescriptor {
-                label: Some("frame"),
-                color_attachments: &[Some(::wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: ::wgpu::Operations {
-                        // Spike: a clear in a colour no UI uses.
-                        load: ::wgpu::LoadOp::Clear(::wgpu::Color {
-                            r: 0.6,
-                            g: 0.1,
-                            b: 0.6,
-                            a: 1.0,
-                        }),
-                        store: ::wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-        }
-        self.queue.submit([encoder.finish()]);
+        #[cfg(target_arch = "wasm32")]
+        self.scene
+            .draw(&self.device, &self.queue, scene, atlas, size, &view);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.clear(scene, &view);
         self.queue.present(frame);
+    }
+
+    /// Until native scenes share the wasm layout, macOS frames are a clear in
+    /// a colour no UI uses.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn clear(&self, _scene: &Scene, view: &::wgpu::TextureView) {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.begin_render_pass(&::wgpu::RenderPassDescriptor {
+            label: Some("frame"),
+            color_attachments: &[Some(::wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: ::wgpu::Operations {
+                    load: ::wgpu::LoadOp::Clear(::wgpu::Color {
+                        r: 0.6,
+                        g: 0.1,
+                        b: 0.6,
+                        a: 1.0,
+                    }),
+                    store: ::wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        self.queue.submit([encoder.finish()]);
     }
 }
