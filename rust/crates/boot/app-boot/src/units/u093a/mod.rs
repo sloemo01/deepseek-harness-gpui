@@ -43,6 +43,7 @@ pub use factories::{
     register_core_factories,
 };
 pub use host_factories::register_host_factories;
+pub use sandbox_factories::authorize_sandbox_mode;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
     EXPLICIT_LEGACY_ADMISSIONS, LegacyAdmission, boot_diff, inventory_composition,

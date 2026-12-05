@@ -1373,6 +1373,62 @@ pub(super) fn escalation_failure_to_harness(
     }
 }
 
+/// Authorize one tool call that needs `requested_mode`: the call's session
+/// mode from `sandboxPolicy` passes as is; a strictly wider request asks the
+/// composed `approval` service, and the grant covers only this call. Returns
+/// the sandbox error codes `approveEscalation` throws for a narrower request,
+/// a missing approval service or agent, or a refused approval.
+pub async fn authorize_sandbox_mode(
+    services: &WeakServices,
+    exec: &ToolRunContext,
+    requested_mode: &str,
+    subject: &str,
+    justification: String,
+    tool_name: &str,
+) -> Result<(), HarnessError> {
+    let policy = services
+        .get::<SandboxPolicyService>("sandboxPolicy")
+        .ok_or_else(|| {
+            HarnessError::harness(
+                format!("{tool_name} requires the sandboxPolicy service"),
+                "SANDBOX_POLICY_UNAVAILABLE",
+            )
+        })?
+        .resolve(exec.agent.as_ref(), None)
+        .map_err(|message| HarnessError::harness(message, "SANDBOX_POLICY_UNAVAILABLE"))?;
+    let controller = AbortController::new();
+    let approval_signal = controller.signal();
+    let tool_signal = exec.signal();
+    let forward = dsh_prelude::tokio::spawn(async move {
+        tool_signal.wait().await;
+        let reason = tool_signal.reason().unwrap_or_else(|| {
+            HarnessError::abort("tool call aborted", dsh_core_tools::units::u022b::TOOL_ABORTED)
+        });
+        controller.abort(AbortReason::new(reason));
+    });
+    let approved = dsh_sandbox_sandbox::units::u110b::approve_escalation(
+        EscalationRequest {
+            requested_mode: requested_mode.to_owned(),
+            justification,
+            effective_mode: policy.mode,
+            subject: subject.to_owned(),
+        },
+        EscalationApproval {
+            approver: services.get::<UserApprovalService>("approval").map(|service| {
+                Arc::new(ComposedEscalationApprover { service })
+                    as Arc<dyn EscalationApprover<Arc<Agent>, String>>
+            }),
+            agent: exec.agent.clone(),
+            call_id: exec.call_id.clone(),
+            tool_name: tool_name.to_owned(),
+            signal: Some(approval_signal),
+        },
+    )
+    .await;
+    forward.abort();
+    approved.map(drop).map_err(escalation_failure_to_harness)
+}
+
 fn resolve_tool_workdir(args: &Value, fallback: &Path) -> Result<PathBuf, HarnessError> {
     let workdir = args.get("workdir").and_then(Value::as_str);
     match workdir {
