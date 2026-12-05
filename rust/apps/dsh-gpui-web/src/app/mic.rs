@@ -1,298 +1,247 @@
-//! Browser microphone capture for the voice-input trigger.
-//!
-//! `getUserMedia` feeds an `AudioContext`. An `AnalyserNode` measures the live
-//! input level and a `ScriptProcessorNode` delivers PCM that is resampled to
-//! 16 kHz mono and accumulated in the shared [`Recording`], whose `stop`
-//! produces the canonical PCM16 WAV the Host accepts.
+//! Microphone capture for the voice-input trigger.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+#[cfg(not(target_arch = "wasm32"))]
+mod imp {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
 
-use dsh_experimental_client_ui_voice_input::units::u077a::{
-    Recording, RecordingError, RecordingErrorKind, VoiceCaptureDevice, rms_amplitude,
-};
-use js_sys::{Array, Object, Reflect};
-use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-use wasm_bindgen_futures::JsFuture;
-use web_sys::{
-    AnalyserNode, AudioContext, AudioProcessingEvent, MediaStream, MediaStreamConstraints,
-    ScriptProcessorNode,
-};
+    use cpal::Sample;
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use dsh_experimental_client_ui_voice_input::units::u077a::{
+        Recording, RecordingError, RecordingErrorKind, VoiceCaptureDevice,
+    };
 
-const TARGET_RATE: f64 = 16_000.0;
-const ANALYSER_FFT: u32 = 256;
-const PROCESSOR_FRAMES: u32 = 4096;
+    const TARGET_RATE: f64 = 16_000.0;
 
-/// Browser resources of one acquisition. Dropping releases nothing; call
-/// [`Browser::release`].
-struct Browser {
-    stream: MediaStream,
-    context: AudioContext,
-    analyser: AnalyserNode,
-    processor: ScriptProcessorNode,
-    _onaudio: Closure<dyn FnMut(AudioProcessingEvent)>,
-    _onended: Closure<dyn FnMut(JsValue)>,
-}
-
-impl Browser {
-    fn release(&self) {
-        self.processor.set_onaudioprocess(None);
-        let tracks = self.stream.get_tracks();
-        for index in 0..tracks.length() {
-            if let Ok(track) = tracks.get(index).dyn_into::<web_sys::MediaStreamTrack>() {
-                track.set_onended(None);
-                track.stop();
-            }
-        }
-        let _ = self.processor.disconnect();
-        let _ = self.context.close();
+    struct Native {
+        _stream: cpal::Stream,
+        receiver: mpsc::Receiver<Vec<f32>>,
     }
-}
 
-/// State shared by the capture device handle and its async startup.
-pub struct MicShared {
-    recording: RefCell<Recording>,
-    browser: RefCell<Option<Browser>>,
-    disposed: std::cell::Cell<bool>,
-    /// Fractional source position carried between audio callbacks.
-    resample: RefCell<ResampleState>,
-}
-
-#[derive(Default)]
-struct ResampleState {
-    sum: f32,
-    count: u32,
-    phase: f64,
-}
-
-impl ResampleState {
-    /// Average source frames into 16 kHz output frames.
-    fn feed(&mut self, input: &[f32], ratio: f64, out: &mut Vec<f32>) {
-        for &sample in input {
-            self.sum += sample;
-            self.count += 1;
-            self.phase += 1.0;
-            if self.phase >= ratio {
-                self.phase -= ratio;
-                out.push(self.sum / self.count as f32);
-                self.sum = 0.0;
-                self.count = 0;
-            }
-        }
+    pub struct MicShared {
+        recording: RefCell<Recording>,
+        native: RefCell<Option<Native>>,
+        disposed: std::cell::Cell<bool>,
+        interrupted: Arc<AtomicBool>,
+        on_interrupt: RefCell<Option<Rc<dyn Fn()>>>,
     }
-}
 
-fn error(kind: RecordingErrorKind) -> RecordingError {
-    RecordingError::new(kind)
-}
-
-/// Map a `getUserMedia` rejection to the oracle's structured kinds.
-fn acquisition_error(reason: &JsValue) -> RecordingError {
-    let name = Reflect::get(reason, &JsValue::from_str("name"))
-        .ok()
-        .and_then(|name| name.as_string());
-    match name.as_deref() {
-        Some("NotAllowedError") => error(RecordingErrorKind::Permission),
-        Some("NotFoundError" | "OverconstrainedError") => error(RecordingErrorKind::DeviceMissing),
-        _ => error(RecordingErrorKind::Unavailable),
+    #[derive(Default)]
+    struct ResampleState {
+        sum: f32,
+        count: u32,
+        phase: f64,
     }
-}
 
-impl MicShared {
-    /// Acquire the microphone and begin accumulating samples. `on_interrupt`
-    /// runs when the browser ends the input track.
-    pub async fn start(
-        self: &Rc<Self>,
-        device_id: &str,
-        on_interrupt: Rc<dyn Fn()>,
-    ) -> Result<(), RecordingError> {
-        let window = web_sys::window().ok_or_else(|| error(RecordingErrorKind::Unavailable))?;
-        let devices = window
-            .navigator()
-            .media_devices()
-            .map_err(|_| error(RecordingErrorKind::Unavailable))?;
-        let audio = Object::new();
-        for key in ["echoCancellation", "noiseSuppression"] {
-            let _ = Reflect::set(&audio, &JsValue::from_str(key), &JsValue::TRUE);
-        }
-        if !device_id.is_empty() {
-            let exact = Object::new();
-            let _ = Reflect::set(&exact, &"exact".into(), &JsValue::from_str(device_id));
-            let _ = Reflect::set(&audio, &"deviceId".into(), &exact);
-        }
-        let constraints = MediaStreamConstraints::new();
-        constraints.set_audio(&audio);
-        constraints.set_video(&JsValue::FALSE);
-        let promise = devices
-            .get_user_media_with_constraints(&constraints)
-            .map_err(|_| error(RecordingErrorKind::Unavailable))?;
-        let stream: MediaStream = JsFuture::from(promise)
-            .await
-            .map_err(|reason| acquisition_error(&reason))?
-            .dyn_into()
-            .map_err(|_| error(RecordingErrorKind::Unavailable))?;
-        if self.disposed.get() {
-            for index in 0..stream.get_tracks().length() {
-                if let Ok(track) = stream.get_tracks().get(index).dyn_into::<web_sys::MediaStreamTrack>() {
-                    track.stop();
+    impl ResampleState {
+        fn feed(&mut self, input: &[f32], ratio: f64, out: &mut Vec<f32>) {
+            for &sample in input {
+                self.sum += sample;
+                self.count += 1;
+                self.phase += 1.0;
+                if self.phase >= ratio {
+                    self.phase -= ratio;
+                    out.push(self.sum / self.count as f32);
+                    self.sum = 0.0;
+                    self.count = 0;
                 }
             }
-            return Err(error(RecordingErrorKind::Cancelled));
         }
-        let browser = match self.build(stream.clone(), on_interrupt) {
-            Ok(browser) => browser,
-            Err(kind) => {
-                let tracks: Array = stream.get_tracks();
-                for index in 0..tracks.length() {
-                    if let Ok(track) = tracks.get(index).dyn_into::<web_sys::MediaStreamTrack>() {
-                        track.stop();
-                    }
-                }
-                return Err(error(kind));
+    }
+
+    fn error(kind: RecordingErrorKind) -> RecordingError {
+        RecordingError::new(kind)
+    }
+
+    fn stream_error_kind(message: impl std::fmt::Display) -> RecordingErrorKind {
+        let text = message.to_string().to_lowercase();
+        if text.contains("permission") || text.contains("authoriz") || text.contains("denied") {
+            RecordingErrorKind::Permission
+        } else {
+            RecordingErrorKind::Unavailable
+        }
+    }
+
+    fn mono(samples: &[f32], channels: usize) -> Vec<f32> {
+        if channels <= 1 {
+            return samples.to_vec();
+        }
+        samples
+            .chunks(channels)
+            .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
+            .collect()
+    }
+
+    fn build_stream_for<T>(
+        device: &cpal::Device,
+        stream_config: &cpal::StreamConfig,
+        ratio: f64,
+        channels: usize,
+        sender: mpsc::Sender<Vec<f32>>,
+        interrupted: Arc<AtomicBool>,
+    ) -> Result<cpal::Stream, cpal::BuildStreamError>
+    where
+        T: cpal::SizedSample,
+        f32: cpal::FromSample<T>,
+    {
+        let mut resample = ResampleState::default();
+        let mut data = move |input: &[T]| {
+            let input = mono(
+                &input.iter().map(|sample| f32::from_sample(*sample)).collect::<Vec<_>>(),
+                channels,
+            );
+            let mut out = Vec::with_capacity(input.len() / ratio.max(1.0) as usize + 1);
+            resample.feed(&input, ratio, &mut out);
+            if !out.is_empty() {
+                let _ = sender.send(out);
             }
         };
-        if let Some(track) = stream
-            .get_audio_tracks()
-            .get(0)
-            .dyn_into::<web_sys::MediaStreamTrack>()
-            .ok()
-        {
-            let group = Reflect::get(&track.get_settings(), &"groupId".into())
-                .ok()
-                .and_then(|value| value.as_string())
-                .unwrap_or_default();
-            self.recording.borrow_mut().set_device_info(track.label(), group);
-        }
-        *self.browser.borrow_mut() = Some(browser);
-        self.recording.borrow_mut().start()
-    }
-
-    fn build(
-        self: &Rc<Self>,
-        stream: MediaStream,
-        on_interrupt: Rc<dyn Fn()>,
-    ) -> Result<Browser, RecordingErrorKind> {
-        let unavailable = |_| RecordingErrorKind::Unavailable;
-        let context = AudioContext::new().map_err(unavailable)?;
-        let analyser = context.create_analyser().map_err(unavailable)?;
-        analyser.set_fft_size(ANALYSER_FFT);
-        let source = context
-            .create_media_stream_source(&stream)
-            .map_err(unavailable)?;
-        source.connect_with_audio_node(&analyser).map_err(unavailable)?;
-        let processor = context
-            .create_script_processor_with_buffer_size_and_number_of_input_channels_and_number_of_output_channels(
-                PROCESSOR_FRAMES,
-                1,
-                1,
-            )
-            .map_err(unavailable)?;
-        source.connect_with_audio_node(&processor).map_err(unavailable)?;
-        processor
-            .connect_with_audio_node(&context.destination())
-            .map_err(unavailable)?;
-        let ratio = f64::from(context.sample_rate()) / TARGET_RATE;
-        let shared = Rc::downgrade(self);
-        let onaudio = Closure::<dyn FnMut(AudioProcessingEvent)>::new(
-            move |event: AudioProcessingEvent| {
-                let Some(shared) = shared.upgrade() else {
-                    return;
-                };
-                let Ok(buffer) = event.input_buffer() else {
-                    return;
-                };
-                let Ok(channel) = buffer.get_channel_data(0) else {
-                    return;
-                };
-                let mut out = Vec::with_capacity(channel.len() / ratio.max(1.0) as usize + 1);
-                shared.resample.borrow_mut().feed(&channel, ratio, &mut out);
-                shared.recording.borrow_mut().push_samples(&out);
+        device.build_input_stream(
+            stream_config,
+            move |input: &[T], _| data(input),
+            move |_| {
+                interrupted.store(true, Ordering::SeqCst);
             },
-        );
-        processor.set_onaudioprocess(Some(onaudio.as_ref().unchecked_ref()));
-        let onended = Closure::<dyn FnMut(JsValue)>::new(move |_| on_interrupt());
-        for index in 0..stream.get_tracks().length() {
-            if let Ok(track) = stream.get_tracks().get(index).dyn_into::<web_sys::MediaStreamTrack>() {
-                track.set_onended(Some(onended.as_ref().unchecked_ref()));
-            }
-        }
-        Ok(Browser {
-            stream,
-            context,
-            analyser,
-            processor,
-            _onaudio: onaudio,
-            _onended: onended,
-        })
-    }
-
-    /// Measured RMS input level from the analyser.
-    pub fn level(&self) -> f32 {
-        let browser = self.browser.borrow();
-        let Some(browser) = browser.as_ref() else {
-            return 0.0;
-        };
-        let mut frame = [0.0_f32; ANALYSER_FFT as usize];
-        browser.analyser.get_float_time_domain_data(&mut frame);
-        rms_amplitude(&frame)
-    }
-
-    /// Release a preview acquisition.
-    pub fn release_preview(&self) {
-        self.release();
-    }
-
-    fn release(&self) {
-        self.disposed.set(true);
-        if let Some(browser) = self.browser.borrow_mut().take() {
-            browser.release();
-        }
-        self.recording.borrow_mut().dispose();
-    }
-}
-
-/// Capture device handed to the voice runtime; the shared half is also
-/// reachable by the owner for asynchronous startup.
-pub struct BrowserMic {
-    shared: Rc<MicShared>,
-}
-
-impl BrowserMic {
-    /// Create an idle device and its shared startup handle.
-    pub fn new(device_id: &str) -> (Self, Rc<MicShared>) {
-        let shared = Rc::new(MicShared {
-            recording: RefCell::new(Recording::new(device_id)),
-            browser: RefCell::new(None),
-            disposed: std::cell::Cell::new(false),
-            resample: RefCell::default(),
-        });
-        (
-            Self {
-                shared: shared.clone(),
-            },
-            shared,
+            None,
         )
     }
+
+    fn build_stream(
+        device: &cpal::Device,
+        sender: mpsc::Sender<Vec<f32>>,
+        interrupted: Arc<AtomicBool>,
+    ) -> Result<cpal::Stream, RecordingErrorKind> {
+        let config = device
+            .default_input_config()
+            .map_err(|_| RecordingErrorKind::Unavailable)?;
+        let ratio = f64::from(config.sample_rate().0) / TARGET_RATE;
+        let channels = usize::from(config.channels());
+        let stream_config = config.config();
+        let format = config.sample_format();
+        let result = match format {
+            cpal::SampleFormat::I8 => build_stream_for::<i8>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::I16 => build_stream_for::<i16>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::I32 => build_stream_for::<i32>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::I64 => build_stream_for::<i64>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::U8 => build_stream_for::<u8>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::U16 => build_stream_for::<u16>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::U32 => build_stream_for::<u32>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::U64 => build_stream_for::<u64>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::F32 => build_stream_for::<f32>(device, &stream_config, ratio, channels, sender, interrupted),
+            cpal::SampleFormat::F64 => build_stream_for::<f64>(device, &stream_config, ratio, channels, sender, interrupted),
+            _ => return Err(RecordingErrorKind::Unavailable),
+        };
+        result.map_err(stream_error_kind)
+    }
+
+    impl MicShared {
+        pub async fn start(
+            self: &Rc<Self>,
+            device_id: &str,
+            on_interrupt: Rc<dyn Fn()>,
+        ) -> Result<(), RecordingError> {
+            let host = cpal::default_host();
+            let mut devices = host
+                .input_devices()
+                .map_err(|cause| error(stream_error_kind(cause)))?;
+            let device = if device_id.is_empty() {
+                host.default_input_device()
+            } else {
+                devices.find(|device| device.name().is_ok_and(|name| name == device_id))
+            }
+            .ok_or_else(|| error(RecordingErrorKind::DeviceMissing))?;
+            if self.disposed.get() {
+                return Err(error(RecordingErrorKind::Cancelled));
+            }
+            let label = device.name().unwrap_or_default();
+            let (sender, receiver) = mpsc::channel();
+            let stream = build_stream(&device, sender, self.interrupted.clone())
+                .map_err(error)?;
+            stream.play().map_err(|cause| error(stream_error_kind(cause)))?;
+            *self.on_interrupt.borrow_mut() = Some(on_interrupt);
+            *self.native.borrow_mut() = Some(Native { _stream: stream, receiver });
+            self.recording.borrow_mut().set_device_info(label.clone(), label);
+            self.recording.borrow_mut().start()
+        }
+
+        fn drain(&self) {
+            let native = self.native.borrow();
+            let Some(native) = native.as_ref() else {
+                return;
+            };
+            while let Ok(samples) = native.receiver.try_recv() {
+                self.recording.borrow_mut().push_samples(&samples);
+            }
+        }
+
+        fn interrupted(&self) {
+            if self.interrupted.swap(false, Ordering::SeqCst)
+                && let Some(callback) = self.on_interrupt.borrow_mut().take()
+            {
+                callback();
+            }
+        }
+
+        pub fn level(&self) -> f32 {
+            self.drain();
+            self.interrupted();
+            self.recording.borrow().amplitude()
+        }
+
+        pub fn release_preview(&self) {
+            self.release();
+        }
+
+        fn release(&self) {
+            self.disposed.set(true);
+            self.native.borrow_mut().take();
+            self.recording.borrow_mut().dispose();
+        }
+    }
+
+    pub struct BrowserMic {
+        shared: Rc<MicShared>,
+    }
+
+    impl BrowserMic {
+        pub fn new(device_id: &str) -> (Self, Rc<MicShared>) {
+            let shared = Rc::new(MicShared {
+                recording: RefCell::new(Recording::new(device_id)),
+                native: RefCell::new(None),
+                disposed: std::cell::Cell::new(false),
+                interrupted: Arc::new(AtomicBool::new(false)),
+                on_interrupt: RefCell::new(None),
+            });
+            (Self { shared: shared.clone() }, shared)
+        }
+    }
+
+    impl VoiceCaptureDevice for BrowserMic {
+        fn start_capture(&mut self) -> Result<(), RecordingError> {
+            Ok(())
+        }
+
+        fn stop_capture(&mut self, max_duration_seconds: f64) -> Result<Vec<u8>, RecordingError> {
+            self.shared.drain();
+            let result = self.shared.recording.borrow_mut().stop(max_duration_seconds);
+            self.shared.release();
+            result
+        }
+
+        fn amplitude(&self) -> f32 {
+            self.shared.level()
+        }
+
+        fn dispose_capture(&mut self) {
+            self.shared.release();
+        }
+    }
 }
 
-impl VoiceCaptureDevice for BrowserMic {
-    fn start_capture(&mut self) -> Result<(), RecordingError> {
-        // Startup is asynchronous and driven through `MicShared::start`.
-        Ok(())
-    }
+#[cfg(target_arch = "wasm32")]
+#[path = "mic_browser.rs"]
+mod imp;
 
-    fn stop_capture(&mut self, max_duration_seconds: f64) -> Result<Vec<u8>, RecordingError> {
-        let result = self.shared.recording.borrow_mut().stop(max_duration_seconds);
-        self.shared.release();
-        result
-    }
-
-    fn amplitude(&self) -> f32 {
-        self.shared.level()
-    }
-
-    fn dispose_capture(&mut self) {
-        self.shared.release();
-    }
-}
-
+pub(crate) use imp::{BrowserMic, MicShared};
