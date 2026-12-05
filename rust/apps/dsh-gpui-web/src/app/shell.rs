@@ -18,9 +18,34 @@ use dsh_ui_prelude::navigation::NavigationId;
 /// Height of the band the macOS traffic lights take at the window's top.
 const FRAME_TOP_CLEARANCE: f32 = 48.0;
 /// Space around the floating sidebar pill on the macOS frame.
-const PILL_GUTTER: f32 = 8.0;
+pub(super) const PILL_GUTTER: f32 = 8.0;
 /// Corner radius of the floating sidebar pill.
-const PILL_RADIUS: f32 = 16.0;
+pub(super) const PILL_RADIUS: f32 = 16.0;
+
+/// The top inset of the floating sidebar pills, or `None` off the macOS
+/// frame where the sidebars are plain columns.
+pub(super) fn pill_frame(window: &Window) -> Option<f32> {
+    crate::platform::darwin_frame()
+        .then(|| if window.is_fullscreen() { PILL_GUTTER } else { FRAME_TOP_CLEARANCE })
+}
+
+/// The band above a sidebar pill: dragging it moves the window and a double
+/// click zooms it, as on a title bar.
+pub(super) fn window_drag_band(height: f32) -> impl IntoElement {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(height))
+        .on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
+            if event.click_count == 2 {
+                window.titlebar_double_click();
+            } else {
+                window.start_window_move();
+            }
+        })
+}
 
 
 use super::Hero;
@@ -219,7 +244,7 @@ impl Hero {
             .opacity(if wide_enter { 1.0 } else { opacity })
             .child(content);
         let font = cx.theme().typography.text_family.clone();
-        if !crate::platform::darwin_frame() {
+        let Some(top) = pill_frame(window) else {
             return div()
                 .id("left-sidebar")
                 .relative()
@@ -235,10 +260,9 @@ impl Hero {
                 .font_family(font)
                 .child(inner)
                 .into_any_element();
-        }
+        };
         // On the macOS frame the sidebar floats as a rounded pill below the
         // traffic lights; the band above it moves the window.
-        let top = if window.is_fullscreen() { PILL_GUTTER } else { FRAME_TOP_CLEARANCE };
         div()
             .relative()
             .flex_none()
@@ -248,22 +272,7 @@ impl Hero {
             .px(px(PILL_GUTTER))
             .pb(px(PILL_GUTTER))
             .bg(p.alias_bg_base)
-            .child(
-                div()
-                    .id("window-drag-band")
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(top))
-                    .on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
-                        if event.click_count == 2 {
-                            window.titlebar_double_click();
-                        } else {
-                            window.start_window_move();
-                        }
-                    }),
-            )
+            .child(window_drag_band(top))
             .child(
                 div()
                     .id("left-sidebar")

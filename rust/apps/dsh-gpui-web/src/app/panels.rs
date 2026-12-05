@@ -2717,7 +2717,81 @@ impl Hero {
         }
         let p = cx.theme().palette;
         let fraction = self.panels.split_fraction.unwrap_or(0.5);
-        let left_width = width * fraction;
+        // On the macOS frame the dock floats as a rounded pill inside its
+        // column, which keeps its width. No traffic lights sit above it, so
+        // its top inset is the plain gutter.
+        let pill = super::shell::pill_frame(window).map(|_| super::shell::PILL_GUTTER);
+        let gutter = if pill.is_some() { super::shell::PILL_GUTTER } else { 0.0 };
+        let inner_width = (width - 2.0 * gutter).max(0.0);
+        let left_width = inner_width * fraction;
+        let panes = div()
+            .relative()
+            .flex()
+            .size_full()
+            .children((0..count).map(|ix| {
+                let pane_width = if count == 1 {
+                    inner_width
+                } else if ix == 0 {
+                    inner_width * fraction
+                } else {
+                    inner_width * (1.0 - fraction)
+                };
+                self.dock_pane(
+                    ix,
+                    count,
+                    pane_width,
+                    hint.filter(|(pane, _)| *pane == ix).map(|_| hint_opacity),
+                    window,
+                    cx,
+                )
+            }))
+            .when(count == 2, |dock| {
+                dock.child(
+                    div()
+                        .id("dock-divider")
+                        .absolute()
+                        .left(px(left_width - 4.0))
+                        .top_0()
+                        .bottom_0()
+                        .w(px(8.0))
+                        .cursor_col_resize()
+                        .occlude()
+                        .child(
+                            gpui::canvas(
+                                |bounds, _, _| bounds,
+                                |_, bounds, _, _| crate::diagnostics::dock_divider_bounds(bounds),
+                            )
+                            .size_full(),
+                        )
+                        .on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(move |hero, event: &gpui::MouseDownEvent, _, _| {
+                                hero.panels.split_drag =
+                                    Some((f32::from(event.position.x), fraction));
+                            }),
+                        ),
+                )
+            });
+        let content = match pill {
+            Some(top) => div()
+                .size_full()
+                .pt(px(top))
+                .px(px(gutter))
+                .pb(px(gutter))
+                .child(super::shell::window_drag_band(top))
+                .child(
+                    div()
+                        .size_full()
+                        .overflow_hidden()
+                        .rounded(px(super::shell::PILL_RADIUS))
+                        .bg(p.specific_sidebar_fill)
+                        .border(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l3)
+                        .child(panes),
+                )
+                .into_any_element(),
+            None => panes.into_any_element(),
+        };
         Some(
             div()
                 .id("right-sidebar")
@@ -2735,7 +2809,7 @@ impl Hero {
                         move |hero, event: &gpui::MouseMoveEvent, _, cx| {
                             if let Some((start, fraction)) = hero.panels.split_drag {
                                 hero.panels.split_fraction = Some(
-                                    (fraction + (f32::from(event.position.x) - start) / width)
+                                    (fraction + (f32::from(event.position.x) - start) / inner_width)
                                         .clamp(0.2, 0.8),
                                 );
                                 cx.notify();
@@ -2755,52 +2829,7 @@ impl Hero {
                         }),
                     )
                 })
-                .children((0..count).map(|ix| {
-                    let pane_width = if count == 1 {
-                        width
-                    } else if ix == 0 {
-                        width * fraction
-                    } else {
-                        width * (1.0 - fraction)
-                    };
-                    self.dock_pane(
-                        ix,
-                        count,
-                        pane_width,
-                        hint.filter(|(pane, _)| *pane == ix).map(|_| hint_opacity),
-                        window,
-                        cx,
-                    )
-                }))
-                .when(count == 2, |dock| {
-                    dock.child(
-                        div()
-                            .id("dock-divider")
-                            .absolute()
-                            .left(px(left_width - 4.0))
-                            .top_0()
-                            .bottom_0()
-                            .w(px(8.0))
-                            .cursor_col_resize()
-                            .occlude()
-                            .child(
-                                gpui::canvas(
-                                    |bounds, _, _| bounds,
-                                    |_, bounds, _, _| {
-                                        crate::diagnostics::dock_divider_bounds(bounds)
-                                    },
-                                )
-                                .size_full(),
-                            )
-                            .on_mouse_down(
-                                gpui::MouseButton::Left,
-                                cx.listener(move |hero, event: &gpui::MouseDownEvent, _, _| {
-                                    hero.panels.split_drag =
-                                        Some((f32::from(event.position.x), fraction));
-                                }),
-                            ),
-                    )
-                })
+                .child(content)
                 .when(!self.panels.open, |dock| {
                     dock.child(div().absolute().inset_0().occlude())
                 })
@@ -2926,8 +2955,9 @@ impl Hero {
             .min_w_0()
             .h_full()
             .overflow_hidden()
-            .border_l_1()
-            .border_color(p.alias_border_l3)
+            .when(ix > 0 || super::shell::pill_frame(window).is_none(), |pane| {
+                pane.border_l_1().border_color(p.alias_border_l3)
+            })
             .child(self.tab_strip(ix, count, window, cx))
             .child(body)
             .children(self.dragged_aside(cx).map(|_| {
