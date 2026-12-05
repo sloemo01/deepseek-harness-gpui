@@ -10,9 +10,10 @@ mod text_system;
 
 pub(crate) use text_system::WebTextSystem as SharedTextSystem;
 
-/// Whether `DSH_SHARED_TEXT` selects the shared text system over CoreText.
+/// Whether the shared text system is used; `DSH_SHARED_TEXT=0` selects
+/// CoreText instead, for comparing the two.
 pub(crate) fn selected() -> bool {
-    std::env::var_os("DSH_SHARED_TEXT").is_some_and(|value| value != "0")
+    std::env::var_os("DSH_SHARED_TEXT").is_none_or(|value| value != "0")
 }
 
 /// The web atlas's tile limit, which caps glyph size on both targets alike.
