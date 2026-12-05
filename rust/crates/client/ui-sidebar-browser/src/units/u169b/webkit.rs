@@ -367,7 +367,6 @@ impl WebKit {
                 let _: () = msg_send![layer, setMask: nil];
                 return;
             }
-            let flipped: BOOL = msg_send![layer, isGeometryFlipped];
             let view_flipped: BOOL = msg_send![self.view, isFlipped];
             let width = f64::from(f32::from(bounds.size.width));
             let height = f64::from(f32::from(bounds.size.height));
@@ -382,8 +381,8 @@ impl WebKit {
                 let top = f64::from(f32::from(rect.top() - bounds.top()));
                 let w = f64::from(f32::from(rect.size.width));
                 let h = f64::from(f32::from(rect.size.height));
-                // Layer y grows upward unless the view or layer is flipped.
-                let y = if (flipped == YES) != (view_flipped == YES) { top } else { height - top - h };
+                // The mask uses the web view's own coordinates, top-down when it is flipped.
+                let y = if view_flipped == YES { top } else { height - top - h };
                 CGPathAddRect(path, std::ptr::null(), NSRect::new(NSPoint::new(x, y), NSSize::new(w, h)));
             }
             let mask: id = msg_send![class!(CAShapeLayer), layer];
