@@ -469,9 +469,14 @@ pub fn render_schedule_create_card(
     if openable {
         if let Some(task) = task.clone() {
             let open = input.open_task_detail.clone();
-            card = card
-                .cursor_pointer()
-                .hover(move |style| style.bg(p.alias_card_fill_hover))
+            card = dsh_ui_prelude::hover_fade::fade_bg_detached(
+                card,
+                "schedule-create-card-fade",
+                p.alias_card_fill.into(),
+                p.alias_card_fill_hover.into(),
+                150,
+            )
+            .cursor_pointer()
                 .on_click(move |_, window, cx| open(task.id().to_owned(), window, cx));
         }
     }
