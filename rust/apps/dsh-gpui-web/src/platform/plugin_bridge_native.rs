@@ -1,27 +1,91 @@
-//! Native plugin-surface state. The WKWebView implementation lands with the
-//! plugin-document host; until then the shared shell keeps the same API and
-//! simply has no third-party surfaces.
+//! Native plugin surfaces: the plugin client runtime runs in a WKWebView
+//! locked to the owning Host, and GPUI places that view or one surface view
+//! over each rectangle it reserves. All bridge calls are asynchronous
+//! JavaScript evaluations; render code reads only their cached replies.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
 
-use gpui::{IntoElement, Styled, div};
+use dsh_client_ui_sidebar_browser::units::u169b::webkit;
+use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, div, px};
 
 use crate::app::plugin_bridge::{PluginSection, SlotEntry};
 
-pub(crate) fn set_modal(_modal: bool) {}
-pub(crate) fn ensure_mounted() {}
-pub(crate) fn sections() -> Vec<PluginSection> { Vec::new() }
-pub(crate) fn booting() -> bool { false }
-pub(crate) fn viewport(_id: String) -> impl IntoElement { div().size_full() }
-pub(crate) fn sweep() -> impl IntoElement { div().absolute().size_0() }
-pub(crate) fn pending(_id: Option<&str>) -> bool { false }
-pub(crate) fn catalog() -> Vec<SlotEntry> { Vec::new() }
-pub(crate) fn has_slot(_slot: &str) -> bool { false }
-pub(crate) fn measure(_id: &str) -> Option<(f32, f32)> { None }
-pub(crate) fn set_session(_session: Option<&str>) {}
-pub(crate) fn surface(_id: String, _content: String) -> impl IntoElement { div().size_full() }
-pub(crate) fn overlay(_id: &'static str, _slot: &'static str) -> impl IntoElement {
-    div().absolute().inset_0()
+const RUNTIME_PAGE: &str = "/gpui/plugin-runtime.html";
+const SURFACE_PAGE: &str = "/gpui/plugin-surface.html";
+const NATIVE_SECTIONS: [&str; 5] = ["general", "models", "agent-presets", "remote-connection", "plugins"];
+
+type Page = Rc<RefCell<webkit::WebKit>>;
+
+struct Runtime {
+    page: Page,
+    receiver: async_channel::Receiver<webkit::Event>,
+    shown: RefCell<Option<String>>,
+    ready: Cell<bool>,
+    next_eval: Cell<u64>,
+    pending: RefCell<HashMap<u64, EvalKind>>,
+    sections: RefCell<Cache<Vec<PluginSection>>>,
+    catalog: RefCell<Cache<Vec<SlotEntry>>>,
+    measures: RefCell<HashMap<String, Cache<Measure>>>,
+    session: RefCell<Option<String>>,
+}
+
+#[derive(Clone)]
+struct Cache<T> {
+    at: f64,
+    value: T,
+}
+
+impl<T: Default> Default for Cache<T> {
+    fn default() -> Self {
+        Self { at: f64::NEG_INFINITY, value: T::default() }
+    }
+}
+
+#[derive(Clone, Default)]
+struct Measure {
+    width: f32,
+    height: f32,
+    rects: Vec<(f64, f64, f64, f64)>,
+    valid: bool,
+}
+
+#[derive(Clone)]
+enum EvalKind {
+    Sections,
+    Catalog,
+    Measure(String),
+    Attach { surface: String, content: String },
+    Ignore,
+}
+
+struct Surface {
+    page: Page,
+    receiver: async_channel::Receiver<webkit::Event>,
+    attached: RefCell<Option<String>>,
+    attach_inflight: Cell<bool>,
+    painted: Cell<bool>,
+    measured: Cell<(f32, f32)>,
+    bounds: Cell<Option<Bounds<Pixels>>>,
+}
+
+enum SurfaceEntry {
+    Mounting,
+    Ready(Surface),
+}
+
+thread_local! {
+    static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
+    static RUNTIME_MOUNTING: Cell<bool> = const { Cell::new(false) };
+    static PAINTED: Cell<bool> = const { Cell::new(false) };
+    static LAST_PLACED: Cell<f64> = const { Cell::new(f64::NEG_INFINITY) };
+    static MODAL: Cell<bool> = const { Cell::new(false) };
+    static SURFACES: RefCell<HashMap<String, SurfaceEntry>> = RefCell::default();
+}
+
+pub(crate) fn set_modal(modal: bool) {
+    MODAL.set(modal);
 }
 
 /// A `'static` copy of `id`, leaked once per distinct value.
@@ -36,4 +100,574 @@ pub(crate) fn intern(id: &str) -> &'static str {
             leaked
         })
     })
+}
+
+fn host_parts() -> Option<(String, String)> {
+    Some((crate::transport::host_origin()?.to_owned(), crate::transport::host_cookie()?.to_owned()))
+}
+
+fn host_url(host: &str, path: &str) -> String {
+    format!("{}{}", host.trim_end_matches('/'), path)
+}
+
+fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Page, async_channel::Receiver<webkit::Event>) {
+    let (sender, receiver) = async_channel::unbounded();
+    let host = url::Url::parse(&host).expect("Host origin");
+    let page = webkit::WebKit::host_locked(host, "plugins", sender, cx, &cookie);
+    page.transparent();
+    (Rc::new(RefCell::new(page)), receiver)
+}
+
+/// Mount the hidden runtime web view once.
+pub(crate) fn ensure_mounted() {
+    if RUNTIME.with_borrow(|runtime| runtime.is_some()) || RUNTIME_MOUNTING.get() {
+        return;
+    }
+    let Some((host, cookie)) = host_parts() else {
+        return;
+    };
+    RUNTIME_MOUNTING.set(true);
+    let queued = crate::platform::with_app(move |cx| {
+        RUNTIME_MOUNTING.set(false);
+        let (page, receiver) = make_page(host.clone(), cookie, cx);
+        page.borrow_mut().load(&host_url(&host, RUNTIME_PAGE));
+        RUNTIME.with_borrow_mut(|slot| {
+            *slot = Some(Runtime {
+                page,
+                receiver,
+                shown: RefCell::default(),
+                ready: Cell::new(false),
+                next_eval: Cell::new(1),
+                pending: RefCell::default(),
+                sections: RefCell::default(),
+                catalog: RefCell::default(),
+                measures: RefCell::default(),
+                session: RefCell::default(),
+            });
+        });
+    });
+    if !queued {
+        RUNTIME_MOUNTING.set(false);
+    }
+}
+
+fn evaluate(runtime: &Runtime, kind: EvalKind, script: String) {
+    let id = runtime.next_eval.get();
+    runtime.next_eval.set(id + 1);
+    runtime.pending.borrow_mut().insert(id, kind);
+    runtime.page.borrow().evaluate(&script, id);
+}
+
+fn bridge_expression(call: &str) -> String {
+    format!(
+        "(function(){{var b=window.__dshPluginBridge;return b?JSON.stringify({call}):null}})()"
+    )
+}
+
+fn drain_runtime() {
+    let events = RUNTIME.with_borrow(|slot| {
+        let mut events = Vec::new();
+        if let Some(runtime) = slot.as_ref() {
+            while let Ok(event) = runtime.receiver.try_recv() {
+                events.push(event);
+            }
+        }
+        events
+    });
+    for event in events {
+        runtime_event(event);
+    }
+}
+
+fn runtime_event(event: webkit::Event) {
+    match event {
+        webkit::Event::PolicyInstalled(installed) => {
+            RUNTIME.with_borrow(|slot| {
+                if let Some(runtime) = slot.as_ref() {
+                    runtime.page.borrow_mut().install_policy(installed);
+                }
+            });
+        }
+        webkit::Event::Script { id, reply } => {
+            let kind = RUNTIME.with_borrow(|slot| {
+                slot.as_ref().and_then(|runtime| runtime.pending.borrow_mut().remove(&id))
+            });
+            match kind {
+                Some(EvalKind::Sections) => read_sections_reply(reply),
+                Some(EvalKind::Catalog) => read_catalog_reply(reply),
+                Some(EvalKind::Measure(surface)) => read_measure_reply(&surface, reply),
+                Some(EvalKind::Attach { surface, content }) => read_attach_reply(&surface, &content, reply),
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+}
+
+fn read_sections_reply(reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(rows) = serde_json::from_str::<Vec<serde_json::Value>>(&reply) else { return };
+    let sections = rows
+        .iter()
+        .filter_map(|row| {
+            let id = row.get("id")?.as_str()?.to_owned();
+            let label = row.get("label").and_then(|label| label.as_str()).unwrap_or(&id).to_owned();
+            (!NATIVE_SECTIONS.contains(&id.as_str())).then_some(PluginSection { id, label })
+        })
+        .collect();
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            let was = runtime.ready.replace(true);
+            runtime.sections.borrow_mut().value = sections;
+            if !was && let Some(shown) = runtime.shown.borrow().clone() {
+                show(runtime, &shown);
+            }
+        }
+    });
+}
+
+fn read_catalog_reply(reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(rows) = serde_json::from_str::<Vec<serde_json::Value>>(&reply) else { return };
+    let entries = rows
+        .iter()
+        .filter_map(|row| {
+            Some(SlotEntry {
+                slot: row.get("slot")?.as_str()?.to_owned(),
+                key: row.get("key").and_then(|value| value.as_str()).map(str::to_owned),
+                id: row.get("id").and_then(|value| value.as_str()).map(str::to_owned),
+                label: row.get("label").and_then(|value| value.as_str()).map(str::to_owned),
+            })
+        })
+        .collect();
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            runtime.catalog.borrow_mut().value = entries;
+        }
+    });
+}
+
+fn read_measure_reply(surface: &str, reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&reply) else { return };
+    let number = |name: &str| value.get(name).and_then(|value| value.as_f64());
+    let rects = value
+        .get("rects")
+        .and_then(|rects| rects.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|rect| {
+                    let field = |name: &str| rect.get(name).and_then(|value| value.as_f64());
+                    Some((field("x")?, field("y")?, field("width")?, field("height")?))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref()
+            && let (Some(width), Some(height)) = (number("width"), number("height"))
+        {
+            let mut measures = runtime.measures.borrow_mut();
+            let cache = measures.entry(surface.to_owned()).or_default();
+            cache.value = Measure { width: width as f32, height: height as f32, rects, valid: true };
+        }
+    });
+}
+
+fn read_attach_reply(surface: &str, content: &str, reply: Option<String>) {
+    let attached = reply.as_deref() == Some("true");
+    SURFACES.with_borrow(|surfaces| {
+        if let Some(SurfaceEntry::Ready(surface)) = surfaces.get(surface) {
+            surface.attach_inflight.set(false);
+            if attached {
+                *surface.attached.borrow_mut() = Some(content.to_owned());
+            }
+        }
+    });
+}
+
+fn read_measurements(surface: &Surface) {
+    while let Ok(event) = surface.receiver.try_recv() {
+        match event {
+            webkit::Event::PolicyInstalled(installed) => {
+                surface.page.borrow_mut().install_policy(installed);
+            }
+            webkit::Event::Script { id, reply } => {
+                // Surface views do not evaluate scripts themselves. Their
+                // runtime replies are keyed centrally; ignore anything else.
+                let _ = (id, reply);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Plugin settings sections the GPUI client does not draw natively.
+pub(crate) fn sections() -> Vec<PluginSection> {
+    ensure_mounted();
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return Vec::new() };
+        let now = crate::platform::date_now();
+        if now - runtime.sections.borrow().at > 250.0 {
+            runtime.sections.borrow_mut().at = now;
+            evaluate(runtime, EvalKind::Sections, bridge_expression("b.sections()"));
+        }
+        runtime.sections.borrow().value.clone()
+    })
+}
+
+/// Whether the runtime exists but has not answered yet.
+pub(crate) fn booting() -> bool {
+    ensure_mounted();
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        RUNTIME_MOUNTING.get() || slot.as_ref().is_some_and(|runtime| !runtime.ready.get())
+    })
+}
+
+fn show(runtime: &Runtime, id: &str) {
+    let changed = runtime.shown.borrow().as_deref() != Some(id);
+    *runtime.shown.borrow_mut() = Some(id.to_owned());
+    if changed {
+        let content = serde_json::json!({"kind":"settings.section","id":id}).to_string();
+        evaluate(runtime, EvalKind::Ignore, bridge_expression(&format!("(b.show({content}),true)")));
+    }
+}
+
+fn hide(runtime: &Runtime) {
+    runtime.page.borrow_mut().hide();
+    if runtime.shown.borrow_mut().take().is_some() {
+        evaluate(runtime, EvalKind::Ignore, bridge_expression("(b.clear(),true)"));
+    }
+}
+
+/// The area the plugin surface `id` covers; shows it there while painted.
+pub(crate) fn viewport(id: String) -> impl IntoElement {
+    gpui::canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |bounds, hitbox, window, _cx| {
+            ensure_mounted();
+            drain_runtime();
+            if MODAL.get() {
+                return;
+            }
+            RUNTIME.with_borrow(|slot| {
+                let Some(runtime) = slot.as_ref() else { return };
+                show(runtime, &id);
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                if visible.is_empty() {
+                    return;
+                }
+                let covers: Vec<(Bounds<Pixels>, f32)> = window
+                    .occlusions_above(&hitbox)
+                    .into_iter()
+                    .chain(dsh_ui_prelude::hint::bubble_bounds())
+                    .chain(window.tooltip_bounds())
+                    .map(|cover| (cover, 0.0))
+                    .collect();
+                let mut page = runtime.page.borrow_mut();
+                page.present(visible, window);
+                page.cut_out(visible, &covers);
+                LAST_PLACED.set(crate::platform::date_now());
+                PAINTED.set(true);
+            });
+        },
+    )
+    .size_full()
+}
+
+/// Hides views no viewport painted this frame and polls the asynchronous bridge.
+pub(crate) fn sweep() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        |_, (), window, _cx| {
+            ensure_mounted();
+            drain_runtime();
+            MODAL.set(false);
+            if booting() || crate::platform::date_now() - LAST_PLACED.get() < 400.0 {
+                window.request_animation_frame();
+            }
+            if !PAINTED.replace(false) {
+                RUNTIME.with_borrow(|slot| {
+                    if let Some(runtime) = slot.as_ref() {
+                        hide(runtime);
+                    }
+                });
+            }
+            SURFACES.with_borrow(|surfaces| {
+                for surface in surfaces.values() {
+                    if let SurfaceEntry::Ready(surface) = surface {
+                        read_measurements(surface);
+                        if !surface.painted.replace(false) {
+                            surface.page.borrow_mut().hide();
+                        }
+                    }
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
+}
+
+/// Whether the selected surface has not been shown yet.
+pub(crate) fn pending(id: Option<&str>) -> bool {
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return true };
+        !runtime.ready.get() || id.is_some_and(|id| runtime.shown.borrow().as_deref() != Some(id))
+    })
+}
+
+/// Third-party registrations of the slots GPUI hosts.
+pub(crate) fn catalog() -> Vec<SlotEntry> {
+    ensure_mounted();
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return Vec::new() };
+        let now = crate::platform::date_now();
+        if now - runtime.catalog.borrow().at > 250.0 {
+            runtime.catalog.borrow_mut().at = now;
+            evaluate(runtime, EvalKind::Catalog, bridge_expression("b.catalog()"));
+        }
+        runtime.catalog.borrow().value.clone()
+    })
+}
+
+/// Whether some third-party plugin registered into `slot`.
+pub(crate) fn has_slot(slot: &str) -> bool {
+    catalog().iter().any(|entry| entry.slot == slot)
+}
+
+/// Content size of surface `id` in CSS pixels, once attached.
+pub(crate) fn measure(id: &str) -> Option<(f32, f32)> {
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let runtime = slot.as_ref()?;
+        let now = crate::platform::date_now();
+        let stale = {
+            let measures = runtime.measures.borrow();
+            !measures.contains_key(id) || now - measures.get(id).map_or(f64::NEG_INFINITY, |cache| cache.at) > 250.0
+        };
+        if stale {
+            let script = bridge_expression(&format!("b.measure({})", serde_json::to_string(id).ok()?));
+            runtime.measures.borrow_mut().entry(id.to_owned()).or_default().at = now;
+            evaluate(runtime, EvalKind::Measure(id.to_owned()), script);
+        }
+        let measures = runtime.measures.borrow();
+        let measure = &measures.get(id)?.value;
+        measure.valid.then_some((measure.width, measure.height))
+    })
+}
+
+fn measured_rects(id: &str) -> Vec<(f64, f64, f64, f64)> {
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        slot.as_ref()
+            .and_then(|runtime| runtime.measures.borrow().get(id).map(|cache| cache.value.rects.clone()))
+            .unwrap_or_default()
+    })
+}
+
+/// Scope session-scoped plugin entries render in.
+pub(crate) fn set_session(session: Option<&str>) {
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return };
+        if runtime.session.borrow().as_deref() == session {
+            return;
+        }
+        *runtime.session.borrow_mut() = session.map(str::to_owned);
+        let value = session.map_or("undefined".to_owned(), |session| serde_json::to_string(session).unwrap_or_else(|_| "undefined".to_owned()));
+        evaluate(runtime, EvalKind::Ignore, bridge_expression(&format!("(b.setSession({value}),true)")));
+    });
+}
+
+fn queue_surface(id: &str) {
+    let Some((host, cookie)) = host_parts() else { return };
+    let id_owned = id.to_owned();
+    let id_for_page = id.to_owned();
+    crate::platform::with_app(move |cx| {
+        let (page, receiver) = make_page(host.clone(), cookie, cx);
+        page.borrow_mut().load(&host_url(&host, SURFACE_PAGE));
+        SURFACES.with_borrow_mut(|surfaces| {
+            if matches!(surfaces.get(&id_for_page), Some(SurfaceEntry::Mounting)) {
+                surfaces.insert(
+                    id_for_page,
+                    SurfaceEntry::Ready(Surface {
+                        page,
+                        receiver,
+                        attached: RefCell::default(),
+                        attach_inflight: Cell::new(false),
+                        painted: Cell::new(false),
+                        measured: Cell::new((0.0, 0.0)),
+                        bounds: Cell::new(None),
+                    }),
+                );
+            }
+        });
+        let _ = id_owned;
+    });
+}
+
+fn attach(runtime: &Runtime, id: &str, content: &str, surface: &Surface) {
+    if surface.attach_inflight.replace(true) {
+        return;
+    }
+    let script = bridge_expression(&format!(
+        "b.attach({}, {})",
+        serde_json::to_string(id).unwrap_or_else(|_| "null".to_owned()),
+        content
+    ));
+    evaluate(
+        runtime,
+        EvalKind::Attach { surface: id.to_owned(), content: content.to_owned() },
+        script,
+    );
+}
+
+/// The area surface `id` covers, showing `content` (the JSON of a runtime
+/// `SurfaceContent`) there while painted.
+pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
+    gpui::canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |bounds, hitbox, window, _cx| {
+            ensure_mounted();
+            drain_runtime();
+            if MODAL.get() {
+                return;
+            }
+            SURFACES.with_borrow_mut(|surfaces| {
+                if !surfaces.contains_key(&id) {
+                    surfaces.insert(id.clone(), SurfaceEntry::Mounting);
+                    queue_surface(&id);
+                }
+                let Some(SurfaceEntry::Ready(surface)) = surfaces.get(&id) else {
+                    window.request_animation_frame();
+                    return;
+                };
+                read_measurements(surface);
+                RUNTIME.with_borrow(|slot| {
+                    if let Some(runtime) = slot.as_ref()
+                        && surface.attached.borrow().as_deref() != Some(content.as_str())
+                    {
+                        attach(runtime, &id, &content, surface);
+                        window.request_animation_frame();
+                    }
+                });
+                if let Some(size) = measure(&id)
+                    && surface.measured.replace(size) != size
+                {
+                    window.request_animation_frame();
+                }
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                if visible.is_empty() {
+                    return;
+                }
+                surface.bounds.set(Some(visible));
+                let covers: Vec<(Bounds<Pixels>, f32)> = window
+                    .occlusions_above(&hitbox)
+                    .into_iter()
+                    .chain(dsh_ui_prelude::hint::bubble_bounds())
+                    .chain(window.tooltip_bounds())
+                    .map(|cover| (cover, 0.0))
+                    .collect();
+                let mut page = surface.page.borrow_mut();
+                page.present(visible, window);
+                page.cut_out(visible, &covers);
+                LAST_PLACED.set(crate::platform::date_now());
+                surface.painted.set(true);
+            });
+        },
+    )
+    .size_full()
+}
+
+/// Rectangles outside `rects`, in window coordinates, for a frame at
+/// `bounds`. The web view cuts these away, leaving only painted content.
+fn inverse_covers(bounds: Bounds<Pixels>, rects: &[(f64, f64, f64, f64)]) -> Vec<(Bounds<Pixels>, f32)> {
+    let width = f32::from(bounds.size.width);
+    let height = f32::from(bounds.size.height);
+    if width <= 0.0 || height <= 0.0 {
+        return Vec::new();
+    }
+    let mut xs = vec![0.0_f32, width];
+    for (_, _, w, _) in rects {
+        // x edges are inserted below per rect.
+        let _ = w;
+    }
+    for (x, _, w, _) in rects {
+        xs.push((*x as f32).clamp(0.0, width));
+        xs.push((*x as f32 + *w as f32).clamp(0.0, width));
+    }
+    xs.sort_by(f32::total_cmp);
+    xs.dedup();
+    let mut holes = Vec::new();
+    for pair in xs.windows(2) {
+        let (left, right) = (pair[0], pair[1]);
+        if right - left < 0.5 {
+            continue;
+        }
+        let middle = (left + right) / 2.0;
+        let mut spans: Vec<(f32, f32)> = rects
+            .iter()
+            .filter(|(x, _, w, _)| middle >= *x as f32 && middle <= *x as f32 + *w as f32)
+            .map(|(_, y, _, h)| ((*y as f32).clamp(0.0, height), (*y as f32 + *h as f32).clamp(0.0, height)))
+            .collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut cursor = 0.0;
+        for (top, bottom) in spans {
+            if top > cursor {
+                holes.push((local_rect(bounds, left, cursor, right - left, top - cursor), 0.0));
+            }
+            cursor = cursor.max(bottom);
+        }
+        if cursor < height {
+            holes.push((local_rect(bounds, left, cursor, right - left, height - cursor), 0.0));
+        }
+    }
+    holes
+}
+
+fn local_rect(bounds: Bounds<Pixels>, x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
+    Bounds::new(
+        bounds.origin + gpui::point(px(x), px(y)),
+        gpui::size(px(width), px(height)),
+    )
+}
+
+/// A window-sized surface for overlay slots: only the rectangles its content
+/// paints are visible and take input.
+pub(crate) fn overlay(id: &'static str, slot: &'static str) -> impl IntoElement {
+    let content = serde_json::json!({ "kind": "slot", "slot": slot }).to_string();
+    div()
+        .absolute()
+        .inset_0()
+        .child(surface(id.to_owned(), content))
+        .child(
+            gpui::canvas(
+                |_, _, _| {},
+                move |_, (), window, _cx| {
+                    // Keep measuring even when the seat's own paint did not
+                    // need a repaint; empty and nonempty overlays both change here.
+                    let _ = measure(id);
+                    let rects = measured_rects(id);
+                    SURFACES.with_borrow(|surfaces| {
+                        let Some(SurfaceEntry::Ready(surface)) = surfaces.get(id) else {
+                            window.request_animation_frame();
+                            return;
+                        };
+                        let Some(bounds) = surface.bounds.get() else { return };
+                        let covers = inverse_covers(bounds, &rects);
+                        surface.page.borrow_mut().cut_out(bounds, &covers);
+                        if !rects.is_empty() {
+                            window.request_animation_frame();
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_0(),
+        )
 }

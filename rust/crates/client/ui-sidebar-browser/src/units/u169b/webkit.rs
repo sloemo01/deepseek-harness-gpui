@@ -93,6 +93,18 @@ pub enum Event {
         command: Annotate,
         reply: Option<String>,
     },
+    /// Reply to an `evaluate` call: the JavaScript string result, or `None`
+    /// for null, undefined, a non-string value or a script error.
+    Script { id: u64, reply: Option<String> },
+}
+
+/// Which origin navigations may leave or enter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavigationPolicy {
+    /// A guest page: the owning application's origin is blocked.
+    Guest,
+    /// An application-owned page: navigation stays on the exact Host origin.
+    HostLocked,
 }
 
 /// A command for the page annotator (`annotate.js`).
@@ -140,6 +152,7 @@ const ANNOTATE_JS: &str = include_str!("annotate.js");
 struct Delegate {
     events: async_channel::Sender<Event>,
     host: Url,
+    policy: NavigationPolicy,
     navigation: id,
 }
 
@@ -156,6 +169,9 @@ pub struct WebKit {
     /// The annotator's content world. WebKit tears a world down, scripts and
     /// all, once nothing holds it, so the view keeps it for its lifetime.
     annotate_world: StrongPtr,
+    /// Cookie header sent on the first document request while WebKit's cookie
+    /// store finishes installing it for later subresources and RPCs.
+    initial_cookie: Option<String>,
 }
 
 #[derive(Default)]
@@ -163,14 +179,25 @@ struct WebKitStores(HashMap<String, StrongPtr>);
 
 impl Global for WebKitStores {}
 
-fn allowed(raw: &str, host: &Url) -> bool {
+fn same_origin(url: &Url, host: &Url) -> bool {
+    url.scheme() == host.scheme()
+        && url.host_str() == host.host_str()
+        && url.port_or_known_default() == host.port_or_known_default()
+}
+
+fn allowed(raw: &str, host: &Url, policy: NavigationPolicy) -> bool {
     let Ok(url) = Url::parse(raw) else {
         return false;
     };
-    parse_browser_address(raw, Some(host.as_str())).is_ok()
-        && !(url.port() == host.port()
-            && (url.host_str() == host.host_str()
-                || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
+    match policy {
+        NavigationPolicy::HostLocked => same_origin(&url, host),
+        NavigationPolicy::Guest => {
+            parse_browser_address(raw, Some(host.as_str())).is_ok()
+                && !(url.port() == host.port()
+                    && (url.host_str() == host.host_str()
+                        || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
+        }
+    }
 }
 
 unsafe fn string(value: id) -> Option<String> {
@@ -204,10 +231,12 @@ extern "C" fn policy(this: &Object, _: Sel, _: id, action: id, reply: *const c_v
         };
         let main = main == YES;
         let destination = url(msg_send![request, URL]);
-        let permitted = !main
-            || destination
+        let permitted = match state.policy {
+            NavigationPolicy::Guest if !main => true,
+            _ => destination
                 .as_deref()
-                .is_some_and(|url| allowed(url, &state.host));
+                .is_some_and(|url| allowed(url, &state.host, state.policy)),
+        };
         let download: BOOL = msg_send![action, shouldPerformDownload];
         (*(reply.cast::<Block<(isize,), ()>>())).call((isize::from(permitted && download == NO),));
     }
@@ -224,7 +253,7 @@ extern "C" fn popup(this: &Object, _: Sel, _: id, _: id, action: id, _: id) -> i
             && stream == nil
             && method.as_deref() == Some("GET")
             && let Some(url) = url(msg_send![request, URL])
-            && allowed(&url, &state.host)
+            && allowed(&url, &state.host, state.policy)
         {
             let _ = state.events.try_send(Event::Popup(url));
         }
@@ -322,12 +351,89 @@ fn delegate_class() -> &'static Class {
     })
 }
 
+unsafe fn ns_string(text: &str) -> id {
+    let value = CString::new(text).unwrap_or_else(|_| CString::new("").unwrap());
+    unsafe { msg_send![class!(NSString), stringWithUTF8String: value.as_ptr()] }
+}
+
+/// Install a Cookie header's pairs in the web view's isolated store. The
+/// values stay in WebKit-owned memory; they are never logged or exposed here.
+unsafe fn install_cookies(configuration: id, host: &Url, cookie_header: &str) {
+    unsafe {
+        let store: id = msg_send![configuration, websiteDataStore];
+        let cookie_store: id = msg_send![store, httpCookieStore];
+        if cookie_store == nil {
+            return;
+        }
+        let Some(domain) = host.host_str() else {
+            return;
+        };
+        for pair in cookie_header.split(';') {
+            let pair = pair.trim();
+            let Some((name, value)) = pair.split_once('=') else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let properties: id = msg_send![class!(NSMutableDictionary), new];
+            for (key, object) in [
+                ("Name", name),
+                ("Value", value),
+                ("Domain", domain),
+                ("Path", "/"),
+            ] {
+                let key = ns_string(key);
+                let object = ns_string(object);
+                let _: () = msg_send![properties, setObject: object forKey: key];
+            }
+            let cookie: id = msg_send![class!(NSHTTPCookie), cookieWithProperties: properties];
+            let _: () = msg_send![properties, release];
+            if cookie == nil {
+                continue;
+            }
+            let completion = ConcreteBlock::new(|| {}).copy();
+            let _: () = msg_send![cookie_store, setCookie: cookie completionHandler: &*completion];
+        }
+    }
+}
+
 impl WebKit {
     pub fn new(
         host: Url,
         workspace: &str,
         events: async_channel::Sender<Event>,
         cx: &mut App,
+    ) -> Self {
+        Self::with_policy(host, workspace, events, cx, NavigationPolicy::Guest, None)
+    }
+
+    /// A view locked to `host`; `cookie_header` is installed in its
+    /// non-persistent store before the first load.
+    pub fn host_locked(
+        host: Url,
+        workspace: &str,
+        events: async_channel::Sender<Event>,
+        cx: &mut App,
+        cookie_header: &str,
+    ) -> Self {
+        Self::with_policy(
+            host,
+            workspace,
+            events,
+            cx,
+            NavigationPolicy::HostLocked,
+            Some(cookie_header),
+        )
+    }
+
+    fn with_policy(
+        host: Url,
+        workspace: &str,
+        events: async_channel::Sender<Event>,
+        cx: &mut App,
+        policy: NavigationPolicy,
+        cookie_header: Option<&str>,
     ) -> Self {
         unsafe {
             let store = cx
@@ -380,10 +486,18 @@ impl WebKit {
             let json: id = msg_send![class!(NSString), stringWithUTF8String: rules.as_ptr()];
             let name = CString::new(format!("dsh-guest-host{port}")).unwrap();
             let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
-            let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
-            let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
+            if policy == NavigationPolicy::Guest {
+                let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
+                let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
+            } else {
+                let _: () = msg_send![retained, release];
+                let _ = events.try_send(Event::PolicyInstalled(true));
+            }
             let store = *store;
             let _: () = msg_send![configuration, setWebsiteDataStore: store];
+            if let Some(cookie_header) = cookie_header {
+                install_cookies(configuration, &host, cookie_header);
+            }
             let view: id = msg_send![web_view_class(), alloc];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
             let view: id = msg_send![view, initWithFrame: frame configuration: configuration];
@@ -392,7 +506,8 @@ impl WebKit {
                 "state",
                 Box::into_raw(Box::new(Delegate {
                     events,
-                    host,
+                    host: host.clone(),
+                    policy,
                     navigation: nil,
                 }))
                 .cast::<c_void>(),
@@ -413,6 +528,7 @@ impl WebKit {
                 mask_key: String::new(),
                 corners: None,
                 annotate_world: StrongPtr::retain(world),
+                initial_cookie: cookie_header.map(str::to_owned),
             }
         }
     }
@@ -558,6 +674,17 @@ impl WebKit {
         }
     }
 
+    /// Make the page background transparent so GPUI remains visible wherever
+    /// the document itself paints nothing.
+    pub fn transparent(&self) {
+        unsafe {
+            let _: () = msg_send![self.view, setOpaque: NO];
+            let key = ns_string("drawsBackground");
+            let value: id = msg_send![class!(NSNumber), numberWithBool: NO];
+            let _: () = msg_send![self.view, setValue: value forKey: key];
+        }
+    }
+
     pub fn hide(&mut self) {
         HOLES.with_borrow_mut(|holes| holes.remove(&(self.view as usize)));
         if self.visible {
@@ -621,12 +748,17 @@ impl WebKit {
         };
         unsafe {
             let state = &*delegate(&*self.delegate);
-            if !allowed(url, &state.host) {
+            if !allowed(url, &state.host, state.policy) {
                 return false;
             }
             let value: id = msg_send![class!(NSString), stringWithUTF8String: value.as_ptr()];
             let url: id = msg_send![class!(NSURL), URLWithString: value];
-            let request: id = msg_send![class!(NSURLRequest), requestWithURL: url];
+            let request: id = msg_send![class!(NSMutableURLRequest), requestWithURL: url];
+            if let Some(cookie) = self.initial_cookie.take() {
+                let value = ns_string(&cookie);
+                let key = ns_string("Cookie");
+                let _: () = msg_send![request, setValue: value forHTTPHeaderField: key];
+            }
             let navigation: id = msg_send![self.view, loadRequest: request];
             navigation != nil
         }
@@ -645,10 +777,31 @@ impl WebKit {
     ) -> Result<BrowserTarget, BrowserAddressFailure> {
         let state = unsafe { &*delegate(&*self.delegate) };
         let target = parse_browser_address(value, Some(state.host.as_str()))?;
-        if allowed(&target.url, &state.host) {
+        if allowed(&target.url, &state.host, state.policy) {
             Ok(target)
         } else {
             Err(BrowserAddressFailure::ApplicationOrigin)
+        }
+    }
+
+    /// Run `script` in the page's main world. String results arrive as
+    /// [`Event::Script`]; every other result and script errors reply `None`.
+    pub fn evaluate(&self, script: &str, id: u64) {
+        unsafe {
+            let events = (*delegate(&*self.delegate)).events.clone();
+            let source = CString::new(script).unwrap_or_else(|_| CString::new("null").unwrap());
+            let source: id = msg_send![class!(NSString), stringWithUTF8String: source.as_ptr()];
+            let completion = ConcreteBlock::new(move |result: id, error: id| {
+                let text: BOOL = if result == nil {
+                    NO
+                } else {
+                    msg_send![result, isKindOfClass: class!(NSString)]
+                };
+                let reply = if error == nil && text == YES { string(result) } else { None };
+                let _ = events.try_send(Event::Script { id, reply });
+            })
+            .copy();
+            let _: () = msg_send![self.view, evaluateJavaScript: source completionHandler: &*completion];
         }
     }
 
@@ -702,7 +855,7 @@ impl WebKit {
         unsafe {
             let state = &*delegate(&*self.delegate);
             let mut target = url(msg_send![self.view, URL]).and_then(|url| {
-                allowed(&url, &state.host)
+                allowed(&url, &state.host, state.policy)
                     .then(|| parse_browser_address(&url, None).ok())
                     .flatten()
             });
@@ -751,11 +904,21 @@ mod tests {
     #[test]
     fn guest_navigation_blocks_host_aliases_and_credentials() {
         let host = Url::parse("http://127.0.0.1:39847").unwrap();
-        assert!(!allowed("http://localhost:39847/settings", &host));
-        assert!(!allowed("http://[::1]:39847/", &host));
-        assert!(!allowed("https://user@example.com/", &host));
-        assert!(!allowed("file:///etc/hosts", &host));
-        assert!(allowed("https://example.com/", &host));
-        assert!(allowed("http://localhost:39848/", &host));
+        assert!(!allowed("http://localhost:39847/settings", &host, NavigationPolicy::Guest));
+        assert!(!allowed("http://[::1]:39847/", &host, NavigationPolicy::Guest));
+        assert!(!allowed("https://user@example.com/", &host, NavigationPolicy::Guest));
+        assert!(!allowed("file:///etc/hosts", &host, NavigationPolicy::Guest));
+        assert!(allowed("https://example.com/", &host, NavigationPolicy::Guest));
+        assert!(allowed("http://localhost:39848/", &host, NavigationPolicy::Guest));
+    }
+
+    #[test]
+    fn host_locked_navigation_stays_on_exact_origin() {
+        let host = Url::parse("http://127.0.0.1:39847").unwrap();
+        assert!(allowed("http://127.0.0.1:39847/gpui/plugin-runtime.html", &host, NavigationPolicy::HostLocked));
+        assert!(!allowed("http://localhost:39847/gpui/plugin-runtime.html", &host, NavigationPolicy::HostLocked));
+        assert!(!allowed("http://127.0.0.1:39848/", &host, NavigationPolicy::HostLocked));
+        assert!(!allowed("https://127.0.0.1:39847/", &host, NavigationPolicy::HostLocked));
+        assert!(!allowed("https://example.com/", &host, NavigationPolicy::HostLocked));
     }
 }

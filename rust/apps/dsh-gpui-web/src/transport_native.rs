@@ -48,6 +48,11 @@ pub(crate) fn host_origin() -> Option<&'static str> {
     CONNECTION.get().map(|(connection, _)| origin(&connection.base_url))
 }
 
+/// Cookie header of the connected Host, once connected.
+pub(crate) fn host_cookie() -> Option<&'static str> {
+    CONNECTION.get().map(|(connection, _)| connection.cookie.as_str())
+}
+
 fn absolute(base: &str, url: &str) -> String {
     if url.starts_with("http://") || url.starts_with("https://") {
         url.to_owned()

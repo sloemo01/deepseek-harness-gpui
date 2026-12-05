@@ -109,6 +109,7 @@ impl BrowserTabView {
                             break;
                         }
                     }
+                    super::webkit::Event::Script { .. } => {}
                     // This view offers no annotator.
                     super::webkit::Event::Annotate { .. } => {}
                     super::webkit::Event::Popup(url) => {

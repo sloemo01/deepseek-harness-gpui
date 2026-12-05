@@ -570,6 +570,7 @@ impl BrowserPane {
             webkit::Event::Popup(url) => {
                 native.page.borrow_mut().load(&url);
             }
+            webkit::Event::Script { .. } => {}
             // `block` answers nothing worth reading.
             webkit::Event::Annotate { command: webkit::Annotate::Block, .. } => {}
             webkit::Event::Annotate { command: webkit::Annotate::Copy, reply } => {
