@@ -681,7 +681,6 @@ impl Style {
             );
         }
 
-        #[cfg(target_arch = "wasm32")]
         window.paint_inset_shadows(bounds, corner_radii, &self.inset_box_shadow, smooth_corners);
 
         continuation(window, cx);

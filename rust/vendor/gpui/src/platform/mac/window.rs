@@ -396,6 +396,9 @@ struct MacWindowState {
     /// `wgpu` drawing into the Metal renderer's layer, when `GPUI_RENDERER=wgpu`.
     #[cfg(feature = "wgpu-renderer")]
     gpu: Option<crate::platform::gpu_renderer::GpuRenderer>,
+    /// The atlas `gpu` draws from, handed to gpui in place of Metal's.
+    #[cfg(feature = "wgpu-renderer")]
+    gpu_atlas: Option<Arc<crate::platform::gpu_renderer::atlas::WebAtlas>>,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
     event_callback: Option<Box<dyn FnMut(PlatformInput) -> crate::DispatchEventResult>>,
     activate_callback: Option<Box<dyn FnMut(bool)>>,
@@ -701,6 +704,8 @@ impl MacWindow {
                 ),
                 #[cfg(feature = "wgpu-renderer")]
                 gpu: None,
+                #[cfg(feature = "wgpu-renderer")]
+                gpu_atlas: None,
                 request_frame_callback: None,
                 event_callback: None,
                 activate_callback: None,
@@ -1479,10 +1484,10 @@ impl PlatformWindow for MacWindow {
     fn draw(&self, scene: &crate::Scene) {
         let mut this = self.0.lock();
         #[cfg(feature = "wgpu-renderer")]
-        if this.gpu.is_some() {
+        if let Some(atlas) = this.gpu_atlas.clone() {
             let size = this.content_size().to_device_pixels(this.scale_factor());
             if let Some(gpu) = this.gpu.as_mut() {
-                gpu.draw(scene, size);
+                gpu.draw(scene, &atlas, size);
             }
             return;
         }
@@ -1490,7 +1495,19 @@ impl PlatformWindow for MacWindow {
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-        self.0.lock().renderer.sprite_atlas().clone()
+        let this = self.0.lock();
+        #[cfg(feature = "wgpu-renderer")]
+        if let Some(atlas) = &this.gpu_atlas {
+            return atlas.clone();
+        }
+        this.renderer.sprite_atlas().clone()
+    }
+
+    fn draws_scene_effects(&self) -> bool {
+        #[cfg(feature = "wgpu-renderer")]
+        return self.0.lock().gpu.is_some();
+        #[cfg(not(feature = "wgpu-renderer"))]
+        false
     }
 
     fn gpu_specs(&self) -> Option<crate::GpuSpecs> {
@@ -2124,6 +2141,7 @@ fn start_gpu_renderer(window: &MacWindow) {
             log::info!("gpui renderer: wgpu {}", gpu.describe());
             eprintln!("gpui renderer: wgpu {}", gpu.describe());
             state.gpu = Some(gpu);
+            state.gpu_atlas = Some(Arc::new(crate::platform::gpu_renderer::atlas::WebAtlas::new()));
         }
         Err(error) => log::error!("gpui renderer: wgpu failed, using Metal: {error:#}"),
     }

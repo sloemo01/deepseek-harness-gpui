@@ -852,6 +852,8 @@ pub struct Window {
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     glyph_highlight: Option<(Bounds<Pixels>, Hsla, f32)>,
     glyph_edge_fade: [f32; 4],
+    /// See [`PlatformWindow::draws_scene_effects`]; fixed for the window's life.
+    scene_effects: bool,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     pub(crate) image_cache_stack: Vec<AnyImageCache>,
     pub(crate) rendered_frame: Frame,
@@ -992,6 +994,7 @@ impl Window {
 
         let display_id = platform_window.display().map(|display| display.id());
         let sprite_atlas = platform_window.sprite_atlas();
+        let scene_effects = platform_window.draws_scene_effects();
         let mouse_position = platform_window.mouse_position();
         let modifiers = platform_window.modifiers();
         let capslock = platform_window.capslock();
@@ -1238,6 +1241,7 @@ impl Window {
             content_mask_stack: Vec::new(),
             glyph_highlight: None,
             glyph_edge_fade: [0.; 4],
+            scene_effects,
             element_opacity: 1.0,
             requested_autoscroll: None,
             rendered_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
@@ -2901,7 +2905,7 @@ impl Window {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            false
+            self.scene_effects
         }
     }
 
@@ -2939,7 +2943,6 @@ impl Window {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
     pub(crate) fn paint_inset_shadows(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -2948,6 +2951,9 @@ impl Window {
         smooth_corners: bool,
     ) {
         self.invalidator.debug_assert_paint();
+        if !self.scene_effects {
+            return;
+        }
         let scale = self.scale_factor();
         for shadow in shadows.iter().rev() {
             if shadow.color.a == 0.0
@@ -3020,6 +3026,19 @@ impl Window {
         saturation: f32,
         smooth_corners: bool,
     ) {
+        self.paint_backdrop_quad(bounds, corners, blur, saturation, smooth_corners);
+    }
+
+    /// A quad whose `backdrop_filter` blurs what is drawn under it, for
+    /// renderers that draw scene effects.
+    fn paint_backdrop_quad(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        blur: Pixels,
+        saturation: f32,
+        smooth_corners: bool,
+    ) {
         self.invalidator.debug_assert_paint();
         let scale = self.scale_factor();
         let opacity = self.element_opacity();
@@ -3044,8 +3063,11 @@ impl Window {
         corners: Corners<Pixels>,
         blur: Pixels,
         saturation: f32,
-        _smooth_corners: bool,
+        smooth_corners: bool,
     ) {
+        if self.scene_effects {
+            return self.paint_backdrop_quad(bounds, corners, blur, saturation, smooth_corners);
+        }
         self.invalidator.debug_assert_paint();
         let scale = self.scale_factor();
         let opacity = self.element_opacity();
@@ -3221,7 +3243,6 @@ impl Window {
         Ok(())
     }
 
-    #[cfg(target_family = "wasm")]
     pub(crate) fn with_glyph_highlight(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -3235,7 +3256,6 @@ impl Window {
     }
 
     /// Apply horizontal alpha ramps to glyphs painted inside this callback.
-    #[cfg(target_family = "wasm")]
     pub fn with_glyph_edge_fade(
         &mut self,
         bounds: Bounds<Pixels>,

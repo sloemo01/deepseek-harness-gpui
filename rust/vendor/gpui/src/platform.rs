@@ -529,6 +529,11 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn draw(&self, scene: &Scene);
     fn completed_frame(&self) {}
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas>;
+    /// Whether the renderer draws the scene fields beyond the Metal set: smooth
+    /// corners, inset shadows, backdrop-filter quads and glyph highlight/fade.
+    fn draws_scene_effects(&self) -> bool {
+        false
+    }
 
     // macOS specific methods
     fn get_title(&self) -> String {

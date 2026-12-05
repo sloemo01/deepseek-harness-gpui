@@ -1001,6 +1001,10 @@ impl PlatformWindow for WebWindow {
         self.0.state.borrow().atlas.clone()
     }
 
+    fn draws_scene_effects(&self) -> bool {
+        true
+    }
+
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         None
     }

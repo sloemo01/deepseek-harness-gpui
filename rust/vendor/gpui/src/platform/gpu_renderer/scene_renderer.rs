@@ -614,7 +614,10 @@ impl SceneRenderer {
                 ),
             };
             if !self.seen.contains(&label) {
+                #[cfg(target_arch = "wasm32")]
                 web_sys::console::log_1(&format!("gpui renderer: drew {label}").into());
+                #[cfg(not(target_arch = "wasm32"))]
+                log::info!("gpui renderer: drew {label}");
                 self.seen.insert(label);
             }
         }
@@ -647,7 +650,11 @@ impl SceneRenderer {
         for spec in std::mem::take(&mut self.pending_textures) {
             let format = match spec.id.kind {
                 AtlasTextureKind::Monochrome => wgpu::TextureFormat::R8Unorm,
+                // Native rasterizers produce BGRA, as Metal's atlas stores it.
+                #[cfg(target_arch = "wasm32")]
                 AtlasTextureKind::Polychrome => wgpu::TextureFormat::Rgba8Unorm,
+                #[cfg(not(target_arch = "wasm32"))]
+                AtlasTextureKind::Polychrome => wgpu::TextureFormat::Bgra8Unorm,
             };
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("atlas"),

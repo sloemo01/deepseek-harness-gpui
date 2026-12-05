@@ -150,7 +150,6 @@ pub struct StyledText {
     runs: Option<Vec<TextRun>>,
     delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
     layout: TextLayout,
-    #[cfg(target_family = "wasm")]
     glyph_highlight: Option<(crate::Hsla, f32)>,
 }
 
@@ -162,7 +161,6 @@ impl StyledText {
             runs: None,
             delayed_highlights: None,
             layout: TextLayout::default(),
-            #[cfg(target_family = "wasm")]
             glyph_highlight: None,
         }
     }
@@ -173,7 +171,6 @@ impl StyledText {
     }
 
     /// Overlay a diagonal sweep on the shaped glyphs, with an offset in text widths.
-    #[cfg(target_family = "wasm")]
     pub fn with_glyph_highlight(mut self, tint: crate::Hsla, offset: f32) -> Self {
         self.glyph_highlight = Some((tint, offset));
         self
@@ -306,7 +303,6 @@ impl Element for StyledText {
         window: &mut Window,
         cx: &mut App,
     ) {
-        #[cfg(target_family = "wasm")]
         if let Some((tint, offset)) = self.glyph_highlight {
             // Highlighted status text changes constantly and is not selectable.
             let scope = window.text_scope.take();

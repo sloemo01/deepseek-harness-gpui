@@ -72,6 +72,7 @@ struct WebAtlasState {
 pub(crate) struct WebAtlas(Mutex<WebAtlasState>);
 
 /// Snapshot of atlas occupancy for diagnostics.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct AtlasStats {
     pub textures: [usize; 2],
@@ -119,6 +120,7 @@ impl WebAtlas {
         uploads.append(&mut state.uploads);
     }
 
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) fn stats(&self) -> AtlasStats {
         let state = self.0.lock();
         AtlasStats {
