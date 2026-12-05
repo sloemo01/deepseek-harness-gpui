@@ -503,7 +503,15 @@ impl Render for AskQuestionRowEntity {
                     .track_focus(&self.panel_focus)
                     .tab_index(0)
                     .focus_ring(cx)
-                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+                    .map(|panel| {
+                        dsh_ui_prelude::hover_fade::fade_bg_detached(
+                            panel,
+                            format!("ask-question-panel-fade-{}", self.key),
+                            p.alias_button_floating_fill.into(),
+                            p.alias_button_floating_hover.into(),
+                            100,
+                        )
+                    })
                     .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         cx.stop_propagation();
                         if !event.is_keyboard() {
