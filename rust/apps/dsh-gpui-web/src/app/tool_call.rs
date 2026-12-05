@@ -732,7 +732,7 @@ mod tests {
         );
         assert_eq!(view.state, ToolRowState::Error);
         assert_eq!(view.summary.as_ref(), "Fail");
-        assert_eq!(view.exit.as_deref(), Some("terminal.exitCode 3"));
+        assert_eq!(view.exit.as_ref().map(|exit| exit.as_ref()), Some("terminal.exitCode 3"));
         assert!(matches!(view.body, Some(Body::Terminal { .. })));
     }
 
