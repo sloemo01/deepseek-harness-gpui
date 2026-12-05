@@ -1748,7 +1748,6 @@ impl Hero {
                     self.header_menu == Some(super::header_menus::HeaderMenu::Panel)
                 },
                 self.drawer(),
-                self.header_leading_pad(window),
                 hero.clone(),
                 cx,
             )))

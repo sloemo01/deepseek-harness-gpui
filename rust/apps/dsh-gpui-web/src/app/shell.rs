@@ -15,17 +15,13 @@ use gpui::{
 
 use dsh_ui_prelude::navigation::NavigationId;
 
-/// Height of the macOS window's top strip over the sidebar; its 2px foot
-/// centres the 28px toggle at y 25, level with the traffic lights.
-const WINDOW_STRIP_HEIGHT: f32 = 52.0;
-/// How far the logo row tucks back under the strip.
-const WINDOW_STRIP_TUCK: f32 = 12.0;
-/// Inline band the macOS window chrome takes from the main column's start
-/// while the sidebar is hidden: traffic lights to x 68, the seat's two 28px
-/// controls from x 88, then 8px of air. In full screen only the controls
-/// remain, from x 12.
-const LEADING_CLEARANCE: f32 = 160.0;
-const LEADING_CLEARANCE_FULLSCREEN: f32 = 84.0;
+/// Height of the band the macOS traffic lights take at the window's top.
+const FRAME_TOP_CLEARANCE: f32 = 48.0;
+/// Space around the floating sidebar pill on the macOS frame.
+const PILL_GUTTER: f32 = 8.0;
+/// Corner radius of the floating sidebar pill.
+const PILL_RADIUS: f32 = 16.0;
+
 
 use super::Hero;
 
@@ -77,9 +73,7 @@ impl Hero {
     fn sidebar_target_width(&self) -> f32 {
         if self.sidebar_open() {
             SIDEBAR_WIDTH
-        } else if self.drawer() || crate::platform::darwin_frame() {
-            // The macOS frame keeps no rail: the window strip's seat holds
-            // the reopen controls instead.
+        } else if self.drawer() {
             0.0
         } else {
             RAIL_WIDTH
@@ -119,6 +113,8 @@ impl Hero {
     fn sidebar_column(&self, now: f64) -> f32 {
         if self.drawer() {
             0.0
+        } else if crate::platform::darwin_frame() {
+            self.sidebar_width_at(now) + 2.0 * PILL_GUTTER
         } else {
             self.sidebar_width_at(now)
         }
@@ -185,9 +181,6 @@ impl Hero {
         if self.drawer() {
             return self.drawer_sidebar(width, window, cx);
         }
-        if crate::platform::darwin_frame() && width <= 0.0 {
-            return self.leading_seat(window, cx);
-        }
         if was_sliding {
             self.sync_composer(window, cx);
         }
@@ -216,80 +209,76 @@ impl Hero {
             self.wide_sidebar(if wide_enter { opacity } else { 1.0 }, window, cx)
                 .into_any_element()
         } else {
-            self.rail(RAIL_ENTER_OFFSET * (1.0 - opacity), cx)
+            self.rail(RAIL_ENTER_OFFSET * (1.0 - opacity), window, cx)
                 .into_any_element()
         };
+        let inner = div()
+            .flex_none()
+            .w(px(if wide { SIDEBAR_WIDTH } else { RAIL_WIDTH }))
+            .h_full()
+            .opacity(if wide_enter { 1.0 } else { opacity })
+            .child(content);
+        let font = cx.theme().typography.text_family.clone();
+        if !crate::platform::darwin_frame() {
+            return div()
+                .id("left-sidebar")
+                .relative()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .h_full()
+                .w(px(width))
+                .overflow_hidden()
+                .bg(p.specific_sidebar_fill)
+                .border_r(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+                .font_family(font)
+                .child(inner)
+                .into_any_element();
+        }
+        // On the macOS frame the sidebar floats as a rounded pill below the
+        // traffic lights; the band above it moves the window.
+        let top = if window.is_fullscreen() { PILL_GUTTER } else { FRAME_TOP_CLEARANCE };
         div()
-            .id("left-sidebar")
             .relative()
-            .flex()
-            .flex_col()
             .flex_none()
             .h_full()
-            .w(px(width))
-            .overflow_hidden()
-            .bg(p.specific_sidebar_fill)
-            .border_r(dsh_ui_prelude::components::hairline())
-            .border_color(p.alias_border_l3)
-            .font_family(cx.theme().typography.text_family.clone())
+            .w(px(width + 2.0 * PILL_GUTTER))
+            .pt(px(top))
+            .px(px(PILL_GUTTER))
+            .pb(px(PILL_GUTTER))
+            .bg(p.alias_bg_base)
             .child(
                 div()
-                    .flex_none()
-                    .w(px(if wide { SIDEBAR_WIDTH } else { RAIL_WIDTH }))
+                    .id("window-drag-band")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(top))
+                    .on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
+                        if event.click_count == 2 {
+                            window.titlebar_double_click();
+                        } else {
+                            window.start_window_move();
+                        }
+                    }),
+            )
+            .child(
+                div()
+                    .id("left-sidebar")
+                    .relative()
+                    .flex()
+                    .flex_col()
                     .h_full()
-                    .opacity(if wide_enter { 1.0 } else { opacity })
-                    .child(content),
-            )
-            .into_any_element()
-    }
-
-    /// Inline space the title row of the main column leaves at its start for
-    /// controls over the top-left corner: the macOS seat (traffic lights and
-    /// two controls, of which the header's own 20px inset covers part), or
-    /// the drawer's opener.
-    pub(super) fn header_leading_pad(&self, window: &Window) -> f32 {
-        if crate::platform::darwin_frame() && !self.drawer() && !self.sidebar_open() {
-            let clearance = if window.is_fullscreen() {
-                LEADING_CLEARANCE_FULLSCREEN
-            } else {
-                LEADING_CLEARANCE
-            };
-            clearance - 20.0
-        } else if self.drawer() {
-            28.0
-        } else {
-            0.0
-        }
-    }
-
-    /// The macOS seat for a hidden sidebar: the sidebar opener and New
-    /// session, beside the traffic lights and level with them; in full
-    /// screen it takes their place.
-    fn leading_seat(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .absolute()
-            .top(px(11.0))
-            .left(px(if window.is_fullscreen() { 12.0 } else { 88.0 }))
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .child(
-                icon_button("sidebar-opener", "panel-left-outline", 16.0, cx)
-                    .child(
-                        hint("sidebar-opener-hint", cx.t(ns::SIDEBAR, "toggle.open"), Side::Bottom)
-                            .keys(super::shortcuts_web::keys("sidebar.left.toggle"))
-                            .delay(500),
-                    )
-                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx))),
-            )
-            .child(
-                icon_button("new-session-seat", "new-chat-outline", 16.0, cx)
-                    .child(
-                        hint("new-session-seat-hint", cx.t(ns::SIDEBAR, "session.new.label"), Side::Bottom)
-                            .keys(super::shortcuts_web::keys("session.new"))
-                            .delay(500),
-                    )
-                    .on_click(cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx))),
+                    .w(px(width))
+                    .overflow_hidden()
+                    .rounded(px(PILL_RADIUS))
+                    .bg(p.specific_sidebar_fill)
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l3)
+                    .font_family(font)
+                    .child(inner),
             )
             .into_any_element()
     }
@@ -354,8 +343,6 @@ impl Hero {
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
         let version: SharedString = env!("DSH_BUILD_LABEL").into();
-        let darwin = crate::platform::darwin_frame();
-        let fullscreen = window.is_fullscreen();
         div()
             .flex()
             .flex_col()
@@ -364,7 +351,6 @@ impl Hero {
             .px(px(sb::INLINE_PADDING))
             .text_size(px(sb::FONT_SIZE))
             .text_color(p.alias_label_primary)
-            .when(darwin, |sidebar| sidebar.child(self.window_strip(fullscreen, cx)))
             .child(
                 div()
                     .flex()
@@ -372,7 +358,6 @@ impl Hero {
                     .items_center()
                     .gap(px(sb::LOGO_ROW_GAP))
                     .h(px(sb::LOGO_ROW_HEIGHT))
-                    .when(darwin, |row| row.mt(px(-WINDOW_STRIP_TUCK)))
                     .pl(px(8.0))
                     .child(
                         div()
@@ -422,7 +407,7 @@ impl Hero {
                                     ),
                             ),
                     )
-                    .when(!darwin, |row| row.child(self.sidebar_toggle(cx))),
+                    .child(self.sidebar_toggle(cx)),
             )
             .child(self.new_session_button(enter_opacity, cx))
             .child(
@@ -444,15 +429,21 @@ impl Hero {
             .child(self.sidebar_footer(cx))
     }
 
-    fn rail(&self, offset: f32, cx: &mut Context<Self>) -> impl IntoElement {
+    fn rail(&self, offset: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        // Inside the macOS pill the rail's inset matches its sides.
+        let top = if crate::platform::darwin_frame() {
+            sb::RAIL_PADDING_X
+        } else {
+            sb::RAIL_PADDING_TOP
+        };
         div()
             .flex()
             .flex_col()
             .items_center()
             .size_full()
             .gap(px(sb::RAIL_GAP))
-            .pt(px(sb::RAIL_PADDING_TOP))
+            .pt(px(top))
             .px(px(sb::RAIL_PADDING_X))
             .pb(px(sb::RAIL_PADDING_BOTTOM))
             .child(
@@ -575,37 +566,6 @@ impl Hero {
                     ),
             )
             .child(self.account_launcher(false, cx))
-    }
-
-    /// The macOS window's top strip over the sidebar: it holds the sidebar
-    /// toggle beside the traffic lights and moves the window when dragged.
-    /// In full screen the lights are hidden and the toggle takes their place.
-    fn window_strip(&self, fullscreen: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .id("window-strip")
-            .flex()
-            .flex_none()
-            .items_center()
-            .map(|strip| if fullscreen { strip.justify_start() } else { strip.justify_end() })
-            .h(px(WINDOW_STRIP_HEIGHT))
-            .mt(px(-sb::BLOCK_PADDING))
-            .mx(px(-sb::INLINE_PADDING))
-            .px(px(12.0))
-            .pb(px(2.0))
-            .on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
-                if event.click_count == 2 {
-                    window.titlebar_double_click();
-                } else {
-                    window.start_window_move();
-                }
-            })
-            .child(
-                div()
-                    .relative()
-                    .when(!fullscreen, |seat| seat.left(px(4.0)))
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(self.sidebar_toggle(cx)),
-            )
     }
 
     fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {

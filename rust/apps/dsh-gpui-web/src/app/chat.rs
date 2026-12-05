@@ -3819,7 +3819,6 @@ pub(super) fn header(
     plugin_view: Option<String>,
     panel_open: bool,
     drawer: bool,
-    leading_pad: f32,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
@@ -3943,8 +3942,8 @@ pub(super) fn header(
                 .items_center()
                 .h(px(28.0))
                 .gap(px(10.0))
-                // Room for the controls over the top-left corner.
-                .pl(px(leading_pad))
+                // Room for the button that opens the sidebar drawer.
+                .when(drawer, |row| row.pl(px(28.0)))
                 .child(crumbs.unwrap_or_else(|| {
                     truncated(title)
                         .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
