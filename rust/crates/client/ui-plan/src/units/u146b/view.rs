@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use dsh_ui_prelude::gpui::Hsla;
 use dsh_ui_prelude::{
     ActiveTheme, InputModality, Locale,
     components::truncated,
@@ -97,8 +98,11 @@ fn press(
     run: Action,
     cx: &App,
 ) -> Stateful<Div> {
-    press_inner(body, id, None, ring_offset, inner_radius, tooltip, run, cx)
+    press_inner(body, id, None, ring_offset, inner_radius, tooltip, None, run, cx)
 }
+
+/// Resting and hover fills of a pressable control, faded over the oracle's 120 ms.
+type Fade = (Hsla, Hsla);
 
 fn outline_radius(inner_radius: f32, ring_offset: f32, ring_width: f32) -> f32 {
     if inner_radius == 0.0 {
@@ -149,6 +153,7 @@ fn press_inner(
     ring_offset: f32,
     inner_radius: f32,
     tooltip: Option<SharedString>,
+    fade: Option<Fade>,
     run: Action,
     cx: &App,
 ) -> Stateful<Div> {
@@ -158,8 +163,12 @@ fn press_inner(
     let id = id.into();
     let control_id = ElementId::NamedChild(Box::new(id.clone()), "control".into());
     let ring_id = ElementId::NamedChild(Box::new(id.clone()), "focus-ring".into());
-    let mut control = body
-        .id(control_id)
+    let fade_id = SharedString::from(format!("plan-fade-{control_id:?}"));
+    let mut control = body.id(control_id);
+    if let Some((rest, hover)) = fade {
+        control = dsh_ui_prelude::hover_fade::fade_bg_detached(control, fade_id, rest, hover, 120);
+    }
+    let mut control = control
         .cursor_pointer()
         .on_click(move |event, window, cx| {
             if !event.is_keyboard() && event.standard_click() {
@@ -416,7 +425,7 @@ pub fn cards(plans: &[Plan], locale: Locale, open: OpenPlan, cx: &App) -> Option
             .children(plans.iter().map(|plan| {
                 let id = plan.call_id.clone();
                 let open = open.clone();
-                press(
+                press_inner(
                     div()
                         .flex()
                         .w_full()
@@ -479,15 +488,16 @@ pub fn cards(plans: &[Plan], locale: Locale, open: OpenPlan, cx: &App) -> Option
                                 .text_size(px(12.))
                                 .line_height(px(18.))
                                 .child(message(locale, "preview.action")),
-                        )
-                        .hover(move |style| style.bg(p.alias_card_fill_hover)),
+                        ),
                     (
                         ElementId::from("plan-card"),
                         SharedString::from(plan.call_id.clone()),
                     ),
+                    None,
                     3.,
                     radius::LG,
                     None,
+                    Some((p.alias_card_fill.into(), p.alias_card_fill_hover.into())),
                     Rc::new(move |window, cx| open(&id, window, cx)),
                     cx,
                 )
@@ -775,12 +785,13 @@ pub fn mode_chip(
         chip.opacity(0.6).into_any_element()
     } else {
         press_inner(
-            chip.hover(move |style| style.bg(hover_fill)),
+            chip,
             "plan-mode-exit",
             Some(focus),
             2.,
             radius::SM,
             Some(title),
+            Some((p.alias_state_business_tertiary.into(), hover_fill.into())),
             exit_plan,
             cx,
         )
