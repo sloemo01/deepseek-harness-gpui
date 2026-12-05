@@ -15,6 +15,12 @@ use gpui::{
 
 use dsh_ui_prelude::navigation::NavigationId;
 
+/// Height of the macOS window's top strip over the sidebar; its 2px foot
+/// centres the 28px toggle at y 25, level with the traffic lights.
+const WINDOW_STRIP_HEIGHT: f32 = 52.0;
+/// How far the logo row tucks back under the strip.
+const WINDOW_STRIP_TUCK: f32 = 12.0;
+
 use super::Hero;
 
 /// Expanded oracle sidebar column width.
@@ -286,6 +292,8 @@ impl Hero {
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
         let version: SharedString = env!("DSH_BUILD_LABEL").into();
+        let darwin = crate::platform::darwin_frame();
+        let fullscreen = window.is_fullscreen();
         div()
             .flex()
             .flex_col()
@@ -294,6 +302,7 @@ impl Hero {
             .px(px(sb::INLINE_PADDING))
             .text_size(px(sb::FONT_SIZE))
             .text_color(p.alias_label_primary)
+            .when(darwin, |sidebar| sidebar.child(self.window_strip(fullscreen, cx)))
             .child(
                 div()
                     .flex()
@@ -301,6 +310,7 @@ impl Hero {
                     .items_center()
                     .gap(px(sb::LOGO_ROW_GAP))
                     .h(px(sb::LOGO_ROW_HEIGHT))
+                    .when(darwin, |row| row.mt(px(-WINDOW_STRIP_TUCK)))
                     .pl(px(8.0))
                     .child(
                         div()
@@ -350,7 +360,7 @@ impl Hero {
                                     ),
                             ),
                     )
-                    .child(self.sidebar_toggle(cx)),
+                    .when(!darwin, |row| row.child(self.sidebar_toggle(cx))),
             )
             .child(self.new_session_button(enter_opacity, cx))
             .child(
@@ -503,6 +513,37 @@ impl Hero {
                     ),
             )
             .child(self.account_launcher(false, cx))
+    }
+
+    /// The macOS window's top strip over the sidebar: it holds the sidebar
+    /// toggle beside the traffic lights and moves the window when dragged.
+    /// In full screen the lights are hidden and the toggle takes their place.
+    fn window_strip(&self, fullscreen: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("window-strip")
+            .flex()
+            .flex_none()
+            .items_center()
+            .map(|strip| if fullscreen { strip.justify_start() } else { strip.justify_end() })
+            .h(px(WINDOW_STRIP_HEIGHT))
+            .mt(px(-sb::BLOCK_PADDING))
+            .mx(px(-sb::INLINE_PADDING))
+            .px(px(12.0))
+            .pb(px(2.0))
+            .on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
+                if event.click_count == 2 {
+                    window.titlebar_double_click();
+                } else {
+                    window.start_window_move();
+                }
+            })
+            .child(
+                div()
+                    .relative()
+                    .when(!fullscreen, |seat| seat.left(px(4.0)))
+                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(self.sidebar_toggle(cx)),
+            )
     }
 
     fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {

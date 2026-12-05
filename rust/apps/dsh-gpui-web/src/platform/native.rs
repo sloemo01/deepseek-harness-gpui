@@ -178,6 +178,12 @@ pub(crate) fn local_storage() -> Option<Storage> {
     Some(Storage(()))
 }
 
+/// Whether the UI lays out for the macOS window frame (traffic lights over
+/// the top-left corner; the system hides them in full screen).
+pub(crate) fn darwin_frame() -> bool {
+    cfg!(target_os = "macos")
+}
+
 pub(crate) fn os_platform() -> String {
     if cfg!(target_os = "macos") {
         "MacIntel"

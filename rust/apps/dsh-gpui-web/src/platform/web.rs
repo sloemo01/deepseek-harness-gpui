@@ -98,6 +98,19 @@ pub(crate) fn local_storage() -> Option<Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
 
+/// Whether the UI lays out for the macOS window frame (traffic lights over
+/// the top-left corner). A browser tab has none;
+/// `localStorage["dsh-dev-frame"] = "darwin"` makes the browser build lay out
+/// as the macOS app does, so the two can be compared with the strip present.
+pub(crate) fn darwin_frame() -> bool {
+    thread_local! {
+        static DARWIN: bool = local_storage()
+            .and_then(|storage| storage.get_item("dsh-dev-frame").ok().flatten())
+            .is_some_and(|value| value == "darwin");
+    }
+    DARWIN.with(|darwin| *darwin)
+}
+
 /// `navigator.platform`, such as `MacIntel` or `Win32`.
 pub(crate) fn os_platform() -> String {
     web_sys::window()
