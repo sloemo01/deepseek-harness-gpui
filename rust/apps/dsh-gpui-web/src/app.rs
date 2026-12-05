@@ -1126,20 +1126,26 @@ impl Render for Hero {
             })
             .when_some(self.team_confirmation(cx), |root, confirmation| {
                 root.child(
-                    gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3),
+                    gpui::deferred(div().absolute().inset_0().pt(px(shell::overlay_top_inset(window))).child(confirmation)).with_priority(3),
                 )
             })
             .when_some(self.permission_confirmation(cx), |root, confirmation| {
                 root.child(
-                    gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3),
+                    gpui::deferred(div().absolute().inset_0().pt(px(shell::overlay_top_inset(window))).child(confirmation)).with_priority(3),
                 )
             })
             .when_some(
                 self.settings_full_access_confirmation(cx),
                 |root, confirmation| {
                     root.child(
-                        gpui::deferred(div().absolute().inset_0().child(confirmation))
-                            .with_priority(3),
+                        gpui::deferred(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .pt(px(shell::overlay_top_inset(window)))
+                                .child(confirmation),
+                        )
+                        .with_priority(3),
                     )
                 },
             )
@@ -1148,6 +1154,7 @@ impl Render for Hero {
                     div()
                         .absolute()
                         .inset_0()
+                        .pt(px(shell::overlay_top_inset(window)))
                         .child(self.shortcuts.view.clone()),
                 )
                 .with_priority(3),
