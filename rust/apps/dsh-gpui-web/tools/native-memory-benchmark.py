@@ -265,19 +265,38 @@ def terminate(processes: list[subprocess.Popen]):
                 pass
 
 
+
+def project_key(cwd: str) -> str:
+    readable = []
+    separator = False
+    for ch in cwd:
+        if ch in "/\\:":
+            if not separator:
+                readable.append("-")
+            separator = True
+        elif ch.isascii() and (ch.isalnum() or ch in "._-"):
+            readable.append(ch)
+            separator = False
+        else:
+            readable.append(f"~{ord(ch):04X}")
+            separator = False
+    slug = "".join(readable).lstrip("-") or "root"
+    return f"--{slug[:251]}--"
+
 def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str) -> tuple[str, str]:
     records = sorted((run_dir / "web-backend/workspace/records").glob("*.json"))
     if not records:
         raise RuntimeError("frozen store has no workspace records")
     record_path = next((p for p in records if json.loads(p.read_text()).get("title") == "chat-test"), records[0])
     record = json.loads(record_path.read_text())
+    workspace_path = run_dir / "ws/chat-test"
+    workspace_path.mkdir(parents=True, exist_ok=True)
+    record["path"] = str(workspace_path)
     workspace_id = record_path.stem
     session_id = f"session-{uuid.uuid4()}"
     sessions_root = run_dir / "web-backend/sessions"
-    workspace_dirs = [p for p in sessions_root.iterdir() if p.is_dir() and "chat-test" in p.name]
-    if not workspace_dirs:
-        raise RuntimeError("frozen store has no chat-test session directory")
-    session_dir = workspace_dirs[0] / session_id
+    project_dir = sessions_root / project_key(str(workspace_path))
+    session_dir = project_dir / session_id
     session_dir.mkdir(parents=True)
     now = int(time.time() * 1000)
     seq = 0
@@ -309,11 +328,27 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str)
         }, surfaceOp="append"))
         for step in range(1, tool_steps + 1):
             call = f"bench-call-{turn}-{step}"
-            lines.append(event("step/start", {"turn": turn, "step": step}))
+            arguments = json.dumps({"file_path": f"/benchmark/missing-{turn}-{step}"}, separators=(",", ":"))
+            if step > 1:
+                lines.append(event("step/start", {"turn": turn, "step": step}))
+            tool_replay = {"response": {"kind": "deepseek-messages", "version": 1, "model": "deepseek-flash"}, "blocks": [{"type": "tool-call"}]}
+            usage = {"inputTokens": 3, "outputTokens": 4, "totalTokens": 7}
+            lines.append(event("assistant/message", {
+                "turn": turn, "step": step,
+                "message": {"id": str(uuid.uuid4()), "role": "assistant", "content": [{"type": "tool-call", "id": call, "name": "read", "arguments": arguments}], "source": {"kind": "model", "provider": "deepseek-official", "model": "deepseek-flash", "replayState": tool_replay}},
+                "stream": [
+                    {"type": "chunk", "time": now + seq, "chunk": {"type": "block-start", "index": 0, "blockType": "tool-call"}},
+                    {"type": "tool-call-chunks", "time0": now + seq, "index": 0, "dt": [], "id": call, "name": "read", "args": [arguments]},
+                    {"type": "chunk", "time": now + seq, "chunk": {"type": "block-end", "index": 0, "block": {"type": "tool-call", "id": call, "name": "read", "arguments": arguments}}},
+                    {"type": "chunk", "time": now + seq, "chunk": {"type": "usage", "usage": usage}},
+                    {"type": "chunk", "time": now + seq, "chunk": {"type": "finish", "reason": {"kind": "tool-calls"}, "replayState": tool_replay}},
+                ],
+                "usage": usage,
+            }, surfaceOp="append"))
             call_seq = seq
             lines.append(event("tool/call", {
                 "turn": turn, "step": step, "callId": call, "name": "read",
-                "arguments": json.dumps({"file_path": f"/benchmark/missing-{turn}-{step}"}, separators=(",", ":")),
+                "arguments": arguments,
             }))
             lines.append(event("tool/result", {
                 "turn": turn, "step": step,
@@ -321,6 +356,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str)
                 "meta": {"cwd": record["path"]},
             }, surfaceOp="append", sourceEventSeqs=[call_seq]))
             lines.append(event("step/end", {"turn": turn, "step": step}))
+        lines.append(event("step/start", {"turn": turn, "step": tool_steps + 1}))
         replay = {"response": {"kind": "deepseek-messages", "version": 1, "model": "deepseek-flash"}, "blocks": [{"type": "text"}]}
         usage = {"inputTokens": 3, "outputTokens": 4, "totalTokens": 7}
         lines.append(event("assistant/message", {
