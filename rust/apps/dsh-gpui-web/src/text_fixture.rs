@@ -9,6 +9,9 @@ const ROWS: &[&str] = &[
     "The quick brown fox jumps over the lazy dog.",
     "Minimum, western, difficult, fields, and final figures.",
     "AV To Ta Wa Yo · àáâãäå · æçèéêë · ìíîï · ñòóôö · ùúü",
+    // Joining-script coverage: Arabic letters connect into cursive words,
+    // so a shaper that emits isolated forms is visible at a glance.
+    "السلام عليكم · العربية · مكتبة",
 ];
 
 const LARGE_ROWS: &[&str] = &[
@@ -40,17 +43,24 @@ pub fn screen(page: u32) -> impl IntoElement {
                 .child("AVA office, cafe\u{301}, piñata and fjord"),
         );
     if page <= 1 {
-        let lines = if page == 0 { 4 } else { 32 };
+        let lines = if page == 0 { 5 } else { 32 };
         return root.children((0..lines).map(|row| {
-            div()
+            let line = div()
                 .text_size(px(14.25 + (row % 4) as f32))
                 .line_height(px(21.0))
                 .font_weight(if row % 2 == 0 {
                     FontWeight::NORMAL
                 } else {
                     FontWeight::SEMIBOLD
-                })
-                .child(ROWS[row % ROWS.len()])
+                });
+            let line = if row % 5 == 1 {
+                line.underline()
+            } else if row % 5 == 3 {
+                line.line_through()
+            } else {
+                line
+            };
+            line.child(ROWS[row % ROWS.len()])
         }));
     }
     let phase = ((page - 2) % 96) as usize;

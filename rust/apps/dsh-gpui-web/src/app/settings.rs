@@ -544,7 +544,7 @@ impl Hero {
     ) -> impl IntoElement {
         let p = cx.theme().palette;
         let viewport = window.viewport_size();
-        let height = (f32::from(viewport.height) - 48.0).clamp(320.0, 800.0);
+        let height = (f32::from(viewport.height) - super::shell::overlay_top_inset(window) - 20.0).clamp(320.0, 800.0);
         let width = (f32::from(viewport.width) - 32.0).min(824.0);
         crate::diagnostics::clear_pairing_deny_bounds();
         if super::plugin_bridge::pending(self.settings.plugin.as_deref()) {
@@ -570,6 +570,7 @@ impl Hero {
             .absolute()
             .inset_0()
             .size_full()
+            .pt(px(super::shell::overlay_top_inset(window)))
             .flex()
             .items_center()
             .justify_center()

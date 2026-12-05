@@ -29,6 +29,17 @@ pub(super) fn pill_frame(window: &Window) -> Option<f32> {
         .then(|| if window.is_fullscreen() { PILL_GUTTER } else { FRAME_TOP_CLEARANCE })
 }
 
+/// Top clearance every overlay surface keeps on the macOS frame: the 48px
+/// traffic-light strip plus a 20px margin. Zero in full screen, where the
+/// system hides the lights, and zero off the frame.
+pub(super) fn overlay_top_inset(window: &Window) -> f32 {
+    if crate::platform::darwin_frame() && !window.is_fullscreen() {
+        FRAME_TOP_CLEARANCE + 20.0
+    } else {
+        0.0
+    }
+}
+
 /// The band above a sidebar pill: dragging it moves the window and a double
 /// click zooms it, as on a title bar.
 pub(super) fn window_drag_band(height: f32) -> impl IntoElement {
