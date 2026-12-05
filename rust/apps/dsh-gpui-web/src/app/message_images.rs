@@ -404,6 +404,13 @@ pub(super) fn row(
     cx: &App,
 ) -> Option<AnyElement> {
     let tile = attached.len() > 1;
+    let gallery: Rc<[Rc<Loaded>]> = attached
+        .iter()
+        .filter_map(|item| match item {
+            Attached::Image(picture) => picture.loaded(session, cx).ok().flatten(),
+            Attached::File { .. } => None,
+        })
+        .collect();
     (!attached.is_empty()).then(|| {
         div()
             .flex()
@@ -417,6 +424,7 @@ pub(super) fn row(
                     picture,
                     session,
                     tile,
+                    &gallery,
                     hero,
                     cx,
                 ),
@@ -431,6 +439,7 @@ fn image(
     picture: &Picture,
     session: Option<&str>,
     tile: bool,
+    gallery: &Rc<[Rc<Loaded>]>,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
@@ -500,11 +509,13 @@ fn image(
                 .child(cx.t(NS, "image.loading")),
         ),
         Some(loaded) => {
-            let (hero, shown) = (hero.clone(), loaded.clone());
+            let (hero, shown, gallery) = (hero.clone(), loaded.clone(), gallery.clone());
             let source = if tile { &loaded.square } else { &loaded.single };
             frame
                 .on_click(move |_, window, cx| {
-                    let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&shown, window, cx));
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.open_gallery(gallery.clone(), &shown, window, cx)
+                    });
                 })
                 .on_mouse_down(
                     gpui::MouseButton::Right,
@@ -661,6 +672,8 @@ pub(super) struct Piece {
 /// The open full-size preview.
 pub(super) struct Lightbox {
     pub(super) loaded: Rc<Loaded>,
+    /// The images shown with this one, in order; it is one of them.
+    pub(super) gallery: Rc<[Rc<Loaded>]>,
     pub(super) viewer: super::image_viewer::Viewer,
     /// Device pixels the pieces were, or are being, drawn at.
     size: (u32, u32),
@@ -759,6 +772,41 @@ impl Hero {
         self.open_draft_lightbox(loaded, None, window, cx);
     }
 
+    /// Open `shown` with the other images of its `gallery` a step away.
+    pub(super) fn open_gallery(
+        &mut self,
+        gallery: Rc<[Rc<Loaded>]>,
+        shown: &Rc<Loaded>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_draft_lightbox(shown, None, window, cx);
+        if let Some(open) = self.lightbox.as_mut() {
+            open.gallery = gallery;
+        }
+    }
+
+    /// Show the image `step` places along the gallery from the current one.
+    pub(super) fn step_gallery(&mut self, step: isize, cx: &mut Context<Self>) {
+        let Some(open) = self.lightbox.as_mut() else {
+            return;
+        };
+        let Some(index) = open.gallery.iter().position(|image| Rc::ptr_eq(image, &open.loaded)) else {
+            return;
+        };
+        let Some(next) = index
+            .checked_add_signed(step)
+            .and_then(|next| open.gallery.get(next).cloned())
+        else {
+            return;
+        };
+        open.drop_pieces(cx);
+        open.loaded = next;
+        open.size = (0, 0);
+        open.viewer = super::image_viewer::Viewer::new(None);
+        cx.notify();
+    }
+
     /// Open the preview of `loaded`, which is the composer draft `draft` if given.
     pub(super) fn open_draft_lightbox(
         &mut self,
@@ -770,6 +818,7 @@ impl Hero {
         let focus = cx.focus_handle();
         self.lightbox = Some(Lightbox {
             loaded: loaded.clone(),
+            gallery: Rc::from([loaded.clone()]),
             viewer: super::image_viewer::Viewer::new(draft),
             size: (0, 0),
             pieces: Vec::new(),
@@ -846,10 +895,11 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let shadow = theme.elevation_prominent(p.alias_border_l4);
-        let marks = self.viewer_marks(&frame, cx);
+        let marks = self.viewer_marks(&frame);
         let stage = self.viewer_stage(cx);
         let bar = self.viewer_bar(&frame, cx);
         let panel = self.viewer_panel(window, cx);
+        let steps = self.viewer_steps(&frame, cx);
         let open = self.lightbox.as_ref()?;
         let corner = if frame.scale > frame.fit { 0.0 } else { radius::LG };
         Some(
@@ -865,6 +915,11 @@ impl Hero {
                         cx.stop_propagation();
                         hero.close_lightbox(window, cx);
                     } else if !hero.viewer_note_focused(window, cx) {
+                        match event.keystroke.key.as_str() {
+                            "left" if hero.viewer_can_step() => hero.step_gallery(-1, cx),
+                            "right" if hero.viewer_can_step() => hero.step_gallery(1, cx),
+                            _ => {}
+                        }
                         // A stopped key never reaches a text field's input
                         // handler, so a focused note keeps its keys.
                         cx.stop_propagation();
@@ -886,6 +941,7 @@ impl Hero {
                 .child(stage)
                 .children(marks)
                 .children(panel)
+                .children(steps)
                 .children(bar)
                 .child(
                     div()

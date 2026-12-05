@@ -260,6 +260,68 @@ impl Hero {
         }
     }
 
+    /// Whether another image of the gallery can be shown: there is one, and
+    /// no marks would be lost.
+    pub(super) fn viewer_can_step(&self) -> bool {
+        self.lightbox
+            .as_ref()
+            .is_some_and(|open| open.gallery.len() > 1 && open.viewer.marks.is_empty())
+    }
+
+    /// Round buttons at the sides that step through the gallery.
+    pub(super) fn viewer_steps(&self, frame: &Frame, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(open) = self.lightbox.as_ref() else {
+            return Vec::new();
+        };
+        if !self.viewer_can_step() {
+            return Vec::new();
+        }
+        let index = open
+            .gallery
+            .iter()
+            .position(|image| Rc::ptr_eq(image, &open.loaded))
+            .unwrap_or(0);
+        let p = cx.theme().palette;
+        let center_y = frame.area_center.1;
+        let right_edge = 2.0 * frame.area_center.0;
+        [
+            ("image-viewer-previous", "chevron-left-outline", -1_isize, index > 0, MARGIN / 2.0),
+            (
+                "image-viewer-next",
+                "chevron-right-outline",
+                1,
+                index + 1 < open.gallery.len(),
+                right_edge - MARGIN / 2.0 - 36.0,
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, _, _, available, _)| *available)
+        .map(|(id, glyph, step, _, left)| {
+            div()
+                .id(id)
+                .occlude()
+                .absolute()
+                .left(px(left))
+                .top(px(center_y - 18.0))
+                .size(px(36.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border(hairline())
+                .border_color(p.alias_border_l2_darkmode_thin)
+                .bg(p.specific_input_major)
+                .cursor_pointer()
+                .hover(|style| style.bg(p.alias_button_tool_bar_hover))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |hero, _, _, cx| hero.step_gallery(step, cx)))
+                .child(icon(glyph).size(18.0).color(p.alias_label_primary))
+                .into_any_element()
+        })
+        .collect()
+    }
+
     /// Whether a mark's note has the keyboard.
     pub(super) fn viewer_note_focused(&self, window: &Window, cx: &App) -> bool {
         self.lightbox.as_ref().is_some_and(|open| {
@@ -381,11 +443,10 @@ impl Hero {
     }
 
     /// The numbered marks over the image as drawn in `frame`.
-    pub(super) fn viewer_marks(&self, frame: &Frame, cx: &App) -> Vec<AnyElement> {
+    pub(super) fn viewer_marks(&self, frame: &Frame) -> Vec<AnyElement> {
         let Some(open) = self.lightbox.as_ref() else {
             return Vec::new();
         };
-        let p = cx.theme().palette;
         open.viewer
             .marks
             .iter()
