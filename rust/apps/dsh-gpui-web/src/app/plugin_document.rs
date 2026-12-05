@@ -15,14 +15,7 @@ use dsh_ui_prelude::{ActiveTheme, Locale, metrics::radius};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, RenderImage, div, img, prelude::*, px, relative,
 };
-use js_sys::{Array, Uint8Array};
 use serde_json::json;
-use wasm_bindgen::{JsCast, JsValue};
-use wasm_bindgen_futures::JsFuture;
-use web_sys::{
-    Blob, BlobPropertyBag, HtmlImageElement, OffscreenCanvas, OffscreenCanvasRenderingContext2d,
-    Url,
-};
 
 use crate::transport;
 
@@ -84,9 +77,7 @@ impl PluginDocument {
         let nodes = parse_markdown(&markdown);
         let preview = async {
             let destination = first_image(&nodes)?;
-            let base =
-                gpui::http_client::Url::parse(&web_sys::window()?.location().href().ok()?).ok()?;
-            let base = base.join("/").ok()?;
+            let base = crate::platform::page_base_url()?;
             let url =
                 DetailController::default().image(&base, &key.name, &path, destination, false)?;
             let (status, media_type, bytes) =
@@ -108,7 +99,7 @@ impl PluginDocument {
                 "plugin preview raster: {} bytes",
                 rendered.as_bytes(0)?.len()
             );
-            Some((destination.to_owned(), Arc::new(rendered)))
+            Some((destination.to_owned(), rendered))
         }
         .await;
         Some(Self { nodes, preview })
@@ -167,47 +158,14 @@ fn first_image(nodes: &[MdNode]) -> Option<&str> {
     })
 }
 
-async fn decode_image(bytes: Vec<u8>, media_type: &str) -> Result<RenderImage, JsValue> {
-    let parts = Array::new();
-    parts.push(&Uint8Array::from(bytes.as_slice()));
-    drop(bytes);
-    let options = BlobPropertyBag::new();
-    options.set_type(media_type);
-    let blob = Blob::new_with_u8_array_sequence_and_options(&parts, &options)?;
-    let image = HtmlImageElement::new()?;
-    let source = Url::create_object_url_with_blob(&blob)?;
-    image.set_src(&source);
-    let decoded = JsFuture::from(image.decode()).await;
-    let _ = Url::revoke_object_url(&source);
-    decoded?;
-    let width = f64::from(image.natural_width());
-    let height = f64::from(image.natural_height());
-    if width == 0.0 || height == 0.0 {
-        return Err(JsValue::from_str("empty detail image"));
-    }
-    let scale = (MAX_IMAGE_SIDE / width.max(height)).min(1.0);
-    let width = (width * scale).round().max(1.0) as u32;
-    let height = (height * scale).round().max(1.0) as u32;
-    let canvas = OffscreenCanvas::new(width, height)?;
-    let context = canvas
-        .get_context("2d")?
-        .ok_or_else(|| JsValue::from_str("canvas unavailable"))?
-        .dyn_into::<OffscreenCanvasRenderingContext2d>()?;
-    context.draw_image_with_html_image_element_and_dw_and_dh(
-        &image,
-        0.0,
-        0.0,
-        width.into(),
-        height.into(),
-    )?;
-    let mut pixels = context
-        .get_image_data(0.0, 0.0, width.into(), height.into())?
-        .data()
-        .0;
-    for pixel in pixels.chunks_exact_mut(4) {
-        pixel.swap(0, 2);
-    }
-    let image = image::RgbaImage::from_raw(width, height, pixels)
-        .ok_or_else(|| JsValue::from_str("invalid detail image dimensions"))?;
-    Ok(RenderImage::new([image::Frame::new(image)]))
+async fn decode_image(bytes: Vec<u8>, media_type: &str) -> Result<Arc<RenderImage>, String> {
+    let blob = crate::platform::blob_from_bytes(&bytes, media_type)
+        .ok_or_else(|| "detail image could not be read".to_owned())?;
+    let (mut images, _) = crate::platform::decode_image(&blob, |width, height| {
+        let scale = (MAX_IMAGE_SIDE / width.max(height)).min(1.0);
+        vec![((0.0, 0.0, width, height), (width * scale, height * scale))]
+    })
+    .await
+    .ok_or_else(|| "detail image could not be decoded".to_owned())?;
+    images.pop().ok_or_else(|| "detail image missing".to_owned())
 }

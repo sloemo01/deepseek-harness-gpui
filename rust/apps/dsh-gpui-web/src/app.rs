@@ -88,7 +88,7 @@ mod session_menu;
 mod session_order;
 mod session_select;
 mod sessions;
-mod plugin_bridge;
+pub(crate) mod plugin_bridge;
 mod settings;
 mod settings_host;
 mod settings_remote;

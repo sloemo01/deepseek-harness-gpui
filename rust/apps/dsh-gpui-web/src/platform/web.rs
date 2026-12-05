@@ -1,5 +1,7 @@
 //! Browser implementations of the platform API.
 
+use wasm_bindgen::JsCast as _;
+
 pub(crate) use gpui::web::{RendererStats, last_renderer_stats as renderer_stats};
 
 fn media_matches(query: &str) -> bool {
@@ -77,6 +79,50 @@ pub(crate) fn system_zone_name() -> String {
         .unwrap_or_else(|| "UTC".to_owned())
 }
 
+
+/// IANA zone names the browser knows.
+pub(crate) fn time_zone_inventory() -> Option<Vec<String>> {
+    let intl = js_sys::Reflect::get(&js_sys::global(), &"Intl".into()).ok()?;
+    let function = js_sys::Reflect::get(&intl, &"supportedValuesOf".into()).ok()?;
+    let list = function
+        .dyn_into::<js_sys::Function>()
+        .ok()?
+        .call1(&intl, &"timeZone".into())
+        .ok()?;
+    Some(
+        js_sys::Array::from(&list)
+            .iter()
+            .filter_map(|value| value.as_string())
+            .collect(),
+    )
+}
+
+/// The zone's locale-aware long generic name at `at` epoch milliseconds.
+pub(crate) fn time_zone_name(zone: &str, locale: &str, at: i64) -> Option<String> {
+    use wasm_bindgen::JsCast as _;
+    let intl = js_sys::Reflect::get(&js_sys::global(), &"Intl".into()).ok()?;
+    let constructor: js_sys::Function = js_sys::Reflect::get(&intl, &"DateTimeFormat".into())
+        .ok()?
+        .dyn_into()
+        .ok()?;
+    let options = js_sys::Object::new();
+    js_sys::Reflect::set(&options, &"timeZone".into(), &zone.into()).ok()?;
+    js_sys::Reflect::set(&options, &"timeZoneName".into(), &"longGeneric".into()).ok()?;
+    let format: js_sys::Intl::DateTimeFormat =
+        js_sys::Reflect::construct(&constructor, &js_sys::Array::of2(&locale.into(), &options))
+            .ok()?
+            .unchecked_into();
+    let date = js_sys::Date::new(&(at as f64).into());
+    format.format_to_parts(&date).iter().find_map(|part| {
+        let field = |name: &str| {
+            js_sys::Reflect::get(&part, &name.into())
+                .ok()
+                .and_then(|value| value.as_string())
+        };
+        (field("type")? == "timeZoneName").then(|| field("value"))?
+    })
+}
+
 /// `value` of `unit` (`hour`, `minute` or `second`) in the locale's long words.
 pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
     let options = js_sys::Object::new();
@@ -130,6 +176,13 @@ pub(crate) fn os_platform() -> String {
 /// A uniform sample in `[0, 1)`.
 pub(crate) fn random() -> f64 {
     js_sys::Math::random()
+}
+
+
+/// The application's mounted base URL.
+pub(crate) fn page_base_url() -> Option<gpui::http_client::Url> {
+    let href = web_sys::window()?.location().href().ok()?;
+    gpui::http_client::Url::parse(&href).ok()?.join("/").ok()
 }
 
 /// The page URL's query, including its `?`; empty when there is none.
