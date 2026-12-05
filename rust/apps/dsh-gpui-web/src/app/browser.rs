@@ -392,6 +392,7 @@ impl NativeTab {
     /// draws, so menus and tooltips over it are cut out of the page.
     fn viewport(&self) -> impl IntoElement + use<> {
         let page = self.page.clone();
+        let target = self.state.target.clone();
         let placed = self.placed.clone();
         let page_bounds = self.page_bounds.clone();
         let pill = self.pill.clone();
@@ -434,6 +435,11 @@ impl NativeTab {
                 }
                 placed.set(true);
                 let mut page = page.borrow_mut();
+                if page.ensure()
+                    && let Some(target) = &target
+                {
+                    page.load(&target.url);
+                }
                 page.present(visible, window);
                 page.cut_out(visible, &covers);
                 // The page's bottom corners on the dock's rounded frame follow
@@ -467,7 +473,7 @@ fn sweep_native() -> impl IntoElement {
             NATIVE_PAGES.with_borrow(|pages| {
                 for (page, placed) in pages {
                     if let Some(page) = page.upgrade().filter(|_| !placed.get()) {
-                        page.borrow_mut().hide();
+                        page.borrow_mut().free();
                     }
                 }
             });
