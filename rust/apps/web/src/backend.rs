@@ -8047,10 +8047,18 @@ pub async fn compose_dispatcher_for_profile_host(
 
 /// `web/listProviders`, answered by the `web` plugin in the JavaScript worker.
 fn register_web_providers(dispatcher: &mut TypertGatewayDispatcher, profile: &dsh_cordis::Runtime) {
-    use dsh_cordis::js_bridge::{EvalScope, JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+    use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
     let Some(bridge) = profile.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) else {
         return;
     };
+    register_web_providers_with_bridge(dispatcher, bridge);
+}
+
+fn register_web_providers_with_bridge(
+    dispatcher: &mut TypertGatewayDispatcher,
+    bridge: std::sync::Arc<dsh_cordis::js_bridge::JsCompatFacade>,
+) {
+    use dsh_cordis::js_bridge::EvalScope;
     register_unary(
         dispatcher,
         "web",
@@ -8140,6 +8148,18 @@ fn register_goals(
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
     finish_dispatcher(TypertGatewayDispatcher::new(), backend)
+}
+
+/// Compose the desktop backend and its profile-owned web-provider endpoint.
+pub fn compose_desktop_dispatcher_with_backend(
+    backend: Arc<BrowserBackend>,
+    web_bridge: Option<std::sync::Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+) -> TypertGatewayDispatcher {
+    let mut dispatcher = TypertGatewayDispatcher::new();
+    if let Some(bridge) = web_bridge {
+        register_web_providers_with_bridge(&mut dispatcher, bridge);
+    }
+    finish_dispatcher(dispatcher, backend)
 }
 
 fn native_models_settings(

@@ -1383,11 +1383,10 @@ fn menu_row(
     cx: &App,
 ) -> dsh_ui_prelude::gpui::Stateful<Div> {
     let p = cx.theme().palette;
-    let selected_id = id.clone();
     let choose = Rc::new(move |window: &mut Window, cx: &mut App| {
         open_state.set_open(menu, false);
         window.refresh();
-        if id != selected_id {
+        if !selected {
             on_select(id.clone(), window, cx);
         }
     });

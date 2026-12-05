@@ -289,6 +289,9 @@ pub async fn run(
                 credentials: runtime.booted.runtime.get::<
                     dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider,
                 >("credentials.local"),
+                web_bridge: runtime.booted.runtime.get::<
+                    dsh_cordis::js_bridge::JsCompatFacade,
+                >(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY),
             }),
         )
         .await

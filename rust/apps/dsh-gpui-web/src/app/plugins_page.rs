@@ -275,10 +275,9 @@ impl SettingsInputSeat {
         // The focused field takes the accent border; an invalid one keeps
         // its error border while focused.
         let focused = writable
-            && self
-                .inputs
-                .get(id)
-                .is_some_and(|editor| gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window));
+            && self.inputs.get(id).is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            });
         let border = if focused && !invalid {
             cx.theme().palette.alias_state_business_primary
         } else {
@@ -1687,19 +1686,22 @@ impl PluginManagerSurface {
                 // The detail page shows bundle configs only for ledger bundles.
                 self.ledger.bundles.insert(name.clone());
                 let id = format!("bundle-config-{name}");
-                let height = super::plugin_bridge::measure(&id).map_or(40.0, |(_, height)| height.max(1.0));
+                let height =
+                    super::plugin_bridge::measure(&id).map_or(40.0, |(_, height)| height.max(1.0));
                 let content =
                     serde_json::json!({ "kind": "slot", "slot": "plugins.bundle.config", "key": name }).to_string();
                 slots.bundle_configs.insert(
                     name.clone(),
-                    vec![gpui::div()
-                        .w_full()
-                        .h(gpui::px(height))
-                        .flex_shrink_0()
-                        .flex()
-                        .flex_col()
-                        .child(super::plugin_bridge::surface(id, content))
-                        .into_any_element()],
+                    vec![
+                        gpui::div()
+                            .w_full()
+                            .h(gpui::px(height))
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_col()
+                            .child(super::plugin_bridge::surface(id, content))
+                            .into_any_element(),
+                    ],
                 );
             }
         }
@@ -1777,6 +1779,7 @@ impl PluginManagerSurface {
             let editor = cx.new(|cx| {
                 let mut input = ComposerInput::new(Draft::new(""), "", cx);
                 input.inherit_text_size();
+                input.set_secret(id == "plugin-config-web-search-key");
                 input
             });
             let Some(target) = settings_input_target(id) else {
