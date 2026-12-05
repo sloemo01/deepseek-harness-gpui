@@ -313,7 +313,24 @@ struct NativeTab {
     page: Rc<RefCell<webkit::WebKit>>,
     state: BrowserFrameState,
     placed: Rc<Cell<bool>>,
+    annotate: Annotating,
 }
+
+/// The page annotator's state as its last reply reported it.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Annotating {
+    active: bool,
+    paused: bool,
+    count: usize,
+    /// The last start failed: the page refused the script.
+    unavailable: bool,
+}
+
+/// Page annotations, as Markdown, for the composer.
+pub(super) struct AnnotationsReady(pub(super) String);
+
+impl gpui::EventEmitter<AnnotationsReady> for BrowserPane {}
 
 #[cfg(target_os = "macos")]
 thread_local! {
@@ -347,6 +364,7 @@ impl NativeTab {
             page,
             state: dsh_client_ui_sidebar_browser::units::u169b::frame::empty_browser_frame(),
             placed,
+            annotate: Annotating::default(),
         })
     }
 
@@ -489,6 +507,37 @@ impl BrowserPane {
             webkit::Event::Popup(url) => {
                 native.page.borrow_mut().load(&url);
             }
+            webkit::Event::Annotate { command, reply } => {
+                if command == webkit::Annotate::Collect {
+                    let markdown = reply.unwrap_or_default();
+                    if !markdown.is_empty() {
+                        cx.emit(AnnotationsReady(markdown));
+                        let page = native.page.borrow();
+                        page.annotate(webkit::Annotate::Clear, "{}");
+                        page.annotate(webkit::Annotate::Stop, "{}");
+                    }
+                } else {
+                    let status = reply
+                        .and_then(|reply| serde_json::from_str::<serde_json::Value>(&reply).ok());
+                    let was_active = native.annotate.active;
+                    native.annotate = match status {
+                        Some(status) => Annotating {
+                            active: status["active"].as_bool().unwrap_or(false),
+                            paused: status["paused"].as_bool().unwrap_or(false),
+                            count: status["count"].as_u64().unwrap_or(0) as usize,
+                            unavailable: false,
+                        },
+                        // No annotator: the page refused it or a navigation removed it.
+                        None => Annotating {
+                            unavailable: command == webkit::Annotate::Start,
+                            ..Annotating::default()
+                        },
+                    };
+                    if native.annotate.active && !was_active {
+                        self.poll_annotations(cx);
+                    }
+                }
+            }
             webkit::Event::Changed { loading, error } => {
                 let mut state = native.page.borrow().state(loading, error);
                 if state.target.is_none() {
@@ -607,6 +656,171 @@ impl BrowserPane {
                 .update(cx, |address, cx| address.set_value(&url, cx));
         }
         cx.notify();
+    }
+
+    /// Start or stop the page annotator.
+    #[cfg(target_os = "macos")]
+    fn toggle_annotate(&mut self, cx: &mut Context<Self>) {
+        let Some(native) = &self.native else {
+            return;
+        };
+        let command = if native.annotate.active {
+            webkit::Annotate::Stop
+        } else {
+            webkit::Annotate::Start
+        };
+        let labels = serde_json::json!({
+            "placeholder": cx.t(NAMESPACE, "annotate.note").to_string(),
+            "save": cx.t(NAMESPACE, "annotate.save").to_string(),
+            "remove": cx.t(NAMESPACE, "annotate.remove").to_string(),
+        })
+        .to_string();
+        native.page.borrow().annotate(command, &labels);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn annotate(&self, command: webkit::Annotate) {
+        if let Some(native) = &self.native {
+            native.page.borrow().annotate(command, "{}");
+        }
+    }
+
+    /// While the annotator runs, ask it for its mark count; the page cannot
+    /// report to the app.
+    #[cfg(target_os = "macos")]
+    fn poll_annotations(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |pane, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(700))
+                    .await;
+                let running = pane.update(cx, |pane, _| {
+                    let active = pane
+                        .native
+                        .as_ref()
+                        .is_some_and(|native| native.annotate.active);
+                    if active {
+                        pane.annotate(webkit::Annotate::Status);
+                    }
+                    active
+                });
+                if !matches!(running, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// The bar under the toolbar while the annotator runs.
+    #[cfg(target_os = "macos")]
+    fn annotate_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let native = self.native.as_ref()?;
+        let p = cx.theme().palette;
+        let accent = p.alias_brand_primary_new_colorprimary_new_color;
+        if native.annotate.unavailable {
+            return Some(
+                div()
+                    .flex_none()
+                    .px(px(12.0))
+                    .py(px(6.0))
+                    .text_size(px(11.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_label_secondary)
+                    .bg(p.alias_state_warn_tertiary)
+                    .child(cx.t(NAMESPACE, "annotate.unavailable"))
+                    .into_any_element(),
+            );
+        }
+        if !native.annotate.active {
+            return None;
+        }
+        let count = native.annotate.count;
+        let paused = native.annotate.paused;
+        let hover = p.alias_interactive_bg_hover;
+        let button = |id: &'static str, glyph: &'static str, label: SharedString, enabled: bool| {
+            div()
+                .id(id)
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(5.0))
+                .h(px(26.0))
+                .px(px(8.0))
+                .rounded(px(radius::SM))
+                .text_size(px(12.0))
+                .text_color(p.alias_label_secondary)
+                .when(!enabled, |button| button.opacity(0.4))
+                .when(enabled, |button| {
+                    button.cursor_pointer().hover(move |style| style.bg(hover))
+                })
+                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
+                .child(label)
+        };
+        let status: SharedString = if count == 0 {
+            cx.t(NAMESPACE, "annotate.hint")
+        } else {
+            cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
+        };
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .h(px(36.0))
+                .pl(px(12.0))
+                .pr(px(8.0))
+                .border_b(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+                .bg(gpui::Hsla::from(accent).alpha(0.06))
+                .child(div().flex_none().size(px(6.0)).rounded_full().bg(accent))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .ml(px(4.0))
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(dsh_ui_prelude::components::truncated(status)),
+                )
+                .child(
+                    button(
+                        "annotate-pause",
+                        if paused { "play-outline" } else { "pause-outline" },
+                        cx.t(NAMESPACE, if paused { "annotate.resume" } else { "annotate.pause" }),
+                        true,
+                    )
+                    .on_click(cx.listener(move |pane, _, _, _| {
+                        pane.annotate(webkit::Annotate::Pause(!paused));
+                    })),
+                )
+                .child(
+                    button("annotate-clear", "trash-outline", cx.t(NAMESPACE, "annotate.clear"), count > 0)
+                        .when(count > 0, |button| {
+                            button.on_click(cx.listener(|pane, _, _, _| {
+                                pane.annotate(webkit::Annotate::Clear);
+                            }))
+                        }),
+                )
+                .child(
+                    button("annotate-send", "send-outline", cx.t(NAMESPACE, "annotate.send"), count > 0)
+                        .when(count > 0, |button| {
+                            button
+                                .text_color(accent)
+                                .on_click(cx.listener(|pane, _, _, _| {
+                                    pane.annotate(webkit::Annotate::Collect);
+                                }))
+                        }),
+                )
+                .child(
+                    button("annotate-done", "check-outline", cx.t(NAMESPACE, "annotate.done"), true)
+                        .on_click(cx.listener(|pane, _, _, _| {
+                            pane.annotate(webkit::Annotate::Stop);
+                        })),
+                )
+                .into_any_element(),
+        )
     }
 
     /// Put the keyboard in the address field.
@@ -774,6 +988,33 @@ impl BrowserPane {
                     .child(field)
                     .when(focused, |field| field.child(go)),
             )
+            .map(|bar| {
+                #[cfg(target_os = "macos")]
+                let bar = bar.when(self.native.is_some(), |bar| {
+                    let active = self
+                        .native
+                        .as_ref()
+                        .is_some_and(|native| native.annotate.active);
+                    let accent = p.alias_brand_primary_new_colorprimary_new_color;
+                    bar.child(
+                        Self::tool(
+                            "browser-annotate",
+                            "list-pen-outline",
+                            15.0,
+                            cx.t(NAMESPACE, "annotate"),
+                            loaded,
+                            cx,
+                        )
+                        .when(active, |tool| {
+                            tool.text_color(accent).bg(gpui::Hsla::from(accent).alpha(0.12))
+                        })
+                        .when(loaded, |tool| {
+                            tool.on_click(cx.listener(|pane, _, _, cx| pane.toggle_annotate(cx)))
+                        }),
+                    )
+                });
+                bar
+            })
             .child(
                 Self::tool(
                     "browser-external",
@@ -859,6 +1100,11 @@ impl Render for BrowserPane {
             .bg(p.alias_bg_base)
             .text_color(p.alias_label_primary)
             .child(self.toolbar(window, cx))
+            .map(|body| {
+                #[cfg(target_os = "macos")]
+                let body = body.children(self.annotate_bar(cx));
+                body
+            })
             .when(frame.sandbox_enabled == Some(false), |body| {
                 body.child(
                     notice(cx.t(NAMESPACE, "sandbox.warning"))

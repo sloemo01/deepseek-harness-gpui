@@ -1550,6 +1550,24 @@ impl Hero {
         self.open_browser_at(None, window, cx);
     }
 
+    /// Follow a Browser tab: its chip shows the page's host name, and its
+    /// page annotations become composer text for the user to edit and send.
+    pub(super) fn watch_browser(pane: &Entity<BrowserPane>, cx: &mut Context<Self>) {
+        cx.observe(pane, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(pane, |hero, _, ready: &super::browser::AnnotationsReady, cx| {
+            let mut text = ready.0.clone();
+            let editor = hero.composer.read(cx).editor();
+            editor.update(cx, |input, cx| {
+                if !input.draft().text().is_empty() {
+                    text.insert_str(0, "\n\n");
+                }
+                input.insert_text(&text, cx);
+            });
+            cx.notify();
+        })
+        .detach();
+    }
+
     /// Open a Browser tab on `url`, or an empty one.
     pub(super) fn open_browser_at(
         &mut self,
@@ -1572,8 +1590,7 @@ impl Hero {
             pane.update(cx, |pane, cx| pane.load(url, cx));
         }
         let empty = url.is_none();
-        // The tab chip shows the page's host name.
-        cx.observe(&pane, |_, _, cx| cx.notify()).detach();
+        Self::watch_browser(&pane, cx);
         self.panels.open(Tab::Browser(pane.clone()), true);
         self.panels.prune_previews();
         self.sync_right_width(window);

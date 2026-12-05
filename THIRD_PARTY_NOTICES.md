@@ -185,6 +185,10 @@ pnpm applies local patches to the following packages at install time, so shipped
 
 The optional experimental Inspector distributes a locally compiled copy of [chrome-devtools-frontend 1.0.1638082](https://www.npmjs.com/package/chrome-devtools-frontend/v/1.0.1638082), from upstream revision [0e1186138ed519d9659c1874bf6375eca4483c72](https://chromium.googlesource.com/devtools/devtools-frontend/+/0e1186138ed519d9659c1874bf6375eca4483c72). The build includes the Chromium [BSD-3-Clause license](packages/experimental/inspector/assets/devtools/LICENSE) and the third-party license and notice files supplied by the npm source. The Chromium root license does not replace those dependencies' licenses.
 
+## Native client page annotator
+
+The native macOS client's Browser page annotator ([`annotate.js`](rust/crates/client/ui-sidebar-browser/src/units/u169b/annotate.js)) follows the interaction design of [Agentation](https://www.agentation.com/) by Benji Taylor: point at page elements, attach notes, and hand the agent Markdown with selectors and positions. The annotator is written independently for this repository and contains no Agentation code; Agentation itself is licensed under PolyForm Shield 1.0.0 and is not distributed.
+
 
 ## Official Claude Code platform payloads
 

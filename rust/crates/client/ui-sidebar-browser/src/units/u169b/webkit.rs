@@ -35,7 +35,45 @@ pub enum Event {
     },
     Popup(String),
     PolicyInstalled(bool),
+    /// The annotator's reply to `command`: its status JSON, or for `Collect`
+    /// the Markdown of every mark (empty with none). `None` when the page
+    /// refused the script (a PDF, an error page) or no annotator is running.
+    Annotate {
+        command: Annotate,
+        reply: Option<String>,
+    },
 }
+
+/// A command for the page annotator (`annotate.js`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Annotate {
+    Start,
+    Stop,
+    Pause(bool),
+    Clear,
+    Status,
+    Collect,
+}
+
+impl Annotate {
+    /// The script for this command. Only `Start` installs the annotator; the
+    /// others answer `null` once a navigation has removed it.
+    fn script(self, labels: &str) -> String {
+        let call = match self {
+            Self::Start => return format!("{ANNOTATE_JS}\n__dshAnnotate.start({labels})"),
+            Self::Stop => "stop()",
+            Self::Pause(true) => "pause(true)",
+            Self::Pause(false) => "pause(false)",
+            Self::Clear => "clear()",
+            Self::Status => "status()",
+            Self::Collect => "collect()",
+        };
+        format!("globalThis.__dshAnnotate ? __dshAnnotate.{call} : null")
+    }
+}
+
+/// The annotator's script; it installs `__dshAnnotate` once per page.
+const ANNOTATE_JS: &str = include_str!("annotate.js");
 
 struct Delegate {
     events: async_channel::Sender<Event>,
@@ -50,6 +88,9 @@ pub struct WebKit {
     policy_ready: Option<bool>,
     pending: Option<String>,
     mask_key: String,
+    /// The annotator's content world. WebKit tears a world down, scripts and
+    /// all, once nothing holds it, so the view keeps it for its lifetime.
+    annotate_world: StrongPtr,
 }
 
 #[derive(Default)]
@@ -295,6 +336,9 @@ impl WebKit {
             let _: () = msg_send![view, setNavigationDelegate: delegate];
             let _: () = msg_send![view, setUIDelegate: delegate];
             let _: () = msg_send![view, setHidden: YES];
+            let name = CString::new("dsh-annotate").unwrap();
+            let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
+            let world: id = msg_send![class!(WKContentWorld), worldWithName: name];
             Self {
                 view,
                 delegate,
@@ -302,6 +346,7 @@ impl WebKit {
                 policy_ready: None,
                 pending: None,
                 mask_key: String::new(),
+                annotate_world: StrongPtr::retain(world),
             }
         }
     }
@@ -452,6 +497,32 @@ impl WebKit {
             Ok(target)
         } else {
             Err(BrowserAddressFailure::ApplicationOrigin)
+        }
+    }
+
+    /// Run `command` in the annotator's own content world, which page
+    /// scripts cannot reach; the reply arrives as [`Event::Annotate`].
+    /// `labels` is a JSON object of the note editor's localized labels
+    /// (`placeholder`, `save`, `remove`), read by `Start`.
+    pub fn annotate(&self, command: Annotate, labels: &str) {
+        unsafe {
+            let events = (*delegate(&*self.delegate)).events.clone();
+            let source = CString::new(command.script(labels)).unwrap();
+            let source: id = msg_send![class!(NSString), stringWithUTF8String: source.as_ptr()];
+            let world = *self.annotate_world;
+            let completion = ConcreteBlock::new(move |result: id, error: id| {
+                // A `null` reply arrives as NSNull, which has no UTF8String.
+                let text: BOOL = if result == nil {
+                    NO
+                } else {
+                    msg_send![result, isKindOfClass: class!(NSString)]
+                };
+                let reply = if error == nil && text == YES { string(result) } else { None };
+                let _ = events.try_send(Event::Annotate { command, reply });
+            })
+            .copy();
+            let frame: id = nil;
+            let _: () = msg_send![self.view, evaluateJavaScript: source inFrame: frame inContentWorld: world completionHandler: &*completion];
         }
     }
 

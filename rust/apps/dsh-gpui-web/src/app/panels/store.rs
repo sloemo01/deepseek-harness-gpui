@@ -289,7 +289,7 @@ impl Hero {
                         if let Some(url) = url {
                             browser.update(cx, |browser, cx| browser.load(&url, cx));
                         }
-                        cx.observe(&browser, |_, _, cx| cx.notify()).detach();
+                        Self::watch_browser(&browser, cx);
                         Tab::Browser(browser)
                     }
                     SavedTab::Chat { session, child_of } => {

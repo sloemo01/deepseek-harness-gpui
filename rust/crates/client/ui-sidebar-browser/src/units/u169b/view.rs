@@ -109,6 +109,8 @@ impl BrowserTabView {
                             break;
                         }
                     }
+                    // This view offers no annotator.
+                    super::webkit::Event::Annotate { .. } => {}
                     super::webkit::Event::Popup(url) => {
                         if cx.update(|cx| open_popup(url, cx)).is_err() {
                             break;
