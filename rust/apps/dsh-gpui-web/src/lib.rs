@@ -10,6 +10,8 @@ extern crate dsh_web_sys_native as web_sys;
 
 #[cfg(all())]
 mod app;
+#[cfg(not(target_arch = "wasm32"))]
+mod bootstrap;
 #[cfg(all())]
 mod diagnostics;
 #[cfg(all())]
@@ -25,3 +27,5 @@ mod stack_segment;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use app::run_native;
+#[cfg(not(target_arch = "wasm32"))]
+pub use bootstrap::run_native_bootstrapped;
