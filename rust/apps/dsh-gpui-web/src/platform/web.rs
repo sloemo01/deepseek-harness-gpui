@@ -102,6 +102,14 @@ pub(crate) fn local_storage() -> Option<Storage> {
 /// the top-left corner). A browser tab has none;
 /// `localStorage["dsh-dev-frame"] = "darwin"` makes the browser build lay out
 /// as the macOS app does, so the two can be compared with the strip present.
+/// Whether `localStorage["dsh-dump-lines"]` asks gpui to log every shaped
+/// line to the console, for comparing the browser's text with native's.
+pub(crate) fn dump_shaped_lines() -> bool {
+    local_storage()
+        .and_then(|storage| storage.get_item("dsh-dump-lines").ok().flatten())
+        .is_some_and(|value| value == "1")
+}
+
 pub(crate) fn darwin_frame() -> bool {
     thread_local! {
         static DARWIN: bool = local_storage()

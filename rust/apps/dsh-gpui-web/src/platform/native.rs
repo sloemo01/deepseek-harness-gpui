@@ -180,6 +180,12 @@ pub(crate) fn local_storage() -> Option<Storage> {
 
 /// Whether the UI lays out for the macOS window frame (traffic lights over
 /// the top-left corner; the system hides them in full screen).
+/// Whether `DSH_DUMP_LINES=1` asks gpui to log every shaped line to stderr,
+/// for comparing native text with the browser's.
+pub(crate) fn dump_shaped_lines() -> bool {
+    std::env::var_os("DSH_DUMP_LINES").is_some_and(|value| value == "1")
+}
+
 pub(crate) fn darwin_frame() -> bool {
     cfg!(target_os = "macos")
 }

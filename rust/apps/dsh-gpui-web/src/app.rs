@@ -1372,6 +1372,7 @@ pub fn run_native(
 }
 
 fn boot(cx: &mut App, options: WindowOptions) {
+    gpui::set_dump_shaped_lines(crate::platform::dump_shaped_lines());
     crate::fonts::register(cx);
     dsh_ui_prelude::init(cx, appearance(cx.window_appearance()), Locale::En);
     cx.update_global::<Theme, _>(|theme, _| {

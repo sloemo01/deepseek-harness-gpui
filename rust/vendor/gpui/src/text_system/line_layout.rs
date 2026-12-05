@@ -687,6 +687,9 @@ impl LineLayoutCache {
                 }
             }
 
+            if DUMP_SHAPED_LINES.load(std::sync::atomic::Ordering::Relaxed) {
+                dump_shaped_line(&text, &layout);
+            }
             let key = Arc::new(CacheKey {
                 text,
                 font_size,
@@ -779,4 +782,34 @@ impl AsCacheKeyRef for CacheKeyRef<'_> {
     fn as_cache_key_ref(&self) -> CacheKeyRef<'_> {
         *self
     }
+}
+
+static DUMP_SHAPED_LINES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Log every newly shaped line, so draw lists from two targets can be
+/// compared: text, size, metrics and each glyph's id and x position. Font
+/// ids are left out because each target numbers its faces differently.
+pub fn set_dump_shaped_lines(enabled: bool) {
+    DUMP_SHAPED_LINES.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn dump_shaped_line(text: &str, layout: &LineLayout) {
+    use std::fmt::Write as _;
+    let mut line = format!(
+        "SHAPED\t{:?}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t",
+        text,
+        f32::from(layout.font_size),
+        f32::from(layout.width),
+        f32::from(layout.ascent),
+        f32::from(layout.descent),
+    );
+    for run in &layout.runs {
+        for glyph in &run.glyphs {
+            let _ = write!(line, "{}@{:.2} ", glyph.id.0, f32::from(glyph.position.x));
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::log_1(&line.into());
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("{line}");
 }
