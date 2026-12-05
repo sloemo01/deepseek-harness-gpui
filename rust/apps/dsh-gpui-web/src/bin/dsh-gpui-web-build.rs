@@ -16,6 +16,7 @@ Build the GPUI browser client into <dist>/gpui/, where dsh-web serves it at /gpu
 Options:\n\
   --dist <directory>   dsh-web dist directory (default: DSH_WEB_DIST or apps/web/dist)\n\
   --profile <profile>  cargo profile: dev or release (default: release)\n\
+  --no-precompress     skip the brotli siblings (and delete stale ones), for quick rebuilds\n\
   -h, --help           show this help\n\n\
 Requirements: the wasm32-unknown-unknown Rust target and a wasm-bindgen CLI whose\n\
 version matches the wasm-bindgen crate in Cargo.lock (`cargo install wasm-bindgen-cli\n\
@@ -32,6 +33,7 @@ const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <me
 struct Options {
     dist: PathBuf,
     profile: String,
+    precompress: bool,
 }
 
 fn rust_root() -> PathBuf {
@@ -48,6 +50,7 @@ fn parse_args() -> Result<Option<Options>, String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("apps/web/dist"));
     let mut profile = "release".to_string();
+    let mut precompress = true;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -63,6 +66,7 @@ fn parse_args() -> Result<Option<Options>, String> {
                     .next()
                     .ok_or("option '--profile <profile>' argument missing")?
             }
+            "--no-precompress" => precompress = false,
             other => return Err(format!("unexpected argument '{other}'")),
         }
     }
@@ -72,7 +76,11 @@ fn parse_args() -> Result<Option<Options>, String> {
     if dist.is_relative() {
         dist = root.join(dist);
     }
-    Ok(Some(Options { dist, profile }))
+    Ok(Some(Options {
+        dist,
+        profile,
+        precompress,
+    }))
 }
 
 fn run(command: &mut Command, description: &str) -> Result<(), String> {
@@ -170,7 +178,16 @@ fn build(options: &Options) -> Result<(), String> {
     // pays for the densest setting once here instead of on every load.
     let quality = if options.profile == "release" { 11 } else { 5 };
     for name in [format!("{ARTIFACT}_bg.wasm"), format!("{ARTIFACT}.js")] {
-        precompress(&output.join(&name), quality)?;
+        if options.precompress {
+            precompress(&output.join(&name), quality)?;
+        } else {
+            // A stale sibling would be served in place of the new build.
+            let stale = output.join(format!("{name}.br"));
+            if stale.exists() {
+                fs::remove_file(&stale)
+                    .map_err(|error| format!("cannot remove {}: {error}", stale.display()))?;
+            }
+        }
     }
     let wasm_size = wasm.len();
     println!(
