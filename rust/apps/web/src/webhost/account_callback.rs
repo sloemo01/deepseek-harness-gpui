@@ -53,6 +53,54 @@ pub(super) async fn handle(
     response
 }
 
+/// `GET /api/account/avatar`: the signed-in profile picture, served from this
+/// origin because the shell's content security policy admits no Platform images.
+pub(super) async fn avatar(
+    State(state): State<Arc<WebHostState>>,
+    request: axum::extract::Request,
+) -> Response<Body> {
+    let (parts, _) = request.into_parts();
+    let target = parts.uri.path();
+    let refused = |status| {
+        Response::builder()
+            .status(status)
+            .body(Body::empty())
+            .expect("static avatar response")
+    };
+    let Some(admission) = state.admission() else {
+        return refused(StatusCode::NOT_FOUND);
+    };
+    if !admission.is_trusted(&parts.method, target, &parts.headers) {
+        return refused(StatusCode::FORBIDDEN);
+    }
+    match admission
+        .authenticate_api(&parts.method, target, &parts.headers)
+        .await
+    {
+        Ok(peer)
+            if peer.gateway.principal.kind
+                == dsh_api_gateway::units::u001::types::PrincipalKind::Owner => {}
+        Ok(_) => return refused(StatusCode::FORBIDDEN),
+        Err(response) => return response,
+    }
+    let picture = match state.backend() {
+        Some(backend) => backend.account.avatar().await,
+        None => None,
+    };
+    let Some((kind, bytes)) = picture else {
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::empty())
+            .expect("static avatar response");
+    };
+    let mut response = Response::builder()
+        .header(header::CONTENT_TYPE, kind)
+        .body(Body::from(bytes))
+        .expect("avatar response");
+    no_store(&mut response);
+    response
+}
+
 /// A page that closes the tab Platform returned to.
 fn failure_page(chinese: bool) -> Response<Body> {
     let mut bytes = [0_u8; 16];

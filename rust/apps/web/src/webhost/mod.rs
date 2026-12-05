@@ -391,6 +391,7 @@ pub fn router(state: Arc<WebHostState>) -> Router {
                 get(market_detail_api::handle),
             )
             .route("/api/markdown-image", get(image_proxy_api::handle))
+            .route("/api/account/avatar", get(account_callback::avatar))
             .route("/api/present.host", axum::routing::any(present_api::host))
             .route(open_in_app_api::APPS_PATH, axum::routing::any(open_in_app_api::apps))
             .route(open_in_app_api::OPEN_PATH, axum::routing::any(open_in_app_api::open))

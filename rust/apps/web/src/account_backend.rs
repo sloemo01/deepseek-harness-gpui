@@ -36,6 +36,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const LOGOUT_RETRIES: u32 = 5;
 const LOGOUT_RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_PLATFORM_BODY: usize = 65_536;
+const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
 
 type Headers = HashMap<String, String>;
 
@@ -967,6 +968,45 @@ impl AccountBackend {
             })
             .await
             .unwrap_or(Value::Null))
+    }
+
+    /// The signed-in profile picture, read from the URL the Platform returned
+    /// with the profile; the browser never names the URL.
+    ///
+    /// @returns the image's content type and bytes, or `None` without a ready
+    /// profile picture or when the read fails.
+    pub async fn avatar(&self) -> Option<(String, Vec<u8>)> {
+        let url = self
+            .lock()
+            .last_profile
+            .as_ref()?
+            .pointer("/value/avatarUrl")?
+            .as_str()?
+            .to_owned();
+        let parsed = url::Url::parse(&url).ok()?;
+        if !matches!(parsed.scheme(), "https" | "http")
+            || parsed.scheme() == "http" && !loopback(parsed.host_str())
+        {
+            return None;
+        }
+        let mut response = self.client.get(parsed).send().await.ok()?;
+        let kind = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)?
+            .to_str()
+            .ok()?
+            .to_owned();
+        if !response.status().is_success() || !kind.starts_with("image/") {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() > MAX_AVATAR_BYTES {
+                return None;
+            }
+        }
+        Some((kind, bytes))
     }
 
     /// `account/hasRunningAccountTasks`.
