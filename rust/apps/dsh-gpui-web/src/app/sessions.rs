@@ -121,6 +121,8 @@ pub(super) struct Sessions {
     /// Saved session orders, empty unless the view is ordered manually.
     pub(super) orders: SessionOrders,
     pub(super) view_menu: bool,
+    /// Window bounds of the View options button, which the menu opens under.
+    pub(super) view_button: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     /// Checked sessions while selection mode is on; `None` outside it.
     pub(super) selection: Option<std::collections::BTreeSet<SharedString>>,
     /// Non-blank sessions the current view lists, which selection mode can check.
@@ -293,6 +295,7 @@ impl Sessions {
             view,
             orders,
             view_menu: false,
+            view_button: Default::default(),
             selection: None,
             selectable: Vec::new(),
             search: None,

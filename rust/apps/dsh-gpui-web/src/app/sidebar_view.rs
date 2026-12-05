@@ -251,6 +251,7 @@ impl Hero {
                     })
             };
         let menu = super::menu::card(cx)
+            .min_w(px(200.0))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(label("groupBy.label"))
             .child(item(
@@ -322,6 +323,8 @@ impl Hero {
                 ViewPick::Select,
             ));
         let dismiss = cx.weak_entity();
+        let button = self.sessions.view_button.get();
+        let anchor = button.top_right() + gpui::point(px(0.0), button.size.height + px(4.0));
         Some(
             gpui::deferred(
                 div()
@@ -336,8 +339,11 @@ impl Hero {
                         });
                     })
                     .child(
+                        // Oracle Menu align="end": under the button, right
+                        // edges aligned, 4px apart.
                         gpui::anchored()
-                            .position(gpui::point(px(12.0), px(268.0)))
+                            .anchor(gpui::Corner::TopRight)
+                            .position(anchor)
                             .snap_to_window_with_margin(px(8.0))
                             .child(super::motion::menu_enter("view-menu-motion", menu)),
                     ),

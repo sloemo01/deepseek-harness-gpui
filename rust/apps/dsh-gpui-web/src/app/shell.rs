@@ -629,6 +629,12 @@ impl Hero {
                     )
                     .delay(500),
                 )
+                .child({
+                    let seat = self.sessions.view_button.clone();
+                    gpui::canvas(|_, _, _| (), move |bounds, _, _, _| seat.set(bounds))
+                        .absolute()
+                        .inset_0()
+                })
                 .opacity(enter_opacity)
                 .when(self.sessions.view_menu, |button| {
                     button.bg(p.alias_interactive_bg_hover)
