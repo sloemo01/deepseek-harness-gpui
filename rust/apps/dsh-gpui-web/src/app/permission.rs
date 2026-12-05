@@ -144,7 +144,7 @@ pub(super) fn menu(
                 .cursor_pointer()
                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                 .when_some(presentation(&value).0, |row, glyph| {
-                    row.child(icon(glyph).size(16.0))
+                    row.child(icon(glyph).size(14.0).color(p.alias_menu_icon))
                 })
                 .child(div().flex_1().child(label(picker, &value, cx)))
                 .when(value == AUTO, |row| {
