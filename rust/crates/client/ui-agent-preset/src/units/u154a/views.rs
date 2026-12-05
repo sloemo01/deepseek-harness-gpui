@@ -1069,7 +1069,7 @@ impl AgentPresetSectionView {
             .into_any_element()
     }
 
-    fn viewer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn viewer(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let view = self.state.view.as_ref()?;
         let p = cx.theme().palette;
         let code_family = cx.theme().typography.code_family.clone();
@@ -1115,31 +1115,39 @@ impl AgentPresetSectionView {
                     ),
             )
             .child(
-                dsh_ui_prelude::components::scroll_area(
-                    "viewer-code",
-                    &self.viewer_scroll,
-                    Elevation::L2,
-                    div()
-                        .p(px(12.0))
-                        .font_family(code_family)
-                        .text_size(px(style::section::VIEWER_FONT))
-                        .line_height(px(style::section::VIEWER_FONT * 1.5))
-                        .text_color(p.alias_label_secondary)
-                        .whitespace_nowrap()
-                        .children(
-                            view.content
-                                .replace('\t', "  ")
-                                .lines()
-                                .map(|l| div().child(l.to_string()))
-                                .collect::<Vec<_>>(),
-                        ),
-                    cx,
-                )
-                .max_h(px(style::section::VIEWER_MAX_HEIGHT))
-                .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l4)
-                .rounded(px(radius::LG))
-                .bg(p.alias_bg_layer_2),
+                // Lines keep their layout, as the oracle's `white-space: pre`
+                // does, and the block scrolls both ways. The column with
+                // `items_start` sizes the lines to the widest one, so the
+                // scroller knows how far it can scroll sideways.
+                div()
+                    .id("viewer-code")
+                    .max_h(px(style::section::VIEWER_MAX_HEIGHT))
+                    .overflow_scroll()
+                    .track_scroll(&self.viewer_scroll)
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l4)
+                    .rounded(px(radius::LG))
+                    .bg(p.alias_bg_layer_2)
+                    .child(
+                        div()
+                            .flex_none()
+                            .p(px(12.0))
+                            .font_family(code_family)
+                            .text_size(px(style::section::VIEWER_FONT))
+                            .line_height(px(style::section::VIEWER_FONT * 1.5))
+                            .text_color(p.alias_label_secondary)
+                            .whitespace_nowrap()
+                            .children(
+                                view.content
+                                    .replace('\t', "  ")
+                                    .lines()
+                                    .map(|l| div().child(l.to_string()))
+                                    .collect::<Vec<_>>(),
+                            ),
+                    ),
             )
             .child(
                 div().flex().justify_end().child(
@@ -1156,17 +1164,24 @@ impl AgentPresetSectionView {
                         .on_click(cx.listener(|this, _, window, cx| this.close_viewer(window, cx))),
                 ),
             );
-        Some(modal_overlay(panel.into_any_element(), cx))
+        Some(modal_overlay(panel.into_any_element(), window, cx))
     }
 }
 
-fn modal_overlay(panel: AnyElement, cx: &App) -> AnyElement {
+/// The mask covers the window from its origin: an unpositioned `anchored`
+/// would start it where the section sits in the scrolled Settings page, and
+/// `size_full` has no definite size to fill there, so the dialog ran off the
+/// window and its body could not scroll.
+fn modal_overlay(panel: AnyElement, window: &Window, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
+    let viewport = window.viewport_size();
     gpui::deferred(
-        gpui::anchored().child(
+        gpui::anchored().position(gpui::point(px(0.0), px(0.0))).child(
             div()
                 .occlude()
-                .size_full()
+                .w(viewport.width)
+                .h(viewport.height)
+                .p(px(24.0))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -1325,9 +1340,9 @@ impl Render for AgentPresetSectionView {
             .children(
                 self.guide
                     .as_ref()
-                    .map(|(_, dialog)| modal_overlay(dialog.clone().into_any_element(), cx)),
+                    .map(|(_, dialog)| modal_overlay(dialog.clone().into_any_element(), window, cx)),
             )
-            .children(self.viewer(cx))
+            .children(self.viewer(window, cx))
     }
 }
 
@@ -1642,6 +1657,10 @@ impl Render for PresetGuideDialog {
                     .track_focus(&self.focus[3])
                     .flex_1()
                     .min_h_0()
+                    // A flex column, so the scroll area's `flex_1` takes this
+                    // panel's height instead of its content's.
+                    .flex()
+                    .flex_col()
                     .child(dsh_ui_prelude::components::scroll_area(
                         ("guide-scroll", index),
                         &self.scroll[index],
