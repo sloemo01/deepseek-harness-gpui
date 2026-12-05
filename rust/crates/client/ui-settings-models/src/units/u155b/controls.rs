@@ -301,7 +301,7 @@ impl Render for FieldInput {
             .text_size(px(if self.code { 13. } else { 14. }))
             .line_height(px(22.));
         if self.code {
-            element = element.font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]);
+            element = element.font_family(cx.theme().typography.code_family.clone());
         }
         if self.disabled {
             element = element.opacity(0.6);

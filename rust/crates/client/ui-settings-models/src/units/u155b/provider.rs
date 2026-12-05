@@ -641,7 +641,7 @@ impl CustomProviderCard {
                 .truncate()
                 .rounded(px(radius::MD))
                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                .font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]),
+                .font_family(cx.theme().typography.code_family.clone()),
                 hint,
             ));
         }

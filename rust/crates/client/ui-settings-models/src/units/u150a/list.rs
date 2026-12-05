@@ -558,6 +558,7 @@ impl ModelListEditor {
                     .text_color(p.alias_label_secondary),
             );
         }
+        let code_family = cx.theme().typography.code_family.clone();
         for index in visible {
             let candidate = &picker.candidates[index];
             let id = candidate.id.clone();
@@ -582,12 +583,14 @@ impl ModelListEditor {
                         });
                     },
                 )
+                // Rows overflow and scroll rather than shrink to fit the list.
+                .flex_none()
                 .px(px(8.))
                 .py(px(6.))
                 .truncate()
                 .rounded(px(radius::MD))
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]),
+                .font_family(code_family.clone()),
                 hint,
             ));
         }
@@ -620,18 +623,24 @@ impl ModelListEditor {
                 });
             },
         );
+        // Modal chrome: a 14px description, then the body and footer each
+        // 20px below what precedes them.
         div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .child(label(copy.text("fetchDescription"), cx))
-            .child(toolbar)
-            .child(list)
+            .child(
+                label(copy.text("fetchDescription"), cx)
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .text_color(p.alias_label_primary),
+            )
+            .child(div().flex().flex_col().mt(px(20.)).child(toolbar).child(list))
             .child(
                 div()
                     .flex()
                     .justify_end()
                     .gap(px(8.))
+                    .mt(px(20.))
                     .child(cancel)
                     .child(adopt),
             )
