@@ -20,6 +20,12 @@ use dsh_ui_prelude::navigation::NavigationId;
 const WINDOW_STRIP_HEIGHT: f32 = 52.0;
 /// How far the logo row tucks back under the strip.
 const WINDOW_STRIP_TUCK: f32 = 12.0;
+/// Inline band the macOS window chrome takes from the main column's start
+/// while the sidebar is hidden: traffic lights to x 68, the seat's two 28px
+/// controls from x 88, then 8px of air. In full screen only the controls
+/// remain, from x 12.
+const LEADING_CLEARANCE: f32 = 160.0;
+const LEADING_CLEARANCE_FULLSCREEN: f32 = 84.0;
 
 use super::Hero;
 
@@ -71,7 +77,9 @@ impl Hero {
     fn sidebar_target_width(&self) -> f32 {
         if self.sidebar_open() {
             SIDEBAR_WIDTH
-        } else if self.drawer() {
+        } else if self.drawer() || crate::platform::darwin_frame() {
+            // The macOS frame keeps no rail: the window strip's seat holds
+            // the reopen controls instead.
             0.0
         } else {
             RAIL_WIDTH
@@ -177,6 +185,9 @@ impl Hero {
         if self.drawer() {
             return self.drawer_sidebar(width, window, cx);
         }
+        if crate::platform::darwin_frame() && width <= 0.0 {
+            return self.leading_seat(window, cx);
+        }
         if was_sliding {
             self.sync_composer(window, cx);
         }
@@ -228,6 +239,57 @@ impl Hero {
                     .h_full()
                     .opacity(if wide_enter { 1.0 } else { opacity })
                     .child(content),
+            )
+            .into_any_element()
+    }
+
+    /// Inline space the title row of the main column leaves at its start for
+    /// controls over the top-left corner: the macOS seat (traffic lights and
+    /// two controls, of which the header's own 20px inset covers part), or
+    /// the drawer's opener.
+    pub(super) fn header_leading_pad(&self, window: &Window) -> f32 {
+        if crate::platform::darwin_frame() && !self.drawer() && !self.sidebar_open() {
+            let clearance = if window.is_fullscreen() {
+                LEADING_CLEARANCE_FULLSCREEN
+            } else {
+                LEADING_CLEARANCE
+            };
+            clearance - 20.0
+        } else if self.drawer() {
+            28.0
+        } else {
+            0.0
+        }
+    }
+
+    /// The macOS seat for a hidden sidebar: the sidebar opener and New
+    /// session, beside the traffic lights and level with them; in full
+    /// screen it takes their place.
+    fn leading_seat(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .absolute()
+            .top(px(11.0))
+            .left(px(if window.is_fullscreen() { 12.0 } else { 88.0 }))
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .child(
+                icon_button("sidebar-opener", "panel-left-outline", 16.0, cx)
+                    .child(
+                        hint("sidebar-opener-hint", cx.t(ns::SIDEBAR, "toggle.open"), Side::Bottom)
+                            .keys(super::shortcuts_web::keys("sidebar.left.toggle"))
+                            .delay(500),
+                    )
+                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx))),
+            )
+            .child(
+                icon_button("new-session-seat", "new-chat-outline", 16.0, cx)
+                    .child(
+                        hint("new-session-seat-hint", cx.t(ns::SIDEBAR, "session.new.label"), Side::Bottom)
+                            .keys(super::shortcuts_web::keys("session.new"))
+                            .delay(500),
+                    )
+                    .on_click(cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx))),
             )
             .into_any_element()
     }

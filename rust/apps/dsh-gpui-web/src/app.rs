@@ -1015,7 +1015,10 @@ impl Render for Hero {
         let main = div().relative().flex_1().min_w_0().h_full().child(body);
         // A narrow window's sidebar covers the main column instead of sharing
         // the row with it.
-        let (column, drawer) = if self.drawer() {
+        // So does the macOS seat that replaces a hidden sidebar.
+        let over = self.drawer()
+            || (crate::platform::darwin_frame() && self.sidebar_width() <= 0.0);
+        let (column, drawer) = if over {
             (None, Some(left))
         } else {
             (Some(left), None)
