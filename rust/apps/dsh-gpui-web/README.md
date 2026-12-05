@@ -49,7 +49,7 @@ node apps/dsh-gpui-web/smoke/smoke.mjs --url http://127.0.0.1:3080/gpui/ \
   --entry-url-file /tmp/dsh-entry-url --frames 300 --screenshot /tmp/gpui.png
 ```
 
-The smoke test waits for the Host event stream, workspace baseline, preset roster, and first paint. It then drives the requested number of repaints and reports wasm linear memory and GPU counters at boot, after first paint, and after steady state. It fails on page errors, missed frames, or any linear-memory growth by default. Use `--chromium` to specify a Chromium executable when Playwright's bundled browser is unavailable.
+The smoke test waits for the Host event stream, workspace baseline, preset roster, and first paint. It then runs warm-up repaints, waits until wasm linear memory is unchanged for three samples 500 ms apart, drives the requested number of repaints, and reports linear memory and GPU counters at boot, after first paint, once settled, and after steady state. Growth between first paint and the settled sample is reported as `warmupGrowthBytes`; the gate fails on page errors, missed frames, or any linear-memory growth after the settled sample by default. Use `--chromium` to specify a Chromium executable when Playwright's bundled browser is unavailable.
 
 ## Measurements
 
