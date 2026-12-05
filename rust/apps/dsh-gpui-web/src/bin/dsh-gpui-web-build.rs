@@ -90,8 +90,17 @@ fn build(options: &Options) -> Result<(), String> {
     let root = rust_root();
     let target_dir = root.join("target/wasm");
     let cargo = env::var_os("CARGO").unwrap_or_else(|| OsStr::new("cargo").into());
+    let mut cargo = Command::new(cargo);
+    if options.profile == "release" {
+        // Whole-program optimization shrinks the module the browser downloads
+        // and compiles; the wasm target directory is separate, so native
+        // release builds keep the workspace profile.
+        cargo
+            .env("CARGO_PROFILE_RELEASE_LTO", "fat")
+            .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1");
+    }
     run(
-        Command::new(cargo)
+        cargo
             .current_dir(&root)
             .env("CARGO_TARGET_DIR", &target_dir)
             .args([
@@ -118,8 +127,13 @@ fn build(options: &Options) -> Result<(), String> {
     fs::create_dir_all(&output)
         .map_err(|error| format!("cannot create {}: {error}", output.display()))?;
     let bindgen = env::var_os("WASM_BINDGEN").unwrap_or_else(|| OsStr::new("wasm-bindgen").into());
+    let mut bindgen = Command::new(bindgen);
+    if options.profile == "release" {
+        // Function names only serve debuggers; release pages never read them.
+        bindgen.args(["--remove-name-section", "--remove-producers-section"]);
+    }
     run(
-        Command::new(bindgen)
+        bindgen
             .args(["--target", "web", "--no-typescript", "--out-dir"])
             .arg(&output)
             .arg(&wasm),
