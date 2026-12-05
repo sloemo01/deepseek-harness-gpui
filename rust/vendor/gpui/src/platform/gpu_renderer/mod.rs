@@ -67,7 +67,7 @@ impl GpuRenderer {
             width: size.width.0.max(1) as u32,
             height: size.height.0.max(1) as u32,
             present_mode: ::wgpu::PresentMode::Fifo,
-            desired_maximum_frame_latency: 2,
+            desired_maximum_frame_latency: 1,
             alpha_mode: ::wgpu::CompositeAlphaMode::Opaque,
             view_formats: Vec::new(),
             color_space: ::wgpu::SurfaceColorSpace::Auto,
