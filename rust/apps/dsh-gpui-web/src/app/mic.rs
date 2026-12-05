@@ -241,7 +241,7 @@ mod imp {
 }
 
 #[cfg(target_arch = "wasm32")]
-#[path = "mic_browser.rs"]
+#[path = "../platform/mic_web.rs"]
 mod imp;
 
 pub(crate) use imp::{BrowserMic, MicShared};

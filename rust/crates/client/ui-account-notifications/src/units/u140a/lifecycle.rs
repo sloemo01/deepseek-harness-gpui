@@ -694,17 +694,8 @@ pub type DiagnosticSink = Arc<dyn Fn(&'static str, Option<AccountNotificationEve
 pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
 /// Milliseconds since epoch from the host system clock.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn system_time_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as i64)
-}
-
-/// Browser wasm has no system clock in `std`; the page's clock stands in.
-#[cfg(target_arch = "wasm32")]
-pub fn system_time_ms() -> i64 {
-    js_sys::Date::now() as i64
+    super::platform::now_ms()
 }
 
 /// Exact sanitized diagnostics on a host console-like stream.

@@ -24,7 +24,6 @@ use gpui::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::transport::{self, Mux};
 
@@ -1375,8 +1374,7 @@ impl Hero {
 }
 
 #[cfg(target_arch = "wasm32")]
-#[wasm_bindgen(start)]
-pub fn start() {
+pub(crate) fn start_web() {
     crate::diagnostics::init_logging();
     gpui::web::set_launch_options(gpui::web::WebLaunchOptions {
         canvas_id: Some(CANVAS_ID.into()),

@@ -5,6 +5,7 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 #[cfg(target_arch = "wasm32")]
+#[path = "platform/browser.rs"]
 pub mod browser;
 
 pub mod units;

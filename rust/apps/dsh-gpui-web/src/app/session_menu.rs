@@ -15,8 +15,6 @@ use gpui::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::JsFuture;
 
 use super::sessions::ReadState;
 
@@ -30,54 +28,7 @@ pub(super) async fn copy_text(session: &str) -> bool {
 
 #[cfg(target_arch = "wasm32")]
 pub(super) async fn copy_text(session: &str) -> bool {
-    let Some(window) = web_sys::window() else {
-        return false;
-    };
-    let navigator = window.navigator();
-    if let Some(clipboard) = js_sys::Reflect::get(navigator.as_ref(), &"clipboard".into())
-        .ok()
-        .and_then(|value| value.dyn_into::<web_sys::Clipboard>().ok())
-        && JsFuture::from(clipboard.write_text(session)).await.is_ok()
-    {
-        return true;
-    }
-
-    let Some(document) = window.document() else {
-        return false;
-    };
-    let Some(body) = document.body() else {
-        return false;
-    };
-    let Some(textarea) = document
-        .create_element("textarea")
-        .ok()
-        .and_then(|element| element.dyn_into::<web_sys::HtmlTextAreaElement>().ok())
-    else {
-        return false;
-    };
-    textarea.set_value(session);
-    textarea.set_read_only(true);
-    let style = textarea.style();
-    let _ = style.set_property("position", "fixed");
-    let _ = style.set_property("left", "-9999px");
-    let focused = document
-        .active_element()
-        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok());
-    if body.append_child(&textarea).is_err() {
-        return false;
-    }
-    textarea.select();
-    let copied = js_sys::Reflect::get(document.as_ref(), &"execCommand".into())
-        .ok()
-        .and_then(|value| value.dyn_into::<js_sys::Function>().ok())
-        .and_then(|exec| exec.call1(document.as_ref(), &"copy".into()).ok())
-        .and_then(|result| result.as_bool())
-        .unwrap_or(false);
-    textarea.remove();
-    if let Some(focused) = focused {
-        let _ = focused.focus();
-    }
-    copied
+    crate::platform::copy_text_browser(session).await
 }
 
 /// `workspace` `menu.unarchiveSession`, copied from the oracle dictionary

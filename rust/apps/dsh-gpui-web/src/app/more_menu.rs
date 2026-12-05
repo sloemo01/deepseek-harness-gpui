@@ -422,45 +422,6 @@ impl Hero {
 const CONTACT_FORM_URL: &str = "https://trtgsjkv6r.feishu.cn/share/base/form/shrcnlCoGElW7MQznGy9r3YYXcg?hide_uid=1&hide_device_info=1&hide_harness_version=1";
 
 /// Open the feedback questionnaire.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn open_contact_form() {
-    crate::platform::open_url(CONTACT_FORM_URL);
-}
-
-/// Open the feedback questionnaire with the oracle's hidden context fields.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn open_contact_form() {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let Ok(url) = web_sys::Url::new(CONTACT_FORM_URL) else {
-        return;
-    };
-    let ratio = window.device_pixel_ratio();
-    let screen = window.screen().ok();
-    let width = screen.as_ref().and_then(|s| s.width().ok()).unwrap_or(0) as f64 * ratio;
-    let height = screen.as_ref().and_then(|s| s.height().ok()).unwrap_or(0) as f64 * ratio;
-    let mut device = window.navigator().user_agent().unwrap_or_default();
-    if width > 0.0 && height > 0.0 {
-        device.push_str(&format!(
-            "; screen_resolution={}x{}",
-            width.round(),
-            height.round()
-        ));
-    }
-    let params = url.search_params();
-    for (name, value) in [
-        ("uid", String::new()),
-        ("source", String::new()),
-        ("harness_version", env!("DSH_PACKAGE_VERSION").to_owned()),
-        ("device_info", device),
-    ] {
-        params.set(&format!("hide_{name}"), "1");
-        params.delete(&format!("prefill_{name}"));
-        if !value.is_empty() {
-            params.set(&format!("prefill_{name}"), &value);
-        }
-    }
-    let _ =
-        window.open_with_url_and_target_and_features(&url.href(), "_blank", "noopener,noreferrer");
+    crate::platform::open_contact_form(CONTACT_FORM_URL, env!("DSH_PACKAGE_VERSION"));
 }

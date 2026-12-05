@@ -42,7 +42,7 @@ pub(super) struct Account {
 /// navigated to the authorization page once the Host returns it.
 #[derive(Default)]
 struct BrowserLogin {
-    popup: Option<web_sys::Window>,
+    popup: Option<crate::platform::BrowserPopup>,
     attempt: Option<String>,
     navigated: bool,
 }
@@ -51,12 +51,7 @@ impl BrowserLogin {
     /// Preopen a tab during the click; a blocked popup leaves the copy-link route.
     fn begin(&mut self) {
         self.dispose();
-        self.popup = web_sys::window()
-            .and_then(|window| window.open_with_url_and_target("about:blank", "_blank").ok())
-            .flatten();
-        if let Some(popup) = &self.popup {
-            let _ = js_sys::Reflect::set(popup, &"opener".into(), &wasm_bindgen::JsValue::NULL);
-        }
+        self.popup = crate::platform::preopen_popup();
     }
 
     /// Bind the preopened tab to the attempt the start request returned.
@@ -82,7 +77,7 @@ impl BrowserLogin {
                 if !self.navigated
                     && let Some(popup) = &self.popup
                 {
-                    let _ = popup.close();
+                    popup.close();
                 }
                 self.popup = None;
                 self.attempt = None;
@@ -95,8 +90,8 @@ impl BrowserLogin {
                     return;
                 }
                 self.navigated = true;
-                if let Some(popup) = self.popup.as_ref().filter(|popup| !popup.closed().unwrap_or(true)) {
-                    let _ = popup.location().replace(&authorize_destination(url, dark));
+                if let Some(popup) = self.popup.as_ref().filter(|popup| !popup.closed()) {
+                    popup.navigate(&authorize_destination(url, dark));
                 }
             }
         }
@@ -104,7 +99,7 @@ impl BrowserLogin {
 
     fn dispose(&mut self) {
         if let Some(popup) = self.popup.take() {
-            let _ = popup.close();
+            popup.close();
         }
         self.attempt = None;
         self.navigated = false;
@@ -113,15 +108,7 @@ impl BrowserLogin {
 
 /// The authorization page in the application's resolved color scheme.
 fn authorize_destination(url: &str, dark: bool) -> String {
-    match web_sys::Url::new(url) {
-        Ok(parsed) => {
-            parsed
-                .search_params()
-                .set("theme", if dark { "dark" } else { "light" });
-            parsed.href()
-        }
-        Err(_) => url.to_owned(),
-    }
+    crate::platform::url_with_theme(url, dark)
 }
 
 /// View wrapper that paints the shared signed-in launcher and its menu.
@@ -214,9 +201,7 @@ fn client_metadata() -> Value {
 }
 
 fn page_origin() -> String {
-    web_sys::window()
-        .and_then(|window| window.location().origin().ok())
-        .unwrap_or_default()
+    crate::platform::page_origin()
 }
 
 /// Port of the native `account_identity`: the Host view reduced to dialog input.
@@ -338,9 +323,7 @@ fn attempt_open(state: &Value) -> bool {
 }
 
 pub(super) fn open_url(url: &str) {
-    if let Some(window) = web_sys::window() {
-        let _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer");
-    }
+    crate::platform::open_url(url);
 }
 
 impl Hero {

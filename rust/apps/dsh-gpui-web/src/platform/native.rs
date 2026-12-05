@@ -305,6 +305,58 @@ pub(crate) fn time_zone_name(zone: &str, _locale: &str, _at: i64) -> Option<Stri
 }
 
 
+
+
+/// Native sign-in opens the authorization page only once its URL exists.
+pub(crate) struct BrowserPopup;
+
+/// There is no blank native tab to preopen; the handle is a placeholder that
+/// opens the real authorization URL on first navigation.
+pub(crate) fn preopen_popup() -> Option<BrowserPopup> {
+    Some(BrowserPopup)
+}
+
+impl BrowserPopup {
+    pub(crate) fn close(&self) {}
+
+    pub(crate) fn closed(&self) -> bool {
+        false
+    }
+
+    pub(crate) fn navigate(&self, url: &str) {
+        open_url(url);
+    }
+}
+
+/// Open the feedback questionnaire. Native hidden-field parity still needs a
+/// platform URL type; opening the oracle's base form preserves the gesture.
+pub(crate) fn open_contact_form(base_url: &str, _version: &str) {
+    open_url(base_url);
+}
+
+/// Browser microphone enumeration is unavailable natively in this platform
+/// seam; voice settings uses cpal directly for its device list.
+pub(crate) fn measure_permission_label(_text: &str) -> Option<gpui::Pixels> {
+    None
+}
+
+/// Write one log line to stderr.
+pub(crate) fn console_log(level: log::Level, message: &str) {
+    eprintln!("[{level}] {message}");
+}
+
+/// Native smoke tests do not expose a browser diagnostics object.
+pub(crate) fn install_diagnostics_hook(
+    _window_handle: gpui::AsyncWindowContext,
+    _report: fn() -> String,
+    _text_page: fn(u32),
+    _turn_rail: fn() -> String,
+) {
+}
+
+/// Native smoke tests do not expose a browser diagnostics object.
+pub(crate) fn install_pages_hook(_report: fn() -> String) {}
+
 /// Epoch `seconds` as a local date. Native locale date names are not yet
 /// available, so use the user's local calendar in English month names.
 pub(crate) fn format_date(seconds: u64, style: &str, locale: &str) -> String {

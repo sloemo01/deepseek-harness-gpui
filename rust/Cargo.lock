@@ -5241,7 +5241,6 @@ dependencies = [
  "dsh-util-code-language",
  "dsh-util-text-search",
  "dsh-util-workspace-path",
- "dsh-web-sys-native",
  "futures",
  "gpui",
  "image",
@@ -7415,13 +7414,6 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "tokio",
-]
-
-[[package]]
-name = "dsh-web-sys-native"
-version = "0.0.0"
-dependencies = [
- "web-sys",
 ]
 
 [[package]]

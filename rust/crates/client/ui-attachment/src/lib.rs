@@ -7,6 +7,7 @@
 pub mod browser_model;
 
 #[cfg(target_arch = "wasm32")]
+#[path = "platform/browser.rs"]
 pub mod browser;
 
 #[cfg(not(target_arch = "wasm32"))]
