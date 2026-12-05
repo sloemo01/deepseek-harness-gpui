@@ -211,6 +211,14 @@ pub(crate) async fn unary_result<T: DeserializeOwned>(
     method: &'static str,
     args: Value,
 ) -> Result<Option<T>, UnaryFailure> {
+    unary_result_within(method, args, MAX_RPC_BYTES).await
+}
+
+pub(crate) async fn unary_result_within<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    limit: u32,
+) -> Result<Option<T>, UnaryFailure> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -222,7 +230,7 @@ pub(crate) async fn unary_result<T: DeserializeOwned>(
         reqwest::Method::POST,
         format!("/api/{method}"),
         Some(body.to_string()),
-        MAX_RPC_BYTES,
+        limit,
     )
     .await?;
     if !(200..300).contains(&status) {

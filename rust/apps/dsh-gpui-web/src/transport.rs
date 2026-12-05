@@ -165,6 +165,15 @@ pub(crate) async fn unary_result<T: DeserializeOwned>(
     method: &'static str,
     args: Value,
 ) -> Result<Option<T>, UnaryFailure> {
+    unary_result_within(method, args, MAX_RPC_BYTES).await
+}
+
+/// [`unary_result`] with a caller-chosen response size limit.
+pub(crate) async fn unary_result_within<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    limit: u32,
+) -> Result<Option<T>, UnaryFailure> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -196,8 +205,8 @@ pub(crate) async fn unary_result<T: DeserializeOwned>(
         .await
         .map_err(js_error)?;
     let buffer = Uint8Array::new(&buffer);
-    if buffer.length() > MAX_RPC_BYTES {
-        return Err(format!("{method} response exceeded {MAX_RPC_BYTES} bytes").into());
+    if buffer.length() > limit {
+        return Err(format!("{method} response exceeded {limit} bytes").into());
     }
     let envelope: RpcEnvelope<T> =
         serde_json::from_slice(&buffer.to_vec()).map_err(|e| format!("{method}: {e}"))?;
