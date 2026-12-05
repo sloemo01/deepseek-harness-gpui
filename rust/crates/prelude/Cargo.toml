@@ -24,4 +24,4 @@ yaml-rust2 = { workspace = true }
 tokio = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-tokio = { version = "1", default-features = false, features = ["sync", "macros", "rt"] }
+tokio = { version = "1", default-features = false, features = ["sync", "macros", "rt", "time"] }

@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dsh_ui_prelude::anyhow;
 use dsh_ui_prelude::async_trait;
@@ -694,10 +694,17 @@ pub type DiagnosticSink = Arc<dyn Fn(&'static str, Option<AccountNotificationEve
 pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
 /// Milliseconds since epoch from the host system clock.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn system_time_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
+}
+
+/// Browser wasm has no system clock in `std`; the page's clock stands in.
+#[cfg(target_arch = "wasm32")]
+pub fn system_time_ms() -> i64 {
+    js_sys::Date::now() as i64
 }
 
 /// Exact sanitized diagnostics on a host console-like stream.

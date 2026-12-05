@@ -1,5 +1,5 @@
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
@@ -257,10 +257,17 @@ impl NoticeStack {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
+}
+
+/// Browser wasm has no system clock in `std`; the page's clock stands in.
+#[cfg(target_arch = "wasm32")]
+fn now_ms() -> i64 {
+    js_sys::Date::now() as i64
 }
 
 /// The server-notice bell artwork from `AccountNotifications.tsx`, drawn in
