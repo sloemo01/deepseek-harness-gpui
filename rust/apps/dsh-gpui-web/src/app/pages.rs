@@ -141,11 +141,11 @@ fn pages_report() -> String {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn install_pages_hook() {}
+pub(crate) fn install_pages_hook() {}
 
 /// Adds `pages()` to the `window.dshGpui` diagnostics object.
 #[cfg(target_arch = "wasm32")]
-pub(super) fn install_pages_hook() {
+pub(crate) fn install_pages_hook() {
     let Some(window) = web_sys::window() else {
         return;
     };

@@ -70,7 +70,7 @@ mod more_menu;
 mod model_menu;
 mod motion;
 mod object_menu;
-mod pages;
+pub(crate) mod pages;
 mod trash;
 mod panels;
 mod permission;
@@ -196,7 +196,7 @@ enum WorkspaceFrame {
 /// Press-guard id of the home screen's workspace menu.
 const WORKSPACE_MENU: &str = "hero-workspaces";
 
-struct Hero {
+pub(crate) struct Hero {
     host_home: Option<String>,
     account: account::Account,
     composer: Entity<InputBar>,
@@ -330,7 +330,7 @@ fn column_width(window: &Window) -> f32 {
 }
 
 impl Hero {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::build(None, window, cx)
     }
 
@@ -1412,24 +1412,13 @@ pub fn run_native(
                 async {}
             })
             .detach();
-            let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1440.0), gpui::px(900.0)), cx);
-            boot(
-                cx,
-                WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("DSH".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(gpui::px(16.0), gpui::px(18.0))),
-                    }),
-                    ..WindowOptions::default()
-                },
-            );
+            let options = main_window_options(cx);
+            boot(cx, options);
             cx.activate(true);
         });
 }
 
-fn boot(cx: &mut App, options: WindowOptions) {
+pub(crate) fn init_ui(cx: &mut App) {
     gpui::set_dump_shaped_lines(crate::platform::dump_shaped_lines());
     crate::fonts::register(cx);
     dsh_ui_prelude::init(cx, appearance(cx.window_appearance()), Locale::En);
@@ -1437,10 +1426,31 @@ fn boot(cx: &mut App, options: WindowOptions) {
         theme.typography.text_family = crate::fonts::TEXT_FAMILY.into();
         theme.typography.code_family = crate::fonts::CODE_FAMILY.into();
     });
+}
+
+fn open_main_window(cx: &mut App, options: WindowOptions) {
     cx.open_window(options, |window, cx| {
         crate::diagnostics::install_global_hook(window.to_async(cx));
         pages::install_pages_hook();
         cx.new(|cx| Hero::new(window, cx))
     })
     .expect("opening the window failed");
+}
+
+fn boot(cx: &mut App, options: WindowOptions) {
+    init_ui(cx);
+    open_main_window(cx, options);
+}
+
+pub(crate) fn main_window_options(cx: &mut App) -> WindowOptions {
+    let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1440.0), gpui::px(900.0)), cx);
+    WindowOptions {
+        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some("DSH".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(gpui::point(gpui::px(16.0), gpui::px(18.0))),
+        }),
+        ..WindowOptions::default()
+    }
 }
