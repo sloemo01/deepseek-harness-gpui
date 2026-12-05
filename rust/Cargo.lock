@@ -2268,6 +2268,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
+ "chrono",
  "dsh-account-deepseek-account",
  "dsh-account-deepseek-auth",
  "dsh-api-gateway",
@@ -2871,6 +2872,7 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "js-sys",
 ]
 
 [[package]]
@@ -5064,6 +5066,7 @@ dependencies = [
  "async-trait",
  "console_error_panic_hook",
  "dsh-api-terminal-controller",
+ "dsh-client-ui-account-notifications",
  "dsh-client-ui-agent-preset",
  "dsh-client-ui-brand-official",
  "dsh-client-ui-commands",

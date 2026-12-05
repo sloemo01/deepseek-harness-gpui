@@ -6,6 +6,10 @@ use std::time::Duration;
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Attempt, Balance, Command, Identity, Phase, Profile, Query, SignOutImpact, Wallet,
 };
+use dsh_client_ui_account_notifications::units::u140a::{
+    self as notifications, ABSENT_POLL_INTERVAL_MS, AccountNotification, Batch, CardCopy, Controller,
+    Interaction, NoticeStack, Poll,
+};
 use dsh_ui_prelude::ActiveTheme;
 use gpui::{AppContext, Context, Entity, IntoElement, Render, SharedString, Window};
 use serde_json::{Value, json};
@@ -27,6 +31,9 @@ pub(super) struct Account {
     pub(super) launchers: [Entity<Launcher>; 2],
     polling: bool,
     login: BrowserLogin,
+    /// Account notification cards shown above the sidebar launcher.
+    notices: Entity<NoticeStack>,
+    _notice_events: gpui::Subscription,
 }
 
 /// Port of the oracle `BrowserLogin`: a tab opened during the user's click and
@@ -155,14 +162,43 @@ impl Account {
             let ui = ui.clone();
             cx.new(move |_| Launcher { ui, wide })
         });
+        let notices = cx.new(|cx| {
+            let mut stack = NoticeStack::new(
+                Controller::new(dsh_ui_prelude::Locale::En.code().to_owned()),
+                dsh_ui_prelude::Locale::En,
+            );
+            stack.presentation(dsh_ui_prelude::Locale::En, true, false, cx);
+            stack
+        });
+        let slot = notices.clone();
+        ui.update(cx, |ui, cx| {
+            ui.set_notifications(Box::new(move |_| slot.clone().into_any_element()), cx)
+        });
+        let _notice_events = cx.subscribe(&notices, |hero, _, interaction: &Interaction, cx| {
+            hero.report_notice(interaction, cx);
+        });
         Self {
             ui,
             overlay,
             launchers,
             polling: false,
             login: BrowserLogin::default(),
+            notices,
+            _notice_events,
         }
     }
+}
+
+/// `account/getNotifications` reply projected for the controller; `None` for
+/// null (signed out) or an unreadable reply, which keeps the current cards.
+fn notice_batch(value: &Value) -> Option<Batch<CardCopy>> {
+    let seconds = value.get("nextPollAfterSeconds")?.as_f64()?;
+    let notices: Vec<AccountNotification> =
+        serde_json::from_value(value.get("notifications")?.clone()).ok()?;
+    Some(Batch {
+        notices: notifications::presentation_notices(&notices),
+        next_poll_ms: (seconds * 1000.0) as u64,
+    })
 }
 
 /// Client metadata that every account request carries.
@@ -499,6 +535,69 @@ impl Hero {
         }
         if signed_in && (changed || self.settings.open) {
             self.load_account_details(cx);
+        }
+        if changed {
+            if signed_in {
+                self.poll_notices(cx);
+            } else {
+                self.account
+                    .notices
+                    .update(cx, |stack, cx| stack.update_controller(|c| c.end(), cx));
+            }
+        }
+    }
+
+    /// Port of the notification lifecycle's poll loop on the browser's timers:
+    /// read `account/getNotifications`, wait the Platform's delay, repeat
+    /// until the controller ends or restarts the generation.
+    fn poll_notices(&mut self, cx: &mut Context<Self>) {
+        let stack = self.account.notices.clone();
+        let mut poll: Poll = stack.update(cx, |stack, cx| stack.update_controller(|c| c.start(), cx));
+        cx.spawn(async move |_, cx| {
+            loop {
+                let read = transport::unary::<Value>(
+                    "account/getNotifications",
+                    json!({ "client": client_metadata() }),
+                )
+                .await;
+                let batch = read.ok().and_then(|value| notice_batch(&value));
+                let Ok(Some(delay)) = stack.update(cx, |stack, cx| {
+                    stack.update_controller(
+                        |c| c.settle(&poll, batch, js_sys::Date::now() as i64, ABSENT_POLL_INTERVAL_MS),
+                        cx,
+                    )
+                }) else {
+                    break;
+                };
+                cx.background_executor()
+                    .timer(Duration::from_millis(delay.0))
+                    .await;
+                let Ok(Some(next)) =
+                    stack.update(cx, |stack, cx| stack.update_controller(|c| c.next_poll(&poll), cx))
+                else {
+                    break;
+                };
+                poll = next;
+            }
+        })
+        .detach();
+    }
+
+    /// Report a card interaction; a call to action opens Account settings, as
+    /// the oracle's `openAccount` does.
+    fn report_notice(&mut self, interaction: &Interaction, cx: &mut Context<Self>) {
+        let event = match interaction.event {
+            notifications::Event::Displayed => "displayed",
+            notifications::Event::CtaClicked => "cta_clicked",
+            notifications::Event::Dismissed => "dismissed",
+        };
+        let args = json!({ "id": interaction.id, "event": event, "client": client_metadata() });
+        cx.spawn(async move |_, _| {
+            let _ = transport::unary::<Value>("account/reportNotificationEvent", args).await;
+        })
+        .detach();
+        if interaction.event == notifications::Event::CtaClicked {
+            self.account.ui.update(cx, |ui, cx| ui.open_account_settings(cx));
         }
     }
 

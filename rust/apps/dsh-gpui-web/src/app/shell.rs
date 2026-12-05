@@ -360,6 +360,15 @@ impl Hero {
                     .child(self.panel_list(true, enter_opacity, cx)),
             )
             .child(self.workspace_section(enter_opacity, window, cx))
+            .child(
+                // A definite width lets the card's copy wrap.
+                div()
+                    .w_full()
+                    .flex_none()
+                    .px(px(sb::PAINT_INSET))
+                    .pb(px(8.0))
+                    .child(self.account.ui.read(cx).render_notices()),
+            )
             .child(self.sidebar_footer(cx))
     }
 

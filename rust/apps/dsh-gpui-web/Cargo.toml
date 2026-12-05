@@ -68,6 +68,7 @@ dsh-session-query-session-log-export = { path = "../../crates/session-query/sess
 dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
 dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
 dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
 dsh-client-ui-plugin-market = { path = "../../crates/client/ui-plugin-market" }
