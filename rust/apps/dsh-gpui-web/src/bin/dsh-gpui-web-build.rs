@@ -207,7 +207,15 @@ fn copy_tree(source: &Path, destination: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The build tool only runs natively; a wasm check of the package still
+/// compiles this binary, where the encoder dependency is absent.
+#[cfg(target_arch = "wasm32")]
+fn precompress(_: &Path, _: i32) -> Result<(), String> {
+    Ok(())
+}
+
 /// Write `<path>.br`, brotli-compressed at `quality` with a 16 MiB window.
+#[cfg(not(target_arch = "wasm32"))]
 fn precompress(path: &Path, quality: i32) -> Result<(), String> {
     let source = fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let mut packed = Vec::with_capacity(source.len() / 3);
