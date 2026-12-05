@@ -1004,8 +1004,15 @@ impl BrowserPane {
                 .inset_0()
                 .size_full(),
             );
-        // Kept inside the page: the grip never leaves it.
-        let half = (f32::from(page.size.width) / 2.0 - 60.0).max(0.0);
+        // Kept inside the page: the whole pill never leaves it. The pill's
+        // width comes from its published bounds (one frame old); before the
+        // first frame fall back to a wide estimate so it starts centered.
+        let pill_width = native
+            .pill
+            .get()
+            .map(|bounds| f32::from(bounds.size.width))
+            .unwrap_or(420.0);
+        let half = ((f32::from(page.size.width) - pill_width) / 2.0 - 8.0).max(0.0);
         let x = f32::from(native.offset.x).clamp(-half, half);
         let bottom = (16.0 - f32::from(native.offset.y))
             .clamp(8.0, (f32::from(page.size.height) - TOOLBAR_HEIGHT - 8.0).max(8.0));
