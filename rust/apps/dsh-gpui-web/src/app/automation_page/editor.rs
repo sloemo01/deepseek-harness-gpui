@@ -20,7 +20,6 @@ use dsh_client_ui_schedule::units::u149a::date_picker::{
 };
 use dsh_client_ui_schedule::units::u149a::task_editor::trigger_bounds;
 use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
-use wasm_bindgen::JsCast;
 
 use super::*;
 
@@ -182,21 +181,8 @@ fn today() -> jiff::civil::Date {
     crate::platform::local_today()
 }
 
-/// IANA zone names the browser knows.
 fn zone_inventory() -> Option<Vec<String>> {
-    let intl = js_sys::Reflect::get(&js_sys::global(), &"Intl".into()).ok()?;
-    let function = js_sys::Reflect::get(&intl, &"supportedValuesOf".into()).ok()?;
-    let list = function
-        .dyn_into::<js_sys::Function>()
-        .ok()?
-        .call1(&intl, &"timeZone".into())
-        .ok()?;
-    Some(
-        js_sys::Array::from(&list)
-            .iter()
-            .filter_map(|value| value.as_string())
-            .collect(),
-    )
+    crate::platform::time_zone_inventory()
 }
 
 thread_local! {
@@ -219,29 +205,8 @@ impl ZoneNames for BrowserZones {
     }
 }
 
-/// The zone's name, or `None` where the browser refuses the zone.
 fn intl_zone_name(zone: &str, locale: &str, at: i64) -> Option<String> {
-    let intl = js_sys::Reflect::get(&js_sys::global(), &"Intl".into()).ok()?;
-    let constructor: js_sys::Function = js_sys::Reflect::get(&intl, &"DateTimeFormat".into())
-        .ok()?
-        .dyn_into()
-        .ok()?;
-    let options = js_sys::Object::new();
-    js_sys::Reflect::set(&options, &"timeZone".into(), &zone.into()).ok()?;
-    js_sys::Reflect::set(&options, &"timeZoneName".into(), &"longGeneric".into()).ok()?;
-    let format: js_sys::Intl::DateTimeFormat =
-        js_sys::Reflect::construct(&constructor, &js_sys::Array::of2(&locale.into(), &options))
-            .ok()?
-            .unchecked_into();
-    let date = js_sys::Date::new(&(at as f64).into());
-    format.format_to_parts(&date).iter().find_map(|part| {
-        let field = |name: &str| {
-            js_sys::Reflect::get(&part, &name.into())
-                .ok()
-                .and_then(|value| value.as_string())
-        };
-        (field("type")? == "timeZoneName").then(|| field("value"))?
-    })
+    crate::platform::time_zone_name(zone, locale, at)
 }
 
 /// The zone's offset and name, marked when it is this computer's own.
@@ -283,10 +248,8 @@ fn remember_zone(recent: &[String], zone: &str) {
     let mut next = vec![zone.to_owned()];
     next.extend(recent.iter().filter(|other| *other != zone).cloned());
     next.truncate(RECENT_ZONES);
-    if let Some(storage) =
-        web_sys::window().and_then(|window| window.local_storage().ok().flatten())
-    {
-        // A full or private browser store must not block editing the task.
+    if let Some(storage) = crate::platform::local_storage() {
+        // A full or private store must not block editing the task.
         let _ = storage.set_item(RECENT_ZONES_KEY, &json!(next).to_string());
     }
 }

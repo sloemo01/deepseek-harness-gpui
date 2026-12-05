@@ -271,6 +271,39 @@ pub(crate) fn local_storage() -> Option<Storage> {
     Some(Storage(()))
 }
 
+
+/// IANA zone names installed with the operating system's time-zone database.
+pub(crate) fn time_zone_inventory() -> Option<Vec<String>> {
+    fn walk(root: &std::path::Path, prefix: &str, zones: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') || matches!(name.as_str(), "posixrules" | "localtime") {
+                continue;
+            }
+            let path = entry.path();
+            let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+            if path.is_dir() && !matches!(name.as_str(), "posix" | "right") {
+                walk(&path, &relative, zones);
+            } else if path.is_file() && relative.contains('/') {
+                zones.push(relative);
+            }
+        }
+    }
+    let mut zones = Vec::new();
+    walk(std::path::Path::new("/usr/share/zoneinfo"), "", &mut zones);
+    zones.sort();
+    (!zones.is_empty()).then_some(zones)
+}
+
+/// Native CLDR generic zone names are not yet available; use the IANA name,
+/// which stays stable and recognizable in the editor.
+pub(crate) fn time_zone_name(zone: &str, _locale: &str, _at: i64) -> Option<String> {
+    jiff::tz::TimeZone::get(zone).ok().map(|_| zone.to_owned())
+}
+
 /// Whether the UI lays out for the macOS window frame (traffic lights over
 /// the top-left corner; the system hides them in full screen).
 /// Whether `DSH_DUMP_LINES=1` asks gpui to log every shaped line to stderr,
@@ -299,6 +332,15 @@ pub(crate) fn random() -> f64 {
     let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
     hasher.write_u128(Instant::now().elapsed().as_nanos());
     (hasher.finish() >> 11) as f64 / (1u64 << 53) as f64
+}
+
+
+/// The connected Host's mounted base URL.
+pub(crate) fn page_base_url() -> Option<gpui::http_client::Url> {
+    gpui::http_client::Url::parse(crate::transport::host_origin()?)
+        .ok()?
+        .join("/")
+        .ok()
 }
 
 pub(crate) fn page_query() -> String {
