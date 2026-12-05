@@ -400,6 +400,7 @@ struct MacWindowState {
     #[cfg(feature = "wgpu-renderer")]
     gpu_atlas: Option<Arc<crate::platform::gpu_renderer::atlas::WebAtlas>>,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
+    frame_stats: Option<super::frame_stats::FrameStats>,
     event_callback: Option<Box<dyn FnMut(PlatformInput) -> crate::DispatchEventResult>>,
     activate_callback: Option<Box<dyn FnMut(bool)>>,
     resize_callback: Option<Box<dyn FnMut(Size<Pixels>, f32)>>,
@@ -430,6 +431,18 @@ struct MacWindowState {
 }
 
 impl MacWindowState {
+    fn draw_scene(&mut self, scene: &crate::Scene) {
+        #[cfg(feature = "wgpu-renderer")]
+        if let Some(atlas) = self.gpu_atlas.clone() {
+            let size = self.content_size().to_device_pixels(self.scale_factor());
+            if let Some(gpu) = self.gpu.as_mut() {
+                gpu.draw(scene, &atlas, size);
+            }
+            return;
+        }
+        self.renderer.draw(scene);
+    }
+
     fn move_traffic_light(&self) {
         if let Some(traffic_light_position) = self.traffic_light_position {
             if self.is_fullscreen() {
@@ -709,6 +722,7 @@ impl MacWindow {
                 #[cfg(feature = "wgpu-renderer")]
                 gpu_atlas: None,
                 request_frame_callback: None,
+                frame_stats: None,
                 event_callback: None,
                 activate_callback: None,
                 resize_callback: None,
@@ -741,6 +755,14 @@ impl MacWindow {
             })));
             #[cfg(feature = "wgpu-renderer")]
             start_gpu_renderer(&window);
+            {
+                let mut state = window.0.lock();
+                #[cfg(feature = "wgpu-renderer")]
+                let renderer = if state.gpu.is_some() { "wgpu" } else { "metal" };
+                #[cfg(not(feature = "wgpu-renderer"))]
+                let renderer = "metal";
+                state.frame_stats = super::frame_stats::FrameStats::from_env(renderer);
+            }
 
             (*native_window).set_ivar(
                 WINDOW_STATE_IVAR,
@@ -1485,16 +1507,12 @@ impl PlatformWindow for MacWindow {
     }
 
     fn draw(&self, scene: &crate::Scene) {
+        let started = std::time::Instant::now();
         let mut this = self.0.lock();
-        #[cfg(feature = "wgpu-renderer")]
-        if let Some(atlas) = this.gpu_atlas.clone() {
-            let size = this.content_size().to_device_pixels(this.scale_factor());
-            if let Some(gpu) = this.gpu.as_mut() {
-                gpu.draw(scene, &atlas, size);
-            }
-            return;
+        this.draw_scene(scene);
+        if let Some(stats) = this.frame_stats.as_mut() {
+            stats.record_draw(started);
         }
-        this.renderer.draw(scene);
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
@@ -2258,8 +2276,13 @@ unsafe extern "C" fn step(view: *mut c_void) {
 
     if let Some(mut callback) = lock.request_frame_callback.take() {
         drop(lock);
+        let started = std::time::Instant::now();
         callback(Default::default());
-        window_state.lock().request_frame_callback = Some(callback);
+        let mut lock = window_state.lock();
+        lock.request_frame_callback = Some(callback);
+        if let Some(stats) = lock.frame_stats.as_mut() {
+            stats.record_frame(started);
+        }
     }
 }
 
