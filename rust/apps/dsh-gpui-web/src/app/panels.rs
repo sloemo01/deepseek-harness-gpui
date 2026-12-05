@@ -2894,8 +2894,8 @@ impl Hero {
         )
     }
 
-    /// Oracle rightbar `DragHandle`: an invisible 8px strip on the dock's
-    /// visible leading edge. Dragging tracks the pointer across the whole window.
+    /// Oracle rightbar `DragHandle`: an invisible 8px strip against the
+    /// dock's visible leading edge. Dragging tracks the pointer across the whole window.
     fn dock_edge(&self, width: f32, gutter: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let viewport = f32::from(window.viewport_size().width);
         let hero = cx.entity().downgrade();
@@ -2904,8 +2904,9 @@ impl Hero {
             .absolute()
             .top_0()
             .bottom_0()
-            // Centered on the visible border: the macOS pill is inset by its gutter.
-            .left(px(gutter - 4.0))
+            // Just outside the visible border. A strip over the Browser's page
+            // would be cut out of the native page as a cover.
+            .left(px(gutter - 8.0))
             .w(px(8.0))
             .cursor_col_resize()
             .occlude()
