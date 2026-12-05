@@ -18,7 +18,6 @@ use gpui::{
     prelude::*, px,
 };
 use serde_json::Value;
-use wasm_bindgen::JsCast;
 
 use super::Hero;
 use super::automation_page::{AutomationEvent, AutomationPage, Tone};
@@ -146,19 +145,7 @@ pub(crate) fn install_pages_hook() {}
 /// Adds `pages()` to the `window.dshGpui` diagnostics object.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn install_pages_hook() {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let Ok(hook) = js_sys::Reflect::get(&window, &"dshGpui".into()) else {
-        return;
-    };
-    if !hook.is_object() {
-        return;
-    }
-    let report = wasm_bindgen::closure::Closure::<dyn Fn() -> String>::new(pages_report);
-    let _ = js_sys::Reflect::set(&hook, &"pages".into(), report.as_ref().unchecked_ref());
-    // The diagnostics hook lives for the page.
-    report.forget();
+    crate::platform::install_pages_hook(pages_report);
 }
 
 /// Main-panel routing and the panel launchers' pin state.

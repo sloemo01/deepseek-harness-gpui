@@ -10,6 +10,7 @@ pub mod settings;
 pub mod transport;
 
 #[cfg(target_arch = "wasm32")]
+#[path = "platform/settings_leptos.rs"]
 pub mod settings_leptos;
 
 #[cfg(not(target_arch = "wasm32"))]

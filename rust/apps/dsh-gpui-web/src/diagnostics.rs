@@ -2,7 +2,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
-use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
 /// Current wasm linear-memory size in bytes.
 pub(crate) fn linear_memory_bytes() -> usize {
@@ -244,12 +243,10 @@ impl log::Log for ConsoleLogger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let message = JsValue::from_str(&format!("[{}] {}", record.target(), record.args()));
-        match record.level() {
-            log::Level::Error => web_sys::console::error_1(&message),
-            log::Level::Warn => web_sys::console::warn_1(&message),
-            _ => web_sys::console::log_1(&message),
-        }
+        crate::platform::console_log(
+            record.level(),
+            &format!("[{}] {}", record.target(), record.args()),
+        );
     }
 
     fn flush(&self) {}
@@ -572,35 +569,14 @@ pub(crate) fn install_global_hook(_: gpui::AsyncWindowContext) {}
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let hook = js_sys::Object::new();
-    let report = Closure::<dyn Fn() -> String>::new(report);
-    js_sys::Reflect::set(&hook, &"report".into(), report.as_ref().unchecked_ref())
-        .expect("setting a property on a fresh object cannot fail");
-    let repaint = Closure::<dyn FnMut()>::new(move || {
-        let _ = window_handle.clone().update(|window, _| window.refresh());
-    });
-    js_sys::Reflect::set(&hook, &"repaint".into(), repaint.as_ref().unchecked_ref())
-        .expect("setting a property on a fresh object cannot fail");
-    let text_page = Closure::<dyn Fn(u32)>::new(|page| TEXT_PAGE.set(page));
-    js_sys::Reflect::set(
-        &hook,
-        &"setTextPage".into(),
-        text_page.as_ref().unchecked_ref(),
-    )
-    .expect("setting a property on a fresh object cannot fail");
-    let turn_rail = Closure::<dyn Fn() -> String>::new(|| {
-        TURN_RAIL.with_borrow(|state| if state.is_empty() { "null".to_owned() } else { state.clone() })
-    });
-    js_sys::Reflect::set(&hook, &"turnRail".into(), turn_rail.as_ref().unchecked_ref())
-        .expect("setting a property on a fresh object cannot fail");
-    turn_rail.forget();
-    // The diagnostics hooks live for the page.
-    report.forget();
-    repaint.forget();
-    text_page.forget();
-    js_sys::Reflect::set(&window, &"dshGpui".into(), &hook)
-        .expect("setting window.dshGpui cannot fail");
+    crate::platform::install_diagnostics_hook(
+        window_handle,
+        report,
+        |page| TEXT_PAGE.set(page),
+        || {
+            TURN_RAIL.with_borrow(|state| {
+                if state.is_empty() { "null".to_owned() } else { state.clone() }
+            })
+        },
+    );
 }

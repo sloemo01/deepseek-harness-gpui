@@ -20,13 +20,7 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
-#[cfg(target_arch = "wasm32")]
-use js_sys::Array;
 use serde_json::json;
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::JsCast;
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen_futures::JsFuture;
 
 use super::mic::{BrowserMic, MicShared};
 use crate::transport::{self, Mux};
@@ -270,27 +264,7 @@ impl Drop for VoiceSettingsCard {
 
 #[cfg(target_arch = "wasm32")]
 async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
-    let Some(devices) =
-        web_sys::window().and_then(|window| window.navigator().media_devices().ok())
-    else {
-        return Vec::new();
-    };
-    let Ok(promise) = devices.enumerate_devices() else {
-        return Vec::new();
-    };
-    let Ok(list) = JsFuture::from(promise).await else {
-        return Vec::new();
-    };
-    Array::from(&list)
-        .iter()
-        .filter_map(|item| item.dyn_into::<web_sys::MediaDeviceInfo>().ok())
-        .filter(|info| info.kind() == web_sys::MediaDeviceKind::Audioinput)
-        .map(|info| EnumeratedMicrophone {
-            device_id: info.device_id(),
-            group_id: info.group_id(),
-            label: info.label(),
-        })
-        .collect()
+    crate::platform::enumerate_microphones().await
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -308,6 +308,32 @@ export class SurfaceHost {
     return { width: Math.ceil(width), height: Math.ceil(height), rects }
   }
 
+  /**
+   * Show `content` in the runtime document itself. Native GPUI surfaces are
+   * separate web views, so each one boots this runtime standalone and renders
+   * its own single surface here.
+   */
+  attachSelf(content: SurfaceContent): boolean {
+    const id = 'self'
+    const current = this.surfaces.get(id)
+    if (current !== undefined && JSON.stringify(current.content) === JSON.stringify(content)) return true
+    current?.dispose()
+    let container = document.getElementById('dsh-plugin-surface')
+    if (container === null) {
+      container = document.createElement('div')
+      container.id = 'dsh-plugin-surface'
+      document.body.append(container)
+    }
+    this.surfaces.set(id, { content, container, dispose: () => {} })
+    this.bump()
+    return true
+  }
+
+  /** Content size and painted rectangles of this document's own surface. */
+  measureSelf(): ReturnType<SurfaceHost['measure']> {
+    return this.measure('self')
+  }
+
   /** Keys of the third-party `sidebar.right.pane.tab.title` entries. */
   private titleKeys(): string[] {
     return this.slots.entries('sidebar.right.pane.tab.title')

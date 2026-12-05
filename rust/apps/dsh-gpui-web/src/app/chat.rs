@@ -4,7 +4,7 @@
 //! row, and the stats pills below the docked composer.
 
 use std::{
-    cell::{OnceCell, RefCell},
+    cell::RefCell,
     collections::{HashMap, HashSet},
     io::Cursor,
     rc::Rc,
@@ -35,7 +35,6 @@ use gpui::{
 };
 use image::AnimationDecoder as _;
 use serde::Deserialize;
-use wasm_bindgen::JsCast;
 
 use super::Hero;
 use super::activity::{
@@ -4165,26 +4164,7 @@ fn permission_label_width(_: &str) -> Option<gpui::Pixels> {
 
 #[cfg(target_arch = "wasm32")]
 fn permission_label_width(text: &str) -> Option<gpui::Pixels> {
-    thread_local! {
-        static CONTEXT: OnceCell<Option<web_sys::OffscreenCanvasRenderingContext2d>> =
-            const { OnceCell::new() };
-    }
-    CONTEXT.with(|context| {
-        let context = context.get_or_init(|| {
-            let canvas = web_sys::OffscreenCanvas::new(1, 1).ok()?;
-            let context = canvas
-                .get_context("2d")
-                .ok()??
-                .dyn_into::<web_sys::OffscreenCanvasRenderingContext2d>()
-                .ok()?;
-            context.set_font(
-                "500 13px -apple-system, system-ui, 'Segoe UI', 'PingFang SC', \
-                 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif",
-            );
-            Some(context)
-        });
-        Some(px(context.as_ref()?.measure_text(text).ok()?.width() as f32))
-    })
+    crate::platform::measure_permission_label(text)
 }
 
 /// Composer `Permission` slot: the session's current access preset.

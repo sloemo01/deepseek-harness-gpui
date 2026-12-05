@@ -13,7 +13,7 @@ use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, d
 use crate::app::plugin_bridge::{PluginSection, SlotEntry};
 
 const RUNTIME_PAGE: &str = "/gpui/plugin-runtime.html";
-const SURFACE_PAGE: &str = "/gpui/plugin-surface.html";
+const SURFACE_PAGE: &str = "/gpui/plugin-runtime.html?standaloneSurface=1";
 const NATIVE_SECTIONS: [&str; 5] = ["general", "models", "agent-presets", "remote-connection", "plugins"];
 
 type Page = Rc<RefCell<webkit::WebKit>>;
@@ -67,7 +67,19 @@ struct Surface {
     attach_inflight: Cell<bool>,
     painted: Cell<bool>,
     measured: Cell<(f32, f32)>,
+    measure: RefCell<Measure>,
+    measure_at: Cell<f64>,
+    next_eval: Cell<u64>,
+    pending: RefCell<HashMap<u64, SurfaceEvalKind>>,
+    last_painted: Cell<f64>,
     bounds: Cell<Option<Bounds<Pixels>>>,
+}
+
+#[derive(Clone)]
+enum SurfaceEvalKind {
+    Attach { content: String },
+    Measure,
+    Ignore,
 }
 
 enum SurfaceEntry {
@@ -82,6 +94,7 @@ thread_local! {
     static LAST_PLACED: Cell<f64> = const { Cell::new(f64::NEG_INFINITY) };
     static MODAL: Cell<bool> = const { Cell::new(false) };
     static SURFACES: RefCell<HashMap<String, SurfaceEntry>> = RefCell::default();
+    static SESSION_VALUE: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 pub(crate) fn set_modal(modal: bool) {
@@ -293,12 +306,48 @@ fn read_measurements(surface: &Surface) {
                 surface.page.borrow_mut().install_policy(installed);
             }
             webkit::Event::Script { id, reply } => {
-                // Surface views do not evaluate scripts themselves. Their
-                // runtime replies are keyed centrally; ignore anything else.
-                let _ = (id, reply);
+                let Some(kind) = surface.pending.borrow_mut().remove(&id) else { continue };
+                match kind {
+                    SurfaceEvalKind::Attach { content } => {
+                        surface.attach_inflight.set(false);
+                        if reply.as_deref() == Some("true") {
+                            *surface.attached.borrow_mut() = Some(content);
+                        }
+                    }
+                    SurfaceEvalKind::Measure => read_surface_measure(surface, reply),
+                    SurfaceEvalKind::Ignore => {}
+                }
             }
             _ => {}
         }
+    }
+}
+
+fn evaluate_surface(surface: &Surface, kind: SurfaceEvalKind, script: String) {
+    let id = surface.next_eval.get();
+    surface.next_eval.set(id + 1);
+    surface.pending.borrow_mut().insert(id, kind);
+    surface.page.borrow().evaluate(&script, id);
+}
+
+fn read_surface_measure(surface: &Surface, reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&reply) else { return };
+    let number = |name: &str| value.get(name).and_then(|value| value.as_f64());
+    let rects = value
+        .get("rects")
+        .and_then(|rects| rects.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|rect| {
+                    let field = |name: &str| rect.get(name).and_then(|value| value.as_f64());
+                    Some((field("x")?, field("y")?, field("width")?, field("height")?))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if let (Some(width), Some(height)) = (number("width"), number("height")) {
+        *surface.measure.borrow_mut() = Measure { width: width as f32, height: height as f32, rects, valid: true };
     }
 }
 
@@ -395,16 +444,29 @@ pub(crate) fn sweep() -> impl IntoElement {
                     }
                 });
             }
-            SURFACES.with_borrow(|surfaces| {
-                for surface in surfaces.values() {
+            let now = crate::platform::date_now();
+            let expired: Vec<String> = SURFACES.with_borrow(|surfaces| {
+                let mut expired = Vec::new();
+                for (id, surface) in surfaces.iter() {
                     if let SurfaceEntry::Ready(surface) = surface {
                         read_measurements(surface);
                         if !surface.painted.replace(false) {
                             surface.page.borrow_mut().hide();
+                            if now - surface.last_painted.get() > 750.0 {
+                                expired.push(id.clone());
+                            }
                         }
                     }
                 }
+                expired
             });
+            if !expired.is_empty() {
+                SURFACES.with_borrow_mut(|surfaces| {
+                    for id in expired {
+                        surfaces.remove(&id);
+                    }
+                });
+            }
         },
     )
     .absolute()
@@ -443,44 +505,49 @@ pub(crate) fn has_slot(slot: &str) -> bool {
 /// Content size of surface `id` in CSS pixels, once attached.
 pub(crate) fn measure(id: &str) -> Option<(f32, f32)> {
     drain_runtime();
-    RUNTIME.with_borrow(|slot| {
-        let runtime = slot.as_ref()?;
+    SURFACES.with_borrow(|surfaces| {
+        let SurfaceEntry::Ready(surface) = surfaces.get(id)? else { return None };
         let now = crate::platform::date_now();
-        let stale = {
-            let measures = runtime.measures.borrow();
-            !measures.contains_key(id) || now - measures.get(id).map_or(f64::NEG_INFINITY, |cache| cache.at) > 250.0
-        };
-        if stale {
-            let script = bridge_expression(&format!("b.measure({})", serde_json::to_string(id).ok()?));
-            runtime.measures.borrow_mut().entry(id.to_owned()).or_default().at = now;
-            evaluate(runtime, EvalKind::Measure(id.to_owned()), script);
+        if now - surface.measure_at.get() > 250.0 && !surface.pending.borrow().values().any(|kind| matches!(kind, SurfaceEvalKind::Measure)) {
+            surface.measure_at.set(now);
+            evaluate_surface(surface, SurfaceEvalKind::Measure, bridge_expression("b.measureSelf()"));
         }
-        let measures = runtime.measures.borrow();
-        let measure = &measures.get(id)?.value;
+        let measure = surface.measure.borrow();
         measure.valid.then_some((measure.width, measure.height))
     })
 }
 
 fn measured_rects(id: &str) -> Vec<(f64, f64, f64, f64)> {
     drain_runtime();
-    RUNTIME.with_borrow(|slot| {
-        slot.as_ref()
-            .and_then(|runtime| runtime.measures.borrow().get(id).map(|cache| cache.value.rects.clone()))
-            .unwrap_or_default()
+    SURFACES.with_borrow(|surfaces| {
+        match surfaces.get(id) {
+            Some(SurfaceEntry::Ready(surface)) => surface.measure.borrow().rects.clone(),
+            _ => Vec::new(),
+        }
     })
 }
 
 /// Scope session-scoped plugin entries render in.
 pub(crate) fn set_session(session: Option<&str>) {
     drain_runtime();
+    if SESSION_VALUE.with_borrow(|value| value.as_deref() == session) {
+        return;
+    }
+    SESSION_VALUE.with_borrow_mut(|slot| *slot = session.map(str::to_owned));
+    let value = session.map_or("undefined".to_owned(), |session| serde_json::to_string(session).unwrap_or_else(|_| "undefined".to_owned()));
+    let script = bridge_expression(&format!("(b.setSession({value}),true)"));
     RUNTIME.with_borrow(|slot| {
-        let Some(runtime) = slot.as_ref() else { return };
-        if runtime.session.borrow().as_deref() == session {
-            return;
+        if let Some(runtime) = slot.as_ref() {
+            *runtime.session.borrow_mut() = session.map(str::to_owned);
+            evaluate(runtime, EvalKind::Ignore, script.clone());
         }
-        *runtime.session.borrow_mut() = session.map(str::to_owned);
-        let value = session.map_or("undefined".to_owned(), |session| serde_json::to_string(session).unwrap_or_else(|_| "undefined".to_owned()));
-        evaluate(runtime, EvalKind::Ignore, bridge_expression(&format!("(b.setSession({value}),true)")));
+    });
+    SURFACES.with_borrow(|surfaces| {
+        for surface in surfaces.values() {
+            if let SurfaceEntry::Ready(surface) = surface {
+                evaluate_surface(surface, SurfaceEvalKind::Ignore, script.clone());
+            }
+        }
     });
 }
 
@@ -502,6 +569,11 @@ fn queue_surface(id: &str) {
                         attach_inflight: Cell::new(false),
                         painted: Cell::new(false),
                         measured: Cell::new((0.0, 0.0)),
+                        measure: RefCell::default(),
+                        measure_at: Cell::new(f64::NEG_INFINITY),
+                        next_eval: Cell::new(1),
+                        pending: RefCell::default(),
+                        last_painted: Cell::new(f64::NEG_INFINITY),
                         bounds: Cell::new(None),
                     }),
                 );
@@ -511,20 +583,18 @@ fn queue_surface(id: &str) {
     });
 }
 
-fn attach(runtime: &Runtime, id: &str, content: &str, surface: &Surface) {
+fn attach(id: &str, content: &str, surface: &Surface) {
     if surface.attach_inflight.replace(true) {
         return;
     }
-    let script = bridge_expression(&format!(
-        "b.attach({}, {})",
-        serde_json::to_string(id).unwrap_or_else(|_| "null".to_owned()),
-        content
-    ));
-    evaluate(
-        runtime,
-        EvalKind::Attach { surface: id.to_owned(), content: content.to_owned() },
-        script,
-    );
+    let session = SESSION_VALUE.with_borrow(|session| {
+        session.as_deref().map_or("undefined".to_owned(), |session| {
+            serde_json::to_string(session).unwrap_or_else(|_| "undefined".to_owned())
+        })
+    });
+    let script = bridge_expression(&format!("(b.setSession({session}),b.attachSelf({content}))"));
+    evaluate_surface(surface, SurfaceEvalKind::Attach { content: content.to_owned() }, script);
+    let _ = id;
 }
 
 /// The area surface `id` covers, showing `content` (the JSON of a runtime
@@ -548,14 +618,10 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                     return;
                 };
                 read_measurements(surface);
-                RUNTIME.with_borrow(|slot| {
-                    if let Some(runtime) = slot.as_ref()
-                        && surface.attached.borrow().as_deref() != Some(content.as_str())
-                    {
-                        attach(runtime, &id, &content, surface);
-                        window.request_animation_frame();
-                    }
-                });
+                if surface.attached.borrow().as_deref() != Some(content.as_str()) {
+                    attach(&id, &content, surface);
+                    window.request_animation_frame();
+                }
                 if let Some(size) = measure(&id)
                     && surface.measured.replace(size) != size
                 {
@@ -578,6 +644,7 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                 page.cut_out(visible, &covers);
                 LAST_PLACED.set(crate::platform::date_now());
                 surface.painted.set(true);
+                surface.last_painted.set(crate::platform::date_now());
             });
         },
     )

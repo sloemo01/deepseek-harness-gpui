@@ -229,6 +229,245 @@ pub(crate) fn spawn_local(future: impl std::future::Future<Output = ()> + 'stati
     true
 }
 
+
+
+/// A preopened browser tab used by the account sign-in flow.
+pub(crate) struct BrowserPopup {
+    window: web_sys::Window,
+}
+
+/// Preopen a tab during the user's click; popup blocking yields `None`.
+pub(crate) fn preopen_popup() -> Option<BrowserPopup> {
+    let window = web_sys::window()
+        .and_then(|window| window.open_with_url_and_target("about:blank", "_blank").ok())
+        .flatten()?;
+    let _ = js_sys::Reflect::set(&window, &"opener".into(), &wasm_bindgen::JsValue::NULL);
+    Some(BrowserPopup { window })
+}
+
+impl BrowserPopup {
+    pub(crate) fn close(&self) {
+        let _ = self.window.close();
+    }
+
+    pub(crate) fn closed(&self) -> bool {
+        self.window.closed().unwrap_or(true)
+    }
+
+    pub(crate) fn navigate(&self, url: &str) {
+        let _ = self.window.location().replace(url);
+    }
+}
+
+/// Open the feedback questionnaire with the oracle's hidden context fields.
+pub(crate) fn open_contact_form(base_url: &str, version: &str) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Ok(url) = web_sys::Url::new(base_url) else {
+        return;
+    };
+    let ratio = window.device_pixel_ratio();
+    let screen = window.screen().ok();
+    let width = screen.as_ref().and_then(|s| s.width().ok()).unwrap_or(0) as f64 * ratio;
+    let height = screen.as_ref().and_then(|s| s.height().ok()).unwrap_or(0) as f64 * ratio;
+    let mut device = window.navigator().user_agent().unwrap_or_default();
+    if width > 0.0 && height > 0.0 {
+        device.push_str(&format!(
+            "; screen_resolution={}x{}",
+            width.round(),
+            height.round()
+        ));
+    }
+    let params = url.search_params();
+    for (name, value) in [
+        ("uid", String::new()),
+        ("source", String::new()),
+        ("harness_version", version.to_owned()),
+        ("device_info", device),
+    ] {
+        params.set(&format!("hide_{name}"), "1");
+        params.delete(&format!("prefill_{name}"));
+        if !value.is_empty() {
+            params.set(&format!("prefill_{name}"), &value);
+        }
+    }
+    let _ =
+        window.open_with_url_and_target_and_features(&url.href(), "_blank", "noopener,noreferrer");
+}
+
+/// Copy text through the clipboard API, falling back to a hidden textarea.
+pub(crate) async fn copy_text_browser(text: &str) -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let navigator = window.navigator();
+    if let Some(clipboard) = js_sys::Reflect::get(navigator.as_ref(), &"clipboard".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<web_sys::Clipboard>().ok())
+        && wasm_bindgen_futures::JsFuture::from(clipboard.write_text(text)).await.is_ok()
+    {
+        return true;
+    }
+
+    let Some(document) = window.document() else {
+        return false;
+    };
+    let Some(body) = document.body() else {
+        return false;
+    };
+    let Some(textarea) = document
+        .create_element("textarea")
+        .ok()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlTextAreaElement>().ok())
+    else {
+        return false;
+    };
+    textarea.set_value(text);
+    textarea.set_read_only(true);
+    let style = textarea.style();
+    let _ = style.set_property("position", "fixed");
+    let _ = style.set_property("left", "-9999px");
+    let focused = document
+        .active_element()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok());
+    if body.append_child(&textarea).is_err() {
+        return false;
+    }
+    textarea.select();
+    let copied = js_sys::Reflect::get(document.as_ref(), &"execCommand".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<js_sys::Function>().ok())
+        .and_then(|exec| exec.call1(document.as_ref(), &"copy".into()).ok())
+        .and_then(|result| result.as_bool())
+        .unwrap_or(false);
+    textarea.remove();
+    if let Some(focused) = focused {
+        let _ = focused.focus();
+    }
+    copied
+}
+
+/// Audio input devices visible to the browser.
+pub(crate) async fn enumerate_microphones() -> Vec<dsh_experimental_client_ui_voice_input::units::u077a::EnumeratedMicrophone> {
+    use dsh_experimental_client_ui_voice_input::units::u077a::EnumeratedMicrophone;
+    use wasm_bindgen::JsCast;
+
+    let Some(devices) =
+        web_sys::window().and_then(|window| window.navigator().media_devices().ok())
+    else {
+        return Vec::new();
+    };
+    let Ok(promise) = devices.enumerate_devices() else {
+        return Vec::new();
+    };
+    let Ok(list) = wasm_bindgen_futures::JsFuture::from(promise).await else {
+        return Vec::new();
+    };
+    js_sys::Array::from(&list)
+        .iter()
+        .filter_map(|item| item.dyn_into::<web_sys::MediaDeviceInfo>().ok())
+        .filter(|info| info.kind() == web_sys::MediaDeviceKind::Audioinput)
+        .map(|info| EnumeratedMicrophone {
+            device_id: info.device_id(),
+            group_id: info.group_id(),
+            label: info.label(),
+        })
+        .collect()
+}
+
+/// Write one log line to the browser console.
+pub(crate) fn console_log(level: log::Level, message: &str) {
+    let message = wasm_bindgen::JsValue::from_str(message);
+    match level {
+        log::Level::Error => web_sys::console::error_1(&message),
+        log::Level::Warn => web_sys::console::warn_1(&message),
+        _ => web_sys::console::log_1(&message),
+    }
+}
+
+/// Install the smoke-test diagnostics object on `window`.
+pub(crate) fn install_diagnostics_hook(
+    window_handle: gpui::AsyncWindowContext,
+    report: fn() -> String,
+    text_page: fn(u32),
+    turn_rail: fn() -> String,
+) {
+    use wasm_bindgen::{JsCast, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let hook = js_sys::Object::new();
+    let report_hook = Closure::<dyn Fn() -> String>::new(report);
+    js_sys::Reflect::set(&hook, &"report".into(), report_hook.as_ref().unchecked_ref())
+        .expect("setting a property on a fresh object cannot fail");
+    let repaint = Closure::<dyn FnMut()>::new(move || {
+        let _ = window_handle.clone().update(|window, _| window.refresh());
+    });
+    js_sys::Reflect::set(&hook, &"repaint".into(), repaint.as_ref().unchecked_ref())
+        .expect("setting a property on a fresh object cannot fail");
+    let text_page_hook = Closure::<dyn Fn(u32)>::new(text_page);
+    js_sys::Reflect::set(
+        &hook,
+        &"setTextPage".into(),
+        text_page_hook.as_ref().unchecked_ref(),
+    )
+    .expect("setting a property on a fresh object cannot fail");
+    let turn_rail_hook = Closure::<dyn Fn() -> String>::new(turn_rail);
+    js_sys::Reflect::set(&hook, &"turnRail".into(), turn_rail_hook.as_ref().unchecked_ref())
+        .expect("setting a property on a fresh object cannot fail");
+    turn_rail_hook.forget();
+    report_hook.forget();
+    repaint.forget();
+    text_page_hook.forget();
+    js_sys::Reflect::set(&window, &"dshGpui".into(), &hook)
+        .expect("setting window.dshGpui cannot fail");
+}
+
+/// Add one function to the diagnostics object.
+pub(crate) fn install_pages_hook(report: fn() -> String) {
+    use wasm_bindgen::{JsCast, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Ok(hook) = js_sys::Reflect::get(&window, &"dshGpui".into()) else {
+        return;
+    };
+    if !hook.is_object() {
+        return;
+    }
+    let report = Closure::<dyn Fn() -> String>::new(report);
+    let _ = js_sys::Reflect::set(&hook, &"pages".into(), report.as_ref().unchecked_ref());
+    report.forget();
+}
+
+/// Measure composer permission label text with the browser's canvas metrics.
+pub(crate) fn measure_permission_label(text: &str) -> Option<gpui::Pixels> {
+    use wasm_bindgen::JsCast;
+
+    thread_local! {
+        static CONTEXT: std::cell::OnceCell<Option<web_sys::OffscreenCanvasRenderingContext2d>> =
+            const { std::cell::OnceCell::new() };
+    }
+    CONTEXT.with(|context| {
+        let context = context.get_or_init(|| {
+            let canvas = web_sys::OffscreenCanvas::new(1, 1).ok()?;
+            let context = canvas
+                .get_context("2d")
+                .ok()??
+                .dyn_into::<web_sys::OffscreenCanvasRenderingContext2d>()
+                .ok()?;
+            context.set_font(
+                "500 13px -apple-system, system-ui, 'Segoe UI', 'PingFang SC',                  'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+            );
+            Some(context)
+        });
+        Some(gpui::px(context.as_ref()?.measure_text(text).ok()?.width() as f32))
+    })
+}
+
 /// The page URL's query, including its `?`; empty when there is none.
 pub(crate) fn page_query() -> String {
     web_sys::window()
@@ -249,4 +488,10 @@ pub(crate) fn decode_uri_component(text: &str) -> Option<String> {
 
 pub(crate) fn encode_uri_component(text: &str) -> String {
     js_sys::encode_uri_component(text).into()
+}
+
+/// Browser entry point exported by wasm-bindgen.
+#[wasm_bindgen::prelude::wasm_bindgen(start)]
+pub fn start() {
+    crate::app::start_web();
 }
