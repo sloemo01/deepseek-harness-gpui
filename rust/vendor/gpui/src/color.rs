@@ -697,6 +697,13 @@ pub struct Background {
     pad: u32,
 }
 
+impl Background {
+    /// The color of a solid background; `None` for gradients and patterns.
+    pub fn as_solid(&self) -> Option<Hsla> {
+        matches!(self.tag, BackgroundTag::Solid).then_some(self.solid)
+    }
+}
+
 impl std::fmt::Debug for Background {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self.tag {
