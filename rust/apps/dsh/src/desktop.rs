@@ -12,11 +12,12 @@ use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
 use dsh_app_web::webhost::assets::AssetService;
+use dsh_client_connection::{ConnectionAuthentication, HostAuthenticationProvider, HostPeer};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::{
     HostOptions, HostState,
-    authentication::DesktopAdmission,
+    authentication::{DesktopAdmission, DesktopSecret},
     control::{self, HostEvent, ShellMessage},
     rpc::RpcRouter,
     serve_until,
@@ -34,6 +35,23 @@ use uuid::Uuid;
 
 const DESKTOP_PEER: &str = "desktop-owner";
 
+struct DesktopWebAuthentication {
+    secret: DesktopSecret,
+    peer: Arc<HostPeer>,
+}
+
+impl HostAuthenticationProvider for DesktopWebAuthentication {
+    fn authenticate(
+        &self,
+        request: &dsh_client_connection_trust::ConnectionTrustRequest,
+    ) -> Result<Option<Arc<HostPeer>>, String> {
+        Ok(request
+            .header("cookie")
+            .filter(|cookie| self.secret.matches_cookie_header(cookie))
+            .map(|_| self.peer.clone()))
+    }
+}
+
 struct Events(Mutex<OwnedWriteHalf>);
 
 impl Events {
@@ -47,6 +65,7 @@ fn desktop_dist_index() -> Option<String> {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/dist"));
+    let root = std::fs::canonicalize(&root).unwrap_or(root);
     let index = root.join("index.html");
     if index.is_file() || root.join("gpui/plugin-runtime.html").is_file() {
         Some(index.to_string_lossy().into_owned())
@@ -241,6 +260,19 @@ pub async fn run(
     }
     runtime.log_composition_diff();
 
+    let web_peer = Arc::new(HostPeer::owner(
+        dsh_client_connection::units::u139b::ConnectionInteractions::Answer,
+    ));
+    let _desktop_web_authentication = runtime
+        .booted
+        .runtime
+        .get::<ConnectionAuthentication>("connection.authentication")
+        .map(|authentication| {
+            authentication.register(Arc::new(DesktopWebAuthentication {
+                secret: secret.clone(),
+                peer: web_peer,
+            }))
+        });
     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
     let mut router = RpcRouter::new(Arc::new(admission));
     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");

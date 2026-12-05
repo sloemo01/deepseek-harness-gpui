@@ -23,6 +23,7 @@ dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-llm-llm-pi-ai = { path = "../../crates/llm/llm-pi-ai" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }

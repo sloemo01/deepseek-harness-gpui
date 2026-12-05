@@ -2057,6 +2057,7 @@ dependencies = [
  "dsh-boot-config-editor",
  "dsh-boot-plugin-manager",
  "dsh-bundle-web-app",
+ "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-cordis",
  "dsh-core",
