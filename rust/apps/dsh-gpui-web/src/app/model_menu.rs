@@ -448,6 +448,7 @@ pub(super) fn chip(
         .child(motion::turning_chevron(
             "composer-model",
             open,
+            120,
             14.0,
             p.alias_label_caption,
         ));

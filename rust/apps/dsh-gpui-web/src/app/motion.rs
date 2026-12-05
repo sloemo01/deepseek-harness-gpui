@@ -199,15 +199,17 @@ fn turning(
         .into_any_element()
 }
 
-/// Down chevron that turns half a circle when its disclosure opens.
+/// Down chevron that turns half a circle over an `ms` CSS `ease` transition
+/// when its disclosure opens.
 pub(super) fn turning_chevron(
     key: &str,
     open: bool,
+    ms: u64,
     size: f32,
     color: impl Into<Hsla>,
 ) -> AnyElement {
     let color = color.into();
-    turning(key, open, 100, move |turn| {
+    turning(key, open, ms, move |turn| {
         svg()
             .path(dsh_ui_prelude::icons::icon_asset_path(
                 "chevron-down-outline",

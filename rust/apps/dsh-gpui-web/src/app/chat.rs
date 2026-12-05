@@ -2611,7 +2611,7 @@ pub(super) fn render_line(
                         .child(
                             div()
                                 .ml(px(4.0))
-                                .child(super::motion::turning_chevron(key, *expanded, 14.0, tone)),
+                                .child(super::motion::turning_chevron(key, *expanded, 100, 14.0, tone)),
                         )
                 })
                 .when(*stopped, |row| row.child(cx.t("chat", "message.stopped")))
@@ -4245,20 +4245,13 @@ pub(super) fn permission_chip(
                         .child(label),
                 )
             })
-            .child(
-                gpui::svg()
-                    .path(dsh_ui_prelude::icons::icon_asset_path(
-                        "chevron-down-outline",
-                        dsh_ui_prelude::IconWeight::Regular,
-                    ))
-                    .size(px(14.0))
-                    .text_color(p.alias_label_caption)
-                    .when(picker.open && !locked, |chevron| {
-                        chevron.with_transformation(gpui::Transformation::rotate(gpui::radians(
-                            std::f32::consts::PI,
-                        )))
-                    }),
-            )
+            .child(super::motion::turning_chevron(
+                "composer-permission",
+                picker.open && !locked,
+                120,
+                14.0,
+                p.alias_label_caption,
+            ))
             .child(
                 gpui::canvas(|_, _, _| (), move |bounds, (), _, _| anchor.set(bounds))
                     .absolute()
