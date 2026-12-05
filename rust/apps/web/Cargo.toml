@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+chrono = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
 dsh-account-deepseek-account = { path = "../../crates/account/deepseek-account" }

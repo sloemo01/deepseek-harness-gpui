@@ -970,6 +970,78 @@ impl AccountBackend {
             .unwrap_or(Value::Null))
     }
 
+    /// `account/getNotifications`: unconsumed notifications in server order.
+    ///
+    /// @returns `{nextPollAfterSeconds, notifications}`, or null when signed
+    /// out or the grant changed during the read. Malformed entries are skipped.
+    pub async fn get_notifications(&self, client: Value) -> Result<Value, String> {
+        let headers = client_headers(&client_of(&client)?);
+        let Some(token) = self.token() else {
+            return Ok(Value::Null);
+        };
+        let result = self
+            .request(
+                reqwest::Method::GET,
+                "/api/v0/users/notifications/list",
+                None,
+                Some(&token),
+                &headers,
+            )
+            .await;
+        if self.lock().stored.token != token {
+            return Ok(Value::Null);
+        }
+        let value = match result {
+            Err(PlatformError::Unauthorized) => {
+                self.expire(&token).await;
+                return Ok(Value::Null);
+            }
+            Err(error) => return Err(format!("notification read failed: {}", error.code())),
+            Ok(value) => value,
+        };
+        project_notification_batch(&value).ok_or_else(|| "notification list malformed".to_owned())
+    }
+
+    /// `account/reportNotificationEvent`: report one interaction.
+    ///
+    /// @returns true once the Platform accepts it; false when signed out or the
+    /// grant changed during the call.
+    pub async fn report_notification_event(
+        &self,
+        id: String,
+        event: String,
+        client: Value,
+    ) -> Result<Value, String> {
+        if !matches!(event.as_str(), "displayed" | "cta_clicked" | "dismissed") {
+            return Err(format!("unknown notification event {event}"));
+        }
+        let headers = client_headers(&client_of(&client)?);
+        let Some(token) = self.token() else {
+            return Ok(Value::Bool(false));
+        };
+        let result = self
+            .request(
+                reqwest::Method::POST,
+                "/api/v0/users/notifications/events",
+                Some(json!({ "notification_id": id, "type": event })),
+                Some(&token),
+                &headers,
+            )
+            .await;
+        if self.lock().stored.token != token {
+            return Ok(Value::Bool(false));
+        }
+        match result {
+            Err(PlatformError::Unauthorized) => {
+                self.expire(&token).await;
+                Ok(Value::Bool(false))
+            }
+            Err(error) => Err(format!("notification event failed: {}", error.code())),
+            Ok(value) if value.get("acked").is_some_and(Value::is_boolean) => Ok(Value::Bool(true)),
+            Ok(_) => Err("notification event reply malformed".to_owned()),
+        }
+    }
+
     /// The signed-in profile picture, read from the URL the Platform returned
     /// with the profile; the browser never names the URL.
     ///
@@ -1071,6 +1143,33 @@ async fn write_store(file: &Path, stored: &StoredAccount) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notification_list_skips_unsupported_entries_and_bounds_the_delay() {
+        let notice = json!({
+            "id": "n1", "created_at": "2026-12-05T00:00:00Z", "display_until": null,
+            "title": "Bonus", "body": "Body",
+            "actions": [{"label": "Got it", "style": "secondary", "target": {"type": "dismiss"}}],
+        });
+        let future = json!({
+            "id": "n2", "created_at": "2026-12-05T00:00:00Z", "display_until": null,
+            "title": "Later", "body": "Body",
+            "actions": [{"label": "Open", "style": "primary", "target": {"type": "future"}}],
+        });
+        let batch = project_notification_batch(&json!({
+            "next_poll_after": 60, "notifications": [notice, future],
+        }))
+        .expect("valid list");
+        assert_eq!(batch["nextPollAfterSeconds"], 60.0);
+        assert_eq!(batch["notifications"].as_array().map(Vec::len), Some(1));
+        assert_eq!(batch["notifications"][0]["createdAt"], "2026-12-05T00:00:00Z");
+        for delay in [json!(0), json!(-1), json!(2_147_484)] {
+            assert!(
+                project_notification_batch(&json!({ "next_poll_after": delay, "notifications": [] }))
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     fn envelope_unwraps_business_data() {
@@ -1188,4 +1287,73 @@ mod tests {
                 .unwrap()
         }
     }
+}
+
+/// The `notifications/list` business payload projected like `readNotifications`:
+/// `next_poll_after` must be a positive number of seconds that fits a 32-bit
+/// millisecond timer, and unsupported entries are skipped.
+fn project_notification_batch(value: &Value) -> Option<Value> {
+    let next = value.get("next_poll_after")?.as_f64()?;
+    if !(next > 0.0 && next <= 2_147_483_647.0 / 1_000.0) {
+        return None;
+    }
+    let notifications = value
+        .get("notifications")?
+        .as_array()?
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            let projected = project_notification(entry);
+            if projected.is_none() {
+                tracing::warn!(index, "skipping unsupported account notification");
+            }
+            projected
+        })
+        .collect::<Vec<_>>();
+    Some(json!({ "nextPollAfterSeconds": next, "notifications": notifications }))
+}
+
+fn project_notification(entry: &Value) -> Option<Value> {
+    let text = |key: &str| entry.get(key)?.as_str().map(str::to_owned);
+    let instant = |value: &str| chrono::DateTime::parse_from_rfc3339(value).is_ok();
+    let id = text("id")?;
+    let created_at = text("created_at").filter(|value| instant(value))?;
+    let display_until = match entry.get("display_until")? {
+        Value::Null => Value::Null,
+        Value::String(value) if instant(value) => Value::String(value.clone()),
+        _ => return None,
+    };
+    let actions = entry
+        .get("actions")?
+        .as_array()?
+        .iter()
+        .map(|action| {
+            let label = action.get("label")?.as_str()?;
+            let style = action.get("style")?.as_str()?;
+            if !matches!(style, "primary" | "secondary") {
+                return None;
+            }
+            let target = action.get("target")?;
+            let target = match target.get("type")?.as_str()? {
+                "app_route" if target.get("name")?.as_str()? == "account" => {
+                    json!({ "type": "app_route", "name": "account" })
+                }
+                "dismiss" => json!({ "type": "dismiss" }),
+                _ => return None,
+            };
+            Some(json!({ "label": label, "style": style, "target": target }))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let mut projected = json!({
+        "id": id,
+        "createdAt": created_at,
+        "displayUntil": display_until,
+        "title": text("title")?,
+        "body": text("body")?,
+        "actions": actions,
+    });
+    if let Some(data) = entry.get("data") {
+        projected["data"] = data.clone();
+    }
+    Some(projected)
 }

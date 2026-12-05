@@ -9836,6 +9836,57 @@ fn finish_dispatcher(
             }),
         );
     }
+    for method in ["getNotifications", "getNotificationContent"] {
+        let backend = backend.clone();
+        let names = if method == "getNotifications" {
+            vec!["client"]
+        } else {
+            vec!["id", "client"]
+        };
+        register_unary(
+            &mut dispatcher,
+            "account",
+            method,
+            names,
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    match method {
+                        "getNotifications" => {
+                            let client = decode::<Value>(&args, 0, "client")?;
+                            backend.account.get_notifications(client).await
+                        }
+                        // Content reads re-localize a visible card; the
+                        // browser lab renders one locale, so none arrive.
+                        _ => Ok(Value::Null),
+                    }
+                    .map_err(internal)
+                })
+            }),
+        );
+    }
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "reportNotificationEvent",
+        vec!["id", "event", "client"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let id = decode::<String>(&args, 0, "id")?;
+                    let event = decode::<String>(&args, 1, "event")?;
+                    let client = decode::<Value>(&args, 2, "client")?;
+                    backend
+                        .account
+                        .report_notification_event(id, event, client)
+                        .await
+                        .map_err(internal)
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "account", "hasRunningAccountTasks", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
