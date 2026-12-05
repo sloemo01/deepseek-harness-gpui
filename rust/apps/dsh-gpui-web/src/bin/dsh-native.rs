@@ -9,8 +9,36 @@ mod launch;
 #[cfg(target_arch = "wasm32")]
 fn main() {}
 
+/// Writes `log` records to stderr, which the app bundle sends to its log.
+/// `DSH_LOG` picks the level (`error`, `warn`, `info`, `debug`; default `warn`).
+#[cfg(not(target_arch = "wasm32"))]
+struct StderrLogger;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl log::Log for StderrLogger {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::max_level()
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            eprintln!("[{}] {}: {}", record.level(), record.target(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
+    static LOGGER: StderrLogger = StderrLogger;
+    let level = std::env::var("DSH_LOG")
+        .ok()
+        .and_then(|level| level.parse().ok())
+        .unwrap_or(log::LevelFilter::Warn);
+    if log::set_logger(&LOGGER).is_ok() {
+        log::set_max_level(level);
+    }
     // Development: attach to a running Host (such as `dsh-web`) instead of
     // supervising one, so this window and a browser show the same sessions
     // and settings. The cookie file holds the Host's `name=value` auth cookie.
