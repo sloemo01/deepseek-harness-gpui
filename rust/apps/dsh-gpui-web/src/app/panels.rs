@@ -633,7 +633,8 @@ fn diff_lines(
                     })),
                 )
         };
-        div().flex().w_full().child(column(true)).child(column(false))
+        // The pair fills the pane so the centre rule runs its full height.
+        div().flex().flex_1().w_full().child(column(true)).child(column(false))
     });
     div()
         .id("diff-preview")
@@ -688,6 +689,7 @@ fn diff_lines(
                     ))
                 })
                 .when(wrap || columns.is_some(), |body| body.w_full())
+                .when(columns.is_some(), |body| body.min_h_full())
                 .children(columns)
                 .when(!(split && !wrap), |body| {
                     body.children(diff.hunks.iter().map(|hunk| {
