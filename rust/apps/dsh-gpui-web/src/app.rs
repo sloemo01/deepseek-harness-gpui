@@ -1332,6 +1332,7 @@ pub fn run_native(
     Application::new()
         .with_assets(DshAssets::new())
         .run(move |cx: &mut App| {
+            crate::diagnostics::init_logging();
             crate::platform::install(cx);
             crate::transport::connect(
                 crate::transport::Connection { base_url, cookie, runtime },

@@ -259,7 +259,29 @@ static LOGGER: ConsoleLogger = ConsoleLogger;
 
 /// Routes `log` records to the browser console and panics to `console.error`.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn init_logging() {}
+struct StderrLogger;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl log::Log for StderrLogger {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Info
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            eprintln!("[{}] {}: {}", record.level(), record.target(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn init_logging() {
+    if log::set_logger(&StderrLogger).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
+}
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn init_logging() {

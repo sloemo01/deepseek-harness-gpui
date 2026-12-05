@@ -51,6 +51,12 @@ fn absolute(base: &str, url: &str) -> String {
     }
 }
 
+/// `DSH_NATIVE_TRACE_RPC=1` logs every unary call with a response preview.
+fn trace_rpc() -> bool {
+    static TRACE: OnceLock<bool> = OnceLock::new();
+    *TRACE.get_or_init(|| std::env::var_os("DSH_NATIVE_TRACE_RPC").is_some_and(|value| value == "1"))
+}
+
 fn origin(base: &str) -> &str {
     base.trim_end_matches('/')
 }
@@ -233,6 +239,10 @@ pub(crate) async fn unary_result_within<T: DeserializeOwned>(
         limit,
     )
     .await?;
+    if trace_rpc() {
+        let preview = String::from_utf8_lossy(&bytes[..bytes.len().min(600)]).into_owned();
+        log::info!("rpc {method} -> {status} {} bytes {preview}", bytes.len());
+    }
     if !(200..300).contains(&status) {
         return Err(format!("{method} returned HTTP {status}").into());
     }
