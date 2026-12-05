@@ -18,10 +18,33 @@ use wgpu::util::DeviceExt as _;
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Path MSAA sample count, as in the WebGL2 renderer.
 const PATH_SAMPLE_COUNT: u32 = 4;
+/// Size of the shader's `Globals` uniform.
+const GLOBALS_SIZE: usize = 48;
+/// Path coverage targets grow in steps of this many device pixels, so a
+/// moving path does not reallocate them every frame.
+const PATH_TARGET_STEP: i32 = 256;
+/// Drawn frames without a path after which the path targets are freed.
+const IDLE_TARGET_FRAMES: u32 = 120;
 /// The longest side of a backdrop capture, in texels.
 const MAX_BACKDROP_SIDE: i32 = 1024;
 /// Size of the shader's `Backdrop` uniform.
 const BACKDROP_UNIFORM_SIZE: usize = 112;
+
+/// The shader's `Globals`: the target's viewport and window origin, and the
+/// window rect the path coverage texture covers.
+fn globals_bytes(viewport: [f32; 2], origin: [f32; 2], coverage: [f32; 4]) -> [u8; GLOBALS_SIZE] {
+    let words = viewport
+        .into_iter()
+        .chain([0.; 2])
+        .chain(origin)
+        .chain(coverage)
+        .chain([0.; 2]);
+    let mut bytes = [0; GLOBALS_SIZE];
+    for (chunk, word) in bytes.chunks_exact_mut(4).zip(words) {
+        chunk.copy_from_slice(&word.to_ne_bytes());
+    }
+    bytes
+}
 
 /// Smallest rect of whole device pixels that contains `bounds`.
 fn pixel_bounds(bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
@@ -214,6 +237,14 @@ pub(super) struct SceneRenderer {
     samplers: Samplers,
     globals: wgpu::Buffer,
     globals_bind_group: wgpu::BindGroup,
+    /// `Globals` for the path coverage pass: its viewport is the coverage
+    /// target, placed at the frame's path region.
+    path_globals: wgpu::Buffer,
+    path_globals_bind_group: wgpu::BindGroup,
+    /// Union of this frame's path sprites, in device pixels.
+    path_region: Option<Bounds<ScaledPixels>>,
+    /// Drawn frames since the last one with a path.
+    frames_without_paths: u32,
     atlas_textures: [Vec<(wgpu::Texture, wgpu::BindGroup)>; 2],
     frame: Option<(Size<DevicePixels>, wgpu::Texture, wgpu::TextureView, wgpu::BindGroup)>,
     path_targets: Option<PathTargets>,
@@ -559,19 +590,24 @@ impl SceneRenderer {
             nearest: sampler(wgpu::FilterMode::Nearest, wgpu::AddressMode::ClampToEdge),
             mirror: sampler(wgpu::FilterMode::Linear, wgpu::AddressMode::MirrorRepeat),
         };
-        let globals = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("globals"),
-            contents: &[0; 16],
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-        let globals_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("globals"),
-            layout: &layouts.globals,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: globals.as_entire_binding(),
-            }],
-        });
+        let globals_buffer = |label: &str| {
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents: &[0; GLOBALS_SIZE],
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
+            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(label),
+                layout: &layouts.globals,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            (buffer, bind_group)
+        };
+        let (globals, globals_bind_group) = globals_buffer("globals");
+        let (path_globals, path_globals_bind_group) = globals_buffer("path globals");
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         Self {
             pipelines,
@@ -579,6 +615,10 @@ impl SceneRenderer {
             samplers,
             globals,
             globals_bind_group,
+            path_globals,
+            path_globals_bind_group,
+            path_region: None,
+            frames_without_paths: 0,
             atlas_textures: [Vec::new(), Vec::new()],
             frame: None,
             path_targets: None,
@@ -754,14 +794,27 @@ impl SceneRenderer {
         }
     }
 
-    fn ensure_path_targets(&mut self, device: &wgpu::Device, size: Size<DevicePixels>) {
-        if self
-            .path_targets
-            .as_ref()
-            .is_some_and(|targets| targets.size == size)
-        {
+    /// Path coverage targets that hold `region`, the frame's path sprites:
+    /// grown in steps, and reallocated smaller when they are over four times
+    /// the area needed.
+    fn ensure_path_targets(&mut self, device: &wgpu::Device, region: Bounds<ScaledPixels>) {
+        let step = |length: f32| {
+            ((length.ceil() as i32).max(1) + PATH_TARGET_STEP - 1) / PATH_TARGET_STEP
+                * PATH_TARGET_STEP
+        };
+        let needed = Size {
+            width: DevicePixels(step(region.size.width.0)),
+            height: DevicePixels(step(region.size.height.0)),
+        };
+        if self.path_targets.as_ref().is_some_and(|targets| {
+            let area = |size: Size<DevicePixels>| size.width.0 as i64 * size.height.0 as i64;
+            targets.size.width >= needed.width
+                && targets.size.height >= needed.height
+                && area(targets.size) <= 4 * area(needed)
+        }) {
             return;
         }
+        let size = needed;
         let dimensions = [size.width.0 as u32, size.height.0 as u32];
         let resolve = Self::target(device, "path coverage", dimensions, 1, 1)
             .create_view(&Default::default());
@@ -1006,6 +1059,12 @@ impl SceneRenderer {
                 bounds: pixel_bounds(bounds),
             });
         }
+        for sprite in &self.path_sprites {
+            self.path_region = Some(match self.path_region {
+                Some(region) => region.union(&sprite.bounds),
+                None => sprite.bounds,
+            });
+        }
         let vertices = std::mem::take(&mut self.path_vertices);
         let sprites = std::mem::take(&mut self.path_sprites);
         let vertex_bytes = as_bytes(&vertices);
@@ -1080,10 +1139,7 @@ impl SceneRenderer {
         self.frames += 1;
         self.draw_calls.set(0);
         let viewport = [size.width.0 as f32, size.height.0 as f32];
-        let mut globals = [0u8; 16];
-        globals[0..4].copy_from_slice(&viewport[0].to_ne_bytes());
-        globals[4..8].copy_from_slice(&viewport[1].to_ne_bytes());
-        queue.write_buffer(&self.globals, 0, &globals);
+        self.path_region = None;
 
         self.instances.clear();
         self.backdrop_uniforms.clear();
@@ -1129,9 +1185,37 @@ impl SceneRenderer {
             }
         }
         self.note_ops();
-        if self.ops.iter().any(|op| matches!(op, Op::Paths { .. })) {
-            self.ensure_path_targets(device, size);
+        let mut coverage = [0.; 4];
+        if let Some(region) = self.path_region {
+            self.frames_without_paths = 0;
+            self.ensure_path_targets(device, region);
+            let target = self.path_targets.as_ref().expect("path targets exist").size;
+            coverage = [
+                region.origin.x.0,
+                region.origin.y.0,
+                target.width.0 as f32,
+                target.height.0 as f32,
+            ];
+            queue.write_buffer(
+                &self.path_globals,
+                0,
+                &globals_bytes(
+                    [coverage[2], coverage[3]],
+                    [coverage[0], coverage[1]],
+                    [0.; 4],
+                ),
+            );
+        } else {
+            self.frames_without_paths = self.frames_without_paths.saturating_add(1);
+            if self.frames_without_paths > IDLE_TARGET_FRAMES {
+                self.path_targets = None;
+            }
         }
+        queue.write_buffer(
+            &self.globals,
+            0,
+            &globals_bytes(viewport, [0.; 2], coverage),
+        );
         Self::upload(
             device,
             queue,
@@ -1356,7 +1440,7 @@ impl SceneRenderer {
                     ..Default::default()
                 });
                 pass.set_pipeline(&self.pipelines.path_rasterization);
-                pass.set_bind_group(0, &self.globals_bind_group, &[]);
+                pass.set_bind_group(0, &self.path_globals_bind_group, &[]);
                 pass.set_vertex_buffer(0, self.instance_slice(vertex_offset, vertex_bytes));
                 self.draw_calls.set(self.draw_calls.get() + 1);
                 pass.draw(0..vertices, 0..1);
@@ -1604,6 +1688,41 @@ mod tests {
             .get_mapped_range()
             .expect("mapped readback");
         Some(bytes.chunks(4).map(|pixel| pixel[0]).collect())
+    }
+
+    /// The path coverage target covers only the frame's path region, so a
+    /// path away from the origin checks the region's offset.
+    #[test]
+    fn draws_a_path_away_from_the_origin() {
+        let px = crate::px;
+        let mut path = crate::Path::new(point(px(40.), px(24.)));
+        path.move_to(point(px(40.), px(24.)));
+        path.line_to(point(px(60.), px(24.)));
+        path.line_to(point(px(60.), px(40.)));
+        path.line_to(point(px(40.), px(40.)));
+        path.line_to(point(px(40.), px(24.)));
+        path.color = hsla(0., 1., 0.5, 1.).into();
+        let mut path = path.scale(1.);
+        path.content_mask = ContentMask {
+            bounds: Bounds {
+                origin: point(ScaledPixels(0.), ScaledPixels(0.)),
+                size: size(ScaledPixels(WIDTH as f32), ScaledPixels(HEIGHT as f32)),
+            },
+        };
+        let mut scene = Scene::default();
+        scene.insert_primitive(path);
+        scene.finish();
+        let Some(red) = draw(&scene) else {
+            eprintln!("no Metal adapter; skipped");
+            return;
+        };
+        let at = |x: u32, y: u32| red[(y * WIDTH + x) as usize];
+        assert!(
+            at(41, 25) > 240 && at(58, 38) > 240 && at(50, 32) > 240,
+            "path filled"
+        );
+        assert!(at(38, 32) < 16 && at(62, 32) < 16 && at(50, 22) < 16 && at(50, 42) < 16);
+        assert!(at(5, 5) < 16, "nothing drawn at the origin");
     }
 
     #[test]

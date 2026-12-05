@@ -9,6 +9,13 @@ struct Globals {
     viewport_size: vec2<f32>,
     premultiplied_alpha: u32,
     pad: u32,
+    // Window position of the target's top-left corner: zero for the frame,
+    // the path region for the path coverage target.
+    origin: vec2<f32>,
+    // Window rect the path coverage texture covers, for the path composite.
+    coverage_origin: vec2<f32>,
+    coverage_size: vec2<f32>,
+    pad2: vec2<f32>,
 }
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -31,7 +38,7 @@ fn fmod(a: f32, b: f32) -> f32 {
 }
 
 fn to_device_position(position: vec2<f32>) -> vec4<f32> {
-    let device_position = position / globals.viewport_size * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+    let device_position = (position - globals.origin) / globals.viewport_size * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
     return vec4<f32>(device_position, 0.0, 1.0);
 }
 
@@ -950,7 +957,7 @@ fn vs_path(@builtin(vertex_index) vertex_id: u32, @location(0) bounds: vec4<f32>
     let screen_position = bounds.xy + unit * bounds.zw;
     var out: PathVarying;
     out.clip_position = to_device_position(screen_position);
-    out.texture_coords = screen_position / globals.viewport_size;
+    out.texture_coords = (screen_position - globals.coverage_origin) / globals.coverage_size;
     return out;
 }
 
