@@ -222,9 +222,28 @@ fn stored_blob(value: &Value) -> Option<crate::platform::Blob> {
     crate::platform::blob_from_bytes(bytes.as_slice(), media_type)
 }
 
+/// Response limit for `session/attachment`: base64 of a 64 MiB file plus JSON.
+const ATTACHMENT_RESPONSE_LIMIT: u32 = 96 * 1024 * 1024;
+
 async fn fetch(session: String, reference: Value) -> Result<Loaded, String> {
     let args = json!({"request": {"sessionId": session, "attachment": reference}});
-    let value: Value = crate::transport::unary("session/attachment", args).await?;
+    // The image travels base64-encoded inside JSON, so the default 1 MiB
+    // response cap would reject any image larger than about 750 KB.
+    let value: Value = crate::transport::unary_result_within(
+        "session/attachment",
+        args,
+        ATTACHMENT_RESPONSE_LIMIT,
+    )
+    .await
+    .map_err(|error| match error {
+        crate::transport::UnaryFailure::Transport(message) => message,
+        crate::transport::UnaryFailure::Remote(error) => error
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("request failed")
+            .to_owned(),
+    })?
+    .ok_or("missing attachment")?;
     let blob = stored_blob(&value).ok_or("unreadable attachment")?;
     decode(blob, single_fit).await.ok_or_else(|| "undecodable image".into())
 }
