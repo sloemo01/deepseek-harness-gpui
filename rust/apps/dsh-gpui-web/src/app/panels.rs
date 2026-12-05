@@ -961,6 +961,8 @@ pub(super) struct Panels {
     split: bool,
     split_fraction: Option<f32>,
     split_drag: Option<(f32, f32)>,
+    /// Pointer position and dock width where a drag of the dock's edge started.
+    width_drag: Option<(f32, f32)>,
     /// Pane, pointer position and tree width where a resize started.
     navigator_drag: Option<(usize, f32, f32)>,
     tab_drop_hint: Option<(usize, f64)>,
@@ -1183,13 +1185,20 @@ impl Panels {
     }
 }
 
-/// Oracle three-column solve: the right bar takes 45% of the viewport while
-/// the center keeps its minimum.
+thread_local! {
+    /// The width the user dragged the dock to, shared by every session.
+    static RIGHT_PREFERENCE: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+}
+
+/// Oracle three-column solve: the right bar takes the dragged width, else 45%
+/// of the viewport, while the center keeps its minimum.
 pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
     compute_columns(
         viewport,
         sidebar,
-        viewport * RIGHTBAR_DEFAULT_RATIO,
+        RIGHT_PREFERENCE
+            .get()
+            .unwrap_or(viewport * RIGHTBAR_DEFAULT_RATIO),
         sidebar,
         false,
     )
@@ -1463,6 +1472,7 @@ impl Hero {
             self.panels.flash = None;
         }
         self.panels.split_drag = None;
+        self.panels.width_drag = None;
         if super::motion::reduced() {
             self.panels.slide = None;
         } else {
@@ -2859,11 +2869,80 @@ impl Hero {
                     )
                 })
                 .child(content)
+                .when(self.panels.open && !self.panels.fullscreen, |dock| {
+                    dock.child(self.dock_edge(width, gutter, window, cx))
+                })
                 .when(!self.panels.open, |dock| {
                     dock.child(div().absolute().inset_0().occlude())
                 })
                 .into_any_element(),
         )
+    }
+
+    /// Oracle rightbar `DragHandle`: an invisible 8px strip on the dock's
+    /// visible leading edge. Dragging tracks the pointer across the whole window.
+    fn dock_edge(&self, width: f32, gutter: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let viewport = f32::from(window.viewport_size().width);
+        let hero = cx.entity().downgrade();
+        div()
+            .id("dock-edge")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            // Centered on the visible border: the macOS pill is inset by its gutter.
+            .left(px(gutter - 4.0))
+            .w(px(8.0))
+            .cursor_col_resize()
+            .occlude()
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(move |hero, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    hero.panels.width_drag = Some((f32::from(event.position.x), width));
+                }),
+            )
+            .child(
+                gpui::canvas(
+                    |_, _, _| {},
+                    // Registered every frame: a drag can end before the
+                    // frame after its mouse-down.
+                    move |_, _, window, _| {
+                        let move_hero = hero.clone();
+                        window.on_mouse_event(move |event: &gpui::MouseMoveEvent, _, window, cx| {
+                            let _ = move_hero.update(cx, |hero, cx| {
+                                let Some((start, base)) = hero.panels.width_drag else {
+                                    return;
+                                };
+                                // The button can come up over the Browser's
+                                // web view, which keeps the mouse-up.
+                                if event.pressed_button != Some(gpui::MouseButton::Left) {
+                                    hero.panels.width_drag = None;
+                                    cx.notify();
+                                    return;
+                                }
+                                let wanted = base - (f32::from(event.position.x) - start);
+                                RIGHT_PREFERENCE.set(Some(wanted.clamp(
+                                    dsh_client_ui_core::layout::shell::RIGHTBAR_MIN,
+                                    viewport * dsh_client_ui_core::layout::shell::RIGHTBAR_MAX_RATIO,
+                                )));
+                                hero.sync_right_width(window);
+                                hero.sync_composer(window, cx);
+                                cx.notify();
+                            });
+                        });
+                        let up_hero = hero.clone();
+                        window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, cx| {
+                            let _ = up_hero.update(cx, |hero, cx| {
+                                if hero.panels.width_drag.take().is_some() {
+                                    cx.notify();
+                                }
+                            });
+                        });
+                    },
+                )
+                .size_full(),
+            )
+            .into_any_element()
     }
 
     fn dock_pane(
