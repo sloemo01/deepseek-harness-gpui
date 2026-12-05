@@ -19,7 +19,7 @@ use super::cards::{ButtonVariant, button};
 
 const NS: &str = "conversation";
 const CARD_WIDTH: f32 = 360.0;
-const TOOLBAR_HEIGHT: f32 = 44.0;
+pub(super) const TOOLBAR_HEIGHT: f32 = 44.0;
 
 struct Feedback {
     hero: WeakEntity<Hero>,
@@ -227,7 +227,6 @@ fn pins(cx: &App) -> Vec<AnyElement> {
 fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     let p = theme.palette;
-    let shadow = theme.elevation_prominent(p.alias_border_l4);
     let accent = p.alias_brand_primary_new_colorprimary_new_color;
     let feedback = cx.global::<Feedback>();
     let count = feedback.notes.len() + usize::from(feedback.draft.is_some());
@@ -235,44 +234,10 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let dragging = feedback.drag.is_some();
     let viewport = window.viewport_size();
     let tool = |id: &'static str, glyph: &'static str, label: SharedString, selected: bool, enabled: bool| {
-        div()
-            .id(id)
-            .relative()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(32.0))
-            .rounded(px(radius::MD))
-            .when(selected, |tool| tool.bg(gpui::Hsla::from(accent).alpha(0.14)))
-            .when(!enabled, |tool| tool.opacity(0.4))
-            .when(enabled, |tool| {
-                tool.cursor_pointer()
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .active(move |style| style.bg(p.alias_interactive_bg_active))
-            })
-            .child(icon(glyph).size(16.0).color(if selected {
-                accent
-            } else {
-                p.alias_label_secondary
-            }))
-            .child(hint(id, label, Side::Top))
+        toolbar_tool(id, glyph, label, selected, enabled, cx)
     };
-    let divider = || div().flex_none().w(dsh_ui_prelude::components::hairline()).h(px(20.0)).mx(px(4.0)).bg(p.alias_border_l3);
-    let bar = div()
-        .id("ui-feedback-toolbar")
-        .relative()
-        .flex()
-        .items_center()
-        .gap(px(2.0))
-        .h(px(TOOLBAR_HEIGHT))
-        .pl(px(4.0))
-        .pr(px(6.0))
-        .rounded(px(radius::LG))
-        .bg(p.alias_bg_layer_2)
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(p.alias_border_l3)
-        .shadow(shadow)
+    let divider = || toolbar_divider(cx);
+    let bar = toolbar_pill("ui-feedback-toolbar", cx)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             div()
@@ -318,22 +283,7 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
             )
             .on_click(move |_, window, cx| set_picking(!picking, window, cx)),
         )
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(4.0))
-                .h(px(24.0))
-                .px(px(8.0))
-                .mx(px(2.0))
-                .rounded(px(radius::PILL))
-                .bg(p.alias_interactive_bg_hover)
-                .text_size(px(12.0))
-                .text_color(p.alias_label_secondary)
-                .child(icon("list-pen-outline").size(13.0).color(p.alias_label_secondary))
-                .child(count.to_string()),
-        )
+        .child(toolbar_count(count, cx))
         .child(
             tool("ui-feedback-clear", "trash-outline", cx.t(NS, "native.uiFeedback.clear"), false, count > 0)
                 .when(count > 0, |tool| {
@@ -402,8 +352,93 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
+/// A 32 px icon button of a floating toolbar, with its hint above it.
+/// `selected` marks a mode that is on.
+pub(super) fn toolbar_tool(
+    id: &'static str,
+    glyph: &'static str,
+    label: SharedString,
+    selected: bool,
+    enabled: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let accent = p.alias_brand_primary_new_colorprimary_new_color;
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(32.0))
+        .rounded(px(radius::MD))
+        .when(selected, |tool| tool.bg(gpui::Hsla::from(accent).alpha(0.14)))
+        .when(!enabled, |tool| tool.opacity(0.4))
+        .when(enabled, |tool| {
+            tool.cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .active(move |style| style.bg(p.alias_interactive_bg_active))
+        })
+        .child(icon(glyph).size(16.0).color(if selected {
+            accent
+        } else {
+            p.alias_label_secondary
+        }))
+        .child(hint(id, label, Side::Top))
+}
+
+/// The hairline between groups of a floating toolbar.
+pub(super) fn toolbar_divider(cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .w(dsh_ui_prelude::components::hairline())
+        .h(px(20.0))
+        .mx(px(4.0))
+        .bg(cx.theme().palette.alias_border_l3)
+}
+
+/// The pill of a floating toolbar: layer 2, hairline, prominent shadow.
+pub(super) fn toolbar_pill(id: &'static str, cx: &App) -> gpui::Stateful<gpui::Div> {
+    let theme = cx.theme();
+    let p = theme.palette;
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(2.0))
+        .h(px(TOOLBAR_HEIGHT))
+        .pl(px(4.0))
+        .pr(px(6.0))
+        .rounded(px(radius::LG))
+        .bg(p.alias_bg_layer_2)
+        .border(dsh_ui_prelude::components::hairline())
+        .border_color(p.alias_border_l3)
+        .shadow(theme.elevation_prominent(p.alias_border_l4))
+}
+
+/// The count of notes, as a pill with the note glyph.
+pub(super) fn toolbar_count(count: usize, cx: &App) -> gpui::Div {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(4.0))
+        .h(px(24.0))
+        .px(px(8.0))
+        .mx(px(2.0))
+        .rounded(px(radius::PILL))
+        .bg(p.alias_interactive_bg_hover)
+        .text_size(px(12.0))
+        .text_color(p.alias_label_secondary)
+        .child(icon("list-pen-outline").size(13.0).color(p.alias_label_secondary))
+        .child(count.to_string())
+}
+
 /// Six dots in two columns.
-fn grip(color: gpui::Rgba) -> impl IntoElement {
+pub(super) fn grip(color: gpui::Rgba) -> impl IntoElement {
     let dot = move || div().size(px(2.5)).rounded_full().bg(color);
     div()
         .flex()

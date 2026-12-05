@@ -11,6 +11,11 @@
   const state = {
     active: false,
     paused: false,
+    // Off while the user browses the page between notes.
+    picking: true,
+    // The app's toolbar over the page, in viewport pixels; the pointer there
+    // belongs to the app.
+    block: null,
     marks: [],
     next: 1,
     drag: null,
@@ -287,8 +292,15 @@
   // modifier ends the group.
   let group = null;
 
+  // Whether the annotator takes the pointer at a viewport point.
+  function live(e) {
+    if (!state.active || !state.picking) return false;
+    const b = state.block;
+    return !(b && e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h);
+  }
+
   function onMove(e) {
-    if (!state.active || state.editing) return;
+    if (!live(e) || state.editing) { if (!state.drag) showHover(null); return; }
     if (state.drag) {
       const d = state.drag;
       const x = Math.min(d.x, e.clientX), y = Math.min(d.y, e.clientY);
@@ -302,7 +314,7 @@
   }
 
   function onDown(e) {
-    if (!state.active || ours(e.target) || e.button !== 0) return;
+    if (!live(e) || ours(e.target) || e.button !== 0) return;
     // A press outside the open editor keeps what was typed and closes it.
     if (state.editing) {
       state.editing.mark.note = state.editing.input.value.trim();
@@ -368,7 +380,7 @@
   }
 
   function onClick(e) {
-    if (!state.active || ours(e.target)) return;
+    if (!live(e) || ours(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     if (getSelection() && !getSelection().isCollapsed) return;
@@ -406,7 +418,7 @@
     if (state.active && e.key === 'Escape' && !state.editing) api.stop();
   }
 
-  const swallow = (e) => { if (state.active && !ours(e.target)) { e.stopPropagation(); } };
+  const swallow = (e) => { if (live(e) && !ours(e.target)) { e.stopPropagation(); } };
   const reposition = () => { if (state.active) render(); };
 
   function setPaused(on) {
@@ -463,6 +475,7 @@
       Object.assign(labels, given || {});
       if (state.active) return api.status();
       state.active = true;
+      state.picking = true;
       document.documentElement.append(host);
       addEventListener('mousemove', onMove, true);
       addEventListener('mousedown', onDown, true);
@@ -496,8 +509,18 @@
       return api.status();
     },
     pause(on) { setPaused(Boolean(on)); return api.status(); },
+    pick(on) {
+      state.picking = Boolean(on);
+      if (!state.picking) showHover(null);
+      if (state.active) {
+        if (state.picking) document.documentElement.style.setProperty('cursor', 'crosshair', 'important');
+        else document.documentElement.style.removeProperty('cursor');
+      }
+      return api.status();
+    },
+    block(rect) { state.block = rect || null; return null; },
     clear() { state.marks = []; state.editing = null; renumber(); render(); return api.status(); },
-    status() { return JSON.stringify({ active: state.active, paused: state.paused, count: state.marks.length }); },
+    status() { return JSON.stringify({ active: state.active, paused: state.paused, picking: state.picking, count: state.marks.length }); },
     collect() {
       if (state.editing) state.editing.mark.note = state.editing.input.value.trim();
       return state.marks.length ? markdown() : '';

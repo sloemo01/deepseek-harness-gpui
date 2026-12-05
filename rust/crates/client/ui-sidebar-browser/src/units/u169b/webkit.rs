@@ -22,10 +22,61 @@ unsafe extern "C" {}
 unsafe extern "C" {
     fn CGPathCreateMutable() -> *mut c_void;
     fn CGPathAddRect(path: *mut c_void, transform: *const c_void, rect: NSRect);
+    fn CGPathAddRoundedRect(
+        path: *mut c_void,
+        transform: *const c_void,
+        rect: NSRect,
+        corner_width: f64,
+        corner_height: f64,
+    );
     fn CGPathRelease(path: *mut c_void);
 }
 
 use super::frame::{BrowserAddressState, BrowserFrameState, BrowserLoadError};
+
+thread_local! {
+    /// Each web view's cut-outs, in its own coordinates, as its mask last drew
+    /// them. A click there belongs to GPUI, which draws in the hole.
+    static HOLES: std::cell::RefCell<HashMap<usize, Vec<NSRect>>> = std::cell::RefCell::default();
+}
+
+/// `WKWebView` whose cut-outs let the pointer through to the GPUI view below.
+fn web_view_class() -> &'static Class {
+    static CLASS: OnceLock<usize> = OnceLock::new();
+    let class = *CLASS.get_or_init(|| {
+        let mut decl = ClassDecl::new("DSHBrowserWebView", class!(WKWebView)).unwrap();
+        unsafe {
+            decl.add_method(
+                sel!(hitTest:),
+                hit_test as extern "C" fn(&Object, Sel, NSPoint) -> id,
+            );
+        }
+        decl.register() as *const Class as usize
+    });
+    unsafe { &*(class as *const Class) }
+}
+
+extern "C" fn hit_test(this: &Object, _: Sel, point: NSPoint) -> id {
+    unsafe {
+        let superview: id = msg_send![this, superview];
+        let local: NSPoint = msg_send![this, convertPoint: point fromView: superview];
+        let key = this as *const Object as usize;
+        let in_hole = HOLES.with_borrow(|holes| {
+            holes.get(&key).is_some_and(|rects| {
+                rects.iter().any(|rect| {
+                    local.x >= rect.origin.x
+                        && local.x <= rect.origin.x + rect.size.width
+                        && local.y >= rect.origin.y
+                        && local.y <= rect.origin.y + rect.size.height
+                })
+            })
+        });
+        if in_hole {
+            return nil;
+        }
+        msg_send![super(this, class!(WKWebView)), hitTest: point]
+    }
+}
 use super::model::{BrowserAddressFailure, BrowserTarget, parse_browser_address};
 
 pub enum Event {
@@ -50,8 +101,16 @@ pub enum Annotate {
     Start,
     Stop,
     Pause(bool),
+    /// Take (`true`) or leave the pointer to the page.
+    Pick(bool),
+    /// The app's toolbar rect over the page, as the JSON `{x,y,w,h}` in
+    /// viewport pixels passed in `labels`, or `null`. Replies `null`.
+    Block,
     Clear,
     Status,
+    /// Every mark as Markdown; the annotator keeps them.
+    Copy,
+    /// Every mark as Markdown, for the composer.
     Collect,
 }
 
@@ -64,9 +123,12 @@ impl Annotate {
             Self::Stop => "stop()",
             Self::Pause(true) => "pause(true)",
             Self::Pause(false) => "pause(false)",
+            Self::Pick(true) => "pick(true)",
+            Self::Pick(false) => "pick(false)",
+            Self::Block => return format!("globalThis.__dshAnnotate ? __dshAnnotate.block({labels}) : null"),
             Self::Clear => "clear()",
             Self::Status => "status()",
-            Self::Collect => "collect()",
+            Self::Copy | Self::Collect => "collect()",
         };
         format!("globalThis.__dshAnnotate ? __dshAnnotate.{call} : null")
     }
@@ -321,7 +383,7 @@ impl WebKit {
             let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
             let store = *store;
             let _: () = msg_send![configuration, setWebsiteDataStore: store];
-            let view: id = msg_send![class!(WKWebView), alloc];
+            let view: id = msg_send![web_view_class(), alloc];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
             let view: id = msg_send![view, initWithFrame: frame configuration: configuration];
             let _: () = msg_send![configuration, release];
@@ -391,20 +453,35 @@ impl WebKit {
         }
     }
 
-    /// Cut `covers` (window coordinates) out of the page shown at `bounds`,
-    /// so GPUI menus and tooltips drawn there stay visible. Unchanged covers
-    /// keep the current mask.
-    pub fn cut_out(&mut self, bounds: Bounds<Pixels>, covers: &[Bounds<Pixels>]) {
-        let rects: Vec<Bounds<Pixels>> = covers
+    /// Cut `covers` (window coordinates, each with a corner radius) out of
+    /// the page shown at `bounds`, so GPUI menus, tooltips and toolbars drawn
+    /// there stay visible and take the clicks there. Covers that overlap
+    /// merge into one square hole, since the even-odd mask would show the
+    /// page again where two holes meet. Unchanged covers keep the current
+    /// mask.
+    pub fn cut_out(&mut self, bounds: Bounds<Pixels>, covers: &[(Bounds<Pixels>, f32)]) {
+        let mut rects: Vec<(Bounds<Pixels>, f32)> = covers
             .iter()
-            .map(|cover| cover.intersect(&bounds))
-            .filter(|cover| !cover.is_empty())
+            .map(|(cover, radius)| (cover.intersect(&bounds), *radius))
+            .filter(|(cover, _)| !cover.is_empty())
             .collect();
+        let mut ix = 0;
+        while ix < rects.len() {
+            match (ix + 1..rects.len()).find(|other| rects[ix].0.intersects(&rects[*other].0)) {
+                Some(other) => {
+                    rects[ix] = (rects[ix].0.union(&rects[other].0), 0.0);
+                    rects.swap_remove(other);
+                    ix = 0;
+                }
+                None => ix += 1,
+            }
+        }
         let key = format!("{bounds:?} {rects:?}");
         if self.mask_key == key {
             return;
         }
         self.mask_key = key;
+        let view_key = self.view as usize;
         unsafe {
             let _: () = msg_send![self.view, setWantsLayer: YES];
             let layer: id = msg_send![self.view, layer];
@@ -412,6 +489,7 @@ impl WebKit {
                 return;
             }
             if rects.is_empty() {
+                HOLES.with_borrow_mut(|holes| holes.remove(&view_key));
                 let _: () = msg_send![layer, setMask: nil];
                 return;
             }
@@ -424,15 +502,24 @@ impl WebKit {
                 std::ptr::null(),
                 NSRect::new(NSPoint::new(0., 0.), NSSize::new(width, height)),
             );
-            for rect in &rects {
+            let mut holes = Vec::with_capacity(rects.len());
+            for (rect, radius) in &rects {
                 let x = f64::from(f32::from(rect.left() - bounds.left()));
                 let top = f64::from(f32::from(rect.top() - bounds.top()));
                 let w = f64::from(f32::from(rect.size.width));
                 let h = f64::from(f32::from(rect.size.height));
                 // The mask uses the web view's own coordinates, top-down when it is flipped.
                 let y = if view_flipped == YES { top } else { height - top - h };
-                CGPathAddRect(path, std::ptr::null(), NSRect::new(NSPoint::new(x, y), NSSize::new(w, h)));
+                let hole = NSRect::new(NSPoint::new(x, y), NSSize::new(w, h));
+                let radius = f64::from(*radius).min(w / 2.0).min(h / 2.0);
+                if radius > 0.0 {
+                    CGPathAddRoundedRect(path, std::ptr::null(), hole, radius, radius);
+                } else {
+                    CGPathAddRect(path, std::ptr::null(), hole);
+                }
+                holes.push(hole);
             }
+            HOLES.with_borrow_mut(|all| all.insert(view_key, holes));
             let mask: id = msg_send![class!(CAShapeLayer), layer];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(width, height));
             let _: () = msg_send![mask, setFrame: frame];
@@ -471,6 +558,7 @@ impl WebKit {
     }
 
     pub fn hide(&mut self) {
+        HOLES.with_borrow_mut(|holes| holes.remove(&(self.view as usize)));
         if self.visible {
             unsafe {
                 let window: id = msg_send![self.view, window];

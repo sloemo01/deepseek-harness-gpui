@@ -314,6 +314,18 @@ struct NativeTab {
     state: BrowserFrameState,
     placed: Rc<Cell<bool>>,
     annotate: Annotating,
+    /// The page's bounds as last painted.
+    page_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The annotate toolbar's bounds this frame, cut out of the page.
+    pill: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The toolbar rect last given to the annotator, relative to the page.
+    blocked: Rc<RefCell<Option<Bounds<Pixels>>>>,
+    /// Where the user dragged the toolbar from its bottom-center seat.
+    offset: gpui::Point<Pixels>,
+    /// While dragging: the pointer and the offset at the press.
+    drag: Option<(gpui::Point<Pixels>, gpui::Point<Pixels>)>,
+    /// The marks were just copied; the copy button shows a check.
+    copied: bool,
 }
 
 /// The page annotator's state as its last reply reported it.
@@ -322,6 +334,8 @@ struct NativeTab {
 struct Annotating {
     active: bool,
     paused: bool,
+    /// The annotator takes the pointer; off, the page works as usual.
+    picking: bool,
     count: usize,
     /// The last start failed: the page refused the script.
     unavailable: bool,
@@ -365,6 +379,12 @@ impl NativeTab {
             state: dsh_client_ui_sidebar_browser::units::u169b::frame::empty_browser_frame(),
             placed,
             annotate: Annotating::default(),
+            page_bounds: Rc::default(),
+            pill: Rc::default(),
+            blocked: Rc::default(),
+            offset: gpui::Point::default(),
+            drag: None,
+            copied: false,
         })
     }
 
@@ -373,6 +393,9 @@ impl NativeTab {
     fn viewport(&self) -> impl IntoElement + use<> {
         let page = self.page.clone();
         let placed = self.placed.clone();
+        let page_bounds = self.page_bounds.clone();
+        let pill = self.pill.clone();
+        let blocked = self.blocked.clone();
         gpui::canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
             move |bounds, hitbox, window, cx| {
@@ -380,9 +403,35 @@ impl NativeTab {
                 if visible.is_empty() || cx.has_active_drag() {
                     return;
                 }
-                let mut covers = window.occlusions_above(&hitbox);
-                covers.extend(bubble_bounds());
-                covers.extend(window.tooltip_bounds());
+                page_bounds.set(Some(bounds));
+                let mut covers: Vec<(Bounds<Pixels>, f32)> = window
+                    .occlusions_above(&hitbox)
+                    .into_iter()
+                    .chain(bubble_bounds())
+                    .chain(window.tooltip_bounds())
+                    .map(|cover| (cover, 0.0))
+                    .collect();
+                // The annotate toolbar floats over the page: a rounded hole,
+                // and a rect the annotator leaves to the app.
+                let bar = pill.take();
+                covers.extend(bar.map(|bar| (bar, radius::LG)));
+                let relative = bar.map(|bar| Bounds::new(bar.origin - bounds.origin, bar.size));
+                if *blocked.borrow() != relative {
+                    *blocked.borrow_mut() = relative;
+                    let rect = relative.map_or_else(
+                        || "null".to_owned(),
+                        |rect| {
+                            serde_json::json!({
+                                "x": f32::from(rect.left()),
+                                "y": f32::from(rect.top()),
+                                "w": f32::from(rect.size.width),
+                                "h": f32::from(rect.size.height),
+                            })
+                            .to_string()
+                        },
+                    );
+                    page.borrow().annotate(webkit::Annotate::Block, &rect);
+                }
                 placed.set(true);
                 let mut page = page.borrow_mut();
                 page.present(visible, window);
@@ -515,6 +564,26 @@ impl BrowserPane {
             webkit::Event::Popup(url) => {
                 native.page.borrow_mut().load(&url);
             }
+            // `block` answers nothing worth reading.
+            webkit::Event::Annotate { command: webkit::Annotate::Block, .. } => {}
+            webkit::Event::Annotate { command: webkit::Annotate::Copy, reply } => {
+                if let Some(markdown) = reply.filter(|markdown| !markdown.is_empty()) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(markdown));
+                    native.copied = true;
+                    cx.spawn(async move |pane, cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(1500))
+                            .await;
+                        let _ = pane.update(cx, |pane: &mut BrowserPane, cx| {
+                            if let Some(native) = pane.native.as_mut() {
+                                native.copied = false;
+                                cx.notify();
+                            }
+                        });
+                    })
+                    .detach();
+                }
+            }
             webkit::Event::Annotate { command, reply } => {
                 if command == webkit::Annotate::Collect {
                     let markdown = reply.unwrap_or_default();
@@ -532,6 +601,7 @@ impl BrowserPane {
                         Some(status) => Annotating {
                             active: status["active"].as_bool().unwrap_or(false),
                             paused: status["paused"].as_bool().unwrap_or(false),
+                            picking: status["picking"].as_bool().unwrap_or(true),
                             count: status["count"].as_u64().unwrap_or(0) as usize,
                             unavailable: false,
                         },
@@ -720,113 +790,228 @@ impl BrowserPane {
         .detach();
     }
 
-    /// The bar under the toolbar while the annotator runs.
+    /// The notice under the toolbar when the page refused the annotator.
     #[cfg(target_os = "macos")]
-    fn annotate_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let native = self.native.as_ref()?;
+    fn annotate_notice(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let native = self.native.as_ref().filter(|native| native.annotate.unavailable)?;
+        let _ = native;
         let p = cx.theme().palette;
-        let accent = p.alias_brand_primary_new_colorprimary_new_color;
-        if native.annotate.unavailable {
-            return Some(
-                div()
-                    .flex_none()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
-                    .bg(p.alias_state_warn_tertiary)
-                    .child(cx.t(NAMESPACE, "annotate.unavailable"))
-                    .into_any_element(),
-            );
-        }
-        if !native.annotate.active {
-            return None;
-        }
-        let count = native.annotate.count;
-        let paused = native.annotate.paused;
-        let hover = p.alias_interactive_bg_hover;
-        let button = |id: &'static str, glyph: &'static str, label: SharedString, enabled: bool| {
-            div()
-                .id(id)
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(5.0))
-                .h(px(26.0))
-                .px(px(8.0))
-                .rounded(px(radius::SM))
-                .text_size(px(12.0))
-                .text_color(p.alias_label_secondary)
-                .when(!enabled, |button| button.opacity(0.4))
-                .when(enabled, |button| {
-                    button.cursor_pointer().hover(move |style| style.bg(hover))
-                })
-                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
-                .child(label)
-        };
-        let status: SharedString = if count == 0 {
-            cx.t(NAMESPACE, "annotate.hint")
-        } else {
-            cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
-        };
         Some(
             div()
-                .flex()
                 .flex_none()
-                .items_center()
-                .gap(px(4.0))
-                .h(px(36.0))
-                .pl(px(12.0))
-                .pr(px(8.0))
-                .border_b(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l3)
-                .bg(gpui::Hsla::from(accent).alpha(0.06))
-                .child(div().flex_none().size(px(6.0)).rounded_full().bg(accent))
-                .child(
+                .px(px(12.0))
+                .py(px(6.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_label_secondary)
+                .bg(p.alias_state_warn_tertiary)
+                .child(cx.t(NAMESPACE, "annotate.unavailable"))
+                .into_any_element(),
+        )
+    }
+
+    /// The annotate toolbar: a pill floating over the bottom of the page
+    /// while the annotator runs, which the grip drags anywhere on the page.
+    #[cfg(target_os = "macos")]
+    fn annotate_toolbar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use super::ui_feedback::{TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool};
+        let native = self.native.as_ref().filter(|native| native.annotate.active)?;
+        let page = native.page_bounds.get()?;
+        let p = cx.theme().palette;
+        let accent = p.alias_brand_primary_new_colorprimary_new_color;
+        let Annotating { paused, picking, count, .. } = native.annotate;
+        let copied = native.copied;
+        let dragging = native.drag.is_some();
+        // A narrow page keeps the tools and drops the words.
+        let compact = f32::from(page.size.width) < 560.0;
+        let pill = native.pill.clone();
+        let pane = cx.weak_entity();
+        let label = |key: &str| cx.t(NAMESPACE, key);
+        let bar = toolbar_pill("annotate-toolbar", cx)
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .id("annotate-grip")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .w(px(16.0))
+                    .h(px(32.0))
+                    .cursor(if dragging { gpui::CursorStyle::ClosedHand } else { gpui::CursorStyle::OpenHand })
+                    .child(grip(p.alias_label_tertiary))
+                    .child(hint("annotate-grip", label("annotate.move"), Side::Top))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(|pane, event: &gpui::MouseDownEvent, _, cx| {
+                            if let Some(native) = pane.native.as_mut() {
+                                native.drag = Some((event.position, native.offset));
+                                cx.notify();
+                            }
+                        }),
+                    ),
+            )
+            .when(!compact, |bar| {
+                bar.child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .ml(px(4.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(dsh_ui_prelude::components::truncated(status)),
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(6.0))
+                        .pl(px(2.0))
+                        .pr(px(8.0))
+                        .child(div().flex_none().size(px(6.0)).rounded_full().bg(accent))
+                        .child(
+                            div()
+                                .text_size(px(13.0))
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .text_color(p.alias_label_primary)
+                                .child(label("annotate.title")),
+                        ),
                 )
-                .child(
-                    button(
-                        "annotate-pause",
-                        if paused { "play-outline" } else { "pause-outline" },
-                        cx.t(NAMESPACE, if paused { "annotate.resume" } else { "annotate.pause" }),
-                        true,
+                .child(toolbar_divider(cx))
+            })
+            .child(
+                toolbar_tool(
+                    "annotate-pick",
+                    "inspect-outline",
+                    label(if picking { "annotate.stopPick" } else { "annotate.pick" }),
+                    picking,
+                    true,
+                    cx,
+                )
+                .on_click(cx.listener(move |pane, _, _, _| {
+                    pane.annotate(webkit::Annotate::Pick(!picking));
+                })),
+            )
+            .child(
+                toolbar_tool(
+                    "annotate-pause",
+                    if paused { "play-outline" } else { "pause-outline" },
+                    label(if paused { "annotate.resume" } else { "annotate.pause" }),
+                    paused,
+                    true,
+                    cx,
+                )
+                .on_click(cx.listener(move |pane, _, _, _| {
+                    pane.annotate(webkit::Annotate::Pause(!paused));
+                })),
+            )
+            .child(
+                div()
+                    .id("annotate-count")
+                    .relative()
+                    .child(toolbar_count(count, cx))
+                    .child(hint(
+                        "annotate-count",
+                        if count == 0 {
+                            label("annotate.hint")
+                        } else {
+                            cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
+                        },
+                        Side::Top,
+                    )),
+            )
+            .child(
+                toolbar_tool("annotate-clear", "trash-outline", label("annotate.clear"), false, count > 0, cx)
+                    .when(count > 0, |tool| {
+                        tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Clear)))
+                    }),
+            )
+            .child(
+                toolbar_tool(
+                    "annotate-copy",
+                    if copied { "check-outline" } else { "copy-outline" },
+                    label(if copied { "annotate.copied" } else { "annotate.copy" }),
+                    false,
+                    count > 0,
+                    cx,
+                )
+                .when(count > 0, |tool| {
+                    tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Copy)))
+                }),
+            )
+            .child(toolbar_divider(cx))
+            .map(|bar| {
+                if compact {
+                    bar.child(
+                        toolbar_tool("annotate-send", "send-outline", label("annotate.send"), count > 0, count > 0, cx)
+                            .when(count > 0, |tool| {
+                                tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Collect)))
+                            }),
                     )
-                    .on_click(cx.listener(move |pane, _, _, _| {
-                        pane.annotate(webkit::Annotate::Pause(!paused));
-                    })),
-                )
-                .child(
-                    button("annotate-clear", "trash-outline", cx.t(NAMESPACE, "annotate.clear"), count > 0)
+                } else {
+                    bar.child(
+                        super::cards::button(
+                            "annotate-send",
+                            label("annotate.send"),
+                            super::cards::ButtonVariant::Primary,
+                            count == 0,
+                            cx,
+                        )
+                        .h(px(32.0))
+                        .px(px(12.0))
+                        .text_size(px(13.0))
                         .when(count > 0, |button| {
-                            button.on_click(cx.listener(|pane, _, _, _| {
-                                pane.annotate(webkit::Annotate::Clear);
-                            }))
+                            button.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Collect)))
                         }),
+                    )
+                }
+            })
+            .child(
+                toolbar_tool("annotate-done", "close-outline", label("annotate.done"), false, true, cx)
+                    .ml(px(2.0))
+                    .on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Stop))),
+            )
+            .child(
+                // Publishes the pill for the page's cut-out, and while
+                // dragging follows the pointer anywhere in the window.
+                gpui::canvas(
+                    move |bounds, _, _| pill.set(Some(bounds)),
+                    move |_, (), window, _| {
+                        if !dragging {
+                            return;
+                        }
+                        let moved = pane.clone();
+                        window.on_mouse_event(move |event: &gpui::MouseMoveEvent, _, _, cx| {
+                            let _ = moved.update(cx, |pane, cx| {
+                                if let Some(native) = pane.native.as_mut()
+                                    && let Some((start, origin)) = native.drag
+                                {
+                                    native.offset = origin + (event.position - start);
+                                    cx.notify();
+                                }
+                            });
+                        });
+                        let released = pane.clone();
+                        window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, cx| {
+                            let _ = released.update(cx, |pane, cx| {
+                                if let Some(native) = pane.native.as_mut() {
+                                    native.drag = None;
+                                    cx.notify();
+                                }
+                            });
+                        });
+                    },
                 )
-                .child(
-                    button("annotate-send", "send-outline", cx.t(NAMESPACE, "annotate.send"), count > 0)
-                        .when(count > 0, |button| {
-                            button
-                                .text_color(accent)
-                                .on_click(cx.listener(|pane, _, _, _| {
-                                    pane.annotate(webkit::Annotate::Collect);
-                                }))
-                        }),
-                )
-                .child(
-                    button("annotate-done", "check-outline", cx.t(NAMESPACE, "annotate.done"), true)
-                        .on_click(cx.listener(|pane, _, _, _| {
-                            pane.annotate(webkit::Annotate::Stop);
-                        })),
-                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            );
+        // Kept inside the page: the grip never leaves it.
+        let half = (f32::from(page.size.width) / 2.0 - 60.0).max(0.0);
+        let x = f32::from(native.offset.x).clamp(-half, half);
+        let bottom = (16.0 - f32::from(native.offset.y))
+            .clamp(8.0, (f32::from(page.size.height) - TOOLBAR_HEIGHT - 8.0).max(8.0));
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(px(bottom))
+                .flex()
+                .justify_center()
+                .child(div().relative().left(px(x)).child(bar))
                 .into_any_element(),
         )
     }
@@ -1110,7 +1295,7 @@ impl Render for BrowserPane {
             .child(self.toolbar(window, cx))
             .map(|body| {
                 #[cfg(target_os = "macos")]
-                let body = body.children(self.annotate_bar(cx));
+                let body = body.children(self.annotate_notice(cx));
                 body
             })
             .when(frame.sandbox_enabled == Some(false), |body| {
@@ -1175,6 +1360,8 @@ impl Render for BrowserPane {
                                 .filter(|native| native.state.target.is_some())
                                 .map(NativeTab::viewport),
                         );
+                        #[cfg(target_os = "macos")]
+                        let body = body.children(self.annotate_toolbar(cx));
                         body
                     }),
             )
