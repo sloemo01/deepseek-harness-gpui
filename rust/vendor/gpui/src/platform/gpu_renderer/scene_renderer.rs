@@ -704,11 +704,10 @@ impl SceneRenderer {
         for spec in std::mem::take(&mut self.pending_textures) {
             let format = match spec.id.kind {
                 AtlasTextureKind::Monochrome => wgpu::TextureFormat::R8Unorm,
-                // Native rasterizers produce BGRA, as Metal's atlas stores it.
-                #[cfg(target_arch = "wasm32")]
+                // Rasterizers produce BGRA bytes on every target. They are
+                // stored as RGBA and `fs_poly_sprite` swizzles them once, so a
+                // BGRA texture here would swap red and blue.
                 AtlasTextureKind::Polychrome => wgpu::TextureFormat::Rgba8Unorm,
-                #[cfg(not(target_arch = "wasm32"))]
-                AtlasTextureKind::Polychrome => wgpu::TextureFormat::Bgra8Unorm,
             };
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("atlas"),
