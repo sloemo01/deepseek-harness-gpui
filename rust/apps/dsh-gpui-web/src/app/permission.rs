@@ -223,6 +223,14 @@ impl Hero {
         cx.notify();
     }
 
+    /// Queue the default permission for the session about to open, unless a
+    /// preset was already picked for it.
+    pub(super) fn pin_default_permission(&mut self) {
+        if self.permission.pending.is_none() {
+            self.permission.pending = self.settings.general.permission.clone();
+        }
+    }
+
     pub(super) fn queue_permission(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
         self.permission.pending = Some(value);
         self.ensure_composer_session(window, cx);
@@ -262,6 +270,7 @@ impl Hero {
                     log::warn!("{error}");
                 }
                 hero.refresh_projections(window, cx);
+                hero.send_queued_prompt(window, cx);
                 hero.sync_composer(window, cx);
                 cx.notify();
             });

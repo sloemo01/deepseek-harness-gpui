@@ -877,10 +877,12 @@ impl Hero {
         self.turn.creating = true;
         let generation = self.turn.follow_generation;
         let mut request = json!({});
+        let mut reused = false;
         if let Some(workspace) = &self.selected_workspace {
             request["workspaceId"] = json!(workspace);
             if let Some(blank) = self.reusable_blank(&self.presets.current) {
                 request["sessionId"] = json!(blank);
+                reused = true;
             }
         }
         if !self.presets.current.is_empty() {
@@ -898,6 +900,11 @@ impl Hero {
                 match result {
                     Ok(session) => {
                         this.turn.session = Some(session.session_id.clone());
+                        // The Host pinned a reused blank's permission when it
+                        // made it; the default may have changed since.
+                        if reused {
+                            this.pin_default_permission();
+                        }
                         if let Some((provider, model, effort)) = this.turn.pending_model.take() {
                             this.select_model(provider, model, effort, window, cx);
                         }
@@ -1126,11 +1133,20 @@ impl Hero {
         cx.notify();
     }
 
+    /// Send the prompt waiting on a permission or model switch, if any.
+    pub(super) fn send_queued_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.queued.is_some() {
+            self.send_prompt(window, cx);
+        }
+    }
+
     fn send_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
-        if self.turn.selecting_model > 0 {
+        // Like a model switch, a permission switch lands before the prompt
+        // that follows it; the prompt stays queued until then.
+        if self.turn.selecting_model > 0 || self.permission.saving.is_some() {
             return;
         }
         let Some(text) = self.turn.queued.take() else {
