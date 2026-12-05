@@ -840,6 +840,8 @@ pub(crate) struct DesktopProfileRuntime {
     /// The booted profile's `$DSH_HOME/.credentials.yaml` store.
     pub credentials:
         Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
+    /// JavaScript compatibility bridge of the booted profile, when it has one.
+    pub web_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -904,7 +906,11 @@ pub async fn install_desktop_remote(
         .and_then(|profile| profile.event_broker.clone())
         .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+    let web_bridge = profile
+        .as_ref()
+        .and_then(|profile| profile.web_bridge.clone());
+    let dispatcher =
+        dsh_app_web::backend::compose_desktop_dispatcher_with_backend(backend.clone(), web_bridge);
     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
@@ -2097,6 +2103,7 @@ mod tests {
                 event_broker: Some(profile_gateway.remote_event_broker()),
                 provider_settings: None,
                 credentials: None,
+                web_bridge: None,
             }),
         )
         .await
