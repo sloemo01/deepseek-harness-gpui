@@ -889,6 +889,10 @@ pub struct Window {
     pub(crate) client_inset: Option<Pixels>,
     #[cfg(any(feature = "inspector", debug_assertions))]
     inspector: Option<Entity<Inspector>>,
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    inspector_overlay: bool,
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    inspector_passthrough: Option<Bounds<Pixels>>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1278,6 +1282,10 @@ impl Window {
             image_cache_stack: Vec::new(),
             #[cfg(any(feature = "inspector", debug_assertions))]
             inspector: None,
+            #[cfg(any(feature = "inspector", debug_assertions))]
+            inspector_overlay: false,
+            #[cfg(any(feature = "inspector", debug_assertions))]
+            inspector_passthrough: None,
         })
     }
 
@@ -2041,7 +2049,7 @@ impl Window {
         let root_size = {
             #[cfg(any(feature = "inspector", debug_assertions))]
             {
-                if self.inspector.is_some() {
+                if self.inspector.is_some() && !self.inspector_overlay {
                     let mut size = self.viewport_size;
                     size.width = (size.width - _inspector_width).max(px(0.0));
                     size
@@ -3993,7 +4001,11 @@ impl Window {
         }
 
         #[cfg(any(feature = "inspector", debug_assertions))]
-        if self.is_inspector_picking(cx) {
+        if self.is_inspector_picking(cx)
+            && !self
+                .inspector_passthrough
+                .is_some_and(|bounds| bounds.contains(&self.mouse_position()))
+        {
             self.handle_inspector_mouse_event(event, cx);
             // When inspector is picking, all other mouse handling is skipped.
             return;
@@ -4745,7 +4757,51 @@ impl Window {
             None => Some(cx.new(|_| Inspector::new())),
             Some(_) => None,
         };
+        self.inspector_passthrough = None;
         self.refresh();
+    }
+
+    /// Lays the inspector over the whole window instead of in a sidebar
+    /// beside the root view; the root then keeps the full window width.
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    pub fn set_inspector_overlay(&mut self, overlay: bool) {
+        self.inspector_overlay = overlay;
+        self.refresh();
+    }
+
+    /// While picking, mouse events inside `bounds` reach the window's
+    /// handlers instead of picking; for controls the inspector draws.
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    pub fn set_inspector_passthrough(&mut self, bounds: Option<Bounds<Pixels>>) {
+        self.inspector_passthrough = bounds;
+    }
+
+    /// Restarts element picking in this window's open inspector.
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    pub fn start_inspector_picking(&mut self, cx: &mut App) {
+        if let Some(inspector) = self.inspector.clone() {
+            inspector.update(cx, |inspector, _| inspector.start_picking());
+            self.refresh();
+        }
+    }
+
+    /// Ends picking in this window's open inspector.
+    #[cfg(any(feature = "inspector", debug_assertions))]
+    pub fn stop_inspector_picking(&mut self, cx: &mut App) {
+        if let Some(inspector) = self.inspector.clone() {
+            inspector.update(cx, |inspector, _| inspector.stop_picking());
+            self.refresh();
+        }
+    }
+
+    /// Returns true if the window has an open inspector.
+    pub fn is_inspector_open(&self) -> bool {
+        #[cfg(any(feature = "inspector", debug_assertions))]
+        {
+            return self.inspector.is_some();
+        }
+        #[allow(unreachable_code)]
+        false
     }
 
     /// Returns true if the window is in inspector mode.
@@ -4802,9 +4858,17 @@ impl Window {
     fn prepaint_inspector(&mut self, inspector_width: Pixels, cx: &mut App) -> Option<AnyElement> {
         if let Some(inspector) = self.inspector.take() {
             let mut inspector_element = AnyView::from(inspector.clone()).into_any_element();
+            let bounds = if self.inspector_overlay {
+                Bounds::new(Point::default(), self.viewport_size)
+            } else {
+                Bounds::new(
+                    point(self.viewport_size.width - inspector_width, px(0.0)),
+                    size(inspector_width, self.viewport_size.height),
+                )
+            };
             inspector_element.prepaint_as_root(
-                point(self.viewport_size.width - inspector_width, px(0.0)),
-                size(inspector_width, self.viewport_size.height).into(),
+                bounds.origin,
+                bounds.size.into(),
                 self,
                 cx,
             );
@@ -4844,6 +4908,10 @@ impl Window {
 
     #[cfg(any(feature = "inspector", debug_assertions))]
     fn paint_inspector_hitbox(&mut self, cx: &App) {
+        // An overlay inspector draws its own hover marker.
+        if self.inspector_overlay {
+            return;
+        }
         if let Some(inspector) = self.inspector.as_ref() {
             let inspector = inspector.read(cx);
             if let Some((hitbox_id, _)) = self.hovered_inspector_hitbox(inspector, &self.next_frame)
@@ -4918,8 +4986,24 @@ impl Window {
             let depth = (pick_depth as i64).try_into().unwrap_or(0);
             let max_skipped = self.mouse_hit_test.ids.len().saturating_sub(1);
             let skip_count = (depth as usize).min(max_skipped);
+            let viewport = Bounds::new(Point::default(), self.viewport_size);
+            // In overlay mode a window-sized layer is never the pick: the
+            // element under the pointer is.
+            let is_layer = |hitbox_id: &HitboxId| {
+                self.inspector_overlay
+                    && frame
+                        .hitboxes
+                        .iter()
+                        .find(|hitbox| hitbox.id == *hitbox_id)
+                        .is_some_and(|hitbox| {
+                            hitbox.bounds.contains(&viewport.origin)
+                                && hitbox.bounds.contains(&(viewport.bottom_right() - point(px(1.), px(1.))))
+                        })
+            };
             for hitbox_id in self.mouse_hit_test.ids.iter().skip(skip_count) {
-                if let Some(inspector_id) = frame.inspector_hitboxes.get(hitbox_id) {
+                if let Some(inspector_id) = frame.inspector_hitboxes.get(hitbox_id)
+                    && !is_layer(hitbox_id)
+                {
                     return Some((*hitbox_id, inspector_id.clone()));
                 }
             }
