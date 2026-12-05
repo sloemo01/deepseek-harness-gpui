@@ -418,6 +418,8 @@ struct MacWindowState {
     external_files_dragged: bool,
     // Whether the next left-mouse click is also the focusing click.
     first_mouse: bool,
+    /// A mouse-down outside the content that was dropped; its mouse-up is too.
+    dropped_mouse_down: Option<MouseButton>,
     fullscreen_restore_bounds: Bounds<Pixels>,
     move_tab_to_new_window_callback: Option<Box<dyn FnMut()>>,
     merge_all_windows_callback: Option<Box<dyn FnMut()>>,
@@ -728,6 +730,7 @@ impl MacWindow {
                 do_command_handled: None,
                 external_files_dragged: false,
                 first_mouse: false,
+                dropped_mouse_down: None,
                 fullscreen_restore_bounds: Bounds::default(),
                 move_tab_to_new_window_callback: None,
                 merge_all_windows_callback: None,
@@ -1823,6 +1826,27 @@ extern "C" fn handle_view_event(this: &Object, _: Sel, native_event: id) {
     let event = unsafe { PlatformInput::from_native(native_event, Some(window_height)) };
 
     if let Some(mut event) = event {
+        // AppKit sends the view a mouse-down only inside it. Events posted to
+        // the process (accessibility tools, automation) can carry a point
+        // outside the window; as clicks they would dismiss whatever is open
+        // ("clicked outside"), so drop them with their mouse-up.
+        let size = lock.content_size();
+        match &event {
+            PlatformInput::MouseDown(down)
+                if down.position.x < px(0.)
+                    || down.position.y < px(0.)
+                    || down.position.x > size.width
+                    || down.position.y > size.height =>
+            {
+                lock.dropped_mouse_down = Some(down.button);
+                return;
+            }
+            PlatformInput::MouseUp(up) if lock.dropped_mouse_down == Some(up.button) => {
+                lock.dropped_mouse_down = None;
+                return;
+            }
+            _ => {}
+        }
         match &mut event {
             PlatformInput::MouseDown(
                 event @ MouseDownEvent {
