@@ -174,6 +174,8 @@ impl AccountUi {
             .child(match picture {
                 Some(picture) => img(picture.image.clone())
                     .size_full()
+                    // A rounded parent clips rectangles only; the image rounds itself.
+                    .rounded_full()
                     .object_fit(ObjectFit::Cover)
                     .with_fallback({
                         let color = palette.alias_label_tertiary;
