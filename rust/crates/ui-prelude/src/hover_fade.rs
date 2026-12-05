@@ -288,7 +288,7 @@ fn tween(id: SharedString, target: [f32; 4], millis: u64) -> [f32; 4] {
         if entry.to != target {
             *entry = Tween { from: entry.value(now), to: target, since: now, duration };
         }
-        if now.saturating_duration_since(entry.since) < entry.duration {
+        if entry.from != entry.to && now.saturating_duration_since(entry.since) < entry.duration {
             PENDING.set(true);
         }
         entry.value(now)

@@ -1100,10 +1100,16 @@ impl Render for Hero {
             .child({
                 let reduced = motion::reduced();
                 dsh_ui_prelude::hover_fade::set_reduced_motion(reduced);
-                dsh_ui_prelude::hover_fade::pump(window);
                 dsh_ui_prelude::hint::overlay(reduced)
             })
             .child(browser::sweep())
+            // Child views render during layout, after this root; a prepaint
+            // canvas reads their pending fades once every view has drawn.
+            .child(
+                gpui::canvas(|_, window, _| dsh_ui_prelude::hover_fade::pump(window), |_, _, _, _| {})
+                    .absolute()
+                    .size_0(),
+            )
             // The original mounts input overlays with the conversation, so a
             // panel page (Plugins, Automation, a plugin panel) hides them.
             .when(self.pages.active.is_none() && plugin_bridge::has_slot("conversation.input.overlay"), |root| {
