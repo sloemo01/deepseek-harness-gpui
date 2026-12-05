@@ -63,10 +63,10 @@ def wait_line(path: Path, pattern: str, timeout: float = 30) -> str:
 
 
 def memory(pid: int) -> tuple[int, int]:
-    fp = sh(["footprint", "-p", str(pid)]).stdout
-    m = re.search(r"phys_footprint:\s+([0-9.]+)\s*MB", fp)
+    fp = sh(["footprint", "-f", "bytes", "-p", str(pid)]).stdout
+    m = re.search(r"phys_footprint:\s+([0-9]+)\s*B", fp)
     rss = sh(["ps", "-o", "rss=", "-p", str(pid)]).stdout.strip()
-    return (int(float(m.group(1)) * 1024 * 1024) if m else 0, int(rss or 0) * 1024)
+    return (int(m.group(1)) if m else 0, int(rss or 0) * 1024)
 
 
 def memory_tree(pid: int) -> tuple[int, int]:
@@ -442,6 +442,11 @@ def run_once(options, run_dir: Path) -> dict:
             "DSH_RENDERER_STATS": "1",
             "GPUI_FRAME_STATS": "1",
         }
+        warm_log = run_dir / "dsh-native-warmup.log"
+        warm = launch([str(native_bin)], native_env, warm_log)
+        wait_line(warm_log, r"gpui renderer:", 30)
+        terminate([warm])
+
         begin = time.monotonic()
         native = launch([str(native_bin)], native_env, native_log)
         processes.append(native)
@@ -552,7 +557,6 @@ def main() -> int:
 
             for name in results[0]["memory"]:
                 compared(f"{name} native footprint", results[0]["memory"][name][0], results[1]["memory"][name][0])
-                compared(f"{name} host footprint", results[0]["host_memory"][name][0], results[1]["host_memory"][name][0])
                 if name in {"stream", "scroll"}:
                     for index, label in ((0, "p50"), (1, "p95")):
                         compared(
