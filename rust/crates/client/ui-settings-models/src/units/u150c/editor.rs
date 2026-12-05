@@ -157,6 +157,9 @@ pub struct ProviderEditor {
     list_busy: bool,
     failure: Option<String>,
     customized_open: bool,
+    /// Pointer over the customized-settings summary; its chevron follows the
+    /// label colour as the oracle's `currentcolor` chevron does.
+    customized_hover: bool,
     committed_original: Option<Value>,
     expected_revision: u64,
     catalogs_stale: bool,
@@ -402,6 +405,7 @@ impl ProviderEditor {
             list_busy: false,
             failure: None,
             customized_open: false,
+            customized_hover: false,
             committed_original,
             expected_revision,
             catalogs_stale: false,
@@ -1374,17 +1378,32 @@ impl ProviderEditor {
         .text_size(px(12.))
         .line_height(px(18.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(p.alias_label_secondary)
-        .hover(move |s| s.text_color(p.alias_label_primary))
+        // Text is shaped with its colour before hover is known, so a hover
+        // style cannot recolour it; the tracked hover state does.
+        .text_color(if self.customized_hover {
+            p.alias_label_primary
+        } else {
+            p.alias_label_secondary
+        })
+        .on_hover({
+            let view = cx.weak_entity();
+            move |hovered, _, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    if view.customized_hover != *hovered {
+                        view.customized_hover = *hovered;
+                        cx.notify();
+                    }
+                });
+            }
+        })
         // Oracle draws a 5px CSS chevron; the glyph overflows a 5px slot.
-        .child(
-            div()
-                .flex_none()
-                .w(px(5.))
-                .flex()
-                .justify_center()
-                .child(chevron.medium().size(10.).color(p.alias_label_secondary)),
-        )
+        .child(div().flex_none().w(px(5.)).flex().justify_center().child(
+            chevron.medium().size(10.).color(if self.customized_hover {
+                p.alias_label_primary
+            } else {
+                p.alias_label_secondary
+            }),
+        ))
         .child(copy.text("customized"));
         customized = customized.child(div().flex().child(summary));
 
