@@ -3001,7 +3001,7 @@ impl Hero {
         let p = cx.theme().palette;
         let secondary = p.alias_label_secondary;
         let hover = p.alias_interactive_bg_hover;
-        let tool = |id: &'static str, glyph: &'static str, key: &'static str, command| {
+        let tool = |id: &'static str, glyph: &'static str, key: &'static str, command, active: bool| {
             div()
                 .id(id)
                 .relative()
@@ -3019,8 +3019,9 @@ impl Hero {
                 .justify_center()
                 .size(px(28.0))
                 .rounded(px(8.0))
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
+                .when(active, |tool| {
+                    tool.cursor_pointer().hover(move |style| style.bg(hover))
+                })
                 .child(icon(glyph).size(15.0).color(secondary))
         };
         let mut tabs = div().id("dock-tabs").flex().min_w_0().overflow_x_scroll();
@@ -3380,7 +3381,7 @@ impl Hero {
             .child(pane.strip.render(tabs, pane.active, pane.tabs.len(), cx))
             .when(!has_start, |strip| {
                 strip.child(
-                    tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
+                    tool("right-new-tab", "plus-outline", "dock.addTab", "", true).on_click(cx.listener(
                         |hero, _, _, cx| {
                             hero.panels.tabs.push(Tab::Start);
                             hero.panels.active = hero.panels.tabs.len() - 1;
@@ -3392,7 +3393,7 @@ impl Hero {
             })
             .child(div().flex_1())
             .child(if self.can_split_right(window) {
-                tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(
+                tool("right-split", "pane-split", "dock.splitPane", "pane.split", true).on_click(
                     cx.listener(|hero, _, window, cx| {
                         hero.split_right(window, cx);
                     }),
@@ -3403,9 +3404,7 @@ impl Hero {
                 } else {
                     "dock.splitPaneNarrow"
                 };
-                tool("right-split", "pane-split", reason, "pane.split")
-                    .cursor_default()
-                    .hover(|style| style.bg(gpui::transparent_black()))
+                tool("right-split", "pane-split", reason, "pane.split", false)
                     .opacity(0.4)
             })
             .when(pane_ix + 1 == count, |strip| {
@@ -3423,6 +3422,7 @@ impl Hero {
                             "chrome.toFullscreen"
                         },
                         "pane.fullscreen.toggle",
+                        true,
                     )
                     .on_click(cx.listener(|hero, _, window, cx| {
                         hero.toggle_right_fullscreen(window, cx);
@@ -3436,6 +3436,7 @@ impl Hero {
                         "panel-right-outline",
                         "chrome.collapse",
                         "sidebar.right.toggle",
+                        true,
                     )
                     .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
                 )
