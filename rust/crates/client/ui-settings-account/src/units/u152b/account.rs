@@ -502,7 +502,7 @@ impl AccountUi {
     }
 
     /// Account section of the Settings window.
-    pub fn render_section(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub fn render_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette.clone();
         let phase = self.snapshot.attempt().map(|a| a.phase);
         let busy = self.pending.is_some();
@@ -695,7 +695,10 @@ impl AccountUi {
         }
         let purchases = self.render_wallet(WalletRow::Purchased, &p, cx);
         let mut balance = card(column().gap(px(8.0))).child(purchases);
-        let divider = || div().w_full().h(px(0.5)).bg(p.alias_border_l2);
+        // One device pixel, as a browser paints a 0.5px rule; a fixed 0.5px
+        // quad vanishes at 1x depending on where it lands.
+        let hairline = px((1.0 / window.scale_factor()).max(0.5));
+        let divider = || div().w_full().h(hairline).flex_none().bg(p.alias_border_l2);
         if signed
             && !matches!(&self.snapshot.balance, Some(Query::Ready(wallets)) if !wallets.granted.iter().any(Wallet::positive))
         {
