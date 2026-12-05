@@ -23,7 +23,8 @@ const GLOBALS_SIZE: usize = 48;
 /// Path coverage targets grow in steps of this many device pixels, so a
 /// moving path does not reallocate them every frame.
 const PATH_TARGET_STEP: i32 = 256;
-/// Drawn frames without a path after which the path targets are freed.
+/// Drawn frames without a path, or without a backdrop filter, after which
+/// the path targets, or the frame target, are freed.
 const IDLE_TARGET_FRAMES: u32 = 120;
 /// The longest side of a backdrop capture, in texels.
 const MAX_BACKDROP_SIDE: i32 = 1024;
@@ -245,6 +246,10 @@ pub(super) struct SceneRenderer {
     path_region: Option<Bounds<ScaledPixels>>,
     /// Drawn frames since the last one with a path.
     frames_without_paths: u32,
+    /// Format of the surface, and of `frame`.
+    surface_format: wgpu::TextureFormat,
+    /// Drawn frames since the last one with a backdrop filter.
+    frames_without_backdrops: u32,
     atlas_textures: [Vec<(wgpu::Texture, wgpu::BindGroup)>; 2],
     frame: Option<(Size<DevicePixels>, wgpu::Texture, wgpu::TextureView, wgpu::BindGroup)>,
     path_targets: Option<PathTargets>,
@@ -410,7 +415,9 @@ impl SceneRenderer {
             step_mode: wgpu::VertexStepMode::Instance,
             attributes: attributes(list),
             topology: wgpu::PrimitiveTopology::TriangleStrip,
-            format: TARGET_FORMAT,
+            // The frame draws into the surface, or into a frame target of
+            // the same format when a backdrop filter reads it back.
+            format: surface_format,
             blend: Some(blend),
             samples: 1,
         };
@@ -565,7 +572,7 @@ impl SceneRenderer {
             backdrop_composite: pipeline(fullscreen(
                 "backdrop_composite",
                 &backdrop_layout,
-                TARGET_FORMAT,
+                surface_format,
                 Some(NORMAL_BLEND),
             )),
             present: pipeline(Spec {
@@ -619,6 +626,8 @@ impl SceneRenderer {
             path_globals_bind_group,
             path_region: None,
             frames_without_paths: 0,
+            surface_format,
+            frames_without_backdrops: 0,
             atlas_textures: [Vec::new(), Vec::new()],
             frame: None,
             path_targets: None,
@@ -759,6 +768,7 @@ impl SceneRenderer {
     fn target(
         device: &wgpu::Device,
         label: &str,
+        format: wgpu::TextureFormat,
         size: [u32; 2],
         mip_level_count: u32,
         sample_count: u32,
@@ -777,7 +787,7 @@ impl SceneRenderer {
             mip_level_count,
             sample_count,
             dimension: wgpu::TextureDimension::D2,
-            format: TARGET_FORMAT,
+            format,
             usage,
             view_formats: &[],
             texture_binding_view_dimension: None,
@@ -787,7 +797,7 @@ impl SceneRenderer {
     fn ensure_targets(&mut self, device: &wgpu::Device, size: Size<DevicePixels>) {
         let dimensions = [size.width.0 as u32, size.height.0 as u32];
         if self.frame.as_ref().is_none_or(|frame| frame.0 != size) {
-            let texture = Self::target(device, "frame", dimensions, 1, 1);
+            let texture = Self::target(device, "frame", self.surface_format, dimensions, 1, 1);
             let view = texture.create_view(&Default::default());
             let bind_group = self.texture_bind_group(device, &view, &self.samplers.mirror);
             self.frame = Some((size, texture, view, bind_group));
@@ -816,11 +826,18 @@ impl SceneRenderer {
         }
         let size = needed;
         let dimensions = [size.width.0 as u32, size.height.0 as u32];
-        let resolve = Self::target(device, "path coverage", dimensions, 1, 1)
+        let resolve = Self::target(device, "path coverage", TARGET_FORMAT, dimensions, 1, 1)
             .create_view(&Default::default());
         let msaa = (self.path_samples > 1).then(|| {
-            Self::target(device, "path msaa", dimensions, 1, self.path_samples)
-                .create_view(&Default::default())
+            Self::target(
+                device,
+                "path msaa",
+                TARGET_FORMAT,
+                dimensions,
+                1,
+                self.path_samples,
+            )
+            .create_view(&Default::default())
         });
         let bind_group = self.texture_bind_group(device, &resolve, &self.samplers.nearest);
         self.path_targets = Some(PathTargets {
@@ -951,12 +968,27 @@ impl SceneRenderer {
                         Self::target(
                             device,
                             "backdrop capture",
+                            TARGET_FORMAT,
                             as_u32(capture_size),
                             level as u32 + 1,
                             1,
                         ),
-                        Self::target(device, "backdrop blur", as_u32(blur_size), 1, 1),
-                        Self::target(device, "backdrop blur", as_u32(blur_size), 1, 1),
+                        Self::target(
+                            device,
+                            "backdrop blur",
+                            TARGET_FORMAT,
+                            as_u32(blur_size),
+                            1,
+                            1,
+                        ),
+                        Self::target(
+                            device,
+                            "backdrop blur",
+                            TARGET_FORMAT,
+                            as_u32(blur_size),
+                            1,
+                            1,
+                        ),
                     ],
                     used: true,
                 });
@@ -1135,7 +1167,6 @@ impl SceneRenderer {
                 .chain(scene.polychrome_sprites.iter().map(|sprite| &sprite.tile)),
         );
         self.sync_atlas(device, queue, atlas);
-        self.ensure_targets(device, size);
         self.frames += 1;
         self.draw_calls.set(0);
         let viewport = [size.width.0 as f32, size.height.0 as f32];
@@ -1216,6 +1247,19 @@ impl SceneRenderer {
             0,
             &globals_bytes(viewport, [0.; 2], coverage),
         );
+        // Backdrop filters read back what the frame has drawn, so only then
+        // does the frame go through its own target; otherwise it draws
+        // straight into the surface.
+        let direct = !self.ops.iter().any(|op| matches!(op, Op::Backdrop { .. }));
+        if direct {
+            self.frames_without_backdrops = self.frames_without_backdrops.saturating_add(1);
+            if self.frames_without_backdrops > IDLE_TARGET_FRAMES {
+                self.frame = None;
+            }
+        } else {
+            self.frames_without_backdrops = 0;
+            self.ensure_targets(device, size);
+        }
         Self::upload(
             device,
             queue,
@@ -1249,7 +1293,11 @@ impl SceneRenderer {
         };
 
         let mut encoder = device.create_command_encoder(&Default::default());
-        let frame_view = self.frame.as_ref().expect("frame target exists").2.clone();
+        let frame_view = if direct {
+            target.clone()
+        } else {
+            self.frame.as_ref().expect("frame target exists").2.clone()
+        };
         let mut index = 0;
         let mut resume: Option<usize> = None;
         loop {
@@ -1290,7 +1338,7 @@ impl SceneRenderer {
             resume = Some(index);
             index += 1;
         }
-        {
+        if !direct {
             let present_bind_group = self.texture_bind_group(device, &frame_view, &self.samplers.nearest);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("present"),
