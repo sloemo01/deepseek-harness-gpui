@@ -3,6 +3,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    path::PathBuf,
     rc::Rc,
     sync::{Arc, LazyLock},
     time::Duration,
@@ -36,6 +37,43 @@ const NS: &str = "conversation";
 const CARD: f32 = 64.0;
 /// Share of the remaining distance a paging step covers per frame.
 const GLIDE: f32 = 0.22;
+
+thread_local! {
+    /// A Finder drag seen while the current frame is laid out.
+    static NATIVE_DRAG_SEEN: Cell<bool> = const { Cell::new(false) };
+    /// Whether the full-page drop invitation is active for a native drag.
+    static NATIVE_DRAG_ACTIVE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Start a frame's native drag evidence collection. The OS drag is re-proved
+/// by the root target's `drag_over` style during layout, so one frame without
+/// proof hides the invitation again.
+pub(super) fn begin_native_drag_frame() {
+    let seen = NATIVE_DRAG_SEEN.with(Cell::get);
+    NATIVE_DRAG_SEEN.with(|seen| seen.set(false));
+    if !seen {
+        NATIVE_DRAG_ACTIVE.with(|active| active.set(false));
+    }
+}
+
+/// Called when the root target's `drag_over` style proves a Finder drag.
+pub(super) fn note_native_drag(window: &mut Window) {
+    NATIVE_DRAG_SEEN.with(|seen| seen.set(true));
+    let was = NATIVE_DRAG_ACTIVE.with(Cell::get);
+    NATIVE_DRAG_ACTIVE.with(|active| active.set(true));
+    if !was {
+        window.refresh();
+    }
+}
+
+fn native_dragging() -> bool {
+    NATIVE_DRAG_ACTIVE.with(Cell::get)
+}
+
+fn end_native_drag() {
+    NATIVE_DRAG_SEEN.with(|seen| seen.set(false));
+    NATIVE_DRAG_ACTIVE.with(|active| active.set(false));
+}
 
 // --- Strip -----------------------------------------------------------------
 
@@ -713,6 +751,86 @@ impl Hero {
         }
     }
 
+    /// Files and folders dropped from Finder. Desktop behavior mirrors the
+    /// oracle: images upload, while other paths become completed `@` mentions
+    /// because the Host can read the same filesystem.
+    pub(super) fn drop_external_paths(
+        &mut self,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        end_native_drag();
+        if paths.is_empty() {
+            return;
+        }
+        if !self.accepts_files() {
+            self.show_composer_toast(cx.t(NS, "attachment.dropBlocked").into(), window, cx);
+            return;
+        }
+        self.ensure_composer_session(window, cx);
+
+        let mut uploads = Vec::new();
+        let mut mentions = Vec::new();
+        for path in paths {
+            let Ok(metadata) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let directory = metadata.is_dir();
+            if !directory && !metadata.is_file() {
+                continue;
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if !directory {
+                let Some(file) = crate::platform::File::from_path(path.clone()) else {
+                    continue;
+                };
+                if is_image(&file.type_()) {
+                    uploads.push(file);
+                    continue;
+                }
+            }
+            #[cfg(target_arch = "wasm32")]
+            if !directory {
+                continue;
+            }
+            let mut text = path.to_string_lossy().into_owned();
+            if directory && !text.ends_with('/') {
+                text.push('/');
+            }
+            if text
+                .chars()
+                .any(|ch| matches!(ch, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '"'))
+            {
+                self.show_composer_toast(cx.t(NS, "attachment.pathUnsupported").into(), window, cx);
+                return;
+            }
+            let mention = if text.chars().any(char::is_whitespace) {
+                format!("@\"{text}\"")
+            } else {
+                format!("@{text}")
+            };
+            mentions.push(mention);
+        }
+
+        if !mentions.is_empty() {
+            let mut draft = self.turn.draft.clone();
+            for mention in mentions {
+                if !draft.is_empty() && !draft.ends_with(char::is_whitespace) {
+                    draft.push(' ');
+                }
+                draft.push_str(&mention);
+                draft.push(' ');
+            }
+            self.turn.draft = draft;
+            self.turn.draft_revision += 1;
+            self.track_trigger(window, cx);
+        }
+        self.add_files(uploads, window, cx);
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn add_files(
         &mut self,
         files: Vec<crate::platform::File>,
@@ -792,7 +910,7 @@ impl Hero {
 
     /// Oracle `DropOverlay`: the invitation over the whole page during a drag.
     pub(super) fn drop_overlay(&self, cx: &App) -> Option<AnyElement> {
-        if !self.file_events.dragging || !self.file_events.mounted.get() {
+        if (!self.file_events.dragging && !native_dragging()) || !self.file_events.mounted.get() {
             return None;
         }
         static DROP: LazyLock<Arc<Image>> =
@@ -803,7 +921,7 @@ impl Hero {
             ))
         });
         let p = cx.theme().palette;
-        let accepts = self.file_events.accepts.get();
+        let accepts = self.file_events.accepts.get() || (native_dragging() && self.accepts_files());
         let (image, title) = if accepts {
             (&DROP, "attachment.dropTitle")
         } else {
