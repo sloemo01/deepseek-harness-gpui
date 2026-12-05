@@ -1500,3 +1500,157 @@ impl SceneRenderer {
         }
     }
 }
+
+/// Draws underlines offscreen and reads the pixels back: no app scenario
+/// draws one yet, so this is what checks the underline pipeline.
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use crate::{ContentMask, hsla, point, size};
+
+    const WIDTH: u32 = 64;
+    const HEIGHT: u32 = 48;
+
+    fn underline(
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        wavy: bool,
+        mask_right: f32,
+    ) -> Underline {
+        let px = ScaledPixels;
+        Underline {
+            order: 0,
+            pad: 0,
+            bounds: Bounds {
+                origin: point(px(x), px(y)),
+                size: size(px(width), px(height)),
+            },
+            content_mask: ContentMask {
+                bounds: Bounds {
+                    origin: point(px(0.), px(0.)),
+                    size: size(px(mask_right), px(HEIGHT as f32)),
+                },
+            },
+            color: hsla(0., 1., 0.5, 1.),
+            thickness: px(2.),
+            wavy: wavy as u32,
+        }
+    }
+
+    /// The red channel of every pixel, row by row.
+    fn draw(scene: &Scene) -> Option<Vec<u8>> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::METAL,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let adapter =
+            futures::executor::block_on(instance.request_adapter(&Default::default())).ok()?;
+        let (device, queue) =
+            futures::executor::block_on(adapter.request_device(&Default::default())).ok()?;
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let mut renderer = SceneRenderer::new(&device, &adapter, format);
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("test target"),
+            size: wgpu::Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = target.create_view(&Default::default());
+        let frame = Size {
+            width: DevicePixels(WIDTH as i32),
+            height: DevicePixels(HEIGHT as i32),
+        };
+        renderer.draw(&device, &queue, scene, &WebAtlas::new(), frame, &view);
+
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("readback"),
+            size: (WIDTH * 4 * HEIGHT) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            target.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(WIDTH * 4),
+                    rows_per_image: None,
+                },
+            },
+            target.size(),
+        );
+        queue.submit([encoder.finish()]);
+        readback
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |result| result.expect("map readback"));
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("poll");
+        let bytes = readback
+            .slice(..)
+            .get_mapped_range()
+            .expect("mapped readback");
+        Some(bytes.chunks(4).map(|pixel| pixel[0]).collect())
+    }
+
+    #[test]
+    fn draws_straight_wavy_and_clipped_underlines() {
+        let mut scene = Scene::default();
+        scene.insert_primitive(underline(10., 4., 40., 2., false, WIDTH as f32));
+        scene.insert_primitive(underline(4., 16., 56., 8., true, WIDTH as f32));
+        scene.insert_primitive(underline(10., 36., 40., 2., false, 20.));
+        scene.finish();
+        let Some(red) = draw(&scene) else {
+            eprintln!("no Metal adapter; skipped");
+            return;
+        };
+        let at = |x: u32, y: u32| red[(y * WIDTH + x) as usize];
+
+        // Straight: fills its bounds and nothing around them.
+        assert!(
+            at(10, 4) > 240 && at(49, 5) > 240,
+            "straight underline drawn"
+        );
+        assert!(at(9, 4) < 16 && at(50, 4) < 16 && at(30, 3) < 16 && at(30, 6) < 16);
+
+        // Wavy: ink stays inside its bounds and its centre moves along x.
+        let mut centres = Vec::new();
+        for x in 4..60 {
+            let column: Vec<(u32, u32)> = (0..HEIGHT)
+                .map(|y| (y, at(x, y) as u32))
+                .filter(|(y, _)| (14..26).contains(y))
+                .collect();
+            let ink: u32 = column.iter().map(|(_, red)| red).sum();
+            assert!(ink > 200, "wavy underline has ink at x={x}");
+            centres.push(column.iter().map(|(y, red)| y * red).sum::<u32>() as f32 / ink as f32);
+        }
+        assert!(
+            (14..26).all(|y| at(2, y) < 16),
+            "no ink left of the wavy underline"
+        );
+        let (low, high) = centres
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(l, h), c| (l.min(*c), h.max(*c)));
+        assert!(high - low > 1.5, "wave moves: centres {low}..{high}");
+
+        // Clipped: the content mask cuts it at x = 20.
+        assert!(at(15, 36) > 240 && at(19, 37) > 240);
+        assert!(
+            at(20, 36) < 16 && at(40, 36) < 16,
+            "content mask clips the underline"
+        );
+    }
+}
