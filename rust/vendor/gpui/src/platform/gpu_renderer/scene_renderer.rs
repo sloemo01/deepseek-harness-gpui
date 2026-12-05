@@ -229,6 +229,9 @@ pub(super) struct SceneRenderer {
     pending_uploads: Vec<PendingUpload>,
     path_vertices: Vec<PathRasterizationVertex>,
     path_sprites: Vec<PathSprite>,
+    /// Op kinds drawn so far, each logged once so A/B runs show which
+    /// pipelines a scenario exercised.
+    seen: collections::HashSet<String>,
 }
 
 impl SceneRenderer {
@@ -588,6 +591,32 @@ impl SceneRenderer {
             pending_uploads: Vec::new(),
             path_vertices: Vec::new(),
             path_sprites: Vec::new(),
+            seen: Default::default(),
+        }
+    }
+
+    fn note_ops(&mut self) {
+        for op in &self.ops {
+            let label = match op {
+                Op::Draw { kind, .. } => match kind {
+                    DrawKind::Quads => "quads".to_owned(),
+                    DrawKind::Shadows => "shadows".to_owned(),
+                    DrawKind::Underlines => "underlines".to_owned(),
+                    DrawKind::MonoSprites(_) => "monochrome sprites".to_owned(),
+                    DrawKind::PolySprites(_) => "polychrome sprites".to_owned(),
+                },
+                Op::Paths { .. } => format!("paths ({} samples)", self.path_samples),
+                Op::Backdrop {
+                    targets, blurred, ..
+                } => format!(
+                    "backdrop (level {}, blurred {blurred})",
+                    self.backdrop_targets[*targets].level
+                ),
+            };
+            if !self.seen.contains(&label) {
+                web_sys::console::log_1(&format!("gpui renderer: drew {label}").into());
+                self.seen.insert(label);
+            }
         }
     }
 
@@ -1085,6 +1114,7 @@ impl SceneRenderer {
                 PrimitiveBatch::Surfaces(_) => {}
             }
         }
+        self.note_ops();
         if self.ops.iter().any(|op| matches!(op, Op::Paths { .. })) {
             self.ensure_path_targets(device, size);
         }
@@ -1095,7 +1125,7 @@ impl SceneRenderer {
             &self.instances,
             wgpu::BufferUsages::VERTEX,
         );
-        let mut backdrop_buffer = self.backdrop_buffer.take().map(|(buffer, _)| buffer);
+        let (mut backdrop_buffer, old_bind_group) = self.backdrop_buffer.take().unzip();
         let grew = Self::upload(
             device,
             queue,
@@ -1104,8 +1134,8 @@ impl SceneRenderer {
             wgpu::BufferUsages::UNIFORM,
         );
         let backdrop_buffer = backdrop_buffer.expect("backdrop buffer exists");
-        let backdrop_bind_group = match (grew, self.backdrop_buffer.take()) {
-            (false, Some((_, bind_group))) => bind_group,
+        let backdrop_bind_group = match (grew, old_bind_group) {
+            (false, Some(bind_group)) => bind_group,
             _ => device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("backdrop"),
                 layout: &self.layouts.backdrop,
