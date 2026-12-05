@@ -441,11 +441,15 @@ pub fn render_trigger_menu(
                         p.alias_label_tertiary
                     })
                     .when(!current, |element| {
-                        element.cursor_pointer().hover(move |style| {
-                            style
-                                .bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                        })
+                        dsh_ui_prelude::hover_fade::fade_bg_detached(
+                            element,
+                            format!("trigger-crumb-fade-{}-{index}", crumb.source),
+                            dsh_ui_prelude::gpui::transparent_black(),
+                            p.alias_interactive_bg_hover.into(),
+                            100,
+                        )
+                        .cursor_pointer()
+                        .hover(move |style| style.text_color(p.alias_label_primary))
                     })
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         cx.stop_propagation();
