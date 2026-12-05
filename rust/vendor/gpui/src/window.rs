@@ -3620,6 +3620,12 @@ impl Window {
             .collect()
     }
 
+    /// The bounds of the tooltip shown this frame, known once prepaint ends.
+    /// Native views above GPUI's drawing use it to leave the tooltip visible.
+    pub fn tooltip_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.tooltip_bounds.as_ref().map(|tooltip| tooltip.bounds)
+    }
+
     /// Set a hitbox which will act as a control area of the platform window.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

@@ -364,6 +364,7 @@ impl NativeTab {
                 }
                 let mut covers = window.occlusions_above(&hitbox);
                 covers.extend(bubble_bounds());
+                covers.extend(window.tooltip_bounds());
                 placed.set(true);
                 let mut page = page.borrow_mut();
                 page.present(visible, window);
