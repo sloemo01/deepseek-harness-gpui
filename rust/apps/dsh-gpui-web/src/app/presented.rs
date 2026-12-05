@@ -121,8 +121,7 @@ fn decode_icon(url: &str) -> Option<AppIcon> {
         return None;
     }
 
-    let binary = web_sys::window()?.atob(data).ok()?;
-    let bytes: Vec<u8> = binary.chars().map(|byte| byte as u8).collect();
+    let bytes = crate::platform::base64_decode(data)?;
     Some(AppIcon(Arc::new(gpui::Image::from_bytes(format, bytes))))
 }
 
@@ -424,7 +423,7 @@ impl Hero {
         let target = if reveal {
             format!("{url}&action=reveal")
         } else if let Some(application) = &application {
-            let encoded: String = js_sys::encode_uri_component(application).into();
+            let encoded = crate::platform::encode_uri_component(application);
             format!("{url}&application={encoded}")
         } else {
             url.clone()
@@ -844,31 +843,11 @@ impl Hero {
     }
 }
 
-/// Hands `data` to the browser as a file download named `name`.
+/// Hands `data` to the platform as a file download named `name`.
 fn browser_download(name: &str, data: &[u8]) -> Result<(), String> {
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type("application/octet-stream");
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-        .map_err(|error| format!("{error:?}"))?;
+    let blob = crate::platform::blob_from_bytes(data, "application/octet-stream")
+        .ok_or("the download could not be prepared")?;
     save_blob(name, &blob)
 }
 
-/// Hands `blob` to the browser as a file download named `name`.
-pub(super) fn save_blob(name: &str, blob: &web_sys::Blob) -> Result<(), String> {
-    use wasm_bindgen::JsCast;
-    let js_error = |error: wasm_bindgen::JsValue| format!("{error:?}");
-    let url = web_sys::Url::create_object_url_with_blob(blob).map_err(js_error)?;
-    let document = web_sys::window()
-        .and_then(|window| window.document())
-        .ok_or("browser document is unavailable")?;
-    let anchor = document
-        .create_element("a")
-        .map_err(js_error)?
-        .dyn_into::<web_sys::HtmlAnchorElement>()
-        .map_err(|_| "anchor element is unavailable".to_owned())?;
-    anchor.set_href(&url);
-    anchor.set_download(name);
-    anchor.click();
-    web_sys::Url::revoke_object_url(&url).map_err(js_error)
-}
+pub(super) use crate::platform::save_blob;

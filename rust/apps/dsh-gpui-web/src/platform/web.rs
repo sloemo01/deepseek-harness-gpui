@@ -128,3 +128,7 @@ pub(crate) fn open_url(url: &str) {
 pub(crate) fn decode_uri_component(text: &str) -> Option<String> {
     js_sys::decode_uri_component(text).ok().map(String::from)
 }
+
+pub(crate) fn encode_uri_component(text: &str) -> String {
+    js_sys::encode_uri_component(text).into()
+}

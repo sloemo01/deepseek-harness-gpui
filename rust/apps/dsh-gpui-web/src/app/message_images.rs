@@ -74,7 +74,7 @@ enum Source {
     /// An image the Host keeps, by its attachment reference.
     Stored(Value),
     /// An image still in the composer, or in a message being sent.
-    Local(web_sys::File),
+    Local(crate::platform::File),
     /// A workspace file a reply's Markdown shows.
     Workspace { path: String, media: &'static str },
     /// An `http(s)` image a reply's Markdown names, fetched through the Host's
@@ -84,7 +84,7 @@ enum Source {
 
 pub(super) struct Loaded {
     /// The original, for the full-size preview.
-    blob: web_sys::Blob,
+    blob: crate::platform::Blob,
     /// The image as a lone attachment shows it.
     single: Arc<RenderImage>,
     /// Centre crop for square tiles.
@@ -185,7 +185,7 @@ pub(super) fn from_files(files: &[attachments::Attachment]) -> Rc<[Attached]> {
         .collect()
 }
 
-async fn decode(blob: web_sys::Blob, fit: fn((f32, f32)) -> (f32, f32)) -> Option<Loaded> {
+async fn decode(blob: crate::platform::Blob, fit: fn((f32, f32)) -> (f32, f32)) -> Option<Loaded> {
     let (drawn, natural) = attachments::decode(&blob, |width, height| {
         let (w, h) = fit((width as f32, height as f32));
         let ratio = f64::from(w / h);
@@ -216,15 +216,10 @@ async fn decode(blob: web_sys::Blob, fit: fn((f32, f32)) -> (f32, f32)) -> Optio
 }
 
 /// The bytes of a `session/attachment` result.
-fn stored_blob(value: &Value) -> Option<web_sys::Blob> {
+fn stored_blob(value: &Value) -> Option<crate::platform::Blob> {
     let media_type = value.pointer("/attachment/mediaType")?.as_str()?;
-    // `atob` returns one character per byte.
-    let text = web_sys::window()?.atob(value["data"].as_str()?).ok()?;
-    let bytes: Vec<u8> = text.chars().map(|byte| byte as u8).collect();
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes.as_slice()));
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type(media_type);
-    web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).ok()
+    let bytes = crate::platform::base64_decode(value["data"].as_str()?)?;
+    crate::platform::blob_from_bytes(bytes.as_slice(), media_type)
 }
 
 async fn fetch(session: String, reference: Value) -> Result<Loaded, String> {
@@ -240,18 +235,15 @@ async fn read(source: Source, session: Option<String>) -> Result<Loaded, String>
         Source::Remote { url } => {
             let target = format!(
                 "/api/markdown-image?url={}",
-                String::from(js_sys::encode_uri_component(&url))
+                crate::platform::encode_uri_component(&url)
             );
             let (status, media, data) =
                 crate::transport::http_bytes("GET", &target, REMOTE_IMAGE_LIMIT).await?;
             if status != 200 {
                 return Err(format!("image proxy answered {status}"));
             }
-            let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
-            let options = web_sys::BlobPropertyBag::new();
-            options.set_type(&media);
-            let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-                .map_err(|_| "unreadable image")?;
+            let blob = crate::platform::blob_from_bytes(data.as_slice(), &media)
+                .ok_or("unreadable image")?;
             decode(blob, markdown_fit)
                 .await
                 .ok_or_else(|| "undecodable image".into())
@@ -261,11 +253,8 @@ async fn read(source: Source, session: Option<String>) -> Result<Loaded, String>
             .ok_or_else(|| "undecodable image".into()),
         Source::Workspace { path, media } => {
             let data = crate::transport::read_file_bytes(&session.ok_or("no session")?, &path).await?;
-            let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
-            let options = web_sys::BlobPropertyBag::new();
-            options.set_type(media);
-            let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-                .map_err(|_| "unreadable image")?;
+            let blob = crate::platform::blob_from_bytes(data.as_slice(), media)
+                .ok_or("unreadable image")?;
             decode(blob, markdown_fit)
                 .await
                 .ok_or_else(|| "undecodable image".into())
@@ -674,7 +663,7 @@ pub(super) fn drop_pieces(pieces: &mut Vec<Piece>, cx: &mut App) {
 }
 
 /// Draw a whole image at `size` device pixels, in parts the atlas can hold.
-pub(super) async fn draw_pieces(blob: &web_sys::Blob, size: (u32, u32)) -> Option<Vec<Piece>> {
+pub(super) async fn draw_pieces(blob: &crate::platform::Blob, size: (u32, u32)) -> Option<Vec<Piece>> {
     let places = piece_places(size);
     let crops = places.clone();
     let (images, _) = attachments::decode(blob, move |width, height| {

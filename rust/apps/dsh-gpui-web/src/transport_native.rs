@@ -113,6 +113,27 @@ async fn send(
         .map_err(|error| error.to_string())?
 }
 
+/// POST raw `body` to a Host route; answers status and response text.
+pub(crate) async fn post_bytes(url: &str, content_type: &str, body: Vec<u8>) -> Result<(u16, String), String> {
+    let (connection, client) = connection()?;
+    let request = client
+        .post(absolute(&connection.base_url, url))
+        .header(reqwest::header::COOKIE, &connection.cookie)
+        .header(reqwest::header::ORIGIN, origin(&connection.base_url))
+        .header(reqwest::header::CONTENT_TYPE, content_type)
+        .body(body);
+    connection
+        .runtime
+        .spawn(async move {
+            let response = request.send().await.map_err(|error| error.to_string())?;
+            let status = response.status().as_u16();
+            let text = response.text().await.map_err(|error| error.to_string())?;
+            Ok((status, text))
+        })
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 pub async fn http(method: &str, url: &str) -> Result<(u16, String), String> {
     let (status, _, bytes) = http_bytes(method, url, MAX_RPC_BYTES).await?;
     Ok((status, String::from_utf8_lossy(&bytes).into_owned()))

@@ -145,7 +145,7 @@ async fn request(session: &str, path: &str, page: &str, limit: u32) -> Result<Ve
         code: String,
         message: String,
     }
-    let encoded = |text: &str| String::from(js_sys::encode_uri_component(text));
+    let encoded = |text: &str| crate::platform::encode_uri_component(text);
     let url = format!(
         "/api/workspace-file.pdf?sessionId={}&path={}{page}",
         encoded(session),
@@ -187,10 +187,7 @@ async fn page_pieces(
     let png = request(session, path, &page, MAX_PAGE_BYTES).await?;
     let drawn = async {
         let size = png_size(&png)?;
-        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(png.as_slice()));
-        let options = web_sys::BlobPropertyBag::new();
-        options.set_type("image/png");
-        let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).ok()?;
+        let blob = crate::platform::blob_from_bytes(png.as_slice(), "image/png")?;
         message_images::draw_pieces(&blob, size).await
     };
     drawn

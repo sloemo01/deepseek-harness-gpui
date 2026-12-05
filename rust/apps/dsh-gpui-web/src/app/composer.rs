@@ -84,7 +84,7 @@ pub(super) struct Turn {
     /// Whether the session's projections were read, with or without success.
     projections_read: bool,
     /// Files that wait for the Host's image limits.
-    pub(super) unchecked_files: Vec<web_sys::File>,
+    pub(super) unchecked_files: Vec<crate::platform::File>,
     projections_dirty: bool,
     pub(super) activity: Activity,
     ticking: bool,

@@ -490,7 +490,7 @@ enum FileEvent {
 
 #[derive(Default)]
 struct Incoming {
-    files: Vec<web_sys::File>,
+    files: Vec<crate::platform::File>,
     directory: bool,
 }
 
@@ -506,6 +506,8 @@ fn incoming(transfer: &web_sys::DataTransfer) -> Incoming {
             .ok()
             .flatten()
             .is_some_and(|entry| entry.is_directory());
+        // Native drops arrive through gpui, not the DOM.
+        #[cfg(target_arch = "wasm32")]
         incoming.files.extend(item.get_as_file().ok().flatten());
     }
     incoming
@@ -711,7 +713,7 @@ impl Hero {
 
     pub(super) fn add_files(
         &mut self,
-        files: Vec<web_sys::File>,
+        files: Vec<crate::platform::File>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -733,7 +735,7 @@ impl Hero {
     /// Add files to the draft unless they break an image limit.
     pub(super) fn admit_files(
         &mut self,
-        files: Vec<web_sys::File>,
+        files: Vec<crate::platform::File>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

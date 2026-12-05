@@ -53,9 +53,13 @@ pub(crate) fn install(cx: &gpui::App) {
     APP.with_borrow_mut(|slot| *slot = Some(cx.to_async()));
 }
 
-fn with_app(f: impl FnOnce(&mut gpui::App)) -> bool {
-    APP.with_borrow(|app| app.as_ref().map(|app| app.update(f).is_ok()))
-        .unwrap_or(false)
+pub(crate) fn with_app(f: impl FnOnce(&mut gpui::App)) -> bool {
+    with_app_value(f).is_some()
+}
+
+/// Run `f` with the app; `None` before startup or after shutdown.
+pub(crate) fn with_app_value<R>(f: impl FnOnce(&mut gpui::App) -> R) -> Option<R> {
+    APP.with_borrow(|app| app.as_ref().and_then(|app| app.update(f).ok()))
 }
 
 pub(crate) fn copy_text(text: &str) -> bool {
@@ -216,4 +220,24 @@ pub(crate) fn decode_uri_component(text: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
+}
+
+/// `encodeURIComponent`: everything but `A-Z a-z 0-9 - _ . ! ~ * ' ( )` is
+/// percent-encoded as UTF-8.
+pub(crate) fn encode_uri_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// Show a finished download in Finder.
+pub(crate) fn reveal_downloaded(path: &std::path::Path) {
+    let path = path.to_owned();
+    with_app(move |cx| cx.reveal_path(&path));
 }

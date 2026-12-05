@@ -277,10 +277,7 @@ async fn load_avatar() -> Option<gpui::ImageSource> {
     if status != 200 {
         return None;
     }
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type(&media);
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).ok()?;
+    let blob = crate::platform::blob_from_bytes(data.as_slice(), &media)?;
     let (drawn, _) = super::attachments::decode(&blob, |width, height| {
         let side = width.min(height);
         vec![(((width - side) / 2.0, (height - side) / 2.0, side, side), (SIDE, SIDE))]

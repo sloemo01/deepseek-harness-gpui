@@ -8,8 +8,6 @@ use gpui::{
     AnyElement, App, Context, Global, MouseButton, MouseDownEvent, Pixels, Point, SharedString,
     WeakEntity, Window, div, prelude::*, px,
 };
-use wasm_bindgen::{JsCast, JsValue};
-use wasm_bindgen_futures::JsFuture;
 
 use super::{Hero, menu, presented};
 
@@ -33,7 +31,7 @@ pub(super) enum Object {
 
 #[derive(Clone)]
 pub(super) struct ImageObject {
-    pub(super) blob: web_sys::Blob,
+    pub(super) blob: crate::platform::Blob,
     pub(super) name: String,
     /// The image's own file on the Host; an attachment has none.
     pub(super) path: Option<String>,
@@ -292,7 +290,7 @@ impl Hero {
                         Rc::new(move |_, window, cx| {
                             let blob = copied.clone();
                             cx.spawn_in(window, async move |hero, cx| {
-                                let result = copy_image(blob).await;
+                                let result = crate::platform::copy_image(blob).await;
                                 let _ = hero.update_in(cx, |hero, window, cx| match result {
                                     Ok(()) => hero.show_success_toast(
                                         cx.t("fileActions", "menu.copied"),
@@ -384,35 +382,3 @@ impl Hero {
     }
 }
 
-/// Put an image on the clipboard as PNG, the one format browsers accept.
-async fn copy_image(blob: web_sys::Blob) -> Result<(), JsValue> {
-    let png = if blob.type_() == "image/png" {
-        blob
-    } else {
-        let window = web_sys::window().ok_or("no window")?;
-        let bitmap: web_sys::ImageBitmap =
-            JsFuture::from(window.create_image_bitmap_with_blob(&blob)?)
-                .await?
-                .dyn_into()?;
-        let canvas = web_sys::OffscreenCanvas::new(bitmap.width(), bitmap.height())?;
-        let context: web_sys::OffscreenCanvasRenderingContext2d =
-            canvas.get_context("2d")?.ok_or("no canvas")?.dyn_into()?;
-        context.draw_image_with_image_bitmap(&bitmap, 0.0, 0.0)?;
-        JsFuture::from(canvas.convert_to_blob()?)
-            .await?
-            .dyn_into()?
-    };
-    let global = js_sys::global();
-    let constructor: js_sys::Function =
-        js_sys::Reflect::get(&global, &"ClipboardItem".into())?.dyn_into()?;
-    let formats = js_sys::Object::new();
-    js_sys::Reflect::set(&formats, &"image/png".into(), &png)?;
-    let item = js_sys::Reflect::construct(&constructor, &js_sys::Array::of1(&formats))?;
-    let navigator = js_sys::Reflect::get(&global, &"navigator".into())?;
-    let clipboard = js_sys::Reflect::get(&navigator, &"clipboard".into())?;
-    let write: js_sys::Function = js_sys::Reflect::get(&clipboard, &"write".into())?.dyn_into()?;
-    let written: js_sys::Promise = write
-        .call1(&clipboard, &js_sys::Array::of1(&item))?
-        .dyn_into()?;
-    JsFuture::from(written).await.map(drop)
-}

@@ -15,7 +15,6 @@ use dsh_ui_prelude::{ActiveTheme, Elevation, Locale, Localize, icon, locale::Cat
 use gpui::{
     AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
 };
-use wasm_bindgen::JsCast;
 
 use super::{Hero, composer::SCROLL_GUTTER};
 
@@ -843,31 +842,13 @@ async fn export_log(session: &str) -> Result<ExportedLog, String> {
     .await
 }
 
-/// Zip the log and hand it to the browser as a download.
+/// Zip the log and hand it to the platform as a download.
 fn download(session: &str, log: &ExportedLog) -> Result<(), String> {
-    let error = |value: wasm_bindgen::JsValue| format!("{value:?}");
     let content = serialize_session_log(&log.header, &log.events);
     let zip = write_zip(&session_log_zip_entries(content, Vec::new()))?;
-    let window = web_sys::window().ok_or("no window")?;
-    let bytes = js_sys::Uint8Array::from(zip.as_slice());
-    let parts = js_sys::Array::of1(&bytes);
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type("application/zip");
-    let blob =
-        web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(error)?;
-    let href =
-        web_sys::Url::create_object_url_with_blob(&blob).map_err(|value| format!("{value:?}"))?;
-    let document = window.document().ok_or("no document")?;
-    let anchor: web_sys::HtmlAnchorElement = document
-        .create_element("a")
-        .map_err(error)?
-        .dyn_into()
-        .map_err(|_| "created element is not an anchor".to_owned())?;
-    anchor.set_href(&href);
-    anchor.set_download(&session_log_zip_filename(session));
-    anchor.click();
-    web_sys::Url::revoke_object_url(&href).map_err(|value| format!("{value:?}"))?;
-    Ok(())
+    let blob = crate::platform::blob_from_bytes(&zip, "application/zip")
+        .ok_or("the download could not be prepared")?;
+    crate::platform::save_blob(&session_log_zip_filename(session), &blob)
 }
 
 /// Third-party `conversation.session.panel.section` entries, in one surface
