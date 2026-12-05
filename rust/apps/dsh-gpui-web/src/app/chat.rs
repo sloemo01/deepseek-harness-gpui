@@ -4666,9 +4666,6 @@ pub(super) fn shimmer_text(
                 if report_phase {
                     crate::diagnostics::set_running_shimmer_step(step as u8);
                 }
-                #[cfg(not(target_arch = "wasm32"))]
-                let _ = tint;
-                #[cfg(target_arch = "wasm32")]
                 if step > 0.0 && step < 48.0 {
                     return text.with_glyph_highlight(tint, -1.0 + step / 24.0);
                 }

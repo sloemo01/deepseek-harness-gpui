@@ -245,7 +245,6 @@ pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> 
                 window.request_animation_frame();
             }
             let origin = bounds.origin - gpui::point(px(range * progress), px(0.0));
-            #[cfg(target_arch = "wasm32")]
             window.with_glyph_edge_fade(
                 bounds,
                 px(12.0),
@@ -254,8 +253,6 @@ pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> 
                     let _ = line.paint(origin, line_height, window, cx);
                 },
             );
-            #[cfg(not(target_arch = "wasm32"))]
-            let _ = line.paint(origin, line_height, window, cx);
         },
     );
     div()
