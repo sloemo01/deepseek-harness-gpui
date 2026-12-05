@@ -510,7 +510,8 @@ impl Hero {
             }
             Some("workspace.files") if session().is_some() => self.open_files_command(window, cx),
             Some(TERMINAL_NEW) if session().is_some() => self.open_terminal(None, window, cx),
-            Some("browser.new") if session().is_some() => self.open_browser(window, cx),
+            // The Browser needs no session; the home page offers it on its Start page.
+            Some("browser.new") => self.open_browser(window, cx),
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }
