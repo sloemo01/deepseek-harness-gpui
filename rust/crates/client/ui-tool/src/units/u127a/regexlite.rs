@@ -464,87 +464,115 @@ fn class_matches(atom: &ClassAtom, c: char) -> bool {
     }
 }
 
-fn run(
+/// Threads of the Pike VM: each at a consuming instruction (or `Match`) with
+/// its capture slots, in priority order.
+type Threads = Vec<(usize, Vec<Option<usize>>)>;
+
+/// Follows the non-consuming instructions from `pc` at `pos` and appends the
+/// threads that reach a consuming one to `list`, highest priority first.
+/// Uses an explicit stack, so the depth is bounded by the heap, not the input.
+fn add_thread(
     program: &[Inst],
     chars: &[char],
-    mut pc: usize,
-    mut pos: usize,
-    saves: &mut [Option<usize>],
-    depth: usize,
-) -> Option<usize> {
-    if depth > chars.len().saturating_mul(program.len()).saturating_mul(4) + 10_000 {
-        return None;
-    }
-    loop {
-        match program.get(pc)? {
-            Inst::Char(c) => {
-                if chars.get(pos) != Some(c) {
-                    return None;
-                }
-                pos += 1;
-                pc += 1;
-            }
-            Inst::Any => {
-                if chars.get(pos).is_none_or(|c| *c == '\n') {
-                    return None;
-                }
-                pos += 1;
-                pc += 1;
-            }
-            Inst::Class { negated, atoms } => {
-                let c = *chars.get(pos)?;
-                let hit = atoms.iter().any(|atom| class_matches(atom, c));
-                if hit == *negated {
-                    return None;
-                }
-                pos += 1;
-                pc += 1;
-            }
-            Inst::Start { line } => {
-                let ok = pos == 0 || (*line && chars.get(pos.wrapping_sub(1)) == Some(&'\n'));
-                if !ok {
-                    return None;
-                }
-                pc += 1;
-            }
-            Inst::End { line } => {
-                let ok = pos == chars.len() || (*line && chars.get(pos) == Some(&'\n'));
-                if !ok {
-                    return None;
-                }
-                pc += 1;
-            }
-            Inst::WordBoundary => {
-                let before = pos
-                    .checked_sub(1)
-                    .and_then(|i| chars.get(i))
-                    .is_some_and(|c| c.is_alphanumeric() || *c == '_');
-                let after = chars
-                    .get(pos)
-                    .is_some_and(|c| c.is_alphanumeric() || *c == '_');
-                if before == after {
-                    return None;
-                }
-                pc += 1;
+    pos: usize,
+    pc: usize,
+    saves: Vec<Option<usize>>,
+    list: &mut Threads,
+    seen: &mut [usize],
+) {
+    let word = |c: &char| c.is_alphanumeric() || *c == '_';
+    let mut stack = vec![(pc, saves)];
+    while let Some((pc, mut saves)) = stack.pop() {
+        let Some(inst) = program.get(pc) else {
+            continue;
+        };
+        if seen[pc] == pos {
+            continue;
+        }
+        seen[pc] = pos;
+        match inst {
+            Inst::Jump(target) => stack.push((*target, saves)),
+            Inst::Split(first, second) => {
+                stack.push((*second, saves.clone()));
+                stack.push((*first, saves));
             }
             Inst::Save(slot) => {
                 if *slot < saves.len() {
                     saves[*slot] = Some(pos);
                 }
-                pc += 1;
+                stack.push((pc + 1, saves));
             }
-            Inst::Split(first, second) => {
-                let mut first_saves = saves.to_vec();
-                if let Some(end) = run(program, chars, *first, pos, &mut first_saves, depth + 1) {
-                    saves.copy_from_slice(&first_saves);
-                    return Some(end);
+            Inst::Start { line } => {
+                if pos == 0 || (*line && chars.get(pos.wrapping_sub(1)) == Some(&'\n')) {
+                    stack.push((pc + 1, saves));
                 }
-                pc = *second;
             }
-            Inst::Jump(target) => pc = *target,
-            Inst::Match => return Some(pos),
+            Inst::End { line } => {
+                if pos == chars.len() || (*line && chars.get(pos) == Some(&'\n')) {
+                    stack.push((pc + 1, saves));
+                }
+            }
+            Inst::WordBoundary => {
+                let before = pos.checked_sub(1).and_then(|i| chars.get(i)).is_some_and(word);
+                let after = chars.get(pos).is_some_and(word);
+                if before != after {
+                    stack.push((pc + 1, saves));
+                }
+            }
+            Inst::Char(_) | Inst::Any | Inst::Class { .. } | Inst::Match => {
+                list.push((pc, saves));
+            }
         }
     }
+}
+
+/// Leftmost-first search with backtracking semantics (greedy and lazy
+/// repetition, alternation order) in time linear in the input: a Pike VM.
+fn search(
+    program: &[Inst],
+    chars: &[char],
+    anchored: bool,
+    slots: usize,
+) -> Option<Vec<Option<usize>>> {
+    // `seen[pc] == pos` marks a pc already queued at `pos`; positions start at
+    // 0, so the initial mark must differ from every position.
+    let mut seen = vec![usize::MAX; program.len()];
+    let mut current = Threads::new();
+    let mut next = Threads::new();
+    let mut matched = None;
+    for pos in 0..=chars.len() {
+        if matched.is_none() && (!anchored || pos == 0) {
+            // Lowest priority: a match starting further left always wins.
+            add_thread(program, chars, pos, 0, vec![None; slots], &mut current, &mut seen);
+        }
+        if current.is_empty() {
+            if matched.is_some() || anchored {
+                break;
+            }
+            continue;
+        }
+        for (pc, saves) in current.drain(..) {
+            let advance = match &program[pc] {
+                Inst::Match => {
+                    matched = Some(saves);
+                    // Threads after this one have lower priority.
+                    break;
+                }
+                Inst::Char(c) => chars.get(pos) == Some(c),
+                Inst::Any => chars.get(pos).is_some_and(|c| *c != '\n'),
+                Inst::Class { negated, atoms } => chars
+                    .get(pos)
+                    .is_some_and(|c| atoms.iter().any(|atom| class_matches(atom, *c)) != *negated),
+                _ => unreachable!("add_thread queues only consuming instructions"),
+            };
+            if advance {
+                add_thread(program, chars, pos + 1, pc + 1, saves, &mut next, &mut seen);
+            }
+        }
+        std::mem::swap(&mut current, &mut next);
+        next.clear();
+    }
+    matched
 }
 
 impl Regex {
@@ -569,25 +597,16 @@ impl Regex {
         let mut byte_positions = Vec::with_capacity(chars.len() + 1);
         byte_positions.extend(text.char_indices().map(|(index, _)| index));
         byte_positions.push(text.len());
-        let positions: Vec<usize> = if self.anchored {
-            vec![0]
-        } else {
-            (0..=chars.len()).collect()
-        };
-        for start in positions {
-            let mut saves = vec![None; self.capture_slots];
-            if run(&self.program, &chars, 0, start, &mut saves, 0).is_some() {
-                let mut spans = Vec::new();
-                for pair in saves.chunks(2) {
-                    spans.push(match pair {
-                        [Some(a), Some(b)] => Some((byte_positions[*a], byte_positions[*b])),
-                        _ => None,
-                    });
-                }
-                return Some(spans);
-            }
-        }
-        None
+        let saves = search(&self.program, &chars, self.anchored, self.capture_slots)?;
+        Some(
+            saves
+                .chunks(2)
+                .map(|pair| match pair {
+                    [Some(a), Some(b)] => Some((byte_positions[*a], byte_positions[*b])),
+                    _ => None,
+                })
+                .collect(),
+        )
     }
 
     pub fn captures<'h>(&self, text: &'h str) -> Option<Captures<'h>> {
@@ -681,6 +700,31 @@ mod tests {
             .captures("<path>/a</path>\n<type>file</type>\n<content>\nhello\nworld\n</content>")
             .unwrap();
         assert_eq!(captures.get(1).unwrap().as_str(), "hello\nworld");
+    }
+
+    #[test]
+    fn matches_long_input_without_recursion() {
+        let pattern = Regex::new(r"^<content>\n([\s\S]*)\n</content>$").unwrap();
+        let body = "x\n".repeat(200_000);
+        let text = format!("<content>\n{body}\n</content>");
+        assert_eq!(captures_len(&pattern, &text), Some(body.len()));
+    }
+
+    fn captures_len(pattern: &Regex, text: &str) -> Option<usize> {
+        Some(pattern.captures(text)?.get(1)?.as_str().len())
+    }
+
+    #[test]
+    fn keeps_backtracking_priorities() {
+        let lazy = Regex::new(r"<(.+?)>").unwrap();
+        assert_eq!(lazy.captures("<a><b>").unwrap().get(1).unwrap().as_str(), "a");
+        let greedy = Regex::new(r"<(.+)>").unwrap();
+        assert_eq!(greedy.captures("<a><b>").unwrap().get(1).unwrap().as_str(), "a><b");
+        let alternation = Regex::new(r"(ab|a)(b?)").unwrap();
+        let captures = alternation.captures("xab").unwrap();
+        assert_eq!(captures.get(0).unwrap().start(), 1);
+        assert_eq!(captures.get(1).unwrap().as_str(), "ab");
+        assert_eq!(captures.get(2).unwrap().as_str(), "");
     }
 
     #[test]
