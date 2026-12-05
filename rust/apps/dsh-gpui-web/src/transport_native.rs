@@ -1,0 +1,471 @@
+//! Native unary RPC and WebSocket mux, with the same API as the browser
+//! transport. Network I/O runs on tokio; mux callbacks run on gpui's
+//! foreground thread, where the browser's DOM events would have run them.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::OnceLock;
+
+use futures::{SinkExt as _, StreamExt as _};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use tokio_tungstenite::tungstenite::{self, Message};
+
+const MAX_RPC_BYTES: u32 = 1024 * 1024;
+const MAX_MUX_BYTES: usize = 1024 * 1024;
+
+/// The owned Host this window talks to: its origin, its `Cookie` header and
+/// the runtime that performs the I/O.
+pub(crate) struct Connection {
+    pub base_url: String,
+    pub cookie: String,
+    pub runtime: tokio::runtime::Handle,
+}
+
+static CONNECTION: OnceLock<(Connection, reqwest::Client)> = OnceLock::new();
+
+thread_local! {
+    static FOREGROUND: RefCell<Option<gpui::ForegroundExecutor>> = const { RefCell::new(None) };
+}
+
+/// Bind the transport to a ready Host. Call once, on the gpui main thread.
+pub(crate) fn connect(connection: Connection, foreground: gpui::ForegroundExecutor) {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("http client");
+    let _ = CONNECTION.set((connection, client));
+    FOREGROUND.with_borrow_mut(|slot| *slot = Some(foreground));
+}
+
+fn connection() -> Result<&'static (Connection, reqwest::Client), String> {
+    CONNECTION.get().ok_or_else(|| "desktop Host is not connected".to_owned())
+}
+
+fn absolute(base: &str, url: &str) -> String {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        url.to_owned()
+    } else {
+        format!("{}/{}", base.trim_end_matches('/'), url.trim_start_matches('/'))
+    }
+}
+
+fn origin(base: &str) -> &str {
+    base.trim_end_matches('/')
+}
+
+#[derive(Deserialize)]
+struct RpcEnvelope<T> {
+    #[serde(rename = "rpcId")]
+    rpc_id: String,
+    result: RpcResult<T>,
+}
+
+#[derive(Deserialize)]
+struct RpcResult<T> {
+    ok: bool,
+    value: Option<T>,
+    error: Option<Value>,
+}
+
+/// Run one request on tokio and return status, content type and body.
+async fn send(
+    method: reqwest::Method,
+    url: String,
+    body: Option<String>,
+    limit: u32,
+) -> Result<(u16, String, Vec<u8>), String> {
+    let (connection, client) = connection()?;
+    let mut request = client
+        .request(method, absolute(&connection.base_url, &url))
+        .header(reqwest::header::COOKIE, &connection.cookie)
+        .header(reqwest::header::ORIGIN, origin(&connection.base_url));
+    if let Some(body) = body {
+        request = request
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body);
+    }
+    connection
+        .runtime
+        .spawn(async move {
+            let response = request.send().await.map_err(|error| error.to_string())?;
+            let status = response.status().as_u16();
+            let content_type = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default()
+                .to_owned();
+            let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+            if bytes.len() > limit as usize {
+                return Err(format!("{url} response exceeded {limit} bytes"));
+            }
+            Ok((status, content_type, bytes.to_vec()))
+        })
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+pub async fn http(method: &str, url: &str) -> Result<(u16, String), String> {
+    let (status, _, bytes) = http_bytes(method, url, MAX_RPC_BYTES).await?;
+    Ok((status, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+pub async fn http_bytes(method: &str, url: &str, limit: u32) -> Result<(u16, String, Vec<u8>), String> {
+    let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|error| error.to_string())?;
+    send(method, url.to_owned(), None, limit).await
+}
+
+pub async fn unary<T: DeserializeOwned>(method: &'static str, args: Value) -> Result<T, String> {
+    unary_optional(method, args)
+        .await?
+        .ok_or_else(|| format!("{method} returned no value"))
+}
+
+pub async fn call(method: &'static str, args: Value) -> Result<(), String> {
+    unary_optional::<serde::de::IgnoredAny>(method, args)
+        .await
+        .map(|_| ())
+}
+
+pub async fn read_file_bytes(session: &str, path: &str) -> Result<Vec<u8>, String> {
+    read_related_bytes(session, path, None)
+        .await
+        .map(|(_, data)| data)
+}
+
+pub async fn read_related_bytes(
+    session: &str,
+    path: &str,
+    base: Option<&str>,
+) -> Result<(String, Vec<u8>), String> {
+    const RANGE: u64 = 256 * 1024;
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Part {
+        absolute_path: String,
+        version: String,
+        data: Vec<u8>,
+        eof: bool,
+    }
+    let mut data = Vec::new();
+    let mut version = None;
+    loop {
+        let mut options = json!({"range": {"offset": data.len(), "length": RANGE}});
+        if let Some(base) = base {
+            options["baseFile"] = json!(base);
+        }
+        let part = unary::<Part>(
+            "workspaceFiles/readBytes",
+            json!({"workspaceFileScopeId": session, "path": path, "options": options}),
+        )
+        .await?;
+        if version.get_or_insert_with(|| part.version.clone()) != &part.version {
+            return Err(format!("{path} changed while it was read"));
+        }
+        let empty = part.data.is_empty();
+        data.extend(part.data);
+        if part.eof || empty {
+            return Ok((part.absolute_path, data));
+        }
+    }
+}
+
+pub async fn unary_optional<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+) -> Result<Option<T>, String> {
+    unary_result(method, args)
+        .await
+        .map_err(|error| match error {
+            UnaryFailure::Transport(message) => message,
+            UnaryFailure::Remote(error) => {
+                let message = error
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("request failed");
+                format!("{method}: {message}")
+            }
+        })
+}
+
+pub(crate) enum UnaryFailure {
+    Transport(String),
+    Remote(Value),
+}
+
+impl From<String> for UnaryFailure {
+    fn from(message: String) -> Self {
+        Self::Transport(message)
+    }
+}
+
+impl From<&str> for UnaryFailure {
+    fn from(message: &str) -> Self {
+        Self::Transport(message.to_owned())
+    }
+}
+
+pub(crate) async fn unary_result<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+) -> Result<Option<T>, UnaryFailure> {
+    let rpc_id = uuid::Uuid::new_v4().to_string();
+    let body = json!({
+        "type": "client-request",
+        "rpcId": rpc_id,
+        "method": method,
+        "payload": {"args": args},
+    });
+    let (status, _, bytes) = send(
+        reqwest::Method::POST,
+        format!("/api/{method}"),
+        Some(body.to_string()),
+        MAX_RPC_BYTES,
+    )
+    .await?;
+    if !(200..300).contains(&status) {
+        return Err(format!("{method} returned HTTP {status}").into());
+    }
+    let envelope: RpcEnvelope<T> =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{method}: {e}"))?;
+    if envelope.rpc_id != rpc_id {
+        return Err(format!("{method} returned a mismatched RPC id").into());
+    }
+    if envelope.result.ok {
+        return Ok(envelope.result.value);
+    }
+    Err(UnaryFailure::Remote(
+        envelope.result.error.unwrap_or_default(),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(rename_all_fields = "camelCase")]
+enum Frame {
+    Item {
+        stream_id: String,
+        value: Value,
+    },
+    Error {
+        stream_id: String,
+        error: Value,
+    },
+    End {
+        stream_id: String,
+    },
+    #[serde(other)]
+    Other,
+}
+
+enum SocketEvent {
+    Text(String),
+    Closed(String),
+}
+
+/// One mux connection. Dropping it closes the socket and stops callbacks.
+pub struct Mux {
+    first_stream: String,
+    uplink: futures::channel::mpsc::UnboundedSender<String>,
+    io: tokio::task::AbortHandle,
+    _deliver: gpui::Task<()>,
+}
+
+impl Mux {
+    pub fn open(
+        endpoints: &[(&'static str, Value)],
+        on_item: impl Fn(&'static str, Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+    ) -> Result<Self, String> {
+        Self::open_inner(endpoints, on_item, on_error, None::<fn()>)
+    }
+
+    pub fn open_finite(
+        endpoint: &'static str,
+        args: Value,
+        on_item: impl Fn(Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+        on_end: impl Fn() + 'static,
+    ) -> Result<Self, String> {
+        Self::open_inner(
+            &[(endpoint, args)],
+            move |_, value| on_item(value),
+            on_error,
+            Some(on_end),
+        )
+    }
+
+    pub fn send(&self, value: Value) -> Result<(), String> {
+        let frame = json!({"type": "item", "streamId": self.first_stream, "value": value});
+        self.uplink
+            .unbounded_send(frame.to_string())
+            .map_err(|_| "Host event connection closed".to_owned())
+    }
+
+    fn open_inner(
+        endpoints: &[(&'static str, Value)],
+        on_item: impl Fn(&'static str, Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+        on_end: Option<impl Fn() + 'static>,
+    ) -> Result<Self, String> {
+        let (connection, _) = connection()?;
+        let foreground = FOREGROUND
+            .with_borrow(Clone::clone)
+            .ok_or("mux opened off the gpui main thread")?;
+        let request = {
+            use tungstenite::client::IntoClientRequest;
+            use tungstenite::http::HeaderValue;
+            let base = origin(&connection.base_url);
+            let url = format!("{}/api/remote.mux", base.replacen("http", "ws", 1));
+            let mut request = url.into_client_request().map_err(|error| error.to_string())?;
+            for (name, value) in [("cookie", connection.cookie.as_str()), ("origin", base)] {
+                let value = HeaderValue::from_str(value).map_err(|error| error.to_string())?;
+                request.headers_mut().insert(name, value);
+            }
+            request
+        };
+
+        let streams: Vec<_> = endpoints
+            .iter()
+            .map(|(endpoint, _)| (*endpoint, uuid::Uuid::new_v4().to_string()))
+            .collect();
+        let open_frames: Vec<_> = streams
+            .iter()
+            .zip(endpoints)
+            .map(|((endpoint, id), (_, args))| {
+                json!({
+                    "type": "open",
+                    "streamId": id,
+                    "endpoint": endpoint,
+                    "payload": {"args": args},
+                })
+                .to_string()
+            })
+            .collect();
+        let first_stream = streams.first().map_or_else(String::new, |(_, id)| id.clone());
+
+        let (uplink, mut uplink_rx) = futures::channel::mpsc::unbounded::<String>();
+        let (events, mut events_rx) = futures::channel::mpsc::unbounded::<SocketEvent>();
+        let io = connection.runtime.spawn(async move {
+            let closed = |events: &futures::channel::mpsc::UnboundedSender<SocketEvent>, why: String| {
+                let _ = events.unbounded_send(SocketEvent::Closed(why));
+            };
+            let mut socket = match tokio_tungstenite::connect_async(request).await {
+                Ok((socket, _)) => socket,
+                Err(error) => return closed(&events, format!("Host event connection failed ({error})")),
+            };
+            for frame in open_frames {
+                if let Err(error) = socket.send(Message::text(frame)).await {
+                    return closed(&events, error.to_string());
+                }
+            }
+            loop {
+                tokio::select! {
+                    message = socket.next() => match message {
+                        Some(Ok(Message::Text(text))) => {
+                            if events.unbounded_send(SocketEvent::Text(text.to_string())).is_err() {
+                                return;
+                            }
+                        }
+                        Some(Ok(Message::Close(frame))) => {
+                            let code = frame.map_or(1005, |frame| u16::from(frame.code));
+                            return closed(&events, format!("Host event connection closed ({code})"));
+                        }
+                        Some(Ok(Message::Binary(_))) => {
+                            let _ = events.unbounded_send(SocketEvent::Text(String::new()));
+                        }
+                        Some(Ok(_)) => {}
+                        Some(Err(error)) => return closed(&events, format!("Host event connection closed ({error})")),
+                        None => return closed(&events, "Host event connection closed (1006)".into()),
+                    },
+                    frame = uplink_rx.next() => match frame {
+                        Some(frame) => {
+                            if let Err(error) = socket.send(Message::text(frame)).await {
+                                return closed(&events, error.to_string());
+                            }
+                        }
+                        None => {
+                            let _ = socket.close(None).await;
+                            return;
+                        }
+                    },
+                }
+            }
+        });
+        let io = io.abort_handle();
+        let stop = io.clone();
+
+        let failed = Rc::new(Cell::new(false));
+        let deliver = foreground.spawn(async move {
+            let fail = |message: String| {
+                if !failed.replace(true) {
+                    on_error(message);
+                }
+            };
+            while let Some(event) = events_rx.next().await {
+                let data = match event {
+                    SocketEvent::Closed(why) => {
+                        fail(why);
+                        break;
+                    }
+                    SocketEvent::Text(data) => data,
+                };
+                let frame = if data.is_empty() {
+                    Err("non-text mux frame")
+                } else if data.len() > MAX_MUX_BYTES {
+                    Err("mux frame exceeded the size limit")
+                } else {
+                    serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame")
+                };
+                match frame {
+                    Ok(Frame::Item { stream_id, value }) => {
+                        if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                            on_item(endpoint, value);
+                        }
+                    }
+                    Ok(Frame::Error { stream_id, error }) => {
+                        if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                            let error = error
+                                .get("message")
+                                .and_then(Value::as_str)
+                                .unwrap_or("stream failed");
+                            fail(format!("{endpoint}: {error}"));
+                            break;
+                        }
+                    }
+                    Ok(Frame::End { stream_id }) => {
+                        if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                            if let Some(on_end) = &on_end {
+                                failed.set(true);
+                                on_end();
+                            } else {
+                                fail(format!("{endpoint} stream ended"));
+                            }
+                            break;
+                        }
+                    }
+                    Ok(Frame::Other) => {}
+                    Err(error) => {
+                        fail(error.to_owned());
+                        break;
+                    }
+                }
+            }
+            stop.abort();
+        });
+        Ok(Self {
+            first_stream,
+            uplink,
+            io,
+            _deliver: deliver,
+        })
+    }
+}
+
+impl Drop for Mux {
+    fn drop(&mut self) {
+        self.io.abort();
+    }
+}

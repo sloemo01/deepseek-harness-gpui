@@ -515,7 +515,7 @@ impl Hero {
             .collect();
         if !hit.quoted && !drilled {
             let current_cwd = self.sessions.cwd_of(session);
-            let now = js_sys::Date::now() as i64;
+            let now = crate::platform::date_now() as i64;
             let section = t.t(CopyKey::SectionSessions);
             let mut rows: Vec<_> = self
                 .sessions

@@ -8,6 +8,7 @@ members = [
     "apps/dsh",
     "apps/dsh-gpui",
     "apps/dsh-gpui-web",
+    "apps/dsh-gpui-web/web-sys-native",
     "apps/plugin-market-generator",
     "apps/web",
     "crates/account/deepseek-account",

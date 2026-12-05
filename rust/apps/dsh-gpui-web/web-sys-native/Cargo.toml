@@ -1,0 +1,8 @@
+[package]
+name = "dsh-web-sys-native"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+web-sys = { workspace = true, features = ["ClipboardEvent", "CloseEvent", "CssStyleDeclaration", "EventTarget", "Node", "console", "Event", "Headers", "Location", "MessageEvent", "Navigator", "Screen", "UrlSearchParams", "Request", "RequestCredentials", "RequestInit", "Blob", "File", "FileList", "HtmlInputElement", "BlobPropertyBag", "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DragEvent", "Element", "FileSystemEntry", "HtmlAnchorElement", "HtmlIFrameElement", "HtmlElement", "HtmlImageElement", "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "ImageBitmap", "ImageData", "TextMetrics", "RequestMode", "Response", "Storage", "Url", "WebSocket", "Window", "MediaDevices", "MediaStream", "MediaStreamTrack", "MediaStreamConstraints", "MediaTrackConstraints", "MediaStreamAudioSourceNode", "AudioContext", "AudioContextState", "AnalyserNode", "AudioNode", "AudioDestinationNode", "ScriptProcessorNode", "AudioProcessingEvent", "AudioBuffer", "DomException", "MediaTrackSettings", "MediaDeviceInfo", "MediaDeviceKind", "ProgressEvent", "XmlHttpRequest", "XmlHttpRequestUpload"] }

@@ -96,7 +96,7 @@ impl HomeWhale {
             }
         }
         state.last_fill.set(state.last_fill.get().next());
-        state.started.set(Some(js_sys::Date::now()));
+        state.started.set(Some(crate::platform::date_now()));
         true
     }
 
@@ -118,7 +118,7 @@ impl HomeWhale {
         let Some(started) = state.started.get() else {
             return;
         };
-        let elapsed = Duration::from_secs_f64((js_sys::Date::now() - started).max(0.0) / 1000.0);
+        let elapsed = Duration::from_secs_f64((crate::platform::date_now() - started).max(0.0) / 1000.0);
         let Some(frame) = playback_frame_at(
             Duration::ZERO,
             elapsed,

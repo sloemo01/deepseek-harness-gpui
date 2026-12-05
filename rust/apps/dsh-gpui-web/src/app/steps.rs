@@ -131,7 +131,7 @@ pub(super) fn opened(key: &str, running: bool) {
 
 /// The title on screen: each one stays at least [`TITLE_HOLD_MS`].
 fn held_title(key: &str, next: &LiveTitle) -> LiveTitle {
-    let now = js_sys::Date::now();
+    let now = crate::platform::date_now();
     TITLES.with_borrow_mut(|titles| match titles.get_mut(key) {
         Some((shown, since)) => {
             if shown != next && now - *since >= TITLE_HOLD_MS {
@@ -172,7 +172,7 @@ fn leading(
         return seat.child(icon(glyph).size(size).color(color));
     }
     let turned = TURNED.with_borrow(|turned| turned.get(key).copied());
-    let fading = turned.is_some_and(|at| js_sys::Date::now() - at < FADE_MS);
+    let fading = turned.is_some_and(|at| crate::platform::date_now() - at < FADE_MS);
     if !fading || super::motion::reduced() {
         let glyph = if hot { "chevron-down-outline" } else { glyph };
         return seat.child(icon(glyph).size(size).color(color));
@@ -210,7 +210,7 @@ pub(super) fn track_hover(key: &str) -> impl Fn(&bool, &mut Window, &mut App) + 
                 return false;
             }
             let left = std::mem::replace(hovered, hovering.then(|| key.clone()));
-            let now = js_sys::Date::now();
+            let now = crate::platform::date_now();
             TURNED.with_borrow_mut(|turned| {
                 turned.retain(|_, at| now - *at < FADE_MS);
                 turned.extend(left.into_iter().chain([key.clone()]).map(|key| (key, now)));

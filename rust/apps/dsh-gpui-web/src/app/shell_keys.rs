@@ -169,7 +169,7 @@ impl Hero {
             self.stop_press = None;
             return;
         }
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         match self.stop_press.take() {
             Some(first) if first.session == session && now <= first.deadline => {
                 cx.stop_propagation();

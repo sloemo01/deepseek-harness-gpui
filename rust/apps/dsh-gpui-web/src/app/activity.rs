@@ -1308,7 +1308,7 @@ impl Activity {
                             .and_then(Value::as_str)
                             .unwrap_or_default()
                             .to_owned(),
-                        deadline_ms: js_sys::Date::now() as i64 + delay_ms as i64,
+                        deadline_ms: crate::platform::date_now() as i64 + delay_ms as i64,
                         started: false,
                         cancelled: false,
                     };

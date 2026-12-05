@@ -747,7 +747,7 @@ impl Hero {
             request: request.clone(),
             text: text.to_owned().into(),
             attached: super::message_images::from_files(&self.turn.attachments),
-            time: js_sys::Date::now() as i64,
+            time: crate::platform::date_now() as i64,
             queued,
             accepted: false,
         });

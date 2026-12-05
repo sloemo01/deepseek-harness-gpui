@@ -179,13 +179,7 @@ pub(super) struct Fields {
 }
 
 fn today() -> jiff::civil::Date {
-    let now = js_sys::Date::new_0();
-    jiff::civil::Date::new(
-        now.get_full_year() as i16,
-        (now.get_month() + 1) as i8,
-        now.get_date() as i8,
-    )
-    .unwrap_or(jiff::civil::Date::constant(2000, 1, 1))
+    crate::platform::local_today()
 }
 
 /// IANA zone names the browser knows.
@@ -252,7 +246,7 @@ fn intl_zone_name(zone: &str, locale: &str, at: i64) -> Option<String> {
 
 /// The zone's offset and name, marked when it is this computer's own.
 fn zone_text(zone: &str, system: &str, t: &TaskManagerCopy) -> String {
-    let name = zone_label_with(zone, t, js_sys::Date::now() as i64, &BrowserZones);
+    let name = zone_label_with(zone, t, crate::platform::date_now() as i64, &BrowserZones);
     if zone == system {
         format!("{name}{}", t.t_key("rule.zone.system", None))
     } else {
@@ -465,7 +459,7 @@ impl AutomationPage {
         cx: &mut Context<Self>,
     ) -> ZoneMenu {
         let system = system_zone();
-        let now = js_sys::Date::now() as i64;
+        let now = crate::platform::date_now() as i64;
         let mut catalog: Vec<ZoneRow> = Vec::new();
         let mut rows = std::collections::HashMap::new();
         for zone in zone_choices(current, &system, now, zone_inventory().as_deref()) {

@@ -25,18 +25,23 @@ name = "dsh-gpui-web-llm-mock"
 path = "src/bin/dsh-gpui-web-llm-mock.rs"
 required-features = ["composer-e2e"]
 
+[[bin]]
+name = "dsh-native"
+path = "src/bin/dsh-native.rs"
+
 [features]
-native-text-fixture = ["dep:gpui", "dep:woff2-patched"]
-composer-e2e = ["dep:dsh-test-support-llm-mock-server", "dep:tokio"]
+native-text-fixture = []
+composer-e2e = ["dep:dsh-test-support-llm-mock-server"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 brotli = "7"
+dsh-host = { path = "../../crates/host", default-features = false }
+reqwest = { workspace = true }
+tokio-tungstenite = { workspace = true }
 dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
-tokio = { workspace = true, optional = true }
-gpui = { workspace = true, optional = true }
-woff2-patched = { version = "0.4", optional = true }
+tokio = { workspace = true }
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[dependencies]
 async-trait = { workspace = true }
 console_error_panic_hook = "0.1.7"
 gpui = { workspace = true }
@@ -93,5 +98,12 @@ two-face = { version = "0.5.3", default-features = false, features = ["syntect-f
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
-web-sys = { workspace = true, features = ["ClipboardEvent", "CloseEvent", "CssStyleDeclaration", "EventTarget", "Node", "console", "Event", "Headers", "Location", "MessageEvent", "Navigator", "Screen", "UrlSearchParams", "Request", "RequestCredentials", "RequestInit", "Blob", "File", "FileList", "HtmlInputElement", "BlobPropertyBag", "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DragEvent", "Element", "FileSystemEntry", "HtmlAnchorElement", "HtmlIFrameElement", "HtmlElement", "HtmlImageElement", "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "ImageBitmap", "ImageData", "TextMetrics", "RequestMode", "Response", "Storage", "Url", "WebSocket", "Window", "MediaDevices", "MediaStream", "MediaStreamTrack", "MediaStreamConstraints", "MediaTrackConstraints", "MediaStreamAudioSourceNode", "AudioContext", "AudioContextState", "AnalyserNode", "AudioNode", "AudioDestinationNode", "ScriptProcessorNode", "AudioProcessingEvent", "AudioBuffer", "DomException", "MediaTrackSettings", "MediaDeviceInfo", "MediaDeviceKind", "ProgressEvent", "XmlHttpRequest", "XmlHttpRequestUpload"] }
 woff2-patched = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+workspace = true
+features = ["ClipboardEvent", "CloseEvent", "CssStyleDeclaration", "EventTarget", "Node", "console", "Event", "Headers", "Location", "MessageEvent", "Navigator", "Screen", "UrlSearchParams", "Request", "RequestCredentials", "RequestInit", "Blob", "File", "FileList", "HtmlInputElement", "BlobPropertyBag", "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DragEvent", "Element", "FileSystemEntry", "HtmlAnchorElement", "HtmlIFrameElement", "HtmlElement", "HtmlImageElement", "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "ImageBitmap", "ImageData", "TextMetrics", "RequestMode", "Response", "Storage", "Url", "WebSocket", "Window", "MediaDevices", "MediaStream", "MediaStreamTrack", "MediaStreamConstraints", "MediaTrackConstraints", "MediaStreamAudioSourceNode", "AudioContext", "AudioContextState", "AnalyserNode", "AudioNode", "AudioDestinationNode", "ScriptProcessorNode", "AudioProcessingEvent", "AudioBuffer", "DomException", "MediaTrackSettings", "MediaDeviceInfo", "MediaDeviceKind", "ProgressEvent", "XmlHttpRequest", "XmlHttpRequestUpload"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.dsh-web-sys-native]
+package = "dsh-web-sys-native"
+path = "web-sys-native"

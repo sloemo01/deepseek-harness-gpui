@@ -1236,7 +1236,7 @@ fn running_divider(l1: gpui::Rgba, l2: gpui::Rgba) -> gpui::Rgba {
 }
 
 fn now_ms() -> i64 {
-    js_sys::Date::now() as i64
+    crate::platform::date_now() as i64
 }
 
 fn clock(time: Option<i64>) -> Option<SharedString> {
@@ -4157,6 +4157,12 @@ pub(super) const PERMISSION_LABEL_MIN_ROW: f32 = 460.0;
 /// Oracle `AgentPresetLabel` container query on the header title row.
 pub(super) const PRESET_LABEL_MIN_ROW: f32 = 540.0;
 
+#[cfg(not(target_arch = "wasm32"))]
+fn permission_label_width(_: &str) -> Option<gpui::Pixels> {
+    None
+}
+
+#[cfg(target_arch = "wasm32")]
 fn permission_label_width(text: &str) -> Option<gpui::Pixels> {
     thread_local! {
         static CONTEXT: OnceCell<Option<web_sys::OffscreenCanvasRenderingContext2d>> =
@@ -4508,9 +4514,7 @@ fn load_whale_frames(color: [u8; 4]) -> image::ImageResult<WhaleFrames> {
 
 fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
     let size = px(font_size);
-    let forced_colors = web_sys::window()
-        .and_then(|window| window.match_media("(forced-colors: active)").ok().flatten())
-        .is_some_and(|query| query.matches());
+    let forced_colors = crate::platform::forced_colors();
     if !super::motion::reduced() && !forced_colors {
         thread_local! {
             static WHALE: RefCell<HashMap<[u8; 4], Option<Rc<WhaleFrames>>>> = RefCell::default();
@@ -4662,11 +4666,13 @@ pub(super) fn shimmer_text(
                 if report_phase {
                     crate::diagnostics::set_running_shimmer_step(step as u8);
                 }
+                #[cfg(not(target_arch = "wasm32"))]
+                let _ = tint;
+                #[cfg(target_arch = "wasm32")]
                 if step > 0.0 && step < 48.0 {
-                    text.with_glyph_highlight(tint, -1.0 + step / 24.0)
-                } else {
-                    text
+                    return text.with_glyph_highlight(tint, -1.0 + step / 24.0);
                 }
+                text
             },
         )
         .with_delay(Duration::from_millis(300))

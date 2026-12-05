@@ -1310,6 +1310,7 @@ impl Hero {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 pub fn start() {
     crate::diagnostics::init_logging();
@@ -1319,18 +1320,61 @@ pub fn start() {
     });
     Application::new()
         .with_assets(DshAssets::new())
-        .run(|cx: &mut App| {
-            crate::fonts::register(cx);
-            dsh_ui_prelude::init(cx, appearance(cx.window_appearance()), Locale::En);
-            cx.update_global::<Theme, _>(|theme, _| {
-                theme.typography.text_family = crate::fonts::TEXT_FAMILY.into();
-                theme.typography.code_family = crate::fonts::CODE_FAMILY.into();
-            });
-            cx.open_window(WindowOptions::default(), |window, cx| {
-                crate::diagnostics::install_global_hook(window.to_async(cx));
-                pages::install_pages_hook();
-                cx.new(|cx| Hero::new(window, cx))
+        .run(|cx: &mut App| boot(cx, WindowOptions::default()));
+}
+
+/// Native entry: the same `Hero` as the browser, talking to an owned Host.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_native(
+    base_url: String,
+    cookie: String,
+    runtime: tokio::runtime::Handle,
+    on_quit: impl FnOnce() + 'static,
+) {
+    Application::new()
+        .with_assets(DshAssets::new())
+        .run(move |cx: &mut App| {
+            crate::platform::install(cx);
+            crate::transport::connect(
+                crate::transport::Connection { base_url, cookie, runtime },
+                cx.foreground_executor().clone(),
+            );
+            let on_quit = std::cell::RefCell::new(Some(on_quit));
+            cx.on_app_quit(move |_| {
+                if let Some(on_quit) = on_quit.borrow_mut().take() {
+                    on_quit();
+                }
+                async {}
             })
-            .expect("opening the browser window failed");
+            .detach();
+            let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1440.0), gpui::px(900.0)), cx);
+            boot(
+                cx,
+                WindowOptions {
+                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                    titlebar: Some(gpui::TitlebarOptions {
+                        title: Some("DSH".into()),
+                        appears_transparent: true,
+                        traffic_light_position: Some(gpui::point(gpui::px(12.0), gpui::px(12.0))),
+                    }),
+                    ..WindowOptions::default()
+                },
+            );
+            cx.activate(true);
         });
+}
+
+fn boot(cx: &mut App, options: WindowOptions) {
+    crate::fonts::register(cx);
+    dsh_ui_prelude::init(cx, appearance(cx.window_appearance()), Locale::En);
+    cx.update_global::<Theme, _>(|theme, _| {
+        theme.typography.text_family = crate::fonts::TEXT_FAMILY.into();
+        theme.typography.code_family = crate::fonts::CODE_FAMILY.into();
+    });
+    cx.open_window(options, |window, cx| {
+        crate::diagnostics::install_global_hook(window.to_async(cx));
+        pages::install_pages_hook();
+        cx.new(|cx| Hero::new(window, cx))
+    })
+    .expect("opening the window failed");
 }

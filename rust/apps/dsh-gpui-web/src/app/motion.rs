@@ -32,14 +32,7 @@ fn ease_in_out(t: f32) -> f32 {
 }
 
 pub(super) fn reduced() -> bool {
-    web_sys::window()
-        .and_then(|window| {
-            window
-                .match_media("(prefers-reduced-motion: reduce)")
-                .ok()
-                .flatten()
-        })
-        .is_some_and(|query| query.matches())
+    crate::platform::reduced_motion()
 }
 
 /// Fade a menu surface in.
@@ -117,7 +110,7 @@ thread_local! {
 /// Whether `key` flipped to `open` within the last `ms`. A mark drawn for the
 /// first time has not flipped, so scrolling a row into view never animates it.
 fn flipping(key: &str, open: bool, ms: u64) -> bool {
-    let now = js_sys::Date::now();
+    let now = crate::platform::date_now();
     FLIPS.with_borrow_mut(|flips| {
         let (was, at) = flips.entry(key.to_owned()).or_insert((open, 0.0));
         if *was != open {

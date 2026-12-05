@@ -518,7 +518,8 @@ struct Listener {
 
 /// The page's paste and drag listeners, removed when dropped.
 pub(super) struct FileEvents {
-    document: web_sys::Document,
+    /// The page's document; absent natively, where gpui delivers drops.
+    document: Option<web_sys::Document>,
     listeners: Vec<Listener>,
     /// Whether the composer is on the page and takes files.
     mounted: Rc<Cell<bool>>,
@@ -529,9 +530,11 @@ pub(super) struct FileEvents {
 
 impl Drop for FileEvents {
     fn drop(&mut self) {
+        let Some(document) = &self.document else {
+            return;
+        };
         for Listener { kind, callback } in &self.listeners {
-            let _ = self
-                .document
+            let _ = document
                 .remove_event_listener_with_callback(kind, callback.as_ref().unchecked_ref());
         }
     }
@@ -541,9 +544,7 @@ impl FileEvents {
     /// Files pasted into or dropped on the page. Only the window's own chat
     /// listens; it passes them on to a side chat that has the focus.
     pub(super) fn install(listen: bool, window: &Window, cx: &mut Context<Hero>) -> Self {
-        let document = web_sys::window()
-            .and_then(|window| window.document())
-            .expect("the client runs in a page");
+        let document = web_sys::window().and_then(|window| window.document());
         let (send, mut receive) = mpsc::unbounded();
         cx.spawn_in(window, async move |hero, cx| {
             while let Some(event) = receive.next().await {
@@ -582,7 +583,7 @@ impl FileEvents {
             dragging: false,
             center: Rc::default(),
         };
-        if !listen {
+        if !listen || events.document.is_none() {
             return events;
         }
         let (mounted, pasted) = (events.mounted.clone(), send.clone());
@@ -636,6 +637,8 @@ impl FileEvents {
     fn listen(&mut self, kind: &'static str, handler: impl FnMut(web_sys::Event) + 'static) {
         let callback = Closure::<dyn FnMut(web_sys::Event)>::new(handler);
         self.document
+            .as_ref()
+            .expect("listen runs only with a document")
             .add_event_listener_with_callback(kind, callback.as_ref().unchecked_ref())
             .expect("document events take listeners");
         self.listeners.push(Listener { kind, callback });

@@ -125,7 +125,7 @@ impl LineMark {
             offset.x,
             (offset.y + viewport.top() - row.top()).clamp(-scroll.max_offset().height, px(0.0)),
         ));
-        self.started.set(Some((js_sys::Date::now(), viewport.size)));
+        self.started.set(Some((crate::platform::date_now(), viewport.size)));
         window.request_animation_frame();
     }
 
@@ -137,7 +137,7 @@ impl LineMark {
             self.started.set(Some((f64::NEG_INFINITY, size)));
             return 0.0;
         }
-        let opacity = line_mark_opacity(js_sys::Date::now() - start);
+        let opacity = line_mark_opacity(crate::platform::date_now() - start);
         if opacity > 0.0 {
             window.request_animation_frame();
         }
@@ -1038,14 +1038,14 @@ impl Panels {
 
     fn reveal(&mut self, tab: Tab, replace_start: bool, already_open: bool) {
         if already_open && self.active_tab() == Some(&tab) {
-            self.flash = Some((FlashTarget::Dock(self.selected), js_sys::Date::now()));
+            self.flash = Some((FlashTarget::Dock(self.selected), crate::platform::date_now()));
         }
         self.open(tab, replace_start);
     }
 
     fn flash_opacity(&self, target: FlashTarget) -> Option<f32> {
         let (flashing, start) = self.flash?;
-        let progress = ((js_sys::Date::now() - start) / FLASH_MS) as f32;
+        let progress = ((crate::platform::date_now() - start) / FLASH_MS) as f32;
         (flashing == target && progress < 1.0).then(|| {
             if super::motion::reduced() {
                 1.0
@@ -1449,7 +1449,7 @@ impl Hero {
     }
 
     fn slide_right(&mut self, open: bool) {
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let from = self.panels.visible_fraction(now);
         self.panels.open = open;
         if !open && matches!(self.panels.flash, Some((FlashTarget::Dock(_), _))) {
@@ -2419,7 +2419,7 @@ impl Hero {
         }
         let path = self.workspace_relative(path);
         if self.panels.float.as_ref() == Some(&path) {
-            self.panels.flash = Some((FlashTarget::Floating, js_sys::Date::now()));
+            self.panels.flash = Some((FlashTarget::Floating, crate::platform::date_now()));
         } else if matches!(self.panels.flash, Some((FlashTarget::Floating, _))) {
             self.panels.flash = None;
         }
@@ -2648,7 +2648,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         crate::diagnostics::clear_file_targets();
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         if let Some((_, start)) = self.panels.flash {
             if now - start < FLASH_MS {
                 window.request_animation_frame();
@@ -2902,7 +2902,7 @@ impl Hero {
                         && point.y >= drag.bounds.top() + px(HEADER_ROW);
                     let previous = hero.panels.tab_drop_hint;
                     if inside && previous.is_none_or(|(pane, _)| pane != ix) {
-                        hero.panels.tab_drop_hint = Some((ix, js_sys::Date::now()));
+                        hero.panels.tab_drop_hint = Some((ix, crate::platform::date_now()));
                         cx.notify();
                     } else if !inside && previous.is_some_and(|(pane, _)| pane == ix) {
                         hero.panels.tab_drop_hint = None;

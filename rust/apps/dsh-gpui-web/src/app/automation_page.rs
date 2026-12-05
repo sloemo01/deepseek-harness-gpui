@@ -132,11 +132,7 @@ fn copy(cx: &App) -> TaskManagerCopy {
 }
 
 fn system_zone() -> String {
-    js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new())
-        .resolved_options()
-        .pipe(|options| js_sys::Reflect::get(&options, &"timeZone".into()).ok())
-        .and_then(|zone| zone.as_string())
-        .unwrap_or_else(|| "UTC".to_owned())
+    crate::platform::system_zone_name()
 }
 
 /// A whole number of hours, minutes or seconds in the locale's own words.
@@ -148,17 +144,7 @@ fn interval_text(seconds: u64, locale: &str) -> String {
     } else {
         ("second", 1)
     };
-    let value = seconds / size;
-    let options = js_sys::Object::new();
-    for (key, setting) in [("style", "unit"), ("unit", unit), ("unitDisplay", "long")] {
-        let _ = js_sys::Reflect::set(&options, &key.into(), &setting.into());
-    }
-    js_sys::Intl::NumberFormat::new(&js_sys::Array::of1(&locale.into()), &options)
-        .format()
-        .call1(&wasm_bindgen::JsValue::UNDEFINED, &(value as f64).into())
-        .ok()
-        .and_then(|text| text.as_string())
-        .unwrap_or_else(|| format!("{value} {unit}"))
+    crate::platform::unit_text(seconds / size, unit, locale)
 }
 
 trait Pipe: Sized {
@@ -840,7 +826,7 @@ impl AutomationPage {
         let pending = detail.pending;
         let executing = task.execution_active == Some(true);
         let tab = detail.tab;
-        let now = js_sys::Date::now() as i64;
+        let now = crate::platform::date_now() as i64;
         let locale = t.t_key("time.locale", None);
 
         let tab_button = |id: &'static str, value: DetailTab, key: &str| {
@@ -1534,7 +1520,7 @@ impl Render for AutomationPage {
             self.state == CatalogState::Ready,
             selected.as_deref(),
             self.clearing,
-            js_sys::Date::now() as i64,
+            crate::platform::date_now() as i64,
             &locale,
             &zone,
             Some((

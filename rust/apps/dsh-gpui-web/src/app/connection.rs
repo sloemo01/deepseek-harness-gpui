@@ -51,7 +51,7 @@ impl Hero {
         self.link_gen += 1;
         let generation = self.link_gen;
         if matches!(self.link, Link::Connected | Link::Fading) {
-            self.link_shown_at = js_sys::Date::now();
+            self.link_shown_at = crate::platform::date_now();
         }
         self.link = Link::Connecting;
         let delay = backoff(self.link_attempt);
@@ -121,7 +121,7 @@ impl Hero {
         self.forward_page_event(&json!({ "event": "connection/reset" }), cx);
         self.link_gen += 1;
         let generation = self.link_gen;
-        let hold = (CONNECTING_MIN_MS - (js_sys::Date::now() - self.link_shown_at)).max(0.0);
+        let hold = (CONNECTING_MIN_MS - (crate::platform::date_now() - self.link_shown_at)).max(0.0);
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(hold as u64))

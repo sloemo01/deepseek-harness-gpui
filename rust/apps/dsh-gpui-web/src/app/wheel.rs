@@ -58,7 +58,7 @@ pub(super) fn scroll(
     let offset = handle.offset();
     let next = (offset.y + delta.y).clamp(-handle.max_offset().height, px(0.0));
     let moves = next != offset.y;
-    if !LATCH.with_borrow_mut(|latch| latch.take(key, moves, js_sys::Date::now())) {
+    if !LATCH.with_borrow_mut(|latch| latch.take(key, moves, crate::platform::date_now())) {
         return;
     }
     if moves {
@@ -70,7 +70,7 @@ pub(super) fn scroll(
 
 /// Note that the transcript received a wheel event.
 pub(super) fn reached_transcript() {
-    LATCH.with_borrow_mut(|latch| latch.pass(js_sys::Date::now()));
+    LATCH.with_borrow_mut(|latch| latch.pass(crate::platform::date_now()));
 }
 
 #[cfg(test)]

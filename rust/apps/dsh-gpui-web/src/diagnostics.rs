@@ -4,12 +4,9 @@ use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
-/// Bytes in one wasm linear-memory page.
-const WASM_PAGE_BYTES: usize = 65_536;
-
 /// Current wasm linear-memory size in bytes.
 pub(crate) fn linear_memory_bytes() -> usize {
-    core::arch::wasm32::memory_size(0) * WASM_PAGE_BYTES
+    crate::platform::memory_bytes()
 }
 
 thread_local! {
@@ -261,6 +258,10 @@ impl log::Log for ConsoleLogger {
 static LOGGER: ConsoleLogger = ConsoleLogger;
 
 /// Routes `log` records to the browser console and panics to `console.error`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn init_logging() {}
+
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn init_logging() {
     console_error_panic_hook::set_once();
     if log::set_logger(&LOGGER).is_ok() {
@@ -403,7 +404,7 @@ pub(crate) fn set_workspace_list_frame(id: &'static str, opacity: f32) {
 
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
-    let stats = gpui::web::last_renderer_stats();
+    let stats = crate::platform::renderer_stats();
     let (dock_width, dock_sliding) = DOCK_SLIDE.get();
     let (sidebar_width, sidebar_wide, sidebar_opacity) = SIDEBAR_SLIDE.get();
     let mut json = String::with_capacity(512);
@@ -544,6 +545,10 @@ pub(crate) fn set_turn_rail(state: serde_json::Value) {
 }
 
 /// Installs `window.dshGpui.report()`, which smoke tests poll.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn install_global_hook(_: gpui::AsyncWindowContext) {}
+
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
     let Some(window) = web_sys::window() else {
         return;

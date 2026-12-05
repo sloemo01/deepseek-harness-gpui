@@ -1,0 +1,92 @@
+//! Browser implementations of the platform API.
+
+pub(crate) use gpui::web::{RendererStats, last_renderer_stats as renderer_stats};
+
+fn media_matches(query: &str) -> bool {
+    web_sys::window()
+        .and_then(|window| window.match_media(query).ok().flatten())
+        .is_some_and(|media| media.matches())
+}
+
+/// The user asked the system to minimise motion.
+pub(crate) fn reduced_motion() -> bool {
+    media_matches("(prefers-reduced-motion: reduce)")
+}
+
+/// The system forces a high-contrast palette.
+pub(crate) fn forced_colors() -> bool {
+    media_matches("(forced-colors: active)")
+}
+
+/// Monotonic milliseconds for animation clocks.
+pub(crate) fn now_ms() -> Option<f64> {
+    web_sys::window()?.performance().map(|clock| clock.now())
+}
+
+/// Current wasm linear-memory size in bytes.
+pub(crate) fn memory_bytes() -> usize {
+    core::arch::wasm32::memory_size(0) * 65_536
+}
+
+/// Milliseconds since the Unix epoch.
+pub(crate) fn date_now() -> f64 {
+    js_sys::Date::now()
+}
+
+/// Today's date in the local time zone.
+pub(crate) fn local_today() -> jiff::civil::Date {
+    let now = js_sys::Date::new_0();
+    jiff::civil::Date::new(
+        now.get_full_year() as i16,
+        (now.get_month() + 1) as i8,
+        now.get_date() as i8,
+    )
+    .unwrap_or(jiff::civil::Date::constant(2000, 1, 1))
+}
+
+/// An ISO timestamp as local wall-clock time; `None` when it does not parse.
+pub(crate) fn local_datetime(iso: &str) -> Option<jiff::civil::DateTime> {
+    let date = js_sys::Date::new(&iso.into());
+    if date.get_time().is_nan() {
+        return None;
+    }
+    jiff::civil::DateTime::new(
+        date.get_full_year() as i16,
+        (date.get_month() + 1) as i8,
+        date.get_date() as i8,
+        date.get_hours() as i8,
+        date.get_minutes() as i8,
+        date.get_seconds() as i8,
+        0,
+    )
+    .ok()
+}
+
+/// Local offset from UTC, in seconds east.
+pub(crate) fn utc_offset_seconds() -> i64 {
+    (-js_sys::Date::new_0().get_timezone_offset() * 60.0) as i64
+}
+
+/// IANA name of the local time zone.
+pub(crate) fn system_zone_name() -> String {
+    let options = js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new())
+        .resolved_options();
+    js_sys::Reflect::get(&options, &"timeZone".into())
+        .ok()
+        .and_then(|zone| zone.as_string())
+        .unwrap_or_else(|| "UTC".to_owned())
+}
+
+/// `value` of `unit` (`hour`, `minute` or `second`) in the locale's long words.
+pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
+    let options = js_sys::Object::new();
+    for (key, setting) in [("style", "unit"), ("unit", unit), ("unitDisplay", "long")] {
+        let _ = js_sys::Reflect::set(&options, &key.into(), &setting.into());
+    }
+    js_sys::Intl::NumberFormat::new(&js_sys::Array::of1(&locale.into()), &options)
+        .format()
+        .call1(&wasm_bindgen::JsValue::UNDEFINED, &(value as f64).into())
+        .ok()
+        .and_then(|text| text.as_string())
+        .unwrap_or_else(|| format!("{value} {unit}"))
+}

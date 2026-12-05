@@ -204,7 +204,7 @@ impl Hero {
     }
 
     pub(super) fn set_environment_overlay(&mut self, open: bool) {
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let previous = self.header_menu == Some(HeaderMenu::Panel);
         let (from, _) = Self::environment_opacity(
             now,
@@ -222,7 +222,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         if menu == HeaderMenu::Panel && self.session_panel_layout(window, true).is_some() {
-            let now = js_sys::Date::now();
+            let now = crate::platform::date_now();
             let (from, _) = self.session_panel_opacity(now);
             self.session_panel_pinned = !self.session_panel_pinned;
             self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
@@ -245,7 +245,7 @@ impl Hero {
         if self.header_menu.is_none() && next.is_none() {
             return;
         }
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let previous = self
             .header_menu
             .take()
@@ -331,7 +331,7 @@ impl Hero {
             self.header_menu = None;
         }
         self.session_panel_overlay_motion = None;
-        let (opacity, moving) = self.session_panel_opacity(js_sys::Date::now());
+        let (opacity, moving) = self.session_panel_opacity(crate::platform::date_now());
         if moving {
             window.request_animation_frame();
         } else {
@@ -358,7 +358,7 @@ impl Hero {
         }
         let open = self.header_menu == Some(HeaderMenu::Panel);
         let (opacity, moving) = Self::environment_opacity(
-            js_sys::Date::now(),
+            crate::platform::date_now(),
             f32::from(u8::from(open)),
             self.session_panel_overlay_motion,
         );
@@ -653,7 +653,7 @@ impl Hero {
             .header_menu_exit
             .as_ref()
             .and_then(|(menu, start, duration)| {
-                let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
+                let t = ((crate::platform::date_now() - start) / duration).clamp(0.0, 1.0) as f32;
                 (t < 1.0 && !super::motion::reduced())
                     .then(|| (menu.clone(), super::motion::menu_exit_opacity(t)))
             });
@@ -663,7 +663,7 @@ impl Hero {
             return self.header_popover_surface(menu, Some(opacity), window, cx);
         }
         self.header_menu_exit = None;
-        if self.header_menu.is_some() && js_sys::Date::now() < self.header_menu_ready_at {
+        if self.header_menu.is_some() && crate::platform::date_now() < self.header_menu_ready_at {
             window.request_animation_frame();
             crate::diagnostics::set_header_menu_frame("prepare", 0.0);
             return None;

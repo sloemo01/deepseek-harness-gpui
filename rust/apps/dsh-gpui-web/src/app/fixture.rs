@@ -110,7 +110,7 @@ pub(super) fn session_summary(cwd: Option<String>) -> SessionSummary {
     serde_json::from_value(json!({
         "sessionId": SESSION_ID,
         "cwd": cwd,
-        "updatedAt": js_sys::Date::now() as i64,
+        "updatedAt": crate::platform::date_now() as i64,
         "projections": {"values": {"title": LONG_TITLE}},
     }))
     .expect("fixture session summary")
@@ -126,7 +126,7 @@ impl Hero {
         self.turn.expanded.insert("seq:2:0:steps:0".to_owned());
         self.turn.expanded.insert("turn:2".to_owned());
         self.turn.expanded.insert("turn:2:trigger".to_owned());
-        self.receive_session(snapshot(js_sys::Date::now() as i64), window, cx);
+        self.receive_session(snapshot(crate::platform::date_now() as i64), window, cx);
         self.publish_sessions(window, cx);
     }
 }

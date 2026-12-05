@@ -194,7 +194,7 @@ fn place_frame(element: &web_sys::HtmlIFrameElement, placed: &RefCell<String>, b
     style.set_property("visibility", "visible").ok();
     *placed.borrow_mut() = key;
     recomposite(element);
-    LAST_PLACED.set(js_sys::Date::now());
+    LAST_PLACED.set(crate::platform::date_now());
 }
 
 /// Chromium can keep presenting stale canvas tiles beside a frame that was
@@ -255,7 +255,7 @@ pub(super) fn sweep() -> impl IntoElement {
             ensure_mounted();
             MODAL.set(false);
             // Plugin launchers and seats appear once the runtime lists them.
-            if booting() || js_sys::Date::now() - LAST_PLACED.get() < 400.0 {
+            if booting() || crate::platform::date_now() - LAST_PLACED.get() < 400.0 {
                 window.request_animation_frame();
             }
             if !PAINTED.replace(false) {
@@ -300,7 +300,7 @@ pub(super) fn catalog() -> Vec<SlotEntry> {
         static CACHE: RefCell<(f64, Vec<SlotEntry>)> = const { RefCell::new((f64::NEG_INFINITY, Vec::new())) };
     }
     // Seats ask several times per frame; registrations change rarely.
-    let now = js_sys::Date::now();
+    let now = crate::platform::date_now();
     CACHE.with_borrow_mut(|(read_at, entries)| {
         if now - *read_at > 250.0 {
             *entries = read_catalog();

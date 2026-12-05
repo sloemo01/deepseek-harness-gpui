@@ -241,7 +241,7 @@ impl VoiceSettingsCard {
                 let keep = this
                     .update(cx, |this, cx| {
                         // No paint within the last half second means the card is hidden.
-                        if js_sys::Date::now() - this.last_paint > 500.0 {
+                        if crate::platform::date_now() - this.last_paint > 500.0 {
                             this.ticking = false;
                             this.stop_preview();
                             return false;
@@ -476,7 +476,7 @@ impl VoiceSettingsCard {
 impl Render for VoiceSettingsCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
-        self.last_paint = js_sys::Date::now();
+        self.last_paint = crate::platform::date_now();
         if self.preview.is_none() {
             self.start_preview(window, cx);
         }
@@ -627,7 +627,7 @@ impl Render for VoiceSettingsCard {
                     &interaction.chosen_source,
                     interaction.submitting,
                     interaction.error.as_deref(),
-                    js_sys::Date::now() as u64,
+                    crate::platform::date_now() as u64,
                     LOCALE,
                 );
                 let provider_id = provider.id.to_string();

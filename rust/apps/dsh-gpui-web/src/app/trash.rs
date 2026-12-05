@@ -419,7 +419,7 @@ impl TrashState {
 
     /// Browser clock corrected to the Host clock.
     fn now(&self) -> i64 {
-        js_sys::Date::now() as i64 + self.skew_ms
+        crate::platform::date_now() as i64 + self.skew_ms
     }
 
     /// Unchecks every row.
@@ -480,7 +480,7 @@ impl Hero {
                 match result {
                     Ok(list) => {
                         hero.trash.retention_days = list.retention_days;
-                        hero.trash.skew_ms = list.now_ms - js_sys::Date::now() as i64;
+                        hero.trash.skew_ms = list.now_ms - crate::platform::date_now() as i64;
                         hero.trash.items = list
                             .items
                             .into_iter()

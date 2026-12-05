@@ -96,7 +96,7 @@ fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) ->
 
 /// Browser clock in milliseconds; `std::time` has no clock on wasm32.
 fn clock_ms() -> f64 {
-    js_sys::Date::now()
+    crate::platform::date_now()
 }
 
 fn now_ms() -> u64 {

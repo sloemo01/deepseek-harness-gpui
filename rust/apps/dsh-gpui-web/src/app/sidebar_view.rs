@@ -151,7 +151,7 @@ impl SessionSearch {
     /// Open amounts of the grow (180 ms) and fade (120 ms) transitions, each
     /// 0 when closed and 1 when open, with `--ds-ease-in-out`.
     fn progress(&self, window: &Window) -> (f32, f32) {
-        let elapsed = js_sys::Date::now() - self.flipped_at;
+        let elapsed = crate::platform::date_now() - self.flipped_at;
         if elapsed < SEARCH_GROW_MS && !super::motion::reduced() {
             window.request_animation_frame();
         }
@@ -349,7 +349,7 @@ impl Hero {
 
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // From the collapsed rail the field lands at its final geometry.
-        let flipped_at = if self.sidebar_open() { js_sys::Date::now() } else { 0.0 };
+        let flipped_at = if self.sidebar_open() { crate::platform::date_now() } else { 0.0 };
         if !self.sidebar_open() {
             self.toggle_sidebar(window, cx);
         }
@@ -391,7 +391,7 @@ impl Hero {
         };
         if search.expanded {
             search.expanded = false;
-            search.flipped_at = js_sys::Date::now();
+            search.flipped_at = crate::platform::date_now();
         }
         search.query.clear();
         search.generation += 1;

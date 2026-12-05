@@ -52,7 +52,7 @@ impl SidebarSlide {
 impl Hero {
     /// Current sidebar width that the main column must leave free.
     pub(super) fn sidebar_width(&self) -> f32 {
-        self.sidebar_column(js_sys::Date::now())
+        self.sidebar_column(crate::platform::date_now())
     }
 
     fn sidebar_width_at(&self, now: f64) -> f32 {
@@ -98,7 +98,7 @@ impl Hero {
             self.sessions.narrow_open = false;
             self.sidebar_slide = None;
         }
-        super::set_sidebar_width(self.sidebar_column(js_sys::Date::now()));
+        super::set_sidebar_width(self.sidebar_column(crate::platform::date_now()));
     }
 
     /// Width the sidebar takes from the main column.
@@ -118,7 +118,7 @@ impl Hero {
     }
 
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let from = self.sidebar_width_at(now);
         if self.sessions.viewport < AUTO_COLLAPSE_BELOW {
             self.sessions.narrow_open = !self.sessions.narrow_open;
@@ -157,7 +157,7 @@ impl Hero {
 
     pub(super) fn left_sidebar(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         self.sync_viewport(window);
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let was_sliding = self.sidebar_slide.is_some();
         if let Some(slide) = &self.sidebar_slide {
             if super::motion::reduced() || slide.elapsed(now) >= motion::SLOW.as_millis() as f32 {

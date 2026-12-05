@@ -23,6 +23,12 @@ use super::sessions::ReadState;
 use super::{Hero, menu};
 use crate::transport;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) async fn copy_text(session: &str) -> bool {
+    crate::platform::copy_text(session)
+}
+
+#[cfg(target_arch = "wasm32")]
 pub(super) async fn copy_text(session: &str) -> bool {
     let Some(window) = web_sys::window() else {
         return false;

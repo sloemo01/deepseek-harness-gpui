@@ -233,7 +233,7 @@ impl Hero {
     pub(super) fn voice_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let locked = self.voice_locked();
         let readiness = self.voice.readiness.state().clone();
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let presentation = self
             .voice
             .runtime

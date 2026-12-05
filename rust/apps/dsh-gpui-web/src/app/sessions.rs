@@ -22,16 +22,10 @@ const MAX_SESSIONS: usize = 128;
 const DRAFT_PREFIX: &str = "draft:";
 
 fn spinner_clock() -> Option<f64> {
-    let window = web_sys::window()?;
-    if window
-        .match_media("(prefers-reduced-motion: reduce)")
-        .ok()
-        .flatten()
-        .is_some_and(|media| media.matches())
-    {
+    if crate::platform::reduced_motion() {
         return None;
     }
-    window.performance().map(|clock| clock.now())
+    crate::platform::now_ms()
 }
 
 #[derive(Deserialize)]
@@ -139,17 +133,14 @@ fn created_label(iso: &str) -> Option<String> {
     if iso.is_empty() {
         return None;
     }
-    let date = js_sys::Date::new(&iso.into());
-    if date.get_time().is_nan() {
-        return None;
-    }
+    let date = crate::platform::local_datetime(iso)?;
     Some(format!(
         "{:04}-{:02}-{:02} {:02}:{:02}",
-        date.get_full_year(),
-        date.get_month() + 1,
-        date.get_date(),
-        date.get_hours(),
-        date.get_minutes()
+        date.year(),
+        date.month(),
+        date.day(),
+        date.hour(),
+        date.minute()
     ))
 }
 
@@ -562,7 +553,7 @@ impl Hero {
             .detach();
         }
         cx.spawn_in(window, async move |owner, cx| {
-            let asked = js_sys::Date::now() as i64;
+            let asked = crate::platform::date_now() as i64;
             let result = transport::unary::<SessionList>("session/list", json!({})).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 hero.sessions.loading = false;

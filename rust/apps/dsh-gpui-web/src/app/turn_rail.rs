@@ -701,7 +701,7 @@ impl Hero {
             self.turn.rail.follow = None;
             return None;
         }
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         let count = self.turn.rail.items.len();
         let max_height = (band - 64.0).max(0.0).min(MAX_RAIL);
         let height = total_size(count).min(max_height);
@@ -927,7 +927,7 @@ fn mark(
                 let rail = &mut hero.turn.rail;
                 if rail.preview != Some(turn) {
                     if rail.preview.is_none() {
-                        rail.preview_enter = js_sys::Date::now();
+                        rail.preview_enter = crate::platform::date_now();
                     }
                     rail.preview = Some(turn);
                     cx.notify();

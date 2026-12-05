@@ -206,11 +206,10 @@ fn notice_batch(value: &Value) -> Option<Batch<CardCopy>> {
 
 /// Client metadata that every account request carries.
 fn client_metadata() -> Value {
-    let offset_minutes = js_sys::Date::new_0().get_timezone_offset();
     json!({
         "version": env!("DSH_PACKAGE_VERSION"),
         "locale": dsh_ui_prelude::Locale::En.code(),
-        "timezoneOffsetSeconds": (-offset_minutes * 60.0) as i64,
+        "timezoneOffsetSeconds": crate::platform::utc_offset_seconds(),
     })
 }
 
@@ -568,7 +567,7 @@ impl Hero {
                 let batch = read.ok().and_then(|value| notice_batch(&value));
                 let Ok(Some(delay)) = stack.update(cx, |stack, cx| {
                     stack.update_controller(
-                        |c| c.settle(&poll, batch, js_sys::Date::now() as i64, ABSENT_POLL_INTERVAL_MS),
+                        |c| c.settle(&poll, batch, crate::platform::date_now() as i64, ABSENT_POLL_INTERVAL_MS),
                         cx,
                     )
                 }) else {

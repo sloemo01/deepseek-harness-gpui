@@ -5101,23 +5101,27 @@ dependencies = [
  "dsh-client-ui-tool",
  "dsh-client-ui-trajectory",
  "dsh-experimental-client-ui-voice-input",
+ "dsh-host",
  "dsh-session-query-session-log-export",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "dsh-util-code-language",
  "dsh-util-text-search",
  "dsh-util-workspace-path",
+ "dsh-web-sys-native",
  "futures",
  "gpui",
  "image",
  "jiff",
  "js-sys",
  "log",
+ "reqwest",
  "serde",
  "serde_json",
  "stacksafe",
  "syntect",
  "tokio",
+ "tokio-tungstenite 0.27.0",
  "two-face",
  "uuid",
  "wasm-bindgen",
@@ -7277,6 +7281,13 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "tokio",
+]
+
+[[package]]
+name = "dsh-web-sys-native"
+version = "0.0.0"
+dependencies = [
+ "web-sys",
 ]
 
 [[package]]

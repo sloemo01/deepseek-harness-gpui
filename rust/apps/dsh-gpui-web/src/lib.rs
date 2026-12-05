@@ -5,15 +5,23 @@
 //! protocol. Natively the library is empty; the `dsh-gpui-web-build` binary
 //! produces the browser artifact. Plan: `rust/vendor/GPUI-WASM-PLAN.md`.
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(target_arch = "wasm32"))]
+extern crate dsh_web_sys_native as web_sys;
+
+#[cfg(all())]
 mod app;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all())]
 mod diagnostics;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all())]
 mod fonts;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all())]
 mod text_fixture;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all())]
+mod platform;
+#[cfg_attr(not(target_arch = "wasm32"), path = "transport_native.rs")]
 mod transport;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all())]
 mod stack_segment;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use app::run_native;
