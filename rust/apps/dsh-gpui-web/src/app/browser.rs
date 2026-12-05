@@ -608,6 +608,11 @@ impl BrowserPane {
         cx.notify();
     }
 
+    /// Put the keyboard in the address field.
+    pub(super) fn focus_address(&self, window: &mut Window, cx: &App) {
+        window.focus(&self.address.read(cx).focus);
+    }
+
     fn tool(
         id: &'static str,
         glyph: &'static str,
@@ -717,9 +722,10 @@ impl BrowserPane {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(4.0))
-            .h(px(38.0))
-            .px(px(6.0))
+            .gap(px(2.0))
+            .h(px(40.0))
+            .pl(px(10.0))
+            .pr(px(8.0))
             .border_b(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .child(
@@ -763,6 +769,7 @@ impl BrowserPane {
                     .flex()
                     .flex_1()
                     .min_w_0()
+                    .mx(px(6.0))
                     .child(field)
                     .when(focused, |field| field.child(go)),
             )
@@ -869,16 +876,39 @@ impl Render for BrowserPane {
                     .flex_1()
                     .min_h_0()
                     .children(placeholder.map(|key| {
+                        let start = key == "start";
                         div()
                             .absolute()
                             .inset_0()
                             .flex()
+                            .flex_col()
                             .items_center()
-                            .justify_center()
+                            .when(start, |page| page.pt(gpui::relative(0.28)))
+                            .when(!start, |page| page.justify_center())
+                            .gap(px(12.0))
                             .p(px(24.0))
                             .text_center()
                             .text_size(px(13.0))
+                            .line_height(px(18.0))
                             .text_color(p.alias_label_tertiary)
+                            .when(start, |page| {
+                                page.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(48.0))
+                                        .rounded(px(radius::LG))
+                                        .border(dsh_ui_prelude::components::hairline())
+                                        .border_color(p.alias_border_l2)
+                                        .bg(p.alias_bg_layer_1)
+                                        .child(
+                                            icon("globe-outline")
+                                                .size(22.0)
+                                                .color(p.alias_label_secondary),
+                                        ),
+                                )
+                            })
                             .child(cx.t(NAMESPACE, key))
                     }))
                     .children(self.page.clone().map(Page::viewport))

@@ -84,6 +84,8 @@ fn line_mark_opacity(elapsed: f64) -> f32 {
 pub(super) const DIFF_PREVIEW_MAX_HEIGHT: f32 = 420.0;
 /// Oracle tab host and tool header rows.
 const HEADER_ROW: f32 = 38.0;
+/// Height of a dock pane's tab strip: a 28px chip with 8px above and below.
+const TAB_STRIP: f32 = 44.0;
 /// Oracle file tree indentation per depth.
 const TREE_INDENT: f32 = 16.0;
 
@@ -1569,12 +1571,17 @@ impl Hero {
         if let Some(url) = url {
             pane.update(cx, |pane, cx| pane.load(url, cx));
         }
+        let empty = url.is_none();
         // The tab chip shows the page's host name.
         cx.observe(&pane, |_, _, cx| cx.notify()).detach();
-        self.panels.open(Tab::Browser(pane), true);
+        self.panels.open(Tab::Browser(pane.clone()), true);
         self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
+        // An empty tab is waiting for an address, so typing goes there.
+        if empty {
+            pane.read(cx).focus_address(window, cx);
+        }
         cx.notify();
     }
 
@@ -2933,7 +2940,7 @@ impl Hero {
                 move |hero, drag: &gpui::DragMoveEvent<DraggedTab>, _, cx| {
                     let point = drag.event.position;
                     let inside = drag.bounds.contains(&point)
-                        && point.y >= drag.bounds.top() + px(HEADER_ROW);
+                        && point.y >= drag.bounds.top() + px(TAB_STRIP);
                     let previous = hero.panels.tab_drop_hint;
                     if inside && previous.is_none_or(|(pane, _)| pane != ix) {
                         hero.panels.tab_drop_hint = Some((ix, crate::platform::date_now()));
@@ -2984,7 +2991,7 @@ impl Hero {
                 div()
                     .absolute()
                     .inset_0()
-                    .top(px(HEADER_ROW))
+                    .top(px(TAB_STRIP))
                     .p(px(8.0))
                     .flex()
                     .items_center()
@@ -3065,8 +3072,8 @@ impl Hero {
             .flex_none()
             .items_center()
             .gap(px(4.0))
-            .h(px(HEADER_ROW))
-            .pt(px(10.0))
+            .h(px(TAB_STRIP))
+            .py(px(8.0))
             .pl(px(10.0))
             .pr(px(6.0));
         for (ix, tab) in pane.tabs.iter().enumerate() {
@@ -3200,13 +3207,20 @@ impl Hero {
                 Tab::Chat(_) | Tab::Diff { .. } => 0.0,
                 _ => 21.0,
             };
-            let content = f32::from(title_width) + glyph_width + badge_width;
+            // A closeable chip keeps a short title clear of its close control and fade.
+            let close_room = if closeable { 20.0 } else { 0.0 };
+            let content = f32::from(title_width) + glyph_width + badge_width + close_room;
             let width = if rename.is_some() {
                 161.0 + badge_width
             } else {
                 content.clamp(80.0, 170.0) + 20.0
             };
-            let rest = gpui::Hsla::from(p.alias_bg_base);
+            // The fades blend into what is behind the strip: the pill's fill on the macOS frame.
+            let rest = gpui::Hsla::from(if super::shell::pill_frame(window).is_some() {
+                p.specific_sidebar_fill
+            } else {
+                p.alias_bg_base
+            });
             let fill = if active && !lone_start {
                 rest.blend(p.alias_markdown_tag.into())
             } else {
@@ -3221,17 +3235,17 @@ impl Hero {
                     gpui::linear_color_stop(color, 1.0),
                 )
             };
-            // The close control covers the title's last 14px, which fades out before it.
+            // The close control's backing, with a short fade where a long title runs under it.
             let cover = |color: gpui::Hsla| {
                 div()
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .right(px(10.0))
-                    .w(px(30.0))
+                    .right(px(4.0))
+                    .w(px(28.0))
                     .flex()
-                    .child(div().w(px(16.0)).h_full().bg(fade(color)))
-                    .child(div().w(px(14.0)).h_full().bg(color))
+                    .child(div().w(px(8.0)).h_full().bg(fade(color)))
+                    .child(div().w(px(20.0)).h_full().bg(color))
             };
             tabs = tabs.child(
                 div()
