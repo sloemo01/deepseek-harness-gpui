@@ -11,6 +11,7 @@ use crate::desktop_remote::{
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
+use dsh_app_web::webhost::assets::AssetService;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::{
@@ -22,7 +23,7 @@ use dsh_host::{
     shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
 };
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{io, process::ExitCode, sync::Arc};
 use tokio::{
     io::BufReader,
@@ -38,6 +39,19 @@ struct Events(Mutex<OwnedWriteHalf>);
 impl Events {
     async fn send(&self, event: HostEvent) -> Result<(), control::FrameError> {
         control::write_frame(&mut *self.0.lock().await, &event.encode()).await
+    }
+}
+
+fn desktop_dist_index() -> Option<String> {
+    let root = std::env::var_os("DSH_WEB_DIST")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/dist"));
+    let index = root.join("index.html");
+    if index.is_file() || root.join("gpui/plugin-runtime.html").is_file() {
+        Some(index.to_string_lossy().into_owned())
+    } else {
+        None
     }
 }
 
@@ -354,6 +368,16 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let _static_assets = host_webserver.as_ref().and_then(|webserver| {
+        let dist_index = desktop_dist_index()?;
+        match AssetService::install(webserver.clone(), dist_index) {
+            Ok(installed) => Some(installed),
+            Err(error) => {
+                eprintln!("dsh desktop host static asset composition failed: {error}");
+                None
+            }
+        }
+    });
     let state = Arc::new(match host_webserver.clone() {
         Some(webserver) => HostState::new(router).with_webserver(webserver),
         None => HostState::new(router),
