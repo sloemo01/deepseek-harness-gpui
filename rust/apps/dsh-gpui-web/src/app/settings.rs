@@ -380,7 +380,7 @@ impl Hero {
         self.sync_composer(window, cx);
     }
 
-    fn general_intent(
+    pub(super) fn general_intent(
         &mut self,
         intent: GeneralControlIntent,
         window: &mut Window,

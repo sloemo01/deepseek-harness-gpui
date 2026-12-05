@@ -1086,6 +1086,15 @@ impl Render for Hero {
                     gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3),
                 )
             })
+            .when_some(
+                self.settings_full_access_confirmation(cx),
+                |root, confirmation| {
+                    root.child(
+                        gpui::deferred(div().absolute().inset_0().child(confirmation))
+                            .with_priority(3),
+                    )
+                },
+            )
             .child(
                 gpui::deferred(
                     div()

@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, Bounds, Context, IntoElement, Pixels, SharedString, WeakEntity, Window, div,
     prelude::*, px,
 };
+use dsh_client_ui_settings_general::units::u158b::general_controls::GeneralControlIntent;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -304,6 +305,62 @@ impl Hero {
                             hero.dismiss_permission(window, cx);
                             hero.queue_permission(value.clone(), window, cx);
                         }
+                    });
+                }),
+                cx,
+            )
+            .into_any_element(),
+        )
+    }
+
+    /// The Settings default-permission choice asks the same risk question
+    /// before it writes Full access; the reducer holds the pending answer.
+    pub(super) fn settings_full_access_confirmation(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let confirmation = self.settings.general.permission_confirmation?;
+        let props = RiskConfirmationProps {
+            title: cx.t(NS, "confirm.title").to_string(),
+            description: cx.t(NS, "confirm.description").to_string(),
+            acknowledge_label: cx.t(NS, "confirm.acknowledge").to_string(),
+            confirm_label: cx.t(NS, "confirm.enable").to_string(),
+            cancel_label: cx.t(NS, "confirm.cancel").to_string(),
+            close_label: cx.t(NS, "close").to_string(),
+            acknowledged: confirmation.acknowledged,
+            disabled: false,
+        };
+        let acknowledge = cx.weak_entity();
+        let cancel = acknowledge.clone();
+        let confirm = acknowledge.clone();
+        Some(
+            risk_confirmation(
+                &props,
+                Rc::new(move |checked, window, cx| {
+                    let _ = acknowledge.update(cx, |hero, cx| {
+                        hero.general_intent(
+                            GeneralControlIntent::SetFullAccessAcknowledged(checked),
+                            window,
+                            cx,
+                        );
+                    });
+                }),
+                Rc::new(move |window, cx| {
+                    let _ = cancel.update(cx, |hero, cx| {
+                        hero.general_intent(
+                            GeneralControlIntent::CancelFullAccessPermission,
+                            window,
+                            cx,
+                        );
+                    });
+                }),
+                Rc::new(move |window, cx| {
+                    let _ = confirm.update(cx, |hero, cx| {
+                        hero.general_intent(
+                            GeneralControlIntent::ConfirmFullAccessPermission,
+                            window,
+                            cx,
+                        );
                     });
                 }),
                 cx,
