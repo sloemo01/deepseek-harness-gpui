@@ -837,6 +837,9 @@ pub(crate) struct DesktopProfileRuntime {
     pub approval: Option<Arc<ApprovalService>>,
     pub event_broker: Option<RemoteEventBroker>,
     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+    /// The booted profile's `$DSH_HOME/.credentials.yaml` store.
+    pub credentials:
+        Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -885,6 +888,9 @@ pub async fn install_desktop_remote(
                             >,
                     )
                 }),
+            profile_credentials: profile
+                .as_ref()
+                .and_then(|profile| profile.credentials.clone()),
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
@@ -2090,6 +2096,7 @@ mod tests {
                 approval: None,
                 event_broker: Some(profile_gateway.remote_event_broker()),
                 provider_settings: None,
+                credentials: None,
             }),
         )
         .await

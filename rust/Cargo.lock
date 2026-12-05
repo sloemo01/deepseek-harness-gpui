@@ -1943,6 +1943,7 @@ dependencies = [
  "dsh-core-tools",
  "dsh-credentials-authorization",
  "dsh-credentials-credentials",
+ "dsh-credentials-credentials-local",
  "dsh-host",
  "dsh-host-webserver",
  "dsh-interaction-commands",

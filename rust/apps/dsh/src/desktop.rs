@@ -267,6 +267,9 @@ pub async fn run(
                 approval,
                 event_broker,
                 provider_settings: runtime.provider_settings.clone(),
+                credentials: runtime.booted.runtime.get::<
+                    dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider,
+                >("credentials.local"),
             }),
         )
         .await

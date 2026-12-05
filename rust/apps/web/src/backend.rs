@@ -2594,6 +2594,10 @@ pub struct BrowserBackendOptions {
     /// `pluginManager` installs and lists there; without one, a managed
     /// profile below the state root.
     pub plugin_profile_dir: Option<PathBuf>,
+    /// Credential store of a profile booted outside this backend. Desktop
+    /// Hosts pass theirs so Settings writes the keys its model routes read.
+    pub profile_credentials:
+        Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
     pub workspace_file_max_entries: usize,
     /// Days a trashed session is kept before it is purged; validated by
@@ -2621,6 +2625,7 @@ impl Default for BrowserBackendOptions {
             profile_settings: None,
             compose_plugin_manager: true,
             plugin_profile_dir: None,
+            profile_credentials: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
             trash_retention_days: crate::session_trash::DEFAULT_RETENTION_DAYS,
             prompt_suggestions: PromptSuggestionConfig::resolve(
@@ -3772,7 +3777,7 @@ impl BrowserBackend {
             profile.get::<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>(
                 "credentials.local",
             )
-        }) {
+        }).or_else(|| options.profile_credentials.clone()) {
             Some(provider) => CredentialsBackend::with_provider(provider),
             None => CredentialsBackend::open(state_root).await?,
         };

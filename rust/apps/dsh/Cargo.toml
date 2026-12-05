@@ -18,6 +18,7 @@ dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" 
 dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-llm-llm-pi-ai = { path = "../../crates/llm/llm-pi-ai" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
