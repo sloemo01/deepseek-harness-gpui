@@ -1188,6 +1188,14 @@ impl Panels {
 thread_local! {
     /// The width the user dragged the dock to, shared by every session.
     static RIGHT_PREFERENCE: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+    /// The dock's rounded frame this frame, painted before its pages.
+    static DOCK_PILL: std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { std::cell::Cell::new(None) };
+}
+
+/// The dock's rounded frame as last painted, for native pages that must
+/// round their own corners; `None` when the dock draws no rounded frame.
+pub(super) fn dock_pill() -> Option<gpui::Bounds<gpui::Pixels>> {
+    DOCK_PILL.get()
 }
 
 /// Oracle three-column solve: the right bar takes the dragged width, else 45%
@@ -2718,6 +2726,7 @@ impl Hero {
         let visible = self.panels.open || self.panels.slide.is_some();
         let width = self.dock_width(window);
         let visible_width = (width * self.panels.visible_fraction(now)).max(0.0);
+        DOCK_PILL.set(None);
         super::set_right_width(visible_width);
         if sliding {
             self.sync_composer(window, cx);
@@ -2820,12 +2829,18 @@ impl Hero {
                 .child(super::shell::window_drag_band(top))
                 .child(
                     div()
+                        .relative()
                         .size_full()
                         .overflow_hidden()
                         .rounded(px(super::shell::PILL_RADIUS))
                         .bg(p.specific_sidebar_fill)
                         .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l3)
+                        .child(
+                            gpui::canvas(|_, _, _| {}, |bounds, _, _, _| DOCK_PILL.set(Some(bounds)))
+                                .absolute()
+                                .inset_0(),
+                        )
                         .child(panes),
                 )
                 .into_any_element(),

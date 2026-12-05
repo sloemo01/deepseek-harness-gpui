@@ -387,6 +387,14 @@ impl NativeTab {
                 let mut page = page.borrow_mut();
                 page.present(visible, window);
                 page.cut_out(visible, &covers);
+                // The page's bottom corners on the dock's rounded frame follow
+                // its radius, less the frame's hairline.
+                let (left, right) = super::panels::dock_pill().map_or((false, false), |pill| {
+                    let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 2.0;
+                    let bottom = near(visible.bottom(), pill.bottom());
+                    (bottom && near(visible.left(), pill.left()), bottom && near(visible.right(), pill.right()))
+                });
+                page.round_bottom(super::shell::PILL_RADIUS - 0.5, left, right);
             },
         )
         .absolute()

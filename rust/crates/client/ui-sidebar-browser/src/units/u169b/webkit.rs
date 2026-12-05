@@ -88,6 +88,8 @@ pub struct WebKit {
     policy_ready: Option<bool>,
     pending: Option<String>,
     mask_key: String,
+    /// Radius and which bottom corners (left, right) are rounded.
+    corners: Option<(f32, bool, bool)>,
     /// The annotator's content world. WebKit tears a world down, scripts and
     /// all, once nothing holds it, so the view keeps it for its lifetime.
     annotate_world: StrongPtr,
@@ -346,6 +348,7 @@ impl WebKit {
                 policy_ready: None,
                 pending: None,
                 mask_key: String::new(),
+                corners: None,
                 annotate_world: StrongPtr::retain(world),
             }
         }
@@ -439,6 +442,31 @@ impl WebKit {
             let _: () = msg_send![mask, setFillRule: rule];
             let _: () = msg_send![layer, setMask: mask];
             CGPathRelease(path);
+        }
+    }
+
+    /// Round the page's bottom-left and bottom-right corners by `radius`, so
+    /// it follows a rounded container the native view would otherwise square off.
+    pub fn round_bottom(&mut self, radius: f32, left: bool, right: bool) {
+        let wanted = Some((radius, left, right));
+        if self.corners == wanted {
+            return;
+        }
+        self.corners = wanted;
+        unsafe {
+            let _: () = msg_send![self.view, setWantsLayer: YES];
+            let layer: id = msg_send![self.view, layer];
+            if layer == nil {
+                return;
+            }
+            // kCALayerMinXMinYCorner = 1, MaxXMinY = 2, MinXMaxY = 4, MaxXMaxY = 8;
+            // the bottom is MaxY in a flipped layer.
+            let flipped: BOOL = msg_send![layer, contentsAreFlipped];
+            let (bottom_left, bottom_right): (u64, u64) = if flipped == YES { (4, 8) } else { (1, 2) };
+            let corners = if left { bottom_left } else { 0 } | if right { bottom_right } else { 0 };
+            let _: () = msg_send![layer, setCornerRadius: if corners == 0 { 0.0 } else { f64::from(radius) }];
+            let _: () = msg_send![layer, setMaskedCorners: corners];
+            let _: () = msg_send![layer, setMasksToBounds: if corners == 0 { NO } else { YES }];
         }
     }
 
