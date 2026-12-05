@@ -230,17 +230,18 @@ pub(crate) fn save_blob(name: &str, blob: &Blob) -> Result<(), String> {
     Ok(())
 }
 
-/// Ask the user for files to attach through the system open panel.
-pub(crate) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
-    let receiver = super::with_app_value(|cx| {
-        cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: true,
-            prompt: None,
-        })
-    })
-    .ok_or("the app is not running")?;
+/// Ask the user for files to attach through the system open panel. Takes the
+/// caller's `cx`: it runs inside event handlers, where the app is already
+/// borrowed and the global handle would panic.
+pub(crate) fn pick_files(
+    cx: &mut gpui::App,
+) -> Result<impl Future<Output = Vec<File>> + use<>, String> {
+    let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: true,
+        prompt: None,
+    });
     Ok(async move {
         match receiver.await {
             Ok(Ok(Some(paths))) => paths.into_iter().filter_map(File::from_path).collect(),
@@ -289,7 +290,7 @@ pub(crate) async fn copy_image(blob: Blob) -> Result<(), String> {
         out.into_inner()
     };
     let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
-    super::with_app(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_image(&image)));
+    super::with_app(move |cx| cx.write_to_clipboard(gpui::ClipboardItem::new_image(&image)));
     Ok(())
 }
 

@@ -53,13 +53,22 @@ pub(crate) fn install(cx: &gpui::App) {
     APP.with_borrow_mut(|slot| *slot = Some(cx.to_async()));
 }
 
-pub(crate) fn with_app(f: impl FnOnce(&mut gpui::App)) -> bool {
-    with_app_value(f).is_some()
-}
-
-/// Run `f` with the app; `None` before startup or after shutdown.
-pub(crate) fn with_app_value<R>(f: impl FnOnce(&mut gpui::App) -> R) -> Option<R> {
-    APP.with_borrow(|app| app.as_ref().and_then(|app| app.update(f).ok()))
+/// Run `f` with the app on the next main-thread turn; `false` before startup
+/// or after shutdown. Callers are often event handlers that already borrow
+/// the app, so `f` never runs inside the call.
+pub(crate) fn with_app(f: impl FnOnce(&mut gpui::App) + 'static) -> bool {
+    APP.with_borrow(|app| {
+        let Some(app) = app.clone() else {
+            return false;
+        };
+        app.foreground_executor()
+            .clone()
+            .spawn(async move {
+                let _ = app.update(f);
+            })
+            .detach();
+        true
+    })
 }
 
 pub(crate) fn copy_text(text: &str) -> bool {

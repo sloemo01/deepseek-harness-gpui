@@ -105,8 +105,10 @@ pub(crate) fn save_blob(name: &str, blob: &Blob) -> Result<(), String> {
     Url::revoke_object_url(&url).map_err(js_error)
 }
 
-/// Ask the user for files to attach.
-pub(crate) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
+/// Ask the user for files to attach. `_cx` matches the native signature.
+pub(crate) fn pick_files(
+    _cx: &mut gpui::App,
+) -> Result<impl Future<Output = Vec<File>> + use<>, String> {
     let document = web_sys::window()
         .and_then(|window| window.document())
         .ok_or("browser document is unavailable")?;

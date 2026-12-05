@@ -766,7 +766,7 @@ impl Hero {
         if !self.accepts_files() {
             return;
         }
-        let picker = match attachments::pick_files() {
+        let picker = match attachments::pick_files(cx) {
             Ok(picker) => picker,
             Err(error) => {
                 log::warn!("file chooser: {error}");
