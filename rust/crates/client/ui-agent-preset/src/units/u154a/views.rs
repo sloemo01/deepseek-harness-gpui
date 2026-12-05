@@ -1661,17 +1661,28 @@ impl Render for PresetGuideDialog {
                     // panel's height instead of its content's.
                     .flex()
                     .flex_col()
+                    // The bar sits inside the panel, clear of its edge and
+                    // above its rounded bottom corners; the content padding
+                    // gives the inset back so the text keeps its place.
+                    .pr(px(GUIDE_BAR_INSET_RIGHT))
+                    .pb(px(GUIDE_BAR_INSET_BOTTOM))
                     .child(dsh_ui_prelude::components::scroll_area(
                         ("guide-scroll", index),
                         &self.scroll[index],
                         Elevation::L2,
                         div()
                             .pl(px(28.0))
-                            .pr(px(24.0))
-                            .pb(px(24.0))
+                            .pr(px(24.0 - GUIDE_BAR_INSET_RIGHT))
+                            .pb(px(24.0 - GUIDE_BAR_INSET_BOTTOM))
                             .child(panel_content),
                         cx,
                     )),
             )
     }
 }
+
+/// How far the guide panel's scroll bar stays from the panel's right edge.
+const GUIDE_BAR_INSET_RIGHT: f32 = 6.0;
+
+/// How far the guide panel's scroll bar ends above the panel's bottom edge.
+const GUIDE_BAR_INSET_BOTTOM: f32 = 16.0;
