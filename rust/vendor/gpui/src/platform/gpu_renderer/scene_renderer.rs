@@ -82,6 +82,50 @@ fn as_bytes<T>(items: &[T]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(items.as_ptr().cast::<u8>(), std::mem::size_of_val(items)) }
 }
 
+fn texture_bytes(texture: &wgpu::Texture) -> usize {
+    let block = texture.format().block_copy_size(None).unwrap_or(4) as usize;
+    (0..texture.mip_level_count())
+        .map(|level| {
+            let side = |length: u32| (length >> level).max(1) as usize;
+            side(texture.width()) * side(texture.height())
+        })
+        .sum::<usize>()
+        * block
+        * texture.sample_count() as usize
+}
+
+/// GPU memory held by the scene renderer, split by owner.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct MemoryStats {
+    pub atlas_monochrome_bytes: usize,
+    pub atlas_polychrome_bytes: usize,
+    pub frame_target_bytes: usize,
+    pub path_msaa_bytes: usize,
+    pub path_resolve_bytes: usize,
+    pub backdrop_capture_bytes: usize,
+    pub backdrop_blur_bytes: usize,
+    pub instance_buffer_bytes: usize,
+    pub uniform_buffer_bytes: usize,
+    pub scratch_capacity_bytes: usize,
+    pub atlas_textures: [usize; 2],
+    pub atlas_tiles: usize,
+    pub atlas_evicted_tiles: u64,
+}
+
+impl MemoryStats {
+    pub fn gpu_bytes(&self) -> usize {
+        self.atlas_monochrome_bytes
+            + self.atlas_polychrome_bytes
+            + self.frame_target_bytes
+            + self.path_msaa_bytes
+            + self.path_resolve_bytes
+            + self.backdrop_capture_bytes
+            + self.backdrop_blur_bytes
+            + self.instance_buffer_bytes
+            + self.uniform_buffer_bytes
+    }
+}
+
 /// Vertex attributes at consecutive shader locations.
 fn attributes(list: &[(wgpu::VertexFormat, usize)]) -> Vec<wgpu::VertexAttribute> {
     list.iter()
@@ -1362,47 +1406,10 @@ impl SceneRenderer {
         self.backdrop_buffer = Some((backdrop_buffer, backdrop_bind_group));
     }
 
-    /// Counters in the WebGL2 renderer's terms, for the same smoke tests.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn stats(&self, atlas: &WebAtlas) -> crate::platform::web::RendererStats {
-        fn texture_bytes(texture: &wgpu::Texture) -> usize {
-            let block = texture.format().block_copy_size(None).unwrap_or(4) as usize;
-            (0..texture.mip_level_count())
-                .map(|level| {
-                    let side = |length: u32| (length >> level).max(1) as usize;
-                    side(texture.width()) * side(texture.height())
-                })
-                .sum::<usize>()
-                * block
-                * texture.sample_count() as usize
-        }
+    /// GPU memory held right now, split by texture and buffer kind.
+    pub(super) fn memory_stats(&self, atlas: &WebAtlas) -> MemoryStats {
         let atlas_stats = atlas.stats();
-        let path_target_bytes = self.path_targets.as_ref().map_or(0, |targets| {
-            let pixels = targets.size.width.0 as usize * targets.size.height.0 as usize;
-            pixels * 4 * (1 + targets.msaa.is_some() as usize * self.path_samples as usize)
-        });
-        crate::platform::web::RendererStats {
-            frames: self.frames,
-            draw_calls: self.draw_calls.get(),
-            uploaded_bytes: self.instances.len() + self.backdrop_uniforms.len(),
-            gpu_buffer_bytes: self.instance_buffer.as_ref().map_or(0, |b| b.size() as usize)
-                + self
-                    .backdrop_buffer
-                    .as_ref()
-                    .map_or(0, |(b, _)| b.size() as usize),
-            gpu_atlas_texture_bytes: self
-                .atlas_textures
-                .iter()
-                .flatten()
-                .map(|(texture, _)| texture_bytes(texture))
-                .sum(),
-            gpu_path_target_bytes: path_target_bytes,
-            gpu_backdrop_target_bytes: self
-                .backdrop_targets
-                .iter()
-                .flat_map(|targets| &targets.textures)
-                .map(texture_bytes)
-                .sum(),
+        let mut stats = MemoryStats {
             scratch_capacity_bytes: self.instances.capacity()
                 + self.backdrop_uniforms.capacity()
                 + self.path_vertices.capacity() * size_of::<PathRasterizationVertex>()
@@ -1412,6 +1419,65 @@ impl SceneRenderer {
             atlas_textures: atlas_stats.textures,
             atlas_tiles: atlas_stats.tiles,
             atlas_evicted_tiles: atlas_stats.evicted_tiles,
+            ..Default::default()
+        };
+        for (kind, textures) in self.atlas_textures.iter().enumerate() {
+            let bytes = textures
+                .iter()
+                .map(|(texture, _)| texture_bytes(texture))
+                .sum();
+            if kind == AtlasTextureKind::Monochrome as usize {
+                stats.atlas_monochrome_bytes = bytes;
+            } else {
+                stats.atlas_polychrome_bytes = bytes;
+            }
+        }
+        stats.frame_target_bytes = self
+            .frame
+            .as_ref()
+            .map_or(0, |(_, texture, _, _)| texture_bytes(texture));
+        if let Some(targets) = &self.path_targets {
+            let pixels = targets.size.width.0 as usize * targets.size.height.0 as usize;
+            stats.path_resolve_bytes = pixels * 4;
+            stats.path_msaa_bytes = targets
+                .msaa
+                .as_ref()
+                .map_or(0, |_| pixels * 4 * self.path_samples as usize);
+        }
+        for targets in &self.backdrop_targets {
+            stats.backdrop_capture_bytes += texture_bytes(&targets.textures[0]);
+            stats.backdrop_blur_bytes +=
+                texture_bytes(&targets.textures[1]) + texture_bytes(&targets.textures[2]);
+        }
+        stats.instance_buffer_bytes = self
+            .instance_buffer
+            .as_ref()
+            .map_or(0, |b| b.size() as usize);
+        stats.uniform_buffer_bytes = self.globals.size() as usize
+            + self.path_globals.size() as usize
+            + self
+                .backdrop_buffer
+                .as_ref()
+                .map_or(0, |(buffer, _)| buffer.size() as usize);
+        stats
+    }
+
+    /// Counters in the WebGL2 renderer's terms, for the same smoke tests.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn stats(&self, atlas: &WebAtlas) -> crate::platform::web::RendererStats {
+        let memory = self.memory_stats(atlas);
+        crate::platform::web::RendererStats {
+            frames: self.frames,
+            draw_calls: self.draw_calls.get(),
+            uploaded_bytes: self.instances.len() + self.backdrop_uniforms.len(),
+            gpu_buffer_bytes: memory.instance_buffer_bytes + memory.uniform_buffer_bytes,
+            gpu_atlas_texture_bytes: memory.atlas_monochrome_bytes + memory.atlas_polychrome_bytes,
+            gpu_path_target_bytes: memory.path_msaa_bytes + memory.path_resolve_bytes,
+            gpu_backdrop_target_bytes: memory.backdrop_capture_bytes + memory.backdrop_blur_bytes,
+            scratch_capacity_bytes: memory.scratch_capacity_bytes,
+            atlas_textures: memory.atlas_textures,
+            atlas_tiles: memory.atlas_tiles,
+            atlas_evicted_tiles: memory.atlas_evicted_tiles,
         }
     }
 

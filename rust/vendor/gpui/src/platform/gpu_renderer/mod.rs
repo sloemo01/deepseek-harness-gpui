@@ -23,6 +23,8 @@ pub(crate) struct GpuRenderer {
     config: ::wgpu::SurfaceConfiguration,
     adapter_info: ::wgpu::AdapterInfo,
     scene: scene_renderer::SceneRenderer,
+    log_memory_stats: bool,
+    last_memory_stats: Option<scene_renderer::MemoryStats>,
 }
 
 impl GpuRenderer {
@@ -79,6 +81,9 @@ impl GpuRenderer {
             queue,
             config,
             adapter_info: adapter.get_info(),
+            log_memory_stats: std::env::var_os("DSH_RENDERER_STATS")
+                .is_some_and(|value| value == "1"),
+            last_memory_stats: None,
         })
     }
 
@@ -94,6 +99,43 @@ impl GpuRenderer {
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn stats(&self, atlas: &atlas::WebAtlas) -> crate::platform::web::RendererStats {
         self.scene.stats(atlas)
+    }
+
+    fn surface_bytes(&self) -> usize {
+        let block = self.config.format.block_copy_size(None).unwrap_or(4) as usize;
+        self.config.width as usize
+            * self.config.height as usize
+            * block
+            * (self.config.desired_maximum_frame_latency as usize + 1)
+    }
+
+    fn log_memory_stats(&mut self, atlas: &atlas::WebAtlas) {
+        if !self.log_memory_stats {
+            return;
+        }
+        let stats = self.scene.memory_stats(atlas);
+        if self.last_memory_stats == Some(stats) {
+            return;
+        }
+        self.last_memory_stats = Some(stats);
+        eprintln!(
+            "gpui renderer memory: total={} surface_max={} atlas_mono={} atlas_poly={} frame={} path_msaa={} path_resolve={} backdrop_capture={} backdrop_blur={} instance_buffers={} uniform_buffers={} scratch_capacity={} atlas_textures={:?} atlas_tiles={} atlas_evicted={}",
+            stats.gpu_bytes(),
+            self.surface_bytes(),
+            stats.atlas_monochrome_bytes,
+            stats.atlas_polychrome_bytes,
+            stats.frame_target_bytes,
+            stats.path_msaa_bytes,
+            stats.path_resolve_bytes,
+            stats.backdrop_capture_bytes,
+            stats.backdrop_blur_bytes,
+            stats.instance_buffer_bytes,
+            stats.uniform_buffer_bytes,
+            stats.scratch_capacity_bytes,
+            stats.atlas_textures,
+            stats.atlas_tiles,
+            stats.atlas_evicted_tiles,
+        );
     }
 
     /// Draw `scene` into a frame of `size` device pixels.
@@ -123,6 +165,7 @@ impl GpuRenderer {
         let view = frame.texture.create_view(&Default::default());
         self.scene
             .draw(&self.device, &self.queue, scene, atlas, size, &view);
+        self.log_memory_stats(atlas);
         self.queue.present(frame);
     }
 }
