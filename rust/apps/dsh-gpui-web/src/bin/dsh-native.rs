@@ -11,6 +11,29 @@ fn main() {}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
+    // Development: attach to a running Host (such as `dsh-web`) instead of
+    // supervising one, so this window and a browser show the same sessions
+    // and settings. The cookie file holds the Host's `name=value` auth cookie.
+    if let (Some(url), Some(cookie_file)) = (
+        std::env::var_os("DSH_NATIVE_ATTACH_URL"),
+        std::env::var_os("DSH_NATIVE_ATTACH_COOKIE_FILE"),
+    ) {
+        let cookie = match std::fs::read_to_string(&cookie_file) {
+            Ok(cookie) => cookie.trim().to_owned(),
+            Err(error) => {
+                eprintln!("dsh-native: cookie file: {error}");
+                std::process::exit(1);
+            }
+        };
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime");
+        let url = url.to_string_lossy().trim_end_matches('/').to_owned();
+        eprintln!("dsh-native: attached to {url}");
+        dsh_gpui_web::run_native(url, cookie, runtime.handle().clone(), move || drop(runtime));
+        return;
+    }
     let mut launch = match launch::Launch::claim() {
         launch::Startup::Owner(launch) => launch,
         launch::Startup::Forwarded => return,
