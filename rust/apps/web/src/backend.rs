@@ -1349,6 +1349,65 @@ fn merge_json(target: &mut Value, patch: Value) {
     }
 }
 
+/// Seed a missing settings document from the profile patch, so choices another
+/// client of the same profile already made carry over instead of resetting to
+/// the built-in defaults. Each patch row whose id is a durable settings
+/// namespace deep-merges into that namespace's defaults; later rows win, as
+/// the Loader's overlay order does. Writes nothing when the document already
+/// exists or the patch is absent.
+pub async fn seed_settings_from_profile_patch(state_root: &Path, patch: &Path) -> Result<(), String> {
+    let file = state_root.join("settings.json");
+    if read_settings_document_bytes(&file).await?.is_some() {
+        return Ok(());
+    }
+    if !patch.try_exists().map_err(|error| error.to_string())? {
+        return Ok(());
+    }
+    let rows = dsh_boot_app_boot::units::u093a::load_overlay_patches("dsh", patch)?;
+    let mut overrides: BTreeMap<String, Value> = BTreeMap::new();
+    for row in &rows {
+        let Some(id) = row.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        if row.get("insert").is_some() {
+            continue;
+        }
+        let Some(config) = row.get("config").filter(|config| config.is_object()) else {
+            continue;
+        };
+        let accumulated = overrides.entry(id.to_owned()).or_insert_with(|| json!({}));
+        merge_json(accumulated, config.clone());
+    }
+    let defaults = settings_defaults();
+    let defaults = defaults.as_object().expect("defaults object");
+    let mut document = serde_json::Map::new();
+    for (id, config) in overrides {
+        let Some(default) = defaults.get(&id) else {
+            continue;
+        };
+        let mut value = default.clone();
+        if value.is_object() {
+            merge_json(&mut value, config);
+        } else {
+            value = config;
+        }
+        document.insert(id, json!({"value": value, "revision": 0}));
+    }
+    if document.is_empty() {
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&Value::Object(document))
+        .map_err(|error| error.to_string())?;
+    // Settings can hold secret fields, so the file is owner-only like the oracle's.
+    dsh_util_atomic_write::write_file_atomic(
+        &file,
+        text,
+        dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
+    )
+    .await
+    .map_err(|error| error.to_string())
+}
+
 async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
     let file = match tokio::fs::File::open(path).await {
         Ok(file) => file,
@@ -9905,6 +9964,66 @@ fn finish_dispatcher(
 
 #[cfg(test)]
 mod tests {
+
+    #[tokio::test]
+    async fn seed_settings_from_profile_patch_merges_patch_rows_into_defaults() {
+        let root = test_root();
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: verbose\n    performanceUsage: compact\n- id: llm-pi-ai\n  name: '@deepseek-ai/dsh-llm-pi-ai'\n  config:\n    providers:\n      p:\n        api: openai-completions\n",
+        )
+        .unwrap();
+        let state = root.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        seed_settings_from_profile_patch(&state, &profile.join("cordis.patch.yml"))
+            .await
+            .expect("seed");
+        let document: Value = serde_json::from_slice(
+            &std::fs::read(state.join("settings.json")).expect("settings document"),
+        )
+        .unwrap();
+        assert_eq!(
+            document["ui-chat"]["value"]["transcriptView"],
+            json!("verbose")
+        );
+        assert_eq!(
+            document["ui-chat"]["value"]["performanceUsage"],
+            json!("compact")
+        );
+        // Untouched keys of the namespace keep their defaults.
+        assert_eq!(
+            document["ui-chat"]["value"]["collapseTiming"],
+            json!("completion")
+        );
+        // Non-settings patch rows are not seeded.
+        assert!(document.get("llm-pi-ai").is_none());
+
+        // An existing document is never rewritten.
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: standard\n",
+        )
+        .unwrap();
+        seed_settings_from_profile_patch(&state, &profile.join("cordis.patch.yml"))
+            .await
+            .expect("reseed");
+        let again: Value = serde_json::from_slice(
+            &std::fs::read(state.join("settings.json")).expect("settings document"),
+        )
+        .unwrap();
+        assert_eq!(again["ui-chat"]["value"]["transcriptView"], json!("verbose"));
+
+        // A missing patch seeds nothing.
+        let bare = test_root();
+        std::fs::create_dir_all(&bare).unwrap();
+        seed_settings_from_profile_patch(&bare, &bare.join("absent.yml"))
+            .await
+            .expect("absent patch");
+        assert!(!bare.join("settings.json").exists());
+    }
+
     use super::*;
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::Ordering;
@@ -16210,4 +16329,5 @@ fn list_updated_at(created_at: i64, events: &[EventEnvelope]) -> i64 {
                     == Some("user")
         })
         .map_or(created_at, |event| created_at.max(event.time))
+
 }

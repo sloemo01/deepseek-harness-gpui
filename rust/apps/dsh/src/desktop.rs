@@ -204,6 +204,18 @@ pub async fn run(
                 .map(|directory| directory.join("desktop-backend"))
         })
         .unwrap_or_else(|| options.home.join("desktop-backend"));
+    // A fresh backend store inherits the settings the profile patch already
+    // carries, so choices made in another client of this profile are not
+    // reset to the built-in defaults.
+    if let Some(directory) = options.profile_directory.as_ref() {
+        let patch = directory.join(dsh_boot_app_boot::units::u093a::PROFILE_PATCH_FILENAME);
+        if let Err(error) =
+            dsh_app_web::backend::seed_settings_from_profile_patch(&backend_state_root, &patch)
+                .await
+        {
+            tracing::warn!("settings seeding from {} failed: {error}", patch.display());
+        }
+    }
     let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(options));
     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
