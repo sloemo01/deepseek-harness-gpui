@@ -1846,6 +1846,28 @@ extern "C" fn handle_view_event(this: &Object, _: Sel, native_event: id) {
         // outside the window; as clicks they would dismiss whatever is open
         // ("clicked outside"), so drop them with their mouse-up.
         let size = lock.content_size();
+        if std::env::var("DSH_LOG_CLICKS").is_ok() {
+            if let PlatformInput::MouseDown(down) = &event {
+                let active: BOOL = unsafe {
+                    let app: id = msg_send![class!(NSApplication), sharedApplication];
+                    msg_send![app, isActive]
+                };
+                eprintln!(
+                    "click-log: down pos=({:.1},{:.1}) size=({:.1}x{:.1}) in_bounds={} first_mouse={} app_active={} key={}",
+                    f32::from(down.position.x),
+                    f32::from(down.position.y),
+                    f32::from(size.width),
+                    f32::from(size.height),
+                    down.position.x >= px(0.)
+                        && down.position.y >= px(0.)
+                        && down.position.x <= size.width
+                        && down.position.y <= size.height,
+                    lock.first_mouse,
+                    active == YES,
+                    unsafe { lock.native_window.isKeyWindow() } == YES,
+                );
+            }
+        }
         match &event {
             PlatformInput::MouseDown(down)
                 if down.position.x < px(0.)
@@ -1853,6 +1875,9 @@ extern "C" fn handle_view_event(this: &Object, _: Sel, native_event: id) {
                     || down.position.x > size.width
                     || down.position.y > size.height =>
             {
+                if std::env::var("DSH_LOG_CLICKS").is_ok() {
+                    eprintln!("click-log: DROPPED out-of-bounds down");
+                }
                 lock.dropped_mouse_down = Some(down.button);
                 return;
             }

@@ -20,9 +20,12 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
+#[cfg(target_arch = "wasm32")]
 use js_sys::Array;
 use serde_json::json;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen_futures::JsFuture;
 
 use super::mic::{BrowserMic, MicShared};
@@ -57,9 +60,7 @@ pub(super) fn stored_microphone() -> MicrophoneDevice {
 }
 
 fn store_microphone(device: &MicrophoneDevice) {
-    if let Some(storage) =
-        web_sys::window().and_then(|window| window.local_storage().ok().flatten())
-    {
+    if let Some(storage) = crate::platform::local_storage() {
         let text = json!({"id": device.id, "label": device.label}).to_string();
         let stored = storage.set_item(MICROPHONE_PREFERENCE_KEY, &text);
         if stored.is_err() {
@@ -267,6 +268,7 @@ impl Drop for VoiceSettingsCard {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
     let Some(devices) =
         web_sys::window().and_then(|window| window.navigator().media_devices().ok())
@@ -289,6 +291,25 @@ async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
             label: info.label(),
         })
         .collect()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+
+    cpal::default_host()
+        .input_devices()
+        .map(|devices| {
+            devices
+                .filter_map(|device| device.name().ok())
+                .map(|name| EnumeratedMicrophone {
+                    device_id: name.clone(),
+                    group_id: String::new(),
+                    label: name,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 impl VoiceSettingsCard {

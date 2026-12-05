@@ -1031,6 +1031,7 @@ impl Render for Hero {
         if self.embedded() {
             return self.side_chat_body(window, cx);
         }
+        composer_files::begin_native_drag_frame();
         self.reset_file_target();
         self.sweep_image_files(cx);
         self.store_panels(cx);
@@ -1063,10 +1064,22 @@ impl Render for Hero {
         } else {
             (Some(left), None)
         };
-        div()
+        {
+            let hero = cx.weak_entity();
+            div()
             .relative()
             .flex()
             .size_full()
+            .drag_over::<gpui::ExternalPaths>(|style, _, window, _cx| {
+                composer_files::note_native_drag(window);
+                style
+            })
+            .on_drop::<gpui::ExternalPaths>(move |paths, window, cx| {
+                let paths = paths.paths().to_vec();
+                let _ = hero.update(cx, |hero, cx| {
+                    hero.drop_external_paths(paths, window, cx);
+                });
+            })
             .capture_any_mouse_down(|_, window, cx| {
                 if InputModality::set(cx, InputModality::Pointer) {
                     window.refresh();
@@ -1170,6 +1183,7 @@ impl Render for Hero {
             })
             .child(plugin_bridge::sweep())
             .into_any_element()
+        }
     }
 }
 
