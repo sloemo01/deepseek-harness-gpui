@@ -1012,7 +1012,15 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
-        let main = div().relative().flex_1().min_w_0().h_full().child(body);
+        // A full-width dock leaves the main column no width; clip it so its
+        // centred content does not paint beside the dock.
+        let main = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .when(self.dock_covers_main(), |main| main.overflow_hidden())
+            .child(body);
         // A narrow window's sidebar covers the main column instead of sharing
         // the row with it.
         let (column, drawer) = if self.drawer() {

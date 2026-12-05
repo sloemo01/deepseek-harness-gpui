@@ -1397,6 +1397,11 @@ impl Hero {
         true
     }
 
+    /// Whether the docked column takes the main column's whole width.
+    pub(super) fn dock_covers_main(&self) -> bool {
+        self.panels.fullscreen && (self.panels.open || self.panels.slide.is_some())
+    }
+
     fn toggle_right_fullscreen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.fullscreen = !self.panels.fullscreen;
         self.sync_right_width(window);
