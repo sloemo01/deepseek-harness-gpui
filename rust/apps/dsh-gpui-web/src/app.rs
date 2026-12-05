@@ -1100,6 +1100,7 @@ impl Render for Hero {
             .child({
                 let reduced = motion::reduced();
                 dsh_ui_prelude::hover_fade::set_reduced_motion(reduced);
+                dsh_ui_prelude::hover_fade::pump(window);
                 dsh_ui_prelude::hint::overlay(reduced)
             })
             .child(browser::sweep())

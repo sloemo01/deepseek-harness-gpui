@@ -122,6 +122,58 @@ where
 }
 
 thread_local! {
+    /// Whether a fade drawn by [`fade_bg_detached`] still runs; read by [`pump`].
+    static PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// [`fade_bg`] for render code without a window. A running fade marks itself
+/// pending, and the host app's root render calls [`pump`] to request the next frame.
+///
+/// @param element - the control; it needs an element id so it receives hover events.
+/// @param id - stable id of this control's fade state; unique per control.
+/// @param rest - fill while the pointer is away.
+/// @param hover - fill while the pointer is over the element.
+/// @param millis - the oracle control's `transition` length in milliseconds.
+/// @returns the element with the animated background and its hover listener.
+pub fn fade_bg_detached<E>(element: E, id: impl Into<SharedString>, rest: Hsla, hover: Hsla, millis: u64) -> E
+where
+    E: StatefulInteractiveElement + Styled,
+{
+    let id: SharedString = id.into();
+    let duration = Duration::from_millis(millis);
+    let now = Instant::now();
+    let reduced = REDUCED.get();
+    let mut fade = FADES.with_borrow(|fades| fades.get(&id).copied().unwrap_or_default());
+    fade.duration = duration;
+    let progress = if reduced {
+        if fade.hovered { 1.0 } else { 0.0 }
+    } else {
+        fade.progress(now)
+    };
+    if !reduced && fade.animating(now) {
+        PENDING.set(true);
+    }
+    element.bg(mix(rest, hover, progress)).on_hover(move |hovered, window, _| {
+        FADES.with_borrow_mut(|fades| {
+            fades
+                .entry(id.clone())
+                .or_insert(HoverFade { duration, ..HoverFade::default() })
+                .set_hovered(*hovered, Instant::now());
+        });
+        window.refresh();
+    })
+}
+
+/// Request another frame when a [`fade_bg_detached`] fade drew last frame mid-way.
+///
+/// @param window - the window being rendered.
+pub fn pump(window: &Window) {
+    if PENDING.replace(false) {
+        window.request_animation_frame();
+    }
+}
+
+thread_local! {
     /// Fade state of every element drawn through [`hover_fade_bg`], by id. Ids are
     /// static per control, so the map is bounded by the number of distinct controls.
     static FADES: RefCell<HashMap<SharedString, HoverFade>> = RefCell::default();
@@ -200,6 +252,71 @@ where
     })
 }
 
+/// One eased transition between two values of up to four channels.
+#[derive(Clone, Copy, Debug)]
+struct Tween {
+    from: [f32; 4],
+    to: [f32; 4],
+    since: Instant,
+    duration: Duration,
+}
+
+impl Tween {
+    fn value(&self, now: Instant) -> [f32; 4] {
+        let elapsed = now.saturating_duration_since(self.since).as_secs_f32();
+        let t = cubic_bezier(EASE, (elapsed / self.duration.as_secs_f32()).clamp(0.0, 1.0));
+        std::array::from_fn(|i| self.from[i] + (self.to[i] - self.from[i]) * t)
+    }
+}
+
+thread_local! {
+    /// Running and settled tweens by id; ids are static per control.
+    static TWEENS: RefCell<HashMap<SharedString, Tween>> = RefCell::default();
+}
+
+/// Ease a value toward `target` over `millis`, like a CSS `transition` on a
+/// state-driven property. A changed target starts a new transition from the
+/// current value; a running transition marks itself pending for [`pump`].
+fn tween(id: SharedString, target: [f32; 4], millis: u64) -> [f32; 4] {
+    if REDUCED.get() {
+        return target;
+    }
+    let now = Instant::now();
+    let duration = Duration::from_millis(millis);
+    TWEENS.with_borrow_mut(|tweens| {
+        let entry = tweens.entry(id).or_insert(Tween { from: target, to: target, since: now, duration });
+        if entry.to != target {
+            *entry = Tween { from: entry.value(now), to: target, since: now, duration };
+        }
+        if now.saturating_duration_since(entry.since) < entry.duration {
+            PENDING.set(true);
+        }
+        entry.value(now)
+    })
+}
+
+/// Ease a length toward `target` over `millis` (CSS `transition: <length> <millis>ms ease`).
+///
+/// @param id - stable id of this property's transition state.
+/// @param target - the value the current state asks for.
+/// @param millis - transition length in milliseconds.
+/// @returns the value to draw this frame.
+pub fn tween_f32(id: impl Into<SharedString>, target: f32, millis: u64) -> f32 {
+    tween(id.into(), [target, 0.0, 0.0, 0.0], millis)[0]
+}
+
+/// Ease a color toward `target` over `millis` (CSS `transition: background-color <millis>ms ease`).
+///
+/// @param id - stable id of this property's transition state.
+/// @param target - the color the current state asks for.
+/// @param millis - transition length in milliseconds.
+/// @returns the color to draw this frame.
+pub fn tween_color(id: impl Into<SharedString>, target: Hsla, millis: u64) -> Hsla {
+    let c = gpui::Rgba::from(target);
+    let [r, g, b, a] = tween(id.into(), [c.r, c.g, c.b, c.a], millis);
+    gpui::Rgba { r, g, b, a }.into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +344,13 @@ mod tests {
         fade.set_hovered(true, start);
         assert!(fade.progress(start + HOVER_FADE) < 1.0);
         assert_eq!(fade.progress(start + long), 1.0);
+    }
+
+    #[test]
+    fn tween_eases_toward_a_changed_target() {
+        assert_eq!(tween_f32("t", 12.0, 140), 12.0);
+        let mid = tween_f32("t", 20.0, 140);
+        assert!((12.0..20.0).contains(&mid));
     }
 
     #[test]
