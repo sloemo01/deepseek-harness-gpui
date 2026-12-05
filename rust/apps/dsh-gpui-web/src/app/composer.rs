@@ -113,7 +113,7 @@ impl Turn {
     }
 
     pub(super) fn new() -> Self {
-        let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW)).measure_all();
+        let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW));
         crate::diagnostics::set_transcript_scroll(list.clone());
         Self {
             follow: super::follow::Follow::default(),
