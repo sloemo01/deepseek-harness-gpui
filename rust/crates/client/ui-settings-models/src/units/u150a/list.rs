@@ -192,11 +192,12 @@ fn adopt_candidate(candidate: &DiscoveredModel) -> ModelDraft {
     let mut model = ModelDraft::default();
     model.set("id", Some(json!(candidate.id)));
     model.set("name", candidate.name.as_ref().map(|name| json!(name)));
+    // Discovery reports capacities as floats; the schema wants integers.
     model.set(
         "contextWindow",
-        candidate.context_window.map(|value| json!(value)),
+        candidate.context_window.map(super::copy::json_number),
     );
-    model.set("maxTokens", candidate.max_tokens.map(|value| json!(value)));
+    model.set("maxTokens", candidate.max_tokens.map(super::copy::json_number));
     model.set(
         "input",
         candidate
@@ -862,5 +863,24 @@ mod tests {
         assert_eq!(deduped.len(), 2);
         assert_eq!(deduped[0].name.as_deref(), Some("second"));
         assert_eq!(deduped[1].id, "two");
+    }
+}
+
+#[cfg(test)]
+mod adopt_candidate_tests {
+    use super::*;
+
+    #[test]
+    fn adopted_integral_capacities_stay_integers() {
+        let candidate = DiscoveredModel {
+            id: "m".into(),
+            name: None,
+            context_window: Some(1_000_000.0),
+            max_tokens: Some(8192.0),
+            input_modalities: None,
+        };
+        let model = adopt_candidate(&candidate);
+        assert!(model.fields["contextWindow"].is_u64());
+        assert!(model.fields["maxTokens"].is_u64());
     }
 }
