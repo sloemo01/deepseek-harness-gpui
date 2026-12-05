@@ -289,7 +289,6 @@ impl PaintScale {
             Primitive::Shadow(shadow) => {
                 shadow.blur_radius *= factor;
                 shadow.corner_radii *= factor;
-                #[cfg(target_arch = "wasm32")]
                 {
                     shadow.interior = self.bounds(shadow.interior);
                     shadow.inset_hole = self.bounds(shadow.inset_hole);
@@ -299,7 +298,6 @@ impl PaintScale {
             Primitive::Quad(quad) => {
                 quad.corner_radii *= factor;
                 quad.border_widths *= factor;
-                #[cfg(target_arch = "wasm32")]
                 {
                     quad.backdrop_filter[0] *= factor;
                 }
@@ -327,7 +325,6 @@ impl PaintScale {
                     .scale(Size::new(1.0 / factor, 1.0 / factor))
                     .translate(offset * -1.0);
                 sprite.transformation = scale.compose(sprite.transformation).compose(inverse);
-                #[cfg(target_family = "wasm")]
                 {
                     sprite.glyph_highlight_bounds = self.bounds(sprite.glyph_highlight_bounds);
                     sprite.glyph_highlight_offset *= factor;
@@ -337,7 +334,6 @@ impl PaintScale {
             }
             Primitive::PolychromeSprite(sprite) => {
                 sprite.corner_radii *= factor;
-                #[cfg(target_family = "wasm")]
                 {
                     sprite.glyph_edge_fade = self.edge_fade(sprite.glyph_edge_fade);
                 }
@@ -355,7 +351,6 @@ impl PaintScale {
         self.mask(mask);
     }
 
-    #[cfg(target_family = "wasm")]
     fn edge_fade(self, [left, right, start, end]: [f32; 4]) -> [f32; 4] {
         [
             self.point(Point::new(ScaledPixels(left), self.center.y))
@@ -640,9 +635,7 @@ pub(crate) struct Quad {
     pub border_color: Hsla,
     pub corner_radii: Corners<ScaledPixels>,
     pub border_widths: Edges<ScaledPixels>,
-    #[cfg(target_arch = "wasm32")]
     pub smooth_corners: u32,
-    #[cfg(target_arch = "wasm32")]
     pub backdrop_filter: [f32; 3],
 }
 
@@ -679,13 +672,9 @@ pub(crate) struct Shadow {
     pub corner_radii: Corners<ScaledPixels>,
     pub content_mask: ContentMask<ScaledPixels>,
     pub color: Hsla,
-    #[cfg(target_arch = "wasm32")]
     pub smooth_corners: u32,
-    #[cfg(target_arch = "wasm32")]
     pub interior: Bounds<ScaledPixels>,
-    #[cfg(target_arch = "wasm32")]
     pub inset_hole: Bounds<ScaledPixels>,
-    #[cfg(target_arch = "wasm32")]
     pub inset: u32,
 }
 
@@ -819,13 +808,9 @@ pub(crate) struct MonochromeSprite {
     pub color: Hsla,
     pub tile: AtlasTile,
     pub transformation: TransformationMatrix,
-    #[cfg(target_family = "wasm")]
     pub glyph_highlight_bounds: Bounds<ScaledPixels>,
-    #[cfg(target_family = "wasm")]
     pub glyph_highlight_color: Hsla,
-    #[cfg(target_family = "wasm")]
     pub glyph_highlight_offset: f32,
-    #[cfg(target_family = "wasm")]
     pub glyph_edge_fade: [f32; 4],
 }
 
@@ -846,7 +831,6 @@ pub(crate) struct PolychromeSprite {
     pub content_mask: ContentMask<ScaledPixels>,
     pub corner_radii: Corners<ScaledPixels>,
     pub tile: AtlasTile,
-    #[cfg(target_family = "wasm")]
     pub glyph_edge_fade: [f32; 4],
 }
 

@@ -850,9 +850,7 @@ pub struct Window {
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
-    #[cfg(target_family = "wasm")]
     glyph_highlight: Option<(Bounds<Pixels>, Hsla, f32)>,
-    #[cfg(target_family = "wasm")]
     glyph_edge_fade: [f32; 4],
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     pub(crate) image_cache_stack: Vec<AnyImageCache>,
@@ -1238,9 +1236,7 @@ impl Window {
             rendered_entity_stack: Vec::new(),
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
-            #[cfg(target_family = "wasm")]
             glyph_highlight: None,
-            #[cfg(target_family = "wasm")]
             glyph_edge_fade: [0.; 4],
             element_opacity: 1.0,
             requested_autoscroll: None,
@@ -2931,17 +2927,13 @@ impl Window {
                 content_mask: content_mask.scale(scale_factor),
                 corner_radii: corner_radii.scale(scale_factor),
                 color: shadow.color.opacity(opacity),
-                #[cfg(target_arch = "wasm32")]
                 smooth_corners: u32::from(_smooth_corners),
-                #[cfg(target_arch = "wasm32")]
                 interior: if _clip_interior {
                     bounds.scale(scale_factor)
                 } else {
                     Bounds::default()
                 },
-                #[cfg(target_arch = "wasm32")]
                 inset_hole: Bounds::default(),
-                #[cfg(target_arch = "wasm32")]
                 inset: 0,
             });
         }
@@ -3014,9 +3006,7 @@ impl Window {
             corner_radii: quad.corner_radii.scale(scale_factor),
             border_widths: quad.border_widths.scale(scale_factor),
             border_style: quad.border_style,
-            #[cfg(target_arch = "wasm32")]
             smooth_corners: u32::from(_smooth_corners),
-            #[cfg(target_arch = "wasm32")]
             backdrop_filter: [0.; 3],
         });
     }
@@ -3205,7 +3195,6 @@ impl Window {
                 size: tile.bounds.size.map(Into::into),
             };
             let content_mask = self.content_mask().scale(scale_factor);
-            #[cfg(target_family = "wasm")]
             let (glyph_highlight_bounds, glyph_highlight_color, glyph_highlight_offset) = self
                 .glyph_highlight
                 .map_or_else(Default::default, |(bounds, color, offset)| {
@@ -3223,13 +3212,9 @@ impl Window {
                 color: color.opacity(element_opacity),
                 tile,
                 transformation: TransformationMatrix::unit(),
-                #[cfg(target_family = "wasm")]
                 glyph_highlight_bounds,
-                #[cfg(target_family = "wasm")]
                 glyph_highlight_color,
-                #[cfg(target_family = "wasm")]
                 glyph_highlight_offset,
-                #[cfg(target_family = "wasm")]
                 glyph_edge_fade: self.glyph_edge_fade,
             });
         }
@@ -3326,7 +3311,6 @@ impl Window {
                 content_mask,
                 tile,
                 opacity,
-                #[cfg(target_family = "wasm")]
                 glyph_edge_fade: self.glyph_edge_fade,
             });
         }
@@ -3391,13 +3375,9 @@ impl Window {
             color: color.opacity(element_opacity),
             tile,
             transformation,
-            #[cfg(target_family = "wasm")]
             glyph_highlight_bounds: Default::default(),
-            #[cfg(target_family = "wasm")]
             glyph_highlight_color: Default::default(),
-            #[cfg(target_family = "wasm")]
             glyph_highlight_offset: 0.0,
-            #[cfg(target_family = "wasm")]
             glyph_edge_fade: [0.; 4],
         });
 
@@ -3452,7 +3432,6 @@ impl Window {
             corner_radii,
             tile,
             opacity,
-            #[cfg(target_family = "wasm")]
             glyph_edge_fade: [0.; 4],
         });
         Ok(())
