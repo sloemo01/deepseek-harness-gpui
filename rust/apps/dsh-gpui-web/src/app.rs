@@ -33,6 +33,7 @@ mod activity;
 mod add_workspace;
 mod approval;
 mod attachments;
+mod image_viewer;
 mod message_images;
 mod open_target;
 mod automation_page;

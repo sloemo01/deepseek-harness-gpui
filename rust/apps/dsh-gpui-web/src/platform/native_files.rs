@@ -348,3 +348,13 @@ pub(crate) fn clipboard_files(cx: &gpui::App) -> Vec<File> {
         })
         .unwrap_or_default()
 }
+
+/// A file named `name` holding `bytes` of `media_type`.
+pub(crate) fn file_from_bytes(name: &str, media_type: &str, bytes: Vec<u8>) -> Option<File> {
+    Some(File::from_bytes(name.to_owned(), media_type.to_owned(), bytes.into()))
+}
+
+/// The contents of `blob` as a file named `name`.
+pub(crate) fn blob_file(blob: &Blob, name: &str) -> Option<File> {
+    file_from_bytes(name, &blob.type_(), blob.bytes().to_vec())
+}

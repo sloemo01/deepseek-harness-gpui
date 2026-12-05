@@ -336,10 +336,12 @@ fn image_tile(
                     ),
             )
     } else {
-        let hero = hero.clone();
+        let (hero, id) = (hero.clone(), row.id);
         tile.when_some(loaded, |tile, loaded| {
             tile.on_click(move |_, window, cx| {
-                let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&loaded, window, cx));
+                let _ = hero.update(cx, |hero, cx| {
+                    hero.open_draft_lightbox(&loaded, Some(id), window, cx)
+                });
             })
         })
     };

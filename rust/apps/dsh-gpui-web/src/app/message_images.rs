@@ -84,12 +84,12 @@ enum Source {
 
 pub(super) struct Loaded {
     /// The original, for the full-size preview.
-    blob: crate::platform::Blob,
+    pub(super) blob: crate::platform::Blob,
     /// The image as a lone attachment shows it.
     single: Arc<RenderImage>,
     /// Centre crop for square tiles.
     square: Arc<RenderImage>,
-    natural: (f32, f32),
+    pub(super) natural: (f32, f32),
 }
 
 enum State {
@@ -660,7 +660,8 @@ pub(super) struct Piece {
 
 /// The open full-size preview.
 pub(super) struct Lightbox {
-    loaded: Rc<Loaded>,
+    pub(super) loaded: Rc<Loaded>,
+    pub(super) viewer: super::image_viewer::Viewer,
     /// Device pixels the pieces were, or are being, drawn at.
     size: (u32, u32),
     pieces: Vec<Piece>,
@@ -755,9 +756,21 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.open_draft_lightbox(loaded, None, window, cx);
+    }
+
+    /// Open the preview of `loaded`, which is the composer draft `draft` if given.
+    pub(super) fn open_draft_lightbox(
+        &mut self,
+        loaded: &Rc<Loaded>,
+        draft: Option<uuid::Uuid>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let focus = cx.focus_handle();
         self.lightbox = Some(Lightbox {
             loaded: loaded.clone(),
+            viewer: super::image_viewer::Viewer::new(draft),
             size: (0, 0),
             pieces: Vec::new(),
             focus: focus.clone(),
@@ -794,7 +807,7 @@ impl Hero {
         .detach();
     }
 
-    fn close_lightbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_lightbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(mut open) = self.lightbox.take() {
             open.drop_pieces(cx);
             if let Some(before) = open.before {
@@ -804,34 +817,41 @@ impl Hero {
         cx.notify();
     }
 
-    /// Oracle `ImageLightbox`: the original over a dimmed page.
+    /// Oracle `ImageLightbox`, with the viewer's zoom, pan, toolbar and
+    /// annotations: the original over a dimmed page.
     pub(super) fn lightbox(
         &mut self,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let natural = self.lightbox.as_ref()?.loaded.natural;
+        let open = self.lightbox.as_ref()?;
+        let natural = open.loaded.natural;
+        let viewport = window.viewport_size();
+        let device = window.scale_factor();
+        let frame = open.viewer.frame(
+            (f32::from(viewport.width), f32::from(viewport.height)),
+            natural,
+            device,
+        );
+        // Redraw only when the needed density passes a half-octave step, so
+        // zooming does not decode the image on every frame.
+        let wanted = (frame.scale * device).max(f32::EPSILON);
+        let step = 2_f32.powf((wanted.log2() * 2.0).ceil() / 2.0);
+        let density = step.min(PREVIEW_EDGE / natural.0.max(natural.1));
+        let size = (
+            (natural.0 * density).round().max(1.0) as u32,
+            (natural.1 * density).round().max(1.0) as u32,
+        );
+        self.draw_lightbox(size, cx);
         let theme = cx.theme();
         let p = theme.palette;
         let shadow = theme.elevation_prominent(p.alias_border_l4);
-        let viewport = window.viewport_size();
-        let (width, height) = natural;
-        let scale = ((f32::from(viewport.width) - 80.0).min(1600.0) / width)
-            .min((f32::from(viewport.height) - 80.0) / height)
-            .clamp(0.0, 1.0);
-        let device = window.scale_factor();
-        // Pieces keep whole device pixels, so their edges meet without seams.
-        let snap = |length: f32| (length * device).round().max(1.0) / device;
-        let (width, height) = (snap(width * scale), snap(height * scale));
-        let left = snap((f32::from(viewport.width) - width) / 2.0);
-        let top = snap((f32::from(viewport.height) - height) / 2.0);
-        let density = device.min(PREVIEW_EDGE / width.max(height));
-        let size = (
-            (width * density).round().max(1.0) as u32,
-            (height * density).round().max(1.0) as u32,
-        );
-        self.draw_lightbox(size, cx);
+        let marks = self.viewer_marks(&frame, cx);
+        let stage = self.viewer_stage(cx);
+        let bar = self.viewer_bar(&frame, cx);
+        let panel = self.viewer_panel(window, cx);
         let open = self.lightbox.as_ref()?;
+        let corner = if frame.scale > frame.fit { 0.0 } else { radius::LG };
         Some(
             div()
                 .id("image-lightbox")
@@ -841,26 +861,32 @@ impl Hero {
                 .inset_0()
                 .bg(p.alias_bg_mask_1)
                 .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
-                    cx.stop_propagation();
                     if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
                         hero.close_lightbox(window, cx);
+                    } else if !hero.viewer_note_focused(window, cx) {
+                        // A stopped key never reaches a text field's input
+                        // handler, so a focused note keeps its keys.
+                        cx.stop_propagation();
                     }
                 }))
-                .on_click(cx.listener(|hero, _, window, cx| hero.close_lightbox(window, cx)))
                 .child(
                     div()
                         .id("image-lightbox-image")
                         .absolute()
-                        .left(px(left))
-                        .top(px(top))
-                        .w(px(width))
-                        .h(px(height))
-                        .rounded(px(radius::LG))
+                        .left(px(frame.left))
+                        .top(px(frame.top))
+                        .w(px(frame.width))
+                        .h(px(frame.height))
+                        .rounded(px(corner))
                         .bg(p.specific_input_major)
                         .shadow(shadow)
-                        .on_click(|_, _, cx| cx.stop_propagation())
-                        .children(piece_images(&open.pieces, (width, height), radius::LG)),
+                        .children(piece_images(&open.pieces, (frame.width, frame.height), corner)),
                 )
+                .child(stage)
+                .children(marks)
+                .children(panel)
+                .children(bar)
                 .child(
                     div()
                         .id("image-lightbox-close")
@@ -876,6 +902,7 @@ impl Hero {
                         .border_color(p.alias_border_l2_darkmode_thin)
                         .bg(p.specific_input_major)
                         .cursor_pointer()
+                        .occlude()
                         .on_click(cx.listener(|hero, _, window, cx| {
                             cx.stop_propagation();
                             hero.close_lightbox(window, cx);

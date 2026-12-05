@@ -245,3 +245,18 @@ pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
 pub(crate) fn clipboard_files(_cx: &gpui::App) -> Vec<File> {
     Vec::new()
 }
+
+/// A file named `name` holding `bytes` of `media_type`.
+pub(crate) fn file_from_bytes(name: &str, media_type: &str, bytes: Vec<u8>) -> Option<File> {
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes.as_slice()));
+    let options = web_sys::FilePropertyBag::new();
+    options.set_type(media_type);
+    File::new_with_u8_array_sequence_and_options(&parts, name, &options).ok()
+}
+
+/// The contents of `blob` as a file named `name`.
+pub(crate) fn blob_file(blob: &Blob, name: &str) -> Option<File> {
+    let options = web_sys::FilePropertyBag::new();
+    options.set_type(&blob.type_());
+    File::new_with_blob_sequence_and_options(&js_sys::Array::of1(blob), name, &options).ok()
+}
