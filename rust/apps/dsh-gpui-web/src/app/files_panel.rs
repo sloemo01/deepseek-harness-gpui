@@ -158,8 +158,7 @@ pub(super) struct FilesPanel {
 impl EventEmitter<FilesEvent> for FilesPanel {}
 
 fn stored_preferences() -> Map<String, Value> {
-    web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    crate::platform::local_storage()
         .and_then(|storage| storage.get_item(PREFERENCES_KEY).ok().flatten())
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|value| value.as_object().cloned())
@@ -576,8 +575,7 @@ impl FilesPanel {
             Some(changed) => stored.insert(key, changed),
             None => stored.remove(&key),
         };
-        let saved = web_sys::window()
-            .and_then(|window| window.local_storage().ok().flatten())
+        let saved = crate::platform::local_storage()
             .map(|storage| storage.set_item(PREFERENCES_KEY, &Value::Object(stored).to_string()));
         if let Some(Err(error)) = saved {
             log::warn!("search preferences were not saved: {error:?}");

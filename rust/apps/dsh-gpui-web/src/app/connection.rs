@@ -41,7 +41,7 @@ pub(super) enum Link {
 /// exponential delay, like `connection/recovery-config.ts`.
 fn backoff(attempt: u32) -> Duration {
     let cap = (BASE_MS << attempt.min(8)).min(MAX_MS) as f64;
-    Duration::from_millis((cap * (0.5 + 0.5 * js_sys::Math::random())) as u64)
+    Duration::from_millis((cap * (0.5 + 0.5 * crate::platform::random())) as u64)
 }
 
 impl Hero {

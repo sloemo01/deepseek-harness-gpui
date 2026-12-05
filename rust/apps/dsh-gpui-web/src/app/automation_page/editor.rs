@@ -259,8 +259,7 @@ const RECENT_ZONES: usize = 5;
 
 /// Recently chosen zones, or this computer's zone and UTC on first use.
 fn recent_zones(system: &str) -> Vec<String> {
-    let stored = web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    let stored = crate::platform::local_storage()
         .and_then(|storage| storage.get_item(RECENT_ZONES_KEY).ok().flatten())
         .and_then(|raw| serde_json::from_str::<Vec<Value>>(&raw).ok())
         .unwrap_or_default();

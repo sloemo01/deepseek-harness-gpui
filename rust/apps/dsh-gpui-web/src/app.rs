@@ -550,9 +550,7 @@ impl Hero {
             model_catalog: Rc::default(),
             model_menu: Default::default(),
             sidebar_slide: None,
-            text_fixture: web_sys::window()
-                .and_then(|window| window.location().search().ok())
-                .is_some_and(|search| search == "?gpui-text-test"),
+            text_fixture: crate::platform::page_query() == "?gpui-text-test",
             host_error,
             link: connection::Link::Connected,
             link_gen: 0,

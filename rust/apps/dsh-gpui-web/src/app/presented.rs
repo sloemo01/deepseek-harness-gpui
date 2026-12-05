@@ -209,8 +209,8 @@ fn parse_apps(list: &Value) -> Option<Vec<App>> {
 /// original client.
 const CHOICE: &str = "dsh.open-in-app.choice";
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 /// Names the catalog's applications and makes the last chosen one the default.

@@ -61,8 +61,7 @@ fn related_path(reference: &str, script: bool) -> Option<String> {
     {
         return None;
     }
-    let decoded = js_sys::decode_uri_component(path).ok()?;
-    Some(decoded.into())
+    crate::platform::decode_uri_component(path).map(Into::into)
 }
 
 /// Read the page and, when its scripts will run, the files it names. Returns

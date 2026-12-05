@@ -74,8 +74,8 @@ struct StoredView {
 /// Press-guard id of the view options menu.
 pub(super) const VIEW_MENU: &str = "view-menu";
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 impl ViewOptions {

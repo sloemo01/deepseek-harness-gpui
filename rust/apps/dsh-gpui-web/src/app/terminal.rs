@@ -61,8 +61,8 @@ pub(super) fn set_font(family: String, size: f32) {
     FONT.set((family, size));
 }
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 pub(super) fn preferred_shell() -> Option<String> {

@@ -421,7 +421,14 @@ impl Hero {
 /// Oracle `ContactConfig.contactFormUrl` default.
 const CONTACT_FORM_URL: &str = "https://trtgsjkv6r.feishu.cn/share/base/form/shrcnlCoGElW7MQznGy9r3YYXcg?hide_uid=1&hide_device_info=1&hide_harness_version=1";
 
+/// Open the feedback questionnaire.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn open_contact_form() {
+    crate::platform::open_url(CONTACT_FORM_URL);
+}
+
 /// Open the feedback questionnaire with the oracle's hidden context fields.
+#[cfg(target_arch = "wasm32")]
 pub(super) fn open_contact_form() {
     let Some(window) = web_sys::window() else {
         return;

@@ -1030,8 +1030,7 @@ const SHOWN_FOR_ATTENTION: usize = 50;
 const EXPANSION_KEY: &str = "dsh-gpui.workspace.groupExpansion";
 
 fn load_expansion() -> std::collections::HashMap<SharedString, bool> {
-    web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    crate::platform::local_storage()
         .and_then(|storage| storage.get_item(EXPANSION_KEY).ok().flatten())
         .and_then(|text| {
             serde_json::from_str::<std::collections::HashMap<String, bool>>(&text).ok()
@@ -1049,8 +1048,7 @@ fn save_expansion(expansion: &std::collections::HashMap<SharedString, bool>) {
         .iter()
         .map(|(key, value)| (key.as_ref(), *value))
         .collect();
-    let stored = web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    let stored = crate::platform::local_storage()
         .zip(serde_json::to_string(&map).ok());
     if let Some((storage, text)) = stored
         && let Err(error) = storage.set_item(EXPANSION_KEY, &text)

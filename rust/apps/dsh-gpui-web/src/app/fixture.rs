@@ -16,9 +16,7 @@ const LONG_TITLE: &str = "Investigate why the quarterly revenue report pipeline 
 
 /// Whether the page URL asks for the transcript fixture.
 pub(super) fn requested() -> bool {
-    web_sys::window()
-        .and_then(|window| window.location().search().ok())
-        .is_some_and(|search| search == "?fixture=transcript")
+    crate::platform::page_query() == "?fixture=transcript"
 }
 
 fn event(seq: i64, time: i64, kind: &str, data: Value) -> Value {

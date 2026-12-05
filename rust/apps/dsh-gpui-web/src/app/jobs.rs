@@ -205,5 +205,5 @@ impl Hero {
 }
 
 fn report_error(error: String) {
-    web_sys::console::warn_1(&error.into());
+    log::warn!("{error}");
 }

@@ -193,11 +193,7 @@ struct State {
 }
 
 fn detect_platform() -> Platform {
-    let platform = web_sys::window()
-        .and_then(|window| js_sys::Reflect::get(&window.navigator(), &"platform".into()).ok())
-        .and_then(|value| value.as_string())
-        .unwrap_or_default()
-        .to_lowercase();
+    let platform = crate::platform::os_platform().to_lowercase();
     if platform.contains("mac") {
         Platform::Mac
     } else if platform.contains("win") {
@@ -274,8 +270,8 @@ fn json_chord(value: &Value, platform: Platform) -> Option<Chord> {
     })
 }
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 fn load_document() -> Value {

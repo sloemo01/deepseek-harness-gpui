@@ -101,3 +101,119 @@ pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
     let plural = if value == 1 { "" } else { "s" };
     format!("{value} {unit}{plural}")
 }
+
+/// `localStorage` for the native app: one JSON object per profile, written
+/// through on every change.
+pub(crate) struct Storage(());
+
+#[derive(Debug)]
+pub(crate) struct StorageError(String);
+
+struct StorageFile {
+    path: std::path::PathBuf,
+    items: std::collections::BTreeMap<String, String>,
+}
+
+static STORAGE: OnceLock<std::sync::Mutex<StorageFile>> = OnceLock::new();
+
+fn storage_file() -> &'static std::sync::Mutex<StorageFile> {
+    STORAGE.get_or_init(|| {
+        let directory = std::env::var_os("DSH_DESKTOP_USER_DATA_DIR")
+            .filter(|value| !value.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                let home = std::env::var_os("HOME").map_or_else(std::env::temp_dir, Into::into);
+                std::path::PathBuf::from(home).join("Library/Application Support/dsh-native")
+            });
+        let path = directory.join("local-storage.json");
+        let items = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        std::sync::Mutex::new(StorageFile { path, items })
+    })
+}
+
+impl StorageFile {
+    fn save(&self) -> Result<(), StorageError> {
+        let error = |error: std::io::Error| StorageError(error.to_string());
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(error)?;
+        }
+        let bytes = serde_json::to_vec(&self.items).map_err(|e| StorageError(e.to_string()))?;
+        let temporary = self.path.with_extension("json.tmp");
+        std::fs::write(&temporary, bytes).map_err(error)?;
+        std::fs::rename(&temporary, &self.path).map_err(error)
+    }
+}
+
+impl Storage {
+    pub(crate) fn get_item(&self, key: &str) -> Result<Option<String>, StorageError> {
+        Ok(storage_file().lock().unwrap().items.get(key).cloned())
+    }
+
+    pub(crate) fn set_item(&self, key: &str, value: &str) -> Result<(), StorageError> {
+        let mut file = storage_file().lock().unwrap();
+        if file.items.get(key).map(String::as_str) == Some(value) {
+            return Ok(());
+        }
+        file.items.insert(key.to_owned(), value.to_owned());
+        file.save()
+    }
+
+    pub(crate) fn remove_item(&self, key: &str) -> Result<(), StorageError> {
+        let mut file = storage_file().lock().unwrap();
+        if file.items.remove(key).is_some() {
+            file.save()?;
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn local_storage() -> Option<Storage> {
+    Some(Storage(()))
+}
+
+pub(crate) fn os_platform() -> String {
+    if cfg!(target_os = "macos") {
+        "MacIntel"
+    } else if cfg!(target_os = "windows") {
+        "Win32"
+    } else {
+        "Linux x86_64"
+    }
+    .to_owned()
+}
+
+pub(crate) fn random() -> f64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    hasher.write_u128(Instant::now().elapsed().as_nanos());
+    (hasher.finish() >> 11) as f64 / (1u64 << 53) as f64
+}
+
+pub(crate) fn page_query() -> String {
+    String::new()
+}
+
+pub(crate) fn open_url(url: &str) {
+    let url = url.to_owned();
+    with_app(move |cx| cx.open_url(&url));
+}
+
+pub(crate) fn decode_uri_component(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(index + 1..index + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            index += 3;
+        } else {
+            out.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}

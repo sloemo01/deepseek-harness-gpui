@@ -84,8 +84,8 @@ pub(super) struct SavedTerminal {
     id: String,
 }
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 /// Drop the saved layout of a deleted session.

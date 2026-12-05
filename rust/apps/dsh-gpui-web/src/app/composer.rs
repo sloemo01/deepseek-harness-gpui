@@ -1893,11 +1893,7 @@ fn measure_seat(hero: gpui::WeakEntity<Hero>) -> impl IntoElement {
 /// Sample the browser zone for one outbound prompt, as the oracle's
 /// `Intl.DateTimeFormat().resolvedOptions().timeZone` does.
 fn resolved_client_time_zone() -> Option<String> {
-    let options = js_sys::Intl::DateTimeFormat::default().resolved_options();
-    js_sys::Reflect::get(options.as_ref(), &wasm_bindgen::JsValue::from_str("timeZone"))
-        .ok()?
-        .as_string()
-        .filter(|zone| !zone.is_empty())
+    Some(crate::platform::system_zone_name()).filter(|zone| !zone.is_empty())
 }
 
 /// Toast text of a prompt that never reached the Host: the browser's fetch failure.

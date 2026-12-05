@@ -59,8 +59,8 @@ fn locale_of(cx: &App) -> TrajectoryLocale {
     }
 }
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 fn stored(key: &str) -> bool {

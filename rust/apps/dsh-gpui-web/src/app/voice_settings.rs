@@ -38,8 +38,7 @@ type SelectVoiceOption =
 
 /// The stored microphone preference, or the system input.
 pub(super) fn stored_microphone() -> MicrophoneDevice {
-    let value = web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    let value = crate::platform::local_storage()
         .and_then(|storage| storage.get_item(MICROPHONE_PREFERENCE_KEY).ok().flatten())
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
     match value {

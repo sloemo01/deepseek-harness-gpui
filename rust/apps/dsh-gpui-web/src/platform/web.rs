@@ -90,3 +90,41 @@ pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
         .and_then(|text| text.as_string())
         .unwrap_or_else(|| format!("{value} {unit}"))
 }
+
+/// The page's `localStorage`.
+pub(crate) type Storage = web_sys::Storage;
+
+pub(crate) fn local_storage() -> Option<Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
+/// `navigator.platform`, such as `MacIntel` or `Win32`.
+pub(crate) fn os_platform() -> String {
+    web_sys::window()
+        .and_then(|window| js_sys::Reflect::get(&window.navigator(), &"platform".into()).ok())
+        .and_then(|value| value.as_string())
+        .unwrap_or_default()
+}
+
+/// A uniform sample in `[0, 1)`.
+pub(crate) fn random() -> f64 {
+    js_sys::Math::random()
+}
+
+/// The page URL's query, including its `?`; empty when there is none.
+pub(crate) fn page_query() -> String {
+    web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default()
+}
+
+/// Open an external URL in a new browser tab.
+pub(crate) fn open_url(url: &str) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.open_with_url_and_target(url, "_blank");
+    }
+}
+
+pub(crate) fn decode_uri_component(text: &str) -> Option<String> {
+    js_sys::decode_uri_component(text).ok().map(String::from)
+}
