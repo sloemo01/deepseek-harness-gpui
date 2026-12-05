@@ -1,4 +1,7 @@
-use super::{BoolExt, MacDisplay, NSRange, NSStringExt, ns_string, renderer};
+use super::{BoolExt, MacDisplay, NSRange, NSStringExt, ns_string};
+use crate::DevicePixels;
+use crate::platform::gpu_renderer::{GpuRenderer, atlas::WebAtlas};
+use foreign_types::ForeignType as _;
 use crate::{
     AnyWindowHandle, Bounds, Capslock, DisplayLink, ExternalPaths, FileDropEvent,
     ForegroundExecutor, KeyDownEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton,
@@ -397,13 +400,12 @@ struct MacWindowState {
     native_view: NonNull<Object>,
     blurred_view: Option<id>,
     display_link: Option<DisplayLink>,
-    renderer: renderer::Renderer,
-    /// `wgpu` drawing into the Metal renderer's layer, unless `GPUI_RENDERER=metal`.
-    #[cfg(feature = "wgpu-renderer")]
-    gpu: Option<crate::platform::gpu_renderer::GpuRenderer>,
-    /// The atlas `gpu` draws from, handed to gpui in place of Metal's.
-    #[cfg(feature = "wgpu-renderer")]
-    gpu_atlas: Option<Arc<crate::platform::gpu_renderer::atlas::WebAtlas>>,
+    /// The view's backing layer, which `gpu` draws into.
+    layer: metal::MetalLayer,
+    /// `wgpu` on Metal; `None` only if it could not start.
+    gpu: Option<GpuRenderer>,
+    /// The atlas `gpu` draws from.
+    atlas: Arc<WebAtlas>,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
     frame_stats: Option<super::frame_stats::FrameStats>,
     event_callback: Option<Box<dyn FnMut(PlatformInput) -> crate::DispatchEventResult>>,
@@ -441,15 +443,25 @@ struct MacWindowState {
 
 impl MacWindowState {
     fn draw_scene(&mut self, scene: &crate::Scene) {
-        #[cfg(feature = "wgpu-renderer")]
-        if let Some(atlas) = self.gpu_atlas.clone() {
-            let size = self.content_size().to_device_pixels(self.scale_factor());
-            if let Some(gpu) = self.gpu.as_mut() {
-                gpu.draw(scene, &atlas, size);
-            }
-            return;
+        let size = self.content_size().to_device_pixels(self.scale_factor());
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.draw(scene, &self.atlas, size);
         }
-        self.renderer.draw(scene);
+    }
+
+    fn set_presents_with_transaction(&self, presents_with_transaction: bool) {
+        self.layer
+            .set_presents_with_transaction(presents_with_transaction);
+    }
+
+    fn update_drawable_size(&self, size: Size<DevicePixels>) {
+        let size = NSSize {
+            width: size.width.0 as f64,
+            height: size.height.0 as f64,
+        };
+        unsafe {
+            let _: () = msg_send![self.layer.as_ref(), setDrawableSize: size];
+        }
     }
 
     fn move_traffic_light(&self) {
@@ -614,7 +626,6 @@ impl MacWindow {
             tabbing_identifier,
         }: WindowParams,
         executor: ForegroundExecutor,
-        renderer_context: renderer::Context,
     ) -> Self {
         unsafe {
             let pool = NSAutoreleasePool::new(nil);
@@ -719,17 +730,9 @@ impl MacWindow {
                 native_view: NonNull::new_unchecked(native_view),
                 blurred_view: None,
                 display_link: None,
-                renderer: renderer::new_renderer(
-                    renderer_context,
-                    native_window as *mut _,
-                    native_view as *mut _,
-                    bounds.size.map(|pixels| pixels.0),
-                    false,
-                ),
-                #[cfg(feature = "wgpu-renderer")]
+                layer: new_layer(),
                 gpu: None,
-                #[cfg(feature = "wgpu-renderer")]
-                gpu_atlas: None,
+                atlas: Arc::new(WebAtlas::new()),
                 request_frame_callback: None,
                 frame_stats: None,
                 event_callback: None,
@@ -764,16 +767,8 @@ impl MacWindow {
                 toggle_tab_bar_callback: None,
                 activated_least_once: false,
             })));
-            #[cfg(feature = "wgpu-renderer")]
             start_gpu_renderer(&window);
-            {
-                let mut state = window.0.lock();
-                #[cfg(feature = "wgpu-renderer")]
-                let renderer = if state.gpu.is_some() { "wgpu" } else { "metal" };
-                #[cfg(not(feature = "wgpu-renderer"))]
-                let renderer = "metal";
-                state.frame_stats = super::frame_stats::FrameStats::from_env(renderer);
-            }
+            window.0.lock().frame_stats = super::frame_stats::FrameStats::from_env("wgpu");
 
             (*native_window).set_ivar(
                 WINDOW_STATE_IVAR,
@@ -980,7 +975,6 @@ impl MacWindow {
 impl Drop for MacWindow {
     fn drop(&mut self) {
         let mut this = self.0.lock();
-        this.renderer.destroy();
         let window = this.native_window;
         this.display_link.take();
         unsafe {
@@ -1306,7 +1300,6 @@ impl PlatformWindow for MacWindow {
         let mut this = self.0.as_ref().lock();
 
         let opaque = background_appearance == WindowBackgroundAppearance::Opaque;
-        this.renderer.update_transparency(!opaque);
 
         unsafe {
             this.native_window.setOpaque_(opaque as BOOL);
@@ -1528,19 +1521,11 @@ impl PlatformWindow for MacWindow {
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-        let this = self.0.lock();
-        #[cfg(feature = "wgpu-renderer")]
-        if let Some(atlas) = &this.gpu_atlas {
-            return atlas.clone();
-        }
-        this.renderer.sprite_atlas().clone()
+        self.0.lock().atlas.clone()
     }
 
     fn draws_scene_effects(&self) -> bool {
-        #[cfg(feature = "wgpu-renderer")]
-        return self.0.lock().gpu.is_some();
-        #[cfg(not(feature = "wgpu-renderer"))]
-        false
+        true
     }
 
     fn gpu_specs(&self) -> Option<crate::GpuSpecs> {
@@ -2153,16 +2138,14 @@ extern "C" fn window_did_change_key_status(this: &Object, selector: Sel, _: id) 
 
         if lock.activated_least_once {
             if let Some(mut callback) = lock.request_frame_callback.take() {
-                #[cfg(not(feature = "macos-blade"))]
-                lock.renderer.set_presents_with_transaction(true);
+                lock.set_presents_with_transaction(true);
                 lock.stop_display_link();
                 drop(lock);
                 callback(Default::default());
 
                 let mut lock = window_state.lock();
                 lock.request_frame_callback = Some(callback);
-                #[cfg(not(feature = "macos-blade"))]
-                lock.renderer.set_presents_with_transaction(false);
+                lock.set_presents_with_transaction(false);
                 lock.start_display_link();
             }
         } else {
@@ -2215,45 +2198,62 @@ extern "C" fn close_window(this: &Object, _: Sel) {
     }
 }
 
-/// Draw through `wgpu` on the Metal renderer's layer instead of the Metal
-/// renderer, unless `GPUI_RENDERER=metal`; on failure the Metal renderer stays.
-#[cfg(feature = "wgpu-renderer")]
-fn start_gpu_renderer(window: &MacWindow) {
-    if std::env::var_os("GPUI_RENDERER").is_some_and(|value| value == "metal") {
-        return;
+/// The view's backing layer, set up as gpui's Metal renderer set it up.
+fn new_layer() -> metal::MetalLayer {
+    let layer = metal::MetalLayer::new();
+    if let Some(device) = metal::Device::system_default() {
+        layer.set_device(&device);
     }
+    layer.set_pixel_format(metal::MTLPixelFormat::BGRA8Unorm);
+    layer.set_opaque(false);
+    layer.set_maximum_drawable_count(3);
+    unsafe {
+        let _: () = msg_send![&*layer, setAllowsNextDrawableTimeout: NO];
+        let _: () = msg_send![&*layer, setNeedsDisplayOnBoundsChange: YES];
+        let _: () = msg_send![
+            &*layer,
+            setAutoresizingMask: cocoa::quartzcore::AutoresizingMask::WIDTH_SIZABLE
+                | cocoa::quartzcore::AutoresizingMask::HEIGHT_SIZABLE
+        ];
+    }
+    layer
+}
+
+/// Create the `wgpu` device on the window's layer. Without one the window
+/// draws nothing, so the error is logged loudly.
+fn start_gpu_renderer(window: &MacWindow) {
     let mut state = window.0.lock();
     let size = state.content_size().to_device_pixels(state.scale_factor());
     let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
         backends: ::wgpu::Backends::METAL,
         ..::wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    let layer = state.renderer.layer_ptr() as *mut c_void;
-    // SAFETY: the layer is the window's backing layer, owned by the Metal
-    // renderer, which lives as long as the window state holding the surface.
+    let layer = state.layer.as_ptr() as *mut c_void;
+    // SAFETY: the layer is the window's backing layer, held by the window
+    // state, which also holds the surface.
     let surface = unsafe {
         instance.create_surface_unsafe(::wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
     };
     let result = surface.map_err(anyhow::Error::from).and_then(|surface| {
-        futures::executor::block_on(crate::platform::gpu_renderer::GpuRenderer::new(
-            &instance, surface, size,
-        ))
+        futures::executor::block_on(GpuRenderer::new(&instance, surface, size))
     });
     match result {
         Ok(gpu) => {
             log::info!("gpui renderer: wgpu {}", gpu.describe());
             eprintln!("gpui renderer: wgpu {}", gpu.describe());
             state.gpu = Some(gpu);
-            state.gpu_atlas = Some(Arc::new(crate::platform::gpu_renderer::atlas::WebAtlas::new()));
         }
-        Err(error) => log::error!("gpui renderer: wgpu failed, using Metal: {error:#}"),
+        Err(error) => {
+            log::error!("gpui renderer: wgpu failed: {error:#}");
+            eprintln!("gpui renderer: wgpu failed: {error:#}");
+        }
     }
 }
 
 extern "C" fn make_backing_layer(this: &Object, _: Sel) -> id {
     let window_state = unsafe { get_window_state(this) };
     let window_state = window_state.as_ref().lock();
-    window_state.renderer.layer_ptr() as id
+    window_state.layer.as_ptr() as id
 }
 
 extern "C" fn view_did_change_backing_properties(this: &Object, _: Sel) {
@@ -2265,12 +2265,12 @@ extern "C" fn view_did_change_backing_properties(this: &Object, _: Sel) {
     let drawable_size = size.to_device_pixels(scale_factor);
     unsafe {
         let _: () = msg_send![
-            lock.renderer.layer(),
+            lock.layer.as_ref(),
             setContentsScale: scale_factor as f64
         ];
     }
 
-    lock.renderer.update_drawable_size(drawable_size);
+    lock.update_drawable_size(drawable_size);
 
     if let Some(mut callback) = lock.resize_callback.take() {
         let content_size = lock.content_size();
@@ -2301,7 +2301,7 @@ extern "C" fn set_frame_size(this: &Object, _: Sel, size: NSSize) {
 
     let scale_factor = lock.scale_factor();
     let drawable_size = new_size.to_device_pixels(scale_factor);
-    lock.renderer.update_drawable_size(drawable_size);
+    lock.update_drawable_size(drawable_size);
 
     if let Some(mut callback) = lock.resize_callback.take() {
         let content_size = lock.content_size();
@@ -2316,8 +2316,7 @@ extern "C" fn display_layer(this: &Object, _: Sel, _: id) {
     let window_state = unsafe { get_window_state(this) };
     let mut lock = window_state.lock();
     if let Some(mut callback) = lock.request_frame_callback.take() {
-        #[cfg(not(feature = "macos-blade"))]
-        lock.renderer.set_presents_with_transaction(true);
+        lock.set_presents_with_transaction(true);
         lock.stop_display_link();
         drop(lock);
         let started = std::time::Instant::now();
@@ -2328,8 +2327,7 @@ extern "C" fn display_layer(this: &Object, _: Sel, _: id) {
         if let Some(stats) = lock.frame_stats.as_mut() {
             stats.record_frame(started);
         }
-        #[cfg(not(feature = "macos-blade"))]
-        lock.renderer.set_presents_with_transaction(false);
+        lock.set_presents_with_transaction(false);
         lock.start_display_link();
     }
 }

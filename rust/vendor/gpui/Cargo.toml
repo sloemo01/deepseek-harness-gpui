@@ -53,7 +53,8 @@ macos-blade = [
 ]
 runtime_shaders = []
 # The wgpu renderer (src/platform/wgpu), shared by the browser and macOS.
-wgpu-renderer = ["dep:wgpu"]
+# wgpu is the only renderer on macOS and the web; kept so dependents still build.
+wgpu-renderer = []
 screen-capture = ["scap"]
 test-support = [
     "leak-detection",
@@ -652,10 +653,6 @@ optional = true
 [target.'cfg(target_os = "macos")'.build-dependencies.bindgen]
 version = "0.71"
 
-[target.'cfg(target_os = "macos")'.build-dependencies.cbindgen]
-version = "0.28.0"
-default-features = false
-
 [target.'cfg(target_os = "macos")'.build-dependencies.naga]
 version = "25.0"
 features = ["wgsl-in"]
@@ -752,7 +749,7 @@ priority = 0
 
 # The web backend's text system, also compiled for macOS (src/platform/shared_text).
 [target.'cfg(target_os = "macos")'.dependencies]
-wgpu = { version = "31", optional = true, default-features = false, features = ["std", "metal", "wgsl"] }
+wgpu = { version = "31", default-features = false, features = ["std", "metal", "wgsl"] }
 fontdb = { version = "0.23", default-features = false }
 rustybuzz = "0.20"
 tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
