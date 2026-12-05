@@ -11,7 +11,7 @@ mod mac;
 #[cfg(target_os = "macos")]
 pub(crate) mod shared_text;
 
-#[cfg(all(feature = "wgpu-renderer", any(target_arch = "wasm32", target_os = "macos")))]
+#[cfg(any(target_arch = "wasm32", all(feature = "wgpu-renderer", target_os = "macos")))]
 pub(crate) mod gpu_renderer;
 
 #[cfg(any(

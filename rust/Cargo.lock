@@ -8466,7 +8466,6 @@ dependencies = [
  "foreign-types 0.5.0",
  "futures",
  "futures-lite 2.6.1",
- "glow 0.16.0",
  "gpui-macros",
  "gpui_collections",
  "gpui_http_client",
