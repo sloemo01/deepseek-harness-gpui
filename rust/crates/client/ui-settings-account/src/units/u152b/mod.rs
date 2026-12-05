@@ -320,6 +320,12 @@ impl AccountUi {
         cx.notify();
     }
 
+    /// Drop the shown profile picture, leaving the placeholder.
+    pub fn clear_avatar(&mut self, cx: &mut Context<Self>) {
+        self.snapshot.avatar = None;
+        cx.notify();
+    }
+
     /// Show a profile picture the host already loaded, for hosts whose renderer
     /// cannot fetch the profile's URL itself.
     pub fn set_avatar_image(&mut self, image: gpui::ImageSource, cx: &mut Context<Self>) {

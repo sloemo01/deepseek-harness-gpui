@@ -1068,7 +1068,9 @@ impl AccountBackend {
             .to_str()
             .ok()?
             .to_owned();
-        if !response.status().is_success() || !kind.starts_with("image/") {
+        // Like the markdown image proxy: raster images only, never SVG,
+        // which could carry script on this origin.
+        if !response.status().is_success() || !kind.starts_with("image/") || kind.contains("svg") {
             return None;
         }
         let mut bytes = Vec::new();

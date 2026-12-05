@@ -95,6 +95,8 @@ pub(super) async fn avatar(
     };
     let mut response = Response::builder()
         .header(header::CONTENT_TYPE, kind)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CONTENT_SECURITY_POLICY, "sandbox")
         .body(Body::from(bytes))
         .expect("avatar response");
     no_store(&mut response);

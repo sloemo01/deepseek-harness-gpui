@@ -34,6 +34,8 @@ pub(super) struct Account {
     /// Account notification cards shown above the sidebar launcher.
     notices: Entity<NoticeStack>,
     _notice_events: gpui::Subscription,
+    /// Profile picture URL the shown avatar was loaded from.
+    avatar_source: Option<String>,
 }
 
 /// Port of the oracle `BrowserLogin`: a tab opened during the user's click and
@@ -185,6 +187,7 @@ impl Account {
             login: BrowserLogin::default(),
             notices,
             _notice_events,
+            avatar_source: None,
         }
     }
 }
@@ -537,6 +540,8 @@ impl Hero {
             self.load_account_details(cx);
         }
         if changed {
+            // Sign-in changes drop the avatar with the other details.
+            self.account.avatar_source = None;
             if signed_in {
                 self.poll_notices(cx);
             } else {
@@ -617,17 +622,27 @@ impl Hero {
                     {
                         ui.apply_profile(profile_query(value), cx);
                     }
-                    let pictured = profile
-                        .as_ref()
-                        .is_ok_and(|value| value.pointer("/value/avatarUrl").is_some_and(|url| !url.is_null()));
-                    if pictured {
-                        let ui = cx.entity().downgrade();
-                        cx.spawn(async move |_, cx| {
-                            if let Some(image) = load_avatar().await {
-                                let _ = ui.update(cx, |ui, cx| ui.set_avatar_image(image, cx));
-                            }
-                        })
-                        .detach();
+                    // Load the picture only when its URL changes; a profile
+                    // without one clears it.
+                    let source = profile.as_ref().ok().and_then(|value| {
+                        value.pointer("/value/avatarUrl")?.as_str().map(str::to_owned)
+                    });
+                    let ready = profile.as_ref().is_ok_and(|value| {
+                        value.get("status").and_then(Value::as_str) == Some("ready")
+                    });
+                    if ready && source != hero.account.avatar_source {
+                        hero.account.avatar_source = source.clone();
+                        if source.is_some() {
+                            let ui = cx.entity().downgrade();
+                            cx.spawn(async move |_, cx| {
+                                if let Some(image) = load_avatar().await {
+                                    let _ = ui.update(cx, |ui, cx| ui.set_avatar_image(image, cx));
+                                }
+                            })
+                            .detach();
+                        } else {
+                            ui.clear_avatar(cx);
+                        }
                     }
                     if let Ok(value) = &balance
                         && !value.is_null()
