@@ -1568,10 +1568,18 @@ fn turn_mark(
             .items_center()
             .child(
                 div()
-                    .w(px(width))
+                    .w(px(dsh_ui_prelude::hover_fade::tween_f32(
+                        format!("turn-mark-width-{}", item.turn),
+                        width,
+                        140,
+                    )))
                     .h(px(2.0))
                     .rounded(px(1.0))
-                    .bg(color)
+                    .bg(dsh_ui_prelude::hover_fade::tween_color(
+                        format!("turn-mark-color-{}", item.turn),
+                        color.into(),
+                        140,
+                    ))
                     .opacity(if busy || unloaded { 0.55 } else { 1.0 }),
             ),
         ChatGesture::NavigateTurn(item.turn),
