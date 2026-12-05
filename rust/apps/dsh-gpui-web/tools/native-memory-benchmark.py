@@ -132,12 +132,19 @@ class CG:
         cls.cg.CGEventPost(ctypes.c_uint32(0), ctypes.c_void_p(event))
 
     @classmethod
-    def key(cls, keycode: int):
+    def key(cls, keycode: int, flags: int = 0):
         cls.cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
         for down in (True, False):
             event = cls.cg.CGEventCreateKeyboardEvent(None, keycode, down)
+            if flags:
+                cls.cg.CGEventSetFlags(ctypes.c_void_p(event), ctypes.c_uint64(flags))
             cls.cg.CGEventPost(ctypes.c_uint32(0), ctypes.c_void_p(event))
         time.sleep(0.08)
+
+    @classmethod
+    def paste(cls, text: str):
+        subprocess.run(["pbcopy"], input=text.encode(), check=True)
+        cls.key(9, 0x100000)
 
 
 class Client:
@@ -471,7 +478,10 @@ def run_once(options, run_dir: Path) -> dict:
         # UI coordinates are written in the benchmark screenshot's stable 1024x768
         # logical space and scaled to the display before posting CGEvents.
         sample("home")
-        phase("open", lambda: (CG.click(142, 397), time.sleep(4)))
+        phase("open", lambda: (
+            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
+            time.sleep(1.5), CG.click(150, 338), time.sleep(4),
+        ))
         prompt(session_id, "bench-live", prompt_text)
         phase("stream", lambda: time.sleep(options.stream_seconds))
 
@@ -494,7 +504,11 @@ def run_once(options, run_dir: Path) -> dict:
             CG.click(338, 638), time.sleep(0.5), CG.key(53),
             time.sleep(0.5),
         ))
-        phase("switch", lambda: (CG.click(140, 419), time.sleep(1.2), CG.click(140, 397), time.sleep(1.2)))
+        phase("switch", lambda: (
+            CG.click(140, 375), time.sleep(1.2),
+            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
+            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
+        ))
         phase("idle", lambda: time.sleep(options.idle_seconds))
 
         return {
