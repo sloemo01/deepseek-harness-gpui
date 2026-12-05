@@ -556,7 +556,7 @@ fn root_pane(
                 .when(state.active == Some(at), |row| {
                     row.bg(p.alias_interactive_bg_hover)
                 })
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_mouse_move(follow_pointer(at, state.active == Some(at), hero))
                 .on_click(run(act, hero))
                 .child(div().flex_none().whitespace_nowrap().child(label))
                 .child(
@@ -603,6 +603,24 @@ fn option_row(
                     .color(p.alias_label_primary),
             )
         }))
+}
+
+/// Move the menu's one highlight to row `at` when the pointer enters it, so
+/// hover and keyboard share a single highlighted row.
+fn follow_pointer(
+    at: usize,
+    active: bool,
+    hero: &WeakEntity<Hero>,
+) -> impl Fn(&gpui::MouseMoveEvent, &mut Window, &mut App) + 'static {
+    let hero = hero.clone();
+    move |_, window, cx| {
+        if !active {
+            let _ = hero.update(cx, |hero, cx| {
+                hero.model_menu.active = Some(at);
+                hero.refresh_model_menu(window, cx);
+            });
+        }
+    }
 }
 
 fn note(text: SharedString, cx: &App) -> AnyElement {
@@ -877,7 +895,7 @@ fn effort_pane(
                 .when(state.active == Some(at), |row| {
                     row.bg(p.alias_interactive_bg_hover)
                 })
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_mouse_move(follow_pointer(at, state.active == Some(at), hero))
                 .on_click(run(act, hero))
                 .into_any_element()
         })
