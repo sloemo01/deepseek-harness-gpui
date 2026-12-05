@@ -12,7 +12,7 @@ use dsh_client_ui_primitives::units::u146c::text_input::{
     TextInput, TextInputEvent, text_input_mouse_handlers,
 };
 use dsh_client_ui_sidebar_browser::units::u169b::{
-    BrowserAddressState, BrowserController, BrowserRenderRequest, SharedBrowserStore,
+    BrowserAddressState, BrowserController, BrowserFrameState, BrowserRenderRequest, SharedBrowserStore,
     WEB_BROWSER_SANDBOX, locales,
 };
 use dsh_ui_prelude::{
@@ -27,6 +27,8 @@ use gpui::{
     Render, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
 use wasm_bindgen::{JsCast, closure::Closure};
+#[cfg(target_os = "macos")]
+use dsh_client_ui_sidebar_browser::units::u169b::webkit;
 
 const NAMESPACE: &str = "sidebarBrowser";
 /// Corner radius left around a menu or dialog drawn over the page.
@@ -199,6 +201,14 @@ thread_local! {
 /// Hides the pages whose tab the frame did not paint. Must be painted after
 /// every browser pane.
 pub(super) fn sweep() -> impl IntoElement {
+    let frames = sweep_frames();
+    #[cfg(target_os = "macos")]
+    return div().child(frames).child(sweep_native());
+    #[cfg(not(target_os = "macos"))]
+    frames
+}
+
+fn sweep_frames() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {
             FRAMES.with_borrow_mut(|frames| {
@@ -297,6 +307,100 @@ impl Page {
     }
 }
 
+/// The macOS page: a WKWebView over the pane, with what it reports.
+#[cfg(target_os = "macos")]
+struct NativeTab {
+    page: Rc<RefCell<webkit::WebKit>>,
+    state: BrowserFrameState,
+    placed: Rc<Cell<bool>>,
+}
+
+#[cfg(target_os = "macos")]
+thread_local! {
+    /// Live web views, and whether the frame being painted has placed each.
+    static NATIVE_PAGES: RefCell<Vec<(std::rc::Weak<RefCell<webkit::WebKit>>, Rc<Cell<bool>>)>> =
+        RefCell::default();
+}
+
+#[cfg(target_os = "macos")]
+impl NativeTab {
+    /// A web view that blocks the app's own Host, or `None` before the
+    /// transport is connected.
+    fn new(cx: &mut Context<BrowserPane>) -> Option<Self> {
+        let host = url::Url::parse(crate::transport::host_origin()?).ok()?;
+        let (sender, receiver) = async_channel::unbounded();
+        let page = Rc::new(RefCell::new(webkit::WebKit::new(host, "browser", sender, cx)));
+        let placed = Rc::new(Cell::new(false));
+        NATIVE_PAGES.with_borrow_mut(|pages| pages.push((Rc::downgrade(&page), placed.clone())));
+        cx.spawn(async move |pane, cx| {
+            while let Ok(event) = receiver.recv().await {
+                let handled = pane.update(cx, |pane: &mut BrowserPane, cx| {
+                    pane.native_event(event, cx);
+                });
+                if handled.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        Some(Self {
+            page,
+            state: dsh_client_ui_sidebar_browser::units::u169b::frame::empty_browser_frame(),
+            placed,
+        })
+    }
+
+    /// The area the web view covers. A native view is above everything GPUI
+    /// draws, so menus and tooltips over it are cut out of the page.
+    fn viewport(&self) -> impl IntoElement + use<> {
+        let page = self.page.clone();
+        let placed = self.placed.clone();
+        gpui::canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                if visible.is_empty() || cx.has_active_drag() {
+                    return;
+                }
+                let mut covers = window.occlusions_above(&hitbox);
+                covers.extend(bubble_bounds());
+                placed.set(true);
+                let mut page = page.borrow_mut();
+                page.present(visible, window);
+                page.cut_out(visible, &covers);
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
+
+/// Hides the native pages whose tab the frame did not paint.
+#[cfg(target_os = "macos")]
+fn sweep_native() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {
+            NATIVE_PAGES.with_borrow_mut(|pages| {
+                pages.retain(|(page, placed)| {
+                    placed.set(false);
+                    page.strong_count() > 0
+                });
+            });
+        },
+        |_, (), _, _| {
+            NATIVE_PAGES.with_borrow(|pages| {
+                for (page, placed) in pages {
+                    if let Some(page) = page.upgrade().filter(|_| !placed.get()) {
+                        page.borrow_mut().hide();
+                    }
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
+}
+
 /// A Browser tab of the right sidebar.
 pub(super) struct BrowserPane {
     controller: BrowserController,
@@ -304,6 +408,8 @@ pub(super) struct BrowserPane {
     address_revision: u64,
     page: Option<Page>,
     events: mpsc::UnboundedSender<FrameEvent>,
+    #[cfg(target_os = "macos")]
+    native: Option<NativeTab>,
     _address_events: Subscription,
 }
 
@@ -349,23 +455,97 @@ impl BrowserPane {
             address_revision: 0,
             page: None,
             events,
+            #[cfg(target_os = "macos")]
+            native: NativeTab::new(cx),
             _address_events: address_events,
         }
     }
 
+    /// What the toolbar and body show: the web view's own report natively,
+    /// else the requested frame.
+    fn frame_state(&self) -> BrowserFrameState {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            return native.state.clone();
+        }
+        self.controller.state().frame
+    }
+
+    #[cfg(target_os = "macos")]
+    fn native_event(&mut self, event: webkit::Event, cx: &mut Context<Self>) {
+        let Some(native) = &mut self.native else {
+            return;
+        };
+        match event {
+            webkit::Event::PolicyInstalled(installed) => {
+                native.page.borrow_mut().install_policy(installed);
+                if !installed {
+                    native.state.error = Some(Default::default());
+                    native.state.loading = false;
+                }
+            }
+            // A page that opens a window keeps this tab and goes there.
+            webkit::Event::Popup(url) => {
+                native.page.borrow_mut().load(&url);
+            }
+            webkit::Event::Changed { loading, error } => {
+                let mut state = native.page.borrow().state(loading, error);
+                if state.target.is_none() {
+                    state.target = native.state.target.clone();
+                }
+                let moved = state.target.as_ref().map(|target| &target.url)
+                    != native.state.target.as_ref().map(|target| &target.url);
+                if let Some(target) = state.target.clone() {
+                    if moved {
+                        self.address
+                            .update(cx, |address, cx| address.set_value(&target.url, cx));
+                    }
+                    if !state.loading && state.error.is_none() {
+                        self.controller.observe_native_target(target);
+                    }
+                }
+                native.state = state;
+            }
+        }
+        cx.notify();
+    }
+
     /// Host name of the requested page, once there is one.
     pub(super) fn title(&self) -> Option<SharedString> {
-        let target = self.controller.state().frame.target?;
+        let target = self.frame_state().target?;
         Some(target.title.into())
     }
 
     /// The requested page's address, once there is one.
     pub(super) fn url(&self) -> Option<String> {
-        Some(self.controller.state().frame.target?.url)
+        Some(self.frame_state().target?.url)
     }
 
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            native.page.borrow().reload();
+            return;
+        }
         self.navigate(BrowserController::reload, cx);
+    }
+
+    fn back(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            native.page.borrow().back();
+            return;
+        }
+        self.navigate(BrowserController::go_back, cx);
+    }
+
+    fn forward(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            native.page.borrow().forward();
+            return;
+        }
+        self.navigate(BrowserController::go_forward, cx);
     }
 
     /// Go to `url`.
@@ -381,6 +561,32 @@ impl BrowserPane {
     /// Run a command, then render the document and address it asked for.
     fn navigate(&mut self, command: impl FnOnce(&mut BrowserController), cx: &mut Context<Self>) {
         command(&mut self.controller);
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &mut self.native {
+            if let Some(request) = self.controller.frame().pending_requests().last() {
+                let url = request.target.url.clone();
+                let mut page = native.page.borrow_mut();
+                match page.parse_address(&url) {
+                    Ok(target) if page.load(&target.url) => {
+                        native.state.target = Some(target);
+                        native.state.loading = true;
+                        native.state.error = None;
+                    }
+                    _ => {
+                        native.state.loading = false;
+                        native.state.error = Some(Default::default());
+                    }
+                }
+            }
+        } else if let Some(request) = self.controller.frame().pending_requests().last()
+            && self
+                .page
+                .as_ref()
+                .is_none_or(|page| page.frame.revision != request.revision)
+        {
+            self.page = Frame::open(request, &self.events).map(Page::new);
+        }
+        #[cfg(not(target_os = "macos"))]
         if let Some(request) = self.controller.frame().pending_requests().last()
             && self
                 .page
@@ -439,7 +645,7 @@ impl BrowserPane {
 
     fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
-        let state = self.controller.state().frame;
+        let state = self.frame_state();
         let unknown = state.address == BrowserAddressState::Unknown;
         let focused = self.address.read(cx).focus.is_focused(window);
         let external = state.target.as_ref().filter(|_| !unknown);
@@ -525,9 +731,7 @@ impl BrowserPane {
                     state.can_go_back,
                     cx,
                 )
-                .on_click(cx.listener(|pane, _, _, cx| {
-                    pane.navigate(BrowserController::go_back, cx);
-                })),
+                .on_click(cx.listener(|pane, _, _, cx| pane.back(cx))),
             )
             .child(
                 Self::tool(
@@ -538,9 +742,7 @@ impl BrowserPane {
                     state.can_go_forward,
                     cx,
                 )
-                .on_click(cx.listener(|pane, _, _, cx| {
-                    pane.navigate(BrowserController::go_forward, cx);
-                })),
+                .on_click(cx.listener(|pane, _, _, cx| pane.forward(cx))),
             )
             .child(
                 Self::tool(
@@ -574,12 +776,8 @@ impl BrowserPane {
                     cx,
                 )
                 .on_click(move |_, _, _| {
-                    if let (Some(url), Some(window)) = (&external, web_sys::window()) {
-                        let _ = window.open_with_url_and_target_and_features(
-                            url,
-                            "_blank",
-                            "noopener,noreferrer",
-                        );
+                    if let Some(url) = &external {
+                        crate::platform::open_url(url);
                     }
                 }),
             )
@@ -607,7 +805,7 @@ impl Render for BrowserPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let state = self.controller.state();
-        let frame = state.frame;
+        let frame = self.frame_state();
         let locale = cx.global::<Catalog>().locale();
         let failure = frame
             .error
@@ -683,7 +881,17 @@ impl Render for BrowserPane {
                             .text_color(p.alias_label_tertiary)
                             .child(cx.t(NAMESPACE, key))
                     }))
-                    .children(self.page.clone().map(Page::viewport)),
+                    .children(self.page.clone().map(Page::viewport))
+                    .map(|body| {
+                        #[cfg(target_os = "macos")]
+                        let body = body.children(
+                            self.native
+                                .as_ref()
+                                .filter(|native| native.state.target.is_some())
+                                .map(NativeTab::viewport),
+                        );
+                        body
+                    }),
             )
             .when(frame.address == BrowserAddressState::Unknown, |body| {
                 body.child(

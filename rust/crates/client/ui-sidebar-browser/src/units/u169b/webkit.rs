@@ -18,10 +18,17 @@ use url::Url;
 #[link(name = "WebKit", kind = "framework")]
 unsafe extern "C" {}
 
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGPathCreateMutable() -> *mut c_void;
+    fn CGPathAddRect(path: *mut c_void, transform: *const c_void, rect: NSRect);
+    fn CGPathRelease(path: *mut c_void);
+}
+
 use super::frame::{BrowserAddressState, BrowserFrameState, BrowserLoadError};
 use super::model::{BrowserAddressFailure, BrowserTarget, parse_browser_address};
 
-pub(super) enum Event {
+pub enum Event {
     Changed {
         loading: bool,
         error: Option<BrowserLoadError>,
@@ -36,12 +43,13 @@ struct Delegate {
     navigation: id,
 }
 
-pub(super) struct WebKit {
+pub struct WebKit {
     view: id,
     delegate: id,
     visible: bool,
     policy_ready: Option<bool>,
     pending: Option<String>,
+    mask_key: String,
 }
 
 #[derive(Default)]
@@ -209,7 +217,7 @@ fn delegate_class() -> &'static Class {
 }
 
 impl WebKit {
-    pub(super) fn new(
+    pub fn new(
         host: Url,
         workspace: &str,
         events: async_channel::Sender<Event>,
@@ -293,11 +301,12 @@ impl WebKit {
                 visible: false,
                 policy_ready: None,
                 pending: None,
+                mask_key: String::new(),
             }
         }
     }
 
-    pub(super) fn present(&mut self, bounds: Bounds<Pixels>, window: &Window) {
+    pub fn present(&mut self, bounds: Bounds<Pixels>, window: &Window) {
         if f32::from(bounds.size.width) <= 0. || f32::from(bounds.size.height) <= 0. {
             self.hide();
             return;
@@ -328,15 +337,68 @@ impl WebKit {
             let frame = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
             let _: () = msg_send![self.view, setFrame: frame];
             let _: () = msg_send![self.view, setHidden: NO];
-            if !self.visible {
-                let native_window: id = msg_send![parent, window];
-                let _: BOOL = msg_send![native_window, makeFirstResponder: self.view];
-            }
+            // Showing the page leaves the keyboard where it is; a click in the
+            // page focuses it.
             self.visible = true;
         }
     }
 
-    pub(super) fn hide(&mut self) {
+    /// Cut `covers` (window coordinates) out of the page shown at `bounds`,
+    /// so GPUI menus and tooltips drawn there stay visible. Unchanged covers
+    /// keep the current mask.
+    pub fn cut_out(&mut self, bounds: Bounds<Pixels>, covers: &[Bounds<Pixels>]) {
+        let rects: Vec<Bounds<Pixels>> = covers
+            .iter()
+            .map(|cover| cover.intersect(&bounds))
+            .filter(|cover| !cover.is_empty())
+            .collect();
+        let key = format!("{bounds:?} {rects:?}");
+        if self.mask_key == key {
+            return;
+        }
+        self.mask_key = key;
+        unsafe {
+            let _: () = msg_send![self.view, setWantsLayer: YES];
+            let layer: id = msg_send![self.view, layer];
+            if layer == nil {
+                return;
+            }
+            if rects.is_empty() {
+                let _: () = msg_send![layer, setMask: nil];
+                return;
+            }
+            let flipped: BOOL = msg_send![layer, isGeometryFlipped];
+            let view_flipped: BOOL = msg_send![self.view, isFlipped];
+            let width = f64::from(f32::from(bounds.size.width));
+            let height = f64::from(f32::from(bounds.size.height));
+            let path = CGPathCreateMutable();
+            CGPathAddRect(
+                path,
+                std::ptr::null(),
+                NSRect::new(NSPoint::new(0., 0.), NSSize::new(width, height)),
+            );
+            for rect in &rects {
+                let x = f64::from(f32::from(rect.left() - bounds.left()));
+                let top = f64::from(f32::from(rect.top() - bounds.top()));
+                let w = f64::from(f32::from(rect.size.width));
+                let h = f64::from(f32::from(rect.size.height));
+                // Layer y grows upward unless the view or layer is flipped.
+                let y = if (flipped == YES) != (view_flipped == YES) { top } else { height - top - h };
+                CGPathAddRect(path, std::ptr::null(), NSRect::new(NSPoint::new(x, y), NSSize::new(w, h)));
+            }
+            let mask: id = msg_send![class!(CAShapeLayer), layer];
+            let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(width, height));
+            let _: () = msg_send![mask, setFrame: frame];
+            let _: () = msg_send![mask, setPath: path];
+            let rule = CString::new("even-odd").unwrap();
+            let rule: id = msg_send![class!(NSString), stringWithUTF8String: rule.as_ptr()];
+            let _: () = msg_send![mask, setFillRule: rule];
+            let _: () = msg_send![layer, setMask: mask];
+            CGPathRelease(path);
+        }
+    }
+
+    pub fn hide(&mut self) {
         if self.visible {
             unsafe {
                 let window: id = msg_send![self.view, window];
@@ -349,7 +411,7 @@ impl WebKit {
         }
     }
 
-    pub(super) fn load(&mut self, url: &str) -> bool {
+    pub fn load(&mut self, url: &str) -> bool {
         match self.policy_ready {
             None => {
                 self.pending = Some(url.to_owned());
@@ -374,14 +436,14 @@ impl WebKit {
         }
     }
 
-    pub(super) fn install_policy(&mut self, installed: bool) {
+    pub fn install_policy(&mut self, installed: bool) {
         self.policy_ready = Some(installed);
         if installed && let Some(url) = self.pending.take() {
             self.load(&url);
         }
     }
 
-    pub(super) fn parse_address(
+    pub fn parse_address(
         &self,
         value: &str,
     ) -> Result<BrowserTarget, BrowserAddressFailure> {
@@ -394,23 +456,23 @@ impl WebKit {
         }
     }
 
-    pub(super) fn back(&self) {
+    pub fn back(&self) {
         unsafe {
             let _: id = msg_send![self.view, goBack];
         }
     }
-    pub(super) fn forward(&self) {
+    pub fn forward(&self) {
         unsafe {
             let _: id = msg_send![self.view, goForward];
         }
     }
-    pub(super) fn reload(&self) {
+    pub fn reload(&self) {
         unsafe {
             let _: id = msg_send![self.view, reload];
         }
     }
 
-    pub(super) fn state(
+    pub fn state(
         &self,
         loading: bool,
         error: Option<BrowserLoadError>,

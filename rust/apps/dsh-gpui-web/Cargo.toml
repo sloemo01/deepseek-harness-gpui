@@ -41,6 +41,10 @@ tokio-tungstenite = { workspace = true }
 dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
 tokio = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+async-channel = "2"
+url = "2"
+
 [dependencies]
 async-trait = { workspace = true }
 console_error_panic_hook = "0.1.7"

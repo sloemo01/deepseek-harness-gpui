@@ -43,6 +43,11 @@ fn connection() -> Result<&'static (Connection, reqwest::Client), String> {
     CONNECTION.get().ok_or_else(|| "desktop Host is not connected".to_owned())
 }
 
+/// Origin of the connected Host, once connected.
+pub(crate) fn host_origin() -> Option<&'static str> {
+    CONNECTION.get().map(|(connection, _)| origin(&connection.base_url))
+}
+
 fn absolute(base: &str, url: &str) -> String {
     if url.starts_with("http://") || url.starts_with("https://") {
         url.to_owned()
