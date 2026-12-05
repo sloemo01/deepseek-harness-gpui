@@ -98,20 +98,18 @@ enum Renderer {
     Gpu(Option<crate::platform::gpu_renderer::GpuRenderer>),
 }
 
-/// Which renderer `localStorage["gpui-renderer"]` selects: `wgpu` (WebGPU,
-/// falling back to WebGL2 through `wgpu`), `wgpu-gl` (`wgpu` on WebGL2
-/// only), or anything else for the WebGL2 renderer.
+/// Which renderer `localStorage["gpui-renderer"]` selects: `webgl2` for the
+/// WebGL2 renderer, `wgpu-gl` for `wgpu` on WebGL2 only, and otherwise `wgpu`
+/// on WebGPU, or on WebGL2 where the browser has no WebGPU.
 #[cfg(feature = "wgpu-renderer")]
 fn selected_gpu_backends() -> Option<::wgpu::Backends> {
-    let choice = web_sys::window()?
-        .local_storage()
-        .ok()??
-        .get_item("gpui-renderer")
-        .ok()??;
-    match choice.as_str() {
-        "wgpu" => Some(::wgpu::Backends::BROWSER_WEBGPU | ::wgpu::Backends::GL),
-        "wgpu-gl" => Some(::wgpu::Backends::GL),
-        _ => None,
+    let choice = web_sys::window()
+        .and_then(|window| window.local_storage().ok().flatten())
+        .and_then(|storage| storage.get_item("gpui-renderer").ok().flatten());
+    match choice.as_deref() {
+        Some("webgl2") => None,
+        Some("wgpu-gl") => Some(::wgpu::Backends::GL),
+        _ => Some(::wgpu::Backends::BROWSER_WEBGPU | ::wgpu::Backends::GL),
     }
 }
 
@@ -466,10 +464,14 @@ impl WebWindowInner {
         };
         let weak = Rc::downgrade(this);
         wasm_bindgen_futures::spawn_local(async move {
-            let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
-                backends,
-                ..::wgpu::InstanceDescriptor::new_without_display_handle()
-            });
+            // A canvas holds one context: WebGPU is requested only where the
+            // browser grants an adapter, so the GL fallback can still take it.
+            let instance =
+                ::wgpu::util::new_instance_with_webgpu_detection(::wgpu::InstanceDescriptor {
+                    backends,
+                    ..::wgpu::InstanceDescriptor::new_without_display_handle()
+                })
+                .await;
             let result = match instance.create_surface(::wgpu::SurfaceTarget::Canvas(canvas)) {
                 Ok(surface) => {
                     crate::platform::gpu_renderer::GpuRenderer::new(&instance, surface, size).await
