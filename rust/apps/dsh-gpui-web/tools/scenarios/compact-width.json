@@ -1,0 +1,2 @@
+[{"size":[520,868]},{"wait":8000},{"shot":"compact-home"},
+ {"click":[60,500]},{"wait":1000},{"click":[60,470]},{"wait":2000},{"shot":"compact-session"}]

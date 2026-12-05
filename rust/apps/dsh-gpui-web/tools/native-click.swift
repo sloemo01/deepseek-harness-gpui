@@ -29,6 +29,22 @@ func move(_ x: Double, _ y: Double) {
     post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left))
 }
 
+func drag(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+    let start = CGPoint(x: x1, y: y1)
+    post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: start, mouseButton: .left))
+    usleep(50_000)
+    post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left))
+    usleep(50_000)
+    let steps = 12
+    for i in 1...steps {
+        let x = x1 + (x2 - x1) * Double(i) / Double(steps)
+        let y = y1 + (y2 - y1) * Double(i) / Double(steps)
+        post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left))
+    }
+    usleep(50_000)
+    post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: CGPoint(x: x2, y: y2), mouseButton: .left))
+}
+
 func scroll(_ x: Double, _ y: Double, _ dy: Int) {
     move(x, y)
     post(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(dy), wheel2: 0, wheel3: 0))
@@ -68,6 +84,8 @@ case "click" where args.count == 4:
     click(Double(args[2])!, Double(args[3])!)
 case "move" where args.count == 4:
     move(Double(args[2])!, Double(args[3])!)
+case "drag" where args.count == 6:
+    drag(Double(args[2])!, Double(args[3])!, Double(args[4])!, Double(args[5])!)
 case "scroll" where args.count == 5:
     scroll(Double(args[2])!, Double(args[3])!, Int(args[4])!)
 case "type" where args.count == 3:

@@ -32,7 +32,7 @@ DEBUG="$WS/target/debug"
 [ -x "$DEBUG/dsh-web" ] || { echo "no dsh-web at $DEBUG"; exit 1; }
 [ -x "$DEBUG/dsh-native" ] || { echo "no dsh-native at $DEBUG"; exit 1; }
 
-if [ ! -x "$TOOLS/native-click" ]; then
+if [ ! -x "$TOOLS/native-click" ] || [ "$TOOLS/native-click.swift" -nt "$TOOLS/native-click" ]; then
   echo "compiling native-click.swift"
   swiftc -O "$TOOLS/native-click.swift" -o "$TOOLS/native-click"
 fi
@@ -73,9 +73,19 @@ for scenario in $scenarios; do
   rm -f "$run/hdr.txt"
   NOW=$(cat "$STORE/NOW")
 
+  # An optional {"size":[w,h]} first step sizes both targets' windows.
+  size=$(python3 -c '
+import json, sys
+steps = json.load(open(sys.argv[1]))
+size = steps[0].get("size") if steps else None
+print(size[0], size[1]) if size else None
+' "$scenario")
+  width=${size% *}; height=${size#* }
+
   echo "== $name: wasm walk"
-  (cd "$TOOLS" && FRAME=darwin DUMP=1 NOW="$NOW" \
-    node wasm-drive.mjs "$run/entry-url" "$scenario" "$out/wasm")
+  envcmd="env FRAME=darwin DUMP=1 NOW=$NOW"
+  [ -n "$width" ] && envcmd="$envcmd WIDTH=$width HEIGHT=$height"
+  (cd "$TOOLS" && eval "$envcmd" node wasm-drive.mjs "$run/entry-url" "$scenario" "$out/wasm")
 
   echo "== $name: native walk"
   pkill -f "$DEBUG/dsh-native" 2>/dev/null || true
@@ -92,6 +102,10 @@ for scenario in $scenarios; do
   pos=$(osascript -e 'tell application "System Events" to tell (first process whose name contains "dsh-native") to get position of window 1' 2>/dev/null || echo "0, 0")
   ox=$(echo "$pos" | awk -F', ' '{print $1}')
   oy=$(echo "$pos" | awk -F', ' '{print $2}')
+  if [ -n "$size" ]; then
+    osascript -e "tell application \"System Events\" to tell (first process whose name contains \"dsh-native\") to set size of window 1 to {$width, $height}" 2>/dev/null || true
+    sleep 1
+  fi
   osascript -e 'tell application "System Events" to tell (first process whose name contains "dsh-native") to set frontmost to true' 2>/dev/null || true
   sleep 1
 
@@ -102,6 +116,8 @@ for step in json.load(sys.stdin):
     for kind in step:
         v = step[kind]
         if kind in ("click", "hover", "scroll"):
+            print(kind, *v)
+        elif kind == "drag":
             print(kind, *v)
         elif kind in ("type", "key"):
             print(kind, json.dumps(v) if kind == "type" else v)
@@ -116,6 +132,7 @@ for step in json.load(sys.stdin):
       click)  set -- $rest;  "$TOOLS/native-click" click  $((ox + $1)) $((oy + $2)) ;;
       hover)  set -- $rest;  "$TOOLS/native-click" move   $((ox + $1)) $((oy + $2)) ;;
       scroll) set -- $rest;  "$TOOLS/native-click" scroll $((ox + $1)) $((oy + $2)) "$3" ;;
+      drag)   set -- $rest;  "$TOOLS/native-click" drag   $((ox + $1)) $((oy + $2)) $((ox + $3)) $((oy + $4)) ;;
       type)   text=$(echo "$rest" | python3 -c 'import json,sys; print(json.load(sys.stdin), end="")'); "$TOOLS/native-click" type "$text" ;;
       key)    "$TOOLS/native-click" key "$rest" ;;
       wait)   python3 -c "import time; time.sleep($rest / 1000)" ;;
@@ -133,6 +150,8 @@ for step in json.load(sys.stdin):
     echo "== $name: no shaped lines in the native log; the walk did not run"
     exit 1
   fi
+
+  rm -rf "$run"
 
   echo "== $name: draw-list comparison"
   if python3 "$TOOLS/compare-lines.py" "$out/wasm/lines.txt" "$out/native/lines.txt" > "$out/compare.txt" 2>&1; then

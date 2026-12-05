@@ -80,6 +80,12 @@ if (process.env.RENDERER !== 'webgl2' && !renderer.startsWith('gpui renderer: wg
 for (const step of steps) {
   if (step.click) await page.mouse.click(step.click[0], step.click[1])
   if (step.hover) await page.mouse.move(step.hover[0], step.hover[1])
+  if (step.drag) {
+    await page.mouse.move(step.drag[0], step.drag[1])
+    await page.mouse.down()
+    await page.mouse.move(step.drag[2], step.drag[3], { steps: 12 })
+    await page.mouse.up()
+  }
   if (step.scroll) { await page.mouse.move(step.scroll[0], step.scroll[1]); await page.mouse.wheel(0, step.scroll[2]) }
   if (step.type) await page.keyboard.type(step.type)
   if (step.key) await page.keyboard.press(step.key)
