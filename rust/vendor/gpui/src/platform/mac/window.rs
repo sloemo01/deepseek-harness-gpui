@@ -246,6 +246,11 @@ unsafe fn build_classes() {
                 );
 
                 decl.add_method(
+                    sel!(mouseDownCanMoveWindow),
+                    mouse_down_can_move_window as extern "C" fn(&Object, Sel) -> BOOL,
+                );
+
+                decl.add_method(
                     sel!(characterIndexForPoint:),
                     character_index_for_point as extern "C" fn(&Object, Sel, NSPoint) -> u64,
                 );
@@ -419,6 +424,10 @@ struct MacWindowState {
     external_files_dragged: bool,
     // Whether the next left-mouse click is also the focusing click.
     first_mouse: bool,
+    hit_test_window_control: Option<Box<dyn FnMut() -> Option<WindowControlArea>>>,
+    /// Whether the pointer was over a `WindowControlArea::Drag` region at the
+    /// last mouse event; AppKit asks before it hands the view a mouse-down.
+    over_drag_area: bool,
     /// A mouse-down outside the content that was dropped; its mouse-up is too.
     dropped_mouse_down: Option<MouseButton>,
     fullscreen_restore_bounds: Bounds<Pixels>,
@@ -744,6 +753,8 @@ impl MacWindow {
                 do_command_handled: None,
                 external_files_dragged: false,
                 first_mouse: false,
+                hit_test_window_control: None,
+                over_drag_area: false,
                 dropped_mouse_down: None,
                 fullscreen_restore_bounds: Bounds::default(),
                 move_tab_to_new_window_callback: None,
@@ -1443,7 +1454,8 @@ impl PlatformWindow for MacWindow {
         self.0.as_ref().lock().close_callback = Some(callback);
     }
 
-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
+    fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
+        self.0.lock().hit_test_window_control = Some(callback);
     }
 
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>) {
@@ -1979,12 +1991,61 @@ extern "C" fn handle_view_event(this: &Object, _: Sel, native_event: id) {
             _ => {}
         }
 
+        let pointer_moved = matches!(event, PlatformInput::MouseMove(_) | PlatformInput::MouseUp(_));
         if let Some(mut callback) = lock.event_callback.take() {
             drop(lock);
             callback(event);
             window_state.lock().event_callback = Some(callback);
         }
+        if pointer_moved {
+            refresh_drag_area(&window_state);
+        }
     }
+}
+
+/// Cache whether the pointer is over a drag region, outside any App borrow.
+fn refresh_drag_area(window_state: &Arc<Mutex<MacWindowState>>) {
+    let Some(mut hit_test) = window_state.lock().hit_test_window_control.take() else {
+        return;
+    };
+    let over = matches!(hit_test(), Some(WindowControlArea::Drag));
+    let mut lock = window_state.lock();
+    lock.over_drag_area = over;
+    lock.hit_test_window_control = Some(hit_test);
+}
+
+/// With a transparent title bar AppKit moves the window, and zooms it on a
+/// double click, for any press in the title bar strip that the view lets
+/// through. Only regions the app marks as `WindowControlArea::Drag` do.
+extern "C" fn mouse_down_can_move_window(this: &Object, _: Sel) -> BOOL {
+    let window_state = unsafe { get_window_state(this) };
+    // Hit-test where this press is: the pointer may have reached it without a
+    // move event, which would leave the last answer stale.
+    let press = unsafe {
+        let app: id = msg_send![class!(NSApplication), sharedApplication];
+        let event: id = msg_send![app, currentEvent];
+        let Some(height) = window_state.try_lock().map(|lock| lock.content_size().height) else {
+            return NO;
+        };
+        (event != nil)
+            .then(|| PlatformInput::from_native(event, Some(height)))
+            .flatten()
+    };
+    if let Some(PlatformInput::MouseDown(down)) = press {
+        let callback = window_state.lock().event_callback.take();
+        // Without the callback the view is inside a dispatch; keep the last answer.
+        if let Some(mut callback) = callback {
+            callback(PlatformInput::MouseMove(MouseMoveEvent {
+                position: down.position,
+                pressed_button: None,
+                modifiers: down.modifiers,
+            }));
+            window_state.lock().event_callback = Some(callback);
+            refresh_drag_area(&window_state);
+        }
+    }
+    let over = window_state.try_lock().is_some_and(|lock| lock.over_drag_area);
+    over as BOOL
 }
 
 extern "C" fn window_did_change_occlusion_state(this: &Object, _: Sel, _: id) {

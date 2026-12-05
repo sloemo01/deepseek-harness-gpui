@@ -3984,7 +3984,8 @@ pub(super) fn header(
                             .child(preset),
                     )
                 })
-                .child(div().flex_1())
+                // Empty header space moves the window and zooms it on a double click.
+                .child(div().flex_1().h_full().window_control_area(gpui::WindowControlArea::Drag))
                 .when(super::plugin_bridge::has_slot("conversation.session.header.utilities"), |row| {
                     let width = super::plugin_bridge::measure("header-utilities").map_or(28.0, |(w, _)| w.max(1.0));
                     row.child(div().flex_none().w(px(width)).h(px(28.0)).child(super::plugin_bridge::surface(

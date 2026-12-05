@@ -3440,7 +3440,8 @@ impl Hero {
                     )),
                 )
             })
-            .child(div().flex_1())
+            // Empty strip space moves the window and zooms it on a double click.
+            .child(div().flex_1().h_full().window_control_area(gpui::WindowControlArea::Drag))
             .child(if self.can_split_right(window) {
                 tool("right-split", "pane-split", "dock.splitPane", "pane.split", true).on_click(
                     cx.listener(|hero, _, window, cx| {
