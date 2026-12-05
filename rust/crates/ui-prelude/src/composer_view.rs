@@ -37,6 +37,7 @@ pub struct ComposerInput {
     caret: Caret,
     accent_caret: bool,
     inherit_text_size: bool,
+    secret: bool,
     placeholder_color: fn(&crate::theme::Palette) -> gpui::Rgba,
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
@@ -70,6 +71,7 @@ impl ComposerInput {
             caret: Caret::default(),
             accent_caret: false,
             inherit_text_size: false,
+            secret: false,
             placeholder_color: |palette| palette.alias_label_caption,
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
@@ -84,6 +86,12 @@ impl ComposerInput {
     /// the composer's.
     pub fn inherit_text_size(&mut self) {
         self.inherit_text_size = true;
+    }
+
+    /// Hide the draft behind same-byte-width mask characters and disable copying it.
+    /// The byte-for-byte replacement keeps the shaped text's indexes aligned with the draft.
+    pub fn set_secret(&mut self, secret: bool) {
+        self.secret = secret;
     }
 
     /// Draw the placeholder in a palette color other than the caption color.
@@ -291,7 +299,7 @@ impl ComposerInput {
                 }
                 "c" | "x" if shortcut && !mods.alt && !mods.shift => {
                     let selection = self.draft.selection();
-                    if !selection.is_empty() {
+                    if !selection.is_empty() && !self.secret {
                         cx.write_to_clipboard(ClipboardItem::new_string(
                             self.draft.text()[selection].to_owned(),
                         ));
@@ -304,7 +312,8 @@ impl ComposerInput {
                 "v" if shortcut && !mods.alt && !mods.shift => {
                     if self.paste.as_mut().is_some_and(|hook| hook(window, cx)) {
                         // The hook took the clipboard's contents.
-                    } else if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                    } else if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+                    {
                         changed = self.draft.insert(&text);
                     }
                     false
@@ -659,6 +668,8 @@ impl Element for DraftElement {
         let input = self.0.read(cx);
         let text: SharedString = if input.draft.text().is_empty() {
             input.placeholder.clone()
+        } else if input.secret {
+            "*".repeat(input.draft.text().len()).into()
         } else if let Some((ghost, _)) = &input.decoration.ghost {
             format!("{}{ghost}", input.draft.text()).into()
         } else {
@@ -722,10 +733,12 @@ impl Element for DraftElement {
             );
             (input.placeholder.clone(), muted)
         } else {
-            (
-                SharedString::from(input.draft.text().to_owned()),
-                window.text_style().color,
-            )
+            let text = if input.secret {
+                "*".repeat(text_len)
+            } else {
+                input.draft.text().to_owned()
+            };
+            (SharedString::from(text), window.text_style().color)
         };
         let text_style = window.text_style();
         let run = text_run(&text, &text_style, color);
