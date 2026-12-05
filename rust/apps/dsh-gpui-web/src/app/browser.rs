@@ -814,7 +814,7 @@ impl BrowserPane {
     /// while the annotator runs, which the grip drags anywhere on the page.
     #[cfg(target_os = "macos")]
     fn annotate_toolbar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        use super::ui_feedback::{TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool};
+        use super::floating_toolbar::{TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool};
         let native = self.native.as_ref().filter(|native| native.annotate.active)?;
         let page = native.page_bounds.get()?;
         let p = cx.theme().palette;

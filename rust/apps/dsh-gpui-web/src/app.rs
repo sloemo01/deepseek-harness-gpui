@@ -110,6 +110,8 @@ mod trajectory;
 mod trajectory_feed;
 #[cfg(all(target_os = "macos", feature = "agentation"))]
 mod ui_feedback;
+#[cfg(target_os = "macos")]
+mod floating_toolbar;
 mod trigger;
 mod turn_rail;
 mod voice;
