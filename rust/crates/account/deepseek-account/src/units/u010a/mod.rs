@@ -317,7 +317,12 @@ pub fn project_profile(value: &Value) -> Result<AccountProfile, PlatformAuthErro
         id: value.get("id").and_then(Value::as_str).map(str::to_string),
         avatar_url: avatar,
         name,
-        contact: mobile.or(mobile_number).or(email).map(str::to_string),
+        // JavaScript `||`: an empty contact falls through to the next one.
+        contact: [mobile, mobile_number, email]
+            .into_iter()
+            .flatten()
+            .find(|contact| !contact.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -518,6 +523,17 @@ impl AccountRequestCredential {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_contacts_fall_through_like_javascript_or() {
+        let profile = project_profile(&serde_json::json!({
+            "email": "user@example.com", "mobile": "", "mobile_number": "",
+        }))
+        .unwrap();
+        assert_eq!(profile.contact.as_deref(), Some("user@example.com"));
+        let profile = project_profile(&serde_json::json!({ "email": "" })).unwrap();
+        assert_eq!(profile.contact, None);
+    }
     #[test]
     fn cookies_merge_case_sensitively() {
         assert_eq!(
