@@ -192,10 +192,17 @@ pub async fn run(
 
     let mut signals = signals;
     let options = boot_options(runtime_dir, project_dir)?;
-    let backend_state_root = options
-        .profile_directory
-        .as_ref()
-        .map(|directory| directory.join("desktop-backend"))
+    // DSH_WEB_STATE_DIR shares one settings and session store with a Web host
+    // on the same profile; the two must not run on it at the same time.
+    let backend_state_root = std::env::var_os("DSH_WEB_STATE_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            options
+                .profile_directory
+                .as_ref()
+                .map(|directory| directory.join("desktop-backend"))
+        })
         .unwrap_or_else(|| options.home.join("desktop-backend"));
     let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(options));
