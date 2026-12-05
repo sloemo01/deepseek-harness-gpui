@@ -91,13 +91,31 @@ impl Hero {
         if delta == px(0.0) {
             return;
         }
+        let before = (
+            self.turn.rail.reader_scrolled,
+            self.turn.follow.gliding,
+            self.turn.follow.restore.is_some(),
+            self.turn.follow.active,
+        );
         self.turn.rail.reader_scrolled = true;
         self.turn.follow.gliding = false;
         self.turn.follow.restore = None;
         if delta > px(0.0) {
             self.turn.follow.active = false;
         }
-        // The list applies the same event; classify the position it lands on.
+        let changed = before
+            != (
+                self.turn.rail.reader_scrolled,
+                self.turn.follow.gliding,
+                self.turn.follow.restore.is_some(),
+                self.turn.follow.active,
+            );
+        if changed {
+            cx.notify();
+        }
+        // The list applies the same event and repaints itself when it moves;
+        // classify the position it lands on, and repaint only when that
+        // changes follow state, so wheeling at a list end draws nothing.
         let up = delta > px(0.0);
         cx.on_next_frame(window, move |hero, _, cx| {
             let left = remaining(&hero.turn.list);
@@ -105,8 +123,8 @@ impl Hero {
             let active = fits || (!up && left <= NEAR_FLOOR);
             if active && !hero.turn.follow.active {
                 hero.turn.follow.active = true;
+                cx.notify();
             }
-            cx.notify();
         });
     }
 
