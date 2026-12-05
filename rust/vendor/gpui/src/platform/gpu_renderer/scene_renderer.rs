@@ -232,6 +232,9 @@ pub(super) struct SceneRenderer {
     /// Op kinds drawn so far, each logged once so A/B runs show which
     /// pipelines a scenario exercised.
     seen: collections::HashSet<String>,
+    /// Frames drawn, and draw calls issued for the latest one.
+    frames: u64,
+    draw_calls: std::cell::Cell<u32>,
 }
 
 impl SceneRenderer {
@@ -592,6 +595,8 @@ impl SceneRenderer {
             path_vertices: Vec::new(),
             path_sprites: Vec::new(),
             seen: Default::default(),
+            frames: 0,
+            draw_calls: std::cell::Cell::new(0),
         }
     }
 
@@ -1072,6 +1077,8 @@ impl SceneRenderer {
         );
         self.sync_atlas(device, queue, atlas);
         self.ensure_targets(device, size);
+        self.frames += 1;
+        self.draw_calls.set(0);
         let viewport = [size.width.0 as f32, size.height.0 as f32];
         let mut globals = [0u8; 16];
         globals[0..4].copy_from_slice(&viewport[0].to_ne_bytes());
@@ -1217,10 +1224,64 @@ impl SceneRenderer {
             pass.set_pipeline(&self.pipelines.present);
             pass.set_bind_group(0, &self.globals_bind_group, &[]);
             pass.set_bind_group(1, &present_bind_group, &[]);
+            self.draw_calls.set(self.draw_calls.get() + 1);
             pass.draw(0..3, 0..1);
         }
         queue.submit([encoder.finish()]);
         self.backdrop_buffer = Some((backdrop_buffer, backdrop_bind_group));
+    }
+
+    /// Counters in the WebGL2 renderer's terms, for the same smoke tests.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn stats(&self, atlas: &WebAtlas) -> crate::platform::web::RendererStats {
+        fn texture_bytes(texture: &wgpu::Texture) -> usize {
+            let block = texture.format().block_copy_size(None).unwrap_or(4) as usize;
+            (0..texture.mip_level_count())
+                .map(|level| {
+                    let side = |length: u32| (length >> level).max(1) as usize;
+                    side(texture.width()) * side(texture.height())
+                })
+                .sum::<usize>()
+                * block
+                * texture.sample_count() as usize
+        }
+        let atlas_stats = atlas.stats();
+        let path_target_bytes = self.path_targets.as_ref().map_or(0, |targets| {
+            let pixels = targets.size.width.0 as usize * targets.size.height.0 as usize;
+            pixels * 4 * (1 + targets.msaa.is_some() as usize * self.path_samples as usize)
+        });
+        crate::platform::web::RendererStats {
+            frames: self.frames,
+            draw_calls: self.draw_calls.get(),
+            uploaded_bytes: self.instances.len() + self.backdrop_uniforms.len(),
+            gpu_buffer_bytes: self.instance_buffer.as_ref().map_or(0, |b| b.size() as usize)
+                + self
+                    .backdrop_buffer
+                    .as_ref()
+                    .map_or(0, |(b, _)| b.size() as usize),
+            gpu_atlas_texture_bytes: self
+                .atlas_textures
+                .iter()
+                .flatten()
+                .map(|(texture, _)| texture_bytes(texture))
+                .sum(),
+            gpu_path_target_bytes: path_target_bytes,
+            gpu_backdrop_target_bytes: self
+                .backdrop_targets
+                .iter()
+                .flat_map(|targets| &targets.textures)
+                .map(texture_bytes)
+                .sum(),
+            scratch_capacity_bytes: self.instances.capacity()
+                + self.backdrop_uniforms.capacity()
+                + self.path_vertices.capacity() * size_of::<PathRasterizationVertex>()
+                + self.path_sprites.capacity() * size_of::<PathSprite>()
+                + self.pending_textures.capacity() * size_of::<TextureSpec>()
+                + self.pending_uploads.capacity() * size_of::<PendingUpload>(),
+            atlas_textures: atlas_stats.textures,
+            atlas_tiles: atlas_stats.tiles,
+            atlas_evicted_tiles: atlas_stats.evicted_tiles,
+        }
     }
 
     fn instance_slice(&self, offset: u64, bytes: u64) -> wgpu::BufferSlice<'_> {
@@ -1253,6 +1314,7 @@ impl SceneRenderer {
             pass.set_bind_group(1, bind_group, &[]);
         }
         pass.set_vertex_buffer(0, self.instance_slice(*offset, *bytes));
+        self.draw_calls.set(self.draw_calls.get() + 1);
         pass.draw(0..4, 0..*instances);
     }
 
@@ -1296,6 +1358,7 @@ impl SceneRenderer {
                 pass.set_pipeline(&self.pipelines.path_rasterization);
                 pass.set_bind_group(0, &self.globals_bind_group, &[]);
                 pass.set_vertex_buffer(0, self.instance_slice(vertex_offset, vertex_bytes));
+                self.draw_calls.set(self.draw_calls.get() + 1);
                 pass.draw(0..vertices, 0..1);
             }
             Op::Backdrop {
@@ -1338,6 +1401,7 @@ impl SceneRenderer {
                         backdrop_bind_group,
                         &[record * self.uniform_stride as u32],
                     );
+                    self.draw_calls.set(self.draw_calls.get() + 1);
                     pass.draw(0..4, 0..1);
                     record += 1;
                 };
@@ -1402,6 +1466,7 @@ impl SceneRenderer {
                 pass.set_pipeline(&self.pipelines.paths);
                 pass.set_bind_group(1, &targets.bind_group, &[]);
                 pass.set_vertex_buffer(0, self.instance_slice(sprite_offset, sprite_bytes));
+                self.draw_calls.set(self.draw_calls.get() + 1);
                 pass.draw(0..4, 0..sprites);
             }
             Op::Backdrop {
@@ -1428,6 +1493,7 @@ impl SceneRenderer {
                     backdrop_bind_group,
                     &[record * self.uniform_stride as u32],
                 );
+                self.draw_calls.set(self.draw_calls.get() + 1);
                 pass.draw(0..4, 0..1);
             }
             Op::Draw { .. } => {}

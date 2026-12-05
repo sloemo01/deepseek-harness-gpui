@@ -90,6 +90,12 @@ impl GpuRenderer {
         )
     }
 
+    /// Counters for the latest frame, as the WebGL2 renderer reports them.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn stats(&self, atlas: &atlas::WebAtlas) -> crate::platform::web::RendererStats {
+        self.scene.stats(atlas)
+    }
+
     /// Draw `scene` into a frame of `size` device pixels.
     pub(crate) fn draw(
         &mut self,
