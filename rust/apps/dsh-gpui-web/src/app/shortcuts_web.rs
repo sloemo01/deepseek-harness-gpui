@@ -30,6 +30,24 @@ struct Command {
     extra: Option<Modifier>,
 }
 
+/// Commands only the desktop app has: the Web profile disables the Browser
+/// plugin, and the desktop profile binds its command to Cmd/Ctrl+T.
+#[cfg(not(target_arch = "wasm32"))]
+const DESKTOP_COMMANDS: &[Command] = &[Command {
+    id: "browser.new",
+    label: "Browser",
+    aliases: &["browser", "new browser tab"],
+    code: "KeyT",
+    extra: None,
+}];
+#[cfg(target_arch = "wasm32")]
+const DESKTOP_COMMANDS: &[Command] = &[];
+
+/// Every editable command this client offers.
+fn commands() -> impl Iterator<Item = &'static Command> {
+    COMMANDS.iter().chain(DESKTOP_COMMANDS)
+}
+
 const COMMANDS: &[Command] = &[
     Command {
         id: "shortcuts.open",
@@ -170,8 +188,7 @@ pub(super) fn keys(id: &str) -> Vec<String> {
             return Vec::new();
         };
         let state = state.borrow();
-        COMMANDS
-            .iter()
+        commands()
             .find(|command| command.id == id)
             .and_then(|command| state.effective(command))
             .map_or_else(Vec::new, |chord| ui::present_chord(&chord, state.platform).0)
@@ -301,8 +318,7 @@ impl State {
     }
 
     fn snapshot(&self) -> Snapshot {
-        let mut rows: Vec<Row> = COMMANDS
-            .iter()
+        let mut rows: Vec<Row> = commands()
             .map(|command| {
                 let chord = self.effective(command);
                 let (keys, aria) = chord
@@ -385,8 +401,7 @@ impl State {
         {
             return (Some("modifier-required"), Vec::new());
         }
-        let conflicts = COMMANDS
-            .iter()
+        let conflicts = commands()
             .filter(|command| command.id != id)
             .filter(|command| self.effective(command).is_some_and(|other| other == chord))
             .map(|command| command.id.to_owned())
@@ -440,8 +455,7 @@ impl Hero {
         .collect::<BTreeSet<_>>();
         let command = {
             let shortcuts = self.shortcuts.state.borrow();
-            COMMANDS
-                .iter()
+            commands()
                 .find(|command| {
                     shortcuts.effective(command).is_some_and(|chord| {
                         chord.second_code.is_none()
