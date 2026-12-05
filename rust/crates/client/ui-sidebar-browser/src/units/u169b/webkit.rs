@@ -146,6 +146,7 @@ struct Delegate {
 pub struct WebKit {
     view: id,
     delegate: id,
+    configuration: StrongPtr,
     visible: bool,
     policy_ready: Option<bool>,
     pending: Option<String>,
@@ -386,7 +387,6 @@ impl WebKit {
             let view: id = msg_send![web_view_class(), alloc];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
             let view: id = msg_send![view, initWithFrame: frame configuration: configuration];
-            let _: () = msg_send![configuration, release];
             let delegate: id = msg_send![delegate_class(), new];
             (*delegate).set_ivar(
                 "state",
@@ -406,6 +406,7 @@ impl WebKit {
             Self {
                 view,
                 delegate,
+                configuration: StrongPtr::new(configuration),
                 visible: false,
                 policy_ready: None,
                 pending: None,
@@ -569,6 +570,41 @@ impl WebKit {
             }
             self.visible = false;
         }
+    }
+
+    /// Drop the web view of a hidden tab. Its configuration and delegate are
+    /// retained, so `ensure` can recreate the view when the tab is shown.
+    pub fn free(&mut self) {
+        if self.view == nil {
+            return;
+        }
+        self.hide();
+        unsafe {
+            let _: () = msg_send![self.view, setNavigationDelegate: nil];
+            let _: () = msg_send![self.view, setUIDelegate: nil];
+            let _: () = msg_send![self.view, stopLoading];
+            let _: () = msg_send![self.view, release];
+        }
+        self.view = nil;
+        self.mask_key.clear();
+        self.corners = None;
+    }
+
+    /// Recreate the web view after `free`; returns whether that happened.
+    pub fn ensure(&mut self) -> bool {
+        if self.view != nil {
+            return false;
+        }
+        unsafe {
+            let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
+            let view: id = msg_send![web_view_class(), alloc];
+            let view: id = msg_send![view, initWithFrame: frame configuration: *self.configuration];
+            let _: () = msg_send![view, setNavigationDelegate: self.delegate];
+            let _: () = msg_send![view, setUIDelegate: self.delegate];
+            let _: () = msg_send![view, setHidden: YES];
+            self.view = view;
+        }
+        true
     }
 
     pub fn load(&mut self, url: &str) -> bool {
