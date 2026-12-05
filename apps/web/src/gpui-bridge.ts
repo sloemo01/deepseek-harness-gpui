@@ -61,6 +61,10 @@ interface PluginBridge {
   detach(id: string): void
   /** Content size and painted rectangles of frame `id`. */
   measure(id: string): ReturnType<SurfaceHost['measure']>
+  /** Show `content` in this document itself; used by standalone native surface web views. */
+  attachSelf(content: FrameContent): boolean
+  /** Content size and painted rectangles of this document's own surface. */
+  measureSelf(): ReturnType<SurfaceHost['measure']>
   /** Session whose scope session-scoped plugin entries render in. */
   setSession(id: string | undefined): void
 }
@@ -205,6 +209,8 @@ const bridge: PluginBridge = {
   catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),  attach: (id, content) => surfaces.attach(id, content),
   detach(id) { surfaces.detach(id) },
   measure: id => surfaces.measure(id),
+  attachSelf: content => surfaces.attachSelf(content),
+  measureSelf: () => surfaces.measureSelf(),
   setSession(id) {
     if (surfaces.session === id) return
     surfaces.session = id
