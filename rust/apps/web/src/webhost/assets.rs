@@ -196,14 +196,40 @@ impl AssetService {
     }
 }
 
-pub(super) async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
+pub(super) async fn web_response(
+    response: dsh_host_webserver::units::u007c::WebResponse,
+    accepts_brotli: bool,
+) -> Response<Body> {
     let dsh_host_webserver::units::u007c::WebResponse {
         status,
-        headers,
+        mut headers,
         body,
-        body_file,
+        mut body_file,
         ..
     } = response;
+    // A whole-file 200 with a fresh `.br` sibling (written by the client
+    // build) goes out brotli-encoded; ranges and other bodies stay identity.
+    if accepts_brotli
+        && status == 200
+        && let Some(file) = body_file.as_mut()
+        && let Some(packed) = brotli_sibling(std::path::Path::new(&file.path), file.len).await
+    {
+        file.path = packed.0.to_string_lossy().into_owned();
+        file.len = packed.1;
+        headers.retain(|(name, _)| !name.eq_ignore_ascii_case("content-length"));
+        // The encoded body is a different representation, so its validator differs.
+        for (name, value) in headers.iter_mut() {
+            if name.eq_ignore_ascii_case("etag") {
+                *value = match value.strip_suffix('"') {
+                    Some(open) => format!("{open}-br\""),
+                    None => format!("{value}-br"),
+                };
+            }
+        }
+        headers.push(("content-encoding".to_owned(), "br".to_owned()));
+        headers.push(("content-length".to_owned(), packed.1.to_string()));
+        headers.push(("vary".to_owned(), "Accept-Encoding".to_owned()));
+    }
     let body = if let Some(file) = body_file {
         match tokio::fs::File::open(&file.path).await {
             Ok(opened) => {
@@ -230,6 +256,35 @@ pub(super) async fn web_response(response: dsh_host_webserver::units::u007c::Web
 }
 
 use axum::response::IntoResponse;
+
+/// The `.br` sibling of a served file, if it is at least as new as the file
+/// and the file is served whole.
+async fn brotli_sibling(path: &std::path::Path, len: u64) -> Option<(std::path::PathBuf, u64)> {
+    let original = tokio::fs::metadata(path).await.ok()?;
+    if original.len() != len {
+        return None;
+    }
+    let mut name = path.file_name()?.to_os_string();
+    name.push(".br");
+    let packed = path.with_file_name(name);
+    let meta = tokio::fs::metadata(&packed).await.ok()?;
+    (meta.is_file() && meta.modified().ok()? >= original.modified().ok()?)
+        .then_some((packed, meta.len()))
+}
+
+/// Whether `Accept-Encoding` admits brotli with a non-zero weight.
+fn accepts_brotli(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get_all(axum::http::header::ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|coding| {
+            let mut parts = coding.split(';').map(str::trim);
+            parts.next().is_some_and(|name| name.eq_ignore_ascii_case("br"))
+                && !parts.any(|param| param.replace(' ', "") == "q=0")
+        })
+}
 
 /// Axum fallback seam. Transport-independent matching, method behavior,
 /// traversal rejection, MIME, ETag, HEAD, and index rendering all happen in
@@ -289,6 +344,7 @@ pub async fn handle(
         }
         AuthRequirement::Anonymous => admission.browser_peer(),
     };
+    let brotli = accepts_brotli(&parts.headers);
     let web_request = WebResourceRequest {
         method: parts.method.as_str().to_owned(),
         url: target,
@@ -300,7 +356,7 @@ pub async fn handle(
     };
     drop(body);
     match state.webserver().read_resource(web_request, peer.web).await {
-        Ok(response) => web_response(response).await,
+        Ok(response) => web_response(response, brotli).await,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

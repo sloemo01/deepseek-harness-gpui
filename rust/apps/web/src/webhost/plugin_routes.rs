@@ -46,7 +46,7 @@ pub(super) async fn serve(
         remote_addr: None,
         local_addr: None,
     };
-    super::assets::web_response(server.serve_admitted(request, peer).await).await
+    super::assets::web_response(server.serve_admitted(request, peer).await, false).await
 }
 
 /// Switch protocols for one request whose path names a plugin upgrade route.

@@ -166,6 +166,12 @@ fn build(options: &Options) -> Result<(), String> {
     )
     .map_err(|error| format!("cannot write index.html: {error}"))?;
     copy_plugin_runtime(&root, &output)?;
+    // The host sends a `.br` sibling to browsers that accept brotli; release
+    // pays for the densest setting once here instead of on every load.
+    let quality = if options.profile == "release" { 11 } else { 5 };
+    for name in [format!("{ARTIFACT}_bg.wasm"), format!("{ARTIFACT}.js")] {
+        precompress(&output.join(&name), quality)?;
+    }
     let wasm_size = wasm.len();
     println!(
         "dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)",
@@ -199,6 +205,24 @@ fn copy_tree(source: &Path, destination: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Write `<path>.br`, brotli-compressed at `quality` with a 16 MiB window.
+fn precompress(path: &Path, quality: i32) -> Result<(), String> {
+    let source = fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let mut packed = Vec::with_capacity(source.len() / 3);
+    let params = brotli::enc::BrotliEncoderParams {
+        quality,
+        lgwin: 24,
+        ..Default::default()
+    };
+    brotli::BrotliCompress(&mut source.as_slice(), &mut packed, &params)
+        .map_err(|error| format!("cannot compress {}: {error}", path.display()))?;
+    let target = path.with_file_name(format!(
+        "{}.br",
+        path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
+    ));
+    fs::write(&target, packed).map_err(|error| format!("cannot write {}: {error}", target.display()))
 }
 
 fn main() -> ExitCode {

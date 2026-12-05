@@ -30,6 +30,7 @@ native-text-fixture = ["dep:gpui", "dep:woff2-patched"]
 composer-e2e = ["dep:dsh-test-support-llm-mock-server", "dep:tokio"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+brotli = "7"
 dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
 tokio = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
