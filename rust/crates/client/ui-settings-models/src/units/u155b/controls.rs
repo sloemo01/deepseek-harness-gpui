@@ -485,11 +485,15 @@ impl Element for FieldElement {
             let caret = layout.x(input.draft.caret()) - bounds.left();
             let width = (bounds.size.width - px(1.)).max(px(0.));
             let mut offset = input.offset.min((layout.line.width - width).max(px(0.)));
-            if caret < offset {
-                offset = caret;
-            }
-            if caret > offset + width {
-                offset = caret - width;
+            // Like a browser input, only a focused field scrolls to its caret;
+            // an idle one shows the start of its text.
+            if input.focus.is_focused(window) {
+                if caret < offset {
+                    offset = caret;
+                }
+                if caret > offset + width {
+                    offset = caret - width;
+                }
             }
             layout.origin.x -= offset;
         }
