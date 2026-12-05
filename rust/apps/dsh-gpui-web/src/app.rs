@@ -425,6 +425,7 @@ impl Hero {
 
         let select = cx.weak_entity();
         let load = cx.weak_entity();
+        let introduced = cx.weak_entity();
         let preset = cx.new(|cx| {
             AgentPresetSeatView::new(
                 AgentPresetCopy::new(Locale::En),
@@ -460,7 +461,18 @@ impl Hero {
                         });
                     }),
                     dismiss_refusal: Rc::new(|_, _, _| {}),
-                    introduced: Rc::new(|_, _| {}),
+                    // The chip played its one-shot introduction; clear the
+                    // cue so the next publish does not replay it.
+                    introduced: Rc::new(move |window, cx| {
+                        let introduced = introduced.clone();
+                        window.defer(cx, move |window, cx| {
+                            let _ = introduced.update(cx, |this, cx| {
+                                if std::mem::take(&mut this.presets.introduce) {
+                                    this.publish_presets(window, cx);
+                                }
+                            });
+                        });
+                    }),
                 },
                 window,
                 cx,

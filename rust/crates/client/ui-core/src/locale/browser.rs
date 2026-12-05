@@ -1039,6 +1039,14 @@ pub const BROWSER_MESSAGES: &[(&str, &str, &str, &str)] = &[
     ("sidebarBrowser", "pt", "annotate.note", "O que deve mudar aqui?"),
     ("sidebarBrowser", "pt", "annotate.save", "Guardar"),
     ("sidebarBrowser", "pt", "annotate.remove", "Eliminar"),
+    ("entryCustomization", "en", "native.createPrompt.preset", "Create a DSH agent preset for this job, with the tools and instructions it needs: "),
+    ("entryCustomization", "zh", "native.createPrompt.preset", "帮我为这项工作创建一个 DSH 预设模式，包含它需要的工具和指令："),
+    ("entryCustomization", "ja", "native.createPrompt.preset", "この作業向けに、必要なツールと指示を備えた DSH エージェントプリセットを作成してください："),
+    ("entryCustomization", "es", "native.createPrompt.preset", "Crea un preset de agente de DSH para esta tarea, con las herramientas e instrucciones que necesita: "),
+    ("entryCustomization", "fr", "native.createPrompt.preset", "Crée un préréglage d'agent DSH pour cette tâche, avec les outils et les instructions nécessaires : "),
+    ("entryCustomization", "de", "native.createPrompt.preset", "Erstelle eine DSH-Agentenvoreinstellung für diese Aufgabe, mit den nötigen Werkzeugen und Anweisungen: "),
+    ("entryCustomization", "ru", "native.createPrompt.preset", "Создай пресет агента DSH для этой задачи с нужными инструментами и инструкциями: "),
+    ("entryCustomization", "pt", "native.createPrompt.preset", "Crie uma predefinição de agente do DSH para esta tarefa, com as ferramentas e instruções de que ela precisa: "),
 ];
 
 /// Lookup one overlay row. Missing keys return `None` so the generated oracle

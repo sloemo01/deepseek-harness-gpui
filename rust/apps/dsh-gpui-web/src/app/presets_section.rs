@@ -13,7 +13,7 @@ use dsh_client_ui_agent_preset::units::u154a::model::{
 use dsh_client_ui_agent_preset::units::u154a::{
     AgentPresetCopy, AgentPresetSectionView, SectionActions,
 };
-use dsh_ui_prelude::Locale;
+use dsh_ui_prelude::{Locale, Localize};
 use gpui::{AnyElement, App, Context, Entity, IntoElement, Window, prelude::*};
 use serde_json::{Value, json};
 
@@ -153,7 +153,11 @@ impl Hero {
                         hero.clone(),
                         |hero, window, cx| {
                             hero.close_settings_from(window, cx);
-                            hero.start_session_with_prompt("", Some("cordis"), window, cx);
+                            // As the oracle's `stage('cordis', true)`, the
+                            // Creator chip introduces itself once.
+                            hero.presets.introduce = true;
+                            let prompt = cx.t("entryCustomization", "native.createPrompt.preset");
+                            hero.start_session_with_prompt(&prompt, Some("cordis"), window, cx);
                         },
                     )),
                     close_settings: hero_action(hero, |hero, window, cx| {
