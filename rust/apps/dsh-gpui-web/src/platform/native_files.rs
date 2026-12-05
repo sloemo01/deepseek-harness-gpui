@@ -115,6 +115,10 @@ fn media_type_of(path: &std::path::Path) -> &'static str {
         "webp" => "image/webp",
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
+        "mp4" => "video/mp4",
+        "m4v" => "video/x-m4v",
+        "mov" => "video/quicktime",
+        "webm" => "video/webm",
         "pdf" => "application/pdf",
         "txt" | "log" => "text/plain",
         "md" => "text/markdown",
@@ -316,4 +320,31 @@ pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+/// Files on the clipboard for a paste: files copied in Finder, else an image.
+pub(crate) fn clipboard_files(cx: &gpui::App) -> Vec<File> {
+    if let Some(paths) = cx.read_paths_from_clipboard() {
+        return paths.into_iter().filter_map(File::from_path).collect();
+    }
+    let Some(item) = cx.read_from_clipboard() else {
+        return Vec::new();
+    };
+    item.entries()
+        .iter()
+        .find_map(|entry| match entry {
+            gpui::ClipboardEntry::Image(image) => Some(image),
+            gpui::ClipboardEntry::String(_) => None,
+        })
+        .map(|image| {
+            let media_type = image.format.mime_type();
+            let extension = media_type.rsplit('/').next().unwrap_or("png");
+            let extension = extension.trim_end_matches("+xml");
+            vec![File::from_bytes(
+                format!("pasted-image.{extension}"),
+                media_type.to_owned(),
+                image.bytes.clone().into(),
+            )]
+        })
+        .unwrap_or_default()
 }

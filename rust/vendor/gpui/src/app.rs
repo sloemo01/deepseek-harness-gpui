@@ -1060,6 +1060,11 @@ impl App {
         self.platform.read_from_clipboard()
     }
 
+    /// Paths of files on the platform clipboard, if it holds files.
+    pub fn read_paths_from_clipboard(&self) -> Option<Vec<std::path::PathBuf>> {
+        self.platform.read_paths_from_clipboard()
+    }
+
     /// Writes credentials to the platform keychain.
     pub fn write_credentials(
         &self,

@@ -1141,6 +1141,29 @@ impl Platform for MacPlatform {
         None
     }
 
+    fn read_paths_from_clipboard(&self) -> Option<Vec<PathBuf>> {
+        let state = self.0.lock();
+        unsafe {
+            let filenames = NSPasteboard::propertyListForType(
+                state.pasteboard,
+                cocoa::appkit::NSFilenamesPboardType,
+            );
+            if filenames == nil {
+                return None;
+            }
+            let paths: Vec<PathBuf> = cocoa::foundation::NSFastEnumeration::iter(filenames)
+                .map(|file| {
+                    PathBuf::from(
+                        CStr::from_ptr(NSString::UTF8String(file))
+                            .to_string_lossy()
+                            .into_owned(),
+                    )
+                })
+                .collect();
+            (!paths.is_empty()).then_some(paths)
+        }
+    }
+
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>> {
         let url = url.to_string();
         let username = username.to_string();

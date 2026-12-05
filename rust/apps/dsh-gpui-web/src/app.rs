@@ -341,6 +341,20 @@ impl Hero {
         };
         let composer =
             cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
+        let hero = cx.entity().downgrade();
+        composer.read(cx).editor().update(cx, |input, _| {
+            input.set_paste_hook(move |window, cx| {
+                let files = crate::platform::clipboard_files(cx);
+                if files.is_empty() {
+                    return false;
+                }
+                let hero = hero.clone();
+                window.defer(cx, move |window, cx| {
+                    let _ = hero.update(cx, |hero, cx| hero.add_files(files, window, cx));
+                });
+                true
+            });
+        });
         cx.subscribe_in(
             &composer,
             window,

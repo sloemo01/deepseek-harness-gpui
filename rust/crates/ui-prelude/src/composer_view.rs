@@ -23,6 +23,7 @@ pub enum ComposerInputEvent {
 }
 
 type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+type PasteHook = Box<dyn FnMut(&mut Window, &mut App) -> bool>;
 
 /// Focusable plain-text input. The owner decides if submission is available,
 /// handles submit events, and decides when to clear or replace the draft.
@@ -40,6 +41,8 @@ pub struct ComposerInput {
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
+    /// Runs before a text paste; true means it took the clipboard's contents.
+    paste: Option<PasteHook>,
     decoration: Decoration,
     /// The scroller around the input, and the caret and draft length it last
     /// moved for.
@@ -71,6 +74,7 @@ impl ComposerInput {
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
+            paste: None,
             decoration: Decoration::default(),
             scroller: None,
         }
@@ -163,6 +167,12 @@ impl ComposerInput {
     /// Return true after handling Enter in an open completion or command menu.
     pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
         self.claim_enter = Box::new(claim);
+    }
+
+    /// Offer each paste to `hook` first, such as files or an image on the
+    /// clipboard; the text is pasted only when it returns false.
+    pub fn set_paste_hook(&mut self, hook: impl FnMut(&mut Window, &mut App) -> bool + 'static) {
+        self.paste = Some(Box::new(hook));
     }
 
     fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
@@ -292,7 +302,9 @@ impl ComposerInput {
                     false
                 }
                 "v" if shortcut && !mods.alt && !mods.shift => {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                    if self.paste.as_mut().is_some_and(|hook| hook(window, cx)) {
+                        // The hook took the clipboard's contents.
+                    } else if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                         changed = self.draft.insert(&text);
                     }
                     false

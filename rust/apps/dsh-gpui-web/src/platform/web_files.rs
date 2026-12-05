@@ -240,3 +240,8 @@ pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let binary = web_sys::window()?.atob(text).ok()?;
     Some(binary.chars().map(|byte| byte as u8).collect())
 }
+
+/// The page's `paste` listener takes clipboard files on the web.
+pub(crate) fn clipboard_files(_cx: &gpui::App) -> Vec<File> {
+    Vec::new()
+}
