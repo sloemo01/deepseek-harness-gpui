@@ -23,7 +23,7 @@ use super::sessions::ReadState;
 use super::{Hero, menu};
 use crate::transport;
 
-async fn copy_session_id(session: &str) -> bool {
+pub(super) async fn copy_text(session: &str) -> bool {
     let Some(window) = web_sys::window() else {
         return false;
     };
@@ -853,7 +853,7 @@ impl Hero {
             MenuAction::Fork => self.fork_session_id(session, None, window, cx),
             MenuAction::CopyId => cx
                 .spawn_in(window, async move |owner, cx| {
-                    let copied = copy_session_id(&session).await;
+                    let copied = copy_text(&session).await;
                     let _ = owner.update_in(cx, |hero, window, cx| {
                         if copied {
                             let label = cx.t(ns::WORKSPACE, "toast.sessionIdCopied");

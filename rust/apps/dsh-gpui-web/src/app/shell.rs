@@ -140,6 +140,13 @@ impl Hero {
         self.more_open = false;
         self.pages.account_menu = false;
         self.settings.open = true;
+        let signed_in = self.account.ui.read(cx).signed_in();
+        if signed_in && self.settings.section == super::settings::Section::General {
+            self.settings.section = super::settings::Section::Account;
+        }
+        self.account
+            .ui
+            .update(cx, |ui, cx| ui.set_settings_open(true, cx));
         super::plugin_bridge::ensure_mounted();
         crate::diagnostics::set_settings_open(true);
         self.settings.focus.focus(window);

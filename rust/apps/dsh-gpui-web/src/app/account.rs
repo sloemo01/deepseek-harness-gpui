@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
-use dsh_client_ui_settings_account::units::u152b::{AccountUi, Attempt, Command, Identity, Phase};
+use dsh_client_ui_settings_account::units::u152b::{
+    AccountUi, Attempt, Balance, Command, Identity, Phase, Profile, Query, SignOutImpact, Wallet,
+};
+use dsh_ui_prelude::ActiveTheme;
 use gpui::{AppContext, Context, Entity, IntoElement, Render, SharedString, Window};
 use serde_json::{Value, json};
 
@@ -20,7 +23,113 @@ pub(super) struct Account {
     pub(super) ui: Entity<AccountUi>,
     /// Root-level view that paints the dialog layer above the work area.
     pub(super) overlay: Entity<Overlay>,
+    /// Signed-in footer launchers: the wide sidebar row and the narrow rail button.
+    pub(super) launchers: [Entity<Launcher>; 2],
     polling: bool,
+    login: BrowserLogin,
+}
+
+/// Port of the oracle `BrowserLogin`: a tab opened during the user's click and
+/// navigated to the authorization page once the Host returns it.
+#[derive(Default)]
+struct BrowserLogin {
+    popup: Option<web_sys::Window>,
+    attempt: Option<String>,
+    navigated: bool,
+}
+
+impl BrowserLogin {
+    /// Preopen a tab during the click; a blocked popup leaves the copy-link route.
+    fn begin(&mut self) {
+        self.dispose();
+        self.popup = web_sys::window()
+            .and_then(|window| window.open_with_url_and_target("about:blank", "_blank").ok())
+            .flatten();
+        if let Some(popup) = &self.popup {
+            let _ = js_sys::Reflect::set(popup, &"opener".into(), &wasm_bindgen::JsValue::NULL);
+        }
+    }
+
+    /// Bind the preopened tab to the attempt the start request returned.
+    fn follow(&mut self, state: &Value, dark: bool) {
+        self.attempt = state
+            .pointer("/attempt/id")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        self.update(state, dark);
+    }
+
+    /// Navigate or close the tab as its attempt advances.
+    fn update(&mut self, state: &Value, dark: bool) {
+        let attempt = state.get("attempt").filter(|attempt| !attempt.is_null());
+        if attempt.and_then(|a| a.get("id")).and_then(Value::as_str) != self.attempt.as_deref() {
+            return;
+        }
+        let Some(attempt) = attempt else { return };
+        match attempt.get("phase").and_then(Value::as_str) {
+            Some("failed" | "expired" | "cancelled") => self.dispose(),
+            Some("succeeded") => {
+                // A tab that never reached the authorization page stays blank.
+                if !self.navigated
+                    && let Some(popup) = &self.popup
+                {
+                    let _ = popup.close();
+                }
+                self.popup = None;
+                self.attempt = None;
+            }
+            _ => {
+                let Some(url) = attempt.get("authorizeUrl").and_then(Value::as_str) else {
+                    return;
+                };
+                if self.navigated {
+                    return;
+                }
+                self.navigated = true;
+                if let Some(popup) = self.popup.as_ref().filter(|popup| !popup.closed().unwrap_or(true)) {
+                    let _ = popup.location().replace(&authorize_destination(url, dark));
+                }
+            }
+        }
+    }
+
+    fn dispose(&mut self) {
+        if let Some(popup) = self.popup.take() {
+            let _ = popup.close();
+        }
+        self.attempt = None;
+        self.navigated = false;
+    }
+}
+
+/// The authorization page in the application's resolved color scheme.
+fn authorize_destination(url: &str, dark: bool) -> String {
+    match web_sys::Url::new(url) {
+        Ok(parsed) => {
+            parsed
+                .search_params()
+                .set("theme", if dark { "dark" } else { "light" });
+            parsed.href()
+        }
+        Err(_) => url.to_owned(),
+    }
+}
+
+/// View wrapper that paints the shared signed-in launcher and its menu.
+pub(super) struct Launcher {
+    ui: Entity<AccountUi>,
+    wide: bool,
+}
+
+impl Render for Launcher {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let wide = self.wide;
+        self.ui.update(cx, |ui, cx| {
+            let shortcut = Some(super::shortcuts_web::keys("settings.open")).filter(|k| !k.is_empty());
+            ui.set_shell(dsh_ui_prelude::Locale::En, wide, shortcut, false, cx);
+            ui.render_menu(window, cx)
+        })
+    }
 }
 
 /// View wrapper because `AccountUi` paints through `render_shell_overlay`.
@@ -42,10 +151,16 @@ impl Account {
             let ui = ui.clone();
             move |_| Overlay { ui }
         });
+        let launchers = [true, false].map(|wide| {
+            let ui = ui.clone();
+            cx.new(move |_| Launcher { ui, wide })
+        });
         Self {
             ui,
             overlay,
+            launchers,
             polling: false,
+            login: BrowserLogin::default(),
         }
     }
 }
@@ -106,6 +221,77 @@ fn identity(state: &Value) -> Option<Identity> {
     })
 }
 
+fn text(value: &Value, key: &str) -> Option<SharedString> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .map(|text| SharedString::from(text.to_owned()))
+}
+
+/// The signed-in profile picture, read through the host because the shell's
+/// content security policy admits no Platform images, decoded to a square.
+async fn load_avatar() -> Option<gpui::ImageSource> {
+    const SIDE: f64 = 96.0;
+    let (status, media, data) =
+        crate::transport::http_bytes("GET", "/api/account/avatar", 2 * 1024 * 1024)
+            .await
+            .ok()?;
+    if status != 200 {
+        return None;
+    }
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data.as_slice()));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type(&media);
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).ok()?;
+    let (drawn, _) = super::attachments::decode(&blob, |width, height| {
+        let side = width.min(height);
+        vec![(((width - side) / 2.0, (height - side) / 2.0, side, side), (SIDE, SIDE))]
+    })
+    .await?;
+    drawn.into_iter().next().map(gpui::ImageSource::Render)
+}
+
+/// `account/getProfile` result: `{status: "ready", value}` or `{status: "failed"}`.
+fn profile_query(result: &Value) -> Query<Profile> {
+    match (result.get("status").and_then(Value::as_str), result.get("value")) {
+        (Some("ready"), Some(value)) => Query::Ready(Profile {
+            id: text(value, "id"),
+            name: text(value, "name"),
+            contact: text(value, "contact"),
+            // The renderer cannot fetch Platform images under the shell's CSP;
+            // `load_avatar` supplies the picture through the host instead.
+            avatar_url: None,
+        }),
+        _ => Query::Failed,
+    }
+}
+
+/// `account/getBalance` result: purchased wallets in `value`, granted ones in `bonusWallets`.
+fn balance_query(result: &Value) -> Query<Balance> {
+    let wallets = |rows: Option<&Value>| -> Option<Vec<Wallet>> {
+        rows?
+            .as_array()?
+            .iter()
+            .map(|row| {
+                Some(Wallet {
+                    balance: row.get("balance")?.as_str()?.to_owned(),
+                    cny: row.get("currency")?.as_str()? == "CNY",
+                })
+            })
+            .collect()
+    };
+    match (
+        result.get("status").and_then(Value::as_str),
+        wallets(result.get("value")),
+        wallets(result.get("bonusWallets")),
+    ) {
+        (Some("ready"), Some(purchased), Some(granted)) => {
+            Query::Ready(Balance { purchased, granted })
+        }
+        _ => Query::Failed,
+    }
+}
+
 fn attempt_open(state: &Value) -> bool {
     matches!(
         state
@@ -128,8 +314,7 @@ impl Hero {
         self.pages.account_menu = false;
         self.account
             .ui
-            .update(cx, |ui, cx| ui.set_login_visible(true, cx));
-        self.refresh_account(cx);
+            .update(cx, |ui, cx| ui.start_sign_in(cx));
         cx.notify();
     }
 
@@ -141,8 +326,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         match command {
-            Command::RefreshAccount | Command::RefreshDetails => self.refresh_account(cx),
+            Command::RefreshAccount => self.refresh_account(cx),
+            Command::RefreshDetails => self.load_account_details(cx),
+            Command::Contact => super::more_menu::open_contact_form(),
             Command::Start { request } => {
+                self.account.login.begin();
                 cx.spawn(async move |owner, cx| {
                     let result = transport::unary::<Value>(
                         "account/startSignIn",
@@ -158,8 +346,13 @@ impl Hero {
                         hero.account.ui.update(cx, |ui, cx| {
                             ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
                         });
-                        if let Some(state) = ok {
-                            hero.apply_account_state(&state, cx);
+                        match ok {
+                            Some(state) => {
+                                let dark = cx.theme().appearance.is_dark();
+                                hero.account.login.follow(&state, dark);
+                                hero.apply_account_state(&state, cx);
+                            }
+                            None => hero.account.login.dispose(),
                         }
                     });
                 })
@@ -189,10 +382,15 @@ impl Hero {
                     let result =
                         transport::unary::<Value>("account/hasRunningAccountTasks", json!({}))
                             .await;
+                    let impact = match result {
+                        Ok(Value::Bool(true)) => Ok(Some(SignOutImpact::Running)),
+                        Ok(Value::Bool(false)) => Ok(Some(SignOutImpact::Idle)),
+                        _ => Err(()),
+                    };
                     let _ = owner.update(cx, |hero, cx| {
-                        hero.account.ui.update(cx, |ui, cx| {
-                            ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
-                        });
+                        hero.account
+                            .ui
+                            .update(cx, |ui, cx| ui.settle(request, impact, cx));
                     });
                 })
                 .detach();
@@ -216,10 +414,27 @@ impl Hero {
                 })
                 .detach();
             }
-            Command::OpenExternal(url) | Command::OpenAuthorization { url, .. } => open_url(&url),
-            Command::OpenSettings { .. } | Command::UseApiKey { .. } => {
-                self.open_settings(window, cx);
+            Command::OpenExternal(url) => open_url(&url),
+            Command::OpenAuthorization { url, dark } => open_url(&authorize_destination(&url, dark)),
+            Command::CopyAuthorization { attempt, url, dark } => {
+                let text = authorize_destination(&url, dark);
+                cx.spawn(async move |owner, cx| {
+                    let copied = super::session_menu::copy_text(&text).await;
+                    let _ = owner.update(cx, |hero, cx| {
+                        hero.account
+                            .ui
+                            .update(cx, |ui, cx| ui.clipboard_result(&attempt, &url, copied, cx));
+                    });
+                })
+                .detach();
             }
+            Command::OpenSettings { .. } => {
+                self.open_settings(window, cx);
+                if self.account.ui.read(cx).signed_in() {
+                    self.settings.section = super::settings::Section::Account;
+                }
+            }
+            Command::UseApiKey { .. } => self.open_settings(window, cx),
             Command::SetLoginVisible(visible) => {
                 self.account
                     .ui
@@ -240,10 +455,7 @@ impl Hero {
     }
 
     fn apply_account_state(&mut self, state: &Value, cx: &mut Context<Self>) {
-        let identity = identity(state);
-        self.account.ui.update(cx, |ui, cx| {
-            ui.apply_remote_identity(identity, false, true, cx)
-        });
+        self.account_apply_polled(state, cx);
         if attempt_open(state) && !self.account.polling {
             self.account.polling = true;
             cx.spawn(async move |owner, cx| {
@@ -270,10 +482,62 @@ impl Hero {
         }
     }
 
+    /// Publish one Host state. Profile and balance stay until the sign-in
+    /// state changes; a new sign-in reads them again.
     fn account_apply_polled(&mut self, state: &Value, cx: &mut Context<Self>) {
+        let dark = cx.theme().appearance.is_dark();
+        self.account.login.update(state, dark);
         let identity = identity(state);
+        let signed_in = identity.as_ref().is_some_and(|identity| identity.signed_in);
+        let was_signed_in = self.account.ui.read(cx).signed_in();
+        let changed = signed_in != was_signed_in;
         self.account.ui.update(cx, |ui, cx| {
-            ui.apply_remote_identity(identity, false, true, cx)
+            ui.apply_remote_identity(identity, false, changed, cx)
         });
+        if changed && !signed_in && self.settings.section == super::settings::Section::Account {
+            self.settings.section = super::settings::Section::General;
+        }
+        if signed_in && (changed || self.settings.open) {
+            self.load_account_details(cx);
+        }
+    }
+
+    /// Read `account/getProfile` and `account/getBalance` into the account view.
+    pub(super) fn load_account_details(&mut self, cx: &mut Context<Self>) {
+        let client = client_metadata();
+        cx.spawn(async move |owner, cx| {
+            let (profile, balance) = futures::join!(
+                transport::unary::<Value>("account/getProfile", json!({ "client": client })),
+                transport::unary::<Value>("account/getBalance", json!({ "client": client })),
+            );
+            let _ = owner.update(cx, |hero, cx| {
+                hero.account.ui.update(cx, |ui, cx| {
+                    // `null` means the grant ended during the read; the next state frame says so.
+                    if let Ok(value) = &profile
+                        && !value.is_null()
+                    {
+                        ui.apply_profile(profile_query(value), cx);
+                    }
+                    let pictured = profile
+                        .as_ref()
+                        .is_ok_and(|value| value.pointer("/value/avatarUrl").is_some_and(|url| !url.is_null()));
+                    if pictured {
+                        let ui = cx.entity().downgrade();
+                        cx.spawn(async move |_, cx| {
+                            if let Some(image) = load_avatar().await {
+                                let _ = ui.update(cx, |ui, cx| ui.set_avatar_image(image, cx));
+                            }
+                        })
+                        .detach();
+                    }
+                    if let Ok(value) = &balance
+                        && !value.is_null()
+                    {
+                        ui.apply_balance(balance_query(value), cx);
+                    }
+                });
+            });
+        })
+        .detach();
     }
 }

@@ -275,7 +275,13 @@ impl Hero {
     }
 
     /// The footer launcher: signed out it reads "More" with an ellipsis.
-    pub(super) fn account_launcher(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn account_launcher(&self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
+        if self.account.ui.read(cx).signed_in() {
+            return div()
+                .when(wide, |launcher| launcher.flex_1().min_w_0())
+                .child(self.account.launchers[usize::from(!wide)].clone())
+                .into_any_element();
+        }
         let p = cx.theme().palette;
         let open = self.pages.account_menu;
         div()
@@ -332,6 +338,7 @@ impl Hero {
                         ),
                 )
             })
+            .into_any_element()
     }
 
     fn toggle_account_menu(&mut self, cx: &mut Context<Self>) {
@@ -415,7 +422,7 @@ impl Hero {
 const CONTACT_FORM_URL: &str = "https://trtgsjkv6r.feishu.cn/share/base/form/shrcnlCoGElW7MQznGy9r3YYXcg?hide_uid=1&hide_device_info=1&hide_harness_version=1";
 
 /// Open the feedback questionnaire with the oracle's hidden context fields.
-fn open_contact_form() {
+pub(super) fn open_contact_form() {
     let Some(window) = web_sys::window() else {
         return;
     };

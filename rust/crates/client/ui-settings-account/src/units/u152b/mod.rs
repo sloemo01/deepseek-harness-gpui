@@ -204,6 +204,11 @@ impl AccountUi {
         cx.emit(Command::OpenSettings { account: true });
     }
 
+    /// Show the sign-in dialog and start an attempt, as the account menu's Sign in does.
+    pub fn start_sign_in(&mut self, cx: &mut Context<Self>) {
+        self.request(Pending::Start, cx);
+    }
+
     pub fn set_login_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if self.snapshot.login_visible != visible {
             self.snapshot.login_visible = visible;
@@ -312,6 +317,16 @@ impl AccountUi {
             });
         }
         self.snapshot.profile = Some(result);
+        cx.notify();
+    }
+
+    /// Show a profile picture the host already loaded, for hosts whose renderer
+    /// cannot fetch the profile's URL itself.
+    pub fn set_avatar_image(&mut self, image: gpui::ImageSource, cx: &mut Context<Self>) {
+        self.snapshot.avatar = Some(Avatar {
+            generation: self.next_id(),
+            image,
+        });
         cx.notify();
     }
 

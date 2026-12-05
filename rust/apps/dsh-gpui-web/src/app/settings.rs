@@ -44,10 +44,13 @@ pub(super) enum Section {
     Plugins,
     AgentPresets,
     RemoteConnection,
+    /// Listed first, and only while signed in.
+    Account,
 }
 
 impl Section {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
+        Self::Account,
         Self::General,
         Self::Models,
         Self::Plugins,
@@ -57,6 +60,7 @@ impl Section {
 
     fn glyph(self) -> &'static str {
         match self {
+            Self::Account => "user-outline",
             Self::General => "settings-outline",
             Self::Models => "data-outline",
             Self::Plugins => "personalization-outline",
@@ -67,6 +71,7 @@ impl Section {
 
     fn label(self, cx: &App) -> SharedString {
         match self {
+            Self::Account => cx.t("settings.account", "nav"),
             Self::General => cx.t("settings", "general.nav"),
             Self::Models => cx.t("settings.models", "nav"),
             Self::Plugins => cx.t("pluginManager", "settingsEntry"),
@@ -83,7 +88,7 @@ pub(super) struct Settings {
     pending: bool,
     writable: bool,
     failed: bool,
-    section: Section,
+    pub(super) section: Section,
     /// Selected plugin-registered section; overrides `section` while set.
     plugin: Option<String>,
     /// Accepted General values; read by the conversation.
@@ -499,6 +504,9 @@ impl Hero {
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
+        self.account
+            .ui
+            .update(cx, |ui, cx| ui.set_settings_open(false, cx));
         self.settings.remote.stop_pairing_poll();
         self.settings.menu = None;
         crate::diagnostics::set_settings_open(false);
@@ -527,6 +535,10 @@ impl Hero {
             Section::Models => models_with_plugin_footer(self.settings.models.clone()),
             Section::AgentPresets => self.presets_section_view(window, cx),
             Section::RemoteConnection => self.remote_section(cx).into_any_element(),
+            Section::Account => self
+                .account
+                .ui
+                .update(cx, |ui, cx| ui.render_section(window, cx)),
             other => self.pending_section(other, cx).into_any_element(),
             }
         };
@@ -737,7 +749,9 @@ impl Hero {
             .w(px(212.0))
             .pt(px(10.0))
             .px(px(12.0))
-            .children(Section::ALL.into_iter().map(|section| {
+            .children(Section::ALL.into_iter().filter(|section| {
+                *section != Section::Account || self.account.ui.read(cx).signed_in()
+            }).map(|section| {
                 let active = self.settings.plugin.is_none() && self.settings.section == section;
                 div()
                     .id(SharedString::from(format!(
