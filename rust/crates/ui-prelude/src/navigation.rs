@@ -991,11 +991,8 @@ impl NavigationList {
                 .size(px(24.0))
                 .rounded(px(radius::XS))
                 .text_color(p.alias_label_tertiary)
-                .hover(move |style| {
-                    style
-                        .bg(p.alias_interactive_bg_hover)
-                        .text_color(p.alias_label_primary)
-                })
+                // The oracle's row icon buttons light the glyph without a fill.
+                .hover(move |style| style.text_color(p.alias_label_primary))
                 .when(key != "workspace-menu", |button| {
                     button.relative().child(
                         hint(format!("{key}:{id}"), label, Side::Bottom)
