@@ -9,7 +9,6 @@ use dsh_client_ui_plugin_market::units::u157a::{
 use dsh_ui_prelude::Locale;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use wasm_bindgen::JsValue;
 
 use crate::transport::{self, UnaryFailure};
 
@@ -100,41 +99,17 @@ impl RegistryProbe for MarketProbe {
 
 pub(super) fn locale_seams(locale: Locale) -> LocaleSeams {
     let language = locale.code();
-    let locales = js_sys::Array::of1(&language.into());
-    let formatter = |style| {
-        let options = js_sys::Object::new();
-        let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &JsValue::from_str(style));
-        js_sys::Intl::DateTimeFormat::new(&locales, &options).format()
-    };
-    let medium = formatter("medium");
-    let long = formatter("long");
-    let compare = js_sys::Intl::Collator::new(&locales, &js_sys::Object::new()).compare();
     LocaleSeams {
         language: Rc::new(move || language.to_owned()),
         resolve_text: Rc::new(move |text| text.resolve(language)),
         format_date: Rc::new(move |seconds, style| {
-            let format = match style {
-                DateStyle::Medium => &medium,
-                DateStyle::Long => &long,
+            let style = match style {
+                DateStyle::Medium => "medium",
+                DateStyle::Long => "long",
             };
-            format
-                .call1(
-                    &JsValue::UNDEFINED,
-                    &JsValue::from_f64(seconds as f64 * 1000.0),
-                )
-                .ok()
-                .and_then(|value| value.as_string())
-                .unwrap_or_default()
+            crate::platform::format_date(seconds, style, language)
         }),
-        compare: Rc::new(move |a, b| {
-            compare
-                .call2(&JsValue::UNDEFINED, &a.into(), &b.into())
-                .ok()
-                .and_then(|value| value.as_f64())
-                .unwrap_or_default()
-                .partial_cmp(&0.0)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        }),
+        compare: Rc::new(move |a, b| crate::platform::compare_strings(a, b, language)),
         reduced_motion: Rc::new(super::motion::reduced),
     }
 }

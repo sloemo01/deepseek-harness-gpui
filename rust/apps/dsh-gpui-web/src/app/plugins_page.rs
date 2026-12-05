@@ -156,8 +156,8 @@ async fn settle_settings_write(
 /// Browser storage key of the remembered install registry.
 const REGISTRY_KEY: &str = "dsh.pluginManager.registry";
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok()?
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 fn read_registry_choice() -> Option<RegistryChoice> {
@@ -2061,17 +2061,15 @@ impl PluginManagerSurface {
             let controller = DiscoverController::new(
                 MarketRemote,
                 MarketProbe,
-                || {
-                    web_sys::window()
-                        .and_then(|window| window.location().origin().ok())
-                        .unwrap_or_default()
-                },
-                Rc::new(|future| wasm_bindgen_futures::spawn_local(future)),
+                crate::platform::page_origin,
+                Rc::new(|future| {
+                    crate::platform::spawn_local(future);
+                }),
                 // Deferred: a click handler that changes the store still
                 // holds the App borrow, so a synchronous update would panic.
                 move || {
                     let app = app.clone();
-                    wasm_bindgen_futures::spawn_local(async move {
+                    crate::platform::spawn_local(async move {
                         let _ = app.update(|cx| cx.notify(id));
                     });
                 },

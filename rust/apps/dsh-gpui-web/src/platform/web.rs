@@ -137,6 +137,36 @@ pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
         .unwrap_or_else(|| format!("{value} {unit}"))
 }
 
+
+/// Epoch `seconds` as a locale date, in the browser's `medium` or `long` style.
+pub(crate) fn format_date(seconds: u64, style: &str, locale: &str) -> String {
+    let locales = js_sys::Array::of1(&locale.into());
+    let options = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &style.into());
+    js_sys::Intl::DateTimeFormat::new(&locales, &options)
+        .format()
+        .call1(
+            &wasm_bindgen::JsValue::UNDEFINED,
+            &wasm_bindgen::JsValue::from_f64(seconds as f64 * 1000.0),
+        )
+        .ok()
+        .and_then(|value| value.as_string())
+        .unwrap_or_default()
+}
+
+/// Locale-aware string ordering.
+pub(crate) fn compare_strings(a: &str, b: &str, locale: &str) -> std::cmp::Ordering {
+    let locales = js_sys::Array::of1(&locale.into());
+    js_sys::Intl::Collator::new(&locales, &js_sys::Object::new())
+        .compare()
+        .call2(&wasm_bindgen::JsValue::UNDEFINED, &a.into(), &b.into())
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or_default()
+        .partial_cmp(&0.0)
+        .unwrap_or(std::cmp::Ordering::Equal)
+}
+
 /// The page's `localStorage`.
 pub(crate) type Storage = web_sys::Storage;
 
@@ -183,6 +213,20 @@ pub(crate) fn random() -> f64 {
 pub(crate) fn page_base_url() -> Option<gpui::http_client::Url> {
     let href = web_sys::window()?.location().href().ok()?;
     gpui::http_client::Url::parse(&href).ok()?.join("/").ok()
+}
+
+
+/// Origin of the application document.
+pub(crate) fn page_origin() -> String {
+    web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .unwrap_or_default()
+}
+
+/// Run a local future on the platform's foreground event loop.
+pub(crate) fn spawn_local(future: impl std::future::Future<Output = ()> + 'static) -> bool {
+    wasm_bindgen_futures::spawn_local(future);
+    true
 }
 
 /// The page URL's query, including its `?`; empty when there is none.

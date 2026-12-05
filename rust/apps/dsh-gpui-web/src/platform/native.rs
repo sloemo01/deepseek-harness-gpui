@@ -304,6 +304,26 @@ pub(crate) fn time_zone_name(zone: &str, _locale: &str, _at: i64) -> Option<Stri
     jiff::tz::TimeZone::get(zone).ok().map(|_| zone.to_owned())
 }
 
+
+/// Epoch `seconds` as a local date. Native locale date names are not yet
+/// available, so use the user's local calendar in English month names.
+pub(crate) fn format_date(seconds: u64, style: &str, locale: &str) -> String {
+    let _ = locale;
+    let Ok(at) = jiff::Timestamp::from_second(seconds as i64) else {
+        return String::new();
+    };
+    let local = at.to_zoned_datetime(jiff::tz::TimeZone::system());
+    let pattern = if style == "long" { "%B %-d, %Y" } else { "%b %-d, %Y" };
+    local.strftime(pattern).to_string()
+}
+
+/// Locale-aware ordering is not yet available natively; byte ordering keeps
+/// lists stable until ICU collation is wired into the platform layer.
+pub(crate) fn compare_strings(a: &str, b: &str, locale: &str) -> std::cmp::Ordering {
+    let _ = locale;
+    a.cmp(b)
+}
+
 /// Whether the UI lays out for the macOS window frame (traffic lights over
 /// the top-left corner; the system hides them in full screen).
 /// Whether `DSH_DUMP_LINES=1` asks gpui to log every shaped line to stderr,
@@ -341,6 +361,23 @@ pub(crate) fn page_base_url() -> Option<gpui::http_client::Url> {
         .ok()?
         .join("/")
         .ok()
+}
+
+
+/// Origin of the connected Host.
+pub(crate) fn page_origin() -> String {
+    crate::transport::host_origin().unwrap_or_default().to_owned()
+}
+
+/// Run a local future on gpui's foreground event loop.
+pub(crate) fn spawn_local(future: impl std::future::Future<Output = ()> + 'static) -> bool {
+    APP.with_borrow(|app| {
+        let Some(app) = app.clone() else {
+            return false;
+        };
+        app.foreground_executor().clone().spawn(future).detach();
+        true
+    })
 }
 
 pub(crate) fn page_query() -> String {
