@@ -433,7 +433,12 @@ impl Hero {
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 match result {
-                    Ok(namespace) => hero.adopt_settings_view(&namespace, window, cx),
+                    Ok(namespace) => {
+                        hero.adopt_settings_view(&namespace, window, cx);
+                        if ns == "permission" {
+                            hero.apply_default_permission_to_blank(window, cx);
+                        }
+                    }
                     Err(error) => {
                         log::warn!("{error}");
                         hero.settings.failed = true;
@@ -444,6 +449,24 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// The Host pins a session's permission when it creates it, so a blank
+    /// session made before the default changed would keep the old preset;
+    /// switch the open one, while still unused, to the new default.
+    fn apply_default_permission_to_blank(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(default) = self.settings.general.permission.clone() else {
+            return;
+        };
+        let blank = self.turn.session.as_deref().is_some_and(|open| {
+            self.sessions
+                .items
+                .iter()
+                .any(|row| row.blank && row.session_id.as_ref() == open)
+        });
+        if blank {
+            self.queue_permission(default, window, cx);
+        }
     }
 
     /// Adopt one accepted namespace view (`settings/mutate` answer).

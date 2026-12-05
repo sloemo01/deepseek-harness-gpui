@@ -223,7 +223,7 @@ impl Hero {
         cx.notify();
     }
 
-    fn queue_permission(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn queue_permission(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
         self.permission.pending = Some(value);
         self.ensure_composer_session(window, cx);
         self.dispatch_permission(window, cx);
