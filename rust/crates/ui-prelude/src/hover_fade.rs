@@ -27,6 +27,8 @@ pub struct HoverFade {
     from: f32,
     /// When the pointer last crossed the edge.
     since: Option<Instant>,
+    /// Length of one fade.
+    duration: Duration,
 }
 
 impl Default for HoverFade {
@@ -35,6 +37,7 @@ impl Default for HoverFade {
             hovered: false,
             from: 0.0,
             since: None,
+            duration: HOVER_FADE,
         }
     }
 }
@@ -50,14 +53,14 @@ impl HoverFade {
             return target;
         };
         let elapsed = now.saturating_duration_since(since).as_secs_f32();
-        let t = (elapsed / HOVER_FADE.as_secs_f32()).clamp(0.0, 1.0);
+        let t = (elapsed / self.duration.as_secs_f32()).clamp(0.0, 1.0);
         self.from + (target - self.from) * cubic_bezier(EASE, t)
     }
 
     /// Whether a fade is still running at `now`.
     pub fn animating(&self, now: Instant) -> bool {
         self.since
-            .is_some_and(|since| now.saturating_duration_since(since) < HOVER_FADE)
+            .is_some_and(|since| now.saturating_duration_since(since) < self.duration)
     }
 
     /// Record a pointer enter or leave, continuing from the current progress.
@@ -90,6 +93,35 @@ fn mix(rest: Hsla, hover: Hsla, t: f32) -> Hsla {
 }
 
 thread_local! {
+    /// `prefers-reduced-motion: reduce`, published by the host app.
+    static REDUCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Publish the platform's reduced-motion preference for [`fade_bg`].
+///
+/// @param reduced - `true` under `prefers-reduced-motion: reduce`.
+pub fn set_reduced_motion(reduced: bool) {
+    REDUCED.set(reduced);
+}
+
+/// [`hover_fade_bg_over`] using the reduced-motion preference published with
+/// [`set_reduced_motion`].
+///
+/// @param element - the control; it needs an element id so it receives hover events.
+/// @param id - stable id of this control's fade state; unique per control.
+/// @param rest - fill while the pointer is away.
+/// @param hover - fill while the pointer is over the element.
+/// @param millis - the oracle control's `transition` length in milliseconds.
+/// @param window - the window being rendered.
+/// @returns the element with the animated background and its hover listener.
+pub fn fade_bg<E>(element: E, id: impl Into<SharedString>, rest: Hsla, hover: Hsla, millis: u64, window: &Window) -> E
+where
+    E: StatefulInteractiveElement + Styled,
+{
+    hover_fade_bg_over(element, id, rest, hover, Duration::from_millis(millis), REDUCED.get(), window)
+}
+
+thread_local! {
     /// Fade state of every element drawn through [`hover_fade_bg`], by id. Ids are
     /// static per control, so the map is bounded by the number of distinct controls.
     static FADES: RefCell<HashMap<SharedString, HoverFade>> = RefCell::default();
@@ -119,9 +151,36 @@ pub fn hover_fade_bg<E>(
 where
     E: StatefulInteractiveElement + Styled,
 {
+    hover_fade_bg_over(element, id, rest, hover, HOVER_FADE, reduced, window)
+}
+
+/// [`hover_fade_bg`] with the fade length of the oracle control's own
+/// `transition` (for example 100 ms or 160 ms) instead of 120 ms.
+///
+/// @param element - the control; it needs an element id so it receives hover events.
+/// @param id - stable id of this control's fade state; unique per control.
+/// @param rest - fill while the pointer is away.
+/// @param hover - fill while the pointer is over the element.
+/// @param duration - length of one fade.
+/// @param reduced - `true` under `prefers-reduced-motion: reduce`; switches without easing.
+/// @param window - the window being rendered, asked for another frame while a fade runs.
+/// @returns the element with the animated background and its hover listener.
+pub fn hover_fade_bg_over<E>(
+    element: E,
+    id: impl Into<SharedString>,
+    rest: Hsla,
+    hover: Hsla,
+    duration: Duration,
+    reduced: bool,
+    window: &Window,
+) -> E
+where
+    E: StatefulInteractiveElement + Styled,
+{
     let id: SharedString = id.into();
     let now = Instant::now();
-    let fade = FADES.with_borrow(|fades| fades.get(&id).copied().unwrap_or_default());
+    let mut fade = FADES.with_borrow(|fades| fades.get(&id).copied().unwrap_or_default());
+    fade.duration = duration;
     let progress = if reduced {
         if fade.hovered { 1.0 } else { 0.0 }
     } else {
@@ -134,7 +193,7 @@ where
         FADES.with_borrow_mut(|fades| {
             fades
                 .entry(id.clone())
-                .or_default()
+                .or_insert(HoverFade { duration, ..HoverFade::default() })
                 .set_hovered(*hovered, Instant::now());
         });
         window.refresh();
@@ -158,6 +217,16 @@ mod tests {
         fade.set_hovered(false, mid);
         assert!(fade.progress(mid + HOVER_FADE / 2) < 1.0);
         assert_eq!(fade.progress(mid + HOVER_FADE), 0.0);
+    }
+
+    #[test]
+    fn custom_duration_sets_the_fade_length() {
+        let start = Instant::now();
+        let long = Duration::from_millis(160);
+        let mut fade = HoverFade { duration: long, ..HoverFade::default() };
+        fade.set_hovered(true, start);
+        assert!(fade.progress(start + HOVER_FADE) < 1.0);
+        assert_eq!(fade.progress(start + long), 1.0);
     }
 
     #[test]

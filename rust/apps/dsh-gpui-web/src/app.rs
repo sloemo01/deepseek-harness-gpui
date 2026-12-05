@@ -1097,7 +1097,11 @@ impl Render for Hero {
                 self.drop_overlay(cx)
                     .map(|overlay| gpui::deferred(overlay).with_priority(4)),
             )
-            .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
+            .child({
+                let reduced = motion::reduced();
+                dsh_ui_prelude::hover_fade::set_reduced_motion(reduced);
+                dsh_ui_prelude::hint::overlay(reduced)
+            })
             .child(browser::sweep())
             // The original mounts input overlays with the conversation, so a
             // panel page (Plugins, Automation, a plugin panel) hides them.
