@@ -31,7 +31,9 @@ fn main() {
                 break host;
             }
             attempts += 1;
-            if attempts > 600 {
+            // The first run installs the plugin payload before the Host
+            // exists, which can take minutes.
+            if attempts > 6_000 {
                 return Err("desktop backend did not start".to_owned());
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
