@@ -636,7 +636,6 @@ impl Style {
 
         let smooth_corners =
             self.smooth_corners && !fully_round && window.supports_smooth_corners();
-        #[cfg(target_arch = "wasm32")]
         if let Some((blur, saturation)) = self.backdrop_filter {
             window.paint_backdrop_filter(bounds, corner_radii, blur, saturation, smooth_corners);
         }

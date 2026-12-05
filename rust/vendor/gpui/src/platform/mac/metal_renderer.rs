@@ -1,4 +1,5 @@
 use super::metal_atlas::MetalAtlas;
+use super::metal_backdrop::BackdropPass;
 use crate::{
     AtlasTextureId, Background, Bounds, ContentMask, DevicePixels, MonochromeSprite, PaintSurface,
     Path, Point, PolychromeSprite, PrimitiveBatch, Quad, ScaledPixels, Scene, Shadow, Size,
@@ -117,6 +118,7 @@ pub(crate) struct MetalRenderer {
     path_intermediate_texture: Option<metal::Texture>,
     path_intermediate_msaa_texture: Option<metal::Texture>,
     path_sample_count: u32,
+    backdrops: BackdropPass,
 }
 
 #[repr(C)]
@@ -143,6 +145,8 @@ impl MetalRenderer {
         layer.set_device(&device);
         layer.set_pixel_format(MTLPixelFormat::BGRA8Unorm);
         layer.set_opaque(false);
+        // Backdrop filters read back what the frame has drawn so far.
+        layer.set_framebuffer_only(false);
         layer.set_maximum_drawable_count(3);
         unsafe {
             let _: () = msg_send![&*layer, setAllowsNextDrawableTimeout: NO];
@@ -177,6 +181,7 @@ impl MetalRenderer {
             to_float2_bits(point(1., 0.)),
             to_float2_bits(point(1., 1.)),
         ];
+        let backdrops = BackdropPass::new(&device, &library);
         let unit_vertices = device.new_buffer_with_data(
             unit_vertices.as_ptr() as *const c_void,
             mem::size_of_val(&unit_vertices) as u64,
@@ -274,6 +279,7 @@ impl MetalRenderer {
             path_intermediate_texture: None,
             path_intermediate_msaa_texture: None,
             path_sample_count: PATH_SAMPLE_COUNT,
+            backdrops,
         }
     }
 
@@ -438,7 +444,55 @@ impl MetalRenderer {
             },
         );
 
-        for batch in scene.batches() {
+        macro_rules! draw_backdrop {
+            ($backdrop:expr) => {{
+                command_encoder.end_encoding();
+                self.backdrops.draw(
+                    &self.device,
+                    command_buffer,
+                    drawable.texture(),
+                    viewport_size,
+                    $backdrop,
+                );
+                command_encoder = new_command_encoder(
+                    command_buffer,
+                    drawable,
+                    viewport_size,
+                    |color_attachment| {
+                        color_attachment.set_load_action(metal::MTLLoadAction::Load);
+                    },
+                );
+            }};
+        }
+
+        // A backdrop blurs everything drawn below its order: split each batch
+        // there, draw the part below, the backdrop, then carry the rest.
+        let mut backdrops = scene.backdrops.iter().peekable();
+        let mut batches = scene.batches();
+        let mut carry: Option<PrimitiveBatch> = None;
+        loop {
+            let Some(next) = carry.take().or_else(|| batches.next()) else {
+                break;
+            };
+            let mut after = None;
+            let batch = match backdrops.peek().copied() {
+                Some(backdrop) if batch_last_order(&next) >= backdrop.order => {
+                    backdrops.next();
+                    let (below, above) = split_batch(next, backdrop.order);
+                    carry = above;
+                    match below {
+                        Some(below) => {
+                            after = Some(backdrop);
+                            below
+                        }
+                        None => {
+                            draw_backdrop!(backdrop);
+                            continue;
+                        }
+                    }
+                }
+                _ => next,
+            };
             let ok = match batch {
                 PrimitiveBatch::Shadows(shadows) => self.draw_shadows(
                     shadows,
@@ -536,7 +590,14 @@ impl MetalRenderer {
                     scene.surfaces.len(),
                 );
             }
+            if let Some(backdrop) = after {
+                draw_backdrop!(backdrop);
+            }
         }
+        for backdrop in backdrops {
+            draw_backdrop!(backdrop);
+        }
+        self.backdrops.end_frame();
 
         command_encoder.end_encoding();
 
@@ -1352,4 +1413,63 @@ pub struct PathSprite {
 pub struct SurfaceBounds {
     pub bounds: Bounds<ScaledPixels>,
     pub content_mask: ContentMask<ScaledPixels>,
+}
+
+/// Draw order of the last primitive in `batch`.
+fn batch_last_order(batch: &PrimitiveBatch) -> crate::scene::DrawOrder {
+    match batch {
+        PrimitiveBatch::Shadows(items) => items.last().map_or(0, |item| item.order),
+        PrimitiveBatch::Quads(items) => items.last().map_or(0, |item| item.order),
+        PrimitiveBatch::Paths(items) => items.last().map_or(0, |item| item.order),
+        PrimitiveBatch::Underlines(items) => items.last().map_or(0, |item| item.order),
+        PrimitiveBatch::MonochromeSprites { sprites, .. } => {
+            sprites.last().map_or(0, |item| item.order)
+        }
+        PrimitiveBatch::PolychromeSprites { sprites, .. } => {
+            sprites.last().map_or(0, |item| item.order)
+        }
+        PrimitiveBatch::Surfaces(items) => items.last().map_or(0, |item| item.order),
+    }
+}
+
+/// `batch` split into the primitives drawn before `order` and the rest.
+fn split_batch(
+    batch: PrimitiveBatch,
+    order: crate::scene::DrawOrder,
+) -> (Option<PrimitiveBatch>, Option<PrimitiveBatch>) {
+    fn halves<T>(items: &[T], at: usize) -> (Option<&[T]>, Option<&[T]>) {
+        let (below, above) = items.split_at(at);
+        (
+            (!below.is_empty()).then_some(below),
+            (!above.is_empty()).then_some(above),
+        )
+    }
+    macro_rules! split {
+        ($items:expr, $wrap:expr) => {{
+            let at = $items.partition_point(|item| item.order < order);
+            let (below, above) = halves($items, at);
+            (below.map($wrap), above.map($wrap))
+        }};
+    }
+    match batch {
+        PrimitiveBatch::Shadows(items) => split!(items, PrimitiveBatch::Shadows),
+        PrimitiveBatch::Quads(items) => split!(items, PrimitiveBatch::Quads),
+        PrimitiveBatch::Paths(items) => split!(items, PrimitiveBatch::Paths),
+        PrimitiveBatch::Underlines(items) => split!(items, PrimitiveBatch::Underlines),
+        PrimitiveBatch::MonochromeSprites {
+            texture_id,
+            sprites,
+        } => split!(sprites, |sprites| PrimitiveBatch::MonochromeSprites {
+            texture_id,
+            sprites,
+        }),
+        PrimitiveBatch::PolychromeSprites {
+            texture_id,
+            sprites,
+        } => split!(sprites, |sprites| PrimitiveBatch::PolychromeSprites {
+            texture_id,
+            sprites,
+        }),
+        PrimitiveBatch::Surfaces(items) => split!(items, PrimitiveBatch::Surfaces),
+    }
 }

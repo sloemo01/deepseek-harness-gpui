@@ -3046,6 +3046,33 @@ impl Window {
         });
     }
 
+    /// Native renderers blur what is already drawn under `bounds`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn paint_backdrop_filter(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        blur: Pixels,
+        saturation: f32,
+        _smooth_corners: bool,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale = self.scale_factor();
+        let opacity = self.element_opacity();
+        if opacity <= 0.0 {
+            return;
+        }
+        self.next_frame.scene.insert_primitive(crate::scene::Backdrop {
+            order: 0,
+            bounds: bounds.scale(scale),
+            content_mask: self.content_mask().scale(scale),
+            corner_radii: corners.scale(scale),
+            blur: f32::from(blur).max(0.0) * scale,
+            saturation,
+            opacity,
+        });
+    }
+
     /// Paint the given `Path` into the scene for the next frame at the current z-index.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

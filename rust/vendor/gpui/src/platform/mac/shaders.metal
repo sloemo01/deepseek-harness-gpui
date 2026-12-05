@@ -1237,3 +1237,133 @@ float4 fill_color(Background background,
 
   return color;
 }
+
+// Backdrop filters. The renderer copies what an element covers out of the
+// drawable at a reduced scale, blurs it in two separable passes and
+// composites it back inside the element's rounded rectangle, like a CSS
+// `backdrop-filter: blur() saturate()`.
+
+struct BackdropVarying {
+  float4 position [[position]];
+  float2 uv;
+};
+
+struct BackdropCopyParams {
+  // Source region in normalized texture coordinates: origin, size.
+  float4 source;
+  // Size of one source texel, and the box filter width in source texels.
+  float2 texel;
+  float taps;
+};
+
+struct BackdropBlurParams {
+  // One target texel along the pass direction, in normalized coordinates.
+  float2 step;
+  // Standard deviation in target texels.
+  float sigma;
+};
+
+struct BackdropCompositeParams {
+  float4 bounds;
+  float4 clip;
+  // top_left, top_right, bottom_right, bottom_left.
+  float4 corners;
+  // Captured region in device pixels: origin, size.
+  float4 sample;
+  float2 viewport;
+  // Saturation, opacity.
+  float2 material;
+};
+
+vertex BackdropVarying backdrop_target_vertex(uint vertex_id [[vertex_id]]) {
+  float2 unit = float2(float(vertex_id & 1), float(vertex_id >> 1));
+  BackdropVarying out;
+  out.position = float4(unit.x * 2. - 1., 1. - unit.y * 2., 0., 1.);
+  out.uv = unit;
+  return out;
+}
+
+fragment float4 backdrop_copy_fragment(BackdropVarying in [[stage_in]],
+                                       texture2d<float> source [[texture(0)]],
+                                       constant BackdropCopyParams *params
+                                       [[buffer(0)]]) {
+  constexpr sampler linear(mag_filter::linear, min_filter::linear,
+                           address::clamp_to_edge);
+  float2 center = params->source.xy + in.uv * params->source.zw;
+  int taps = max(int(params->taps), 1);
+  // Bilinear samples between texel pairs average 2x2 texels each.
+  float2 stride = params->texel * 2.;
+  float2 start = center - stride * (float(taps) - 1.) * .5;
+  float4 sum = float4(0.);
+  for (int y = 0; y < taps; ++y) {
+    for (int x = 0; x < taps; ++x) {
+      sum += source.sample(linear, start + stride * float2(x, y));
+    }
+  }
+  return sum / float(taps * taps);
+}
+
+fragment float4 backdrop_blur_fragment(BackdropVarying in [[stage_in]],
+                                       texture2d<float> source [[texture(0)]],
+                                       constant BackdropBlurParams *params
+                                       [[buffer(0)]]) {
+  constexpr sampler linear(mag_filter::linear, min_filter::linear,
+                           address::mirrored_repeat);
+  float sigma = max(params->sigma, .001);
+  int radius = min(int(ceil(sigma * 3.)), 32);
+  float4 sum = source.sample(linear, in.uv);
+  float total = 1.;
+  for (int i = 1; i <= radius; ++i) {
+    float weight = exp(-float(i * i) / (2. * sigma * sigma));
+    float2 offset = params->step * float(i);
+    sum += (source.sample(linear, in.uv + offset) +
+            source.sample(linear, in.uv - offset)) *
+           weight;
+    total += 2. * weight;
+  }
+  return sum / total;
+}
+
+vertex BackdropVarying backdrop_composite_vertex(
+    uint vertex_id [[vertex_id]],
+    constant BackdropCompositeParams *params [[buffer(0)]]) {
+  float2 unit = float2(float(vertex_id & 1), float(vertex_id >> 1));
+  float2 pixel = params->bounds.xy + unit * params->bounds.zw;
+  BackdropVarying out;
+  out.position = float4(pixel / params->viewport * float2(2., -2.) +
+                            float2(-1., 1.),
+                        0., 1.);
+  out.uv = pixel;
+  return out;
+}
+
+fragment float4 backdrop_composite_fragment(
+    BackdropVarying in [[stage_in]], texture2d<float> blurred [[texture(0)]],
+    constant BackdropCompositeParams *params [[buffer(0)]]) {
+  constexpr sampler linear(mag_filter::linear, min_filter::linear,
+                           address::clamp_to_edge);
+  float2 p = in.uv;
+  float4 clip = params->clip;
+  if (p.x < clip.x || p.y < clip.y || p.x > clip.x + clip.z ||
+      p.y > clip.y + clip.w) {
+    discard_fragment();
+  }
+  float2 half_size = params->bounds.zw * .5;
+  float2 center = params->bounds.xy + half_size;
+  float2 local = p - center;
+  float radius = local.x < 0.
+                     ? (local.y < 0. ? params->corners.x : params->corners.w)
+                     : (local.y < 0. ? params->corners.y : params->corners.z);
+  radius = min(radius, min(half_size.x, half_size.y));
+  float2 q = abs(local) - half_size + radius;
+  float distance = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius;
+  float coverage = saturate(.5 - distance);
+  if (coverage <= 0.) {
+    discard_fragment();
+  }
+  float2 uv = (p - params->sample.xy) / params->sample.zw;
+  float3 color = blurred.sample(linear, uv).rgb;
+  float gray = dot(color, float3(.213, .715, .072));
+  return float4(mix(float3(gray), color, params->material.x),
+                coverage * params->material.y);
+}

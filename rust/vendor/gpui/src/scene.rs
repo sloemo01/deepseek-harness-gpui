@@ -33,6 +33,10 @@ pub(crate) struct Scene {
     pub(crate) monochrome_sprites: Vec<MonochromeSprite>,
     pub(crate) polychrome_sprites: Vec<PolychromeSprite>,
     pub(crate) surfaces: Vec<PaintSurface>,
+    /// Backdrop filters, drawn by native renderers between the primitives
+    /// below and above their order. Browsers keep them among the quads.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) backdrops: Vec<Backdrop>,
 }
 
 impl Scene {
@@ -48,6 +52,8 @@ impl Scene {
         self.monochrome_sprites.clear();
         self.polychrome_sprites.clear();
         self.surfaces.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.backdrops.clear();
     }
 
     pub fn len(&self) -> usize {
@@ -137,6 +143,11 @@ impl Scene {
                 surface.order = order;
                 self.surfaces.push(surface.clone());
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Primitive::Backdrop(backdrop) => {
+                backdrop.order = order;
+                self.backdrops.push(backdrop.clone());
+            }
         }
         self.paint_operations
             .push(PaintOperation::Primitive(original.unwrap_or(primitive)));
@@ -165,6 +176,7 @@ impl Scene {
         self.polychrome_sprites
             .sort_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
         self.surfaces.sort_by_key(|surface| surface.order);
+        self.backdrops.sort_by_key(|backdrop| backdrop.order);
     }
 
     /// Web: sort in place. A stable sort allocates a scratch buffer of half
@@ -332,6 +344,12 @@ impl PaintScale {
                 (&mut sprite.bounds, &mut sprite.content_mask)
             }
             Primitive::Surface(surface) => (&mut surface.bounds, &mut surface.content_mask),
+            #[cfg(not(target_arch = "wasm32"))]
+            Primitive::Backdrop(backdrop) => {
+                backdrop.corner_radii *= factor;
+                backdrop.blur *= factor;
+                (&mut backdrop.bounds, &mut backdrop.content_mask)
+            }
         };
         *bounds = self.bounds(*bounds);
         self.mask(mask);
@@ -361,6 +379,8 @@ pub(crate) enum Primitive {
     MonochromeSprite(MonochromeSprite),
     PolychromeSprite(PolychromeSprite),
     Surface(PaintSurface),
+    #[cfg(not(target_arch = "wasm32"))]
+    Backdrop(Backdrop),
 }
 
 impl Primitive {
@@ -373,6 +393,8 @@ impl Primitive {
             Primitive::MonochromeSprite(sprite) => &sprite.bounds,
             Primitive::PolychromeSprite(sprite) => &sprite.bounds,
             Primitive::Surface(surface) => &surface.bounds,
+            #[cfg(not(target_arch = "wasm32"))]
+            Primitive::Backdrop(backdrop) => &backdrop.bounds,
         }
     }
 
@@ -385,6 +407,8 @@ impl Primitive {
             Primitive::MonochromeSprite(sprite) => &sprite.content_mask,
             Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
             Primitive::Surface(surface) => &surface.content_mask,
+            #[cfg(not(target_arch = "wasm32"))]
+            Primitive::Backdrop(backdrop) => &backdrop.content_mask,
         }
     }
 }
@@ -839,6 +863,28 @@ pub(crate) struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(target_os = "macos")]
     pub image_buffer: core_video::pixel_buffer::CVPixelBuffer,
+}
+
+/// A CSS-style backdrop filter: what is already drawn under `bounds`,
+/// blurred by `blur` device pixels and saturated by `saturation`, composited
+/// at `opacity` inside the rounded rectangle.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Backdrop {
+    pub order: DrawOrder,
+    pub bounds: Bounds<ScaledPixels>,
+    pub content_mask: ContentMask<ScaledPixels>,
+    pub corner_radii: Corners<ScaledPixels>,
+    pub blur: f32,
+    pub saturation: f32,
+    pub opacity: f32,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl From<Backdrop> for Primitive {
+    fn from(backdrop: Backdrop) -> Self {
+        Primitive::Backdrop(backdrop)
+    }
 }
 
 impl From<PaintSurface> for Primitive {
