@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::time::Instant;
 
-/// Renderer counters reported by diagnostics. The Metal renderer keeps none,
+/// Renderer counters reported by diagnostics. The native renderer reports none,
 /// so every value stays zero natively.
 #[derive(Default, Clone, Copy)]
 pub(crate) struct RendererStats {
