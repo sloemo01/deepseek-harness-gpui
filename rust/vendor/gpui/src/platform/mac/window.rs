@@ -393,7 +393,7 @@ struct MacWindowState {
     blurred_view: Option<id>,
     display_link: Option<DisplayLink>,
     renderer: renderer::Renderer,
-    /// `wgpu` drawing into the Metal renderer's layer, when `GPUI_RENDERER=wgpu`.
+    /// `wgpu` drawing into the Metal renderer's layer, unless `GPUI_RENDERER=metal`.
     #[cfg(feature = "wgpu-renderer")]
     gpu: Option<crate::platform::gpu_renderer::GpuRenderer>,
     /// The atlas `gpu` draws from, handed to gpui in place of Metal's.
@@ -2154,11 +2154,11 @@ extern "C" fn close_window(this: &Object, _: Sel) {
     }
 }
 
-/// With `GPUI_RENDERER=wgpu`, draw through `wgpu` on the Metal renderer's
-/// layer instead of the Metal renderer; on failure the Metal renderer stays.
+/// Draw through `wgpu` on the Metal renderer's layer instead of the Metal
+/// renderer, unless `GPUI_RENDERER=metal`; on failure the Metal renderer stays.
 #[cfg(feature = "wgpu-renderer")]
 fn start_gpu_renderer(window: &MacWindow) {
-    if std::env::var_os("GPUI_RENDERER").is_none_or(|value| value != "wgpu") {
+    if std::env::var_os("GPUI_RENDERER").is_some_and(|value| value == "metal") {
         return;
     }
     let mut state = window.0.lock();
