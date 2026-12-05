@@ -44,7 +44,7 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
   send({content:'One moment.'});send({tool_calls:[{index:0,id:'call_q'+Date.now(),type:'function',function:{name:c[0],arguments:JSON.stringify(c[1])}}]});send({},'tool_calls');usage();return r.end('data: [DONE]\n\n')}}
  if(!title){const i=msgs.map(m=>m.role==='user'&&/call [a-z_0-9]+ \{/.test(JSON.stringify(m.content))).lastIndexOf(true);if(i>=0){
   // "call TOOL {json}": call one tool with those arguments, then quote its result.
-  const text=JSON.stringify(msgs[i].content).replace(/\\"/g,'"');const m=/call ([a-z_0-9]+) (\{.*?\})(?=\s*["\]<\\])/.exec(text);const after=msgs.slice(i+1);const res=after.filter(x=>x.role==='tool').pop();
+  const text=JSON.stringify(msgs[i].content).replace(/\\"/g,'"');const m=(()=>{const h=/call ([a-z_0-9]+) \{/.exec(text);if(!h)return null;const st=h.index+h[0].length-1;let d=0,q=false;for(let k=st;k<text.length;k++){const c=text[k];if(q){if(c==='\\')k++;else if(c==='"')q=false;continue}if(c==='"')q=true;else if(c==='{'||c==='[')d++;else if(c==='}'||c===']'){if(--d===0)return [null,h[1],text.slice(st,k+1)]}}return null})();const after=msgs.slice(i+1);const res=after.filter(x=>x.role==='tool').pop();
   if(m&&!res){send({tool_calls:[{index:0,id:'call_x'+Date.now(),type:'function',function:{name:m[1],arguments:m[2]}}]});send({},'tool_calls')}
   else{send({content:'Tool result: '+String(typeof res?.content==='string'?res.content:JSON.stringify(res?.content)).slice(0,600)});send({},'stop')}
   usage();return r.end('data: [DONE]\n\n')}}
