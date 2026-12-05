@@ -673,28 +673,32 @@ impl Element for DraftElement {
         let run = text_run(&text, &text_style, text_style.color);
         let font_size = text_style.font_size.to_pixels(window.rem_size());
         let layout = window.request_measured_layout(style, move |known, available, window, _| {
+            // The editor fills its container, so it has no intrinsic width.
+            // A min- or max-content probe gets zero width and one line: an
+            // unwrapped answer would size the card as if the draft were one
+            // line, and taffy reuses that cached height when the final width
+            // matches the width it returned.
             let width = known.width.or(match available.width {
                 AvailableSpace::Definite(width) => Some(width),
                 _ => None,
             });
+            let Some(width) = width else {
+                return size(px(0.), known.height.unwrap_or(line_height));
+            };
             let rows = window
                 .text_system()
                 .shape_text(
                     text.clone(),
                     font_size,
                     std::slice::from_ref(&run),
-                    width,
+                    Some(width),
                     None,
                 )
                 .unwrap_or_default();
-            let (max_width, height) = rows.iter().fold((px(0.), px(0.)), |(w, h), row| {
-                let row = row.size(line_height);
-                (w.max(row.width), h + row.height)
-            });
-            size(
-                width.unwrap_or(max_width),
-                known.height.unwrap_or(height.max(line_height)),
-            )
+            let height = rows
+                .iter()
+                .fold(px(0.), |height, row| height + row.size(line_height).height);
+            size(width, known.height.unwrap_or(height.max(line_height)))
         });
         (layout, ())
     }

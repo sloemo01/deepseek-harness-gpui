@@ -1009,10 +1009,13 @@ impl Render for InputBar {
             .id("composer-card")
             .debug_selector(|| "composer-card".into())
             .group("composer-card")
-            // A definite width, so that a wrapped draft and the toolbar are
-            // measured at the width they are laid out with.
-            .w(px(card_width))
-            .max_w_full()
+            // The card takes the width its seat really gives it, capped at
+            // `card_width`. A fixed `card_width` clamped by `max_w_full` was
+            // measured wider than it was laid out once the seat's gutters made
+            // the column narrower, so a wrapping draft pushed the toolbar out
+            // of the card.
+            .w_full()
+            .max_w(px(card_width))
             .mx_auto()
             .flex()
             .flex_col()
@@ -1327,8 +1330,7 @@ impl Render for InputBar {
         }
 
         let mut control_row = div()
-            .w(px(card_width))
-            .max_w_full()
+            .w_full()
             .flex()
             .flex_wrap()
             .items_center()
