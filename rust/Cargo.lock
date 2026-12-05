@@ -2268,6 +2268,8 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
+ "dsh-account-deepseek-account",
+ "dsh-account-deepseek-auth",
  "dsh-api-gateway",
  "dsh-api-job-controller",
  "dsh-api-remotes",

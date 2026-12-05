@@ -130,8 +130,14 @@ pub async fn apply(
         .extensions()
         .get::<super::html_preview::Policy>()
         .map(|policy| policy.0.clone());
+    let callback = response
+        .extensions()
+        .get::<super::account_callback::Policy>()
+        .map(|policy| policy.0.clone());
     let framed = preview.is_some() || plugin_runtime;
     let policy = if let Some(policy) = preview {
+        policy
+    } else if let Some(policy) = callback {
         policy
     } else if plugin_runtime {
         HeaderValue::from_static(PLUGIN_RUNTIME_CSP)

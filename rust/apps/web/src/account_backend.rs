@@ -1,34 +1,51 @@
 //! DeepSeek Platform account service plane for the native Host composition.
 //!
-//! This module owns the account state machine, PKCE sign-in exchange, durable
-//! token persistence, bounded revocation retries, and independently projected
-//! profile/balance reads. It intentionally stores only the grant/device records
-//! needed by the service and never returns token material through Remote.
+//! Port of `packages/account/deepseek-account`: the PKCE sign-in attempt, the
+//! stored grant, profile and balance reads, background revocation, and the
+//! request credential released to the configured inference origin. Token
+//! material never crosses Remote.
 
+use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
+use dsh_account_deepseek_account::units::u010a::{
+    ACCOUNT_TOKEN_HEADER, AccountClientMetadata, platform_client_headers, platform_wire_locale,
+    project_balance, project_profile,
+};
+use dsh_account_deepseek_auth::units::u004a::{
+    AccountCredentialProvider, AccountRequestCredential, facades::BoxedResultFuture,
+};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Digest;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
+use tokio_util::sync::CancellationToken;
 
-const DEFAULT_ORIGIN: &str = "https://platform.deepseek.com";
-const AUTHORIZE_TIMEOUT: Duration = Duration::from_secs(300);
-const CALLBACK_BODY: &str = "<!doctype html><meta charset=\"utf-8\"><title>DeepSeek Harness sign-in</title><p>Sign-in complete. You can close this window.</p><script>window.close()</script>";
-const MAX_PLATFORM_BODY: usize = 128 * 1024;
+const DEFAULT_PLATFORM_ORIGIN: &str = "https://platform.deepseek.com";
+const DEFAULT_INFERENCE_ORIGIN: &str = "https://api.deepseek.com";
+/// Upper bound for one whole attempt; a shorter server TTL wins.
+const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(600);
+/// Deadline of one Platform request.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Logout attempts after the first one fails; each delay doubles.
+const LOGOUT_RETRIES: u32 = 5;
+const LOGOUT_RETRY_DELAY: Duration = Duration::from_secs(1);
+const MAX_PLATFORM_BODY: usize = 65_536;
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+type Headers = HashMap<String, String>;
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 struct StoredAccount {
     token: String,
     device_id: String,
+    /// Platform origin that issued the token; another environment's grant is dropped.
+    issuer: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -44,25 +61,83 @@ pub struct AttemptView {
     error_code: Option<&'static str>,
 }
 
-#[derive(Clone, Debug)]
-struct ActiveAttempt {
-    view: AttemptView,
-    state: String,
-    verifier: String,
-    cancel: watch::Sender<bool>,
+impl AttemptView {
+    fn active(&self) -> bool {
+        matches!(
+            self.phase,
+            "initializing" | "waiting-browser" | "exchanging" | "committing"
+        )
+    }
 }
 
-#[derive(Debug)]
+/// How the Host answers the browser's `/oauth/callback` request.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CallbackReply {
+    /// Reject without touching the attempt.
+    Status(u16),
+    /// Sign-in finished; continue on Platform's completion page.
+    Completed(String),
+    /// Sign-in failed in a browser tab.
+    Failed { chinese: bool },
+    /// The attempt ended without anything to show.
+    Empty,
+}
+
+struct Callback {
+    code: String,
+    reply: oneshot::Sender<CallbackReply>,
+}
+
+struct Attempt {
+    view: AttemptView,
+    /// Browser-visible origin that receives the callback.
+    origin: String,
+    state: String,
+    callback: Option<oneshot::Sender<Callback>>,
+    cancel: CancellationToken,
+    done: CancellationToken,
+}
+
+/// Identity a sign-in attempt captures from the UI that started it.
+struct Requester {
+    origin: String,
+    source: &'static str,
+    locale: &'static str,
+    headers: Headers,
+}
+
 struct AccountInner {
     stored: StoredAccount,
-    attempt: Option<Arc<Mutex<ActiveAttempt>>>,
+    attempt: Option<Attempt>,
+    /// Cancelled when the current sign-in ends.
+    signed_out: CancellationToken,
+    /// Profile returned with the token exchange, used for the first read.
+    initial_profile: Option<Value>,
+    /// Last ready profile of the stored token, shown when a refresh fails.
+    last_profile: Option<Value>,
 }
+
+/// Work a sign-out would interrupt, owned by the backend that runs agents.
+pub trait AccountTasks: Send + Sync {
+    /// Whether a running agent's latest request used the account route.
+    fn running(&self) -> bool;
+    /// Cancel those agents and keep their queued messages.
+    fn cancel(&self);
+    /// Tell connected clients that the Platform rejected the stored token.
+    fn session_expired(&self);
+}
+
+/// Revisions of the published state; the second counts credential changes.
+type Revision = (u64, u64);
 
 #[derive(Clone)]
 pub struct AccountBackend {
     file: Arc<PathBuf>,
     origin: Arc<String>,
+    inference_origin: Arc<String>,
     inner: Arc<Mutex<AccountInner>>,
+    changes: Arc<watch::Sender<Revision>>,
+    tasks: Arc<Mutex<Option<Arc<dyn AccountTasks>>>>,
     client: reqwest::Client,
 }
 
@@ -79,173 +154,306 @@ fn random_urlsafe(bytes: usize) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(data)
 }
 
-pub(crate) fn merge_json_public(base: &mut Value, patch: Value) {
-    merge_json(base, patch)
+/// A Platform failure as the safe code a sign-in attempt shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlatformError {
+    NoResponse,
+    Network,
+    Protocol,
+    Storage,
+    Expired,
+    Unauthorized,
+    Cancelled,
 }
 
-fn merge_json(base: &mut Value, patch: Value) {
-    match (base, patch) {
-        (Value::Object(base), Value::Object(patch)) => {
-            for (key, value) in patch {
-                merge_json(base.entry(key).or_insert(Value::Null), value);
-            }
+impl PlatformError {
+    fn code(self) -> &'static str {
+        match self {
+            Self::NoResponse => "no-response",
+            Self::Network => "network",
+            Self::Protocol | Self::Cancelled => "protocol",
+            Self::Storage => "storage",
+            Self::Expired | Self::Unauthorized => "expired",
         }
-        (base, patch) => *base = patch,
     }
 }
 
-fn envelope_data(value: Value) -> Result<Value, String> {
-    let code = value
-        .get("biz_status")
-        .or_else(|| value.get("code"))
-        .and_then(Value::as_i64)
-        .unwrap_or(-1);
-    if code == 0 {
-        return Ok(value.get("data").cloned().unwrap_or(Value::Null));
+/// Unwrap `{code: 0, data: {biz_code: 0, biz_data}}`.
+fn envelope_data(value: &Value, authenticated: bool) -> Result<Value, PlatformError> {
+    let code = value.get("code").and_then(Value::as_i64);
+    if authenticated && code == Some(40003) {
+        return Err(PlatformError::Unauthorized);
     }
-    if code == 40003 {
-        return Err("unauthorized".into());
+    let biz = value.pointer("/data/biz_code").and_then(Value::as_i64);
+    if code != Some(0) || biz != Some(0) {
+        return Err(PlatformError::Protocol);
     }
-    Err(value
-        .get("biz_msg")
-        .or_else(|| value.get("msg"))
-        .and_then(Value::as_str)
-        .unwrap_or("platform request rejected")
-        .to_owned())
+    Ok(value
+        .pointer("/data/biz_data")
+        .cloned()
+        .unwrap_or(Value::Null))
 }
 
-fn decimal_string(value: &Value) -> Option<String> {
-    value
+fn loopback(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
+}
+
+/// An HTTP(S) origin without credentials, path, query or fragment.
+fn origin_of(value: &str, name: &str) -> Result<url::Url, String> {
+    let url = url::Url::parse(value).map_err(|_| format!("invalid {name}"))?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !matches!(url.scheme(), "http" | "https")
+    {
+        return Err(format!("{name} must be an HTTP(S) origin"));
+    }
+    Ok(url)
+}
+
+/// Browser-visible loopback origin with an explicit port, so the callback
+/// returns to this Host even through an SSH-forwarded local port.
+fn login_origin(value: &str) -> Result<String, PlatformError> {
+    let url = origin_of(value, "callback origin").map_err(|_| PlatformError::Protocol)?;
+    // `Url` drops a scheme's default port, so port 80 is read from the text.
+    let port = value
+        .trim_end_matches('/')
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse::<u16>().ok())
+        .filter(|port| *port != 0);
+    match (url.scheme(), url.host_str(), port) {
+        ("http", host, Some(port)) if loopback(host) => {
+            Ok(format!("http://{}:{port}", host.unwrap_or_default()))
+        }
+        _ => Err(PlatformError::Protocol),
+    }
+}
+
+/// Accept only the given page of the configured Platform origin.
+fn browser_url(value: &Value, origin: &str, path: &str) -> Result<url::Url, PlatformError> {
+    let url = value
         .as_str()
-        .filter(|value| {
-            !value.is_empty()
-                && value
-                    .chars()
-                    .all(|ch| ch.is_ascii_digit() || matches!(ch, '+' | '-' | '.' | 'e' | 'E'))
-        })
-        .map(str::to_owned)
+        .and_then(|value| url::Url::parse(value).ok())
+        .ok_or(PlatformError::Protocol)?;
+    if url.origin().ascii_serialization() != origin
+        || url.path() != path
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(PlatformError::Protocol);
+    }
+    Ok(url)
+}
+
+fn client_headers(client: &AccountClientMetadata) -> Headers {
+    platform_client_headers(None, client)
+}
+
+fn client_of(args: &Value) -> Result<AccountClientMetadata, String> {
+    serde_json::from_value(args.clone()).map_err(|error| format!("invalid client: {error}"))
+}
+
+/// Node's `os.platform()`, `os.arch()` and `os.release()` spellings.
+fn device() -> (String, String) {
+    let platform = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        "x86_64" => "x64",
+        other => other,
+    };
+    let release = std::process::Command::new("uname")
+        .arg("-r")
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .unwrap_or_default();
+    (
+        format!("{platform}-{arch}"),
+        format!("{platform} {release}").trim_end().to_owned(),
+    )
 }
 
 impl AccountBackend {
     pub async fn open(state_root: &Path) -> Result<Self, String> {
+        let variable = |name: &str, fallback: &str| {
+            std::env::var(name)
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| fallback.to_owned())
+        };
+        Self::open_with(
+            state_root,
+            &variable("DSH_ACCOUNT_PLATFORM_ORIGIN", DEFAULT_PLATFORM_ORIGIN),
+            &variable("DSH_ACCOUNT_INFERENCE_ORIGIN", DEFAULT_INFERENCE_ORIGIN),
+        )
+        .await
+    }
+
+    async fn open_with(state_root: &Path, platform: &str, inference: &str) -> Result<Self, String> {
+        let platform = origin_of(platform, "account platform origin")?;
+        if platform.scheme() != "https" && !loopback(platform.host_str()) {
+            return Err("account platform origin must use HTTPS".into());
+        }
+        let origin = platform.origin().ascii_serialization();
+        let inference = origin_of(inference, "account inference origin")?;
         let file = state_root.join("account-credentials.json");
-        let stored = match tokio::fs::read_to_string(&file).await {
+        let mut stored = match tokio::fs::read_to_string(&file).await {
             Ok(text) => serde_json::from_str::<StoredAccount>(&text)
                 .map_err(|error| format!("invalid account credential store: {error}"))?,
             Err(error) if error.kind() == ErrorKind::NotFound => StoredAccount::default(),
             Err(error) => return Err(format!("account credential store read failed: {error}")),
         };
-        let origin = std::env::var("DSH_ACCOUNT_PLATFORM_ORIGIN")
-            .ok()
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| DEFAULT_ORIGIN.to_owned());
-        let parsed = url::Url::parse(&origin).map_err(|_| "invalid account platform origin")?;
-        let loopback = matches!(
-            parsed.host_str(),
-            Some("localhost" | "127.0.0.1" | "::1" | "[::1]")
-        );
-        if parsed.scheme() != "https" && !(loopback && parsed.scheme() == "http") {
-            return Err("account platform origin must use HTTPS".into());
+        if !stored.token.is_empty() && stored.issuer != origin {
+            stored.token.clear();
+            stored.issuer.clear();
+            write_store(&file, &stored).await?;
         }
         Ok(Self {
             file: Arc::new(file),
             origin: Arc::new(origin),
+            inference_origin: Arc::new(inference.origin().ascii_serialization()),
             inner: Arc::new(Mutex::new(AccountInner {
                 stored,
                 attempt: None,
+                signed_out: CancellationToken::new(),
+                initial_profile: None,
+                last_profile: None,
             })),
+            changes: Arc::new(watch::channel((0, 0)).0),
+            tasks: Arc::default(),
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(30))
+                .timeout(REQUEST_TIMEOUT)
                 .build()
                 .map_err(|error| error.to_string())?,
         })
     }
 
-    fn platform_url(&self, path: &str) -> String {
-        format!("{}{}", self.origin.trim_end_matches('/'), path)
+    /// Install the owner of running agents and client events.
+    pub fn install_tasks(&self, tasks: Arc<dyn AccountTasks>) {
+        *self.tasks.lock().expect("account tasks poisoned") = Some(tasks);
     }
 
-    async fn platform_post(
+    fn tasks(&self) -> Option<Arc<dyn AccountTasks>> {
+        self.tasks.lock().expect("account tasks poisoned").clone()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, AccountInner> {
+        self.inner.lock().expect("account state poisoned")
+    }
+
+    fn changed(&self, credentials: bool) {
+        self.changes.send_modify(|(state, grants)| {
+            *state += 1;
+            *grants += u64::from(credentials);
+        });
+    }
+
+    async fn request(
         &self,
+        method: reqwest::Method,
         path: &str,
-        body: Value,
+        body: Option<Value>,
         token: Option<&str>,
-    ) -> Result<Value, String> {
+        headers: &Headers,
+    ) -> Result<Value, PlatformError> {
         let mut request = self
             .client
-            .post(self.platform_url(path))
-            .header("content-type", "application/json")
-            .header("accept", "application/json")
-            .json(&body);
+            .request(method, format!("{}{path}", self.origin));
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
         if let Some(token) = token {
-            request = request.bearer_auth(token);
+            request = request.header(ACCOUNT_TOKEN_HEADER, token);
         }
-        let response = request.send().await.map_err(|_| "network")?;
-        if response.status().as_u16() == 401 {
-            return Err("unauthorized".into());
+        if let Some(body) = body {
+            request = request.json(&body);
         }
-        if !response.status().is_success() {
-            return Err("network".into());
-        }
-        if response.content_length().unwrap_or(0) > MAX_PLATFORM_BODY as u64 {
-            return Err("protocol".into());
-        }
-        let bytes = response.bytes().await.map_err(|_| "network")?;
-        if bytes.len() > MAX_PLATFORM_BODY {
-            return Err("protocol".into());
-        }
-        let value: Value = serde_json::from_slice(&bytes).map_err(|_| "protocol")?;
-        envelope_data(value)
-    }
-
-    async fn platform_get(&self, path: &str, token: &str) -> Result<Value, String> {
-        let response = self
-            .client
-            .get(self.platform_url(path))
-            .header("accept", "application/json")
-            .bearer_auth(token)
+        let response = request
             .send()
             .await
-            .map_err(|_| "network")?;
-        if response.status().as_u16() == 401 {
-            return Err("unauthorized".into());
+            .map_err(|_| PlatformError::NoResponse)?;
+        let status = response.status();
+        if status.as_u16() == 401 && token.is_some() {
+            return Err(PlatformError::Unauthorized);
         }
-        if !response.status().is_success() {
-            return Err("network".into());
+        if !status.is_success() {
+            tracing::warn!(
+                path,
+                status = status.as_u16(),
+                "account platform request failed"
+            );
+            return Err(PlatformError::Network);
         }
-        let bytes = response.bytes().await.map_err(|_| "network")?;
-        if bytes.len() > MAX_PLATFORM_BODY {
-            return Err("protocol".into());
+        let mut response = response;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| PlatformError::Protocol)?
+        {
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() > MAX_PLATFORM_BODY {
+                return Err(PlatformError::Protocol);
+            }
         }
-        let value: Value = serde_json::from_slice(&bytes).map_err(|_| "protocol")?;
-        envelope_data(value)
+        let value: Value = serde_json::from_slice(&bytes).map_err(|_| PlatformError::Protocol)?;
+        let data = envelope_data(&value, token.is_some());
+        if let Err(error) = &data {
+            let code = value.get("code").and_then(|code| code.as_i64());
+            let biz_code = value
+                .pointer("/data/biz_code")
+                .and_then(|code| code.as_i64());
+            tracing::warn!(
+                path,
+                code,
+                biz_code,
+                error = error.code(),
+                "account platform response rejected"
+            );
+        }
+        data
     }
 
-    fn links(&self) -> Value {
-        let base = self.origin.trim_end_matches('/');
-        json!({
-            "usageUrl": format!("{base}/usage"),
-            "topUpUrl": format!("{base}/top_up"),
-        })
+    async fn auth(
+        &self,
+        method: &str,
+        body: Value,
+        headers: &Headers,
+    ) -> Result<Value, PlatformError> {
+        self.request(
+            reqwest::Method::POST,
+            &format!("/auth-api/v0/dsh/{method}"),
+            Some(body),
+            None,
+            headers,
+        )
+        .await
     }
 
     fn snapshot(&self) -> Value {
-        let inner = self.inner.lock().expect("account state poisoned");
-        let attempt = inner.attempt.as_ref().map(|attempt| {
-            serde_json::to_value(
-                attempt
-                    .lock()
-                    .expect("account attempt poisoned")
-                    .view
-                    .clone(),
-            )
-            .unwrap_or(Value::Null)
-        });
+        let inner = self.lock();
+        let signed_in = !inner.stored.token.is_empty();
+        let attempt = inner
+            .attempt
+            .as_ref()
+            .map(|attempt| &attempt.view)
+            .filter(|view| signed_in || view.phase != "succeeded");
         json!({
-            "status": if inner.stored.token.is_empty() { "signed-out" } else { "credential-stored" },
-            "links": self.links(),
-            "attempt": attempt.unwrap_or(Value::Null),
+            "status": if signed_in { "credential-stored" } else { "signed-out" },
+            "links": {
+                "usageUrl": format!("{}/usage", self.origin),
+                "topUpUrl": format!("{}/top_up", self.origin),
+            },
+            "attempt": attempt,
         })
     }
 
@@ -253,450 +461,691 @@ impl AccountBackend {
         Ok(self.snapshot())
     }
 
+    /// Complete state now and after every change, as `account/watch` sends it.
+    pub fn watch(&self) -> impl futures::Stream<Item = Value> + Send + 'static {
+        let mut changes = self.changes.subscribe();
+        let service = self.clone();
+        let mut seen = None;
+        async_stream::stream! {
+            loop {
+                let (_, grants) = *changes.borrow_and_update();
+                let kind = if seen.is_some_and(|seen| seen != grants) {
+                    "credentials-changed"
+                } else {
+                    "snapshot"
+                };
+                seen = Some(grants);
+                yield json!({ "type": kind, "state": service.snapshot() });
+                if changes.changed().await.is_err() {
+                    return;
+                }
+            }
+        }
+    }
+
     async fn persist(&self, stored: StoredAccount) -> Result<(), String> {
-        let text = serde_json::to_string(&stored).map_err(|error| error.to_string())?;
-        dsh_util_atomic_write::write_file_atomic(
-            &*self.file,
-            text,
-            dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-        self.inner.lock().expect("account state poisoned").stored = stored;
+        write_store(&self.file, &stored).await?;
+        self.lock().stored = stored;
         Ok(())
     }
 
     fn update_attempt(&self, id: &str, update: impl FnOnce(&mut AttemptView)) {
-        let inner = self.inner.lock().expect("account state poisoned");
-        if let Some(active) = &inner.attempt {
-            let mut active = active.lock().expect("account attempt poisoned");
-            if active.view.id == id {
-                update(&mut active.view);
-            }
-        }
-    }
-
-    fn clear_attempt(&self, id: &str) {
-        let mut inner = self.inner.lock().expect("account state poisoned");
-        let matches = inner
-            .attempt
-            .as_ref()
-            .is_some_and(|attempt| attempt.lock().expect("account attempt poisoned").view.id == id);
-        if matches {
-            inner.attempt = None;
-        }
-    }
-
-    pub async fn start_sign_in(&self, _args: Value) -> Result<Value, String> {
-        if let Some(existing) = self
-            .inner
-            .lock()
-            .expect("account state poisoned")
-            .attempt
-            .clone()
         {
-            let view = existing
-                .lock()
-                .expect("account attempt poisoned")
-                .view
-                .clone();
-            if matches!(
-                view.phase,
-                "initializing" | "waiting-browser" | "exchanging" | "committing"
-            ) {
+            let mut inner = self.lock();
+            let Some(attempt) = inner.attempt.as_mut().filter(|a| a.view.id == id) else {
+                return;
+            };
+            attempt.view.authorize_url = None;
+            update(&mut attempt.view);
+        }
+        self.changed(false);
+    }
+
+    /// `account/startSignIn`: join an active attempt or start a new one.
+    pub async fn start_sign_in(
+        &self,
+        client: Value,
+        callback_origin: &str,
+        login_source: &str,
+    ) -> Result<Value, String> {
+        let client = client_of(&client)?;
+        let requester = Requester {
+            origin: login_origin(callback_origin).map_err(|error| error.code().to_owned())?,
+            source: if login_source == "desktop" {
+                "desktop"
+            } else {
+                "web"
+            },
+            locale: platform_wire_locale(&client.locale),
+            headers: client_headers(&client),
+        };
+        let id = uuid::Uuid::new_v4().to_string();
+        let state = random_urlsafe(32);
+        let (callback, code) = oneshot::channel();
+        let (cancel, done) = (CancellationToken::new(), CancellationToken::new());
+        {
+            let mut inner = self.lock();
+            if inner.attempt.as_ref().is_some_and(|a| a.view.active()) {
+                drop(inner);
                 return Ok(self.snapshot());
             }
+            inner.attempt = Some(Attempt {
+                view: AttemptView {
+                    id: id.clone(),
+                    phase: "initializing",
+                    authorize_url: None,
+                    expires_at: None,
+                    error_code: None,
+                },
+                origin: requester.origin.clone(),
+                state: state.clone(),
+                callback: Some(callback),
+                cancel: cancel.clone(),
+                done: done.clone(),
+            });
         }
-
-        let id = format!("signin-{}", random_urlsafe(12));
-        let state = random_urlsafe(24);
-        let verifier = random_urlsafe(48);
-        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .encode(sha2::Sha256::digest(verifier.as_bytes()));
-        let (cancel, _) = watch::channel(false);
-        let attempt = Arc::new(Mutex::new(ActiveAttempt {
-            view: AttemptView {
-                id: id.clone(),
-                phase: "initializing",
-                authorize_url: None,
-                expires_at: None,
-                error_code: None,
-            },
-            state: state.clone(),
-            verifier: verifier.clone(),
-            cancel: cancel.clone(),
-        }));
-        self.inner.lock().expect("account state poisoned").attempt = Some(attempt.clone());
-
         let service = self.clone();
         tokio::spawn(async move {
-            service.run_sign_in(id, state, verifier, cancel).await;
+            let _finished = done.drop_guard();
+            service.settle(id, state, code, cancel, requester).await;
         });
+        self.changed(false);
         Ok(self.snapshot())
     }
 
-    async fn run_sign_in(
-        self,
+    /// Run one attempt, publish its outcome and answer the waiting browser.
+    async fn settle(
+        &self,
         id: String,
         state: String,
-        verifier: String,
-        cancel: watch::Sender<bool>,
+        code: oneshot::Receiver<Callback>,
+        cancel: CancellationToken,
+        requester: Requester,
     ) {
-        let fail = |service: &Self, code: &'static str| {
-            service.update_attempt(&id, |view| {
-                view.phase = "failed";
-                view.error_code = Some(code);
-            });
-        };
-        let listener = match TcpListener::bind(("127.0.0.1", 0)).await {
-            Ok(listener) => listener,
-            Err(_) => return fail(&self, "network"),
-        };
-        let port = match listener.local_addr() {
-            Ok(address) => address.port(),
-            Err(_) => return fail(&self, "network"),
-        };
-        let redirect_uri = format!("http://127.0.0.1:{port}/oauth/callback");
-        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .encode(sha2::Sha256::digest(verifier.as_bytes()));
-        let init = self
-            .platform_post(
-                "/auth-api/v0/dsh/auth_init",
-                json!({
-                    "redirect_uri": redirect_uri,
-                    "state": state,
-                    "code_challenge": challenge,
-                    "code_challenge_method": "S256",
-                }),
-                None,
-            )
+        let mut reply = None;
+        let result = self
+            .run(&id, &state, code, &cancel, &requester, &mut reply)
             .await;
-        let init = match init {
-            Ok(value) => value,
-            Err(code) if code == "network" || code == "protocol" => {
-                return fail(
-                    &self,
-                    if code == "network" {
-                        "network"
+        let answer = match result {
+            Ok(completion) => {
+                self.update_attempt(&id, |view| view.phase = "succeeded");
+                self.changed(true);
+                CallbackReply::Completed(completion)
+            }
+            Err(PlatformError::Cancelled) => {
+                self.update_attempt(&id, |view| view.phase = "cancelled");
+                CallbackReply::Empty
+            }
+            Err(error) => {
+                tracing::warn!(error = error.code(), "account sign-in failed");
+                self.update_attempt(&id, |view| {
+                    view.phase = if error == PlatformError::Expired {
+                        "expired"
                     } else {
-                        "protocol"
-                    },
-                );
-            }
-            Err(_) => return fail(&self, "protocol"),
-        };
-        let authorize = init
-            .get("authorize_url")
-            .or_else(|| init.get("authorizeUrl"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        let Some(authorize) = authorize else {
-            return fail(&self, "protocol");
-        };
-        self.update_attempt(&id, |view| {
-            view.phase = "waiting-browser";
-            view.authorize_url = Some(authorize);
-            view.expires_at = Some(millis() + AUTHORIZE_TIMEOUT.as_millis() as u64);
-        });
-
-        let mut cancelled = cancel.subscribe();
-        let callback = async {
-            loop {
-                let (mut socket, _) = listener.accept().await.ok()?;
-                let mut bytes = Vec::with_capacity(4096);
-                let mut buffer = [0_u8; 1024];
-                while bytes.len() < 64 * 1024 {
-                    let read = socket.read(&mut buffer).await.ok()?;
-                    if read == 0 {
-                        break;
+                        "failed"
+                    };
+                    view.error_code = Some(error.code());
+                });
+                if requester.source == "web" {
+                    CallbackReply::Failed {
+                        chinese: requester.locale == "zh_CN",
                     }
-                    bytes.extend_from_slice(&buffer[..read]);
-                    if bytes.windows(4).any(|tail| tail == b"\r\n\r\n") {
-                        break;
-                    }
-                }
-                let request = String::from_utf8_lossy(&bytes);
-                let target = request
-                    .lines()
-                    .next()
-                    .and_then(|line| line.split_whitespace().nth(1))
-                    .unwrap_or("/");
-                let response = "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\nconnection: close\r\n\r\n";
-                let _ = socket.write_all(response.as_bytes()).await;
-                let _ = socket.write_all(CALLBACK_BODY.as_bytes()).await;
-                let _ = socket.shutdown().await;
-                if target.starts_with("/oauth/callback") {
-                    return Some(target.to_owned());
+                } else {
+                    CallbackReply::Empty
                 }
             }
         };
-        let target = tokio::select! {
-            result = tokio::time::timeout(AUTHORIZE_TIMEOUT, callback) => {
-                match result {
-                    Ok(Some(target)) => Some(target),
-                    _ => {
-                        self.update_attempt(&id, |view| {
-                            view.phase = "expired";
-                            view.error_code = Some("no-response");
-                        });
-                        None
-                    }
-                }
-            }
-            changed = cancelled.changed() => {
-                if changed.is_ok() && *cancelled.borrow() {
-                    self.update_attempt(&id, |view| view.phase = "cancelled");
-                    None
-                } else { None }
-            }
-        };
-        let Some(target) = target else {
-            self.clear_attempt_if_terminal(&id);
-            return;
-        };
-        self.update_attempt(&id, |view| view.phase = "exchanging");
-        let parsed = url::Url::parse(&format!("http://127.0.0.1{target}")).ok();
-        let params = parsed
-            .map(|url| {
-                url.query_pairs()
-                    .map(|(key, value)| (key.into_owned(), value.into_owned()))
-                    .collect::<std::collections::HashMap<_, _>>()
-            })
-            .unwrap_or_default();
-        if params.get("state") != Some(&state) {
-            return fail(&self, "protocol");
+        if let Some(reply) = reply {
+            let _ = reply.send(answer);
         }
-        let Some(code) = params.get("code").cloned() else {
-            return fail(&self, "protocol");
+    }
+
+    async fn run(
+        &self,
+        id: &str,
+        state: &str,
+        code: oneshot::Receiver<Callback>,
+        cancel: &CancellationToken,
+        requester: &Requester,
+        reply: &mut Option<oneshot::Sender<CallbackReply>>,
+    ) -> Result<String, PlatformError> {
+        let verifier = random_urlsafe(32);
+        let redirect_uri = format!("{}/oauth/callback", requester.origin);
+        let mut authorize_id = None;
+        let mut deadline = tokio::time::Instant::now() + ATTEMPT_TIMEOUT;
+        let work = async {
+            let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .encode(sha2::Sha256::digest(verifier.as_bytes()));
+            let init = self
+                .auth(
+                    "auth_init",
+                    json!({
+                        "code_challenge": challenge,
+                        "code_challenge_method": "S256",
+                        "state": state,
+                        "redirect_uri": redirect_uri,
+                        "locale": requester.locale,
+                        "login_source": requester.source,
+                    }),
+                    &requester.headers,
+                )
+                .await?;
+            let authorize = browser_url(&init["authorize_url"], &self.origin, "/dsh/authorize")?;
+            let ttl = init["expires_in"]
+                .as_f64()
+                .filter(|seconds| *seconds > 0.0)
+                .ok_or(PlatformError::Protocol)?;
+            authorize_id = Some(
+                init["authorize_id"]
+                    .as_str()
+                    .filter(|id| !id.is_empty())
+                    .ok_or(PlatformError::Protocol)?
+                    .to_owned(),
+            );
+            Ok((
+                authorize,
+                Duration::from_secs_f64(ttl.min(ATTEMPT_TIMEOUT.as_secs_f64())),
+            ))
         };
-        let exchanged = self
-            .platform_post(
-                "/auth-api/v0/dsh/auth_exchange",
+        let (authorize, ttl) = tokio::select! {
+            result = work => result?,
+            () = cancel.cancelled() => return Err(PlatformError::Cancelled),
+        };
+        deadline = deadline.min(tokio::time::Instant::now() + ttl);
+        self.update_attempt(id, |view| {
+            view.phase = "waiting-browser";
+            view.authorize_url = Some(authorize.into());
+            view.expires_at = Some(millis() + ttl.as_millis() as u64);
+        });
+        let exchange = async {
+            let callback = code.await.map_err(|_| PlatformError::Protocol)?;
+            *reply = Some(callback.reply);
+            self.update_attempt(id, |view| view.phase = "exchanging");
+            let device_id = self.device_id().await?;
+            let (model, os) = device();
+            self.auth(
+                "auth_exchange",
                 json!({
-                    "code": code,
-                    "state": state,
+                    "code": callback.code,
                     "code_verifier": verifier,
                     "redirect_uri": redirect_uri,
+                    "device_id": device_id,
+                    "device_model": model,
+                    "os_version": os,
                 }),
-                None,
+                &requester.headers,
             )
-            .await;
-        let exchanged = match exchanged {
-            Ok(value) => value,
-            Err(error) if error == "network" => return fail(&self, "network"),
-            Err(_) => return fail(&self, "protocol"),
-        };
-        let token = exchanged
-            .get("access_token")
-            .or_else(|| exchanged.get("token"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        if token.is_empty() {
-            return fail(&self, "protocol");
-        }
-        self.update_attempt(&id, |view| view.phase = "committing");
-        let device_id = self
-            .inner
-            .lock()
-            .expect("account state poisoned")
-            .stored
-            .device_id
-            .clone();
-        let device_id = if device_id.is_empty() {
-            format!("dsh-{}", random_urlsafe(18))
-        } else {
-            device_id
-        };
-        if self
-            .persist(StoredAccount { token, device_id })
             .await
-            .is_err()
-        {
-            return fail(&self, "storage");
-        }
-        self.update_attempt(&id, |view| view.phase = "succeeded");
-        self.clear_attempt(&id);
-    }
-
-    fn clear_attempt_if_terminal(&self, id: &str) {
-        let terminal = self
-            .inner
-            .lock()
-            .expect("account state poisoned")
-            .attempt
-            .as_ref()
-            .and_then(|attempt| {
-                let view = attempt
-                    .lock()
-                    .expect("account attempt poisoned")
-                    .view
-                    .clone();
-                (view.id == id).then_some(view.phase)
-            })
-            .is_some_and(|phase| {
-                !matches!(
-                    phase,
-                    "initializing" | "waiting-browser" | "exchanging" | "committing"
-                )
-            });
-        if terminal {
-            self.clear_attempt(id);
-        }
-    }
-
-    pub async fn cancel_sign_in(&self, args: Value) -> Result<Value, String> {
-        let attempt_id = args
-            .get("attemptId")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let active = self
-            .inner
-            .lock()
-            .expect("account state poisoned")
-            .attempt
-            .clone();
-        if let Some(active) = active {
-            let mut active = active.lock().expect("account attempt poisoned");
-            if active.view.id == attempt_id
-                && !matches!(active.view.phase, "committing" | "succeeded")
-            {
-                active.view.phase = "cancelled";
-                let _ = active.cancel.send(true);
+            .map(|value| (value, device_id))
+        };
+        let exchanged = tokio::select! {
+            result = exchange => result,
+            () = cancel.cancelled() => Err(PlatformError::Cancelled),
+            () = tokio::time::sleep_until(deadline) => Err(PlatformError::Expired),
+        };
+        let (exchanged, device_id) = match exchanged {
+            Ok(exchanged) => exchanged,
+            Err(error) => {
+                if matches!(error, PlatformError::Cancelled | PlatformError::Expired)
+                    && let Some(authorize_id) = authorize_id
+                {
+                    self.cancel_request(authorize_id, verifier, requester.headers.clone());
+                }
+                return Err(error);
             }
+        };
+        let token = exchanged["token"]
+            .as_str()
+            .filter(|token| !token.is_empty() && token.bytes().all(|b| (0x21..=0x7e).contains(&b)))
+            .ok_or(PlatformError::Protocol)?
+            .to_owned();
+        let mut completion = browser_url(
+            &exchanged["authorized_url"],
+            &self.origin,
+            "/dsh/authorized",
+        )?;
+        let kept: Vec<(String, String)> = completion
+            .query_pairs()
+            .filter(|(key, _)| key != "login_source")
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect();
+        completion
+            .query_pairs_mut()
+            .clear()
+            .extend_pairs(kept)
+            .append_pair("login_source", requester.source);
+        self.update_attempt(id, |view| view.phase = "committing");
+        self.persist(StoredAccount {
+            token,
+            device_id,
+            issuer: self.origin.as_str().to_owned(),
+        })
+        .await
+        .map_err(|_| PlatformError::Storage)?;
+        let mut inner = self.lock();
+        inner.last_profile = None;
+        // Invalid optional user data falls back to the profile request.
+        inner.initial_profile = exchanged
+            .get("user")
+            .filter(|user| !user.is_null())
+            .and_then(|user| project_profile(user).ok())
+            .and_then(|profile| serde_json::to_value(profile).ok());
+        Ok(completion.into())
+    }
+
+    /// The stable device identity, created on the first exchange.
+    async fn device_id(&self) -> Result<String, PlatformError> {
+        let mut stored = self.lock().stored.clone();
+        if stored.device_id.is_empty() {
+            stored.device_id = uuid::Uuid::new_v4().to_string();
+            self.persist(stored.clone())
+                .await
+                .map_err(|_| PlatformError::Storage)?;
+        }
+        Ok(stored.device_id)
+    }
+
+    fn cancel_request(&self, authorize_id: String, verifier: String, headers: Headers) {
+        let service = self.clone();
+        tokio::spawn(async move {
+            let body = json!({ "authorize_id": authorize_id, "code_verifier": verifier });
+            let _ = service.auth("auth_cancel", body, &headers).await;
+        });
+    }
+
+    /// Hand `/oauth/callback` to the waiting attempt and wait for its outcome.
+    ///
+    /// @param host - the request's `Host` header; another origin is not this attempt's.
+    /// @param get - whether the request method is GET.
+    /// @param query - raw query string.
+    /// @returns the response, or `None` when no attempt expects a callback on this origin.
+    pub async fn callback(&self, host: &str, get: bool, query: &str) -> Option<CallbackReply> {
+        let received = url::Url::parse(&format!("http://{host}")).ok()?;
+        let outcome = {
+            let mut inner = self.lock();
+            let attempt = inner.attempt.as_mut()?;
+            if attempt.done.is_cancelled() || url::Url::parse(&attempt.origin).ok()? != received {
+                return None;
+            }
+            let values = |name: &str| -> Vec<String> {
+                url::form_urlencoded::parse(query.as_bytes())
+                    .filter(|(key, _)| key == name)
+                    .map(|(_, value)| value.into_owned())
+                    .collect()
+            };
+            let (codes, states) = (values("code"), values("state"));
+            let ([code], [state]) = (codes.as_slice(), states.as_slice()) else {
+                return Some(CallbackReply::Status(400));
+            };
+            // Comparing digests keeps the comparison independent of the matching prefix.
+            let matches = sha2::Sha256::digest(state.as_bytes())
+                == sha2::Sha256::digest(attempt.state.as_bytes());
+            if !get || code.is_empty() || !matches {
+                return Some(CallbackReply::Status(400));
+            }
+            if attempt.view.phase != "waiting-browser" || attempt.cancel.is_cancelled() {
+                return Some(CallbackReply::Status(410));
+            }
+            let Some(sender) = attempt.callback.take() else {
+                return Some(CallbackReply::Status(410));
+            };
+            let (reply, outcome) = oneshot::channel();
+            let code = code.clone();
+            if sender.send(Callback { code, reply }).is_err() {
+                return Some(CallbackReply::Status(410));
+            }
+            outcome
+        };
+        Some(outcome.await.unwrap_or(CallbackReply::Empty))
+    }
+
+    /// `account/cancelSignIn`: an attempt that is already committing settles first.
+    pub async fn cancel_sign_in(&self, attempt_id: &str) -> Result<Value, String> {
+        let done = {
+            let inner = self.lock();
+            inner
+                .attempt
+                .as_ref()
+                .filter(|attempt| attempt.view.id == attempt_id)
+                .map(|attempt| {
+                    if attempt.view.phase != "committing" {
+                        attempt.cancel.cancel();
+                    }
+                    attempt.done.clone()
+                })
+        };
+        if let Some(done) = done {
+            done.cancelled().await;
         }
         Ok(self.snapshot())
     }
 
-    pub async fn sign_out(&self, _args: Value) -> Result<Value, String> {
-        let removed = {
-            let mut inner = self.inner.lock().expect("account state poisoned");
-            std::mem::take(&mut inner.stored)
-        };
-        if let Err(error) = tokio::fs::remove_file(&*self.file).await {
-            if error.kind() != ErrorKind::NotFound {
-                return Err(format!("account credential removal failed: {error}"));
-            }
+    async fn cancel_active(&self) {
+        let id = self.lock().attempt.as_ref().map(|a| a.view.id.clone());
+        if let Some(id) = id {
+            let _ = self.cancel_sign_in(&id).await;
         }
-        if !removed.token.is_empty() {
+    }
+
+    /// Remove the stored grant while `token`, when given, is still the stored one.
+    async fn remove_grant(&self, token: Option<&str>) -> Result<Option<String>, String> {
+        let mut stored = self.lock().stored.clone();
+        if token.is_some_and(|token| token != stored.token) {
+            return Ok(None);
+        }
+        let removed = std::mem::take(&mut stored.token);
+        stored.issuer.clear();
+        if !removed.is_empty() {
+            write_store(&self.file, &stored).await?;
+        }
+        let signed_out = {
+            let mut inner = self.lock();
+            inner.stored = stored;
+            inner.attempt = None;
+            inner.initial_profile = None;
+            inner.last_profile = None;
+            std::mem::take(&mut inner.signed_out)
+        };
+        // Tasks record the sign-out as their cause before their requests end.
+        if let Some(tasks) = self.tasks() {
+            tasks.cancel();
+        }
+        signed_out.cancel();
+        self.changed(true);
+        Ok(Some(removed))
+    }
+
+    /// `account/signOut`: remove the grant now and revoke it in the background.
+    pub async fn sign_out(&self, client: Value) -> Result<Value, String> {
+        let headers = client_headers(&client_of(&client)?);
+        self.cancel_active().await;
+        if let Some(token) = self
+            .remove_grant(None)
+            .await?
+            .filter(|token| !token.is_empty())
+        {
             let service = self.clone();
             tokio::spawn(async move {
-                let mut delay = Duration::from_millis(500);
-                for _ in 0..5 {
-                    if service
-                        .platform_post(
-                            "/auth-api/v0/dsh/auth_logout",
-                            json!({}),
-                            Some(&removed.token),
-                        )
-                        .await
-                        .is_ok()
-                    {
+                for attempt in 0..=LOGOUT_RETRIES {
+                    if attempt > 0 {
+                        tokio::time::sleep(LOGOUT_RETRY_DELAY * 2_u32.pow(attempt - 1)).await;
+                    }
+                    let request = service.request(
+                        reqwest::Method::POST,
+                        "/auth-api/v0/users/logout",
+                        None,
+                        Some(&token),
+                        &headers,
+                    );
+                    if request.await.is_ok() {
                         return;
                     }
-                    tokio::time::sleep(delay).await;
-                    delay = (delay * 2).min(Duration::from_secs(8));
                 }
             });
         }
         Ok(self.snapshot())
+    }
+
+    /// The Platform rejected `token`: sign out and tell the clients.
+    async fn expire(&self, token: &str) {
+        if self.lock().stored.token != token {
+            return;
+        }
+        self.cancel_active().await;
+        if let Ok(Some(_)) = self.remove_grant(Some(token)).await
+            && let Some(tasks) = self.tasks()
+        {
+            tasks.session_expired();
+        }
     }
 
     fn token(&self) -> Option<String> {
-        let token = self
-            .inner
-            .lock()
-            .expect("account state poisoned")
-            .stored
-            .token
-            .clone();
+        let token = self.lock().stored.token.clone();
         (!token.is_empty()).then_some(token)
     }
 
-    pub async fn get_profile(&self, _args: Value) -> Result<Value, String> {
-        let Some(token) = self.token() else {
-            return Ok(Value::Null);
-        };
-        let data = match self
-            .platform_get("/auth-api/v0/users/current", &token)
-            .await
-        {
-            Ok(data) => data,
-            Err(error) if error == "unauthorized" => return Err("account unauthorized".into()),
-            Err(_) => return Ok(json!({"status":"failed"})),
-        };
-        let identity = data.get("id_profile").cloned().unwrap_or(Value::Null);
-        let contact = data
-            .get("mobile")
-            .or_else(|| data.get("mobile_number"))
-            .or_else(|| data.get("email"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        Ok(json!({
-            "status": "ready",
-            "value": {
-                "id": data.get("id").and_then(Value::as_str),
-                "avatarUrl": identity.get("picture").and_then(Value::as_str),
-                "name": identity.get("name").and_then(Value::as_str),
-                "contact": contact,
+    /// Read one account field; `None` when the grant ended during the read.
+    async fn detail(
+        &self,
+        path: &str,
+        headers: &Headers,
+        project: impl Fn(&Value) -> Option<Value>,
+    ) -> Option<Value> {
+        let token = self.token()?;
+        let result = self
+            .request(reqwest::Method::GET, path, None, Some(&token), headers)
+            .await;
+        if self.lock().stored.token != token {
+            return None;
+        }
+        match result {
+            Err(PlatformError::Unauthorized) => {
+                self.expire(&token).await;
+                None
             }
-        }))
+            Err(_) => Some(json!({ "status": "failed" })),
+            Ok(value) => Some(project(&value).unwrap_or_else(|| json!({ "status": "failed" }))),
+        }
     }
 
-    pub async fn get_balance(&self, _args: Value) -> Result<Value, String> {
-        let Some(token) = self.token() else {
+    /// `account/getProfile`.
+    pub async fn get_profile(&self, client: Value) -> Result<Value, String> {
+        let headers = client_headers(&client_of(&client)?);
+        let token = self.token();
+        let initial = self.lock().initial_profile.take();
+        let result = match initial {
+            Some(profile) => Some(json!({ "status": "ready", "value": profile })),
+            None => {
+                self.detail("/auth-api/v0/users/current", &headers, |value| {
+                    let profile = serde_json::to_value(project_profile(value).ok()?).ok()?;
+                    Some(json!({ "status": "ready", "value": profile }))
+                })
+                .await
+            }
+        };
+        let Some(result) = result else {
             return Ok(Value::Null);
         };
-        let data = match self
-            .platform_get("/api/v0/users/get_user_summary", &token)
+        let mut inner = self.lock();
+        if token.as_deref() != Some(inner.stored.token.as_str()) {
+            return Ok(Value::Null);
+        }
+        if result["status"] == "ready" {
+            inner.last_profile = Some(result.clone());
+            return Ok(result);
+        }
+        Ok(inner.last_profile.clone().unwrap_or(result))
+    }
+
+    /// `account/getBalance`.
+    pub async fn get_balance(&self, client: Value) -> Result<Value, String> {
+        let headers = client_headers(&client_of(&client)?);
+        Ok(self
+            .detail("/api/v0/users/get_user_summary", &headers, |value| {
+                let (normal, bonus) = project_balance(value).ok()?;
+                Some(json!({ "status": "ready", "value": normal, "bonusWallets": bonus }))
+            })
             .await
+            .unwrap_or(Value::Null))
+    }
+
+    /// `account/hasRunningAccountTasks`.
+    pub fn has_running_account_tasks(&self) -> Value {
+        json!(self.tasks().is_some_and(|tasks| tasks.running()))
+    }
+
+    /// The stored token, released only to the configured inference origin.
+    fn request_token(&self, endpoint: &str) -> Option<(String, CancellationToken)> {
+        let url = url::Url::parse(endpoint).ok()?;
+        if url.origin().ascii_serialization() != *self.inference_origin
+            || !url.username().is_empty()
+            || url.password().is_some()
         {
-            Ok(data) => data,
-            Err(error) if error == "unauthorized" => return Err("account unauthorized".into()),
-            Err(_) => return Ok(json!({"status":"failed"})),
-        };
-        let wallets = |key: &str| {
-            data.get(key)
-                .and_then(Value::as_array)
-                .map(|rows| {
-                    rows.iter()
-                        .filter_map(|row| {
-                            let currency = row.get("currency").and_then(Value::as_str)?;
-                            (currency == "CNY" || currency == "USD").then(|| json!({
-                                "currency": currency,
-                                "balance": decimal_string(row.get("balance").unwrap_or(&Value::Null)).unwrap_or_else(|| "0".into()),
-                            }))
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default()
-        };
-        Ok(json!({
-            "status": "ready",
-            "value": wallets("normal_wallets"),
-            "bonusWallets": wallets("bonus_wallets"),
-        }))
+            return None;
+        }
+        let inner = self.lock();
+        let StoredAccount { token, issuer, .. } = &inner.stored;
+        // Development grants cannot authenticate production requests.
+        let development = token.starts_with("dsh_mock_")
+            || *self.inference_origin == DEFAULT_INFERENCE_ORIGIN
+                && url::Url::parse(issuer).is_ok_and(|issuer| loopback(issuer.host_str()));
+        (!token.is_empty() && !development).then(|| (token.clone(), inner.signed_out.clone()))
+    }
+}
+
+impl AccountCredentialProvider for AccountBackend {
+    fn resolve_request_credential<'a>(
+        &'a self,
+        endpoint: &'a str,
+    ) -> BoxedResultFuture<Option<AccountRequestCredential>> {
+        let credential = self.request_token(endpoint).map(|(token, revoked)| {
+            let service = self.clone();
+            let rejected = token.clone();
+            AccountRequestCredential {
+                headers: vec![(ACCOUNT_TOKEN_HEADER.to_owned(), token)],
+                revoked,
+                reject: Arc::new(move || {
+                    let (service, token) = (service.clone(), rejected.clone());
+                    Box::pin(async move { service.expire(&token).await })
+                }),
+            }
+        });
+        Box::pin(async move { Ok(credential) })
+    }
+}
+
+async fn write_store(file: &Path, stored: &StoredAccount) -> Result<(), String> {
+    let text = serde_json::to_string(stored).map_err(|error| error.to_string())?;
+    dsh_util_atomic_write::write_file_atomic(
+        file,
+        text,
+        dsh_util_atomic_write::WriteFileAtomicOptions {
+            mode: 0o600,
+            dir_mode: Some(0o700),
+        },
+    )
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn envelope_unwraps_business_data() {
+        let ok = json!({"code": 0, "data": {"biz_code": 0, "biz_data": {"a": 1}}});
+        assert_eq!(envelope_data(&ok, false), Ok(json!({"a": 1})));
+        let denied = json!({"code": 40003});
+        assert_eq!(
+            envelope_data(&denied, true),
+            Err(PlatformError::Unauthorized)
+        );
+        assert_eq!(envelope_data(&denied, false), Err(PlatformError::Protocol));
+        let business = json!({"code": 0, "data": {"biz_code": 7}});
+        assert_eq!(
+            envelope_data(&business, false),
+            Err(PlatformError::Protocol)
+        );
     }
 
-    pub async fn has_running_account_tasks(&self) -> Result<Value, String> {
-        Ok(json!({"running": false, "tasks": []}))
+    #[test]
+    fn callback_origin_is_loopback_http_with_a_port() {
+        assert_eq!(
+            login_origin("http://127.0.0.1:3092"),
+            Ok("http://127.0.0.1:3092".into())
+        );
+        assert_eq!(
+            login_origin("http://localhost:80/"),
+            Ok("http://localhost:80".into())
+        );
+        for rejected in [
+            "http://127.0.0.1",
+            "https://127.0.0.1:3092",
+            "http://example.com:3092",
+            "http://127.0.0.1:3092/path",
+            "http://user@127.0.0.1:3092",
+        ] {
+            assert!(login_origin(rejected).is_err(), "{rejected}");
+        }
     }
 
-    pub async fn update_setting_namespace(
-        document: &mut Value,
-        ns: &str,
-        patch: Value,
-    ) -> Result<(), String> {
-        let namespaces = document
-            .as_object_mut()
-            .ok_or_else(|| "invalid settings document".to_owned())?;
-        let row = namespaces
-            .entry(ns.to_owned())
-            .or_insert_with(|| json!({"value": {}, "revision": 0}));
-        let value = row.get_mut("value").ok_or("invalid settings namespace")?;
-        merge_json(value, patch);
-        let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0) + 1;
-        row["revision"] = json!(revision);
-        Ok(())
+    #[test]
+    fn browser_pages_stay_on_the_platform_origin() {
+        let origin = "https://platform.deepseek.com";
+        let page = json!("https://platform.deepseek.com/dsh/authorize?id=1");
+        assert!(browser_url(&page, origin, "/dsh/authorize").is_ok());
+        for rejected in [
+            json!("https://evil.example/dsh/authorize"),
+            json!("https://platform.deepseek.com/other"),
+            json!("https://platform.deepseek.com/dsh/authorize#x"),
+            json!("https://u:p@platform.deepseek.com/dsh/authorize"),
+            json!(1),
+        ] {
+            assert!(browser_url(&rejected, origin, "/dsh/authorize").is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn token_is_released_only_to_the_inference_origin() {
+        let root = tempfile::tempdir().unwrap();
+        let service = AccountBackend::open_for_test(root.path()).await;
+        service.lock().stored = StoredAccount {
+            token: "platform-token".into(),
+            device_id: String::new(),
+            issuer: "https://platform.deepseek.com".into(),
+        };
+        assert!(
+            service
+                .request_token("https://api.deepseek.com/chat/completions")
+                .is_some()
+        );
+        assert!(
+            service
+                .request_token("https://evil.example/chat/completions")
+                .is_none()
+        );
+        assert!(
+            service
+                .request_token("https://u@api.deepseek.com/x")
+                .is_none()
+        );
+        service.lock().stored.issuer = "http://127.0.0.1:3098".into();
+        assert!(
+            service
+                .request_token("https://api.deepseek.com/x")
+                .is_none()
+        );
+        service.lock().stored.issuer = "https://platform.deepseek.com".into();
+        service.lock().stored.token = "dsh_mock_1".into();
+        assert!(
+            service
+                .request_token("https://api.deepseek.com/x")
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_grant_from_another_platform_is_discarded() {
+        let root = tempfile::tempdir().unwrap();
+        let stored = StoredAccount {
+            token: "t".into(),
+            device_id: "d".into(),
+            issuer: "http://127.0.0.1:1".into(),
+        };
+        write_store(&root.path().join("account-credentials.json"), &stored)
+            .await
+            .unwrap();
+        let service = AccountBackend::open_for_test(root.path()).await;
+        let kept = service.lock().stored.clone();
+        assert_eq!((kept.token.as_str(), kept.device_id.as_str()), ("", "d"));
+    }
+
+    impl AccountBackend {
+        async fn open_for_test(root: &Path) -> Self {
+            Self::open_with(root, DEFAULT_PLATFORM_ORIGIN, DEFAULT_INFERENCE_ORIGIN)
+                .await
+                .unwrap()
+        }
     }
 }

@@ -5,6 +5,7 @@
 //! second protocol: unary requests use the canonical Connection envelope and
 //! streams use the Gateway mux at `/api/remote.mux`.
 
+mod account_callback;
 pub mod admission;
 pub mod assets;
 mod bundle_detail_api;
@@ -363,6 +364,9 @@ pub fn init_tracing() {
 /// product route appears only when its owning seat is present.
 pub fn router(state: Arc<WebHostState>) -> Router {
     let mut router = Router::new().route("/health", get(health));
+    if state.gateway().is_some() {
+        router = router.route("/oauth/callback", axum::routing::any(account_callback::handle));
+    }
     if state.admission().is_some() {
         router = router
             .route("/connect", get(admission::handle_connect))

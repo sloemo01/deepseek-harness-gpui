@@ -3482,7 +3482,7 @@ pub struct BrowserBackend {
     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
     reading: SessionStatusService,
     feedback_mutations: AsyncMutex<()>,
-    account: AccountBackend,
+    pub(crate) account: AccountBackend,
     settings: SettingsBackend,
     profile_settings: Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)>,
     shortcuts: BrowserShortcutsBackend,
@@ -7542,6 +7542,52 @@ impl BrowserBackend {
     }
 }
 
+/// Running work and client events the account service reaches through the backend.
+struct WebAccountTasks(std::sync::Weak<BrowserBackend>);
+
+impl WebAccountTasks {
+    /// Running agents whose latest request used the account route.
+    fn account_agents(&self) -> Vec<Arc<dsh_core_agent::Agent>> {
+        let Some(backend) = self.0.upgrade() else {
+            return Vec::new();
+        };
+        backend
+            .runtime
+            .agents()
+            .list()
+            .into_iter()
+            .filter(|agent| {
+                agent.status() == dsh_core_agent::units::u031b::AgentRuntimeStatus::Running
+                    && agent.session().request_context().ok().flatten().is_some_and(
+                        // The account model route's provider id.
+                        |context| context.provider == "deepseek-account",
+                    )
+            })
+            .collect()
+    }
+}
+
+impl crate::account_backend::AccountTasks for WebAccountTasks {
+    fn running(&self) -> bool {
+        !self.account_agents().is_empty()
+    }
+
+    fn cancel(&self) {
+        for agent in self.account_agents() {
+            let cause = dsh_core_agent::CancelCause::Hook {
+                reason: "deepseek-account/signed-out".into(),
+            };
+            let _ = agent.cancel(cause, true);
+        }
+    }
+
+    fn session_expired(&self) {
+        if let Some(backend) = self.0.upgrade() {
+            let _ = backend.emit_host_event("deepseek-account/session-expired", Vec::new());
+        }
+    }
+}
+
 pub fn state_root() -> PathBuf {
     if let Some(path) = std::env::var_os("DSH_WEB_STATE_DIR").filter(|value| !value.is_empty()) {
         return PathBuf::from(path);
@@ -7778,7 +7824,15 @@ pub async fn compose_dispatcher_for_profile_host(
         profile.map(|profile| (profile, &mut dispatcher)),
     )
     .await?;
+    backend
+        .account
+        .install_tasks(Arc::new(WebAccountTasks(Arc::downgrade(&backend))));
     if let Some(profile) = profile {
+        if let Some(seat) = profile.get::<dsh_boot_app_boot::units::u093a::AccountCredentialSeat>(
+            dsh_boot_app_boot::units::u093a::ACCOUNT_CREDENTIALS_SERVICE,
+        ) {
+            seat.bind(Arc::new(backend.account.clone()));
+        }
         if let Some(subagents) = profile.get::<NativeSubagentService>("subagents.runtime") {
             let host = backend.agent_host.clone();
             subagents.bind_host(
@@ -9718,110 +9772,77 @@ fn finish_dispatcher(
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
-            Box::pin(async move { backend.account.get_state().await.map_err(|e| internal(e)) })
+            Box::pin(async move { backend.account.get_state().await.map_err(internal) })
+        })
+    });
+    register_stream(&mut dispatcher, "account", "watch", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { Ok(backend.account.watch().map(|frame| Ok(Some(frame))).boxed()) })
         })
     });
     register_unary(
         &mut dispatcher,
         "account",
         "startSignIn",
-        vec!["request"],
+        vec!["client", "callbackOrigin", "loginSource"],
         {
             let backend = backend.clone();
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    let client = decode::<Value>(&args, 0, "client")?;
+                    let origin = decode::<String>(&args, 1, "callbackOrigin")?;
+                    let source = decode::<String>(&args, 2, "loginSource")?;
                     backend
                         .account
-                        .start_sign_in(request)
+                        .start_sign_in(client, &origin, &source)
                         .await
-                        .map_err(|e| internal(e))
+                        .map_err(bad_request)
                 })
             })
         },
     );
-    register_unary(
-        &mut dispatcher,
-        "account",
-        "cancelSignIn",
-        vec!["request"],
-        {
+    register_unary(&mut dispatcher, "account", "cancelSignIn", vec!["attemptId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
             let backend = backend.clone();
+            Box::pin(async move {
+                let attempt = decode::<String>(&args, 0, "attemptId")?;
+                backend.account.cancel_sign_in(&attempt).await.map_err(internal)
+            })
+        })
+    });
+    for method in ["signOut", "getProfile", "getBalance"] {
+        let backend = backend.clone();
+        register_unary(
+            &mut dispatcher,
+            "account",
+            method,
+            vec!["client"],
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                    backend
-                        .account
-                        .cancel_sign_in(request)
-                        .await
-                        .map_err(|e| internal(e))
+                    let client = decode::<Value>(&args, 0, "client")?;
+                    let account = &backend.account;
+                    match method {
+                        "signOut" => account.sign_out(client).await,
+                        "getProfile" => account.get_profile(client).await,
+                        _ => account.get_balance(client).await,
+                    }
+                    .map_err(bad_request)
                 })
-            })
-        },
-    );
-    register_unary(&mut dispatcher, "account", "signOut", vec!["request"], {
+            }),
+        );
+    }
+    register_unary(&mut dispatcher, "account", "hasRunningAccountTasks", vec![], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .sign_out(request)
-                    .await
-                    .map_err(|e| internal(e))
-            })
+            Box::pin(async move { Ok(backend.account.has_running_account_tasks()) })
         })
     });
-    register_unary(&mut dispatcher, "account", "getProfile", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .get_profile(request)
-                    .await
-                    .map_err(|e| failure("account/unauthorized", e))
-            })
-        })
-    });
-    register_unary(&mut dispatcher, "account", "getBalance", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .get_balance(request)
-                    .await
-                    .map_err(|e| failure("account/unauthorized", e))
-            })
-        })
-    });
-    register_unary(
-        &mut dispatcher,
-        "account",
-        "hasRunningAccountTasks",
-        vec![],
-        {
-            let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
-                Box::pin(async move {
-                    backend
-                        .account
-                        .has_running_account_tasks()
-                        .await
-                        .map_err(|e| internal(e))
-                })
-            })
-        },
-    );
 
     dispatcher
 }

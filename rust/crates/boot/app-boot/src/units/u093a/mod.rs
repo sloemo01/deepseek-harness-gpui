@@ -54,6 +54,7 @@ pub use presets::{
 };
 pub use remote_connection::RemoteConnectionService;
 pub use session_log_factory::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
+pub use factories::{ACCOUNT_CREDENTIALS_SERVICE, AccountCredentialSeat};
 
 pub mod env;
 pub mod patch;

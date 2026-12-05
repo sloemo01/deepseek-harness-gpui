@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
-    CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
+    AccountCredentialProvider, AccountRequestCredential, CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
 };
 use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
 use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
@@ -273,6 +273,33 @@ impl LaunchEnvironment for ProcessLaunchEnvironment {
     }
 }
 
+/// Service key of the account credential seat the Host binds after boot.
+pub const ACCOUNT_CREDENTIALS_SERVICE: &str = "deepseekAccount.credentials";
+
+/// Late-bound account credential provider: the profile boots before the Host
+/// opens its account store, so `deepseekAuth` reads the provider per request.
+#[derive(Default)]
+pub struct AccountCredentialSeat(std::sync::OnceLock<Arc<dyn AccountCredentialProvider>>);
+
+impl AccountCredentialSeat {
+    /// Bind the Host's account service; later binds are ignored.
+    pub fn bind(&self, provider: Arc<dyn AccountCredentialProvider>) {
+        let _ = self.0.set(provider);
+    }
+}
+
+impl AccountCredentialProvider for AccountCredentialSeat {
+    fn resolve_request_credential<'a>(
+        &'a self,
+        endpoint: &'a str,
+    ) -> BoxedResultFuture<Option<AccountRequestCredential>> {
+        match self.0.get() {
+            Some(provider) => provider.resolve_request_credential(endpoint),
+            None => Box::pin(async { Ok(None) }),
+        }
+    }
+}
+
 struct DeepSeekAuthPlugin;
 
 #[async_trait]
@@ -282,12 +309,14 @@ impl Plugin for DeepSeekAuthPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        let seat = Arc::new(AccountCredentialSeat::default());
+        ctx.provide(ACCOUNT_CREDENTIALS_SERVICE, seat.clone())?;
         ctx.provide(
             "deepseekAuth",
             Arc::new(DeepSeekAuth::new(
                 Arc::new(EnvironmentCredentialResolver),
                 Arc::new(ProcessLaunchEnvironment),
-                None,
+                Some(seat),
             )),
         )?;
         Ok(())
