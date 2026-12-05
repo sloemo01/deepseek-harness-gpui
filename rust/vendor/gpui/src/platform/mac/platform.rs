@@ -190,7 +190,11 @@ impl MacPlatform {
         let dispatcher = Arc::new(MacDispatcher);
 
         #[cfg(feature = "font-kit")]
-        let text_system = Arc::new(crate::MacTextSystem::new());
+        let text_system: Arc<dyn PlatformTextSystem> = if super::super::shared_text::selected() {
+            Arc::new(super::super::shared_text::SharedTextSystem::new())
+        } else {
+            Arc::new(crate::MacTextSystem::new())
+        };
 
         #[cfg(not(feature = "font-kit"))]
         let text_system = Arc::new(crate::NoopTextSystem::new());

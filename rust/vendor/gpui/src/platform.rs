@@ -8,6 +8,9 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 
+#[cfg(target_os = "macos")]
+pub(crate) mod shared_text;
+
 #[cfg(any(
     all(
         any(target_os = "linux", target_os = "freebsd"),
