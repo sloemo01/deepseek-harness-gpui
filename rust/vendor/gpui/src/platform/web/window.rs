@@ -90,10 +90,35 @@ impl Drop for Listener {
     }
 }
 
+/// The renderer a window draws with: WebGL2, or `wgpu` once its device is
+/// ready (`None` until then, while frames are skipped).
+enum Renderer {
+    Gl(WebRenderer),
+    #[cfg(feature = "wgpu-renderer")]
+    Gpu(Option<crate::platform::gpu_renderer::GpuRenderer>),
+}
+
+/// Which renderer `localStorage["gpui-renderer"]` selects: `wgpu` (WebGPU,
+/// falling back to WebGL2 through `wgpu`), `wgpu-gl` (`wgpu` on WebGL2
+/// only), or anything else for the WebGL2 renderer.
+#[cfg(feature = "wgpu-renderer")]
+fn selected_gpu_backends() -> Option<::wgpu::Backends> {
+    let choice = web_sys::window()?
+        .local_storage()
+        .ok()??
+        .get_item("gpui-renderer")
+        .ok()??;
+    match choice.as_str() {
+        "wgpu" => Some(::wgpu::Backends::BROWSER_WEBGPU | ::wgpu::Backends::GL),
+        "wgpu-gl" => Some(::wgpu::Backends::GL),
+        _ => None,
+    }
+}
+
 struct WebWindowState {
     canvas: web_sys::HtmlCanvasElement,
     ime: web_sys::HtmlTextAreaElement,
-    renderer: WebRenderer,
+    renderer: Renderer,
     atlas: Arc<WebAtlas>,
     display: Rc<dyn PlatformDisplay>,
     logical_size: Size<Pixels>,
@@ -119,6 +144,8 @@ pub(crate) struct WebWindowInner {
     resize_observer: RefCell<Option<(web_sys::ResizeObserver, Closure<dyn FnMut(JsValue)>)>>,
     animation_frame: RefCell<Option<Closure<dyn FnMut(f64)>>>,
     animation_frame_id: Cell<Option<i32>>,
+    /// Render the next frame even if nothing changed, once.
+    force_render: Cell<bool>,
 }
 
 /// A gpui window backed by one `<canvas>`.
@@ -262,7 +289,17 @@ impl WebWindow {
     ) -> anyhow::Result<Self> {
         let canvas = find_or_create_canvas(&options);
         let ime = create_ime_textarea();
-        let renderer = WebRenderer::new(create_context(&canvas));
+        #[cfg(feature = "wgpu-renderer")]
+        let gpu_backends = selected_gpu_backends();
+        #[cfg(not(feature = "wgpu-renderer"))]
+        let gpu_backends: Option<()> = None;
+        // A canvas holds one kind of context, so WebGL2 is created only when
+        // `wgpu` is not drawing.
+        let renderer = match gpu_backends {
+            #[cfg(feature = "wgpu-renderer")]
+            Some(_) => Renderer::Gpu(None),
+            _ => Renderer::Gl(WebRenderer::new(create_context(&canvas))),
+        };
         let scale_factor = device_pixel_ratio();
         let logical_size = css_size(&canvas);
         let device_size = size(
@@ -300,8 +337,13 @@ impl WebWindow {
             resize_observer: RefCell::new(None),
             animation_frame: RefCell::new(None),
             animation_frame_id: Cell::new(None),
+            force_render: Cell::new(false),
         });
         WebWindowInner::install(&inner);
+        #[cfg(feature = "wgpu-renderer")]
+        if let Some(backends) = gpu_backends {
+            WebWindowInner::start_gpu_renderer(&inner, backends);
+        }
         Ok(Self(inner))
     }
 }
@@ -414,11 +456,47 @@ impl WebWindowInner {
         self.animation_frame_id.set(id);
     }
 
+    /// Create the `wgpu` device, which the browser hands out asynchronously,
+    /// and render once it is ready.
+    #[cfg(feature = "wgpu-renderer")]
+    fn start_gpu_renderer(this: &Rc<Self>, backends: ::wgpu::Backends) {
+        let (canvas, size) = {
+            let state = this.state.borrow();
+            (state.canvas.clone(), state.device_size)
+        };
+        let weak = Rc::downgrade(this);
+        wasm_bindgen_futures::spawn_local(async move {
+            let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
+                backends,
+                ..::wgpu::InstanceDescriptor::new_without_display_handle()
+            });
+            let result = match instance.create_surface(::wgpu::SurfaceTarget::Canvas(canvas)) {
+                Ok(surface) => {
+                    crate::platform::gpu_renderer::GpuRenderer::new(&instance, surface, size).await
+                }
+                Err(error) => Err(error.into()),
+            };
+            let renderer = match result {
+                Ok(renderer) => renderer,
+                Err(error) => {
+                    web_sys::console::error_1(&format!("gpui renderer: wgpu failed: {error:#}").into());
+                    return;
+                }
+            };
+            web_sys::console::log_1(&format!("gpui renderer: wgpu {}", renderer.describe()).into());
+            if let Some(inner) = weak.upgrade() {
+                inner.state.borrow_mut().renderer = Renderer::Gpu(Some(renderer));
+                inner.force_render.set(true);
+            }
+        });
+    }
+
     fn on_animation_frame(&self) {
+        let force_render = self.force_render.take();
         with_callback!(self, request_frame, |callback| callback(
             RequestFrameOptions {
                 require_presentation: false,
-                force_render: false,
+                force_render,
             }
         ));
         self.request_animation_frame();
@@ -907,8 +985,16 @@ impl PlatformWindow for WebWindow {
         let mut state = self.0.state.borrow_mut();
         let state = &mut *state;
         let device_size = state.device_size;
-        state.renderer.draw(scene, &state.atlas, device_size);
-        LAST_STATS.set(state.renderer.stats(&state.atlas));
+        match &mut state.renderer {
+            Renderer::Gl(renderer) => {
+                renderer.draw(scene, &state.atlas, device_size);
+                LAST_STATS.set(renderer.stats(&state.atlas));
+            }
+            #[cfg(feature = "wgpu-renderer")]
+            Renderer::Gpu(Some(renderer)) => renderer.draw(scene, device_size),
+            #[cfg(feature = "wgpu-renderer")]
+            Renderer::Gpu(None) => {}
+        }
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {

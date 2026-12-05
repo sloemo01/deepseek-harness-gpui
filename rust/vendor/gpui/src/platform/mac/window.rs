@@ -393,6 +393,9 @@ struct MacWindowState {
     blurred_view: Option<id>,
     display_link: Option<DisplayLink>,
     renderer: renderer::Renderer,
+    /// `wgpu` drawing into the Metal renderer's layer, when `GPUI_RENDERER=wgpu`.
+    #[cfg(feature = "wgpu-renderer")]
+    gpu: Option<crate::platform::gpu_renderer::GpuRenderer>,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
     event_callback: Option<Box<dyn FnMut(PlatformInput) -> crate::DispatchEventResult>>,
     activate_callback: Option<Box<dyn FnMut(bool)>>,
@@ -696,6 +699,8 @@ impl MacWindow {
                     bounds.size.map(|pixels| pixels.0),
                     false,
                 ),
+                #[cfg(feature = "wgpu-renderer")]
+                gpu: None,
                 request_frame_callback: None,
                 event_callback: None,
                 activate_callback: None,
@@ -726,6 +731,8 @@ impl MacWindow {
                 toggle_tab_bar_callback: None,
                 activated_least_once: false,
             })));
+            #[cfg(feature = "wgpu-renderer")]
+            start_gpu_renderer(&window);
 
             (*native_window).set_ivar(
                 WINDOW_STATE_IVAR,
@@ -1471,6 +1478,14 @@ impl PlatformWindow for MacWindow {
 
     fn draw(&self, scene: &crate::Scene) {
         let mut this = self.0.lock();
+        #[cfg(feature = "wgpu-renderer")]
+        if this.gpu.is_some() {
+            let size = this.content_size().to_device_pixels(this.scale_factor());
+            if let Some(gpu) = this.gpu.as_mut() {
+                gpu.draw(scene, size);
+            }
+            return;
+        }
         this.renderer.draw(scene);
     }
 
@@ -2077,6 +2092,40 @@ extern "C" fn close_window(this: &Object, _: Sel) {
         }
 
         let _: () = msg_send![super(this, class!(NSWindow)), close];
+    }
+}
+
+/// With `GPUI_RENDERER=wgpu`, draw through `wgpu` on the Metal renderer's
+/// layer instead of the Metal renderer; on failure the Metal renderer stays.
+#[cfg(feature = "wgpu-renderer")]
+fn start_gpu_renderer(window: &MacWindow) {
+    if std::env::var_os("GPUI_RENDERER").is_none_or(|value| value != "wgpu") {
+        return;
+    }
+    let mut state = window.0.lock();
+    let size = state.content_size().to_device_pixels(state.scale_factor());
+    let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
+        backends: ::wgpu::Backends::METAL,
+        ..::wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let layer = state.renderer.layer_ptr() as *mut c_void;
+    // SAFETY: the layer is the window's backing layer, owned by the Metal
+    // renderer, which lives as long as the window state holding the surface.
+    let surface = unsafe {
+        instance.create_surface_unsafe(::wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
+    };
+    let result = surface.map_err(anyhow::Error::from).and_then(|surface| {
+        futures::executor::block_on(crate::platform::gpu_renderer::GpuRenderer::new(
+            &instance, surface, size,
+        ))
+    });
+    match result {
+        Ok(gpu) => {
+            log::info!("gpui renderer: wgpu {}", gpu.describe());
+            eprintln!("gpui renderer: wgpu {}", gpu.describe());
+            state.gpu = Some(gpu);
+        }
+        Err(error) => log::error!("gpui renderer: wgpu failed, using Metal: {error:#}"),
     }
 }
 
