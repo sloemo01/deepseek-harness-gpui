@@ -1041,7 +1041,15 @@ impl AgentPresetSectionView {
                 style::settings_card_fill(&p)
             })
             .when(!row.is_default, |el| {
-                el.hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                // `.card` fades `background` over 160 ms.
+                dsh_ui_prelude::hover_fade::fade_bg(
+                    el,
+                    format!("preset-card-fade-{}", row.id),
+                    style::settings_card_fill(&p).into(),
+                    p.alias_interactive_bg_hover.into(),
+                    160,
+                    window,
+                )
             })
             .child(body)
             .child(

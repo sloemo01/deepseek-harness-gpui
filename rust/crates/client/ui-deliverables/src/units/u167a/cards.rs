@@ -363,8 +363,9 @@ impl Render for ChangedFilesCard {
             .cursor_pointer()
             .track_focus(&header_focus)
             .tab_index(0)
-            .focus_ring(cx)
-            .hover(move |s| s.bg(p.alias_card_fill_hover))
+            .focus_ring(cx);
+        // `button.header` fades `background-color` over 120 ms.
+        let mut header = dsh_ui_prelude::hover_fade::fade_bg(header, "changed-files-header", p.alias_card_fill.into(), p.alias_card_fill_hover.into(), 120, window)
             .child(
                 div()
                     .flex_none()
@@ -765,7 +766,7 @@ impl DeliveredFilesCard {
 }
 
 impl Render for DeliveredFilesCard {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let ty = theme.typography.clone();
@@ -921,7 +922,7 @@ impl Render for DeliveredFilesCard {
                         )
                     }),
                 };
-                render_actions(owner, _window, cx)
+                render_actions(owner, window, cx)
             });
             let hovered = self.hovered_file == Some((file.seq, file.index));
             let description_text = if phase.is_none() && hovered {
@@ -958,8 +959,9 @@ impl Render for DeliveredFilesCard {
                 .cursor_pointer()
                 .track_focus(&focus_handle)
                 .tab_index(0)
-                .focus_ring(cx)
-                .hover(move |s| s.bg(p.alias_card_fill_hover))
+                .focus_ring(cx);
+            // `.file` fades `background-color` over 120 ms.
+            let card = dsh_ui_prelude::hover_fade::fade_bg(card, format!("presented-file-{}-{}", file.seq, file.index), p.alias_card_fill.into(), p.alias_card_fill_hover.into(), 120, window)
                 .child(
                     div()
                         .flex_none()

@@ -169,6 +169,7 @@ fn chip(
     disabled: bool,
     copy: FeedbackCopy,
     edit: CategoryAction,
+    window: Option<&Window>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -199,6 +200,7 @@ fn chip(
         })
         .child(copy.category(category));
     if !disabled {
+        let faded = window.is_some();
         let key_edit = edit.clone();
         element = element
             .cursor_pointer()
@@ -211,6 +213,8 @@ fn chip(
                         .bg(p.alias_button_primary_fill)
                         .border_color(p.alias_button_primary_fill)
                         .text_color(p.alias_label_primary_foreground)
+                } else if faded {
+                    style.text_color(p.alias_label_primary)
                 } else {
                     style
                         .bg(p.alias_interactive_bg_hover)
@@ -224,6 +228,17 @@ fn chip(
                     cx.stop_propagation();
                 }
             });
+        if !selected && let Some(window) = window {
+            // `.chip` fades `background-color` over 120 ms.
+            element = dsh_ui_prelude::hover_fade::fade_bg(
+                element,
+                format!("feedback-category-fade-{}", category as u32),
+                gpui::transparent_black(),
+                p.alias_interactive_bg_hover.into(),
+                120,
+                window,
+            );
+        }
     } else {
         element = element.cursor_default().opacity(0.4);
     }
@@ -331,6 +346,7 @@ pub fn feedback_dialog(
         failure_override,
         None,
         static_detail(state, copy, cx),
+        None,
         cx,
     )
 }
@@ -347,6 +363,7 @@ pub fn feedback_dialog_with_detail(
     failure_override: Option<String>,
     close_focus: Option<gpui::FocusHandle>,
     detail: AnyElement,
+    window: Option<&Window>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -415,6 +432,7 @@ pub fn feedback_dialog_with_detail(
                     state.submitting,
                     copy,
                     edit_category.clone(),
+                    window,
                     cx,
                 )
             })

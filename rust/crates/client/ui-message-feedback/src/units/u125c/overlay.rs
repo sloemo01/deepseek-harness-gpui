@@ -365,6 +365,7 @@ impl Render for FeedbackDialogView {
                 None,
                 Some(self.close_focus.clone()),
                 detail,
+                Some(window),
                 cx,
             ));
         }

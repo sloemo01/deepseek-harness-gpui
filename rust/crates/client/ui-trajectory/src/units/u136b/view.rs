@@ -2497,6 +2497,7 @@ impl TrajectoryTable {
         request_numbers: &std::collections::HashMap<String, u32>,
         request_runs: &std::collections::HashMap<u32, usize>,
         timeline_focus: Option<&BTreeSet<u32>>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
@@ -2917,8 +2918,19 @@ impl TrajectoryTable {
                 .focusable()
                 .tab_index(0)
                 .focus_ring(cx)
-                .when(!selected, |row| {
+                .when(!selected && !is_summary, |row| {
                     row.hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
+                })
+                .when(!selected && is_summary, |row| {
+                    // `tr[data-collapsed-summary]` fades `background-color` over 120 ms.
+                    dsh_ui_prelude::hover_fade::fade_bg(
+                        row,
+                        format!("trajectory-summary-fade-{row_id}"),
+                        dsh_ui_prelude::gpui::transparent_black(),
+                        cx.theme().palette.alias_interactive_bg_hover.into(),
+                        120,
+                        window,
+                    )
                 })
                 .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                     if event.click_count() > 1 && this.toggle_from_double_click(&record_click, cx) {
@@ -4014,7 +4026,7 @@ fn kind_tag(kind: TrajectoryCellKind, narrow: bool, t: Translator, cx: &App) -> 
 }
 
 impl Render for TrajectoryTable {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         if !self.scroll_initialized && !self.snapshot.history_loading {
             self.scroll_initialized = true;
@@ -4232,6 +4244,7 @@ impl Render for TrajectoryTable {
                 &request_numbers,
                 &request_runs,
                 timeline_focus_indexes.as_ref(),
+                window,
                 cx,
             ));
         }
