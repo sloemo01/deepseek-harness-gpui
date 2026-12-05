@@ -820,6 +820,14 @@ The optional experimental Inspector distributes a locally compiled copy of [chro
 
 The native macOS client's Browser page annotator ([\`annotate.js\`](rust/crates/client/ui-sidebar-browser/src/units/u169b/annotate.js)) follows the interaction design of [Agentation](https://www.agentation.com/) by Benji Taylor: point at page elements, attach notes, and hand the agent Markdown with selectors and positions. The annotator is written independently for this repository and contains no Agentation code; Agentation itself is licensed under PolyForm Shield 1.0.0 and is not distributed.
 
+## Native client UI annotator
+
+The native macOS client's developer build (the \`agentation\` Cargo feature, not in release builds) adapts [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) at commit \`6a958c2\` in [\`rust/crates/client/agentation\`](rust/crates/client/agentation/UPSTREAM.md): it picks an element of the client's own UI and describes its Rust call site, bounds and written style for the agent. The floating annotation toolbar follows gpui-agentation's toolbar in the DSH design system. The crate keeps these MIT notices:
+
+\`\`\`text
+${readFileSync(resolve(root, 'rust/crates/client/agentation/LICENSE'), 'utf8').trimEnd()}
+\`\`\`
+
 ${renderClaudeDistribution(claudeDistribution)}
 ${kitRuntime ? `
 ## LibreOffice conversion kit

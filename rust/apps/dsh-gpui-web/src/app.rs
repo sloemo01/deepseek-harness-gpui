@@ -108,6 +108,8 @@ mod tool_call;
 mod tool_cards;
 mod trajectory;
 mod trajectory_feed;
+#[cfg(all(target_os = "macos", feature = "agentation"))]
+mod ui_feedback;
 mod trigger;
 mod turn_rail;
 mod voice;
@@ -343,6 +345,10 @@ impl Hero {
         let composer =
             cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
         let hero = cx.entity().downgrade();
+        #[cfg(all(target_os = "macos", feature = "agentation"))]
+        if main {
+            ui_feedback::install(hero.clone(), cx);
+        }
         composer.read(cx).editor().update(cx, |input, _| {
             input.set_paste_hook(move |window, cx| {
                 let files = crate::platform::clipboard_files(cx);

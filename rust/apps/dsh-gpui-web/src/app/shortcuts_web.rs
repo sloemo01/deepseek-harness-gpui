@@ -33,13 +33,23 @@ struct Command {
 /// Commands only the desktop app has: the Web profile disables the Browser
 /// plugin, and the desktop profile binds its command to Cmd/Ctrl+T.
 #[cfg(not(target_arch = "wasm32"))]
-const DESKTOP_COMMANDS: &[Command] = &[Command {
-    id: "browser.new",
-    label: "Browser",
-    aliases: &["browser", "new browser tab"],
-    code: "KeyT",
-    extra: None,
-}];
+const DESKTOP_COMMANDS: &[Command] = &[
+    Command {
+        id: "browser.new",
+        label: "Browser",
+        aliases: &["browser", "new browser tab"],
+        code: "KeyT",
+        extra: None,
+    },
+    #[cfg(all(target_os = "macos", feature = "agentation"))]
+    Command {
+        id: "ui.annotate",
+        label: "Annotate the app's UI",
+        aliases: &["annotate ui", "ui feedback", "inspector"],
+        code: "KeyI",
+        extra: Some(Modifier::Shift),
+    },
+];
 #[cfg(target_arch = "wasm32")]
 const DESKTOP_COMMANDS: &[Command] = &[];
 
@@ -512,6 +522,8 @@ impl Hero {
             Some(TERMINAL_NEW) if session().is_some() => self.open_terminal(None, window, cx),
             // The Browser needs no session; the home page offers it on its Start page.
             Some("browser.new") => self.open_browser(window, cx),
+            #[cfg(all(target_os = "macos", feature = "agentation"))]
+            Some("ui.annotate") => super::ui_feedback::toggle(window, cx),
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }

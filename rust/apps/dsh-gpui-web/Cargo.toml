@@ -32,6 +32,8 @@ path = "src/bin/dsh-native.rs"
 [features]
 native-text-fixture = []
 composer-e2e = ["dep:dsh-test-support-llm-mock-server"]
+# Annotate the native client's own UI for the agent (Cmd+Shift+I); a developer tool, off in releases.
+agentation = ["dep:dsh-client-agentation"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 brotli = "7"
@@ -43,6 +45,7 @@ tokio = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 async-channel = "2"
+dsh-client-agentation = { path = "../../crates/client/agentation", optional = true }
 url = "2"
 
 [dependencies]

@@ -1,0 +1,10 @@
+[package]
+name = "dsh-client-agentation"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Pick native client UI elements and describe them for the agent; adapted from gpui-agentation"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui = { workspace = true, features = ["inspector"] }

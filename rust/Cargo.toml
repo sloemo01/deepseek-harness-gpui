@@ -11,6 +11,7 @@ members = [
     "apps/dsh-gpui-web/web-sys-native",
     "apps/plugin-market-generator",
     "apps/web",
+    "crates/client/agentation",
     "crates/account/deepseek-account",
     "crates/account/deepseek-auth",
     "crates/acp/acp",
