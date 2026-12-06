@@ -849,6 +849,7 @@ pub(crate) struct DesktopProfileRuntime {
 /// Compose the native browser/desktop command plane and register its unary
 /// Remote endpoints on the desktop Host router. The returned gateway is also
 /// installed as the `/api/remote.mux` stream owner.
+#[allow(clippy::too_many_arguments)]
 pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
@@ -858,6 +859,99 @@ pub async fn install_desktop_remote(
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
     profile: Option<DesktopProfileRuntime>,
+) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    install_desktop_remote_with(
+        router,
+        state_root,
+        llm_runtime,
+        default_model,
+        agent_presets,
+        permission_presets,
+        plugin_manager,
+        profile,
+        DesktopEarlyState::default(),
+    )
+    .await
+}
+
+/// The endpoints and streams a staged desktop Host serves before its profile
+/// has booted: `session/list` from the verified list index once the booted
+/// composition's fingerprint is known, and `workspace/follow` from the stores
+/// the backend later owns.
+pub fn install_desktop_early_remote(
+    router: RpcRouter,
+    state_root: &Path,
+    stores: Arc<dsh_app_web::backend::BackendStores>,
+    composition: tokio::sync::watch::Receiver<Option<Option<String>>>,
+) -> anyhow::Result<RpcRouter> {
+    let surface = Arc::new(dsh_app_web::backend::EarlySurface::new(state_root, stores));
+    let mut router = router.with_early_streams(
+        surface.workspace_gateway(),
+        vec!["workspace/follow".to_owned()],
+    );
+    router
+        .register_early(
+            "session/list",
+            Arc::new(EarlySessionList {
+                surface,
+                composition,
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    Ok(router)
+}
+
+/// `session/list` before the backend opens. It answers only the argument-free
+/// request (`{"args": {}}`) and only while every row is served by the verified index under the
+/// record of the composition being booted; otherwise the backend answers.
+struct EarlySessionList {
+    surface: Arc<dsh_app_web::backend::EarlySurface>,
+    composition: tokio::sync::watch::Receiver<Option<Option<String>>>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlySessionList {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if payload.as_ref() != Some(&json!({ "args": {} })) {
+            return None;
+        }
+        let mut composition = self.composition.clone();
+        // A boot that fails before composing drops the sender; the request
+        // then defers to the (abandoned) full surface.
+        let fingerprint = composition
+            .wait_for(Option::is_some)
+            .await
+            .ok()?
+            .clone()
+            .flatten()?;
+        let value = self.surface.session_list(&fingerprint).await?;
+        Some(Ok(Some(value)))
+    }
+}
+
+/// State a staged desktop Host shares with its full Remote surface.
+#[derive(Default)]
+pub struct DesktopEarlyState {
+    /// Stores the Host opened before its profile booted.
+    pub stores: Option<Arc<dsh_app_web::backend::BackendStores>>,
+    /// Fingerprint of the booted composition, under which the backend
+    /// records the inputs its list rows are keyed on.
+    pub composition_fingerprint: Option<String>,
+}
+
+/// [`install_desktop_remote`] over stores and a composition fingerprint the
+/// Host prepared before its profile booted.
+#[allow(clippy::too_many_arguments)]
+pub async fn install_desktop_remote_with(
+    router: &mut RpcRouter,
+    state_root: &Path,
+    llm_runtime: Option<Arc<LlmRuntime>>,
+    default_model: Option<Arc<AgentDefaultModelConfig>>,
+    agent_presets: Option<Arc<AgentPresetRegistry>>,
+    permission_presets: Option<PermissionPresetComposition>,
+    plugin_manager: Option<Arc<PluginManager>>,
+    profile: Option<DesktopProfileRuntime>,
+    early: DesktopEarlyState,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let profile_tooling = profile
         .as_ref()
@@ -895,6 +989,7 @@ pub async fn install_desktop_remote(
             profile_credentials: profile
                 .as_ref()
                 .and_then(|profile| profile.credentials.clone()),
+            stores: early.stores,
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
@@ -993,6 +1088,9 @@ pub async fn install_desktop_remote(
         });
         register(router, &endpoint, target)?;
     }
+    if let Some(fingerprint) = &early.composition_fingerprint {
+        backend.record_list_profile(fingerprint);
+    }
 
     Ok(gateway)
 }
@@ -1085,6 +1183,60 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 64 * 1024).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn early_session_list_answers_the_client_request_before_install() {
+        let root = tempfile::tempdir().unwrap();
+        let stores = dsh_app_web::backend::BackendStores::open(root.path())
+            .await
+            .expect("stores open");
+        // A full boot of composition "booted" records its list inputs.
+        let mut full = RpcRouter::new(Arc::new(Admit));
+        install_desktop_remote_with(
+            &mut full,
+            root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            DesktopEarlyState {
+                stores: Some(stores.clone()),
+                composition_fingerprint: Some("booted".into()),
+            },
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let (composed, composition) = tokio::sync::watch::channel(None);
+        let early = install_desktop_early_remote(
+            RpcRouter::new(Arc::new(Admit)),
+            root.path(),
+            stores,
+            composition,
+        )
+        .expect("early surface installs");
+        let (state, installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        composed.send_replace(Some(Some("booted".into())));
+        let listed = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state.clone(), "session/list", json!({})),
+        )
+        .await
+        .expect("the early surface answers without the full surface");
+        assert_eq!(listed["result"], json!({"ok": true, "value": {"items": []}}));
+        // A composition without a record defers to the installed surface.
+        composed.send_replace(Some(Some("changed".into())));
+        let deferred = tokio::spawn(unary(state.clone(), "session/list", json!({})));
+        tokio::task::yield_now().await;
+        assert!(!deferred.is_finished());
+        installer.install(full, None);
+        assert_eq!(
+            deferred.await.unwrap()["result"],
+            json!({"ok": true, "value": {"items": []}})
+        );
     }
 
     #[tokio::test]

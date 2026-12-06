@@ -24,6 +24,10 @@ use serde_json::{Value, json};
 
 const VERSION: u64 = 3;
 
+/// The composition record beside the rows. An encoded segment writes `~`
+/// only before four hex digits, so no row entry can share this name.
+const PROFILE_FILENAME: &str = "~profile.json";
+
 /// Summary keys whose wire view reads only its fold state (the Session's
 /// events and header), audited per unit.
 pub(crate) const LOG_ONLY_SUMMARY_KEYS: &[&str] = &[
@@ -88,10 +92,55 @@ impl SessionListIndex {
     /// Store `row` for `session_id` under `key`, atomically replacing any
     /// earlier entry. Failure only costs a later decode.
     pub(crate) fn write(&self, session_id: &str, key: &Value, row: Value) {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
         let Some(path) = self.entry(session_id) else {
             return;
         };
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            return;
+        };
+        self.write_file(name, &json!({ "key": key, "row": row }));
+    }
+
+    /// The summary keys and view inputs recorded for the composition with
+    /// `fingerprint`, as [`Self::key`] takes them.
+    pub(crate) fn profile(&self, fingerprint: &str) -> Option<(Vec<String>, Value)> {
+        let bytes = std::fs::read(self.root.join(PROFILE_FILENAME)).ok()?;
+        let record: Value = serde_json::from_slice(&bytes).ok()?;
+        if record.get("version") != Some(&json!(VERSION))
+            || record.get("fingerprint").and_then(Value::as_str) != Some(fingerprint)
+        {
+            return None;
+        }
+        let keys = serde_json::from_value(record.get("summaryKeys")?.clone()).ok()?;
+        Some((keys, record.get("viewInputs")?.clone()))
+    }
+
+    /// Record the summary keys and view inputs a booted composition with
+    /// `fingerprint` produced. Returns `false` when a record under the same
+    /// fingerprint held different values: the fingerprint then misses an input
+    /// those values depend on, and the record is replaced.
+    pub(crate) fn record_profile(
+        &self,
+        fingerprint: &str,
+        summary_keys: &[String],
+        view_inputs: &Value,
+    ) -> bool {
+        let consistent = match self.profile(fingerprint) {
+            Some((keys, inputs)) => keys == summary_keys && &inputs == view_inputs,
+            None => true,
+        };
+        let record = json!({
+            "version": VERSION,
+            "fingerprint": fingerprint,
+            "summaryKeys": summary_keys,
+            "viewInputs": view_inputs,
+        });
+        self.write_file(PROFILE_FILENAME, &record);
+        consistent
+    }
+
+    fn write_file(&self, name: &str, value: &Value) {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         if std::fs::create_dir_all(&self.root).is_err() {
             return;
         }
@@ -100,11 +149,11 @@ impl SessionListIndex {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let Ok(bytes) = serde_json::to_vec(&json!({ "key": key, "row": row })) else {
+        let Ok(bytes) = serde_json::to_vec(value) else {
             return;
         };
-        if std::fs::write(&tmp, bytes).is_err() || std::fs::rename(&tmp, &path).is_err() {
-            // Best effort: the row is recomputed from the log next time.
+        if std::fs::write(&tmp, bytes).is_err() || std::fs::rename(&tmp, self.root.join(name)).is_err() {
+            // Best effort: a missing entry only costs a later decode.
             let _ = std::fs::remove_file(&tmp);
         }
     }
@@ -153,6 +202,26 @@ fn directory_identity(dir: &Path) -> Value {
     json!([dir.to_string_lossy(), entries])
 }
 
+/// A SHA-256 over the running executable's identity and `inputs`, the
+/// values a profile's composition is computed from; `None` when the
+/// executable's identity is unknown. Only the digest is ever stored, so
+/// secrets among the inputs (configured keys, the launch environment) never
+/// reach the index.
+pub fn composition_fingerprint(inputs: &Value) -> Option<String> {
+    use sha2::Digest as _;
+    let build = build_identity();
+    if build.is_null() {
+        return None;
+    }
+    let bytes = serde_json::to_vec(&json!({ "version": VERSION, "build": build, "inputs": inputs })).ok()?;
+    Some(
+        sha2::Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+    )
+}
+
 fn build_identity() -> &'static Value {
     static BUILD: OnceLock<Value> = OnceLock::new();
     BUILD.get_or_init(|| {
@@ -161,4 +230,28 @@ fn build_identity() -> &'static Value {
             .map(|(metadata, path)| json!([path.to_string_lossy(), identity(&metadata)]))
             .unwrap_or(Value::Null)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_composition_record_is_served_only_for_its_fingerprint_and_reports_contradictions() {
+        let root = tempfile::tempdir().unwrap();
+        let index = SessionListIndex::new(root.path());
+        let keys = vec!["title".to_owned()];
+        let inputs = json!({});
+        assert_eq!(index.profile("a"), None);
+        assert!(index.record_profile("a", &keys, &inputs));
+        assert_eq!(index.profile("a"), Some((keys.clone(), inputs.clone())));
+        assert_eq!(index.profile("b"), None);
+        // The same fingerprint recording the same values is consistent.
+        assert!(index.record_profile("a", &keys, &inputs));
+        // Different values under one fingerprint are a contradiction; the
+        // newer values replace the record.
+        let changed = json!({ "permissions": "other" });
+        assert!(!index.record_profile("a", &keys, &changed));
+        assert_eq!(index.profile("a"), Some((keys, changed)));
+    }
 }

@@ -56,6 +56,10 @@ pub struct RuntimeBootOptions {
     /// Desktop uses this for its project profile; CLI named profiles use `None`.
     pub profile_directory: Option<PathBuf>,
     pub profile_name: String,
+    /// Receives the composition fingerprint as soon as the profile is
+    /// composed, before activation (`None` inside when the executable's
+    /// identity is unknown).
+    pub composed: Option<Arc<watch::Sender<Option<Option<String>>>>>,
 }
 
 /// Permission-preset facts committed by the composed profile before activation consumes it.
@@ -74,6 +78,9 @@ pub struct RuntimeBoot {
     /// Composed `dsh-permission-presets` service facts when the profile declares it.
     pub permission_presets: Option<PermissionPresetComposition>,
     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+    /// Digest of the executable and every composition input; `None` when the
+    /// executable's identity is unknown.
+    pub composition_fingerprint: Option<String>,
     ready: Arc<AppReady>,
     exit_requests: watch::Receiver<Option<u8>>,
 }
@@ -397,6 +404,13 @@ async fn permission_preset_composition(
     }))
 }
 
+/// Variables only the native client reads (launch tracing and its replay
+/// and tree diagnostics), which differ per launch and never reach the
+/// composition, so they stay out of the composition fingerprint.
+fn client_only_variable(name: &str) -> bool {
+    name == "DSH_LAUNCH_TRACE" || name.starts_with("DSH_NATIVE_")
+}
+
 fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment, Vec<String>)> {
     let mut warnings = Vec::new();
     let environment = environment(&options.cwd, &options.home, std::env::vars(), |warning| {
@@ -433,6 +447,26 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         "profile boot: composition settled"
     );
     let (environment, mut warnings) = launch_environment(&options)?;
+    let composition_fingerprint = dsh_app_web::composition_fingerprint(&serde_json::json!({
+        "profile": options.profile_name,
+        "directory": composition.directory,
+        "entries": composition.tree.entries,
+        "layers": composition.layers.iter().map(|layer| &layer.patches).collect::<Vec<_>>(),
+        "environment": environment
+            .values()
+            .into_iter()
+            .filter(|(name, _)| !client_only_variable(name))
+            .collect::<std::collections::BTreeMap<_, _>>(),
+        "cwd": options.cwd,
+        "home": options.home,
+        "install": options.install_directory,
+        "overlays": options.overlays,
+        "args": options.args,
+        "platform": [std::env::consts::OS, std::env::consts::ARCH],
+    }));
+    if let Some(composed) = &options.composed {
+        composed.send_replace(Some(composition_fingerprint.clone()));
+    }
     let scope = EvalScope {
         env: environment.values(),
         cwd: Some(options.cwd.clone()),
@@ -653,6 +687,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         boot_diff,
         permission_presets,
         provider_settings,
+        composition_fingerprint,
         ready,
         exit_requests,
     })

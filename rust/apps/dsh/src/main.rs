@@ -406,6 +406,7 @@ async fn serve_web(
         required_entries: None,
         profile_directory: None,
         profile_name: profile,
+        composed: None,
     }));
     let mut boot = boot;
     let runtime = tokio::select! {

@@ -23,6 +23,7 @@ pub mod remote_connection;
 pub mod schedule;
 pub mod session_content;
 mod session_list_index;
+pub use session_list_index::composition_fingerprint;
 pub(crate) mod session_trash;
 pub(crate) mod shortcuts;
 pub mod skill_assets;

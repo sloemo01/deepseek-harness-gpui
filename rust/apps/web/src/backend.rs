@@ -746,6 +746,294 @@ fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) 
     }
 }
 
+/// Wire view of `workspace` without its trashed sessions.
+fn untrashed_workspace_view(
+    trash: &crate::session_trash::TrashStore,
+    workspace: &dsh_workspace_workspace::units::u036b::Workspace,
+) -> WorkspaceView {
+    let mut view = workspace_view(workspace);
+    let trashed = trash.ids();
+    if !trashed.is_empty() {
+        view.session_ids.retain(|id| !trashed.contains(id));
+    }
+    view
+}
+
+/// The Workspace browser baseline without trashed sessions.
+fn workspace_baseline(
+    workspace: &WorkspaceRegistry,
+    trash: &crate::session_trash::TrashStore,
+) -> WorkspaceBaseline {
+    WorkspaceBaseline {
+        items: workspace
+            .list()
+            .iter()
+            .map(|workspace| untrashed_workspace_view(trash, workspace))
+            .collect(),
+        archived_session_ids: workspace
+            .archived_session_ids()
+            .into_iter()
+            .map(|id| id.as_str().to_owned())
+            .filter(|id| !trash.contains(id))
+            .collect(),
+        pinned_session_ids: workspace
+            .pinned_session_ids()
+            .into_iter()
+            .map(|id| id.as_str().to_owned())
+            .filter(|id| !trash.contains(id))
+            .collect(),
+    }
+}
+
+/// Ids hidden from lists: trashed sessions and their subagents.
+fn trash_hidden(
+    trash: &crate::session_trash::TrashStore,
+    headers: &[&CoreSessionHeader],
+) -> HashSet<String> {
+    let trashed = trash.ids();
+    if trashed.is_empty() {
+        return trashed;
+    }
+    let parents = headers
+        .iter()
+        .map(|header| {
+            (
+                header.id.as_str(),
+                header
+                    .origin
+                    .as_ref()
+                    .and_then(|_| header.parent_session.as_ref().map(|id| id.as_str())),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let mut hidden = trashed.clone();
+    for header in headers {
+        let mut current = Some(header.id.as_str());
+        while let Some(id) = current {
+            if trashed.contains(id) {
+                hidden.insert(header.id.as_str().to_owned());
+                break;
+            }
+            current = parents.get(id).copied().flatten();
+        }
+    }
+    hidden
+}
+
+/// The stores a Session list reads.
+struct ListStores<'a> {
+    persistence: &'a JsonlSessionPersistence,
+    trash: &'a crate::session_trash::TrashStore,
+    index: &'a crate::session_list_index::SessionListIndex,
+    sessions_root: PathBuf,
+}
+
+/// The log-derived fields of one list row.
+struct DecodedListRow {
+    updated_at: i64,
+    blank: bool,
+    projections: Option<SessionProjectionHints>,
+}
+
+/// What a Session list reads besides its stores: live Sessions, and the log
+/// decode a row falls back to when the verified index misses it.
+#[async_trait]
+trait ListRowSource: Send + Sync {
+    /// Whether the Session folds from a live attachment; the index never
+    /// serves such a row.
+    fn live(&self, header: &CoreSessionHeader) -> bool;
+    /// Whether the Session has a materialized agent.
+    fn agent_available(&self, header: &CoreSessionHeader) -> bool;
+    /// Whether the Session's agent is running.
+    fn running(&self, header: &CoreSessionHeader) -> bool;
+    /// Decode a row the index missed. `None` refuses the whole list;
+    /// `Some(None)` is a log that cannot be read, listed from its header.
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>>;
+}
+
+#[async_trait]
+impl ListRowSource for BrowserBackend {
+    fn live(&self, header: &CoreSessionHeader) -> bool {
+        self.runtime.materialized_session(&header.id).is_some()
+            || self.projections.facade_of(&header.id).is_some()
+    }
+
+    fn agent_available(&self, header: &CoreSessionHeader) -> bool {
+        self.runtime.materialized_session(&header.id).is_some()
+    }
+
+    fn running(&self, header: &CoreSessionHeader) -> bool {
+        CommandAgentResolver::live_agent(&self.agent_host, header.id.as_str())
+            .is_some_and(|agent| agent.status() == "running")
+    }
+
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
+        let Ok((header, events)) = self.read_session(id).await else {
+            return Some(None);
+        };
+        Some(Some(DecodedListRow {
+            updated_at: list_updated_at(header.created_at as i64, &events),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            projections: self.projection_hints_for_session(id, &header, Arc::new(events)),
+        }))
+    }
+}
+
+/// Session-list rows, newest first: the listed Sessions, or only the trashed
+/// roots when `trashed_only`. Cold rows come from the verified index while
+/// every file they were computed from is unchanged; `None` when `source`
+/// refuses to decode a row the index missed.
+async fn list_rows(
+    stores: &ListStores<'_>,
+    summary_keys: &[String],
+    view_inputs: &Value,
+    source: &dyn ListRowSource,
+    trashed_only: bool,
+) -> Result<Option<Vec<SessionSummary>>, RemoteFailure> {
+    let snapshots = stores
+        .persistence
+        .list()
+        .await
+        .map_err(|error| failure("session/list-failed", error.to_string()))?;
+    let headers = snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>();
+    let hidden = trash_hidden(stores.trash, &headers);
+    let trashed = stores.trash.ids();
+    let session_dir = |header: &CoreSessionHeader| {
+        dsh_session_session_persistence_jsonl::session_dir(
+            &stores.sessions_root,
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .ok()
+    };
+    let dirs_by_id = snapshots
+        .iter()
+        .filter_map(|snapshot| {
+            Some((snapshot.header.id.as_str().to_owned(), session_dir(&snapshot.header)?))
+        })
+        .collect::<HashMap<_, _>>();
+    let mut children = HashMap::<&str, Vec<&str>>::new();
+    for snapshot in &snapshots {
+        if let Some(parent) = &snapshot.header.parent_session {
+            children
+                .entry(parent.as_str())
+                .or_default()
+                .push(snapshot.header.id.as_str());
+        }
+    }
+    // The files a row's log-derived fields depend on: the Session's own
+    // directory, its parent's and its children's. `None` when one of them
+    // cannot be named, which disables the index for that row.
+    let related_dirs = |header: &CoreSessionHeader| -> Option<Vec<PathBuf>> {
+        let id = header.id.as_str();
+        let mut dirs = vec![dirs_by_id.get(id)?.clone()];
+        if let Some(parent) = &header.parent_session {
+            dirs.push(dirs_by_id.get(parent.as_str())?.clone());
+        }
+        for child in children.get(id).into_iter().flatten() {
+            dirs.push(dirs_by_id.get(*child)?.clone());
+        }
+        Some(dirs)
+    };
+    let mut items = Vec::new();
+    for snapshot in &snapshots {
+        let header = &snapshot.header;
+        let id = header.id.as_str();
+        let wanted = if trashed_only {
+            trashed.contains(id)
+        } else {
+            !hidden.contains(id)
+        };
+        if !wanted {
+            continue;
+        }
+        let mut updated_at = header.created_at as i64;
+        let mut blank = snapshot.event_count.unwrap_or(0) == 0;
+        let mut projections = None;
+        // Live Sessions fold from their attachment; only cold rows use the index.
+        let index_key = (!source.live(header))
+            .then(|| related_dirs(header))
+            .flatten()
+            .and_then(|dirs| {
+                stores
+                    .index
+                    .key(summary_keys, view_inputs, &dirs)
+                    .map(|key| (key, dirs))
+            });
+        let indexed = index_key
+            .as_ref()
+            .and_then(|(key, _)| stores.index.read(id, key))
+            .and_then(|row| serde_json::from_value::<IndexedListRow>(row).ok());
+        if let Some(row) = indexed {
+            updated_at = row.updated_at;
+            blank = row.blank;
+            projections = row.projections;
+        } else {
+            let Some(decoded) = source.decode(id).await else {
+                return Ok(None);
+            };
+            if let Some(row) = decoded {
+                updated_at = row.updated_at;
+                blank = row.blank;
+                projections = row.projections;
+                // Store the row only when no file changed while it was computed.
+                if let Some((key, dirs)) = &index_key
+                    && stores.index.key(summary_keys, view_inputs, dirs).as_ref() == Some(key)
+                    && let Ok(row) = serde_json::to_value(IndexedListRow {
+                        updated_at,
+                        blank,
+                        projections: projections.clone(),
+                    })
+                {
+                    stores.index.write(id, key, row);
+                }
+            }
+        }
+        items.push(SessionSummary {
+            agent_available: source.agent_available(header),
+            format_status: None,
+            session_id: id.into(),
+            updated_at,
+            running: source.running(header),
+            blank,
+            parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
+            origin: header.origin.as_ref().map(|_| {
+                dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent
+            }),
+            cwd: header.cwd.clone(),
+            projections,
+        });
+    }
+    items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+    Ok(Some(items))
+}
+
+/// `workspace/follow`: the baseline, then every Workspace change frame.
+fn workspace_follow_stream(
+    workspace: &WorkspaceRegistry,
+    trash: &crate::session_trash::TrashStore,
+    events: &broadcast::Sender<WorkspaceFollowFrame>,
+) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+    // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+    // mutation in the inverse order can otherwise be absent from both frames.
+    let mut receiver = events.subscribe();
+    let baseline = workspace_baseline(workspace, trash);
+    stream! {
+        yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
+        loop {
+            match receiver.recv().await {
+                Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    yield Err(failure("gateway/internal", "workspace follow stream lagged"));
+                    break;
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    }
+    .boxed()
+}
+
 fn write_json_atomic(path: &Path, value: &impl Serialize) -> Result<(), WorkspaceError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(WorkspaceError::from)?;
@@ -2638,7 +2926,155 @@ impl HostEventRegistry for WebHostEventBus {
     }
 }
 
+/// The file-backed stores a backend serves Session lists and Workspace state
+/// from. A Host opens them before its profile boots so it can answer those
+/// reads early, then hands the same instances to [`BrowserBackend`], whose
+/// mutations every earlier reader therefore observes.
+#[derive(Clone)]
+pub struct BackendStores {
+    trash: Arc<crate::session_trash::TrashStore>,
+    persistence: JsonlSessionPersistence,
+    stored: Vec<WorkspaceSessionHeader>,
+    catalog: Arc<MemorySessionCatalog>,
+    workspace: WorkspaceRegistry,
+    workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+}
+
+impl BackendStores {
+    /// Open (creating when absent) the stores below `state_root` and start
+    /// the Workspace registry.
+    pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
+        let trash = crate::session_trash::TrashStore::open(&state_root.join("session-trash.json"))?;
+        let workspace_root = state_root.join("workspace");
+        let session_root = state_root.join("sessions");
+        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
+        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
+        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
+            .map_err(|error| error.to_string())?;
+        let stored = persistence
+            .list()
+            .await
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .map(|snapshot| workspace_header(&snapshot.header))
+            .collect::<Vec<_>>();
+        let catalog = Arc::new(MemorySessionCatalog::new(stored.clone()));
+        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+            .map_err(|error| error.to_string())?;
+        let workspace_persistence = Arc::new(FileWorkspacePersistence {
+            root: workspace_root,
+        });
+        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+            catalog.clone() as Arc<dyn SessionCatalog>,
+            snapshot,
+            workspace_persistence,
+        );
+        workspace.start().await.map_err(|error| error.to_string())?;
+        let (workspace_events, _) = broadcast::channel(256);
+        Ok(Arc::new(Self {
+            trash: Arc::new(trash),
+            persistence,
+            stored,
+            catalog,
+            workspace,
+            workspace_events,
+        }))
+    }
+}
+
+/// The Session list and Workspace state a desktop Host serves before its
+/// profile has booted, read from the [`BackendStores`] the backend later owns.
+/// Every row comes from the verified list index under the summary keys and
+/// view inputs recorded for the exact composition being booted; a list with
+/// any other row is refused, and the request waits for the backend.
+pub struct EarlySurface {
+    stores: Arc<BackendStores>,
+    index: crate::session_list_index::SessionListIndex,
+    sessions_root: PathBuf,
+}
+
+/// No Session is live before the backend opens, and no log is decoded.
+struct EarlyRows;
+
+#[async_trait]
+impl ListRowSource for EarlyRows {
+    fn live(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn agent_available(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn running(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    async fn decode(&self, _: &str) -> Option<Option<DecodedListRow>> {
+        None
+    }
+}
+
+impl EarlySurface {
+    pub fn new(state_root: &Path, stores: Arc<BackendStores>) -> Self {
+        Self {
+            stores,
+            index: crate::session_list_index::SessionListIndex::new(state_root),
+            sessions_root: state_root.join("sessions"),
+        }
+    }
+
+    /// The `session/list` value for the composition with `fingerprint`, or
+    /// `None` when that composition has no record or any row misses the index.
+    pub async fn session_list(&self, fingerprint: &str) -> Option<Value> {
+        let (summary_keys, view_inputs) = self.index.profile(fingerprint)?;
+        let items = list_rows(
+            &ListStores {
+                persistence: &self.stores.persistence,
+                trash: &self.stores.trash,
+                index: &self.index,
+                sessions_root: self.sessions_root.clone(),
+            },
+            &summary_keys,
+            &view_inputs,
+            &EarlyRows,
+            false,
+        )
+        .await
+        .ok()??;
+        encode(SessionListValue { items }).ok()
+    }
+
+    /// A gateway serving `workspace/follow` from these stores, through the
+    /// same descriptor the backend's dispatcher registers.
+    pub fn workspace_gateway(
+        &self,
+    ) -> Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime> {
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        let stores = self.stores.clone();
+        register_stream(&mut dispatcher, "workspace", "follow", vec![], {
+            Arc::new(move |_args, _invocation| {
+                let stores = stores.clone();
+                Box::pin(async move {
+                    Ok(workspace_follow_stream(
+                        &stores.workspace,
+                        &stores.trash,
+                        &stores.workspace_events,
+                    ))
+                })
+            })
+        });
+        Arc::new(dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+            dispatcher,
+            RemoteEventBroker::default(),
+        ))
+    }
+}
+
 pub struct BrowserBackendOptions {
+    /// Stores opened ahead of the backend below the same state root; opened
+    /// here when absent.
+    pub stores: Option<Arc<BackendStores>>,
     /// Harness home whose attachment store receives uploads; the state root
     /// without one. Profile plugins read attachments below `DSH_HOME`.
     pub attachment_home: Option<PathBuf>,
@@ -2681,6 +3117,7 @@ pub struct BrowserBackendOptions {
 impl Default for BrowserBackendOptions {
     fn default() -> Self {
         Self {
+            stores: None,
             attachment_home: None,
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
@@ -3525,7 +3962,7 @@ pub struct BrowserBackend {
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     session_create_lock: AsyncMutex<()>,
     /// Trashed sessions: hidden from every list, restorable until purged.
-    trash: crate::session_trash::TrashStore,
+    trash: Arc<crate::session_trash::TrashStore>,
     /// Days a trashed session is kept before the automatic purge.
     trash_retention_days: u32,
     /// Versioned attachment store root swept for unreferenced objects.
@@ -3709,7 +4146,7 @@ impl BrowserBackend {
 
     async fn open_with_profile(
         state_root: &Path,
-        options: BrowserBackendOptions,
+        mut options: BrowserBackendOptions,
         profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
     ) -> Result<Arc<Self>, String> {
         let profile_settings = options
@@ -3735,20 +4172,18 @@ impl BrowserBackend {
             return Err("workspaceFileMaxEntries must be at least 1".into());
         }
         crate::session_trash::validate_retention_days(options.trash_retention_days)?;
-        let trash = crate::session_trash::TrashStore::open(&state_root.join("session-trash.json"))?;
-        let workspace_root = state_root.join("workspace");
-        let session_root = state_root.join("sessions");
-        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
-        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
-        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
-            .map_err(|error| error.to_string())?;
-        let stored = persistence
-            .list()
-            .await
-            .map_err(|error| error.to_string())?
-            .into_iter()
-            .map(|snapshot| workspace_header(&snapshot.header))
-            .collect::<Vec<_>>();
+        let stores = match options.stores.take() {
+            Some(stores) => stores,
+            None => BackendStores::open(state_root).await?,
+        };
+        let BackendStores {
+            trash,
+            persistence,
+            stored,
+            catalog,
+            workspace,
+            workspace_events,
+        } = (*stores).clone();
         let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
         {
             let mut cwds = session_cwds
@@ -3761,19 +4196,6 @@ impl BrowserBackend {
             }
         }
         let stored_schedule_headers = stored.clone();
-        let catalog = Arc::new(MemorySessionCatalog::new(stored));
-        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
-            .map_err(|error| error.to_string())?;
-        let workspace_persistence = Arc::new(FileWorkspacePersistence {
-            root: workspace_root,
-        });
-        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
-            catalog.clone() as Arc<dyn SessionCatalog>,
-            snapshot,
-            workspace_persistence,
-        );
-        workspace.start().await.map_err(|error| error.to_string())?;
-        let (workspace_events, _) = broadcast::channel(256);
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
         let account = AccountBackend::open(state_root).await?;
@@ -4699,37 +5121,11 @@ impl BrowserBackend {
 
     /// Wire view of `workspace` without its trashed sessions.
     fn workspace_view(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
-        let mut view = workspace_view(workspace);
-        let trashed = self.trash.ids();
-        if !trashed.is_empty() {
-            view.session_ids.retain(|id| !trashed.contains(id));
-        }
-        view
+        untrashed_workspace_view(&self.trash, workspace)
     }
 
     fn baseline(&self) -> WorkspaceBaseline {
-        WorkspaceBaseline {
-            items: self
-                .workspace
-                .list()
-                .iter()
-                .map(|workspace| self.workspace_view(workspace))
-                .collect(),
-            archived_session_ids: self
-                .workspace
-                .archived_session_ids()
-                .into_iter()
-                .map(|id| id.as_str().to_owned())
-                .filter(|id| !self.trash.contains(id))
-                .collect(),
-            pinned_session_ids: self
-                .workspace
-                .pinned_session_ids()
-                .into_iter()
-                .map(|id| id.as_str().to_owned())
-                .filter(|id| !self.trash.contains(id))
-                .collect(),
-        }
+        workspace_baseline(&self.workspace, &self.trash)
     }
 
     fn emit_workspace(&self, frame: WorkspaceFollowFrame) {
@@ -6032,24 +6428,7 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
-        // mutation in the inverse order can otherwise be absent from both frames.
-        let mut receiver = self.workspace_events.subscribe();
-        let baseline = self.baseline();
-        stream! {
-            yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
-            loop {
-                match receiver.recv().await {
-                    Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
-                    Err(broadcast::error::RecvError::Lagged(_)) => {
-                        yield Err(failure("gateway/internal", "workspace follow stream lagged"));
-                        break;
-                    }
-                    Err(broadcast::error::RecvError::Closed) => break,
-                }
-            }
-        }
-        .boxed()
+        workspace_follow_stream(&self.workspace, &self.trash, &self.workspace_events)
     }
 
     /// Announce a live Session's list row as `api-session/added`.
@@ -6090,71 +6469,12 @@ impl BrowserBackend {
 
     /// Ids hidden from lists: trashed sessions and their subagents.
     fn trash_hidden(&self, headers: &[&CoreSessionHeader]) -> HashSet<String> {
-        let trashed = self.trash.ids();
-        if trashed.is_empty() {
-            return trashed;
-        }
-        let parents = headers
-            .iter()
-            .map(|header| {
-                (
-                    header.id.as_str(),
-                    header
-                        .origin
-                        .as_ref()
-                        .and_then(|_| header.parent_session.as_ref().map(|id| id.as_str())),
-                )
-            })
-            .collect::<HashMap<_, _>>();
-        let mut hidden = trashed.clone();
-        for header in headers {
-            let mut current = Some(header.id.as_str());
-            while let Some(id) = current {
-                if trashed.contains(id) {
-                    hidden.insert(header.id.as_str().to_owned());
-                    break;
-                }
-                current = parents.get(id).copied().flatten();
-            }
-        }
-        hidden
+        trash_hidden(&self.trash, headers)
     }
 
-    /// Summary rows, newest first: the listed sessions, or only the trashed
-    /// roots when `trashed_only`.
-    async fn summary_rows(&self, trashed_only: bool) -> Result<Vec<SessionSummary>, RemoteFailure> {
-        let snapshots = self
-            .persistence
-            .list()
-            .await
-            .map_err(|error| failure("session/list-failed", error.to_string()))?;
-        let headers = snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>();
-        let hidden = self.trash_hidden(&headers);
-        let trashed = self.trash.ids();
-        let sessions_root = self.state_root.join("sessions");
-        let session_dir = |header: &CoreSessionHeader| {
-            dsh_session_session_persistence_jsonl::session_dir(
-                &sessions_root,
-                header.cwd.as_deref(),
-                &header.id,
-            )
-            .ok()
-        };
-        let dirs_by_id = snapshots
-            .iter()
-            .filter_map(|snapshot| {
-                Some((snapshot.header.id.as_str().to_owned(), session_dir(&snapshot.header)?))
-            })
-            .collect::<HashMap<_, _>>();
-        let mut children = HashMap::<&str, Vec<&str>>::new();
-        for snapshot in &snapshots {
-            if let Some(parent) = &snapshot.header.parent_session {
-                children
-                    .entry(parent.as_str())
-                    .or_default()
-                    .push(snapshot.header.id.as_str());
-            }
-        }
+    /// The summary keys and the non-state inputs their views read, which key
+    /// every verified list-index row.
+    fn list_key_inputs(&self) -> (Vec<String>, Value) {
         let mut summary_keys = self
             .projections
             .registry()
@@ -6168,93 +6488,44 @@ impl BrowserBackend {
                 .expect("summary view inputs poisoned")
                 .clone(),
         );
-        // The files a row's log-derived fields depend on: the Session's own
-        // directory, its parent's and its children's. `None` when one of them
-        // cannot be named, which disables the index for that row.
-        let related_dirs = |header: &CoreSessionHeader| -> Option<Vec<PathBuf>> {
-            let id = header.id.as_str();
-            let mut dirs = vec![dirs_by_id.get(id)?.clone()];
-            if let Some(parent) = &header.parent_session {
-                dirs.push(dirs_by_id.get(parent.as_str())?.clone());
-            }
-            for child in children.get(id).into_iter().flatten() {
-                dirs.push(dirs_by_id.get(*child)?.clone());
-            }
-            Some(dirs)
-        };
-        let mut items = Vec::new();
-        for snapshot in &snapshots {
-            let id = snapshot.header.id.as_str();
-            let wanted = if trashed_only {
-                trashed.contains(id)
-            } else {
-                !hidden.contains(id)
-            };
-            if !wanted {
-                continue;
-            }
-            let mut updated_at = snapshot.header.created_at as i64;
-            let mut blank = snapshot.event_count.unwrap_or(0) == 0;
-            let mut projections = None;
-            // Live Sessions fold from their attachment; only cold rows use the index.
-            let cold = self.runtime.materialized_session(&snapshot.header.id).is_none()
-                && self.projections.facade_of(&snapshot.header.id).is_none();
-            let index_key = cold
-                .then(|| related_dirs(&snapshot.header))
-                .flatten()
-                .and_then(|dirs| self.list_index.key(&summary_keys, &view_inputs, &dirs).map(|key| (key, dirs)));
-            let indexed = index_key
-                .as_ref()
-                .and_then(|(key, _)| self.list_index.read(id, key))
-                .and_then(|row| serde_json::from_value::<IndexedListRow>(row).ok());
-            if let Some(row) = indexed {
-                updated_at = row.updated_at;
-                blank = row.blank;
-                projections = row.projections;
-            } else if let Ok((header, events)) = self.read_session(id).await {
-                updated_at = list_updated_at(updated_at, &events);
-                blank = !events.iter().any(|event| event.kind == "turn/start");
-                projections = self.projection_hints_for_session(id, &header, Arc::new(events));
-                // Store the row only when no file changed while it was computed.
-                if let Some((key, dirs)) = &index_key
-                    && self.list_index.key(&summary_keys, &view_inputs, dirs).as_ref() == Some(key)
-                    && let Ok(row) = serde_json::to_value(IndexedListRow {
-                        updated_at,
-                        blank,
-                        projections: projections.clone(),
-                    })
-                {
-                    self.list_index.write(id, key, row);
-                }
-            }
-            items.push(SessionSummary {
-                agent_available: self
-                    .runtime
-                    .materialized_session(&snapshot.header.id)
-                    .is_some(),
-                format_status: None,
-                session_id: snapshot.header.id.as_str().into(),
-                updated_at,
-                running: CommandAgentResolver::live_agent(
-                    &self.agent_host,
-                    snapshot.header.id.as_str(),
-                )
-                .is_some_and(|agent| agent.status() == "running"),
-                blank,
-                parent_session_id: snapshot
-                    .header
-                    .parent_session
-                    .as_ref()
-                    .map(|id| id.as_str().into()),
-                origin: snapshot.header.origin.as_ref().map(|_| {
-                    dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent
-                }),
-                cwd: snapshot.header.cwd.clone(),
-                projections,
-            });
+        (summary_keys, view_inputs)
+    }
+
+    /// Record this backend's summary keys and view inputs for the booted
+    /// composition with `fingerprint`, which an [`EarlySurface`] keys rows on
+    /// at the next launch of the same composition. A different record under
+    /// the same fingerprint means the fingerprint misses an input; it is
+    /// replaced and reported.
+    pub fn record_list_profile(&self, fingerprint: &str) {
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        if !self
+            .list_index
+            .record_profile(fingerprint, &summary_keys, &view_inputs)
+        {
+            tracing::error!(
+                "session list index: composition {fingerprint} produced different summary keys or view inputs than recorded; replaced the record"
+            );
         }
-        items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
-        Ok(items)
+    }
+
+    /// Summary rows, newest first: the listed sessions, or only the trashed
+    /// roots when `trashed_only`.
+    async fn summary_rows(&self, trashed_only: bool) -> Result<Vec<SessionSummary>, RemoteFailure> {
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        let rows = list_rows(
+            &ListStores {
+                persistence: &self.persistence,
+                trash: &self.trash,
+                index: &self.list_index,
+                sessions_root: self.state_root.join("sessions"),
+            },
+            &summary_keys,
+            &view_inputs,
+            self,
+            trashed_only,
+        )
+        .await?;
+        Ok(rows.expect("a backend decodes every row the index misses"))
     }
 
     async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
@@ -13416,6 +13687,98 @@ mod tests {
         assert_eq!(row_of(&backend.session_list().await.expect("list"))["updatedAt"], json!(42));
         std::fs::write(dir.join("touched"), b"x").unwrap();
         assert_eq!(row_of(&backend.session_list().await.expect("relist")), decoded);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn early_surface_lists_exactly_what_the_backend_lists_for_the_recorded_composition() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let early = EarlySurface::new(&root, stores.clone());
+        // Nothing is recorded before a backend has booted this composition.
+        assert_eq!(early.session_list("composition-a").await, None);
+
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                stores: Some(stores.clone()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend over the early stores");
+        backend.record_list_profile("composition-a");
+        let listed = backend.session_list().await.expect("backend list");
+        assert!(
+            listed["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .any(|item| item["sessionId"] == json!(session_id.as_str()))
+        );
+        assert_eq!(early.session_list("composition-a").await, Some(listed.clone()));
+        // Another composition, or a row whose files changed, is refused.
+        assert_eq!(early.session_list("composition-b").await, None);
+        let header = backend
+            .persistence
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|snapshot| snapshot.header.id.as_str() == session_id)
+            .unwrap()
+            .header;
+        let dir = dsh_session_session_persistence_jsonl::session_dir(
+            &root.join("sessions"),
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .unwrap();
+        std::fs::write(dir.join("touched"), b"x").unwrap();
+        assert_eq!(early.session_list("composition-a").await, None);
+        // The backend relists (and re-indexes) the changed row; the early
+        // surface then serves the same list again.
+        let relisted = backend.session_list().await.expect("relist");
+        assert_eq!(early.session_list("composition-a").await, Some(relisted));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn early_workspace_follow_shares_the_backend_workspace_state() {
+        use futures::StreamExt as _;
+        let root = test_root();
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let early = EarlySurface::new(&root, stores.clone());
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                stores: Some(stores.clone()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend over the early stores");
+        let mut early_stream =
+            workspace_follow_stream(&stores.workspace, &stores.trash, &stores.workspace_events);
+        let mut backend_stream = backend.workspace_follow_stream();
+        assert_eq!(
+            early_stream.next().await.unwrap().unwrap(),
+            backend_stream.next().await.unwrap().unwrap()
+        );
+        backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: root.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        // A backend mutation reaches a stream the early surface opened.
+        assert_eq!(
+            early_stream.next().await.unwrap().unwrap(),
+            backend_stream.next().await.unwrap().unwrap()
+        );
+        drop(early);
         let _ = std::fs::remove_dir_all(root);
     }
 

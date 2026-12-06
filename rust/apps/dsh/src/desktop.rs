@@ -6,7 +6,7 @@
 //! credential received on the inherited control socket.
 
 use crate::desktop_remote::{
-    install_authorization_remote, install_desktop_remote, install_remote_connection,
+    install_authorization_remote, install_remote_connection,
 };
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
@@ -98,6 +98,7 @@ fn boot_options(
         required_entries: None,
         profile_directory: Some(profile_directory),
         profile_name: "desktop".into(),
+        composed: None,
     })
 }
 
@@ -224,23 +225,9 @@ pub async fn run(
     };
 
     let mut signals = signals;
-    // The listener binds while the profile boots. Until the composed Remote
-    // surface is installed, every request admitted by the desktop secret waits
-    // for it; a boot failure abandons the stage and those requests fail.
-    let (state, installer) = HostState::staged(RpcRouter::new(Arc::new(DesktopAdmission::new(
-        secret.clone(),
-        DESKTOP_PEER.into(),
-    ))));
-    let state = Arc::new(state);
-    let (stop, stopped) = oneshot::channel::<()>();
-    let server = tokio::spawn(serve_until(
-        HostOptions::desktop(),
-        state.clone(),
-        async move {
-            let _ = stopped.await;
-        },
-    ));
-    let options = boot_options(runtime_dir, project_dir)?;
+    let mut options = boot_options(runtime_dir, project_dir)?;
+    let (composed, composition) = tokio::sync::watch::channel(None);
+    options.composed = Some(Arc::new(composed));
     // DSH_WEB_STATE_DIR shares one settings and session store with a Web host
     // on the same profile; the two must not run on it at the same time.
     let backend_state_root = std::env::var_os("DSH_WEB_STATE_DIR")
@@ -267,6 +254,63 @@ pub async fn run(
     }
     let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(options));
+    // The listener binds while the profile boots. Until the composed Remote
+    // surface is installed it serves the early Session list and Workspace
+    // state, and every other request admitted by the desktop secret waits; a
+    // boot failure abandons the stage and those requests fail.
+    let stores = match dsh_app_web::backend::BackendStores::open(&backend_state_root).await {
+        Ok(stores) => Some(stores),
+        Err(error) => {
+            tracing::warn!("desktop host early stores failed to open: {error}");
+            None
+        }
+    };
+    let early = RpcRouter::new(Arc::new(DesktopAdmission::new(
+        secret.clone(),
+        DESKTOP_PEER.into(),
+    )));
+    let early = match &stores {
+        Some(stores) => match crate::desktop_remote::install_desktop_early_remote(
+            early,
+            &backend_state_root,
+            stores.clone(),
+            composition,
+        ) {
+            Ok(early) => early,
+            Err(error) => {
+                tracing::warn!("desktop host early surface composition failed: {error:#}");
+                RpcRouter::new(Arc::new(DesktopAdmission::new(
+                    secret.clone(),
+                    DESKTOP_PEER.into(),
+                )))
+            }
+        },
+        None => early,
+    };
+    let (state, installer) = HostState::staged(early);
+    let state = Arc::new(state);
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = tokio::spawn(serve_until(
+        HostOptions::desktop(),
+        state.clone(),
+        async move {
+            let _ = stopped.await;
+        },
+    ));
+    // Announce the listener as soon as it is bound; a listener failure is
+    // reported once the boot settles, as before.
+    let announced = match state.lifecycle().ready().await {
+        Ok(address) => {
+            events
+                .send(HostEvent::Ready {
+                    url: format!("http://{address}"),
+                    injections: None,
+                })
+                .await?;
+            true
+        }
+        Err(_) => false,
+    };
     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
         Ok(runtime) => runtime,
         Err(code) => return Ok(code),
@@ -333,7 +377,7 @@ pub async fn run(
             .runtime
             .get::<dsh_api_gateway::TypertGateway>("typertGateway")
             .map(|gateway| gateway.remote_event_broker());
-        install_desktop_remote(
+        crate::desktop_remote::install_desktop_remote_with(
             &mut router,
             &backend_state_root,
             llm_runtime,
@@ -359,6 +403,10 @@ pub async fn run(
                     .runtime
                     .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY),
             }),
+            crate::desktop_remote::DesktopEarlyState {
+                stores: stores.clone(),
+                composition_fingerprint: runtime.composition_fingerprint.clone(),
+            },
         )
         .await
     }
@@ -473,12 +521,14 @@ pub async fn run(
     } else {
         None
     };
-    events
-        .send(HostEvent::Ready {
-            url: format!("http://{address}"),
-            injections: None,
-        })
-        .await?;
+    if !announced {
+        events
+            .send(HostEvent::Ready {
+                url: format!("http://{address}"),
+                injections: None,
+            })
+            .await?;
+    }
 
     let mut exit_events = runtime.exit_events();
     let trigger = serve_control(&mut reader, &events, &mut signals, &mut exit_events).await;
