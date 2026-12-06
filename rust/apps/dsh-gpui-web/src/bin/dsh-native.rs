@@ -98,7 +98,7 @@ fn main() {
         launch::Startup::Forwarded => return,
     };
     let _ = launch.activations();
-    let _ = launch.backend_states();
+    let mut states = launch.backend_states();
     if let Some(error) = launch.backend_error() {
         eprintln!("dsh-native: {error}");
         std::process::exit(1);
@@ -110,17 +110,28 @@ fn main() {
     // can take minutes; the window opens immediately and shows the splash
     // until this resolves.
     let wait = async move {
-        let mut attempts = 0_u32;
-        let (_, process_backend) = loop {
-            if let Some(host) = backend.host() {
-                break host;
+        // Each backend state change wakes this; the host is available once
+        // the controller reports it ready.
+        let ready = async {
+            loop {
+                if let Some(host) = backend.host() {
+                    break host;
+                }
+                let recheck = std::time::Duration::from_millis(250);
+                match states.as_mut() {
+                    Some(states) => {
+                        if let Ok(None) = tokio::time::timeout(recheck, states.recv()).await {
+                            tokio::time::sleep(recheck).await;
+                        }
+                    }
+                    None => tokio::time::sleep(recheck).await,
+                }
             }
-            attempts += 1;
-            if attempts > 6_000 {
-                return Err("desktop backend did not start".to_owned());
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         };
+        let (_, process_backend) =
+            tokio::time::timeout(std::time::Duration::from_secs(600), ready)
+                .await
+                .map_err(|_| "desktop backend did not start".to_owned())?;
         let process = process_backend
             .process()
             .ok_or("desktop host process is not ready")?;

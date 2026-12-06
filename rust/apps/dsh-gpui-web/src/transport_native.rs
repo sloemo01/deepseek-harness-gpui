@@ -26,34 +26,73 @@ pub(crate) struct Connection {
     pub runtime: tokio::runtime::Handle,
 }
 
-static CONNECTION: OnceLock<(Connection, reqwest::Client)> = OnceLock::new();
+static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
+/// The Host connection once it is known: the ready Host, or why it never
+/// became ready. Requests issued earlier wait for it.
+static CONNECTION: OnceLock<Result<(Connection, reqwest::Client), String>> = OnceLock::new();
+static SETTLED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 thread_local! {
     static FOREGROUND: RefCell<Option<gpui::ForegroundExecutor>> = const { RefCell::new(None) };
 }
 
+/// Make the transport usable before the Host is ready: requests and event
+/// streams opened from now on wait for [`connect`] or [`fail`]. Call once, on
+/// the gpui main thread.
+pub(crate) fn prepare(runtime: tokio::runtime::Handle, foreground: gpui::ForegroundExecutor) {
+    let _ = RUNTIME.set(runtime);
+    FOREGROUND.with_borrow_mut(|slot| *slot = Some(foreground));
+}
+
 /// Bind the transport to a ready Host. Call once, on the gpui main thread.
 pub(crate) fn connect(connection: Connection, foreground: gpui::ForegroundExecutor) {
+    prepare(connection.runtime.clone(), foreground);
+    ready(connection);
+}
+
+/// The prepared transport's Host is ready; callable from any thread.
+pub(crate) fn ready(connection: Connection) {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("http client");
-    let _ = CONNECTION.set((connection, client));
-    FOREGROUND.with_borrow_mut(|slot| *slot = Some(foreground));
+    settle(Ok((connection, client)));
 }
 
-fn connection() -> Result<&'static (Connection, reqwest::Client), String> {
-    CONNECTION.get().ok_or_else(|| "desktop Host is not connected".to_owned())
+/// The Host will never become ready: every waiting and later request fails
+/// with `error`.
+pub(crate) fn fail(error: String) {
+    settle(Err(error));
+}
+
+fn settle(outcome: Result<(Connection, reqwest::Client), String>) {
+    let _ = CONNECTION.set(outcome);
+    SETTLED.notify_waiters();
+}
+
+async fn connection() -> Result<&'static (Connection, reqwest::Client), String> {
+    loop {
+        // Registered before the check, so a settle between the two still wakes it.
+        let settled = SETTLED.notified();
+        if let Some(outcome) = CONNECTION.get() {
+            return outcome.as_ref().map_err(Clone::clone);
+        }
+        settled.await;
+    }
+}
+
+fn connected() -> Option<&'static (Connection, reqwest::Client)> {
+    CONNECTION.get().and_then(|outcome| outcome.as_ref().ok())
 }
 
 /// Origin of the connected Host, once connected.
 pub(crate) fn host_origin() -> Option<&'static str> {
-    CONNECTION.get().map(|(connection, _)| origin(&connection.base_url))
+    connected().map(|(connection, _)| origin(&connection.base_url))
 }
 
 /// Cookie header of the connected Host, once connected.
 pub(crate) fn host_cookie() -> Option<&'static str> {
-    CONNECTION.get().map(|(connection, _)| connection.cookie.as_str())
+    connected().map(|(connection, _)| connection.cookie.as_str())
 }
 
 fn absolute(base: &str, url: &str) -> String {
@@ -95,7 +134,7 @@ async fn send(
     body: Option<String>,
     limit: u32,
 ) -> Result<(u16, String, Vec<u8>), String> {
-    let (connection, client) = connection()?;
+    let (connection, client) = connection().await?;
     let mut request = client
         .request(method, absolute(&connection.base_url, &url))
         .header(reqwest::header::COOKIE, &connection.cookie)
@@ -128,7 +167,7 @@ async fn send(
 
 /// POST raw `body` to a Host route; answers status and response text.
 pub(crate) async fn post_bytes(url: &str, content_type: &str, body: Vec<u8>) -> Result<(u16, String), String> {
-    let (connection, client) = connection()?;
+    let (connection, client) = connection().await?;
     let request = client
         .post(absolute(&connection.base_url, url))
         .header(reqwest::header::COOKIE, &connection.cookie)
@@ -376,13 +415,14 @@ impl Mux {
         on_error: impl Fn(String) + 'static,
         on_end: Option<impl Fn() + 'static>,
     ) -> Result<Self, String> {
-        let (connection, _) = connection()?;
+        let runtime = RUNTIME.get().ok_or("desktop Host transport is not prepared")?;
         let foreground = FOREGROUND
             .with_borrow(Clone::clone)
             .ok_or("mux opened off the gpui main thread")?;
-        let request = {
+        let request = async {
             use tungstenite::client::IntoClientRequest;
             use tungstenite::http::HeaderValue;
+            let (connection, _) = connection().await?;
             let base = origin(&connection.base_url);
             let url = format!("{}/api/remote.mux", base.replacen("http", "ws", 1));
             let mut request = url.into_client_request().map_err(|error| error.to_string())?;
@@ -390,7 +430,7 @@ impl Mux {
                 let value = HeaderValue::from_str(value).map_err(|error| error.to_string())?;
                 request.headers_mut().insert(name, value);
             }
-            request
+            Ok::<_, String>(request)
         };
 
         let streams: Vec<_> = endpoints
@@ -414,9 +454,13 @@ impl Mux {
 
         let (uplink, mut uplink_rx) = futures::channel::mpsc::unbounded::<String>();
         let (events, mut events_rx) = futures::channel::mpsc::unbounded::<SocketEvent>();
-        let io = connection.runtime.spawn(async move {
+        let io = runtime.spawn(async move {
             let closed = |events: &futures::channel::mpsc::UnboundedSender<SocketEvent>, why: String| {
                 let _ = events.unbounded_send(SocketEvent::Closed(why));
+            };
+            let request = match request.await {
+                Ok(request) => request,
+                Err(error) => return closed(&events, error),
             };
             let mut socket = match tokio_tungstenite::connect_async(request).await {
                 Ok((socket, _)) => socket,

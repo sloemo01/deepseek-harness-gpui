@@ -687,7 +687,10 @@ impl Hero {
         };
         // Oracle WorkspaceBrowser: grouped views are empty only without
         // workspace groups; the flat view only without session rows.
+        // Before both baselines arrive the list is unknown, not empty.
         let empty = !self.sessions.failed
+            && self.sessions.baseline_ready
+            && self.workspace_baseline_ready
             && if flat {
                 self.sessions.items.is_empty()
             } else {

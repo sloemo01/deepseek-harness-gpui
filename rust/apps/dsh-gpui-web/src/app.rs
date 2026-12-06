@@ -335,25 +335,15 @@ impl Hero {
         Self::build(None, None, window, cx)
     }
 
+    /// The main view before the supervised Host is ready: the composer
+    /// accepts a draft and holds its submission until the session and
+    /// workspace baselines arrive.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn new_after_bootstrap(
-        composer: Entity<InputBar>,
-        startup_submit: Option<(String, bool)>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let draft = composer.read(cx).editor().read(cx).draft().text().to_owned();
-        let mut hero = Self::build(None, Some(composer), window, cx);
-        hero.turn.draft = draft;
-        hero.startup_submit = startup_submit;
+    pub(crate) fn new_before_host(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut hero = Self::build(None, None, window, cx);
         hero.startup_composer = true;
         hero.sync_composer(window, cx);
         hero
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn bootstrap_composer(window: &mut Window, cx: &mut App) -> Entity<InputBar> {
-        Self::new_composer(column_width(window), true, window, cx)
     }
 
     fn new_composer(
