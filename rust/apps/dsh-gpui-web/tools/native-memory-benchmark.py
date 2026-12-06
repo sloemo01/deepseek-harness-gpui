@@ -168,7 +168,7 @@ class Client:
             data=json.dumps(body).encode(),
             headers={"content-type": "application/json"},
         )
-        data = json.loads(self.opener.open(request, timeout=20).read())
+        data = json.loads(self.opener.open(request, timeout=60).read())
         result = data.get("result", {})
         if not result.get("ok", True):
             raise RuntimeError(f"{method}: {result.get('error')}")
