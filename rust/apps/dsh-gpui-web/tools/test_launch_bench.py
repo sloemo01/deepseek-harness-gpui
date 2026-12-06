@@ -1,13 +1,72 @@
+import json
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 
 BENCH = runpy.run_path(str(Path(__file__).with_name("launch-bench.py")))
+SETUP_COUNT = runpy.run_path(str(Path(__file__).with_name("setup-plugin-count.py")))
 
 
 class LaunchBenchTests(unittest.TestCase):
+    def test_synthetic_counts_have_matched_stores_without_loading_ui(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            source = root / "store"
+            relative = SETUP_COUNT["PROFILE"]
+            profile = source / relative
+            (profile / "node_modules/kept").mkdir(parents=True)
+            (source / "web-backend").mkdir()
+            state = source / "web-backend/settings.json"
+            state.write_text("{}")
+            (source / "NOW").write_text("fixture date")
+            (source / "home/.credentials.yaml").touch()
+            original = {"dsh": {"profile": {"bundles": ["kept"]}}, "dependencies": {"kept": "1.0.0"}}
+            (profile / "package.json").write_text(json.dumps(original))
+            for count in (0, 50):
+                with self.subTest(count=count):
+                    output = root / str(count)
+                    SETUP_COUNT["setup"](source, output, count)
+                    installed = json.loads((output / "plugin-cohort.json").read_text())
+                    self.assertEqual(len(installed), count)
+                    desktop = output / relative
+                    manifest = json.loads((desktop / "package.json").read_text())
+                    self.assertEqual(manifest["dsh"]["profile"]["bundles"], ["kept", *installed])
+                    self.assertEqual(set(manifest["dependencies"]), {"kept", *installed})
+                    self.assertEqual({entry.name for entry in (desktop / "node_modules").iterdir()},
+                                     {"kept", *installed})
+                    for name in installed:
+                        package = desktop / "node_modules" / name
+                        metadata = json.loads((package / "package.json").read_text())
+                        self.assertEqual(metadata["name"], name)
+                        self.assertNotIn("client", metadata["dsh"])
+                        self.assertEqual((package / metadata["dsh"]["bundle"]["patch"]).read_text(), "[]\n")
+                    self.assertEqual((output / "web-backend/settings.json").read_text(), state.read_text())
+                    self.assertEqual((output / "NOW").read_text(), "fixture date")
+                    self.assertFalse((output / "home/.credentials.yaml").exists())
+            self.assertEqual(json.loads((profile / "package.json").read_text()), original)
+            self.assertEqual([entry.name for entry in (profile / "node_modules").iterdir()], ["kept"])
+
+    @unittest.skipUnless(sys.platform == "darwin", "launch-bench CLI is macOS-only")
+    def test_bench_refuses_mismatched_count_before_launching(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            (root / "home").mkdir()
+            (root / "web-backend").mkdir()
+            (root / "plugin-cohort.json").write_text("{}")
+            output = root / "samples.jsonl"
+            result = subprocess.run([
+                sys.executable, str(Path(__file__).with_name("launch-bench.py")),
+                "--binary", sys.executable, "--plugin-cohort", str(root), "--plugin-count", "50",
+                "--jsonl", str(output),
+            ], text=True, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("plugin cohort manifest must contain 50 entries", result.stderr)
+            self.assertFalse(output.exists())
+
     def test_supervised_ignores_attach_and_uses_a_private_fixture(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)

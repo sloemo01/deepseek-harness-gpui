@@ -64,3 +64,36 @@ This confirms Host activation, not rendering or interaction of Web-only plugin
 UI. RSS is a point-in-time measurement at the end of the observation window
 (five seconds by default). Host-tree RSS sums the client's descendants and
 can double-count shared pages; it is not physical footprint.
+
+## Installed-plugin count control
+
+`setup-plugin-count.py` creates a new private store from the same frozen
+source for each count. Each synthetic package is an installed, enabled Desktop
+bundle with an empty Cordis patch and no client entry. This isolates the cost
+of installed bundle discovery and composition from JS activation and visible
+UI. A visible Tier-1 cohort is a separate treatment; neither this control nor
+the marketplace cohort measures it.
+
+From `rust/`, with the same release pair for all runs:
+
+```sh
+py=/opt/homebrew/bin/python3.12
+tools=apps/dsh-gpui-web/tools
+# Set store to the frozen source and out to an existing private output directory.
+for n in 0 50; do
+  "$py" "$tools/setup-plugin-count.py" --fixture-store "$store" \
+    --output "$out/count-$n" --plugin-count "$n"
+done
+# Use new JSONL paths. Repeat the 0 control and alternate cohort order.
+for n in 0 50; do
+  env -u DSH_PLUGIN_TREE "$py" "$tools/launch-bench.py" --release --host supervised \
+    --runs 10 --rss --observe-seconds 8 --plugin-cohort "$out/count-$n" \
+    --plugin-count "$n" --jsonl "$out/home-$n-first.jsonl"
+done
+```
+
+Run the same comparison separately with `--fixture-session` for the frozen
+session. Record the exact build SHA and per-mode median, p90 and sample count.
+Use repeated 0-vs-0 blocks to establish the run-to-run band for each mark and
+mode before comparing 0 against 50. If the band is too wide to decide, report
+the comparison as inconclusive rather than treating it as a pass.

@@ -290,7 +290,8 @@ def main() -> int:
                         help="spawn a fresh Host (default) or attach to a running Host (B-ceiling)")
     stores = parser.add_mutually_exclusive_group()
     stores.add_argument("--fixture-store", type=Path, help="frozen store containing home/ and web-backend/")
-    stores.add_argument("--plugin-cohort", type=Path, help="plugin-enabled frozen store from setup-plugin-cohort.py")
+    stores.add_argument("--plugin-cohort", type=Path, help="store from setup-plugin-cohort.py or setup-plugin-count.py")
+    parser.add_argument("--plugin-count", type=int, help="require this many entries in the cohort manifest")
     parser.add_argument("--fixture-session", help="session ID to open through DSH_NATIVE_OPEN_SESSION")
     parser.add_argument("--rss", action="store_true", help="sample supervised client and Host-tree RSS after observation")
     parser.add_argument("--cold", action="store_true",
@@ -325,12 +326,19 @@ def main() -> int:
         parser.error("--rss needs supervised mode")
     if args.cold and (not args.release or not args.plugin_cohort):
         parser.error("--cold needs --release and --plugin-cohort")
+    if args.plugin_count is not None and (args.plugin_count < 0 or not args.plugin_cohort):
+        parser.error("--plugin-count must be nonnegative and requires --plugin-cohort")
     metadata = run_metadata(args.host, args.release, args.fixture_session)
     if args.plugin_cohort:
         try:
             metadata["plugin_cohort"] = json.loads((store / "plugin-cohort.json").read_text())
         except (OSError, ValueError) as error:
             parser.error(f"cannot read plugin cohort manifest: {error}")
+        if args.plugin_count is not None:
+            cohort = metadata["plugin_cohort"]
+            if not isinstance(cohort, dict) or len(cohort) != args.plugin_count:
+                parser.error(f"plugin cohort manifest must contain {args.plugin_count} entries")
+            metadata["plugin_count"] = args.plugin_count
     workload = metadata["workload"]
 
     try:
