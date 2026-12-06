@@ -818,6 +818,45 @@ fn fs_mono_sprite(input: MonoSpriteVarying) -> @location(0) vec4<f32> {
     return color;
 }
 
+// --- Simple monochrome sprites ---
+
+struct SimpleMonoSpriteInput {
+    @builtin(vertex_index) vertex_id: u32,
+    @location(0) bounds: vec4<f32>,
+    @location(1) content_mask: vec4<f32>,
+    @location(2) color: vec4<f32>,
+    @location(3) tile_bounds: vec4<i32>,
+}
+
+struct SimpleMonoSpriteVarying {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) tile_position: vec2<f32>,
+    @location(1) clip_distances: vec4<f32>,
+    @location(2) @interpolate(flat) color: vec4<f32>,
+}
+
+@vertex
+fn vs_mono_sprite_simple(input: SimpleMonoSpriteInput) -> SimpleMonoSpriteVarying {
+    let unit = unit_vertex(input.vertex_id);
+    let position = unit * input.bounds.zw + input.bounds.xy;
+    var out: SimpleMonoSpriteVarying;
+    out.clip_position = to_device_position(position);
+    let atlas_size = vec2<f32>(textureDimensions(t_sprite, 0));
+    out.tile_position = (vec2<f32>(input.tile_bounds.xy) + unit * vec2<f32>(input.tile_bounds.zw)) / atlas_size;
+    out.color = hsla_to_rgba(input.color);
+    out.clip_distances = distance_from_clip_rect(position, input.content_mask);
+    return out;
+}
+
+@fragment
+fn fs_mono_sprite_simple(input: SimpleMonoSpriteVarying) -> @location(0) vec4<f32> {
+    let sample_value = textureSample(t_sprite, s_sprite, input.tile_position).r;
+    if (clipped(input.clip_distances)) {
+        return vec4<f32>(0.0);
+    }
+    return blend_color(input.color, sample_value);
+}
+
 // --- Polychrome sprites ---
 
 struct PolySpriteInput {
