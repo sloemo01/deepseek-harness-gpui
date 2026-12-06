@@ -11,7 +11,9 @@ Then run from the repository root:
 
 The script copies the frozen store and injects a deterministic synthetic long
 session: 80 turns with 32 read calls and results per turn, more than five
-thousand projected transcript rows. It starts the release Host against the
+thousand projected transcript rows. `--soak` raises this to several hundred
+turns across multiple long sessions, repeated streaming rounds, and a 30
+minute idle tail. It starts the release Host against the
 shared mock model, attaches the release native app to that Host, opens the
 session, streams one fixed markdown answer through the mock, scrolls the
 transcript down and up, opens representative menus, switches sessions, idles,
@@ -428,7 +430,12 @@ def run_once(options, run_dir: Path) -> dict:
             "reasoningEffort": "low",
         }
         settings.write_text(json.dumps(document, indent=2))
-    session_id, workspace_id = inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer)
+    long_sessions = []
+    for index in range(options.long_sessions):
+        title = "Benchmark long session" if index == 0 else f"Benchmark long session {index + 1}"
+        long_sessions.append((inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer, title)[0], title))
+    session_id, _ = long_sessions[0]
+    workspace_id = ""
     inject_long_session(run_dir, 1, 0, "Benchmark extra answer.", "Benchmark extra session")
     processes: list[subprocess.Popen] = []
     try:
@@ -515,20 +522,23 @@ def run_once(options, run_dir: Path) -> dict:
         # UI coordinates are written in the benchmark screenshot's stable 1024x768
         # logical space and scaled to the display before posting CGEvents.
         sample("home")
-        phase("open", lambda: (
-            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
-            time.sleep(1.5), CG.click(150, 338), time.sleep(4),
-        ))
-        phase("extra", lambda: (
-            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark extra session"),
-            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
-        ))
-        phase("switch", lambda: (
-            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
-            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
-        ))
-        prompt(session_id, "bench-live", prompt_text)
-        phase("stream", lambda: time.sleep(options.stream_seconds))
+        def open_title(title: str, wait: float = 1.2):
+            CG.click(180, 309)
+            time.sleep(0.5)
+            CG.paste(title)
+            time.sleep(1.5)
+            CG.click(150, 338)
+            time.sleep(wait)
+
+        phase("open", lambda: open_title("Benchmark long session", 4))
+        phase("extra", lambda: open_title("Benchmark extra session"))
+        for index, (_, title) in enumerate(long_sessions[1:], 2):
+            phase(f"long{index}", lambda title=title: open_title(title, 2.5))
+        phase("switch", lambda: open_title("Benchmark long session"))
+        for round_index in range(1, options.stream_rounds + 1):
+            prompt(session_id, f"bench-live-{round_index}", prompt_text)
+            name = "stream" if round_index == 1 else f"stream{round_index}"
+            phase(name, lambda: time.sleep(options.stream_seconds))
 
         def scrolls():
             CG.post(5, (420, 420))
@@ -574,6 +584,9 @@ def main() -> int:
     parser.add_argument("--idle-seconds", type=float, default=60)
     parser.add_argument("--stream-seconds", type=float, default=16)
     parser.add_argument("--scroll-events", type=int, default=350)
+    parser.add_argument("--stream-rounds", type=int, default=1)
+    parser.add_argument("--long-sessions", type=int, default=1)
+    parser.add_argument("--soak", action="store_true", help="use several hundred turns, three long sessions, five streaming rounds, and a 30 minute idle tail")
     parser.add_argument("--seed-answer", default="Benchmark seed answer.")
     parser.add_argument("--answer", default="".join(
         f"1. Benchmark answer row {index:04d}: fixed deterministic streaming text.\n"
@@ -581,6 +594,11 @@ def main() -> int:
     ))
     parser.add_argument("--keep", action="store_true", help="keep the private run directory")
     options = parser.parse_args()
+    if options.soak:
+        options.turns = max(options.turns, 300)
+        options.long_sessions = max(options.long_sessions, 3)
+        options.stream_rounds = max(options.stream_rounds, 5)
+        options.idle_seconds = max(options.idle_seconds, 1800)
 
     results = []
     parent = Path(tempfile.mkdtemp(prefix="dsh-native-benchmark-"))
