@@ -223,14 +223,30 @@ const bridge: PluginBridge = {
 let shownReference: { release(): void } | undefined
 
 /** Hold the Session GPUI shows so session-scoped mirrors render in its scope. */
-function retainShownSession(id: string | undefined): void {
+function retainShownSession(id: string | undefined, retry = true): void {
   shownReference?.release()
   shownReference = undefined
   surfaces.sessionReference = undefined
-  const sessions = (ctx as never as { get(name: string): unknown }).get('sessions') as { retain(id: string, options: object): { release(): void } } | undefined
+  const sessions = (ctx as never as { get(name: string): unknown }).get('sessions') as {
+    retain(id: string, options: object): { release(): void }
+    refresh(): Promise<void>
+  } | undefined
   if (id !== undefined && sessions !== undefined) {
-    shownReference = sessions.retain(id, { source: 'mainView', facets: { conversation: true } })
-    surfaces.sessionReference = shownReference
+    try {
+      shownReference = sessions.retain(id, { source: 'mainView', facets: { conversation: true } })
+      surfaces.sessionReference = shownReference
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('unknown session') || !retry) throw error
+      void sessions.refresh().then(() => {
+        if (surfaces.session !== id) return
+        try {
+          retainShownSession(id, false)
+        } catch (retryError) {
+          console.warn('plugin bridge: session unavailable', retryError)
+        }
+      }, () => undefined)
+      return
+    }
   }
   surfaces.refresh()
 }
