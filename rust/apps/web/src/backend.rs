@@ -2478,6 +2478,15 @@ fn follower_failure(
 /// incrementally instead of refolding — and the cells of one session never
 /// duplicate. Events are shared by reference-counted slice rather than copied
 /// into the facade.
+/// The log-derived fields of one list row, as the verified index stores them.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IndexedListRow {
+    updated_at: i64,
+    blank: bool,
+    projections: Option<SessionProjectionHints>,
+}
+
 struct BackendProjectionSession {
     token: u64,
     header_json: Value,
@@ -3554,6 +3563,8 @@ pub struct BrowserBackend {
     home: String,
     cwd: String,
     state_root: PathBuf,
+    /// Verified list rows; see [`crate::session_list_index`].
+    list_index: crate::session_list_index::SessionListIndex,
     /// Profile directory whose packages `pluginManager` installs and lists.
     plugin_profile_dir: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
@@ -4264,6 +4275,7 @@ impl BrowserBackend {
             home,
             cwd,
             state_root: state_root.to_path_buf(),
+            list_index: crate::session_list_index::SessionListIndex::new(state_root),
             plugin_profile_dir: plugin_profile_dir.clone(),
             plugin_market: crate::plugin_market::WebPluginMarket::new(plugin_profile_dir.clone()),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
@@ -6109,8 +6121,53 @@ impl BrowserBackend {
         let headers = snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>();
         let hidden = self.trash_hidden(&headers);
         let trashed = self.trash.ids();
+        let sessions_root = self.state_root.join("sessions");
+        let session_dir = |header: &CoreSessionHeader| {
+            dsh_session_session_persistence_jsonl::session_dir(
+                &sessions_root,
+                header.cwd.as_deref(),
+                &header.id,
+            )
+            .ok()
+        };
+        let dirs_by_id = snapshots
+            .iter()
+            .filter_map(|snapshot| {
+                Some((snapshot.header.id.as_str().to_owned(), session_dir(&snapshot.header)?))
+            })
+            .collect::<HashMap<_, _>>();
+        let mut children = HashMap::<&str, Vec<&str>>::new();
+        for snapshot in &snapshots {
+            if let Some(parent) = &snapshot.header.parent_session {
+                children
+                    .entry(parent.as_str())
+                    .or_default()
+                    .push(snapshot.header.id.as_str());
+            }
+        }
+        let mut summary_keys = self
+            .projections
+            .registry()
+            .summary_keys()
+            .into_iter()
+            .collect::<Vec<_>>();
+        summary_keys.sort();
+        // The files a row's log-derived fields depend on: the Session's own
+        // directory, its parent's and its children's. `None` when one of them
+        // cannot be named, which disables the index for that row.
+        let related_dirs = |header: &CoreSessionHeader| -> Option<Vec<PathBuf>> {
+            let id = header.id.as_str();
+            let mut dirs = vec![dirs_by_id.get(id)?.clone()];
+            if let Some(parent) = &header.parent_session {
+                dirs.push(dirs_by_id.get(parent.as_str())?.clone());
+            }
+            for child in children.get(id).into_iter().flatten() {
+                dirs.push(dirs_by_id.get(*child)?.clone());
+            }
+            Some(dirs)
+        };
         let mut items = Vec::new();
-        for snapshot in snapshots {
+        for snapshot in &snapshots {
             let id = snapshot.header.id.as_str();
             let wanted = if trashed_only {
                 trashed.contains(id)
@@ -6123,14 +6180,36 @@ impl BrowserBackend {
             let mut updated_at = snapshot.header.created_at as i64;
             let mut blank = snapshot.event_count.unwrap_or(0) == 0;
             let mut projections = None;
-            if let Ok((header, events)) = self.read_session(snapshot.header.id.as_str()).await {
+            // Live Sessions fold from their attachment; only cold rows use the index.
+            let cold = self.runtime.materialized_session(&snapshot.header.id).is_none()
+                && self.projections.facade_of(&snapshot.header.id).is_none();
+            let index_key = cold
+                .then(|| related_dirs(&snapshot.header))
+                .flatten()
+                .and_then(|dirs| self.list_index.key(&summary_keys, &dirs).map(|key| (key, dirs)));
+            let indexed = index_key
+                .as_ref()
+                .and_then(|(key, _)| self.list_index.read(id, key))
+                .and_then(|row| serde_json::from_value::<IndexedListRow>(row).ok());
+            if let Some(row) = indexed {
+                updated_at = row.updated_at;
+                blank = row.blank;
+                projections = row.projections;
+            } else if let Ok((header, events)) = self.read_session(id).await {
                 updated_at = list_updated_at(updated_at, &events);
                 blank = !events.iter().any(|event| event.kind == "turn/start");
-                projections = self.projection_hints_for_session(
-                    snapshot.header.id.as_str(),
-                    &header,
-                    Arc::new(events),
-                );
+                projections = self.projection_hints_for_session(id, &header, Arc::new(events));
+                // Store the row only when no file changed while it was computed.
+                if let Some((key, dirs)) = &index_key
+                    && self.list_index.key(&summary_keys, dirs).as_ref() == Some(key)
+                    && let Ok(row) = serde_json::to_value(IndexedListRow {
+                        updated_at,
+                        blank,
+                        projections: projections.clone(),
+                    })
+                {
+                    self.list_index.write(id, key, row);
+                }
             }
             items.push(SessionSummary {
                 agent_available: self
@@ -6151,7 +6230,7 @@ impl BrowserBackend {
                     .parent_session
                     .as_ref()
                     .map(|id| id.as_str().into()),
-                origin: snapshot.header.origin.map(|_| {
+                origin: snapshot.header.origin.as_ref().map(|_| {
                     dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent
                 }),
                 cwd: snapshot.header.cwd.clone(),
@@ -13265,6 +13344,56 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(root);
     }
+    #[tokio::test]
+    async fn cold_list_rows_come_from_the_verified_index_until_a_file_changes() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let row_of = |list: &Value| {
+            list["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .find(|item| item["sessionId"] == json!(session_id.as_str()))
+                .expect("row present")
+                .clone()
+        };
+        let decoded = row_of(&backend.session_list().await.expect("first list"));
+        let entry = root.join("session-list-index").join(format!(
+            "{}.json",
+            dsh_session_session_persistence_jsonl::encode_segment(&session_id).unwrap()
+        ));
+        let mut stored: Value =
+            serde_json::from_slice(&std::fs::read(&entry).expect("index entry written")).unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("indexed list")), decoded);
+
+        // A row whose key still matches is served as stored.
+        stored["row"]["updatedAt"] = json!(42);
+        std::fs::write(&entry, serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("list"))["updatedAt"], json!(42));
+
+        // Any change in the Session's directory invalidates it.
+        let header = backend
+            .persistence
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|snapshot| snapshot.header.id.as_str() == session_id)
+            .unwrap()
+            .header;
+        let dir = dsh_session_session_persistence_jsonl::session_dir(
+            &root.join("sessions"),
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .unwrap();
+        std::fs::write(dir.join("touched"), b"x").unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("relist")), decoded);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[tokio::test]
     async fn session_create_reuses_blank_after_restart_and_mints_after_turn_start() {
         let root = test_root();

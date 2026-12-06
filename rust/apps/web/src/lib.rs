@@ -22,6 +22,7 @@ pub mod present_host;
 pub mod remote_connection;
 pub mod schedule;
 pub mod session_content;
+mod session_list_index;
 pub(crate) mod session_trash;
 pub(crate) mod shortcuts;
 pub mod skill_assets;
