@@ -776,6 +776,7 @@ impl NativeSessionEventStream {
                 assistant_stream: Some(true),
                 max_messages: Some(options.max_messages),
                 turn_window: Some(options.turn_window),
+                compact_durable_streams: Some(true),
             };
             let open = json!({
                 "type": "open",
