@@ -746,6 +746,12 @@ impl WebKit {
         let Ok(value) = CString::new(url) else {
             return false;
         };
+        if self.view == nil {
+            self.ensure();
+        }
+        if self.view == nil {
+            return false;
+        }
         unsafe {
             let state = &*delegate(&*self.delegate);
             if !allowed(url, &state.host, state.policy) {
