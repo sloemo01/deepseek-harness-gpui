@@ -18,6 +18,8 @@ use super::{
     visible_entries,
 };
 
+const PANEL_RADIUS: f32 = 16.;
+
 pub enum Selection {
     Open(String),
     Cancel,
@@ -701,7 +703,7 @@ impl Render for DirectoryDialog {
             .max_w_full()
             .h(px(500.))
             .max_h((window.viewport_size().height - px(32.)).max(px(0.)))
-            .rounded(px(16.))
+            .rounded(px(PANEL_RADIUS))
             .bg(p.alias_bg_layer_2)
             .text_color(p.alias_label_primary)
             .shadow(theme.elevation_panel(p.alias_border_l1))
@@ -727,8 +729,8 @@ impl Render for DirectoryDialog {
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .gap(px(3.))
-                    .pt(px(21.))
+                    .gap(px(8.))
+                    .pt(px(16.))
                     .pl(px(24.))
                     .pr(px(14.))
                     .pb(px(8.))
@@ -736,6 +738,8 @@ impl Render for DirectoryDialog {
                     .border_color(p.alias_border_l3)
                     .child(
                         div()
+                            .flex()
+                            .items_end()
                             .min_h(px(28.))
                             .text_size(px(16.))
                             .line_height(px(24.))
@@ -885,6 +889,7 @@ impl Render for DirectoryDialog {
                 .flex()
                 .items_center()
                 .justify_center()
+                .rounded(px(PANEL_RADIUS))
                 .bg(dsh_ui_prelude::gpui::black().opacity(0.35))
                 .child(
                     div()
