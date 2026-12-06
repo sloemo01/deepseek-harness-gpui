@@ -72,3 +72,12 @@ class LaunchBenchTests(unittest.TestCase):
         self.assertEqual(stats["content.live"], {"n": 5, "median_ms": 15, "p90_ms": 19})
         self.assertEqual(BENCH["summarize"]([])["content.live"],
                          {"n": 0, "median_ms": None, "p90_ms": None})
+
+    def test_rss_excludes_unrelated_processes_and_summarizes_host_descendants(self):
+        sample = BENCH["rss_snapshot"](11, "12 11 500\n11 1 900\n19 1 300\n13 12 200\n")
+        self.assertEqual(sample, {"client": 900, "host_tree": 700})
+        summary = BENCH["summarize_rss"]([
+            {"rss_kib": sample}, {"rss_kib": {"client": 1100, "host_tree": 800}},
+        ])
+        self.assertEqual(summary["client"], {"n": 2, "median_kib": 1000, "p90_kib": 1100})
+        self.assertEqual(summary["host_tree"], {"n": 2, "median_kib": 750, "p90_kib": 800})

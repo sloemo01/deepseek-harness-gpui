@@ -1,5 +1,7 @@
 # DeepSeek Harness GPUI Rewrite
 
+English | [中文](README.zh.md)
+
 > **Work in progress:** this repository is an experimental native Rust rewrite of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It is **not yet a complete or drop-in replacement**. Expect incomplete features, breaking changes, unstable behavior, and rapid forceful iteration while implementation, integration, and parity validation continue.
 
 ## Planned product

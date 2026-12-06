@@ -23,6 +23,8 @@ pub(crate) type DrawOrder = u32;
 #[derive(Default)]
 pub(crate) struct Scene {
     pub(crate) paint_operations: Vec<PaintOperation>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) presentation_observers: Vec<fn()>,
     primitive_bounds: BoundsTree<ScaledPixels>,
     layer_stack: Vec<DrawOrder>,
     paint_scales: Vec<PaintScale>,
@@ -42,6 +44,8 @@ pub(crate) struct Scene {
 impl Scene {
     pub fn clear(&mut self) {
         self.paint_operations.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.presentation_observers.clear();
         self.primitive_bounds.clear();
         self.layer_stack.clear();
         self.paint_scales.clear();

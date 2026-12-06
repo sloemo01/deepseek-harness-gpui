@@ -122,10 +122,29 @@ def read_marks(trace: Path) -> dict[str, int | None]:
     return marks
 
 
+def rss_snapshot(pid: int, ps_rows: str) -> dict[str, int]:
+    processes = {}
+    children = {}
+    for row in ps_rows.splitlines():
+        child, parent, rss = map(int, row.split())
+        processes[child] = rss
+        children.setdefault(parent, []).append(child)
+    if pid not in processes:
+        raise RuntimeError("client exited before RSS sampling")
+    descendants = children.get(pid, [])[:]
+    host_tree = 0
+    while descendants:
+        child = descendants.pop()
+        host_tree += processes[child]
+        descendants.extend(children.get(child, []))
+    return {"client": processes[pid], "host_tree": host_tree}
+
+
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
-            *, preflight: bool = False) -> dict:
+            *, preflight: bool = False, rss: bool = False) -> dict:
     required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-1]
     launch_ms = time.time_ns() // 1_000_000
+    memory = {}
     with subprocess.Popen(
         [str(binary), "--launch-trace", str(trace)],
         env=env,
@@ -147,7 +166,13 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
                 status = child.wait(timeout=observe_seconds)
                 raise RuntimeError(f"dsh-native exited during observation (status {status})")
         except subprocess.TimeoutExpired:
-            pass
+            if rss:
+                rows = subprocess.run(
+                    ["/bin/ps", "-axo", "pid=,ppid=,rss="], check=True, capture_output=True, text=True,
+                ).stdout
+                memory = rss_snapshot(child.pid, rows)
+                if not memory["host_tree"]:
+                    raise RuntimeError("RSS sampling did not find the supervised Host")
         finally:
             if child.poll() is None:
                 hosts = [] if env.get(ATTACH_KEYS[0]) else subprocess.run(
@@ -176,19 +201,34 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
     elapsed = {key: value - launch_ms if value is not None else None for key, value in marks.items()}
     if any(value is not None and value < 0 for value in elapsed.values()):
         raise RuntimeError("launch trace clock moved backwards")
-    return {"launch_epoch_ms": launch_ms, "mark_epoch_ms": marks, "elapsed_ms": elapsed}
+    row = {"launch_epoch_ms": launch_ms, "mark_epoch_ms": marks, "elapsed_ms": elapsed}
+    if memory:
+        row["rss_kib"] = memory
+    return row
+
+
+def percentiles(values, unit):
+    values = sorted(values)
+    return {
+        "n": len(values),
+        f"median_{unit}": statistics.median(values) if values else None,
+        f"p90_{unit}": values[math.ceil(len(values) * 0.9) - 1] if values else None,
+    }
 
 
 def summarize(rows: list[dict]) -> dict:
-    summary = {}
-    for mark in MARKS:
-        values = sorted(row["elapsed_ms"][mark] for row in rows if row["elapsed_ms"][mark] is not None)
-        summary[mark] = {
-            "n": len(values),
-            "median_ms": statistics.median(values) if values else None,
-            "p90_ms": values[math.ceil(len(values) * 0.9) - 1] if values else None,
-        }
-    return summary
+    return {
+        mark: percentiles((row["elapsed_ms"][mark] for row in rows
+                           if row["elapsed_ms"][mark] is not None), "ms")
+        for mark in MARKS
+    }
+
+
+def summarize_rss(rows: list[dict]) -> dict:
+    return {
+        key: percentiles((row["rss_kib"][key] for row in rows), "kib")
+        for key in ("client", "host_tree")
+    }
 
 
 def main() -> int:
@@ -200,8 +240,11 @@ def main() -> int:
                         help="use a release build (default binary: rust/target/release/dsh-native)")
     parser.add_argument("--host", choices=("supervised", "attach"), default="supervised",
                         help="spawn a fresh Host (default) or attach to a running Host (B-ceiling)")
-    parser.add_argument("--fixture-store", type=Path, help="frozen store containing home/ and web-backend/")
+    stores = parser.add_mutually_exclusive_group()
+    stores.add_argument("--fixture-store", type=Path, help="frozen store containing home/ and web-backend/")
+    stores.add_argument("--plugin-cohort", type=Path, help="plugin-enabled frozen store from setup-plugin-cohort.py")
     parser.add_argument("--fixture-session", help="session ID to open through DSH_NATIVE_OPEN_SESSION")
+    parser.add_argument("--rss", action="store_true", help="sample supervised client and Host-tree RSS after observation")
     parser.add_argument("--jsonl", type=Path, required=True, help="new file for samples and summaries")
     parser.add_argument("--runs", type=int, default=10, help="launches per mode (default: 10)")
     parser.add_argument("--observe-seconds", type=float, default=5, help="time per launch (default: 5)")
@@ -220,14 +263,22 @@ def main() -> int:
         parser.error("--binary must be an executable file")
     if args.fixture_session is not None and not args.fixture_session.strip():
         parser.error("--fixture-session must not be empty")
-    if args.fixture_store is not None:
+    store = args.fixture_store or args.plugin_cohort
+    if store is not None:
         if args.host != "supervised" or args.fixture_session is None:
-            parser.error("--fixture-store needs supervised mode and --fixture-session")
-        if not all((args.fixture_store / name).is_dir() for name in ("home", "web-backend")):
-            parser.error("--fixture-store must contain home/ and web-backend/")
-    if args.host == "supervised" and args.fixture_session is not None and args.fixture_store is None:
-        parser.error("--fixture-session in supervised mode needs --fixture-store")
+            parser.error("a fixture store needs supervised mode and --fixture-session")
+        if not all((store / name).is_dir() for name in ("home", "web-backend")):
+            parser.error("the fixture store must contain home/ and web-backend/")
+    if args.host == "supervised" and args.fixture_session is not None and store is None:
+        parser.error("--fixture-session in supervised mode needs a fixture store")
+    if args.rss and args.host != "supervised":
+        parser.error("--rss needs supervised mode")
     metadata = run_metadata(args.host, args.release, args.fixture_session)
+    if args.plugin_cohort:
+        try:
+            metadata["plugin_cohort"] = json.loads((store / "plugin-cohort.json").read_text())
+        except (OSError, ValueError) as error:
+            parser.error(f"cannot read plugin cohort manifest: {error}")
     workload = metadata["workload"]
 
     try:
@@ -235,7 +286,7 @@ def main() -> int:
             prefix=".launch-bench-", dir=args.jsonl.parent, ignore_cleanup_errors=True
         ) as scratch:
             work = Path(scratch).resolve()
-            env = launch_environment(os.environ, work, source, args.host, args.fixture_store, args.fixture_session)
+            env = launch_environment(os.environ, work, source, args.host, store, args.fixture_session)
             with args.jsonl.open("x") as output:
                 run_benchmark(source, work, env, args, metadata, output)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
@@ -263,7 +314,7 @@ def run_benchmark(source, work, env, args, metadata, output):
             if mode == "cold":
                 subprocess.run(["sudo", "-n", "/usr/sbin/purge"], check=True, timeout=60)
             try:
-                row = measure(binary, trace, env, args.observe_seconds)
+                row = measure(binary, trace, env, args.observe_seconds, rss=args.rss)
             except (OSError, RuntimeError, ValueError) as error:
                 raise RuntimeError(f"{mode} run {index}: {error}") from error
             row.update(
@@ -273,10 +324,16 @@ def run_benchmark(source, work, env, args, metadata, output):
             rows.append(row)
             print(json.dumps(row), file=output, flush=True)
         summary = summarize(rows)
-        print(json.dumps(dict(metadata, kind="summary", mode=mode, marks=summary)), file=output, flush=True)
+        report = dict(metadata, kind="summary", mode=mode, marks=summary)
+        if args.rss:
+            report["rss_kib"] = summarize_rss(rows)
+        print(json.dumps(report), file=output, flush=True)
         print(f"{metadata['workload']} / {metadata['build']} / {mode} (milliseconds):", flush=True)
         for mark, stats in summary.items():
             print(f"  {mark:24} median={stats['median_ms']} p90={stats['p90_ms']} n={stats['n']}", flush=True)
+        for process, stats in report.get("rss_kib", {}).items():
+            print(f"  {process + ' RSS (KiB)':24} median={stats['median_kib']} "
+                  f"p90={stats['p90_kib']} n={stats['n']}", flush=True)
 
 
 if __name__ == "__main__":
