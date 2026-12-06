@@ -33,6 +33,20 @@ impl log::Log for StderrLogger {
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
     for (index, arg) in args.iter().enumerate() {
+        #[cfg(target_os = "macos")]
+        if let Some(key) = match arg.as_str() {
+            "--snap" => Some("DSH_NATIVE_SNAP"),
+            "--tree" => Some("DSH_NATIVE_TREE"),
+            "--frame-dir" => Some("DSH_NATIVE_FRAME_DIR"),
+            "--replay" => Some("DSH_NATIVE_REPLAY"),
+            _ => None,
+        } {
+            let Some(path) = args.get(index + 1).filter(|path| !path.is_empty() && !path.starts_with("--")) else {
+                eprintln!("dsh-native: {arg} needs a path");
+                std::process::exit(2);
+            };
+            unsafe { std::env::set_var(key, path) };
+        }
         if arg == "--launch-trace" && index + 1 < args.len() {
             unsafe {
                 std::env::set_var("DSH_LAUNCH_TRACE", &args[index + 1]);

@@ -1524,6 +1524,14 @@ impl PlatformWindow for MacWindow {
         self.0.lock().atlas.clone()
     }
 
+    fn capture_frame_png(&self, scene: &crate::Scene, path: &std::path::Path) -> anyhow::Result<()> {
+        let mut state = self.0.lock();
+        let size = state.content_size().to_device_pixels(state.scale_factor());
+        let MacWindowState { gpu, atlas, .. } = &mut *state;
+        let gpu = gpu.as_mut().ok_or_else(|| anyhow::anyhow!("window renderer is unavailable"))?;
+        gpu.capture_frame_png(scene, atlas, size, path)
+    }
+
     fn draws_scene_effects(&self) -> bool {
         true
     }

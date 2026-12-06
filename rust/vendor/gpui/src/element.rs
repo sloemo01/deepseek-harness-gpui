@@ -359,13 +359,17 @@ impl<E: Element> Drawable<E> {
                 let inspector_id;
                 #[cfg(any(feature = "inspector", debug_assertions))]
                 {
-                    inspector_id = self.element.source_location().map(|source| {
-                        let path = crate::InspectorElementPath {
-                            global_id: GlobalElementId(window.element_id_stack.clone()),
-                            source_location: source,
-                        };
-                        window.build_inspector_element_id(path)
-                    });
+                    inspector_id = if window.is_inspector_open() {
+                        self.element.source_location().map(|source| {
+                            let path = crate::InspectorElementPath {
+                                global_id: GlobalElementId(window.element_id_stack.clone()),
+                                source_location: source,
+                            };
+                            window.build_inspector_element_id(path)
+                        })
+                    } else {
+                        None
+                    };
                 }
                 #[cfg(not(any(feature = "inspector", debug_assertions)))]
                 {
@@ -417,6 +421,20 @@ impl<E: Element> Drawable<E> {
 
                 let bounds = window.layout_bounds(layout_id);
                 let node_id = window.next_frame.dispatch_tree.push_node();
+                #[cfg(target_os = "macos")]
+                if let Some((nodes, parents)) = &mut window.inspection_tree {
+                    let index = nodes.len();
+                    nodes.push(serde_json::json!({
+                        "type": std::any::type_name::<E>(),
+                        "id": global_id.as_ref().map(ToString::to_string),
+                        "parent": parents.last(),
+                        "bounds": [
+                            f32::from(bounds.origin.x), f32::from(bounds.origin.y),
+                            f32::from(bounds.size.width), f32::from(bounds.size.height),
+                        ],
+                    }));
+                    parents.push(index);
+                }
                 let prepaint = self.element.prepaint(
                     global_id.as_ref(),
                     inspector_id.as_ref(),
@@ -426,6 +444,10 @@ impl<E: Element> Drawable<E> {
                     cx,
                 );
                 window.next_frame.dispatch_tree.pop_node();
+                #[cfg(target_os = "macos")]
+                if let Some((_, parents)) = &mut window.inspection_tree {
+                    parents.pop();
+                }
 
                 if global_id.is_some() {
                     window.element_id_stack.pop();
