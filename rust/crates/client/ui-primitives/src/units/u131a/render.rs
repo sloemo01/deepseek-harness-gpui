@@ -18,7 +18,7 @@ use super::behavior::{
     ReferenceIconKind, brand_wordmark_size, file_type_color_role, reference_icon_glyph,
     supports_highlighting,
 };
-use crate::units::u129a::{ButtonKind, ButtonSize, button, checkbox};
+use crate::units::u129a::{ButtonKind, ButtonSize, button, risk_checkbox};
 
 pub type UiAction = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -930,25 +930,16 @@ pub fn risk_confirmation(
     cx: &App,
 ) -> Stateful<Div> {
     let p = cx.theme().palette;
-    let acknowledge = div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .gap(px(6.0))
-        .mt(px(16.0))
-        .text_size(px(14.0))
-        .line_height(px(20.0))
-        .text_color(p.alias_label_secondary)
-        .child(checkbox(
-            "risk-acknowledge",
-            props.acknowledged,
-            props.acknowledge_label.clone(),
-            (!props.disabled).then_some(move |next: bool, window: &mut Window, cx: &mut App| {
-                on_acknowledged_change(next, window, cx);
-            }),
-            cx,
-        ))
-        .into_any_element();
+    let acknowledge = risk_checkbox(
+        "risk-acknowledge",
+        props.acknowledged,
+        props.acknowledge_label.clone(),
+        (!props.disabled).then_some(move |next: bool, window: &mut Window, cx: &mut App| {
+            on_acknowledged_change(next, window, cx);
+        }),
+        cx,
+    )
+    .mt(px(16.0));
     let body = div()
         .flex()
         .flex_col()
@@ -966,22 +957,28 @@ pub fn risk_confirmation(
         .flex_row()
         .justify_end()
         .gap(px(8.0))
-        .child(button(
-            "risk-cancel",
-            ButtonKind::Outline,
-            ButtonSize::Medium,
-            props.cancel_label.clone(),
-            Some(click_action(on_cancel.clone())),
-            cx,
-        ))
-        .child(button(
-            "risk-confirm",
-            ButtonKind::Primary,
-            ButtonSize::Medium,
-            props.confirm_label.clone(),
-            (props.acknowledged && !props.disabled).then(|| click_action(on_confirm)),
-            cx,
-        ))
+        .child(
+            button(
+                "risk-cancel",
+                ButtonKind::Outline,
+                ButtonSize::Medium,
+                props.cancel_label.clone(),
+                Some(click_action(on_cancel.clone())),
+                cx,
+            )
+            .min_w(px(72.0)),
+        )
+        .child(
+            button(
+                "risk-confirm",
+                ButtonKind::Primary,
+                ButtonSize::Medium,
+                props.confirm_label.clone(),
+                (props.acknowledged && !props.disabled).then(|| click_action(on_confirm)),
+                cx,
+            )
+            .min_w(px(136.0)),
+        )
         .into_any_element();
     modal(
         &ModalProps {
