@@ -3565,6 +3565,9 @@ pub struct BrowserBackend {
     state_root: PathBuf,
     /// Verified list rows; see [`crate::session_list_index`].
     list_index: crate::session_list_index::SessionListIndex,
+    /// Inputs besides fold state that summary views read, by projection key;
+    /// part of every list-index key.
+    summary_view_inputs: SyncMutex<serde_json::Map<String, Value>>,
     /// Profile directory whose packages `pluginManager` installs and lists.
     plugin_profile_dir: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
@@ -4276,6 +4279,7 @@ impl BrowserBackend {
             cwd,
             state_root: state_root.to_path_buf(),
             list_index: crate::session_list_index::SessionListIndex::new(state_root),
+            summary_view_inputs: SyncMutex::new(serde_json::Map::new()),
             plugin_profile_dir: plugin_profile_dir.clone(),
             plugin_market: crate::plugin_market::WebPluginMarket::new(plugin_profile_dir.clone()),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
@@ -4488,6 +4492,12 @@ impl BrowserBackend {
         if slot.is_some() {
             return Err("session permissions already installed".into());
         }
+        // The `permissions` view derives from the preset table, sandbox mode and
+        // approval default as well as its state.
+        self.summary_view_inputs
+            .lock()
+            .expect("summary view inputs poisoned")
+            .insert("permissions".into(), Value::String(service.derivation_inputs()));
         *slot = Some(crate::permission_plane::PermissionPlane::install(
             service,
             approval,
@@ -6152,6 +6162,12 @@ impl BrowserBackend {
             .into_iter()
             .collect::<Vec<_>>();
         summary_keys.sort();
+        let view_inputs = Value::Object(
+            self.summary_view_inputs
+                .lock()
+                .expect("summary view inputs poisoned")
+                .clone(),
+        );
         // The files a row's log-derived fields depend on: the Session's own
         // directory, its parent's and its children's. `None` when one of them
         // cannot be named, which disables the index for that row.
@@ -6186,7 +6202,7 @@ impl BrowserBackend {
             let index_key = cold
                 .then(|| related_dirs(&snapshot.header))
                 .flatten()
-                .and_then(|dirs| self.list_index.key(&summary_keys, &dirs).map(|key| (key, dirs)));
+                .and_then(|dirs| self.list_index.key(&summary_keys, &view_inputs, &dirs).map(|key| (key, dirs)));
             let indexed = index_key
                 .as_ref()
                 .and_then(|(key, _)| self.list_index.read(id, key))
@@ -6201,7 +6217,7 @@ impl BrowserBackend {
                 projections = self.projection_hints_for_session(id, &header, Arc::new(events));
                 // Store the row only when no file changed while it was computed.
                 if let Some((key, dirs)) = &index_key
-                    && self.list_index.key(&summary_keys, dirs).as_ref() == Some(key)
+                    && self.list_index.key(&summary_keys, &view_inputs, dirs).as_ref() == Some(key)
                     && let Ok(row) = serde_json::to_value(IndexedListRow {
                         updated_at,
                         blank,
@@ -13389,6 +13405,15 @@ mod tests {
             &header.id,
         )
         .unwrap();
+        // Taking the write lease refreshes its times but never its bytes.
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("session.lock"))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + Duration::from_secs(5))
+            .unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("list"))["updatedAt"], json!(42));
         std::fs::write(dir.join("touched"), b"x").unwrap();
         assert_eq!(row_of(&backend.session_list().await.expect("relist")), decoded);
         let _ = std::fs::remove_dir_all(root);

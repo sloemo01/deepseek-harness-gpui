@@ -289,6 +289,16 @@ pub struct PermissionPresetService {
 }
 
 impl PermissionPresetService {
+    /// Every input besides the projection state that [`Self::derive`] reads,
+    /// rendered for comparison: two services with equal strings derive equal
+    /// `permissions` views from equal states within one build.
+    pub fn derivation_inputs(&self) -> String {
+        format!(
+            "{:?}|{:?}|{:?}",
+            self.presets, self.shell_sandbox_mode, self.approval_default_policy
+        )
+    }
+
     /// Validate the composition and compute the immutable pieces of the service.
     ///
     /// `shell_sandbox_mode` of `None` means the mounted executor does not

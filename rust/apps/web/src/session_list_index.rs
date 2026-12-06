@@ -5,18 +5,36 @@
 //! each computed row beside the exact physical identity of every file it was
 //! computed from: the Session's own directory, its parent's and its
 //! children's (a parent read can merge child facts), and the running
-//! executable. A stored row is served only while every one of those
+//! executable, plus the inputs besides fold state that a summary view reads
+//! (the `permissions` view derives from the permission composition). The
+//! write lease (`session.lock`) counts only by presence and size, since it is
+//! never read. A stored row is served only while every one of those
 //! identities (`size`, `mtime` ns, `ctime` ns, inode) is unchanged and the
 //! summary key set is the same; any difference, absence or unreadable entry
-//! falls back to decoding the log. Rows are never served across a rebuild.
+//! falls back to decoding the log. Rows are never served across a rebuild,
+//! and the index is off while any summary key is neither in
+//! [`LOG_ONLY_SUMMARY_KEYS`] nor has its view inputs in the key.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
+use dsh_session_session_persistence_jsonl::units::u020c::lease::LEASE_FILENAME;
 use serde_json::{Value, json};
 
-const VERSION: u64 = 1;
+const VERSION: u64 = 3;
+
+/// Summary keys whose wire view reads only its fold state (the Session's
+/// events and header), audited per unit.
+pub(crate) const LOG_ONLY_SUMMARY_KEYS: &[&str] = &[
+    "agentPreset",
+    "agentTeam",
+    "modelSelection",
+    "sessionListMetadata",
+    "title",
+    "tokenUsage",
+    "workingDirectory",
+];
 
 /// The index directory below one backend state root.
 pub(crate) struct SessionListIndex {
@@ -31,17 +49,28 @@ impl SessionListIndex {
     }
 
     /// The validity key of one row: index version, executable identity,
-    /// summary keys and the identity of every file in `dirs`; `None` when the
+    /// summary keys, the non-state inputs summary views read (`view_inputs`)
+    /// and the identity of every file in `dirs`; `None` when the
     /// executable's identity is unknown, so no row can outlive a rebuild.
-    pub(crate) fn key(&self, summary_keys: &[String], dirs: &[PathBuf]) -> Option<Value> {
+    pub(crate) fn key(
+        &self,
+        summary_keys: &[String],
+        view_inputs: &Value,
+        dirs: &[PathBuf],
+    ) -> Option<Value> {
         let build = build_identity();
-        if build.is_null() {
+        let covered = |key: &String| {
+            LOG_ONLY_SUMMARY_KEYS.contains(&key.as_str())
+                || view_inputs.get(key.as_str()).is_some()
+        };
+        if build.is_null() || !summary_keys.iter().all(covered) {
             return None;
         }
         Some(json!({
             "version": VERSION,
             "build": build,
             "summaryKeys": summary_keys,
+            "viewInputs": view_inputs,
             "files": dirs.iter().map(|dir| directory_identity(dir)).collect::<Vec<_>>(),
         }))
     }
@@ -110,7 +139,15 @@ fn directory_identity(dir: &Path) -> Value {
         let Ok(metadata) = entry.metadata() else {
             return Value::Null;
         };
-        entries.push((entry.file_name().to_string_lossy().into_owned(), identity(&metadata)));
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // The write lease is an `flock` target whose bytes are never read; taking
+        // it (opening a Session) refreshes its times without changing the log.
+        let identity = if name == LEASE_FILENAME {
+            json!([metadata.len()])
+        } else {
+            identity(&metadata)
+        };
+        entries.push((name, identity));
     }
     entries.sort_by(|left, right| left.0.cmp(&right.0));
     json!([dir.to_string_lossy(), entries])
