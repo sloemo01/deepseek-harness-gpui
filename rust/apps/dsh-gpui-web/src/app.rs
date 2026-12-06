@@ -275,6 +275,8 @@ pub(crate) struct Hero {
     sidebar_slide: Option<shell::SidebarSlide>,
     text_fixture: bool,
     host_error: Option<SharedString>,
+    startup_submit: Option<(String, bool)>,
+    startup_composer: bool,
     link: connection::Link,
     link_gen: u64,
     link_attempt: u32,
@@ -330,11 +332,56 @@ fn column_width(window: &Window) -> f32 {
 
 impl Hero {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::build(None, window, cx)
+        Self::build(None, None, window, cx)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn new_after_bootstrap(
+        composer: Entity<InputBar>,
+        startup_submit: Option<(String, bool)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let draft = composer.read(cx).editor().read(cx).draft().text().to_owned();
+        let mut hero = Self::build(None, Some(composer), window, cx);
+        hero.turn.draft = draft;
+        hero.startup_submit = startup_submit;
+        hero.startup_composer = true;
+        hero.sync_composer(window, cx);
+        hero
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn bootstrap_composer(window: &mut Window, cx: &mut App) -> Entity<InputBar> {
+        Self::new_composer(column_width(window), true, window, cx)
+    }
+
+    fn new_composer(
+        column: f32,
+        main: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<InputBar> {
+        let composer = cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::mark("input.ready");
+            if main && crate::launch_trace::enabled() {
+                let editor = composer.read(cx).editor();
+                let focus = gpui::Focusable::focus_handle(editor.read(cx), cx);
+                window
+                    .on_focus_in(&focus, cx, |_, _| crate::launch_trace::composer_focused())
+                    .detach();
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = main;
+        composer
     }
 
     fn build(
         embedding: Option<side_chat::Embedding>,
+        composer: Option<Entity<InputBar>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -343,20 +390,9 @@ impl Hero {
             Some(embedding) => embedding.width,
             None => column_width(window),
         };
-        let composer =
-            cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
-        #[cfg(not(target_arch = "wasm32"))]
-        crate::mark("input.ready");
+        let composer = composer.unwrap_or_else(|| Self::new_composer(column, main, window, cx));
         if main {
             plugin_bridge::probe_after_input();
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if main && crate::launch_trace::enabled() {
-            let editor = composer.read(cx).editor();
-            let focus = gpui::Focusable::focus_handle(editor.read(cx), cx);
-            window
-                .on_focus_in(&focus, cx, |_, _| crate::launch_trace::composer_focused())
-                .detach();
         }
         let hero = cx.entity().downgrade();
         #[cfg(all(target_os = "macos", feature = "agentation"))]
@@ -384,7 +420,9 @@ impl Hero {
                     this.voice.note_draft_edit();
                     if this.turn.draft != *draft {
                         this.turn.draft.clone_from(draft);
-                        this.track_trigger(window, cx);
+                        if !this.startup_composer_waiting() {
+                            this.track_trigger(window, cx);
+                        }
                         this.sync_composer(window, cx);
                     }
                 }
@@ -458,6 +496,7 @@ impl Hero {
                             let _ = select.update(cx, |this, cx| {
                                 this.presets.current = id.clone();
                                 this.publish_presets(window, cx);
+                                this.flush_startup_submit(window, cx);
                                 // A blank session created early (e.g. by a
                                 // permission pick) adopts the newly chosen preset.
                                 if let Some(session) = this.turn.session.clone()
@@ -504,6 +543,9 @@ impl Hero {
         cx.defer_in(window, |this, window, cx| {
             this.focus_composer(window, cx);
             this.refresh_sessions(window, cx);
+            if this.startup_submit.is_some() {
+                this.load_presets(window, cx);
+            }
         });
         if main && fixture::requested() {
             cx.defer_in(window, |this, window, cx| this.load_fixture(window, cx));
@@ -599,6 +641,8 @@ impl Hero {
             sidebar_slide: None,
             text_fixture: crate::platform::page_query() == "?gpui-text-test",
             host_error,
+            startup_submit: None,
+            startup_composer: false,
             link: connection::Link::Connected,
             link_gen: 0,
             link_attempt: 0,
@@ -642,6 +686,7 @@ impl Hero {
                                 crate::diagnostics::mark_backend_ready();
                                 this.mux_ready(window, cx);
                                 this.load_settings(window, cx);
+                                this.flush_startup_submit(window, cx);
                             }
                             Some("emit") => {
                                 this.session_event(&value, window, cx);
@@ -664,7 +709,7 @@ impl Hero {
         )
     }
 
-    fn composer_props(column: f32, cx: &App) -> InputBarProps {
+    pub(crate) fn composer_props(column: f32, cx: &App) -> InputBarProps {
         InputBarProps {
             facts: InputBarFacts {
                 live_input: true,
@@ -758,6 +803,7 @@ impl Hero {
                     }
                 }
                 this.publish_presets(window, cx);
+                this.flush_startup_submit(window, cx);
             });
         })
         .detach();
@@ -992,6 +1038,7 @@ impl Hero {
             self.publish_sessions(window, cx);
         }
         self.maybe_initialize_default_workspace(window, cx);
+        self.reconcile_startup_composer(window, cx);
         cx.notify();
     }
 }
@@ -1029,6 +1076,7 @@ impl Hero {
         self.selected_workspace = id;
         self.publish_sessions(window, cx);
         self.sync_composer(window, cx);
+        self.flush_startup_submit(window, cx);
     }
 }
 

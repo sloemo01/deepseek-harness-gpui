@@ -119,7 +119,7 @@ impl Hero {
             session: session.clone(),
             width: 0.0,
         };
-        let chat = cx.new(|cx| Hero::build(Some(embedding), window, cx));
+        let chat = cx.new(|cx| Hero::build(Some(embedding), None, window, cx));
         chat.update(cx, |chat, cx| {
             if let Some(address) = &address {
                 chat.subagents.know(address);

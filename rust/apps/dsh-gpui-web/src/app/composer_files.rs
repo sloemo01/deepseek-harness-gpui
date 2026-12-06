@@ -584,7 +584,9 @@ impl FileEvents {
 impl Hero {
     /// Whether the composer takes another file now.
     pub(super) fn accepts_files(&self) -> bool {
-        !self.turn.busy()
+        !self.startup_composer_waiting()
+            && self.startup_submit.is_none()
+            && !self.turn.busy()
             && self
                 .turn
                 .session
