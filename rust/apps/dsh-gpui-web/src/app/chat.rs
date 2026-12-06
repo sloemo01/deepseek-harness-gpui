@@ -116,6 +116,7 @@ pub(super) enum ChatLine {
     Compact {
         marker: CommandCompaction,
         fallback: Option<String>,
+        open: bool,
     },
     User {
         key: String,
@@ -1060,6 +1061,7 @@ pub(super) fn derive_lines(
             }) {
                 if let Some((marker, fallback)) = markers.next() {
                     lines.push(ChatLine::Compact {
+                        open: expanded.contains(&format!("compact-{}", marker.seq)),
                         marker: marker.clone(),
                         fallback: fallback.map(str::to_owned),
                     });
@@ -1082,6 +1084,7 @@ pub(super) fn derive_lines(
             });
         }
         lines.extend(markers.map(|(marker, fallback)| ChatLine::Compact {
+            open: expanded.contains(&format!("compact-{}", marker.seq)),
             marker: marker.clone(),
             fallback: fallback.map(str::to_owned),
         }));
@@ -1496,7 +1499,11 @@ pub(super) fn render_line(
             );
             (if first { 16.0 } else { 4.0 }, body.into_any_element())
         }
-        ChatLine::Compact { marker, fallback } => {
+        ChatLine::Compact {
+            marker,
+            fallback,
+            open,
+        } => {
             let summary = match (marker.shadowed_item_count, marker.shadowed_token_count) {
                 (Some(items), Some(tokens)) => cx.t_with(
                     "chat",
@@ -1542,25 +1549,15 @@ pub(super) fn render_line(
                         .size(px(glyph + 2.0))
                         .mr(px(6.0))
                         .child(
-                            div()
-                                .when(marker.summary_event_seq.is_some(), |icon| {
-                                    icon.group_hover(key.clone(), |s| s.opacity(0.0))
-                                })
-                                .child(icon("api-outline").size(glyph)),
-                        )
-                        .when(marker.summary_event_seq.is_some(), |leading| {
-                            leading.child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .opacity(0.0)
-                                    .group_hover(key, |s| s.opacity(1.0))
-                                    .child(icon("chevron-right-outline").size(glyph)),
-                            )
-                        }),
+                            icon(if *open {
+                                "chevron-down-outline"
+                            } else if marker.summary_event_seq.is_some() {
+                                "chevron-right-outline"
+                            } else {
+                                "api-outline"
+                            })
+                            .size(glyph),
+                        ),
                 )
                 .child(
                     div()
@@ -1599,11 +1596,52 @@ pub(super) fn render_line(
                         });
                     });
             }
+            let markdown = state.and_then(|state| state.text.clone());
+            let opening = state.is_some_and(|state| state.opening);
             let body = div()
                 .flex()
                 .flex_col()
                 .py(px(2.0))
                 .child(control)
+                .when(*open, |root| {
+                    let content = div()
+                        .my(px(4.0))
+                        .ml(px(4.0))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l1)
+                        .rounded(px(radius::LG))
+                        .bg(p.alias_markdown_code_block)
+                        .text_size(px(font_size - 1.0))
+                        .line_height(px(font_size + 5.0))
+                        .text_color(p.alias_label_primary);
+                    let content = if let Some(text) = markdown {
+                        let mentions = super::md::Mentions {
+                            paths: Vec::new(),
+                            open: None,
+                            image: None,
+                        };
+                        content.child(super::tool_cards::capped(
+                            format!("{key}:markdown"),
+                            400.0,
+                            div().px(px(16.0)).py(px(12.0)).child(super::md::render(
+                                text.as_ref(),
+                                &format!("{key}:markdown-content"),
+                                &mentions,
+                                cx,
+                            )),
+                            cx,
+                        ))
+                    } else {
+                        content.child(
+                            div().px(px(16.0)).py(px(12.0)).child(if opening {
+                                cx.t("chat", "message.compaction.running")
+                            } else {
+                                cx.t("chat", "message.compaction.open")
+                            }),
+                        )
+                    };
+                    root.child(content)
+                })
                 .when_some(
                     state.and_then(|state| state.failure.clone()),
                     |root, text| root.child(div().pt(px(4.0)).text_size(px(12.0)).child(text)),
