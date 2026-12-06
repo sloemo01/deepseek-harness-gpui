@@ -29,6 +29,11 @@ export const MAPPED_SLOTS = {
   'sidebar.right.tab.guide': 'chain',
   'conversation.view': 'list',
   'settings.models.footer': 'list',
+  'plugins.item': 'list',
+  'plugins.row.config': 'keyed',
+  'plugins.detail.actions': 'list',
+  'plugins.detail.badge': 'list',
+  'plugins.detail.section': 'list',
 } as const
 
 /** One mapped slot name. */
@@ -391,7 +396,7 @@ export class SurfaceHost {
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
           ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
           // Content-height seats: GPUI sizes their frames from the measured height.
-          : content.kind === 'slot' && (content.slot === 'conversation.session.panel.section' || content.slot === 'plugins.bundle.config')
+          : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item'].includes(content.slot)
             ? {}
             : { height: '100%' }
       const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)
