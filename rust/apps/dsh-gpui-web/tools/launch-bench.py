@@ -143,6 +143,41 @@ def rss_snapshot(pid: int, ps_rows: str) -> dict[str, int]:
     return {"client": processes[pid], "host_tree": host_tree}
 
 
+def descendant_pids(pid: int) -> list[int]:
+    rows = subprocess.run(
+        ["/bin/ps", "-axo", "pid=,ppid="], check=True, capture_output=True, text=True,
+    ).stdout
+    children = {}
+    for row in rows.splitlines():
+        parts = row.split()
+        if len(parts) == 2:
+            children.setdefault(int(parts[1]), []).append(int(parts[0]))
+    descendants = children.get(pid, [])[:]
+    result = []
+    while descendants:
+        child = descendants.pop()
+        result.append(child)
+        descendants.extend(children.get(child, []))
+    return result
+
+
+def stop_process(pid: int) -> None:
+    try:
+        os.kill(pid, 15)
+    except ProcessLookupError:
+        return
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    try:
+        os.kill(pid, 9)
+    except ProcessLookupError:
+        pass
+
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
             *, preflight: bool = False, rss: bool = False) -> dict:
     required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-1]
@@ -178,9 +213,7 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
                     raise RuntimeError("RSS sampling did not find the supervised Host")
         finally:
             if child.poll() is None:
-                hosts = [] if env.get(ATTACH_KEYS[0]) else subprocess.run(
-                    ["/usr/bin/pgrep", "-P", str(child.pid)], capture_output=True, text=True,
-                ).stdout.split()
+                hosts = [] if env.get(ATTACH_KEYS[0]) else descendant_pids(child.pid)
                 child.terminate()
                 try:
                     child.wait(timeout=5)
@@ -188,7 +221,7 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
                     child.kill()
                     child.wait()
                 deadline = time.monotonic() + 10
-                for pid in map(int, hosts):
+                for pid in hosts[:1]:
                     while True:
                         try:
                             os.kill(pid, 0)
@@ -197,6 +230,8 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
                         if time.monotonic() >= deadline:
                             raise RuntimeError(f"supervised Host (pid {pid}) did not exit after its client")
                         time.sleep(0.05)
+                for pid in reversed(hosts[1:]):
+                    stop_process(pid)
     marks = read_marks(trace)
     missing = [name for name in required if marks[name] is None]
     if missing:
