@@ -345,6 +345,8 @@ impl Hero {
         };
         let composer =
             cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("input.ready");
         let hero = cx.entity().downgrade();
         #[cfg(all(target_os = "macos", feature = "agentation"))]
         if main {

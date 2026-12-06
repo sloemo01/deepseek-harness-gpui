@@ -11,6 +11,8 @@ mod app;
 mod bootstrap;
 #[cfg(all())]
 mod diagnostics;
+#[cfg(not(target_arch = "wasm32"))]
+mod launch_trace;
 #[cfg(all())]
 mod fonts;
 #[cfg(all())]
@@ -23,6 +25,9 @@ mod transport;
 #[cfg(all())]
 mod stack_segment;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub use launch_trace::mark;
 #[cfg(not(target_arch = "wasm32"))]
 pub use app::run_native;
 #[cfg(not(target_arch = "wasm32"))]

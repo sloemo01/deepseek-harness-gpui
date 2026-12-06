@@ -285,7 +285,7 @@ def project_key(cwd: str) -> str:
     slug = "".join(readable).lstrip("-") or "root"
     return f"--{slug[:251]}--"
 
-def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str, title: str = "Benchmark long session") -> tuple[str, str]:
+def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str, title: str = "Benchmark long session", provider: str = "deepseek-official", model: str = "deepseek-flash", effort: str = "low") -> tuple[str, str]:
     records = sorted((run_dir / "web-backend/workspace/records").glob("*.json"))
     if not records:
         raise RuntimeError("frozen store has no workspace records")
@@ -316,7 +316,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str,
     lines.append(event("permission/preset", {"preset": "danger-full-access"}))
     lines.append(event("sandbox/mode", {"mode": "danger-full-access"}))
     lines.append(event("approval/policy", {"policy": "never"}))
-    lines.append(event("model/selection", {"provider": "deepseek-official", "model": "deepseek-flash", "reasoningEffort": "low"}))
+    lines.append(event("model/selection", {"provider": provider, "model": model, "reasoningEffort": effort}))
     first_user_seq = None
     for turn in range(1, turns + 1):
         lines.append(event("turn/start", {"turn": turn}))
@@ -337,7 +337,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str,
             usage = {"inputTokens": 3, "outputTokens": 4, "totalTokens": 7}
             lines.append(event("assistant/message", {
                 "turn": turn, "step": step,
-                "message": {"id": str(uuid.uuid4()), "role": "assistant", "content": [{"type": "tool-call", "id": call, "name": "read", "arguments": arguments}], "source": {"kind": "model", "provider": "deepseek-official", "model": "deepseek-flash", "replayState": tool_replay}},
+                "message": {"id": str(uuid.uuid4()), "role": "assistant", "content": [{"type": "tool-call", "id": call, "name": "read", "arguments": arguments}], "source": (lambda base: (base | {"replayState": tool_replay}) if provider == "deepseek-official" else base)({"kind": "model", "provider": provider, "model": model})},
                 "stream": [
                     {"type": "chunk", "time": now + seq, "chunk": {"type": "block-start", "index": 0, "blockType": "tool-call"}},
                     {"type": "tool-call-chunks", "time0": now + seq, "index": 0, "dt": [], "id": call, "name": "read", "args": [arguments]},
@@ -363,7 +363,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str,
         usage = {"inputTokens": 3, "outputTokens": 4, "totalTokens": 7}
         lines.append(event("assistant/message", {
             "turn": turn, "step": tool_steps + 1,
-            "message": {"id": str(uuid.uuid4()), "role": "assistant", "content": [{"type": "text", "text": answer}], "source": {"kind": "model", "provider": "deepseek-official", "model": "deepseek-flash", "replayState": replay}},
+            "message": {"id": str(uuid.uuid4()), "role": "assistant", "content": [{"type": "text", "text": answer}], "source": (lambda base: (base | {"replayState": replay}) if provider == "deepseek-official" else base)({"kind": "model", "provider": provider, "model": model})},
             "stream": [
                 {"type": "chunk", "time": now + seq, "chunk": {"type": "block-start", "index": 0, "blockType": "text"}},
                 {"type": "text-chunks", "time0": now + seq, "index": 0, "dt": [], "texts": [answer]},
@@ -385,6 +385,70 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str,
     record_path.write_text(json.dumps(record, indent=2))
     return session_id, workspace_id
 
+
+
+def patch_real_model_profile(run_dir: Path):
+    patch_path = run_dir / "home/profiles/desktop/cordis.patch.yml"
+    text = patch_path.read_text()
+    if "      commandcode:\n" not in text:
+        block = """      commandcode:
+        displayName: Command Code
+        apiKeyEnv: CMD_API_KEY
+        api: openai-completions
+        baseURL: https://api.commandcode.ai/provider/v1
+        reasoning: medium
+        headers:
+          User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36
+        compat:
+          supportsReasoningEffort: true
+        models:
+          - id: deepseek/deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 500000
+            maxTokens: 65536
+            input:
+              - text
+            reasoningEfforts:
+              off: off
+              minimal: minimal
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+      nvidia:
+        apiKeyEnv: NVIDIA_API_KEY
+        models:
+          - id: nvidia/nemotron-3-ultra-550b-a55b
+            name: Nemotron 3 Ultra 550B A55B
+            contextWindow: 1000000
+            maxTokens: 65536
+            input:
+              - text
+"""
+        marker = "    providers:\n"
+        if marker not in text:
+            raise RuntimeError("desktop profile has no llm-pi-ai providers block")
+        text = text.replace(marker, marker + block, 1)
+    default_model = """- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: commandcode
+    model: deepseek/deepseek-v4.1-flash
+"""
+    if "    provider: commandcode\n" not in text:
+        if not text.endswith("\n"):
+            text += "\n"
+        text += default_model
+    patch_path.write_text(text)
+    for settings in (run_dir / "home/profiles").glob("*/**/settings.json"):
+        document = json.loads(settings.read_text())
+        document.setdefault("llm", {}).setdefault("value", {})["defaultModel"] = {
+            "provider": "commandcode",
+            "model": "deepseek/deepseek-v4.1-flash",
+            "reasoningEffort": "medium",
+        }
+        settings.write_text(json.dumps(document, indent=2))
 
 def run_once(options, run_dir: Path) -> dict:
     target = Path(options.target)
@@ -422,18 +486,21 @@ def run_once(options, run_dir: Path) -> dict:
     for root in [run_dir / "home", run_dir / "web-backend"]:
         for credentials in root.rglob(".credentials.yaml"):
             credentials.unlink()
-    for settings in (run_dir / "home/profiles").glob("*/**/settings.json"):
-        document = json.loads(settings.read_text())
-        document.setdefault("llm", {}).setdefault("value", {})["defaultModel"] = {
-            "provider": "deepseek-official",
-            "model": "deepseek-flash",
-            "reasoningEffort": "low",
-        }
-        settings.write_text(json.dumps(document, indent=2))
+    if getattr(options, "real_model", False):
+        patch_real_model_profile(run_dir)
+    else:
+        for settings in (run_dir / "home/profiles").glob("*/**/settings.json"):
+            document = json.loads(settings.read_text())
+            document.setdefault("llm", {}).setdefault("value", {})["defaultModel"] = {
+                "provider": "deepseek-official",
+                "model": "deepseek-flash",
+                "reasoningEffort": "low",
+            }
+            settings.write_text(json.dumps(document, indent=2))
     long_sessions = []
     for index in range(options.long_sessions):
         title = "Benchmark long session" if index == 0 else f"Benchmark long session {index + 1}"
-        long_sessions.append((inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer, title)[0], title))
+        long_sessions.append((inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer, title, "commandcode", "deepseek/deepseek-v4.1-flash", "medium")[0] if getattr(options, "real_model", False) else inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer, title)[0], title))
     session_id, _ = long_sessions[0]
     workspace_id = ""
     inject_long_session(run_dir, 1, 0, "Benchmark extra answer.", "Benchmark extra session")
@@ -512,6 +579,12 @@ def run_once(options, run_dir: Path) -> dict:
         def sample(name: str):
             samples[name] = memory(native.pid)
             host_samples[name] = memory_tree(web.pid)
+            if getattr(options, "vmmap_dir", None):
+                directory = Path(options.vmmap_dir)
+                directory.mkdir(parents=True, exist_ok=True)
+                (directory / f"vmmap-{name}.txt").write_text(
+                    sh(["vmmap", "--summary", str(native.pid)]).stdout
+                )
 
         def phase(name: str, action):
             start = native_log.stat().st_size if native_log.exists() else 0
@@ -587,6 +660,8 @@ def main() -> int:
     parser.add_argument("--stream-rounds", type=int, default=1)
     parser.add_argument("--long-sessions", type=int, default=1)
     parser.add_argument("--soak", action="store_true", help="use several hundred turns, three long sessions, five streaming rounds, and a 30 minute idle tail")
+    parser.add_argument("--vmmap-dir", help="write vmmap summaries for each sampled state to this directory")
+    parser.add_argument("--real-model", action="store_true", help="use Command Code deepseek-v4.1-flash at medium reasoning instead of the deterministic mock")
     parser.add_argument("--seed-answer", default="Benchmark seed answer.")
     parser.add_argument("--answer", default="".join(
         f"1. Benchmark answer row {index:04d}: fixed deterministic streaming text.\n"

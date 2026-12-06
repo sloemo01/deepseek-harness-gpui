@@ -161,10 +161,16 @@ impl WebAtlasState {
             })
     }
 
-    fn push_texture(&mut self, kind: AtlasTextureKind) {
+    fn push_texture(&mut self, kind: AtlasTextureKind, requested: Size<DevicePixels>) {
+        let edge = match kind {
+            AtlasTextureKind::Monochrome => ATLAS_TEXTURE_SIZE,
+            AtlasTextureKind::Polychrome => (requested.width.0.max(requested.height.0) as u32)
+                .next_power_of_two()
+                .clamp(256, ATLAS_TEXTURE_SIZE as u32) as i32,
+        };
         let size = Size {
-            width: DevicePixels(ATLAS_TEXTURE_SIZE),
-            height: DevicePixels(ATLAS_TEXTURE_SIZE),
+            width: DevicePixels(edge),
+            height: DevicePixels(edge),
         };
         let textures = &mut self.kinds[kind_index(kind)].textures;
         let id = AtlasTextureId {
@@ -223,7 +229,7 @@ impl WebAtlasState {
         }
         let texture_count = self.kinds[kind_index(kind)].textures.len();
         if texture_count < MAX_TEXTURES_PER_KIND {
-            self.push_texture(kind);
+            self.push_texture(kind, size);
             return self
                 .try_allocate(kind, size)
                 .ok_or_else(|| anyhow!("fresh atlas texture rejected a {size:?} tile"));

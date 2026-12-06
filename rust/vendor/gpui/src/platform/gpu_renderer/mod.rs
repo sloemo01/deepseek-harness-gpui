@@ -15,6 +15,30 @@ pub(crate) use super::web::atlas;
 pub(crate) mod atlas;
 mod scene_renderer;
 
+
+#[cfg(not(target_arch = "wasm32"))]
+fn mark_first_frame_presented() {
+    use std::io::Write as _;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static PRESENTED: AtomicBool = AtomicBool::new(false);
+    if PRESENTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let Ok(path) = std::env::var("DSH_LAUNCH_TRACE") else {
+        return;
+    };
+    if path.is_empty() {
+        return;
+    }
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or_default();
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{{\"event\":\"frame.first.presented\",\"time\":{millis}}}");
+    }
+}
+
 /// A `wgpu` device drawing into one window's surface.
 pub(crate) struct GpuRenderer {
     surface: ::wgpu::Surface<'static>,
@@ -167,5 +191,7 @@ impl GpuRenderer {
             .draw(&self.device, &self.queue, scene, atlas, size, &view);
         self.log_memory_stats(atlas);
         self.queue.present(frame);
+        #[cfg(not(target_arch = "wasm32"))]
+        mark_first_frame_presented();
     }
 }

@@ -1481,7 +1481,7 @@ impl PluginManagerSurface {
             }
             if accepted {
                 for (reference, secret) in credentials {
-                    let write = rpc(
+                    let write = transport::call(
                         "credentials/set",
                         json!({ "ref": reference, "value": secret }),
                     )

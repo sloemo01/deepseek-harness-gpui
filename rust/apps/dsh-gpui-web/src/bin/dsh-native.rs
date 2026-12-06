@@ -31,6 +31,23 @@ impl log::Log for StderrLogger {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    for (index, arg) in args.iter().enumerate() {
+        if arg == "--launch-trace" && index + 1 < args.len() {
+            unsafe {
+                std::env::set_var("DSH_LAUNCH_TRACE", &args[index + 1]);
+            }
+        }
+        if arg == "--launch-trace-quit" && index + 1 < args.len() {
+            if let Ok(millis) = args[index + 1].parse::<u64>() {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(millis));
+                    std::process::exit(0);
+                });
+            }
+        }
+    }
+    dsh_gpui_web::mark("process.start");
     static LOGGER: StderrLogger = StderrLogger;
     let level = std::env::var("DSH_LOG")
         .ok()

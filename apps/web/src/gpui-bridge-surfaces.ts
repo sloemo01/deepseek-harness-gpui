@@ -64,7 +64,8 @@ export function mirrorChildren(): Record<string, { kind: string; scope: 'root' |
  * Their surfaces render only while the runtime holds a reference to that Session.
  */
 const SESSION_SLOTS: ReadonlySet<MappedSlot> = new Set([
-  'conversation.view', 'conversation.session.panel.section',
+  'sidebar.right.pane.tab', 'sidebar.right.pane.tab.title', 'sidebar.right.tab.guide',
+  'conversation.view', 'conversation.session.panel.section', 'conversation.input.overlay',
 ])
 
 /** What one surface frame shows. */
@@ -77,9 +78,11 @@ export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: 
 
 interface Stored {
   component: unknown
-  options: { key?: string; id?: string; order?: number; label?: string | (() => string) }
+  options: { key?: string; id?: string; order?: number; label?: string | (() => string); priority?: number }
   select?: (owner: object) => unknown
   inject?: (...args: never[]) => Record<string, unknown>
+  children?: Record<string, unknown>
+  store?: unknown
   locale?: string
   registrant?: string
   module?: string
@@ -205,6 +208,7 @@ export class SurfaceHost {
 
   /** Re-register the twins of `slot` from its current third-party entries. */
   syncTwins(slot: MappedSlot): void {
+    if (this.ctx.get('slots') === undefined) return
     for (const dispose of this.twins.get(slot) ?? []) dispose()
     const disposers: (() => void)[] = []
     for (const entry of this.slots.entries(slot)) {
@@ -215,12 +219,15 @@ export class SurfaceHost {
         ...entry.options.key === undefined ? {} : { key: entry.options.key },
         ...entry.options.id === undefined ? {} : { id: entry.options.id },
         ...entry.options.order === undefined ? {} : { order: entry.options.order },
+        ...entry.options.priority === undefined ? {} : { priority: entry.options.priority },
         ...entry.options.label === undefined ? {} : { label: entry.options.label },
         ...entry.select === undefined ? {} : { select: entry.select },
+        ...entry.children === undefined ? {} : { children: entry.children },
+        ...entry.store === undefined ? {} : { store: entry.store },
         ...entry.locale === undefined ? {} : { locale: entry.locale },
         registrant: BRIDGE_REGISTRANT,
         ...inject === undefined ? {} : {
-          inject: () => (inject as (session?: string) => Record<string, unknown>)(this.session),
+          inject: (...args: unknown[]) => (inject as (...args: unknown[]) => Record<string, unknown>)(...args),
         },
       }
       try {
