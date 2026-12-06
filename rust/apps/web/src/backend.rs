@@ -6834,13 +6834,17 @@ impl BrowserBackend {
             ));
         }
         let mut deleted: Vec<WorkspaceSessionId> = Vec::new();
+        let mut root_log_missing = false;
         let mut outcome = Ok(());
         for round in 0.. {
             let doomed = match self.session_tree(session_id).await {
                 Ok(doomed) => doomed,
                 // The root log is gone: deleted earlier, here or by an
                 // interrupted purge. Its children were deleted before it.
-                Err(error) if error.code == "session/not-found" => break,
+                Err(error) if error.code == "session/not-found" => {
+                    root_log_missing = true;
+                    break;
+                }
                 Err(error) => {
                     outcome = Err(error);
                     break;
@@ -6885,7 +6889,7 @@ impl BrowserBackend {
                 break;
             }
         }
-        if deleted.is_empty() {
+        if deleted.is_empty() && root_log_missing {
             deleted.push(WorkspaceSessionId::from(session_id));
         }
         let changed = self
@@ -12589,6 +12593,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -12648,6 +12653,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
         };
         let mut stream = follow(parent_id.as_str()).await.expect("child follow");
@@ -12701,6 +12707,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -12753,6 +12760,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -12827,6 +12835,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("reopened follow stream");
@@ -12887,6 +12896,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -12976,6 +12986,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -13035,6 +13046,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -14691,6 +14703,9 @@ mod tests {
     async fn purge_fails_and_keeps_the_trash_entry_while_a_writer_never_lets_go() {
         use dsh_session_session_persistence::SessionAccess;
         let (root, backend, dispatcher) = trash_fixture("session-purge-held", 30).await;
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
         invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
             .await
             .unwrap();
@@ -14705,6 +14720,8 @@ mod tests {
         assert_eq!(error.code, "session/delete-failed");
         assert!(backend.trash.contains("first"), "a failed purge stays retryable");
         assert!(backend.persistence.has_stored_jsonl(&"first".into()).await.unwrap());
+        assert!(backend.workspace.pinned_session_ids().iter().any(|id| id.as_str() == "first"));
+        assert!(backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == "first")));
         writer.close().await.unwrap();
         invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
             .await
