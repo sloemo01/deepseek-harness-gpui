@@ -33,8 +33,14 @@ struct HistoryPage {
     has_more: bool,
 }
 
-fn event_seq(event: &Value) -> Option<u64> {
+fn value_seq(event: &Value) -> Option<u64> {
     event.get("seq").and_then(Value::as_u64)
+}
+
+fn event_seq(raw: &str) -> Option<u64> {
+    serde_json::from_str::<Value>(raw)
+        .ok()
+        .and_then(|event| event.get("seq").and_then(Value::as_u64))
 }
 
 /// One older `session/events` page before `before`, oldest first, with the
@@ -59,7 +65,7 @@ async fn fetch_page(
         .records
         .into_iter()
         .map(|record| record.get("event").cloned().unwrap_or(record))
-        .filter(|event| event_seq(event).is_some_and(|seq| seq < before))
+        .filter(|event| value_seq(event).is_some_and(|seq| seq < before))
         .collect();
     Ok((events, page.has_more))
 }
@@ -544,7 +550,7 @@ impl Hero {
                 more = has_more;
                 // An empty page that still claims more history ends the
                 // loop instead of spinning it.
-                let Some(first) = events.first().and_then(event_seq) else {
+                let Some(first) = events.first().and_then(value_seq) else {
                     break;
                 };
                 before = Some(first);
@@ -639,7 +645,7 @@ impl Hero {
     }
 
     fn window_first_seq(&self) -> Option<u64> {
-        self.turn.events.iter().find_map(event_seq)
+        self.turn.events.iter().find_map(|raw| event_seq(raw))
     }
 
     /// Fold an older history page ahead of the loaded window.
@@ -650,7 +656,10 @@ impl Hero {
             .filter_map(|event| serde_json::from_value(event.clone()).ok())
             .collect();
         self.turn.transcript.prepend_events(&wire);
-        let mut events = older;
+        let mut events: Vec<String> = older
+            .iter()
+            .filter_map(|event| serde_json::to_string(event).ok())
+            .collect();
         events.append(&mut self.turn.events);
         self.turn.events = events;
         let cwd = self
@@ -660,8 +669,10 @@ impl Hero {
             .and_then(|id| self.sessions.cwd_of(id));
         self.turn.activity.clear();
         self.turn.activity.set_cwd(cwd);
-        for event in &self.turn.events {
-            self.turn.activity.apply(event);
+        for raw in &self.turn.events {
+            if let Ok(event) = serde_json::from_str::<Value>(raw) {
+                self.turn.activity.apply(&event);
+            }
         }
         self.turn.sync_lines();
     }

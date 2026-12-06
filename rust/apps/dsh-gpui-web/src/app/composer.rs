@@ -95,9 +95,9 @@ pub(super) struct Turn {
     steer: bool,
     /// Native-action state of presented-file cards.
     pub(super) presented: super::presented::PresentedUi,
-    /// Raw events of the loaded window, oldest first; an older history page
-    /// refolds the activity from them.
-    pub(super) events: Vec<Value>,
+    /// Compact serialized raw events of the loaded window, oldest first; an
+    /// older history page deserializes them to refold the activity.
+    pub(super) events: Vec<String>,
     /// The Host holds history before the loaded window.
     pub(super) has_more: bool,
     /// Loaded Turns and the line each one starts at.
@@ -1005,7 +1005,9 @@ impl Hero {
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
-                    .map(|record| record.get("event").unwrap_or(record).clone())
+                    .filter_map(|record| {
+                        serde_json::to_string(record.get("event").unwrap_or(record)).ok()
+                    })
                     .collect();
                 self.turn.activity.clear();
                 let cwd = self
@@ -1028,7 +1030,9 @@ impl Hero {
             Some("event") => {
                 if let Some(event) = value.get("event") {
                     self.turn.activity.apply(event);
-                    self.turn.events.push(event.clone());
+                    if let Ok(raw) = serde_json::to_string(event) {
+                        self.turn.events.push(raw);
+                    }
                 }
             }
             _ => {}
