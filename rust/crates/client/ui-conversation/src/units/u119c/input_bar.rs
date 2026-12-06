@@ -931,7 +931,32 @@ impl Render for InputBar {
         let placeholder_element = if show_placeholder {
             // Bare text: a wrapper div collapses to zero width inside the
             // docked nowrap box and ellipsizes the whole placeholder away.
-            let fallback = placeholder.clone().into_any_element();
+            let fallback = if facts.owner_placeholder.is_none()
+                && facts.suggestion.is_some()
+                && !decision.disabled
+            {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(placeholder.clone())
+                    .child(
+                        div()
+                            .px(px(4.0))
+                            .py(px(1.0))
+                            .rounded(px(4.0))
+                            .border(dsh_ui_prelude::components::hairline())
+                            .border_color(palette.alias_border_l4)
+                            .text_size(px(10.0))
+                            .line_height(px(12.0))
+                            .text_color(palette.alias_label_caption)
+                            .opacity(0.65)
+                            .child("tab"),
+                    )
+                    .into_any_element()
+            } else {
+                placeholder.clone().into_any_element()
+            };
             let chained = if facts.session_present && decision.editable && !decision.can_steer_queue
             {
                 self.render_slot(
