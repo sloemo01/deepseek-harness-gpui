@@ -437,8 +437,7 @@ enum ToggleKind {
 impl Render for TrajectoryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
-        let empty = self.input.turns.is_empty();
-        let mut root = div()
+        div()
             .flex()
             .flex_col()
             .size_full()
@@ -447,20 +446,8 @@ impl Render for TrajectoryView {
             .bg(palette.alias_bg_layer_1)
             .text_color(palette.alias_label_primary)
             .child(self.toolbar.clone())
-            .child(self.timeline.clone());
-        if empty {
-            root = root.child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .justify_center()
-                    .text_color(palette.alias_label_caption)
-                    .child(self.translator.t("empty", &[])),
-            );
-        } else {
-            root = root.child(
+            .child(self.timeline.clone())
+            .child(
                 div()
                     .relative()
                     .flex()
@@ -469,8 +456,6 @@ impl Render for TrajectoryView {
                     .min_w_0()
                     .overflow_hidden()
                     .child(self.table.clone()),
-            );
-        }
-        root
+            )
     }
 }
