@@ -67,6 +67,7 @@ class LaunchBenchTests(unittest.TestCase):
     def test_percentiles_exclude_missing_content(self):
         rows = [
             {"elapsed_ms": {"process.start": i, "frame.first.presented": i, "input.ready": i,
+                            "focus.ready": i,
                             "shell.live": i if i % 2 == 0 else None,
                             "content.live": i if i % 2 else None}}
             for i in range(10, 20)

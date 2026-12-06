@@ -46,7 +46,7 @@ import tempfile
 import time
 
 
-MARKS = ("process.start", "frame.first.presented", "input.ready", "shell.live", "content.live")
+MARKS = ("process.start", "frame.first.presented", "input.ready", "focus.ready", "shell.live", "content.live")
 MODES = ("cold", "warm", "first-after-update")
 COLD_TARGETS_MS = {"shell.live": 557, "input.ready": 557, "content.live": 605}
 ATTACH_KEYS = ("DSH_NATIVE_ATTACH_URL", "DSH_NATIVE_ATTACH_COOKIE_FILE")
@@ -280,8 +280,8 @@ def main() -> int:
         parser.error("--fixture-session must not be empty")
     store = args.fixture_store or args.plugin_cohort
     if store is not None:
-        if args.host != "supervised" or args.fixture_session is None:
-            parser.error("a fixture store needs supervised mode and --fixture-session")
+        if args.host != "supervised":
+            parser.error("a fixture store needs supervised mode")
         if not all((store / name).is_dir() for name in ("home", "web-backend")):
             parser.error("the fixture store must contain home/ and web-backend/")
     if args.host == "supervised" and args.fixture_session is not None and store is None:
