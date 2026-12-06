@@ -93,7 +93,7 @@ interface SlotsFace {
 /** Whether a registration comes from a third-party package rather than the product or this runtime. */
 export function isThirdParty(entry: Pick<Stored, 'module' | 'registrant'>): boolean {
   if (entry.registrant === BRIDGE_REGISTRANT) return false
-  return entry.module === undefined || !entry.module.startsWith('@deepseek-ai/')
+  return entry.module === undefined || !entry.module.startsWith('@deepseek-ai/dsh-client-')
 }
 
 interface Surface {
@@ -190,7 +190,7 @@ export class SurfaceHost {
   constructor(private readonly ctx: Context, private readonly locate: (id: string) => HTMLIFrameElement | null) {}
 
   private get slots(): SlotsFace {
-    return this.ctx.slots as never as SlotsFace
+    return this.ctx.get('slots') as never as SlotsFace
   }
 
   /** Re-render every attached surface. */

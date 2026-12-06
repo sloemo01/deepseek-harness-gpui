@@ -125,7 +125,7 @@ function SettingsOutlet({ renderFactorySlot }: OutletProps): ReactNode {
 
 /** Registered `settings.section` entries as navigation rows. */
 function sectionRows(ctx: Context): SectionRow[] {
-  const entries = ctx.slots.entriesOfSlot('settings.section' as never) as unknown as {
+  const entries = (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section' as never) as unknown as {
     options: { id?: string; order?: number; label?: string | (() => string) }
   }[]
   return entries
@@ -178,7 +178,8 @@ async function boot(ctx: Context): Promise<void> {
   host.setAttribute('aria-hidden', 'true')
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden'
   document.body.append(host)
-  ctx.slots.inject('shell.overlay' as never, () => ctx.slots.register(
+  const slots = ctx.get('slots') as Context['slots']
+  slots.inject('shell.overlay' as never, () => slots.register(
     { name: 'shell.overlay', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
     BridgeOutlet as never,
   ) as never)
