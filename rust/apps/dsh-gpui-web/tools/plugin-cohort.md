@@ -31,6 +31,21 @@ python3 "$tools/launch-bench.py" --release --host supervised --runs 10 --rss \
 Use a new output directory and run the benchmarks sequentially on an idle
 macOS machine. Cold measurements invoke `sudo -n /usr/sbin/purge`.
 
+Both fixture workloads require `shell.live` (first presented scene with an
+open sidebar containing reconciled Host session rows), `input.ready`, and
+`content.live` (first rendered transcript rows for the opened session).
+The first frame alone is not an acceptance signal. Add `--cold` to the
+release cohort command with a new JSONL path to check only cold acceptance.
+All runs must emit all three marks, and each p90 must be strictly below its
+limit: 557 ms for `input.ready`, 605 ms for `content.live`, and 557 ms for
+`shell.live`. The shell limit is a proxy; there is no separate measured
+opencode-rune sidebar timing. Beating these limits alone does not establish
+a large margin. All cold marks are measured from spawn, not from a click.
+
+`warm-gate.py` also requires `shell.live` in every run and reports its
+launch-to-sidebar median and p90 without a separate warm time limit. It
+retains the 250 ms composer and 300 ms click-to-content median limits.
+
 Setup copies the store without its credential files. It uses an isolated
 backend profile to search a local format-1 Marketplace index, checks the Git
 specs, and installs those specs and the local `file:` fixture through

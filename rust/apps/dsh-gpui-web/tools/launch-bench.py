@@ -24,9 +24,11 @@ shader caches, or other system caches; entries keyed by content or app identity
 may remain valid. The update copy is not timed and can leave file pages warm.
 
 The JSONL file holds per-run trace timestamps and elapsed milliseconds from
-just before process spawn, followed by per-mode summaries. The first
-content.live is required when a fixture session is requested; otherwise missing
-values are null and omitted from the median and nearest-rank p90.
+just before process spawn, followed by per-mode summaries. The first occurrence
+of each mark is recorded. shell.live and content.live are required when a
+fixture session is requested.
+Otherwise missing values are null and omitted from the median and nearest-rank
+p90. Use --cold with --release and --plugin-cohort to run the cold gate.
 """
 
 from __future__ import annotations
@@ -44,8 +46,9 @@ import tempfile
 import time
 
 
-MARKS = ("process.start", "frame.first.presented", "input.ready", "content.live")
+MARKS = ("process.start", "frame.first.presented", "input.ready", "shell.live", "content.live")
 MODES = ("cold", "warm", "first-after-update")
+COLD_TARGETS_MS = {"shell.live": 557, "input.ready": 557, "content.live": 605}
 ATTACH_KEYS = ("DSH_NATIVE_ATTACH_URL", "DSH_NATIVE_ATTACH_COOKIE_FILE")
 RELEASE_BINARY = Path(__file__).resolve().parents[3] / "target/release/dsh-native"
 
@@ -142,7 +145,7 @@ def rss_snapshot(pid: int, ps_rows: str) -> dict[str, int]:
 
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
             *, preflight: bool = False, rss: bool = False) -> dict:
-    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-1]
+    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-2]
     launch_ms = time.time_ns() // 1_000_000
     memory = {}
     with subprocess.Popen(
@@ -231,6 +234,16 @@ def summarize_rss(rows: list[dict]) -> dict:
     }
 
 
+def cold_gate(summary: dict, runs: int) -> dict:
+    return {
+        mark: dict(summary[mark], target_ms=target,
+                   **{"pass": summary[mark]["n"] == runs
+                      and summary[mark]["p90_ms"] is not None
+                      and summary[mark]["p90_ms"] < target})
+        for mark, target in COLD_TARGETS_MS.items()
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Compare cold, warm, and first-after-update native launches on macOS."
@@ -245,6 +258,8 @@ def main() -> int:
     stores.add_argument("--plugin-cohort", type=Path, help="plugin-enabled frozen store from setup-plugin-cohort.py")
     parser.add_argument("--fixture-session", help="session ID to open through DSH_NATIVE_OPEN_SESSION")
     parser.add_argument("--rss", action="store_true", help="sample supervised client and Host-tree RSS after observation")
+    parser.add_argument("--cold", action="store_true",
+                        help="run only the cold acceptance gate (requires --release and --plugin-cohort)")
     parser.add_argument("--jsonl", type=Path, required=True, help="new file for samples and summaries")
     parser.add_argument("--runs", type=int, default=10, help="launches per mode (default: 10)")
     parser.add_argument("--observe-seconds", type=float, default=5, help="time per launch (default: 5)")
@@ -273,6 +288,8 @@ def main() -> int:
         parser.error("--fixture-session in supervised mode needs a fixture store")
     if args.rss and args.host != "supervised":
         parser.error("--rss needs supervised mode")
+    if args.cold and (not args.release or not args.plugin_cohort):
+        parser.error("--cold needs --release and --plugin-cohort")
     metadata = run_metadata(args.host, args.release, args.fixture_session)
     if args.plugin_cohort:
         try:
@@ -288,11 +305,10 @@ def main() -> int:
             work = Path(scratch).resolve()
             env = launch_environment(os.environ, work, source, args.host, store, args.fixture_session)
             with args.jsonl.open("x") as output:
-                run_benchmark(source, work, env, args, metadata, output)
+                return run_benchmark(source, work, env, args, metadata, output)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"launch-bench ({workload}): {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 def run_benchmark(source, work, env, args, metadata, output):
@@ -302,7 +318,7 @@ def run_benchmark(source, work, env, args, metadata, output):
         measure(binary, work / "preflight.jsonl", env, args.preflight_seconds, preflight=True)
     except (OSError, RuntimeError, ValueError) as error:
         raise RuntimeError(f"preflight launch: {error}") from error
-    for mode in MODES:
+    for mode in ("cold",) if args.cold else MODES:
         rows = []
         for index in range(1, args.runs + 1):
             trace = work / f"{mode}-{index}.jsonl"
@@ -327,6 +343,8 @@ def run_benchmark(source, work, env, args, metadata, output):
         report = dict(metadata, kind="summary", mode=mode, marks=summary)
         if args.rss:
             report["rss_kib"] = summarize_rss(rows)
+        if args.cold:
+            report["gate"] = cold_gate(summary, args.runs)
         print(json.dumps(report), file=output, flush=True)
         print(f"{metadata['workload']} / {metadata['build']} / {mode} (milliseconds):", flush=True)
         for mark, stats in summary.items():
@@ -334,6 +352,12 @@ def run_benchmark(source, work, env, args, metadata, output):
         for process, stats in report.get("rss_kib", {}).items():
             print(f"  {process + ' RSS (KiB)':24} median={stats['median_kib']} "
                   f"p90={stats['p90_kib']} n={stats['n']}", flush=True)
+        if args.cold:
+            for mark, stats in report["gate"].items():
+                print(f"  {mark:24} p90 < {stats['target_ms']} ms: "
+                      f"{'PASS' if stats['pass'] else 'FAIL'}", flush=True)
+            return 0 if all(stats["pass"] for stats in report["gate"].values()) else 1
+    return 0
 
 
 if __name__ == "__main__":

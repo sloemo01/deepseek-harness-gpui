@@ -3,9 +3,9 @@
 //! Pass `dsh-native --launch-trace <jsonl>` to record:
 //! - `input.ready`: composer construction.
 //! - `focus.ready`: the main composer's first focus-in event.
-//! - `shell.live`: the first presented Home scene with an open,
-//!   backend-reconciled sidebar.
-//! - `content.live`: transcript row rendering, not Home readiness.
+//! - `shell.live`: the first presented scene with an open,
+//!   backend-reconciled sidebar containing a real session row.
+//! - `content.live`: transcript row rendering, not sidebar readiness.
 
 use std::io::Write as _;
 use std::sync::OnceLock;

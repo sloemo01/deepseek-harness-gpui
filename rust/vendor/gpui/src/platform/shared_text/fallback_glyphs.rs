@@ -43,10 +43,6 @@ pub(super) struct BrowserGlyph {
     key: Key,
     pub(super) is_emoji: bool,
     pub(super) advance: f32,
-    left: f32,
-    right: f32,
-    ascent: f32,
-    descent: f32,
 }
 
 #[derive(Default)]
@@ -87,26 +83,11 @@ impl BrowserGlyphs {
         }
         let line = key.line(MEASURE_SIZE);
         let typographic = line.get_typographic_bounds();
-        let mut probe = [0u8; 1];
-        let context = CGContext::create_bitmap_context(
-            Some(probe.as_mut_ptr() as *mut _),
-            1,
-            1,
-            8,
-            1,
-            &CGColorSpace::create_device_gray(),
-            kCGImageAlphaOnly,
-        );
-        let image = line.get_image_bounds(&context);
         let em = |value: f64| value as f32 / MEASURE_SIZE * size_ratio;
         let glyph = self.glyphs.len() as u32;
         self.glyphs.push(BrowserGlyph {
             is_emoji: is_color(&line),
             advance: em(typographic.width),
-            left: em(image.origin.x),
-            right: em(image.origin.x + image.size.width),
-            ascent: em(image.origin.y + image.size.height),
-            descent: em(-image.origin.y),
             key: key.clone(),
         });
         self.by_key.insert(key, glyph);
@@ -128,7 +109,8 @@ impl Key {
         let font = if traits == 0 {
             base
         } else {
-            base.clone_with_symbolic_traits(traits, traits).unwrap_or(base)
+            base.clone_with_symbolic_traits(traits, traits)
+                .unwrap_or(base)
         };
         let mut string = CFMutableAttributedString::new();
         string.replace_str(&CFString::new(&self.cluster), CFRange::init(0, 0));
@@ -154,8 +136,23 @@ fn is_color(line: &CTLine) -> bool {
 
 impl BrowserGlyph {
     pub(super) fn raster_box(&self, device_font_size: f32, shift: (f32, f32)) -> RasterBox {
-        let edge = |em: f32| em * device_font_size;
-        if self.right <= self.left || self.ascent <= -self.descent {
+        // Color emoji are bitmap strikes whose side bearings do not scale
+        // linearly from the measurement size, so measure at the raster size.
+        let line = self
+            .key
+            .line(device_font_size * self.key.size_thousandths as f32 / 1000.0);
+        let mut probe = [0u8; 1];
+        let context = CGContext::create_bitmap_context(
+            Some(probe.as_mut_ptr() as *mut _),
+            1,
+            1,
+            8,
+            1,
+            &CGColorSpace::create_device_gray(),
+            kCGImageAlphaOnly,
+        );
+        let image = line.get_image_bounds(&context);
+        if image.size.width <= 0.0 || image.size.height <= 0.0 {
             return RasterBox {
                 left: 0,
                 top: 0,
@@ -164,10 +161,10 @@ impl BrowserGlyph {
             };
         }
         // One spare pixel per side holds antialiasing the metrics leave out.
-        let left = (edge(self.left) + shift.0).floor() as i32 - 1;
-        let right = (edge(self.right) + shift.0).ceil() as i32 + 1;
-        let top = (-edge(self.ascent) + shift.1).floor() as i32 - 1;
-        let bottom = (edge(self.descent) + shift.1).ceil() as i32 + 1;
+        let left = (image.origin.x as f32 + shift.0).floor() as i32 - 1;
+        let right = ((image.origin.x + image.size.width) as f32 + shift.0).ceil() as i32 + 1;
+        let top = (-(image.origin.y + image.size.height) as f32 + shift.1).floor() as i32 - 1;
+        let bottom = (-image.origin.y as f32 + shift.1).ceil() as i32 + 1;
         RasterBox {
             left,
             top,

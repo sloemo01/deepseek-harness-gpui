@@ -161,6 +161,11 @@ async function readGraph(): Promise<WebBootGraph> {
 }
 
 async function boot(ctx: Context): Promise<void> {
+  // Modal portals of the hidden product UI escape the offscreen host element.
+  // They are not part of a GPUI surface, so keep them out of the composited page.
+  const isolation = document.createElement('style')
+  isolation.textContent = 'body > div:not(#dsh-plugin-surface):not(#dsh-plugin-host):not(#dsh-plugin-titles):has([role="dialog"][aria-modal="true"]) { display: none !important; }'
+  document.head.append(isolation)
   const graph = await readGraph()
   const modules = createClientModuleSystem(
     registrationQueue as unknown as ClientModuleLoaderTarget,
@@ -176,7 +181,7 @@ async function boot(ctx: Context): Promise<void> {
   const host = document.createElement('div')
   host.id = 'dsh-plugin-host'
   host.setAttribute('aria-hidden', 'true')
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden'
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden;opacity:0'
   document.body.append(host)
   const slots = ctx.get('slots') as Context['slots']
   slots.inject('shell.overlay' as never, () => slots.register(
