@@ -194,4 +194,73 @@ impl GpuRenderer {
         #[cfg(not(target_arch = "wasm32"))]
         mark_first_frame_presented();
     }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn capture_frame_png(
+        &mut self,
+        scene: &Scene,
+        atlas: &atlas::WebAtlas,
+        size: Size<DevicePixels>,
+        path: &std::path::Path,
+    ) -> Result<()> {
+        use ::wgpu::*;
+
+        let (width, height) = (size.width.0, size.height.0);
+        anyhow::ensure!(width > 0 && height > 0, "empty frame");
+        let (width, height) = (width as u32, height as u32);
+        let bgra = match self.config.format {
+            TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb => true,
+            TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb => false,
+            format => anyhow::bail!("PNG capture does not support {format:?}"),
+        };
+        let target = self.device.create_texture(&TextureDescriptor {
+            label: Some("inspection frame"),
+            size: Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: self.config.format,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = target.create_view(&Default::default());
+        self.scene.draw(&self.device, &self.queue, scene, atlas, size, &view);
+
+        let row_bytes = width * 4;
+        let stride = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
+        let buffer = self.device.create_buffer(&BufferDescriptor {
+            label: Some("inspection readback"),
+            size: u64::from(stride) * u64::from(height),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            target.as_image_copy(),
+            TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(stride), rows_per_image: None },
+            },
+            target.size(),
+        );
+        self.queue.submit([encoder.finish()]);
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        buffer.slice(..).map_async(MapMode::Read, move |result| { let _ = tx.send(result); });
+        self.device.poll(PollType::wait_indefinitely())?;
+        rx.try_recv()??;
+        let data = buffer.slice(..).get_mapped_range()?;
+        let mut rgba = Vec::with_capacity(row_bytes as usize * height as usize);
+        for row in data.chunks_exact(stride as usize) {
+            rgba.extend_from_slice(&row[..row_bytes as usize]);
+        }
+        for pixel in rgba.chunks_exact_mut(4) {
+            if bgra {
+                pixel.swap(0, 2);
+            }
+            pixel[3] = 255;
+        }
+        image::save_buffer_with_format(path, &rgba, width, height, image::ColorType::Rgba8, image::ImageFormat::Png)?;
+        Ok(())
+    }
 }

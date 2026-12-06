@@ -8,6 +8,36 @@ BENCH = runpy.run_path(str(Path(__file__).with_name("launch-bench.py")))
 
 
 class LaunchBenchTests(unittest.TestCase):
+    def test_supervised_ignores_attach_and_uses_a_private_fixture(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            source = root / "dsh-native"
+            host = root / "dsh"
+            host.touch(mode=0o700)
+            store = root / "store"
+            (store / "home").mkdir(parents=True)
+            (store / "web-backend").mkdir()
+            (store / "home" / ".credentials.yaml").touch()
+            (store / "web-backend" / "settings.json").write_text("{}")
+            work = root / "work"
+            env = BENCH["launch_environment"](
+                {"DSH_NATIVE_ATTACH_URL": "http://localhost:3090",
+                 "DSH_NATIVE_ATTACH_COOKIE_FILE": "cookie"},
+                work, source, "supervised", store, "fixture-id",
+            )
+            for key in BENCH["ATTACH_KEYS"]:
+                self.assertNotIn(key, env)
+            self.assertEqual(env["DSH_DESKTOP_HOST"], str(host.resolve()))
+            self.assertEqual(env["DSH_DESKTOP_INSTANCE_DIR"], str(work / "instance"))
+            self.assertEqual(env["DSH_NATIVE_OPEN_SESSION"], "fixture-id")
+            self.assertEqual((Path(env["DSH_WEB_STATE_DIR"]) / "settings.json").read_text(), "{}")
+            self.assertFalse((Path(env["DSH_HOME"]) / ".credentials.yaml").exists())
+            self.assertTrue((store / "home" / ".credentials.yaml").exists())
+
+    def test_attach_only_metadata_uses_ceiling_label(self):
+        self.assertEqual(BENCH["run_metadata"]("attach", True, None)["workload"], "B-ceiling")
+        self.assertEqual(BENCH["run_metadata"]("supervised", True, None)["build"], "release")
+
     def test_first_content_mark_wins(self):
         with tempfile.TemporaryDirectory() as work:
             trace = Path(work) / "trace.jsonl"

@@ -1,5 +1,7 @@
 # Rust browser web UI
 
+English | [中文](README.zh.md)
+
 The browser product slice is a Rust/Leptos client compiled to WebAssembly and a
 Rust/Axum host. There is no handwritten JavaScript, TypeScript, React, Electron,
 or WebView runtime. The only JavaScript artifact in the served dist is glue

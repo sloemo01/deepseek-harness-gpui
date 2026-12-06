@@ -1,5 +1,7 @@
 # dsh-gpui-web
 
+English | [中文](README.zh.md)
+
 Browser build of the DSH GPUI client. On `wasm32-unknown-unknown` the library boots gpui's web backend (`rust/vendor/gpui/src/platform/web`) into a `<canvas id="dsh-gpui">`; natively it is empty. The design, dependency-pruning map, and milestones live in [`rust/vendor/GPUI-WASM-PLAN.md`](../../vendor/GPUI-WASM-PLAN.md).
 
 The Leptos client (`apps/web`, `crates/client/web`) remains the shipped browser client until this crate reaches parity.

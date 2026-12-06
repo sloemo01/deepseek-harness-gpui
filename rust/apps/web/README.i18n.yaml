@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write rust/apps/web/README.md
+/rust-browser-web-ui:
+  en: 9619ef88738edf38
+  zh: 54bfeb27bd07b9fa
+/rust-browser-web-ui/build-the-browser-client:
+  en: 929f422b22ce45be
+  zh: 1a69e30338d962c6
+/rust-browser-web-ui/launch-the-host:
+  en: 110a785ebf1bd903
+  zh: de8ccf7360b34ecc
+/rust-browser-web-ui/current-backend-boundary:
+  en: 3c6e9bfbb12a3c58
+  zh: be4c27aab22e6836
+/rust-browser-web-ui/prompt-suggestions:
+  en: 20621f5366694584
+  zh: c0772b7ce5940cbb
+/rust-browser-web-ui/secrets:
+  en: 0ebb401f5827d46a
+  zh: 3298dea82abaf0d7
