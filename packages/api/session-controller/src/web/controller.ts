@@ -11,7 +11,7 @@ import type { SessionEventEntry, SessionFollowFrame, SessionFollowRequest, Sessi
 
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 
-function objectValue(value: JsonValue): value is { [key: string]: JsonValue } {
+function objectValue(value: JsonValue | undefined): value is { [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
