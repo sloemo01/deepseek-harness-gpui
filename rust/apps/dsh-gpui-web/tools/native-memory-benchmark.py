@@ -518,6 +518,11 @@ def run_once(options, run_dir: Path) -> dict:
             CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
             time.sleep(1.5), CG.click(150, 338), time.sleep(4),
         ))
+        phase("extra", lambda: (CG.click(140, 375), time.sleep(1.5)))
+        phase("switch", lambda: (
+            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
+            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
+        ))
         prompt(session_id, "bench-live", prompt_text)
         phase("stream", lambda: time.sleep(options.stream_seconds))
 
@@ -539,11 +544,6 @@ def run_once(options, run_dir: Path) -> dict:
             CG.click(660, 638), time.sleep(0.5), CG.key(53),
             CG.click(338, 638), time.sleep(0.5), CG.key(53),
             time.sleep(0.5),
-        ))
-        phase("switch", lambda: (
-            CG.click(140, 375), time.sleep(1.2),
-            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
-            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
         ))
         phase("idle", lambda: time.sleep(options.idle_seconds))
 
