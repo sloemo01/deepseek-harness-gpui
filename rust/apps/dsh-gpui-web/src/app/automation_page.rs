@@ -25,15 +25,16 @@ use dsh_client_ui_schedule::units::u149a::{
     task_draft_issue, task_draft_patch, task_name, toggle_weekday,
 };
 use dsh_ui_prelude::{
-    ActiveTheme,
+    ActiveTheme, Elevation,
     composer::{ComposerInput, ComposerInputEvent, Draft},
     icons::icon,
     locale::Catalog,
     metrics::radius,
+    scrollbar::Scrollbar,
 };
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, Focusable as _, FontWeight, IntoElement,
-    MouseButton, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
+    MouseButton, ParentElement, Render, ScrollHandle, SharedString, Styled, Subscription, Window, div,
     prelude::*, px, relative,
 };
 use serde_json::{Value, json};
@@ -108,6 +109,8 @@ pub(super) struct AutomationPage {
     filter: StatusFilter,
     search: String,
     search_input: Entity<ComposerInput>,
+    list_scroll: ScrollHandle,
+    list_scrollbar: Scrollbar,
     detail: Option<Detail>,
     create_menu: bool,
     manual: Option<(TaskEditorDraft, bool, Option<&'static str>)>,
@@ -184,6 +187,8 @@ impl AutomationPage {
             filter: StatusFilter::Active,
             search: String::new(),
             search_input,
+            list_scroll: ScrollHandle::new(),
+            list_scrollbar: Scrollbar::default(),
             detail: None,
             create_menu: false,
             manual: None,
@@ -1342,6 +1347,7 @@ impl AutomationPage {
             .flex()
             .flex_col()
             .w(px(380.0))
+            .max_w_full()
             .pb(px(24.0))
             .gap(px(20.0))
             .rounded(px(28.0))
@@ -1540,11 +1546,13 @@ impl Render for AutomationPage {
             .id("task-list-scroll")
             .flex()
             .flex_col()
-            .flex_1()
+            .w_full()
             .min_w_0()
+            .min_h_0()
             .h_full()
             .pr(px(SCROLL_GUTTER))
             .overflow_y_scroll()
+            .track_scroll(&self.list_scroll)
             .child(list)
             .when(failed, |pane| {
                 pane.child(
@@ -1564,6 +1572,23 @@ impl Render for AutomationPage {
                         ),
                 )
             });
+        let theme = cx.theme();
+        let list_scrollbar = self
+            .list_scrollbar
+            .always(
+                &self.list_scroll,
+                theme.scrollbar_thumb(Elevation::L1, false),
+                theme.scrollbar_thumb(Elevation::L1, true),
+            )
+            .right(px(2.0));
+        let list_pane = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .child(list_pane)
+            .child(list_scrollbar);
         let create_menu = self.create_menu.then(|| {
             let entity = cx.entity();
             let menu_dispatch: dsh_client_ui_schedule::units::u149a::CreateMethodDispatch =
