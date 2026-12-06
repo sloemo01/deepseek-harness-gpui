@@ -283,7 +283,7 @@ def project_key(cwd: str) -> str:
     slug = "".join(readable).lstrip("-") or "root"
     return f"--{slug[:251]}--"
 
-def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str) -> tuple[str, str]:
+def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str, title: str = "Benchmark long session") -> tuple[str, str]:
     records = sorted((run_dir / "web-backend/workspace/records").glob("*.json"))
     if not records:
         raise RuntimeError("frozen store has no workspace records")
@@ -372,7 +372,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str)
             "usage": usage,
         }, surfaceOp="append"))
         lines.append(event("turn/end", {"turn": turn, "reason": {"kind": "completed"}}))
-    lines.append(event("session/title", {"title": "Benchmark long session", "messageSeqs": [first_user_seq or 0], "source": {"kind": "fallback"}}))
+    lines.append(event("session/title", {"title": title, "messageSeqs": [first_user_seq or 0], "source": {"kind": "fallback"}}))
     def compress(text: str) -> bytes:
         return subprocess.run(["zstd", "-q", "-c"], input=text.encode(), stdout=subprocess.PIPE, check=True).stdout
 
@@ -429,6 +429,7 @@ def run_once(options, run_dir: Path) -> dict:
         }
         settings.write_text(json.dumps(document, indent=2))
     session_id, workspace_id = inject_long_session(run_dir, options.turns, options.tool_steps, options.seed_answer)
+    inject_long_session(run_dir, 1, 0, "Benchmark extra answer.", "Benchmark extra session")
     processes: list[subprocess.Popen] = []
     try:
         mock_port = free_port()
@@ -518,7 +519,10 @@ def run_once(options, run_dir: Path) -> dict:
             CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
             time.sleep(1.5), CG.click(150, 338), time.sleep(4),
         ))
-        phase("extra", lambda: (CG.click(140, 375), time.sleep(1.5)))
+        phase("extra", lambda: (
+            CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark extra session"),
+            time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
+        ))
         phase("switch", lambda: (
             CG.click(180, 309), time.sleep(0.5), CG.paste("benchmark long session"),
             time.sleep(1.5), CG.click(150, 338), time.sleep(1.2),
