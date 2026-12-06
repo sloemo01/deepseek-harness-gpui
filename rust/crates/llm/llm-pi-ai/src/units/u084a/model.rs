@@ -150,28 +150,22 @@ impl PiAiCatalogProvider {
 }
 
 #[derive(Deserialize)]
-struct EmbeddedCatalog {
-    providers: Vec<PiAiCatalogProvider>,
+struct EmbeddedCatalog<T> {
+    providers: Vec<T>,
 }
 
-fn embedded_catalog() -> &'static [PiAiCatalogProvider] {
-    static CATALOG: OnceLock<Vec<PiAiCatalogProvider>> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str::<EmbeddedCatalog>(include_str!("catalog-data.json"))
-            .expect("embedded pi-ai catalog JSON must parse")
-            .providers
-    })
-}
+const CATALOG_JSON: &str = include_str!("catalog-data.json");
 
 /// Served installed catalog providers in upstream catalog order.
 pub fn catalog_providers() -> &'static [PiAiCatalogProvider] {
     static SERVED: OnceLock<Vec<PiAiCatalogProvider>> = OnceLock::new();
     SERVED.get_or_init(|| {
-        embedded_catalog()
-            .iter()
-            .filter(|provider| provider.serves_chat())
-            .cloned()
-            .collect()
+        let mut providers =
+            serde_json::from_str::<EmbeddedCatalog<PiAiCatalogProvider>>(CATALOG_JSON)
+                .expect("embedded pi-ai catalog JSON must parse")
+                .providers;
+        providers.retain(PiAiCatalogProvider::serves_chat);
+        providers
     })
 }
 
@@ -194,9 +188,15 @@ pub fn catalog_provider_ids() -> Vec<String> {
 /// this adapter does not serve. Generated metadata covers all of them, so the
 /// drift check reads this unfiltered list.
 pub fn embedded_catalog_provider_ids() -> Vec<String> {
-    embedded_catalog()
-        .iter()
-        .map(|provider| provider.id.clone())
+    #[derive(Deserialize)]
+    struct ProviderId {
+        id: String,
+    }
+    serde_json::from_str::<EmbeddedCatalog<ProviderId>>(CATALOG_JSON)
+        .expect("embedded pi-ai catalog JSON must parse")
+        .providers
+        .into_iter()
+        .map(|provider| provider.id)
         .collect()
 }
 
@@ -538,5 +538,29 @@ pub fn provider_defaults_of(provider: &PiAiCatalogProvider) -> Value {
             serde_json::json!({"defaultBaseURL": base_url})
         }
         _ => serde_json::json!({}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn served_catalog_preserves_chat_providers_and_their_metadata() {
+        let catalog =
+            serde_json::from_str::<EmbeddedCatalog<PiAiCatalogProvider>>(CATALOG_JSON).unwrap();
+        let all_ids = catalog
+            .providers
+            .iter()
+            .map(|provider| provider.id.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(embedded_catalog_provider_ids(), all_ids);
+
+        let expected: Vec<_> = catalog
+            .providers
+            .into_iter()
+            .filter(PiAiCatalogProvider::serves_chat)
+            .collect();
+        assert_eq!(catalog_providers(), expected.as_slice());
     }
 }
