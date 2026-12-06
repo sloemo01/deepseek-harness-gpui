@@ -947,6 +947,7 @@ impl Hero {
                 "address": self.subagents.wire_address(&id),
                 "activate": true,
                 "assistantStream": true,
+                "compactDurableStreams": true,
                 "maxMessages": 48,
             }
         });

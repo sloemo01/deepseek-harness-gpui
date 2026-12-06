@@ -487,6 +487,8 @@ export interface SessionFollowRequest extends Pick<SessionPageRequest, 'maxMessa
   readonly activate?: boolean
   /** Include process-local assistant presentation frames for the Web client. */
   readonly assistantStream?: true
+  /** Compact durable assistant stream records to their final usage sample. */
+  readonly compactDurableStreams?: true
 }
 
 /** One active assistant attempt in a reconnect opening snapshot. */

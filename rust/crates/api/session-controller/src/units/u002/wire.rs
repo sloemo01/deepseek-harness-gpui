@@ -607,6 +607,9 @@ pub struct SessionFollowRequest {
     pub max_messages: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_window: Option<SessionTurnWindow>,
+    /// Compact durable assistant stream records to their final usage sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_durable_streams: Option<bool>,
 }
 
 /// Complete opening window followed by ordered durable events and opted-in assistant frames.

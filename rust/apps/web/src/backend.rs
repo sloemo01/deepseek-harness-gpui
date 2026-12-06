@@ -7442,11 +7442,19 @@ impl BrowserBackend {
             cursor,
             request.turn_window.as_ref(),
         );
+        let compact_durable_streams = request.compact_durable_streams == Some(true);
         let records = page_events
             .into_iter()
             .map(
                 |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
-                    event: wire_event(event),
+                    event: {
+                        let event = wire_event(event);
+                        if compact_durable_streams {
+                            event.compact_durable_stream()
+                        } else {
+                            event
+                        }
+                    },
                 },
             )
             .collect::<Vec<_>>();
@@ -7536,6 +7544,11 @@ impl BrowserBackend {
                                 }
                             }
                         }
+                        let event = if compact_durable_streams {
+                            event.compact_durable_stream()
+                        } else {
+                            event
+                        };
                         yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
                     }
                     Follow::Assistant(entry) => {
@@ -7587,6 +7600,11 @@ impl BrowserBackend {
                                     break;
                                 }
                                 let event = pending_events.pop_front().expect("front exists");
+                                let event = if compact_durable_streams {
+                                    event.compact_durable_stream()
+                                } else {
+                                    event
+                                };
                                 yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
                             }
                         }
