@@ -90,6 +90,7 @@ enum SurfaceEntry {
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
     static RUNTIME_MOUNTING: Cell<bool> = const { Cell::new(false) };
+    static IDLE_PROBE_SCHEDULED: Cell<bool> = const { Cell::new(false) };
     static PAINTED: Cell<bool> = const { Cell::new(false) };
     static LAST_PLACED: Cell<f64> = const { Cell::new(f64::NEG_INFINITY) };
     static MODAL: Cell<bool> = const { Cell::new(false) };
@@ -131,6 +132,32 @@ fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Page, async_c
     (Rc::new(RefCell::new(page)), receiver)
 }
 
+/// Start the startup catalog probe after the input path has settled. Plugin
+/// surfaces still mount the runtime immediately; this probe exists because
+/// otherwise hidden overlay registrations cannot be discovered.
+pub(crate) fn probe_after_input() {
+    if IDLE_PROBE_SCHEDULED.get() || RUNTIME.with_borrow(|runtime| runtime.is_some()) {
+        return;
+    }
+    IDLE_PROBE_SCHEDULED.set(true);
+    let scheduled = crate::platform::with_app(|cx| {
+        cx.spawn(async move |cx| {
+            // WKWebView construction is expensive enough to distort first paint
+            // and early input, while overlay plugins are non-critical chrome.
+            let background = cx.background_executor().clone();
+            background.timer(std::time::Duration::from_millis(1200)).await;
+            let _ = cx.update(|_| {
+                IDLE_PROBE_SCHEDULED.set(false);
+                ensure_mounted();
+            });
+        })
+        .detach();
+    });
+    if !scheduled {
+        IDLE_PROBE_SCHEDULED.set(false);
+    }
+}
+
 /// Mount the hidden runtime web view once.
 pub(crate) fn ensure_mounted() {
     if RUNTIME.with_borrow(|runtime| runtime.is_some()) || RUNTIME_MOUNTING.get() {
@@ -158,6 +185,9 @@ pub(crate) fn ensure_mounted() {
                 session: RefCell::default(),
             });
         });
+        for window in cx.windows() {
+            let _ = window.update(cx, |_, window, _| window.refresh());
+        }
     });
     if !queued {
         RUNTIME_MOUNTING.set(false);
@@ -353,7 +383,6 @@ fn read_surface_measure(surface: &Surface, reply: Option<String>) {
 
 /// Plugin settings sections the GPUI client does not draw natively.
 pub(crate) fn sections() -> Vec<PluginSection> {
-    ensure_mounted();
     drain_runtime();
     RUNTIME.with_borrow(|slot| {
         let Some(runtime) = slot.as_ref() else { return Vec::new() };
@@ -368,7 +397,6 @@ pub(crate) fn sections() -> Vec<PluginSection> {
 
 /// Whether the runtime exists but has not answered yet.
 pub(crate) fn booting() -> bool {
-    ensure_mounted();
     drain_runtime();
     RUNTIME.with_borrow(|slot| {
         RUNTIME_MOUNTING.get() || slot.as_ref().is_some_and(|runtime| !runtime.ready.get())
@@ -431,7 +459,6 @@ pub(crate) fn sweep() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {},
         |_, (), window, _cx| {
-            ensure_mounted();
             drain_runtime();
             MODAL.set(false);
             if booting() || crate::platform::date_now() - LAST_PLACED.get() < 400.0 {
@@ -484,7 +511,6 @@ pub(crate) fn pending(id: Option<&str>) -> bool {
 
 /// Third-party registrations of the slots GPUI hosts.
 pub(crate) fn catalog() -> Vec<SlotEntry> {
-    ensure_mounted();
     drain_runtime();
     RUNTIME.with_borrow(|slot| {
         let Some(runtime) = slot.as_ref() else { return Vec::new() };
