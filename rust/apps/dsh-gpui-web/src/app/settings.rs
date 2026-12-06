@@ -19,11 +19,13 @@ use dsh_client_ui_settings_general::units::u158b::general_items::{
 };
 use dsh_client_ui_settings_models::section::{HostRpcFailure, NativeModelsSection};
 use dsh_ui_prelude::{
-    ActiveTheme, Localize, Theme, ThemePreference, components::icon_button, icon,
+    ActiveTheme, Elevation, Localize, Theme, ThemePreference, components::icon_button, icon,
+    scrollbar::Scrollbar,
 };
 use gpui::{
     AnyElement, App, Bounds, Context, FocusHandle, FontWeight, IntoElement, MouseButton,
-    ParentElement, Pixels, SharedString, Size, Styled, Window, div, point, prelude::*, px, size,
+    ParentElement, Pixels, ScrollHandle, SharedString, Size, Styled, Window, div, point, prelude::*,
+    px, size,
 };
 use serde_json::{Value, json};
 
@@ -123,6 +125,8 @@ pub(super) struct Settings {
     pub(super) section: Section,
     /// Selected plugin-registered section; overrides `section` while set.
     plugin: Option<String>,
+    content_scroll: ScrollHandle,
+    content_scrollbar: Scrollbar,
     /// Accepted General values; read by the conversation.
     pub(super) general: GeneralControlsState,
     revisions: HashMap<String, u64>,
@@ -213,6 +217,8 @@ impl Settings {
             failed: false,
             section: Section::General,
             plugin: None,
+            content_scroll: ScrollHandle::new(),
+            content_scrollbar: Scrollbar::default(),
             general: {
                 // The oracle shows the coding view until the user turns it off.
                 let mut general = GeneralControlsState::for_client(false);
@@ -559,6 +565,7 @@ impl Hero {
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
+        self.settings.content_scroll.set_offset(point(px(0.0), px(0.0)));
         self.account
             .ui
             .update(cx, |ui, cx| ui.set_settings_open(false, cx));
@@ -574,7 +581,18 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.theme().palette;
+        let theme = cx.theme();
+        let p = theme.palette;
+        let scrollbar = self
+            .settings
+            .content_scrollbar
+            .always(
+                &self.settings.content_scroll,
+                theme.scrollbar_thumb(Elevation::L2, false),
+                theme.scrollbar_thumb(Elevation::L2, true),
+            )
+            .bottom(px(16.0))
+            .right(px(2.0));
         let frame = settings_frame(window.viewport_size(), super::shell::overlay_top_inset(window));
         crate::diagnostics::clear_pairing_deny_bounds();
         if super::plugin_bridge::pending(self.settings.plugin.as_deref()) {
@@ -735,15 +753,22 @@ impl Hero {
                             .child(self.settings_nav(cx))
                             .child(
                                 div()
-                                    .id("settings-content")
+                                    .relative()
                                     .flex_1()
                                     .min_h_0()
                                     .min_w_0()
-                                    .overflow_y_scroll()
-                                    .pl(px(CONTENT_INSET))
-                                    .pr(px(CONTENT_INSET))
-                                    .pb(px(24.0))
-                                    .child(body),
+                                    .child(
+                                        div()
+                                            .id("settings-content")
+                                            .size_full()
+                                            .overflow_y_scroll()
+                                            .track_scroll(&self.settings.content_scroll)
+                                            .pl(px(CONTENT_INSET))
+                                            .pr(px(CONTENT_INSET))
+                                            .pb(px(24.0))
+                                            .child(body),
+                                    )
+                                    .child(scrollbar),
                             ),
                     )
                     .children(self.open_menu(frame, cx)),

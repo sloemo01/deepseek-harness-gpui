@@ -116,6 +116,8 @@ pub struct PageInput<'a> {
     pub install_spec_focused: bool,
     /// Scroll position of the page body; the list header shrinks with it.
     pub scroll: gpui::ScrollHandle,
+    /// Optional scrollbar rendered outside the scroll clip.
+    pub body_scrollbar: Option<AnyElement>,
     pub slots: SlotContent,
     /// Row filter text keyed as `package#row`; ownership stays in the adapter/controller.
     pub row_filters: &'a HashMap<String, String>,
@@ -3102,6 +3104,38 @@ pub fn render_plugin_manager_page(
         body = body.child(div().children(children));
     }
 
+    // Full width, so a card's highlight can reach past the column.
+    let scroll_body = div()
+        .id("plugin-page-body")
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .items_center()
+        .px(px(inset))
+        .when(derived.shows_more_list, |page| {
+            page.pt(px(style::page::BODY_INITIAL_TOP_PADDING))
+        })
+        .pb(px(style::page::BODY_BOTTOM_PADDING))
+        .overflow_y_scroll()
+        .track_scroll(&input.scroll)
+        .child(body);
+    let scroll_body = if let Some(scrollbar) = input.body_scrollbar {
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(scroll_body)
+            .children(bar.take())
+            .child(scrollbar)
+            .into_any_element()
+    } else {
+        scroll_body.into_any_element()
+    };
     let mut root = div()
         .id("plugin-manager-root")
         .flex()
@@ -3112,25 +3146,7 @@ pub fn render_plugin_manager_page(
         .w_full()
         .text_color(p.alias_label_primary)
         .children(more_head)
-        .child(
-            // Full width, so a card's highlight can reach past the column.
-            div()
-                .id("plugin-page-body")
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .items_center()
-                .px(px(inset))
-                .when(derived.shows_more_list, |page| {
-                    page.pt(px(style::page::BODY_INITIAL_TOP_PADDING))
-                })
-                .pb(px(style::page::BODY_BOTTOM_PADDING))
-                .overflow_y_scroll()
-                .track_scroll(&input.scroll)
-                .child(body),
-        )
+        .child(scroll_body)
         .children(bar);
 
     if snapshot.add_menu_open {

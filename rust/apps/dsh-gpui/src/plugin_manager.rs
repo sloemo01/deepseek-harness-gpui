@@ -2182,6 +2182,7 @@ impl Render for PluginManagerSurface {
                 gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
             }),
             scroll: self.scroll.clone(),
+            body_scrollbar: None,
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,

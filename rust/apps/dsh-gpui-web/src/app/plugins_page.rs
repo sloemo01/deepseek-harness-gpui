@@ -45,7 +45,7 @@ use dsh_client_ui_settings_shell::units::u159b as shell_card;
 use dsh_client_ui_settings_subagent::units::u159b as subagent_card;
 use dsh_client_ui_settings_web_search::units::u160c as web_search_card;
 use dsh_ui_prelude::{
-    ActiveTheme, Locale,
+    ActiveTheme, Elevation, Locale,
     composer::{ComposerInput, ComposerInputEvent, Draft},
     gpui::{
         AnyElement, App, AsyncApp, Context, Entity, Render, Rgba, Subscription, WeakEntity, Window,
@@ -54,6 +54,7 @@ use dsh_ui_prelude::{
     icon,
     metrics::radius,
     px,
+    scrollbar::Scrollbar,
 };
 use serde_json::{Value, json};
 
@@ -523,6 +524,7 @@ pub struct PluginManagerSurface {
     activated: Option<String>,
     viewport_width: f32,
     scroll: gpui::ScrollHandle,
+    scrollbar: Scrollbar,
     presets: AgentPresetSettingsState,
 }
 
@@ -642,6 +644,7 @@ impl PluginManagerSurface {
             activated: None,
             viewport_width,
             scroll: Default::default(),
+            scrollbar: Scrollbar::default(),
             presets: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
@@ -2834,6 +2837,16 @@ impl Render for PluginManagerSurface {
                 .insert(DISCOVER_ID.into(), vec![view.clone().into_any_element()]);
         }
         self.render_bundle_document(&mut slots, window, cx);
+        let theme = cx.theme();
+        let body_scrollbar = self
+            .scrollbar
+            .always(
+                &self.scroll,
+                theme.scrollbar_thumb(Elevation::L1, false),
+                theme.scrollbar_thumb(Elevation::L1, true),
+            )
+            .right(px(2.0))
+            .into_any_element();
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
@@ -2847,6 +2860,7 @@ impl Render for PluginManagerSurface {
                 gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
             }),
             scroll: self.scroll.clone(),
+            body_scrollbar: Some(body_scrollbar),
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,

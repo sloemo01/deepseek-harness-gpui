@@ -702,6 +702,7 @@ impl Hero {
             .flex()
             .flex_col()
             .w(px(380.0))
+            .max_w_full()
             .pt(px(22.0))
             .pb(px(24.0))
             .rounded(px(28.0))
