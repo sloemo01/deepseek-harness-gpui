@@ -1,0 +1,79 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write rust/apps/dsh-gpui-web/README.md
+/dsh-gpui-web:
+  en: c1e66a3be9530f34
+  zh: 15eb6bc5bafa44c4
+/dsh-gpui-web/contents:
+  en: 6703c4f4c78136d4
+  zh: e983df56913e174e
+/dsh-gpui-web/build:
+  en: 0d957d0c1500a89e
+  zh: e5d04d4e0d07a299
+/dsh-gpui-web/run-against-dsh-web:
+  en: 5de015fbc1839b1a
+  zh: 7ea9e9f5fec74f14
+/dsh-gpui-web/smoke-test:
+  en: 739fa420ac5362fe
+  zh: 6a2e13dec936ff82
+/dsh-gpui-web/measurements:
+  en: 70a0834091730f54
+  zh: 52d468711a8d1ee2
+/dsh-gpui-web/measurements/text-and-atlas-verification:
+  en: a2a19eaf46bf3296
+  zh: 724abf20fd3b0e2a
+/dsh-gpui-web/measurements/composer-turn:
+  en: 3e81eec54ca97fea
+  zh: 8cb59f4431f4ed37
+/dsh-gpui-web/measurements/composer-turn/repeated-turns:
+  en: d6034a43b62dd556
+  zh: fdb2e087946f5cf1
+/dsh-gpui-web/client-features:
+  en: 37264d755ec0d4a5
+  zh: 419b68fdb6bea420
+/dsh-gpui-web/client-features/composer-menus:
+  en: a5e96da93b9418b7
+  zh: 0ba7c5265d061547
+/dsh-gpui-web/client-features/session-sidebar:
+  en: 35a5ad7e4090b153
+  zh: bd3502413be6e1b2
+/dsh-gpui-web/client-features/workspace-switching:
+  en: 6465fa12d046e732
+  zh: c9c6bc447f41e44e
+/dsh-gpui-web/client-features/settings:
+  en: eb2164455346aa69
+  zh: 48a2b589abec508c
+/dsh-gpui-web/client-features/files-and-preview-panels:
+  en: 4a63595b825a23a1
+  zh: 298fe6309562b1ce
+/dsh-gpui-web/client-features/terminal:
+  en: c9c53f1b41b6426f
+  zh: 2ab8c00be82cf16c
+/dsh-gpui-web/client-features/browser:
+  en: 69bc896a45a3370f
+  zh: f48774edae4e61d2
+/dsh-gpui-web/client-features/known-gaps-against-the-oracle:
+  en: 3da48ff22a507809
+  zh: 55a6e59261412f3d
+/dsh-gpui-web/global-panels:
+  en: d1159adf58f5ffae
+  zh: c9b48fa8f9416a2b
+/dsh-gpui-web/global-panels/custom-providers-nvidia-nim:
+  en: c2a3d13818c475d4
+  zh: 48df35c8df64d719
+/dsh-gpui-web/global-panels/known-gaps:
+  en: 325d4860a1dc73d5
+  zh: b353c3cb44b60f82
+/dsh-gpui-web/ptc-smoke-test:
+  en: 4b0349dae43030bc
+  zh: 5f07bd134465a13e
+/dsh-gpui-web/parity-with-the-original-client:
+  en: 5143b9db5b8163b9
+  zh: b78cdd350e3bea6a
+/dsh-gpui-web/secrets:
+  en: 4b2412f14e1a3cc4
+  zh: f71de9019ca5abad
+/dsh-gpui-web/troubleshooting:
+  en: c06f2f7115bcbb43
+  zh: d19e1b4f376ea6e6
