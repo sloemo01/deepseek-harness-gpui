@@ -132,9 +132,25 @@ fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Page, async_c
     (Rc::new(RefCell::new(page)), receiver)
 }
 
-/// Start the startup catalog probe after the input path has settled. Plugin
-/// surfaces still mount the runtime immediately; this probe exists because
-/// otherwise hidden overlay registrations cannot be discovered.
+fn boot_graph_needs_runtime(body: &str) -> bool {
+    let Ok(graph) = serde_json::from_str::<serde_json::Value>(body) else {
+        return true;
+    };
+    let Some(entries) = graph.get("entries").and_then(serde_json::Value::as_array) else {
+        return true;
+    };
+    entries.iter().any(|entry| {
+        entry
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .map_or(true, |id| !id.starts_with("@deepseek-ai/dsh-"))
+    })
+}
+
+/// Start the startup catalog probe after the input path has settled when the
+/// composed graph includes third-party client packages. First-party packages
+/// are not mirrored into GPUI slots, so their runtime cost waits for settings
+/// or an actual plugin surface.
 pub(crate) fn probe_after_input() {
     if IDLE_PROBE_SCHEDULED.get() || RUNTIME.with_borrow(|runtime| runtime.is_some()) {
         return;
@@ -146,9 +162,15 @@ pub(crate) fn probe_after_input() {
             // and early input, while overlay plugins are non-critical chrome.
             let background = cx.background_executor().clone();
             background.timer(std::time::Duration::from_millis(1200)).await;
+            let needs_runtime = match crate::transport::http("GET", "/plugins-boot.json").await {
+                Ok((200, body)) => boot_graph_needs_runtime(&body),
+                _ => true,
+            };
             let _ = cx.update(|_| {
                 IDLE_PROBE_SCHEDULED.set(false);
-                ensure_mounted();
+                if needs_runtime {
+                    ensure_mounted();
+                }
             });
         })
         .detach();
@@ -383,6 +405,7 @@ fn read_surface_measure(surface: &Surface, reply: Option<String>) {
 
 /// Plugin settings sections the GPUI client does not draw natively.
 pub(crate) fn sections() -> Vec<PluginSection> {
+    ensure_mounted();
     drain_runtime();
     RUNTIME.with_borrow(|slot| {
         let Some(runtime) = slot.as_ref() else { return Vec::new() };

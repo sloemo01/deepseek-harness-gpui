@@ -1,5 +1,7 @@
 # Parity tools
 
+English | [中文](README.zh.md)
+
 Scripts that drive the WebAssembly client and the original web client with the same pointer and key input, so their screenshots can be compared. They need Node, Playwright and Chrome.
 
 | File | Use |
