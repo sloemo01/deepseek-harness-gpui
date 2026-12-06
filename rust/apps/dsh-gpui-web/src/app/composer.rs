@@ -948,7 +948,7 @@ impl Hero {
                 "activate": true,
                 "assistantStream": true,
                 "compactDurableStreams": true,
-                "maxMessages": 48,
+                "maxMessages": 8,
             }
         });
         let result = Mux::open(
