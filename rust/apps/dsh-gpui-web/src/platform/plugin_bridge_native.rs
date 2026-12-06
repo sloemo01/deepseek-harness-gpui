@@ -305,11 +305,23 @@ fn read_catalog_reply(reply: Option<String>) {
             })
         })
         .collect();
-    RUNTIME.with_borrow(|slot| {
+    let changed = RUNTIME.with_borrow(|slot| {
         if let Some(runtime) = slot.as_ref() {
-            runtime.catalog.borrow_mut().value = entries;
+            let mut cache = runtime.catalog.borrow_mut();
+            let changed = cache.value != entries;
+            cache.value = entries;
+            changed
+        } else {
+            false
         }
     });
+    if changed {
+        crate::platform::with_app(|cx| {
+            for window in cx.windows() {
+                let _ = window.update(cx, |_, window, _| window.refresh());
+            }
+        });
+    }
 }
 
 fn read_measure_reply(surface: &str, reply: Option<String>) {
