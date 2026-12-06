@@ -937,6 +937,9 @@ pub struct DesktopEarlyState {
     /// Fingerprint of the booted composition, under which the backend
     /// records the inputs its list rows are keyed on.
     pub composition_fingerprint: Option<String>,
+    /// Receives the opened backend, which the Host keeps to refresh the
+    /// Session-list index at shutdown.
+    pub backend: Option<Arc<std::sync::OnceLock<Arc<dsh_app_web::backend::BrowserBackend>>>>,
 }
 
 /// [`install_desktop_remote`] over stores and a composition fingerprint the
@@ -1091,6 +1094,10 @@ pub async fn install_desktop_remote_with(
     if let Some(fingerprint) = &early.composition_fingerprint {
         backend.record_list_profile(fingerprint);
     }
+    if let Some(slot) = &early.backend {
+        // One install per Host: the slot is empty here.
+        let _ = slot.set(backend.clone());
+    }
 
     Ok(gateway)
 }
@@ -1205,6 +1212,7 @@ mod tests {
             DesktopEarlyState {
                 stores: Some(stores.clone()),
                 composition_fingerprint: Some("booted".into()),
+                backend: None,
             },
         )
         .await

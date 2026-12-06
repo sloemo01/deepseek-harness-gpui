@@ -127,6 +127,10 @@ async fn finish_interrupted_boot(
     }
 }
 
+/// Shutdown time the Session-list index refresh may take; a cut-off refresh
+/// leaves the remaining rows to be decoded at the next launch.
+const LIST_INDEX_REFRESH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// Wait for profile activation while still honoring shell shutdown and process
 /// signals. Other control requests are deferred until activation completes,
 /// matching the oracle whose controllers install only after `runProfile` resolves.
@@ -258,6 +262,7 @@ pub async fn run(
     // surface is installed it serves the early Session list and Workspace
     // state, and every other request admitted by the desktop secret waits; a
     // boot failure abandons the stage and those requests fail.
+    let list_backend = Arc::new(std::sync::OnceLock::new());
     let stores = match dsh_app_web::backend::BackendStores::open(&backend_state_root).await {
         Ok(stores) => Some(stores),
         Err(error) => {
@@ -406,6 +411,7 @@ pub async fn run(
             crate::desktop_remote::DesktopEarlyState {
                 stores: stores.clone(),
                 composition_fingerprint: runtime.composition_fingerprint.clone(),
+                backend: Some(list_backend.clone()),
             },
         )
         .await
@@ -551,6 +557,15 @@ pub async fn run(
     // deadline therefore covers both HTTP drain and the Cordis effect stack.
     // Cancel an unfinished browser launcher before that effect stack unwinds,
     // matching the oracle web-runtime disposal ordering.
+    // With HTTP drained and the composition still mounted, store list rows
+    // for the Sessions this run changed so the next launch lists them early.
+    if let Some(backend) = list_backend.get() {
+        let refresh = backend.refresh_list_index();
+        if tokio::time::timeout(LIST_INDEX_REFRESH_TIMEOUT, refresh).await.is_err() {
+            tracing::warn!("session list index: refresh exceeded its shutdown budget");
+        }
+    }
+    drop(list_backend);
     drop(startup_surface);
     runtime.shutdown().await;
     if let Trigger::Natural(0) = trigger {

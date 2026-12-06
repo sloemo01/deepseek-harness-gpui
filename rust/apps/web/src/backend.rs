@@ -2993,6 +2993,38 @@ pub struct EarlySurface {
     sessions_root: PathBuf,
 }
 
+/// Every row decoded from its stored log, as a cold launch decodes it, after
+/// the backend's writers are flushed; used to refresh the index at shutdown.
+struct StoredRows<'a>(&'a BrowserBackend);
+
+#[async_trait]
+impl ListRowSource for StoredRows<'_> {
+    fn live(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn agent_available(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn running(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
+        let Ok(inspection) = self.0.runtime.inspect_session(&CoreSessionId::from(id)).await else {
+            return Some(None);
+        };
+        let (header, events) = (inspection.meta, inspection.events);
+        let facade = self.0.projection_facade(id, &header, Arc::new(events.clone()));
+        Some(Some(DecodedListRow {
+            updated_at: list_updated_at(header.created_at as i64, &events),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            projections: self.0.projection_hints(&facade),
+        }))
+    }
+}
+
 /// No Session is live before the backend opens, and no log is decoded.
 struct EarlyRows;
 
@@ -6505,6 +6537,29 @@ impl BrowserBackend {
             tracing::error!(
                 "session list index: composition {fingerprint} produced different summary keys or view inputs than recorded; replaced the record"
             );
+        }
+    }
+
+    /// Flush every live writer, then store the list row of every listed
+    /// Session as decoded from its stored log, so the next launch's
+    /// [`EarlySurface`] finds rows for Sessions changed during this one. Rows
+    /// of Sessions appended to after the pass miss and are decoded then.
+    pub async fn refresh_list_index(&self) {
+        if let Err(error) = self.runtime.flush_all().await {
+            tracing::warn!("session list index: flush before refresh failed: {error}");
+            return;
+        }
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        let stores = ListStores {
+            persistence: &self.persistence,
+            trash: &self.trash,
+            index: &self.list_index,
+            sessions_root: self.state_root.join("sessions"),
+        };
+        if let Err(error) =
+            list_rows(&stores, &summary_keys, &view_inputs, &StoredRows(self), false).await
+        {
+            tracing::warn!("session list index: refresh failed: {error:?}");
         }
     }
 
@@ -13742,6 +13797,56 @@ mod tests {
         // surface then serves the same list again.
         let relisted = backend.session_list().await.expect("relist");
         assert_eq!(early.session_list("composition-a").await, Some(relisted));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_shutdown_refresh_lets_the_next_launch_list_sessions_changed_while_live() {
+        let root = test_root();
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let options = |stores: &Arc<BackendStores>| BrowserBackendOptions {
+            stores: Some(stores.clone()),
+            ..BrowserBackendOptions::default()
+        };
+        let backend = BrowserBackend::open_with_options(&root, options(&stores))
+            .await
+            .expect("open backend");
+        backend.record_list_profile("composition-a");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(std::env::temp_dir().display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        // The live Session is listed (its row is not indexed), then changes.
+        backend.session_list().await.expect("list while live");
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&session_id, vec![started])
+            .await
+            .expect("append turn start");
+        assert!(backend.live(&backend.persistence.list().await.unwrap()[0].header));
+
+        backend.refresh_list_index().await;
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let early = EarlySurface::new(&root, stores.clone());
+        let served = early
+            .session_list("composition-a")
+            .await
+            .expect("every row hits after the refresh");
+        let backend = BrowserBackend::open_with_options(&root, options(&stores))
+            .await
+            .expect("reopen backend");
+        assert_eq!(served, backend.session_list().await.expect("cold list"));
+        assert_eq!(served["items"][0]["blank"], json!(false));
         let _ = std::fs::remove_dir_all(root);
     }
 
