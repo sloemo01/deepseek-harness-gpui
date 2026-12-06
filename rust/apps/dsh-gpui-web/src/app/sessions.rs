@@ -28,6 +28,24 @@ fn spinner_clock() -> Option<f64> {
     crate::platform::now_ms()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn open_launch_trace_session(hero: &mut Hero, window: &mut Window, cx: &mut Context<Hero>) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static OPENED: AtomicBool = AtomicBool::new(false);
+    if OPENED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let Ok(id) = std::env::var("DSH_NATIVE_OPEN_SESSION") else {
+        return;
+    };
+    if !id.is_empty() {
+        hero.open_session(Some(&id), window, cx);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn open_launch_trace_session(_: &mut Hero, _: &mut Window, _: &mut Context<Hero>) {}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct SessionSummary {
@@ -604,6 +622,7 @@ impl Hero {
                     Err(error) => log::warn!("{error}"),
                 }
                 hero.publish_sessions(window, cx);
+                open_launch_trace_session(hero, window, cx);
                 hero.maybe_initialize_default_workspace(window, cx);
                 if std::mem::take(&mut hero.sessions.stale) {
                     hero.refresh_sessions(window, cx);
