@@ -25,7 +25,7 @@ const GLOBALS_SIZE: usize = 48;
 const PATH_TARGET_STEP: i32 = 256;
 /// Drawn frames without a path, or without a backdrop filter, after which
 /// the path targets, or the frame target, are freed.
-const IDLE_TARGET_FRAMES: u32 = 120;
+const IDLE_TARGET_FRAMES: u32 = 10;
 /// The longest side of a backdrop capture, in texels.
 const MAX_BACKDROP_SIDE: i32 = 1024;
 /// Size of the shader's `Backdrop` uniform.
