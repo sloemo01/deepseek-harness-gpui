@@ -1332,6 +1332,8 @@ pub(super) fn render_line(
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::mark("content.live");
     let p = cx.theme().palette;
     // Oracle content type: 14/22 bubbles and 14/24 replies, scaled by size.
     let bubble_line = font_size + 8.0;
