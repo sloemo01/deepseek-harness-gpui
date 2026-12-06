@@ -36,6 +36,12 @@ fn internal(message: impl Into<String>) -> RemoteFailure {
     remote_error("gateway/internal", message, json!({}))
 }
 
+fn compact_history_record(record: &SessionHistoryRecord) -> SessionHistoryRecord {
+    crate::units::u003::wire::SessionEventEntry {
+        event: record.event.compact_durable_stream(),
+    }
+}
+
 /// Select the Session whose log an address names.
 pub fn address_id(address: &SessionAddress) -> SessionId {
     match address {
@@ -618,6 +624,13 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
                                 pending.extend(
                                     events
                                         .into_iter()
+                                        .map(|event| {
+                                            if opening.compact_durable_streams {
+                                                event.compact_durable_stream()
+                                            } else {
+                                                event
+                                            }
+                                        })
                                         .map(|event| Ok(SessionFollowFrame::Event { event })),
                                 );
                                 continue;
@@ -688,10 +701,16 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
         }
 
         let cursor = page.cursor;
+        let compact_durable_streams = request.compact_durable_streams == Some(true);
+        let records = if compact_durable_streams {
+            page.records.iter().map(compact_history_record).collect()
+        } else {
+            page.records
+        };
         let snapshot = SessionFollowFrame::Snapshot {
             header: observation.header.clone(),
             cursor: page.cursor,
-            records: page.records,
+            records,
             has_more: page.has_more,
             projections,
             assistant_stream,
@@ -717,6 +736,7 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
             cursor,
             event_receiver,
             assistant_listener,
+            compact_durable_streams,
         })
     }
 }
@@ -726,4 +746,5 @@ struct WebOpening {
     cursor: i64,
     event_receiver: WebEventReceiver,
     assistant_listener: Option<AssistantStreamListener>,
+    compact_durable_streams: bool,
 }

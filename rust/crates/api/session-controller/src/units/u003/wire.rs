@@ -790,6 +790,30 @@ pub struct SessionWireEvent {
     pub surface_op: Option<JsonValue>,
 }
 
+impl SessionWireEvent {
+    /// Compact a durable assistant stream to the final usage sample needed by
+    /// presentation projections, dropping replay chunks from the wire copy.
+    pub fn compact_durable_stream(&self) -> Self {
+        let mut compact = self.clone();
+        let Some(data) = compact.data.as_object_mut() else {
+            return compact;
+        };
+        let usage = data
+            .get("stream")
+            .and_then(Value::as_array)
+            .and_then(|stream| dsh_llm_token_meter::units::u090b::stream_usage_value(stream));
+        if let Some(usage) = usage {
+            data.insert(
+                "stream".into(),
+                serde_json::json!([{ "type": "chunk", "chunk": { "type": "usage", "usage": usage } }]),
+            );
+        } else {
+            data.remove("stream");
+        }
+        compact
+    }
+}
+
 /// One raw Session event in the Remote journal.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "event")]
@@ -832,6 +856,9 @@ pub struct SessionFollowRequest {
     pub max_messages: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_window: Option<SessionTurnWindow>,
+    /// Compact durable assistant stream records to their final usage sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_durable_streams: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1108,4 +1135,44 @@ pub struct SessionListMetadata {
     pub blank: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_prompt_at: Option<i64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compact_durable_stream_keeps_only_final_usage() {
+        let usage = serde_json::json!({"inputTokens": 3, "outputTokens": 4, "totalTokens": 7});
+        let event = SessionWireEvent {
+            event_type: "assistant/message".into(),
+            seq: 1,
+            time: 2,
+            data: serde_json::json!({
+                "stream": [
+                    {"type": "text-chunks", "texts": ["large answer"]},
+                    {"type": "chunk", "chunk": {"type": "usage", "usage": usage}},
+                    {"type": "chunk", "chunk": {"type": "finish"}}
+                ]
+            }),
+            ignorable: None,
+            source_event_seqs: None,
+            surface_op: None,
+        };
+        let compact = event.compact_durable_stream();
+        let stream = compact
+            .data
+            .get("stream")
+            .and_then(Value::as_array)
+            .expect("stream");
+        assert_eq!(stream.len(), 1);
+        assert_eq!(
+            stream[0].pointer("/chunk/type").and_then(Value::as_str),
+            Some("usage")
+        );
+        assert!(
+            serde_json::to_string(&compact).unwrap().len()
+                < serde_json::to_string(&event).unwrap().len()
+        );
+    }
 }
