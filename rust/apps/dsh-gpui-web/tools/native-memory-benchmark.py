@@ -388,7 +388,7 @@ def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str,
 
 
 def patch_real_model_profile(run_dir: Path):
-    patch_path = run_dir / "home/profiles/desktop/cordis.patch.yml"
+    patch_path = run_dir / "home/profiles/web/cordis.patch.yml"
     text = patch_path.read_text()
     if "      commandcode:\n" not in text:
         block = """      commandcode:
@@ -397,10 +397,6 @@ def patch_real_model_profile(run_dir: Path):
         api: openai-completions
         baseURL: https://api.commandcode.ai/provider/v1
         reasoning: medium
-        headers:
-          User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36
-        compat:
-          supportsReasoningEffort: true
         models:
           - id: deepseek/deepseek-v4.1-flash
             name: DeepSeek V4.1 Flash
@@ -441,8 +437,73 @@ def patch_real_model_profile(run_dir: Path):
             text += "\n"
         text += default_model
     patch_path.write_text(text)
-    for settings in (run_dir / "home/profiles").glob("*/**/settings.json"):
+    backend_patch = run_dir / "home/profiles/desktop/desktop-backend/profile/cordis.patch.yml"
+    if backend_patch.exists():
+        text = backend_patch.read_text()
+        if "      commandcode:\n" not in text:
+            backend_patch.write_text("""- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      commandcode:
+        displayName: Command Code
+        apiKeyEnv: CMD_API_KEY
+        api: openai-completions
+        baseURL: https://api.commandcode.ai/provider/v1
+        reasoning: medium
+        models:
+          - id: deepseek/deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 500000
+            maxTokens: 65536
+            input:
+              - text
+            reasoningEfforts:
+              off: off
+              minimal: minimal
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+      nvidia:
+        apiKeyEnv: NVIDIA_API_KEY
+        models:
+          - id: nvidia/nemotron-3-ultra-550b-a55b
+            name: Nemotron 3 Ultra 550B A55B
+            contextWindow: 1000000
+            maxTokens: 65536
+            input:
+              - text
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: commandcode
+    model: deepseek/deepseek-v4.1-flash
+""")
+    web_backend_patch = run_dir / "web-backend/profile/cordis.patch.yml"
+    if web_backend_patch.exists() and backend_patch.exists():
+        web_backend_patch.write_text(backend_patch.read_text())
+    settings_files = list((run_dir / "home/profiles").glob("*/**/settings.json"))
+    web_settings = run_dir / "web-backend/settings.json"
+    if web_settings.exists():
+        settings_files.append(web_settings)
+    for settings in settings_files:
         document = json.loads(settings.read_text())
+        if settings == web_settings:
+            document["llm-pi-ai"] = {"value": {"providers": {
+                "commandcode": {
+                    "displayName": "Command Code",
+                    "apiKeyEnv": "CMD_API_KEY",
+                    "api": "openai-completions",
+                    "baseURL": "https://api.commandcode.ai/provider/v1",
+                    "reasoning": "medium",
+                    "headers": {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36"},
+                    "compat": {"supportsReasoningEffort": True},
+                    "models": [{"id": "deepseek/deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash", "contextWindow": 500000, "maxTokens": 65536, "input": ["text"], "reasoningEfforts": {"off": "off", "minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}}],
+                },
+                "nvidia": {"apiKeyEnv": "NVIDIA_API_KEY", "models": [{"id": "nvidia/nemotron-3-ultra-550b-a55b", "name": "Nemotron 3 Ultra 550B A55B", "contextWindow": 1000000, "maxTokens": 65536, "input": ["text"]}]},
+            }}, "revision": 1}
         document.setdefault("llm", {}).setdefault("value", {})["defaultModel"] = {
             "provider": "commandcode",
             "model": "deepseek/deepseek-v4.1-flash",
