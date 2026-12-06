@@ -526,14 +526,22 @@ pub struct PluginManagerSurface {
     presets: AgentPresetSettingsState,
 }
 
-/// Render one third-party slot surface at its measured height. A zero-height
-/// entry still reserves one pixel while its runtime decides whether the owner
-/// subject applies to it.
-fn plugin_slot_surface(id: String, content: Value, fallback_height: f32) -> AnyElement {
-    let height =
-        super::plugin_bridge::measure(&id).map_or(fallback_height, |(_, height)| height.max(1.0));
+/// Render one third-party slot surface at its measured content size. A
+/// zero-height entry still reserves one pixel while its runtime decides
+/// whether the owner subject applies to it. Inline seats also use their
+/// measured width; block seats span the detail column.
+fn plugin_slot_surface(
+    id: String,
+    content: Value,
+    fallback_height: f32,
+    inline: bool,
+) -> AnyElement {
+    let measured = super::plugin_bridge::measure(&id);
+    let height = measured.map_or(fallback_height, |(_, height)| height.max(1.0));
+    let width = measured.map_or(120.0, |(width, _)| width.max(1.0));
     gpui::div()
-        .w_full()
+        .when(inline, |element| element.w(gpui::px(width)))
+        .when(!inline, |element| element.w_full())
         .h(gpui::px(height))
         .flex_shrink_0()
         .flex()
@@ -564,6 +572,7 @@ fn plugin_list_surfaces(
                 format!("{id_prefix}-{entry_id}"),
                 content,
                 fallback_height,
+                matches!(slot, "plugins.detail.actions" | "plugins.detail.badge"),
             ))
         })
         .collect()
@@ -1816,6 +1825,7 @@ impl PluginManagerSurface {
                             format!("bundle-config-{name}"),
                             content,
                             40.0,
+                            false,
                         )],
                     );
                 }
@@ -1883,6 +1893,7 @@ impl PluginManagerSurface {
                                 format!("row-config-{view}-{key}"),
                                 content,
                                 if view == "page" { 80.0 } else { 20.0 },
+                                false,
                             );
                             if target {
                                 slots.row_pages.insert(key.clone(), vec![element]);
@@ -1942,6 +1953,7 @@ impl PluginManagerSurface {
                             format!("plugin-item-{view}-{id}-{entry_id}"),
                             content,
                             if summary { 20.0 } else { 80.0 },
+                            false,
                         );
                         if summary {
                             slots
