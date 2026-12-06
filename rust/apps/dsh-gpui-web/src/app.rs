@@ -350,6 +350,14 @@ impl Hero {
         if main {
             plugin_bridge::probe_after_input();
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if main && crate::launch_trace::enabled() {
+            let editor = composer.read(cx).editor();
+            let focus = gpui::Focusable::focus_handle(editor.read(cx), cx);
+            window
+                .on_focus_in(&focus, cx, |_, _| crate::launch_trace::composer_focused())
+                .detach();
+        }
         let hero = cx.entity().downgrade();
         #[cfg(all(target_os = "macos", feature = "agentation"))]
         if main {
@@ -1050,6 +1058,14 @@ impl Render for Hero {
             self.whale.leave_page();
             self.conversation(window, cx).into_any_element()
         } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.sessions.baseline_ready
+                && self.workspace_baseline_ready
+                && self.sidebar_open()
+                && !self.dock_covers_main()
+            {
+                crate::launch_trace::observe_shell_frame(window);
+            }
             self.home(window, cx).into_any_element()
         };
         // A full-width dock leaves the main column no width; clip it so its
