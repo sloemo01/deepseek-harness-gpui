@@ -7,9 +7,9 @@
 
 use super::atlas::{PendingUpload, TextureSpec, WebAtlas};
 use crate::{
-    AtlasTextureId, AtlasTextureKind, Background, Bounds, DevicePixels, LinearColorStop,
-    MonochromeSprite, Path, PolychromeSprite, PrimitiveBatch, Quad, ScaledPixels, Scene, Shadow,
-    Size, Underline,
+    AtlasTextureId, AtlasTextureKind, Background, Bounds, ContentMask, DevicePixels, Hsla,
+    LinearColorStop, MonochromeSprite, Path, PolychromeSprite, PrimitiveBatch, Quad, ScaledPixels,
+    Scene, Shadow, Size, TransformationMatrix, Underline,
 };
 use std::mem::{offset_of, size_of};
 use wgpu::util::DeviceExt as _;
@@ -146,7 +146,10 @@ fn background_attributes(base: usize) -> [(wgpu::VertexFormat, usize); 7] {
     [
         (Uint32x2, base + offset_of!(Background, tag)),
         (Float32x4, base + offset_of!(Background, solid)),
-        (Float32, base + offset_of!(Background, gradient_angle_or_pattern_height)),
+        (
+            Float32,
+            base + offset_of!(Background, gradient_angle_or_pattern_height),
+        ),
         (Float32x4, stop(0) + offset_of!(LinearColorStop, color)),
         (Float32, stop(0) + offset_of!(LinearColorStop, percentage)),
         (Float32x4, stop(1) + offset_of!(LinearColorStop, color)),
@@ -199,6 +202,7 @@ struct Pipelines {
     shadows: wgpu::RenderPipeline,
     underlines: wgpu::RenderPipeline,
     mono_sprites: wgpu::RenderPipeline,
+    simple_mono_sprites: wgpu::RenderPipeline,
     poly_sprites: wgpu::RenderPipeline,
     path_rasterization: wgpu::RenderPipeline,
     paths: wgpu::RenderPipeline,
@@ -276,7 +280,34 @@ enum DrawKind {
     Shadows,
     Underlines,
     MonoSprites(AtlasTextureId),
+    SimpleMonoSprites(AtlasTextureId),
     PolySprites(AtlasTextureId),
+}
+
+#[derive(Clone)]
+#[repr(C)]
+struct SimpleMonochromeSprite {
+    bounds: Bounds<ScaledPixels>,
+    content_mask: ContentMask<ScaledPixels>,
+    color: Hsla,
+    tile_bounds: Bounds<DevicePixels>,
+}
+
+impl SimpleMonochromeSprite {
+    fn new(sprite: &MonochromeSprite) -> Self {
+        Self {
+            bounds: sprite.bounds,
+            content_mask: sprite.content_mask.clone(),
+            color: sprite.color,
+            tile_bounds: sprite.tile.bounds,
+        }
+    }
+}
+
+fn simple_mono_sprite(sprite: &MonochromeSprite) -> bool {
+    sprite.transformation == TransformationMatrix::unit()
+        && sprite.glyph_highlight_color.a <= 0.0
+        && sprite.glyph_edge_fade == [0.; 4]
 }
 
 pub(super) struct SceneRenderer {
@@ -298,7 +329,12 @@ pub(super) struct SceneRenderer {
     /// Drawn frames since the last one with a backdrop filter.
     frames_without_backdrops: u32,
     atlas_textures: [Vec<(wgpu::Texture, wgpu::BindGroup)>; 2],
-    frame: Option<(Size<DevicePixels>, wgpu::Texture, wgpu::TextureView, wgpu::BindGroup)>,
+    frame: Option<(
+        Size<DevicePixels>,
+        wgpu::Texture,
+        wgpu::TextureView,
+        wgpu::BindGroup,
+    )>,
     path_targets: Option<PathTargets>,
     path_samples: u32,
     backdrop_targets: Vec<BackdropTargets>,
@@ -312,6 +348,7 @@ pub(super) struct SceneRenderer {
     pending_uploads: Vec<PendingUpload>,
     path_vertices: Vec<PathRasterizationVertex>,
     path_sprites: Vec<PathSprite>,
+    simple_sprites: Vec<SimpleMonochromeSprite>,
     /// Op kinds drawn so far, each logged once so A/B runs show which
     /// pipelines a scenario exercised.
     seen: collections::HashSet<String>,
@@ -563,9 +600,27 @@ impl SceneRenderer {
                         Float32x4,
                         offset_of!(MonochromeSprite, glyph_highlight_bounds),
                     ),
-                    (Float32x4, offset_of!(MonochromeSprite, glyph_highlight_color)),
-                    (Float32, offset_of!(MonochromeSprite, glyph_highlight_offset)),
+                    (
+                        Float32x4,
+                        offset_of!(MonochromeSprite, glyph_highlight_color),
+                    ),
+                    (
+                        Float32,
+                        offset_of!(MonochromeSprite, glyph_highlight_offset),
+                    ),
                     (Float32x4, offset_of!(MonochromeSprite, glyph_edge_fade)),
+                ],
+                NORMAL_BLEND,
+            )),
+            simple_mono_sprites: pipeline(instanced(
+                "mono_sprite_simple",
+                &texture_layout,
+                size_of::<SimpleMonochromeSprite>(),
+                &[
+                    (Float32x4, offset_of!(SimpleMonochromeSprite, bounds)),
+                    (Float32x4, offset_of!(SimpleMonochromeSprite, content_mask)),
+                    (Float32x4, offset_of!(SimpleMonochromeSprite, color)),
+                    (Sint32x4, offset_of!(SimpleMonochromeSprite, tile_bounds)),
                 ],
                 NORMAL_BLEND,
             )),
@@ -690,6 +745,7 @@ impl SceneRenderer {
             pending_uploads: Vec::new(),
             path_vertices: Vec::new(),
             path_sprites: Vec::new(),
+            simple_sprites: Vec::new(),
             seen: Default::default(),
             frames: 0,
             draw_calls: std::cell::Cell::new(0),
@@ -704,6 +760,7 @@ impl SceneRenderer {
                     DrawKind::Shadows => "shadows".to_owned(),
                     DrawKind::Underlines => "underlines".to_owned(),
                     DrawKind::MonoSprites(_) => "monochrome sprites".to_owned(),
+                    DrawKind::SimpleMonoSprites(_) => "simple monochrome sprites".to_owned(),
                     DrawKind::PolySprites(_) => "polychrome sprites".to_owned(),
                 },
                 Op::Paths { .. } => format!("paths ({} samples)", self.path_samples),
@@ -927,7 +984,8 @@ impl SceneRenderer {
         quad: Option<&Quad>,
     ) {
         let start = self.backdrop_uniforms.len();
-        self.backdrop_uniforms.resize(start + self.uniform_stride, 0);
+        self.backdrop_uniforms
+            .resize(start + self.uniform_stride, 0);
         let mut words = [0u32; BACKDROP_UNIFORM_SIZE / 4];
         let mut floats = Vec::with_capacity(28);
         let rect_of = |bounds: Bounds<ScaledPixels>| {
@@ -1067,7 +1125,10 @@ impl SceneRenderer {
         for _ in 0..level {
             self.push_backdrop_uniform(full, [0., 0., 1., 1.], [0.; 2], 0., 0., None);
         }
-        let steps = [[1. / blur_size[0] as f32, 0.], [0., 1. / blur_size[1] as f32]];
+        let steps = [
+            [1. / blur_size[0] as f32, 0.],
+            [0., 1. / blur_size[1] as f32],
+        ];
         for (pass, step) in steps.into_iter().enumerate() {
             // Sigma in texels of the blur targets along this pass.
             let pass_sigma = sigma / (span[pass] * step[pass]);
@@ -1114,6 +1175,36 @@ impl SceneRenderer {
                 self.plan_backdrop(device, quad, viewport, surface_copy);
                 start = end + 1;
             }
+        }
+    }
+
+    fn plan_mono_sprites(&mut self, texture_id: AtlasTextureId, sprites: &[MonochromeSprite]) {
+        let mut start = 0;
+        while start < sprites.len() {
+            let simple = simple_mono_sprite(&sprites[start]);
+            let mut end = start + 1;
+            while end < sprites.len() && simple_mono_sprite(&sprites[end]) == simple {
+                end += 1;
+            }
+            let batch = &sprites[start..end];
+            if simple {
+                let mut converted = std::mem::take(&mut self.simple_sprites);
+                converted.clear();
+                converted.extend(batch.iter().map(SimpleMonochromeSprite::new));
+                self.push_draw(
+                    DrawKind::SimpleMonoSprites(texture_id),
+                    as_bytes(&converted),
+                    converted.len(),
+                );
+                self.simple_sprites = converted;
+            } else {
+                self.push_draw(
+                    DrawKind::MonoSprites(texture_id),
+                    as_bytes(batch),
+                    batch.len(),
+                );
+            }
+            start = end;
         }
     }
 
@@ -1261,11 +1352,7 @@ impl SceneRenderer {
                 PrimitiveBatch::MonochromeSprites {
                     texture_id,
                     sprites,
-                } => self.push_draw(
-                    DrawKind::MonoSprites(texture_id),
-                    as_bytes(sprites),
-                    sprites.len(),
-                ),
+                } => self.plan_mono_sprites(texture_id, sprites),
                 PrimitiveBatch::PolychromeSprites {
                     texture_id,
                     sprites,
@@ -1419,7 +1506,8 @@ impl SceneRenderer {
             index += 1;
         }
         if !direct {
-            let present_bind_group = self.texture_bind_group(device, &frame_view, &self.samplers.nearest);
+            let present_bind_group =
+                self.texture_bind_group(device, &frame_view, &self.samplers.nearest);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("present"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1540,6 +1628,7 @@ impl SceneRenderer {
             DrawKind::Shadows => (&self.pipelines.shadows, None),
             DrawKind::Underlines => (&self.pipelines.underlines, None),
             DrawKind::MonoSprites(id) => (&self.pipelines.mono_sprites, Some(id)),
+            DrawKind::SimpleMonoSprites(id) => (&self.pipelines.simple_mono_sprites, Some(id)),
             DrawKind::PolySprites(id) => (&self.pipelines.poly_sprites, Some(id)),
         };
         pass.set_pipeline(pipeline);
@@ -1701,9 +1790,9 @@ impl SceneRenderer {
                         targets.textures[1].create_view(&Default::default()),
                     ];
                     for (pass_index, source) in sources.iter().enumerate() {
-                        let source =
-                            self.texture_bind_group(device, source, &self.samplers.mirror);
-                        let target = targets.textures[pass_index + 1].create_view(&Default::default());
+                        let source = self.texture_bind_group(device, source, &self.samplers.mirror);
+                        let target =
+                            targets.textures[pass_index + 1].create_view(&Default::default());
                         pass(
                             "backdrop blur",
                             &target,
@@ -1842,7 +1931,15 @@ mod tests {
             width: DevicePixels(WIDTH as i32),
             height: DevicePixels(HEIGHT as i32),
         };
-        renderer.draw(&device, &queue, scene, &WebAtlas::new(), frame, &view, Some(&target));
+        renderer.draw(
+            &device,
+            &queue,
+            scene,
+            &WebAtlas::new(),
+            frame,
+            &view,
+            Some(&target),
+        );
 
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),

@@ -23,6 +23,7 @@ pub(crate) type DrawOrder = u32;
 #[derive(Default)]
 pub(crate) struct Scene {
     pub(crate) paint_operations: Vec<PaintOperation>,
+    scaled_primitives: Vec<Primitive>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) presentation_observers: Vec<fn()>,
     primitive_bounds: BoundsTree<ScaledPixels>,
@@ -44,6 +45,7 @@ pub(crate) struct Scene {
 impl Scene {
     pub fn clear(&mut self) {
         self.paint_operations.clear();
+        self.scaled_primitives.clear();
         #[cfg(not(target_arch = "wasm32"))]
         self.presentation_observers.clear();
         self.primitive_bounds.clear();
@@ -104,10 +106,14 @@ impl Scene {
             .bounds()
             .intersect(&primitive.content_mask().bounds);
 
+        let scaled_index = original.map(|original| {
+            self.scaled_primitives.push(original);
+            self.scaled_primitives.len() - 1
+        });
         if clipped_bounds.is_empty() {
-            if let Some(original) = original {
+            if let Some(index) = scaled_index {
                 self.paint_operations
-                    .push(PaintOperation::Primitive(original));
+                    .push(PaintOperation::Primitive(PrimitiveRef::Scaled(index)));
             }
             return;
         }
@@ -117,50 +123,79 @@ impl Scene {
             .last()
             .copied()
             .unwrap_or_else(|| self.primitive_bounds.insert(clipped_bounds));
-        match &mut primitive {
+        let reference = match &mut primitive {
             Primitive::Shadow(shadow) => {
                 shadow.order = order;
                 self.shadows.push(shadow.clone());
+                PrimitiveRef::Shadow(self.shadows.len() - 1)
             }
             Primitive::Quad(quad) => {
                 quad.order = order;
                 self.quads.push(quad.clone());
+                PrimitiveRef::Quad(self.quads.len() - 1)
             }
             Primitive::Path(path) => {
                 path.order = order;
                 path.id = PathId(self.paths.len());
                 self.paths.push(path.clone());
+                PrimitiveRef::Path(self.paths.len() - 1)
             }
             Primitive::Underline(underline) => {
                 underline.order = order;
                 self.underlines.push(underline.clone());
+                PrimitiveRef::Underline(self.underlines.len() - 1)
             }
             Primitive::MonochromeSprite(sprite) => {
                 sprite.order = order;
                 self.monochrome_sprites.push(sprite.clone());
+                PrimitiveRef::MonochromeSprite(self.monochrome_sprites.len() - 1)
             }
             Primitive::PolychromeSprite(sprite) => {
                 sprite.order = order;
                 self.polychrome_sprites.push(sprite.clone());
+                PrimitiveRef::PolychromeSprite(self.polychrome_sprites.len() - 1)
             }
             Primitive::Surface(surface) => {
                 surface.order = order;
                 self.surfaces.push(surface.clone());
+                PrimitiveRef::Surface(self.surfaces.len() - 1)
             }
             #[cfg(not(target_arch = "wasm32"))]
             Primitive::Backdrop(backdrop) => {
                 backdrop.order = order;
                 self.backdrops.push(backdrop.clone());
+                PrimitiveRef::Backdrop(self.backdrops.len() - 1)
             }
-        }
+        };
+        let reference = scaled_index.map_or(reference, PrimitiveRef::Scaled);
         self.paint_operations
-            .push(PaintOperation::Primitive(original.unwrap_or(primitive)));
+            .push(PaintOperation::Primitive(reference));
     }
 
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
         for operation in &prev_scene.paint_operations[range] {
             match operation {
-                PaintOperation::Primitive(primitive) => self.insert_primitive(primitive.clone()),
+                PaintOperation::Primitive(reference) => {
+                    let primitive = match *reference {
+                        PrimitiveRef::Shadow(index) => prev_scene.shadows[index].clone().into(),
+                        PrimitiveRef::Quad(index) => prev_scene.quads[index].clone().into(),
+                        PrimitiveRef::Path(index) => prev_scene.paths[index].clone().into(),
+                        PrimitiveRef::Underline(index) => {
+                            prev_scene.underlines[index].clone().into()
+                        }
+                        PrimitiveRef::MonochromeSprite(index) => {
+                            prev_scene.monochrome_sprites[index].clone().into()
+                        }
+                        PrimitiveRef::PolychromeSprite(index) => {
+                            prev_scene.polychrome_sprites[index].clone().into()
+                        }
+                        PrimitiveRef::Surface(index) => prev_scene.surfaces[index].clone().into(),
+                        #[cfg(not(target_arch = "wasm32"))]
+                        PrimitiveRef::Backdrop(index) => prev_scene.backdrops[index].clone().into(),
+                        PrimitiveRef::Scaled(index) => prev_scene.scaled_primitives[index].clone(),
+                    };
+                    self.insert_primitive(primitive);
+                }
                 PaintOperation::StartLayer(bounds) => self.push_layer(*bounds),
                 PaintOperation::EndLayer => self.pop_layer(),
                 PaintOperation::StartScale(scale) => self.push_paint_scale(*scale),
@@ -171,16 +206,54 @@ impl Scene {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn finish(&mut self) {
-        self.shadows.sort_by_key(|shadow| shadow.order);
-        self.quads.sort_by_key(|quad| quad.order);
-        self.paths.sort_by_key(|path| path.order);
-        self.underlines.sort_by_key(|underline| underline.order);
-        self.monochrome_sprites
-            .sort_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
-        self.polychrome_sprites
-            .sort_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
-        self.surfaces.sort_by_key(|surface| surface.order);
-        self.backdrops.sort_by_key(|backdrop| backdrop.order);
+        sort_with_remap(
+            &mut self.shadows,
+            |shadow| shadow.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Shadow,
+        );
+        sort_with_remap(
+            &mut self.quads,
+            |quad| quad.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Quad,
+        );
+        sort_with_remap(
+            &mut self.paths,
+            |path| path.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Path,
+        );
+        sort_with_remap(
+            &mut self.underlines,
+            |underline| underline.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Underline,
+        );
+        sort_with_remap(
+            &mut self.monochrome_sprites,
+            |sprite| (sprite.order, sprite.tile.tile_id),
+            &mut self.paint_operations,
+            PrimitiveRefKind::MonochromeSprite,
+        );
+        sort_with_remap(
+            &mut self.polychrome_sprites,
+            |sprite| (sprite.order, sprite.tile.tile_id),
+            &mut self.paint_operations,
+            PrimitiveRefKind::PolychromeSprite,
+        );
+        sort_with_remap(
+            &mut self.surfaces,
+            |surface| surface.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Surface,
+        );
+        sort_with_remap(
+            &mut self.backdrops,
+            |backdrop| backdrop.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Backdrop,
+        );
     }
 
     /// Web: sort in place. A stable sort allocates a scratch buffer of half
@@ -190,17 +263,48 @@ impl Scene {
     /// frame.
     #[cfg(target_arch = "wasm32")]
     pub fn finish(&mut self) {
-        self.shadows.sort_unstable_by_key(|shadow| shadow.order);
-        self.quads
-            .sort_unstable_by_key(|quad| (quad.order, quad.backdrop_filter[2] <= 0.));
-        self.paths.sort_unstable_by_key(|path| path.order);
-        self.underlines
-            .sort_unstable_by_key(|underline| underline.order);
-        self.monochrome_sprites
-            .sort_unstable_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
-        self.polychrome_sprites
-            .sort_unstable_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
-        self.surfaces.sort_unstable_by_key(|surface| surface.order);
+        sort_with_remap(
+            &mut self.shadows,
+            |shadow| shadow.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Shadow,
+        );
+        sort_with_remap(
+            &mut self.quads,
+            |quad| (quad.order, quad.backdrop_filter[2] <= 0.),
+            &mut self.paint_operations,
+            PrimitiveRefKind::Quad,
+        );
+        sort_with_remap(
+            &mut self.paths,
+            |path| path.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Path,
+        );
+        sort_with_remap(
+            &mut self.underlines,
+            |underline| underline.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Underline,
+        );
+        sort_with_remap(
+            &mut self.monochrome_sprites,
+            |sprite| (sprite.order, sprite.tile.tile_id),
+            &mut self.paint_operations,
+            PrimitiveRefKind::MonochromeSprite,
+        );
+        sort_with_remap(
+            &mut self.polychrome_sprites,
+            |sprite| (sprite.order, sprite.tile.tile_id),
+            &mut self.paint_operations,
+            PrimitiveRefKind::PolychromeSprite,
+        );
+        sort_with_remap(
+            &mut self.surfaces,
+            |surface| surface.order,
+            &mut self.paint_operations,
+            PrimitiveRefKind::Surface,
+        );
     }
 
     #[cfg_attr(
@@ -257,11 +361,108 @@ pub(crate) enum PrimitiveKind {
 }
 
 pub(crate) enum PaintOperation {
-    Primitive(Primitive),
+    Primitive(PrimitiveRef),
     StartLayer(Bounds<ScaledPixels>),
     EndLayer,
     StartScale(PaintScale),
     EndScale,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PrimitiveRef {
+    Shadow(usize),
+    Quad(usize),
+    Path(usize),
+    Underline(usize),
+    MonochromeSprite(usize),
+    PolychromeSprite(usize),
+    Surface(usize),
+    #[cfg(not(target_arch = "wasm32"))]
+    Backdrop(usize),
+    Scaled(usize),
+}
+
+impl PrimitiveRef {
+    fn kind(self) -> PrimitiveRefKind {
+        match self {
+            Self::Shadow(_) => PrimitiveRefKind::Shadow,
+            Self::Quad(_) => PrimitiveRefKind::Quad,
+            Self::Path(_) => PrimitiveRefKind::Path,
+            Self::Underline(_) => PrimitiveRefKind::Underline,
+            Self::MonochromeSprite(_) => PrimitiveRefKind::MonochromeSprite,
+            Self::PolychromeSprite(_) => PrimitiveRefKind::PolychromeSprite,
+            Self::Surface(_) => PrimitiveRefKind::Surface,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Backdrop(_) => PrimitiveRefKind::Backdrop,
+            Self::Scaled(_) => PrimitiveRefKind::Scaled,
+        }
+    }
+
+    fn index_mut(&mut self) -> &mut usize {
+        match self {
+            Self::Shadow(index)
+            | Self::Quad(index)
+            | Self::Path(index)
+            | Self::Underline(index)
+            | Self::MonochromeSprite(index)
+            | Self::PolychromeSprite(index)
+            | Self::Surface(index)
+            | Self::Scaled(index) => index,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Backdrop(index) => index,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PrimitiveRefKind {
+    Shadow,
+    Quad,
+    Path,
+    Underline,
+    MonochromeSprite,
+    PolychromeSprite,
+    Surface,
+    #[cfg(not(target_arch = "wasm32"))]
+    Backdrop,
+    Scaled,
+}
+
+fn sort_with_remap<T, K: Ord>(
+    values: &mut Vec<T>,
+    key: impl Fn(&T) -> K,
+    paint_operations: &mut [PaintOperation],
+    kind: PrimitiveRefKind,
+) {
+    if values.len() < 2 {
+        return;
+    }
+    let mut order: Vec<usize> = (0..values.len()).collect();
+    #[cfg(not(target_arch = "wasm32"))]
+    order.sort_by_key(|&index| key(&values[index]));
+    #[cfg(target_arch = "wasm32")]
+    order.sort_unstable_by_key(|&index| key(&values[index]));
+
+    let mut inverse = vec![0; values.len()];
+    for (new_index, old_index) in order.iter().copied().enumerate() {
+        inverse[old_index] = new_index;
+    }
+    let mut permutation = inverse.clone();
+    for index in 0..values.len() {
+        while permutation[index] != index {
+            let next = permutation[index];
+            values.swap(index, next);
+            permutation.swap(index, next);
+        }
+    }
+    for operation in paint_operations {
+        if let PaintOperation::Primitive(reference) = operation
+            && reference.kind() == kind
+        {
+            let index = reference.index_mut();
+            *index = inverse[*index];
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -5,13 +5,14 @@ use gpui::{FontWeight, IntoElement, ParentElement, Styled, div, px, rgb};
 use crate::fonts;
 
 const ROWS: &[&str] = &[
-    "Office, affinity, AVATAR, and a cafe\u{301} with piñatas.",
+    "Office, affinity, AVATAR, cafe\u{301}, piñatas, and 😀🚀✅.",
     "The quick brown fox jumps over the lazy dog.",
     "Minimum, western, difficult, fields, and final figures.",
     "AV To Ta Wa Yo · àáâãäå · æçèéêë · ìíîï · ñòóôö · ùúü",
     // Joining-script coverage: Arabic letters connect into cursive words,
     // so a shaper that emits isolated forms is visible at a glance.
     "السلام عليكم · العربية · مكتبة",
+    "Emoji fallback: 😀 🚀 ✅ ❤️ 👋🏽 🧑‍💻 🇮🇳",
 ];
 
 const LARGE_ROWS: &[&str] = &[

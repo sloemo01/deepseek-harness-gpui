@@ -24,7 +24,7 @@ node_dir="$CACHE/node-$NODE_VERSION"
 if [ ! -x "$node_dir/bin/node" ]; then
   tmp="$CACHE/node-download"
   rm -rf "$tmp"; mkdir -p "$tmp"
-  curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION.tar.gz" -o "$tmp/node.tgz"
+  curl -fsSL "https://nodejs.org/dist/${NODE_VERSION%%-*}/node-$NODE_VERSION.tar.gz" -o "$tmp/node.tgz"
   tar -xzf "$tmp/node.tgz" -C "$tmp"
   rm -rf "$node_dir"
   mv "$tmp/node-$NODE_VERSION" "$node_dir"
@@ -36,7 +36,7 @@ closure="$CACHE/npm-closure-$CLOSURE_VERSION"
 if [ ! -f "$closure/node_modules/@deepseek-ai/dsh/package.json" ]; then
   tmp="$CACHE/closure-install"
   rm -rf "$tmp"; mkdir -p "$tmp"
-  (cd "$tmp" && PATH="$node_dir/bin:$PATH" npm install "@deepseek-ai/dsh@$CLOSURE_VERSION" --no-audit --no-fund)
+  (cd "$tmp" && echo '{ "name": "dsh-closure", "private": true }' > package.json && PATH="$node_dir/bin:$PATH" npm install "@deepseek-ai/dsh@$CLOSURE_VERSION" --no-audit --no-fund)
   rm -rf "$closure"
   mkdir -p "$closure"
   mv "$tmp/node_modules" "$closure/node_modules"
