@@ -82,13 +82,61 @@ mod server {
         }
     }
 
+    type WebServer = dsh_host_webserver::units::u007c::WebServer;
+
     pub struct HostState {
         pub(crate) remote: rpc::RpcRouter,
         pub(crate) lifecycle: Lifecycle,
         /// The composition's `webServer` service. When present, requests no
         /// Host-native route matches dispatch through its route tables — the
         /// oracle's single listener serving both Host and plugin routes.
-        pub(crate) webserver: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
+        pub(crate) webserver: Option<Arc<WebServer>>,
+        /// Present for a staged state: `remote` is then the early router and
+        /// the full surface arrives through [`HostInstaller::install`].
+        pub(crate) stage: Option<tokio::sync::watch::Receiver<Stage>>,
+    }
+
+    /// The full Remote surface installed into a staged [`HostState`].
+    pub(crate) struct Installed {
+        pub(crate) remote: rpc::RpcRouter,
+        pub(crate) webserver: Option<Arc<WebServer>>,
+    }
+
+    #[derive(Clone)]
+    pub(crate) enum Stage {
+        Pending,
+        Installed(Arc<Installed>),
+        /// The installer was dropped without installing (boot failed).
+        Abandoned,
+    }
+
+    /// Installs the full Remote surface into a staged [`HostState`] exactly
+    /// once. Dropping it uninstalled abandons the stage: requests waiting for
+    /// the full surface then fail as for an unknown endpoint.
+    pub struct HostInstaller {
+        stage: tokio::sync::watch::Sender<Stage>,
+    }
+
+    impl HostInstaller {
+        /// Serve every endpoint, stream and webserver route from `remote` and
+        /// `webserver` from now on, and release requests waiting for them.
+        pub fn install(self, remote: rpc::RpcRouter, webserver: Option<Arc<WebServer>>) {
+            self.stage
+                .send_replace(Stage::Installed(Arc::new(Installed { remote, webserver })));
+        }
+    }
+
+    impl Drop for HostInstaller {
+        fn drop(&mut self) {
+            self.stage.send_if_modified(|stage| {
+                if matches!(stage, Stage::Pending) {
+                    *stage = Stage::Abandoned;
+                    true
+                } else {
+                    false
+                }
+            });
+        }
     }
 
     impl HostState {
@@ -97,6 +145,62 @@ mod server {
                 remote,
                 lifecycle: Lifecycle::default(),
                 webserver: None,
+                stage: None,
+            }
+        }
+
+        /// A state that serves `early`'s endpoints while the full surface is
+        /// still being composed. Any other request waits until the returned
+        /// installer installs the full surface (or is dropped), and from then
+        /// on every request is served by the full surface alone. `early`'s
+        /// admission policy applies until then.
+        pub fn staged(early: rpc::RpcRouter) -> (Self, HostInstaller) {
+            let (stage, receiver) = tokio::sync::watch::channel(Stage::Pending);
+            let mut state = Self::new(early);
+            state.stage = Some(receiver);
+            (state, HostInstaller { stage })
+        }
+
+        /// The installed full surface of a staged state, if any yet.
+        pub(crate) fn installed(&self) -> Option<Arc<Installed>> {
+            match self.stage.as_ref().map(|stage| stage.borrow().clone()) {
+                Some(Stage::Installed(installed)) => Some(installed),
+                _ => None,
+            }
+        }
+
+        /// Whether a staged state is still waiting for its full surface.
+        pub(crate) fn pending(&self) -> bool {
+            self.stage
+                .as_ref()
+                .is_some_and(|stage| matches!(*stage.borrow(), Stage::Pending))
+        }
+
+        /// Wait until a staged state is installed or abandoned.
+        pub(crate) async fn settled(&self) {
+            if let Some(stage) = &self.stage {
+                let mut stage = stage.clone();
+                let _ = stage
+                    .wait_for(|stage| !matches!(stage, Stage::Pending))
+                    .await;
+            }
+        }
+
+        /// The router serving requests now: the installed full surface, or
+        /// this state's own router.
+        pub(crate) fn with_router<R>(&self, read: impl FnOnce(&rpc::RpcRouter) -> R) -> R {
+            match self.installed() {
+                Some(installed) => read(&installed.remote),
+                None => read(&self.remote),
+            }
+        }
+
+        /// The webserver serving plugin routes now.
+        pub(crate) fn current_webserver(&self) -> Option<Arc<WebServer>> {
+            match self.installed() {
+                Some(installed) => installed.webserver.clone(),
+                None if self.stage.is_some() => None,
+                None => self.webserver.clone(),
             }
         }
 
@@ -111,8 +215,8 @@ mod server {
         }
 
         /// The `webServer` service socket dispatch consults, when bound.
-        pub fn webserver(&self) -> Option<&Arc<dsh_host_webserver::units::u007c::WebServer>> {
-            self.webserver.as_ref()
+        pub fn webserver(&self) -> Option<Arc<WebServer>> {
+            self.current_webserver()
         }
 
         pub fn lifecycle(&self) -> &Lifecycle {
@@ -125,8 +229,8 @@ mod server {
 
         /// The RPC admission policy, so a launcher can verify its own credential
         /// is accepted before announcing readiness.
-        pub fn admission(&self) -> Option<&Arc<dyn rpc::Admission>> {
-            self.remote.admission()
+        pub fn admission(&self) -> Option<Arc<dyn rpc::Admission>> {
+            self.with_router(|router| router.admission().cloned())
         }
     }
 
@@ -141,7 +245,7 @@ mod server {
             .route("/health", get(health))
             .route("/api/remote.mux", get(rpc::handle_remote_mux))
             .route("/api/{*endpoint}", axum::routing::any(rpc::handle));
-        if state.webserver.is_some() {
+        if state.webserver.is_some() || state.stage.is_some() {
             router = router.fallback(handle_webserver_route);
         }
         router.with_state(state)
@@ -403,7 +507,10 @@ mod server {
     /// by the Axum fallback and by `/api` dispatch when a plugin route is a
     /// longer/more specific match than the host-native unary transport.
     pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
-        let Some(webserver) = state.webserver.clone() else {
+        if state.pending() {
+            state.settled().await;
+        }
+        let Some(webserver) = state.current_webserver() else {
             return axum::http::StatusCode::NOT_FOUND.into_response();
         };
         if is_upgrade_request(request.headers()) {

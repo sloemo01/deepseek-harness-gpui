@@ -13,17 +13,20 @@ use dsh_api_gateway::unary::{
     parse_body, parse_client_request,
 };
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
+use dsh_api_gateway::units::u001::error::RemoteFailure as GatewayFailure;
+use dsh_api_gateway::units::u001::uplink::UplinkInbox;
 use dsh_api_gateway::units::u001::stream_server::{
-    RemoteStreamMuxServerOptions, serve_remote_stream_mux_framed,
+    RemoteStreamMuxServerOptions, RemoteStreamOpener, serve_remote_stream_mux_framed,
 };
 use dsh_api_gateway::units::u001::types::{
-    CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+    CancelToken, Interactions, PeerScope, Principal, PrincipalKind, RemoteUplinkWindow,
 };
 use dsh_core::{PeerId, RpcId};
 use dsh_prelude::{
     async_trait,
     serde_json::{Map, Value},
 };
+use futures::stream::BoxStream;
 use futures::{Sink, Stream};
 use std::{
     collections::HashMap,
@@ -92,11 +95,23 @@ pub trait RemoteEndpoint: Send + Sync {
     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult;
 }
 
+/// An endpoint a staged Host serves before its full Remote surface is
+/// installed. It answers when it can; `None` defers the request to the full
+/// surface's endpoint of the same name.
+#[async_trait]
+pub trait EarlyEndpoint: Send + Sync {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult>;
+}
+
 #[derive(Default)]
 pub struct RpcRouter {
     admission: Option<Arc<dyn Admission>>,
     endpoints: HashMap<String, Arc<dyn RemoteEndpoint>>,
     gateway: Option<Arc<TypertGatewayRuntime>>,
+    /// Served only while this is the early router of a staged Host.
+    early_endpoints: HashMap<String, Arc<dyn EarlyEndpoint>>,
+    /// Streams served only while this is the early router of a staged Host.
+    early_gateway: Option<(Arc<TypertGatewayRuntime>, Vec<String>)>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -142,6 +157,36 @@ impl RpcRouter {
         self.gateway.as_ref()
     }
 
+    /// Serve `endpoint` from `handler` while this router is the early router
+    /// of a staged Host; see [`EarlyEndpoint`].
+    pub fn register_early(
+        &mut self,
+        endpoint: impl Into<String>,
+        handler: Arc<dyn EarlyEndpoint>,
+    ) -> Result<(), RpcRegistrationError> {
+        let endpoint = endpoint.into();
+        if !valid_endpoint(&endpoint) || endpoint == "remote.mux" {
+            return Err(RpcRegistrationError::Invalid(endpoint));
+        }
+        if self.early_endpoints.contains_key(&endpoint) {
+            return Err(RpcRegistrationError::Duplicate(endpoint));
+        }
+        self.early_endpoints.insert(endpoint, handler);
+        Ok(())
+    }
+
+    /// Open the mux streams named in `endpoints` on `gateway` while this
+    /// router is the early router of a staged Host; other streams wait for
+    /// the full surface. Each opened stream lives for its own lifetime.
+    pub fn with_early_streams(
+        mut self,
+        gateway: Arc<TypertGatewayRuntime>,
+        endpoints: Vec<String>,
+    ) -> Self {
+        self.early_gateway = Some((gateway, endpoints));
+        self
+    }
+
     /// Whether one unary endpoint is registered on this router. Coverage
     /// assertions use this structural check instead of invoking endpoints
     /// whose real effects (pickers, workspace mutation) a test must not trigger.
@@ -179,6 +224,22 @@ fn valid_endpoint(endpoint: &str) -> bool {
 }
 
 pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+    // A staged Host serves only its early endpoints before the full surface is
+    // installed; every other request waits for that surface.
+    if state.pending() {
+        let early = request
+            .uri()
+            .path()
+            .strip_prefix(API_PATH)
+            .and_then(|path| path.strip_prefix('/'))
+            .is_some_and(|endpoint| {
+                state.remote.early_endpoints.contains_key(endpoint)
+                    || state.remote.has_endpoint(endpoint)
+            });
+        if !early {
+            state.settled().await;
+        }
+    }
     // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
     // longer plugin prefixes win inside the webserver table. The Rust host keeps
     // a native unary adapter for endpoints that have no webserver owner, but it
@@ -199,7 +260,7 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
     // Oracle order: the webserver authorizes the route before its handler runs,
     // so admission precedes every endpoint, media-type, and body check; denials
     // carry `Cache-Control: no-store` and the oracle's reason-specific body.
-    let peer = match &state.remote.admission {
+    let peer = match state.admission() {
         Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
         None => Err(Rejection::Unauthorized),
     };
@@ -245,14 +306,17 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
             return (status, rejection.body()).into_response();
         }
     };
-    let Some(handler) = state
-        .remote
-        .endpoints
-        .get(endpoint)
-        .filter(|_| parts.method == Method::POST)
-    else {
-        return (StatusCode::NOT_FOUND, "not found").into_response();
+    let early = state
+        .pending()
+        .then(|| state.remote.early_endpoints.get(endpoint).cloned())
+        .flatten();
+    let full = match early {
+        Some(_) => None,
+        None => state.with_router(|router| router.endpoints.get(endpoint).cloned()),
     };
+    if (early.is_none() && full.is_none()) || parts.method != Method::POST {
+        return (StatusCode::NOT_FOUND, "not found").into_response();
+    }
     let mut request = Request::from_parts(parts, body);
     DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES).apply(&mut request);
     let bytes = match Bytes::from_request(request, &()).await {
@@ -283,6 +347,20 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
         return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
     }
     let payload = Some(client_request.payload);
+    let handler = match (full, early) {
+        (Some(handler), _) => handler,
+        (None, Some(early)) => {
+            if let Some(result) = early.try_call(&payload).await {
+                return response(id, result);
+            }
+            state.settled().await;
+            match state.with_router(|router| router.endpoints.get(endpoint).cloned()) {
+                Some(handler) => handler,
+                None => return (StatusCode::NOT_FOUND, "not found").into_response(),
+            }
+        }
+        (None, None) => unreachable!("rejected above"),
+    };
     let (_request_lifetime, request) = watch::channel(());
     let result = handler
         .call(
@@ -393,10 +471,10 @@ pub(crate) async fn handle_remote_mux(
     uri: Uri,
     ws: WebSocketUpgrade,
 ) -> Response {
-    let Some(gateway) = state.remote.gateway().cloned() else {
+    let Some(gateway) = stream_opener(&state) else {
         return (StatusCode::NOT_FOUND, "not found").into_response();
     };
-    let peer = match &state.remote.admission {
+    let peer = match state.admission() {
         Some(admission) => admission.admit(&headers, &method, &uri),
         None => Err(Rejection::Unauthorized),
     };
@@ -427,6 +505,64 @@ pub(crate) async fn handle_remote_mux(
             serve_remote_stream_mux_framed(AxumMuxSocket { socket }, gateway, peer, options).await;
         })
         .into_response()
+}
+
+/// The stream opener for one mux connection: the serving router's gateway, or
+/// for a staged Host still composing, an opener that waits for the full
+/// surface before opening each stream.
+fn stream_opener(state: &Arc<HostState>) -> Option<Arc<dyn RemoteStreamOpener>> {
+    if state.pending() {
+        return Some(Arc::new(StagedOpener {
+            state: state.clone(),
+        }));
+    }
+    state.with_router(|router| {
+        router
+            .gateway()
+            .cloned()
+            .map(|gateway| gateway as Arc<dyn RemoteStreamOpener>)
+    })
+}
+
+/// Opens each stream on the full surface once a staged Host installs it.
+struct StagedOpener {
+    state: Arc<HostState>,
+}
+
+#[async_trait]
+impl RemoteStreamOpener for StagedOpener {
+    async fn open(
+        &self,
+        endpoint: String,
+        payload: Value,
+        uplink: UplinkInbox,
+        peer: PeerScope,
+        control: CancelToken,
+        window: RemoteUplinkWindow,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, GatewayFailure>>, GatewayFailure> {
+        if self.state.pending()
+            && let Some((gateway, endpoints)) = &self.state.remote.early_gateway
+            && endpoints.contains(&endpoint)
+        {
+            return gateway
+                .open(endpoint, payload, uplink, peer, control, window)
+                .await;
+        }
+        self.state.settled().await;
+        let Some(gateway) = self
+            .state
+            .installed()
+            .and_then(|installed| installed.remote.gateway().cloned())
+        else {
+            return Err(GatewayFailure::new(
+                "gateway/unavailable",
+                "the Host stopped before its Remote surface was ready",
+            ));
+        };
+        gateway
+            .open(endpoint, payload, uplink, peer, control, window)
+            .await
+    }
 }
 
 fn response(id: RpcId, result: RemoteResult) -> Response {
@@ -504,6 +640,153 @@ mod tests {
     async fn json_body(response: Response) -> Value {
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 4096).await.unwrap()).unwrap()
+    }
+
+    struct Tagged(&'static str);
+    #[async_trait]
+    impl RemoteEndpoint for Tagged {
+        async fn call(&self, _: Invocation, _: Option<Value>) -> RemoteResult {
+            Ok(Some(json!(self.0)))
+        }
+    }
+
+    async fn call(state: Arc<HostState>, method: &str) -> Response {
+        let body = json!({"type":"client-request","rpcId":"r1","method":method,"payload":null});
+        crate::router(state)
+            .call(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/{method}"))
+                    .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    fn tagged(endpoints: &[(&str, &'static str)]) -> RpcRouter {
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        for (endpoint, tag) in endpoints {
+            router.register(*endpoint, Arc::new(Tagged(tag))).unwrap();
+        }
+        router
+    }
+
+    fn value_of(body: Value) -> Value {
+        body["result"]["value"].clone()
+    }
+
+    #[tokio::test]
+    async fn staged_state_serves_early_endpoints_and_holds_the_rest_until_installed() {
+        let (state, installer) = HostState::staged(tagged(&[("fixture/early", "early")]));
+        let state = Arc::new(state);
+        assert_eq!(
+            value_of(json_body(call(state.clone(), "fixture/early").await).await),
+            json!("early")
+        );
+        let waiting = tokio::spawn(call(state.clone(), "fixture/late"));
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+        installer.install(
+            tagged(&[("fixture/early", "full"), ("fixture/late", "full")]),
+            None,
+        );
+        assert_eq!(value_of(json_body(waiting.await.unwrap()).await), json!("full"));
+        // The full surface alone serves every endpoint once installed.
+        assert_eq!(
+            value_of(json_body(call(state.clone(), "fixture/early").await).await),
+            json!("full")
+        );
+        assert_eq!(
+            call(state, "fixture/missing").await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    struct Deferring(Option<&'static str>);
+    #[async_trait]
+    impl EarlyEndpoint for Deferring {
+        async fn try_call(&self, _: &Option<Value>) -> Option<RemoteResult> {
+            self.0.map(|tag| Ok(Some(json!(tag))))
+        }
+    }
+
+    #[tokio::test]
+    async fn early_endpoints_answer_or_defer_to_the_full_surface() {
+        let mut early = tagged(&[]);
+        early
+            .register_early("fixture/answers", Arc::new(Deferring(Some("early"))))
+            .unwrap();
+        early
+            .register_early("fixture/defers", Arc::new(Deferring(None)))
+            .unwrap();
+        let (state, installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        assert_eq!(
+            value_of(json_body(call(state.clone(), "fixture/answers").await).await),
+            json!("early")
+        );
+        let deferred = tokio::spawn(call(state.clone(), "fixture/defers"));
+        tokio::task::yield_now().await;
+        assert!(!deferred.is_finished());
+        installer.install(
+            tagged(&[("fixture/answers", "full"), ("fixture/defers", "full")]),
+            None,
+        );
+        assert_eq!(value_of(json_body(deferred.await.unwrap()).await), json!("full"));
+        // Early endpoints never shadow the installed surface.
+        assert_eq!(
+            value_of(json_body(call(state, "fixture/answers").await).await),
+            json!("full")
+        );
+    }
+
+    #[tokio::test]
+    async fn abandoned_stage_releases_waiting_requests_as_not_found() {
+        let (state, installer) = HostState::staged(tagged(&[("fixture/early", "early")]));
+        let state = Arc::new(state);
+        let waiting = tokio::spawn(call(state.clone(), "fixture/late"));
+        tokio::task::yield_now().await;
+        drop(installer);
+        assert_eq!(waiting.await.unwrap().status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            value_of(json_body(call(state, "fixture/early").await).await),
+            json!("early")
+        );
+    }
+
+    #[tokio::test]
+    async fn staged_streams_wait_for_the_full_surface_and_fail_when_abandoned() {
+        let (state, installer) = HostState::staged(tagged(&[]));
+        let state = Arc::new(state);
+        let opener = stream_opener(&state).expect("a staged state always has an opener");
+        drop(installer);
+        let uplink = UplinkInbox::new(1024, "fixture/follow", CancelToken::new(), |_| {});
+        let failure = opener
+            .open(
+                "fixture/follow".into(),
+                Value::Null,
+                uplink,
+                PeerScope::with_id(
+                    "test-peer".to_owned(),
+                    Principal {
+                        kind: PrincipalKind::Owner,
+                        id: None,
+                    },
+                    Interactions::Answer,
+                    CancelToken::new(),
+                ),
+                CancelToken::new(),
+                RemoteUplinkWindow {
+                    max_bytes: 1024,
+                    frame_overhead_bytes: 0,
+                },
+            )
+            .await
+            .err()
+            .expect("an abandoned stage refuses streams");
+        assert_eq!(failure.code, "gateway/unavailable");
     }
 
     #[tokio::test]

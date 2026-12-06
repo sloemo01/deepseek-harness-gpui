@@ -224,6 +224,22 @@ pub async fn run(
     };
 
     let mut signals = signals;
+    // The listener binds while the profile boots. Until the composed Remote
+    // surface is installed, every request admitted by the desktop secret waits
+    // for it; a boot failure abandons the stage and those requests fail.
+    let (state, installer) = HostState::staged(RpcRouter::new(Arc::new(DesktopAdmission::new(
+        secret.clone(),
+        DESKTOP_PEER.into(),
+    ))));
+    let state = Arc::new(state);
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = tokio::spawn(serve_until(
+        HostOptions::desktop(),
+        state.clone(),
+        async move {
+            let _ = stopped.await;
+        },
+    ));
     let options = boot_options(runtime_dir, project_dir)?;
     // DSH_WEB_STATE_DIR shares one settings and session store with a Web host
     // on the same profile; the two must not run on it at the same time.
@@ -414,18 +430,7 @@ pub async fn run(
             }
         }
     });
-    let state = Arc::new(match host_webserver.clone() {
-        Some(webserver) => HostState::new(router).with_webserver(webserver),
-        None => HostState::new(router),
-    });
-    let (stop, stopped) = oneshot::channel::<()>();
-    let server = tokio::spawn(serve_until(
-        HostOptions::desktop(),
-        state.clone(),
-        async move {
-            let _ = stopped.await;
-        },
-    ));
+    installer.install(router, host_webserver.clone());
     let address = match state.lifecycle().ready().await {
         Ok(address) => {
             if let Some(webserver) = host_webserver.as_ref() {
