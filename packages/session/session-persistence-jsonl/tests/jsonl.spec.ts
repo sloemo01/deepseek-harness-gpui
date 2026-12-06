@@ -2769,12 +2769,17 @@ describe('JsonlSessionPersistence: edge cases', () => {
       .toThrow(/retired policy baseline fields/)
   })
 
-  it('list rejects a header whose cwd does not identify its physical log', async () => {
+  it('list skips a header whose cwd does not identify its physical log', async () => {
     const m = meta('misplaced', '/stored')
     await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    await writeLog(ctx.sessionPersistence, meta('healthy', '/stored'), oneTurnLog())
     await rewriteHeader(rawLogPath(root, m.cwd, m.id), (header) => { header.cwd = '/elsewhere' })
 
-    await expect(ctx.sessionPersistence.list()).rejects.toThrow(/and cwd identify/)
+    // One corrupt artifact must not take down listing: it is skipped while
+    // healthy sessions still list; open-time identity validation is unaffected.
+    const ids = (await ctx.sessionPersistence.list()).map(s => s.header.id)
+    expect(ids).not.toContain('misplaced')
+    expect(ids).toContain('healthy')
   })
 
   it('accepts an alternate project path only when it identifies the same physical log', async () => {
@@ -2793,7 +2798,7 @@ describe('JsonlSessionPersistence: edge cases', () => {
     expect((await ctx.sessionPersistence.list()).map(s => s.header.id)).toContain(m.id)
   })
 
-  it('list rejects a session header whose id cannot name a storage path', async () => {
+  it('list skips a session header whose id cannot name a storage path', async () => {
     const dir = join(projectDir(root, undefined), 'invalid-id')
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, generationLogFilename(SESSION_FORMAT_VERSION, 'none')), JSON.stringify({
@@ -2801,10 +2806,11 @@ describe('JsonlSessionPersistence: edge cases', () => {
       isSeeded: false, delegationDepth: 0,
     }) + '\n')
 
-    await expect(ctx.sessionPersistence.list()).rejects.toThrow(/header id cannot name a storage path/)
+    // One corrupt artifact must not take down listing; it is skipped.
+    expect(await ctx.sessionPersistence.list()).toEqual([])
   })
 
-  it('open and list reject one id materialized in multiple project directories', async () => {
+  it('open rejects and list deduplicates one id materialized in multiple project directories', async () => {
     const id = brandString<SessionId>('duplicate')
     for (const cwd of ['/a', '/b']) {
       const m = meta(id, cwd)
@@ -2814,7 +2820,10 @@ describe('JsonlSessionPersistence: edge cases', () => {
     }
 
     await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toThrow(/appears in multiple project directories/)
-    await expect(ctx.sessionPersistence.list()).rejects.toThrow(/appears in multiple project directories/)
+    // Listing tolerates the duplication so one stray copy cannot take down boot
+    // or session listing: the first scanned artifact stands for the id.
+    const snapshots = await ctx.sessionPersistence.list()
+    expect(snapshots.filter(snapshot => snapshot.header.id === id)).toHaveLength(1)
   })
 
   it('create rejects an id already on disk under a different project directory', async () => {
