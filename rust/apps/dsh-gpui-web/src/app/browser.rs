@@ -43,6 +43,10 @@ struct NativeTab {
     page_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The annotate toolbar's bounds this frame, cut out of the page.
     pill: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The toolbar's measured width. The cut-out consumes the published
+    /// bounds each frame, so the clamp keeps its own copy; zero until the
+    /// first frame.
+    pill_width: Rc<Cell<f32>>,
     /// The toolbar rect last given to the annotator, relative to the page.
     blocked: Rc<RefCell<Option<Bounds<Pixels>>>>,
     /// Where the user dragged the toolbar from its bottom-center seat.
@@ -106,6 +110,7 @@ impl NativeTab {
             annotate: Annotating::default(),
             page_bounds: Rc::default(),
             pill: Rc::default(),
+            pill_width: Rc::default(),
             blocked: Rc::default(),
             offset: gpui::Point::default(),
             drag: None,
@@ -565,6 +570,7 @@ impl BrowserPane {
         // A narrow page keeps the tools and drops the words.
         let compact = f32::from(page.size.width) < 560.0;
         let pill = native.pill.clone();
+        let pill_width = native.pill_width.clone();
         let pane = cx.weak_entity();
         let label = |key: &str| cx.t(NAMESPACE, key);
         let bar = toolbar_pill("annotate-toolbar", cx)
@@ -707,7 +713,10 @@ impl BrowserPane {
                 // Publishes the pill for the page's cut-out, and while
                 // dragging follows the pointer anywhere in the window.
                 gpui::canvas(
-                    move |bounds, _, _| pill.set(Some(bounds)),
+                    move |bounds, _, _| {
+                        pill_width.set(f32::from(bounds.size.width));
+                        pill.set(Some(bounds));
+                    },
                     move |_, (), window, _| {
                         if !dragging {
                             return;
@@ -738,14 +747,11 @@ impl BrowserPane {
                 .inset_0()
                 .size_full(),
             );
-        // Kept inside the page: the whole pill never leaves it. The pill's
-        // width comes from its published bounds (one frame old); before the
-        // first frame fall back to a wide estimate so it starts centered.
-        let pill_width = native
-            .pill
-            .get()
-            .map(|bounds| f32::from(bounds.size.width))
-            .unwrap_or(420.0);
+        // Kept inside the page: the whole pill never leaves it. The width
+        // is the pill's measured width (one frame old); before the first
+        // frame fall back to a wide estimate so it starts centered.
+        let pill_width = native.pill_width.get().max(0.0);
+        let pill_width = if pill_width > 0.0 { pill_width } else { 420.0 };
         let half = ((f32::from(page.size.width) - pill_width) / 2.0 - 8.0).max(0.0);
         let x = f32::from(native.offset.x).clamp(-half, half);
         let bottom = (16.0 - f32::from(native.offset.y))
