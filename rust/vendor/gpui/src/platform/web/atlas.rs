@@ -163,7 +163,9 @@ impl WebAtlasState {
 
     fn push_texture(&mut self, kind: AtlasTextureKind, requested: Size<DevicePixels>) {
         let edge = match kind {
-            AtlasTextureKind::Monochrome => ATLAS_TEXTURE_SIZE,
+            AtlasTextureKind::Monochrome => (requested.width.0.max(requested.height.0) as u32)
+                .next_power_of_two()
+                .clamp(512, ATLAS_TEXTURE_SIZE as u32) as i32,
             AtlasTextureKind::Polychrome => (requested.width.0.max(requested.height.0) as u32)
                 .next_power_of_two()
                 .clamp(256, ATLAS_TEXTURE_SIZE as u32) as i32,

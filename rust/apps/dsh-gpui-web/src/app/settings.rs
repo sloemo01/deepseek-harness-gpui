@@ -23,7 +23,7 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     AnyElement, App, Bounds, Context, FocusHandle, FontWeight, IntoElement, MouseButton,
-    ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px,
+    ParentElement, Pixels, SharedString, Size, Styled, Window, div, point, prelude::*, px, size,
 };
 use serde_json::{Value, json};
 
@@ -35,6 +35,38 @@ const THEME_NAMESPACE: &str = "ui-theme";
 const MENU_WIDTH: f32 = 144.0;
 /// Right inset of the settings content column.
 const CONTENT_INSET: f32 = 24.0;
+
+fn settings_frame(viewport: Size<Pixels>, overlay_inset: f32) -> Bounds<Pixels> {
+    let width = (viewport.width - px(48.0)).max(px(0.0)).min(px(824.0));
+    let height = (viewport.height - px(2.0 * overlay_inset.max(24.0)))
+        .max(px(0.0))
+        .min(px(800.0));
+    Bounds::new(
+        point((viewport.width - width) / 2.0, (viewport.height - height) / 2.0),
+        size(width, height),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_frame_reserves_equal_clearance_on_each_side() {
+        let frame = settings_frame(size(px(1280.0), px(860.0)), 68.0);
+        assert_eq!(frame.origin, point(px(228.0), px(68.0)));
+        assert_eq!(frame.size, size(px(824.0), px(724.0)));
+
+        let frame = settings_frame(size(px(760.0), px(500.0)), 0.0);
+        assert_eq!(frame.origin, point(px(24.0), px(24.0)));
+        assert_eq!(frame.size, size(px(712.0), px(452.0)));
+
+        let frame = settings_frame(size(px(1440.0), px(1000.0)), 68.0);
+        assert_eq!(frame.size.height, px(800.0));
+        let frame = settings_frame(size(px(32.0), px(32.0)), 68.0);
+        assert_eq!(frame.size, size(px(0.0), px(0.0)));
+    }
+}
 
 /// Settings navigation sections in oracle order.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -543,9 +575,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let p = cx.theme().palette;
-        let viewport = window.viewport_size();
-        let height = (f32::from(viewport.height) - super::shell::overlay_top_inset(window) - 20.0).clamp(320.0, 800.0);
-        let width = (f32::from(viewport.width) - 32.0).min(824.0);
+        let frame = settings_frame(window.viewport_size(), super::shell::overlay_top_inset(window));
         crate::diagnostics::clear_pairing_deny_bounds();
         if super::plugin_bridge::pending(self.settings.plugin.as_deref()) {
             window.request_animation_frame();
@@ -570,7 +600,6 @@ impl Hero {
             .absolute()
             .inset_0()
             .size_full()
-            .pt(px(super::shell::overlay_top_inset(window)))
             .flex()
             .items_center()
             .justify_center()
@@ -607,8 +636,8 @@ impl Hero {
                         }
                     }))
                     .relative()
-                    .w(px(width))
-                    .h(px(height))
+                    .w(frame.size.width)
+                    .h(frame.size.height)
                     .flex()
                     .flex_col()
                     .rounded(px(24.0))
@@ -708,6 +737,7 @@ impl Hero {
                                 div()
                                     .id("settings-content")
                                     .flex_1()
+                                    .min_h_0()
                                     .min_w_0()
                                     .overflow_y_scroll()
                                     .pl(px(CONTENT_INSET))
@@ -716,7 +746,7 @@ impl Hero {
                                     .child(body),
                             ),
                     )
-                    .children(self.open_menu(window, width, height, cx)),
+                    .children(self.open_menu(frame, cx)),
             )
     }
 
@@ -724,9 +754,7 @@ impl Hero {
     /// the press that opened it so the scrolling content cannot clip it.
     fn open_menu(
         &self,
-        window: &Window,
-        width: f32,
-        height: f32,
+        frame: Bounds<Pixels>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let row_id = self.settings.menu?;
@@ -737,24 +765,21 @@ impl Hero {
             .find(|row| row.row_id == row_id)?;
         let choices = self.choices(row.kind, cx);
         let current = self.current_value(row.kind);
-        let viewport = window.viewport_size();
-        let origin_x = (f32::from(viewport.width) - width) / 2.0;
-        let origin_y = (f32::from(viewport.height) - height) / 2.0;
         let menu_height = (choices.len() as f32 * 34.0 + 8.0).min(320.0);
         // Menus share their selector's right edge and sit 4px below it, or
         // above it when the dialog has no room.
-        let right = origin_x + width - f32::from(anchor.right());
-        let below = f32::from(anchor.bottom()) - origin_y + 4.0;
-        let y = if below + menu_height > height - 12.0 {
-            (f32::from(anchor.top()) - origin_y - 4.0 - menu_height).max(12.0)
+        let right = frame.right() - anchor.right();
+        let below = anchor.bottom() - frame.top() + px(4.0);
+        let y = if below + px(menu_height) > frame.size.height - px(12.0) {
+            (anchor.top() - frame.top() - px(4.0 + menu_height)).max(px(12.0))
         } else {
             below
         };
         Some(
             div()
                 .absolute()
-                .right(px(right))
-                .top(px(y))
+                .right(right)
+                .top(y)
                 .child(super::motion::menu_enter(
                     row_id,
                     self.option_menu(row.kind, choices, &current, cx),
@@ -1232,7 +1257,8 @@ impl Hero {
                 | GeneralControlKind::ActionCardsSwitch
                 | GeneralControlKind::SessionLogSwitch
         );
-        let details = (row.kind == GeneralControlKind::ActionCardsSwitch).then(|| {
+        let action_cards = row.kind == GeneralControlKind::ActionCardsSwitch;
+        let details = action_cards.then(|| {
             div()
                 .relative()
                 .flex()
@@ -1258,7 +1284,7 @@ impl Hero {
             div()
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(if action_cards { 24.0 } else { 8.0 }))
                 .py(px(16.0))
                 .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
@@ -1269,7 +1295,7 @@ impl Hero {
                         .flex_1()
                         .min_w_0()
                         .gap(px(4.0))
-                        .pr(px(48.0))
+                        .when(!action_cards, |column| column.pr(px(48.0)))
                         .child(
                             div()
                                 .text_size(px(14.0))
