@@ -1058,6 +1058,33 @@ fn fs_backdrop_blur(input: BackdropVarying) -> @location(0) vec4<f32> {
 }
 
 @fragment
+fn fs_backdrop_downsample_blur(input: BackdropVarying) -> @location(0) vec4<f32> {
+    // Integrate the source box represented by every output texel, then apply
+    // this pass's horizontal Gaussian without intermediate mip passes.
+    let scale = i32(round(backdrop.level));
+    let scale_f = f32(scale);
+    let texel = 1.0 / vec2<f32>(textureDimensions(t_sprite, 0));
+    let origin = input.uv - 0.5 * (scale_f - 1.0) * texel;
+    let reach = min(i32(ceil(3.0 * backdrop.sigma)), 32);
+    var sum = vec4<f32>(0.0);
+    var weight_sum = 0.0;
+    for (var i = -reach; i <= reach; i += 1) {
+        let x = f32(i) / backdrop.sigma;
+        let weight = exp(-0.5 * x * x);
+        var box = vec4<f32>(0.0);
+        for (var bx = 0; bx < scale; bx += 1) {
+            for (var by = 0; by < scale; by += 1) {
+                let uv = origin + vec2<f32>(f32(bx), f32(by)) * texel + f32(i) * backdrop.step;
+                box += textureSampleLevel(t_sprite, s_sprite, uv, 0.0);
+            }
+        }
+        sum += box * weight;
+        weight_sum += weight;
+    }
+    return sum / (weight_sum * scale_f * scale_f);
+}
+
+@fragment
 fn fs_backdrop_copy(input: BackdropVarying) -> @location(0) vec4<f32> {
     // Here `sample_rect` is the source region in uv units.
     let uv = backdrop.sample_rect.xy + input.uv * backdrop.sample_rect.zw;

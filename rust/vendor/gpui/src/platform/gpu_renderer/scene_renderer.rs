@@ -208,6 +208,7 @@ struct Pipelines {
     paths: wgpu::RenderPipeline,
     backdrop_copy: wgpu::RenderPipeline,
     backdrop_blur: wgpu::RenderPipeline,
+    backdrop_downsample_blur: wgpu::RenderPipeline,
     backdrop_composite: wgpu::RenderPipeline,
     present: wgpu::RenderPipeline,
 }
@@ -671,6 +672,12 @@ impl SceneRenderer {
                 surface_format,
                 None,
             )),
+            backdrop_downsample_blur: pipeline(fullscreen(
+                "backdrop_downsample_blur",
+                &backdrop_layout,
+                surface_format,
+                None,
+            )),
             backdrop_composite: pipeline(fullscreen(
                 "backdrop_composite",
                 &backdrop_layout,
@@ -1130,10 +1137,17 @@ impl SceneRenderer {
         ];
         let pass_sigma = |pass: usize| sigma / (span[pass] * steps[pass][pass]);
         let fused = sigma > 0.0 && level > 0;
-        for mip in 1..=level {
-            if fused && mip == level {
-                self.push_backdrop_uniform(full, [0.; 4], steps[0], pass_sigma(0), 0., None);
-            } else {
+        if fused {
+            self.push_backdrop_uniform(
+                full,
+                [0.; 4],
+                steps[0],
+                pass_sigma(0),
+                2f32.powi(level),
+                None,
+            );
+        } else {
+            for _ in 1..=level {
                 self.push_backdrop_uniform(full, [0., 0., 1., 1.], [0.; 2], 0., 0., None);
             }
         }
@@ -1783,23 +1797,32 @@ impl SceneRenderer {
                     );
                 }
                 let fused = blurred && targets.level > 0;
-                for level in 1..=targets.level as u32 {
+                if fused {
                     let source = self.texture_bind_group(
                         device,
-                        &level_view(capture, level - 1),
+                        &level_view(capture, 0),
                         &self.samplers.mirror,
                     );
-                    let horizontal = fused && level == targets.level as u32;
                     pass(
-                        "backdrop mip",
-                        &level_view(capture, level),
+                        "backdrop downsample blur",
+                        &level_view(capture, targets.level as u32),
                         &source,
-                        if horizontal {
-                            &self.pipelines.backdrop_blur
-                        } else {
-                            &self.pipelines.backdrop_copy
-                        },
+                        &self.pipelines.backdrop_downsample_blur,
                     );
+                } else {
+                    for level in 1..=targets.level as u32 {
+                        let source = self.texture_bind_group(
+                            device,
+                            &level_view(capture, level - 1),
+                            &self.samplers.mirror,
+                        );
+                        pass(
+                            "backdrop mip",
+                            &level_view(capture, level),
+                            &source,
+                            &self.pipelines.backdrop_copy,
+                        );
+                    }
                 }
                 if blurred && !fused {
                     let blur = targets.blur.as_ref().expect("full-size blur targets exist");
@@ -1854,7 +1877,8 @@ impl SceneRenderer {
                 let targets = &self.backdrop_targets[targets];
                 let fused = blurred && targets.level > 0;
                 let blur_records = u32::from(blurred && !fused) * 2;
-                let record = uniforms + 1 + targets.level as u32 + blur_records;
+                let mip_records = if fused { 1 } else { targets.level as u32 };
+                let record = uniforms + 1 + mip_records + blur_records;
                 let source = if fused {
                     targets.capture.create_view(&wgpu::TextureViewDescriptor {
                         base_mip_level: targets.level as u32,
