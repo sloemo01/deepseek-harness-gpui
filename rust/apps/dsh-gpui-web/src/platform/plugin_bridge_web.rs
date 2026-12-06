@@ -71,6 +71,9 @@ pub(crate) fn intern(id: &str) -> &'static str {
     })
 }
 
+/// Browser startup keeps the existing eager probe; native defers it.
+pub(crate) fn probe_after_input() {}
+
 /// Mount the hidden runtime iframe once.
 pub(crate) fn ensure_mounted() {
     RUNTIME.with_borrow_mut(|runtime| {

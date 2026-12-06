@@ -4,13 +4,13 @@ use gpui::Styled as _;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) use crate::platform::plugin_bridge_web::{
-    booting, catalog, ensure_mounted, has_slot, intern, measure, overlay, pending, sections,
-    set_modal, set_session, surface, sweep, viewport,
+    booting, catalog, ensure_mounted, has_slot, intern, measure, overlay, pending, probe_after_input,
+    sections, set_modal, set_session, surface, sweep, viewport,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::platform::plugin_bridge_native::{
-    booting, catalog, ensure_mounted, has_slot, intern, measure, overlay, pending, sections,
-    set_modal, set_session, surface, sweep, viewport,
+    booting, catalog, ensure_mounted, has_slot, intern, measure, overlay, pending, probe_after_input,
+    sections, set_modal, set_session, surface, sweep, viewport,
 };
 
 /// One plugin-registered settings section.
