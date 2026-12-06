@@ -145,7 +145,7 @@ def rss_snapshot(pid: int, ps_rows: str) -> dict[str, int]:
 
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
             *, preflight: bool = False, rss: bool = False) -> dict:
-    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-2]
+    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-1]
     launch_ms = time.time_ns() // 1_000_000
     memory = {}
     with subprocess.Popen(
