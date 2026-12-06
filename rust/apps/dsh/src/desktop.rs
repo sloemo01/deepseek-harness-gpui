@@ -338,6 +338,10 @@ pub async fn run(
                 web_bridge: runtime.booted.runtime.get::<
                     dsh_cordis::js_bridge::JsCompatFacade,
                 >(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY),
+                event_plane: runtime
+                    .booted
+                    .runtime
+                    .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY),
             }),
         )
         .await

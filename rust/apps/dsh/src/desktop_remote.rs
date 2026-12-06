@@ -842,6 +842,8 @@ pub(crate) struct DesktopProfileRuntime {
         Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
     /// JavaScript compatibility bridge of the booted profile, when it has one.
     pub web_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+    /// Cordis event plane the profile's api-remotes source forwards onto `$events`.
+    pub event_plane: Option<Arc<dsh_cordis::EventPlane>>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -906,6 +908,14 @@ pub async fn install_desktop_remote(
         .and_then(|profile| profile.event_broker.clone())
         .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
+    if let Some(plane) = profile
+        .as_ref()
+        .and_then(|profile| profile.event_plane.clone())
+    {
+        backend.install_host_event_bus(Arc::new(
+            dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(plane),
+        ));
+    }
     let web_bridge = profile
         .as_ref()
         .and_then(|profile| profile.web_bridge.clone());
@@ -2058,6 +2068,50 @@ mod tests {
         boot.runtime.shutdown().await;
     }
 
+    struct CaptureContext(Arc<std::sync::Mutex<Option<dsh_cordis::Context>>>);
+
+    #[async_trait]
+    impl dsh_cordis::Plugin for CaptureContext {
+        fn name(&self) -> &'static str {
+            "capture-context"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            *self.0.lock().unwrap() = Some(ctx.clone());
+            Ok(())
+        }
+    }
+
+    struct EmptyPresetMounter;
+
+    struct EmptyPreset;
+
+    #[async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for EmptyPresetMounter {
+        async fn mount(
+            &self,
+            _ctx: &dsh_cordis::Context,
+            _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+        ) -> dsh_prelude::anyhow::Result<
+            Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>,
+        > {
+            Ok(Arc::new(EmptyPreset))
+        }
+    }
+
+    #[async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::MountedPreset for EmptyPreset {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        fn bind(&self, _agent: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            Ok(())
+        }
+
+        async fn dispose(&self) {}
+    }
+
     #[tokio::test]
     async fn desktop_mux_delivers_forwarded_user_questions() {
         use std::time::Duration;
@@ -2083,16 +2137,37 @@ mod tests {
             .mount(&ApiRemotesPlugin::new(profile_gateway.clone()))
             .await
             .unwrap();
+        let host = Arc::new(std::sync::Mutex::new(None));
+        runtime.mount(&CaptureContext(host.clone())).await.unwrap();
+        let host = host
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("plugin context captured");
+        let presets = Arc::new(AgentPresetRegistry::new(
+            Arc::new(EmptyPresetMounter),
+            "standard".into(),
+            None,
+        ));
+        presets
+            .register(
+                &host,
+                dsh_preset_agent_preset_registry::units::u103b::Definition {
+                    id: "standard".into(),
+                    name: None,
+                    description: None,
+                    order: None,
+                    plugins: json!([]),
+                },
+            )
+            .await
+            .unwrap();
         let gateway = install_desktop_remote(
             &mut router,
             root.path(),
             None,
             None,
-            Some(Arc::new(AgentPresetRegistry::new(
-                Arc::new(UnusedPresetMounter),
-                "standard".into(),
-                None,
-            ))),
+            Some(presets),
             None,
             None,
             Some(DesktopProfileRuntime {
@@ -2104,6 +2179,7 @@ mod tests {
                 provider_settings: None,
                 credentials: None,
                 web_bridge: None,
+                event_plane: Some(plane.clone()),
             }),
         )
         .await
@@ -2213,7 +2289,7 @@ mod tests {
         assert!(!event_id.is_empty());
         let answer = json!({"answers": [{"selected": ["Alpha"]}]});
         let result = unary(
-            state,
+            state.clone(),
             "$events/result",
             json!({
                 "clientId": ready["value"]["clientId"],
@@ -2230,6 +2306,29 @@ mod tests {
                 .unwrap(),
             Some(answer)
         );
+
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"))
+            .to_owned();
+        let added = tokio::time::timeout(deadline, async {
+            loop {
+                let frame = read_frame(&mut socket).await;
+                if frame["value"]["event"] == "api-session/added" {
+                    break frame;
+                }
+            }
+        })
+        .await
+        .expect("backend host events reach the desktop mux");
+        assert_eq!(added["value"]["type"], "emit", "{added}");
+        assert_eq!(added["value"]["args"][0]["sessionId"], id, "{added}");
         socket.close(None).await.unwrap();
         drop(socket);
         stop.send(()).unwrap();
