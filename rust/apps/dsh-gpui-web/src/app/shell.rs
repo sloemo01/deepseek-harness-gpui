@@ -201,7 +201,7 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn left_sidebar(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn left_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.sync_viewport(window);
         let now = crate::platform::date_now();
         let was_sliding = self.sidebar_slide.is_some();
@@ -305,7 +305,7 @@ impl Hero {
 
     /// The sidebar over a masked main column, `shown` pixels of it on screen,
     /// and the button that opens it.
-    fn drawer_sidebar(&self, shown: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn drawer_sidebar(&self, shown: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         crate::diagnostics::set_sidebar_slide(shown, true, 1.0);
         if shown <= 0.0 {
@@ -358,7 +358,7 @@ impl Hero {
             .into_any_element()
     }
 
-    fn wide_sidebar(&self, enter_opacity: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn wide_sidebar(&self, enter_opacity: f32, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
@@ -645,7 +645,7 @@ impl Hero {
             )
     }
 
-    fn workspace_section(&self, enter_opacity: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn workspace_section(&self, enter_opacity: f32, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let menu_open = matches!(
             self.header_menu,
             Some(
@@ -788,6 +788,14 @@ impl Hero {
                         .child(cx.t(ns::WORKSPACE, "empty.none"))
                         .into_any_element()
                 } else {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if self.sessions.baseline_ready
+                        && self.workspace_baseline_ready
+                        && self.sessions.has_live_sidebar_rows
+                        && self.sidebar_open()
+                    {
+                        crate::launch_trace::observe_shell_frame(window);
+                    }
                     div()
                         .flex()
                         .flex_col()

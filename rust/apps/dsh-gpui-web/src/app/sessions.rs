@@ -109,6 +109,8 @@ pub(super) struct Sessions {
     /// The list was asked for again while a read was in flight.
     stale: bool,
     pub(super) baseline_ready: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) has_live_sidebar_rows: bool,
     /// Host account home, from the directory picker listing; abbreviates hover paths to `~`.
     home: Option<String>,
     /// A home read is in flight.
@@ -296,6 +298,8 @@ impl Sessions {
             loading: false,
             stale: false,
             baseline_ready: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            has_live_sidebar_rows: false,
             home: None,
             home_loading: false,
             failed: false,
@@ -1032,11 +1036,19 @@ impl Hero {
         if let Some(selection) = &mut self.sessions.selection {
             selection.retain(|id| selectable.contains(id));
         }
-        self.sessions.selectable = selectable;
         crate::diagnostics::set_session_rows(sessions);
         crate::diagnostics::set_card_count("sidebarPending", rows.iter().filter(|row|
             matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.activity == SessionActivity::Waiting)
         ).count());
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::launch_trace::enabled() {
+            self.sessions.has_live_sidebar_rows = !super::fixture::requested()
+                && rows.iter().any(|row| {
+                    matches!(row, NavigationRow::Session { id, row, .. }
+                        if !row.blank && selectable.contains(id))
+                });
+        }
+        self.sessions.selectable = selectable;
         self.sessions
             .list
             .update(cx, |list, cx| list.replace_rows(rows, window, cx));

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 
-parser = argparse.ArgumentParser(description="Gate two warm release timings on the frozen store")
+parser = argparse.ArgumentParser(description="Gate warm release readiness on the frozen store")
 parser.add_argument("binary", type=Path)
 parser.add_argument("store", type=Path)
 parser.add_argument("--launch-bench", type=Path, default=Path.home() /
@@ -27,6 +27,7 @@ def run(work, env, index, replay=None):
     else:
         command += ["--tree", tree, "--replay", work / "settle.json"]
     with (work / f"{index}.log").open("w") as log:
+        required = {"input.ready", "shell.live", "replay.click", "content.live"}
         t0 = time.time_ns() // 1_000_000
         proc = subprocess.Popen(command, env=env, stdout=log, stderr=log)
         try:
@@ -39,11 +40,13 @@ def run(work, env, index, replay=None):
                             break
                         entry = json.loads(line)
                         marks.setdefault(entry["event"], entry["time"])
-                        if {"input.ready", "replay.click", "content.live"} <= marks.keys():
+                        if required <= marks.keys():
                             break
-                    if {"input.ready", "replay.click", "content.live"} <= marks.keys():
+                    if required <= marks.keys():
                         assert t0 <= marks["input.ready"] <= marks["replay.click"] <= marks["content.live"]
+                        assert t0 <= marks["shell.live"]
                         return {"input.ready": marks["input.ready"] - t0,
+                                "shell.live": marks["shell.live"] - t0,
                                 "click_to_content.live": marks["content.live"] - marks["replay.click"]}
                 elif not replay and tree.exists():
                     try:
@@ -87,10 +90,10 @@ with tempfile.TemporaryDirectory(prefix="dsh-warm-gate-", dir=Path.home(),
         samples.append(row)
         print(json.dumps(dict(row, run=i)), flush=True)
     results = {}
-    for key, target in (("input.ready", 250), ("click_to_content.live", 300)):
+    for key, target in (("input.ready", 250), ("shell.live", None), ("click_to_content.live", 300)):
         values = sorted(row[key] for row in samples)
         median = statistics.median(values)
-        results[key] = median < target
+        results[key] = target is None or median < target
         print(json.dumps({"mark": key, "median_ms": median, "p90_ms": values[8],
                           "target_ms": target, "pass": results[key]}))
     raise SystemExit(0 if all(results.values()) else 1)

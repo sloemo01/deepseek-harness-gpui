@@ -45,10 +45,13 @@ class LaunchBenchTests(unittest.TestCase):
                 '{"event":"content.live","time":123}\n'
                 '{"event":"content.live","time":456}\n'
                 '{"event":"input.ready","time":100}\n'
+                '{"event":"shell.live","time":120}\n'
+                '{"event":"shell.live","time":130}\n'
             )
             marks = BENCH["read_marks"](trace)
         self.assertEqual(marks["content.live"], 123)
         self.assertEqual(marks["input.ready"], 100)
+        self.assertEqual(marks["shell.live"], 120)
 
     def test_interrupted_final_write_is_not_a_mark(self):
         with tempfile.TemporaryDirectory() as work:
@@ -64,14 +67,26 @@ class LaunchBenchTests(unittest.TestCase):
     def test_percentiles_exclude_missing_content(self):
         rows = [
             {"elapsed_ms": {"process.start": i, "frame.first.presented": i, "input.ready": i,
+                            "shell.live": i if i % 2 == 0 else None,
                             "content.live": i if i % 2 else None}}
             for i in range(10, 20)
         ]
         stats = BENCH["summarize"](rows)
         self.assertEqual(stats["process.start"], {"n": 10, "median_ms": 14.5, "p90_ms": 18})
+        self.assertEqual(stats["shell.live"], {"n": 5, "median_ms": 14, "p90_ms": 18})
         self.assertEqual(stats["content.live"], {"n": 5, "median_ms": 15, "p90_ms": 19})
         self.assertEqual(BENCH["summarize"]([])["content.live"],
                          {"n": 0, "median_ms": None, "p90_ms": None})
+
+    def test_cold_gate_requires_all_three_marks_to_beat_their_p90_limits(self):
+        targets = BENCH["COLD_TARGETS_MS"]
+        summary = {mark: {"n": 10, "median_ms": limit - 2, "p90_ms": limit - 1}
+                   for mark, limit in targets.items()}
+        self.assertTrue(all(row["pass"] for row in BENCH["cold_gate"](summary, 10).values()))
+        summary["shell.live"]["n"] = 9
+        summary["input.ready"]["p90_ms"] = targets["input.ready"]
+        summary["content.live"]["p90_ms"] = targets["content.live"] + 1
+        self.assertFalse(any(row["pass"] for row in BENCH["cold_gate"](summary, 10).values()))
 
     def test_rss_excludes_unrelated_processes_and_summarizes_host_descendants(self):
         sample = BENCH["rss_snapshot"](11, "12 11 500\n11 1 900\n19 1 300\n13 12 200\n")
