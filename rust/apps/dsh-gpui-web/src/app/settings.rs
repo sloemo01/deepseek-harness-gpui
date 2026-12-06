@@ -464,7 +464,7 @@ impl Hero {
                 .iter()
                 .any(|row| row.blank && row.session_id.as_ref() == open)
         });
-        if blank {
+        if blank && !self.permission.has_pending() {
             self.queue_permission(default, window, cx);
         }
     }

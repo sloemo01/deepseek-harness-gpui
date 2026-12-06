@@ -40,6 +40,10 @@ pub(super) struct Picker {
 }
 
 impl Picker {
+    pub(super) fn has_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.open || self.confirmation.is_some()
     }
