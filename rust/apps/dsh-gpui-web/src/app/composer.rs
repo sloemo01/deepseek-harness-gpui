@@ -273,7 +273,7 @@ impl Turn {
     pub(super) fn sync_lines(&mut self) {
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
-        let transcript: Vec<_> = self.echoes.iter().filter(|echo| echo.accepted && !echo.queued).collect();
+        let transcript: Vec<_> = self.echoes.iter().filter(|echo| !echo.queued).collect();
         let (next, loaded_turns) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,

@@ -214,7 +214,6 @@ impl Hero {
             .iter()
             .filter(|echo| {
                 echo.queued
-                    && echo.accepted
                     && !queued
                         .iter()
                         .any(|row| row.request.as_deref() == Some(&echo.request))
