@@ -1,0 +1,11 @@
+#!/bin/zsh
+zmodload zsh/datetime
+printf '%s node.exec\n' "$EPOCHREALTIME" >> "$DSH_PHASE_LOG"
+probe=/Users/devin/dsh-startup-baseline/phase-node.cjs
+if [[ "$DSH_PHASE_IMPORTS" == 1 ]]; then
+    probe=/Users/devin/dsh-startup-baseline/phase-node-imports.cjs
+fi
+if [[ "$DSH_PHASE_IMPORTS" == 2 ]]; then
+    probe=/Users/devin/dsh-startup-baseline/phase-node-named.cjs
+fi
+exec /opt/homebrew/bin/node --require "$probe" "$@"

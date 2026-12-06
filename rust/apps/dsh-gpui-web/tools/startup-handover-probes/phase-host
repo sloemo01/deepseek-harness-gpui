@@ -1,0 +1,4 @@
+#!/bin/zsh
+zmodload zsh/datetime
+printf '%s host.exec\n' "$EPOCHREALTIME" >> "$DSH_PHASE_LOG"
+exec /Users/devin/repos/deepseek-harness-gpui/rust/target/release/dsh "$@" 2>> "$DSH_PHASE_LOG"
