@@ -15,7 +15,9 @@ use web_sys::{
 };
 
 const MAX_RPC_BYTES: u32 = 1024 * 1024;
-const MAX_MUX_BYTES: usize = 1024 * 1024;
+/// Largest accepted mux text frame, matching the native transport: a follow
+/// snapshot carries a whole history window, so it may exceed a megabyte.
+const MAX_MUX_BYTES: usize = 64 << 20;
 
 #[derive(Deserialize)]
 struct RpcEnvelope<T> {
@@ -348,15 +350,23 @@ impl Mux {
                 let data = event
                     .data()
                     .dyn_into::<JsString>()
-                    .map_err(|_| "non-text mux frame")?;
+                    .map_err(|_| "non-text mux frame".to_owned())?;
+                // UTF-16 length bounds the work before the copy; the UTF-8
+                // length is the one the limit names.
                 if data.length() as usize > MAX_MUX_BYTES {
-                    return Err("mux frame exceeded the size limit");
+                    return Err(format!(
+                        "mux frame of {} UTF-16 units exceeded the {MAX_MUX_BYTES}-byte size limit",
+                        data.length()
+                    ));
                 }
                 let data = String::from(data);
                 if data.len() > MAX_MUX_BYTES {
-                    return Err("mux frame exceeded the size limit");
+                    return Err(format!(
+                        "mux frame of {} bytes exceeded the {MAX_MUX_BYTES}-byte size limit",
+                        data.len()
+                    ));
                 }
-                serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame")
+                serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame".to_owned())
             })();
             match result {
                 Ok(Frame::Item { stream_id, value }) => {

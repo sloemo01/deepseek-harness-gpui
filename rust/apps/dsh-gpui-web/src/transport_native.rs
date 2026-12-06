@@ -13,7 +13,10 @@ use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::{self, Message};
 
 const MAX_RPC_BYTES: u32 = 1024 * 1024;
-const MAX_MUX_BYTES: usize = 1024 * 1024;
+/// Largest accepted mux text frame: tungstenite's default `max_message_size`,
+/// which the socket already enforces. A follow snapshot carries a whole
+/// history window, so it may legitimately exceed a megabyte.
+const MAX_MUX_BYTES: usize = 64 << 20;
 
 /// The owned Host this window talks to: its origin, its `Cookie` header and
 /// the runtime that performs the I/O.
@@ -309,6 +312,20 @@ enum Frame {
     Other,
 }
 
+/// Parse one mux text frame no larger than `limit` bytes.
+fn decode_frame(data: &str, limit: usize) -> Result<Frame, String> {
+    if data.is_empty() {
+        return Err("non-text mux frame".to_owned());
+    }
+    if data.len() > limit {
+        return Err(format!(
+            "mux frame of {} bytes exceeded the {limit}-byte size limit",
+            data.len()
+        ));
+    }
+    serde_json::from_str::<Frame>(data).map_err(|_| "invalid mux frame".to_owned())
+}
+
 enum SocketEvent {
     Text(String),
     Closed(String),
@@ -461,13 +478,7 @@ impl Mux {
                     }
                     SocketEvent::Text(data) => data,
                 };
-                let frame = if data.is_empty() {
-                    Err("non-text mux frame")
-                } else if data.len() > MAX_MUX_BYTES {
-                    Err("mux frame exceeded the size limit")
-                } else {
-                    serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame")
-                };
+                let frame = decode_frame(&data, MAX_MUX_BYTES);
                 match frame {
                     Ok(Frame::Item { stream_id, value }) => {
                         if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
@@ -516,5 +527,44 @@ impl Mux {
 impl Drop for Mux {
     fn drop(&mut self) {
         self.io.abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Frame, MAX_MUX_BYTES, decode_frame};
+
+    const PREFIX: &str = r#"{"type":"item","streamId":"s","value":""#;
+    const SUFFIX: &str = r#""}"#;
+
+    fn item(bytes: usize) -> String {
+        let filler = "x".repeat(bytes - PREFIX.len() - SUFFIX.len());
+        format!("{PREFIX}{filler}{SUFFIX}")
+    }
+
+    #[test]
+    fn a_history_snapshot_over_a_megabyte_is_delivered() {
+        let frame = item(3 << 20);
+        match decode_frame(&frame, MAX_MUX_BYTES) {
+            Ok(Frame::Item { stream_id, value }) => {
+                assert_eq!(stream_id, "s");
+                let text = frame.len() - PREFIX.len() - SUFFIX.len();
+                assert_eq!(value.as_str().map(str::len), Some(text));
+            }
+            _ => panic!("a 3 MiB item frame must decode"),
+        }
+    }
+
+    #[test]
+    fn a_frame_over_the_limit_names_its_size() {
+        let frame = item(64);
+        let Err(error) = decode_frame(&frame, 63) else {
+            panic!("a frame over the limit must be rejected");
+        };
+        assert_eq!(
+            error,
+            "mux frame of 64 bytes exceeded the 63-byte size limit"
+        );
+        assert!(decode_frame(&frame, 64).is_ok());
     }
 }
