@@ -997,8 +997,7 @@ impl Hero {
             self.turn.submitting_files = true;
         } else {
             self.trigger.claim = None;
-            self.turn.draft.clear();
-            self.turn.draft_revision += 1;
+            self.turn.clear_submitted_draft();
         }
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<serde_json::Value>(
@@ -1056,8 +1055,7 @@ impl Hero {
                 } else if submitted_files {
                     hero.turn.attachments.clear();
                     hero.trigger.claim = None;
-                    hero.turn.draft.clear();
-                    hero.turn.draft_revision += 1;
+                    hero.turn.clear_submitted_draft();
                 }
                 hero.sync_composer(window, cx);
                 cx.notify();

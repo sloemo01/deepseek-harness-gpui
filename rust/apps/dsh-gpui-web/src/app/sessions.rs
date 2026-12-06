@@ -628,6 +628,7 @@ impl Hero {
                 hero.publish_sessions(window, cx);
                 open_launch_trace_session(hero, window, cx);
                 hero.maybe_initialize_default_workspace(window, cx);
+                hero.reconcile_startup_composer(window, cx);
                 if std::mem::take(&mut hero.sessions.stale) {
                     hero.refresh_sessions(window, cx);
                 }

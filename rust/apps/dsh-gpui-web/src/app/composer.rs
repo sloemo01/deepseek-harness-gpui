@@ -41,6 +41,50 @@ struct AcceptedPrompt {
     accepted: bool,
 }
 
+fn take_startup_submit(
+    pending: &mut Option<(String, bool)>,
+    destination_ready: bool,
+) -> Option<(String, bool)> {
+    if destination_ready { pending.take() } else { None }
+}
+
+fn session_create_destination<'a>(
+    workspace: Option<&'a str>,
+    preset: &'a str,
+) -> Option<(&'a str, &'a str)> {
+    workspace
+        .filter(|id| !id.is_empty())
+        .zip((!preset.is_empty()).then_some(preset))
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::{Turn, session_create_destination, take_startup_submit};
+
+    #[test]
+    fn submit_waits_for_the_live_destination_and_keeps_the_later_draft() {
+        let mut turn = Turn::new();
+        turn.draft = "first prompt".to_owned();
+        let mut pending = Some((turn.draft.clone(), false));
+        for (workspace, preset) in [(None, "standard"), (Some("workspace"), "")] {
+            let destination = session_create_destination(workspace, preset);
+            assert_eq!(destination, None);
+            assert_eq!(take_startup_submit(&mut pending, destination.is_some()), None);
+        }
+
+        turn.draft.push_str(" with a later edit");
+        let destination = session_create_destination(Some("workspace"), "standard");
+        let (submitted, steer) =
+            take_startup_submit(&mut pending, destination.is_some()).unwrap();
+        assert_eq!(submitted, "first prompt");
+        assert!(!steer);
+        turn.startup_submitted_draft = Some(submitted);
+        turn.clear_submitted_draft();
+        assert_eq!(turn.draft, "first prompt with a later edit");
+        assert_eq!(take_startup_submit(&mut pending, true), None);
+    }
+}
+
 pub(super) struct Turn {
     pub(super) draft: String,
     pub(super) attachments: Vec<Attachment>,
@@ -48,6 +92,8 @@ pub(super) struct Turn {
     pub(super) error: Option<SharedString>,
     pub(super) draft_revision: u64,
     submission_generation: u64,
+    startup_submitted_draft: Option<String>,
+    create_when_ready: bool,
     pub(super) session: Option<String>,
     pub(super) follow_generation: u64,
     carrier: Option<Mux>,
@@ -108,6 +154,14 @@ pub(super) struct Turn {
 }
 
 impl Turn {
+    pub(super) fn clear_submitted_draft(&mut self) {
+        let startup_draft = self.startup_submitted_draft.take();
+        if startup_draft.as_ref().is_none_or(|draft| draft == &self.draft) {
+            self.draft.clear();
+            self.draft_revision += 1;
+        }
+    }
+
     pub(super) fn command_of(&self, call_id: &str) -> Option<SharedString> {
         self.activity.command_of(call_id)
     }
@@ -124,6 +178,8 @@ impl Turn {
             error: None,
             draft_revision: 0,
             submission_generation: 0,
+            startup_submitted_draft: None,
+            create_when_ready: false,
             session: None,
             follow_generation: 0,
             carrier: None,
@@ -359,7 +415,10 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.busy() || self.leaves_side_chat(id, window, cx) {
+        if self.startup_submit.is_some()
+            || self.turn.busy()
+            || self.leaves_side_chat(id, window, cx)
+        {
             return;
         }
         self.close_panel(window, cx);
@@ -472,6 +531,15 @@ impl Hero {
     pub(super) fn sync_composer(&self, window: &Window, cx: &mut Context<Self>) {
         let mut props = Self::composer_props(self.column_width(window), cx);
         props.facts.draft_rev = self.turn.draft_revision;
+        if self.startup_composer_waiting() {
+            if self.startup_submit.is_some() {
+                props.facts.phase = InputPhase::Submitting;
+            }
+            self.composer.update(cx, |input, cx| {
+                input.update_with_draft(props, &self.turn.draft, cx)
+            });
+            return;
+        }
         props.facts.session_present = self.turn.session.is_some();
         props.facts.hero_seats = self.turn.session.is_none();
         let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
@@ -531,6 +599,7 @@ impl Hero {
         });
         props.facts.toast = self.trigger.toast.clone();
         props.facts.phase = match self.turn.submission_phase {
+            InputPhase::Plain if self.startup_submit.is_some() => InputPhase::Submitting,
             InputPhase::Plain if props.facts.claim.is_some() => InputPhase::Claimed,
             phase => phase,
         };
@@ -666,13 +735,64 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.busy()
+        if self.startup_composer_waiting() {
+            if self.startup_submit.is_none() && !draft.trim().is_empty() {
+                self.startup_submit = Some((draft.to_owned(), steer));
+                if self.presets.current.is_empty() {
+                    self.load_presets(window, cx);
+                }
+                self.sync_composer(window, cx);
+            }
+            return;
+        }
+        if self.startup_submit.is_some()
+            || self.turn.busy()
             || self.turn.uploads_pending()
             || (draft.trim().is_empty() && self.turn.attachments.is_empty())
         {
             return;
         }
         self.submit_text(draft, steer, window, cx);
+    }
+
+    pub(super) fn startup_composer_waiting(&self) -> bool {
+        self.startup_composer && !(self.workspace_baseline_ready && self.sessions.baseline_ready)
+    }
+
+    pub(super) fn reconcile_startup_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.startup_composer || self.startup_composer_waiting() {
+            return;
+        }
+        self.startup_composer = false;
+        if self.startup_submit.is_none() && !self.turn.draft.is_empty() {
+            self.track_trigger(window, cx);
+        }
+        self.sync_composer(window, cx);
+        self.flush_startup_submit(window, cx);
+    }
+
+    pub(super) fn flush_startup_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let destination_ready = !self.startup_composer_waiting()
+            && (self.turn.session.is_some() || self.session_create_destination().is_some())
+            && self._mux.is_some()
+            && !self.turn.busy();
+        if let Some((draft, steer)) =
+            take_startup_submit(&mut self.startup_submit, destination_ready)
+        {
+            self.turn.startup_submitted_draft = Some(draft.clone());
+            self.submit(&draft, steer, window, cx);
+            self.sync_composer(window, cx);
+        }
+        if self.turn.create_when_ready && self.session_create_destination().is_some() {
+            self.ensure_composer_session(window, cx);
+        }
+    }
+
+    fn session_create_destination(&self) -> Option<(&str, &str)> {
+        if !self.workspace_baseline_ready {
+            return None;
+        }
+        session_create_destination(self.selected_workspace.as_deref(), &self.presets.current)
     }
 
     /// Continue the failed turn: an empty queued prompt, like the oracle's `retry`.
@@ -871,22 +991,26 @@ impl Hero {
     }
 
     pub(super) fn ensure_composer_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.turn.creating || self.turn.session.is_some() {
+        if self.startup_composer_waiting()
+            || self.startup_submit.is_some()
+            || self.turn.creating
+            || self.turn.session.is_some()
+        {
             return;
         }
+        let Some((workspace, preset)) = self.session_create_destination() else {
+            self.turn.create_when_ready = true;
+            self.load_presets(window, cx);
+            return;
+        };
+        let mut request = json!({ "workspaceId": workspace, "agentPreset": preset });
+        self.turn.create_when_ready = false;
         self.turn.creating = true;
         let generation = self.turn.follow_generation;
-        let mut request = json!({});
         let mut reused = false;
-        if let Some(workspace) = &self.selected_workspace {
-            request["workspaceId"] = json!(workspace);
-            if let Some(blank) = self.reusable_blank(&self.presets.current) {
-                request["sessionId"] = json!(blank);
-                reused = true;
-            }
-        }
-        if !self.presets.current.is_empty() {
-            request["agentPreset"] = json!(self.presets.current);
+        if let Some(blank) = self.reusable_blank(&self.presets.current) {
+            request["sessionId"] = json!(blank);
+            reused = true;
         }
         cx.spawn_in(window, async move |this, cx| {
             let result =
@@ -1251,7 +1375,7 @@ impl Hero {
                 this.turn.submission_phase = InputPhase::Plain;
                 match result {
                     Ok(Some(AcceptedPrompt { accepted: true })) => {
-                        this.turn.draft.clear();
+                        this.turn.clear_submitted_draft();
                         if let Some(request) = this.turn.unaccepted.take()
                             && let Some(echo) = this
                                 .turn
@@ -1264,7 +1388,6 @@ impl Hero {
                             this.sync_queue();
                         }
                         this.turn.attachments.clear();
-                        this.turn.draft_revision += 1;
                         this.sync_composer(window, cx);
                     }
                     Ok(_) => this.turn_failed("Host did not accept the prompt".into(), window, cx),
@@ -1296,6 +1419,7 @@ impl Hero {
     /// Return to the draft that was being sent.
     fn submission_failed(&mut self, error: &str) {
         log::warn!("{error}");
+        self.turn.startup_submitted_draft = None;
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
         self.turn.pending_model = None;
