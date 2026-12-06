@@ -172,7 +172,7 @@ fn unactivated_composed_names(values: &[dsh_prelude::serde_json::Value], output:
 /// before external legacy fibers exist, so boot reconciles the successful
 /// activation snapshot once instead. The snapshot is bounded by the composed
 /// profile entry count; the registry itself owns bounded package/chunk caches.
-fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
+fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home: &Path) {
     let Some(registry) = booted
         .runtime
         .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
@@ -187,11 +187,37 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
         ActivationKind::Legacy {
             base_url: Some(base),
             ..
-        } => Path::new(base)
-            .ancestors()
-            .find(|dir| dir.file_name().is_some_and(|name| name == "node_modules"))
-            .map(Path::to_path_buf),
+        } => {
+            let base_path = url::Url::parse(base)
+                .ok()
+                .and_then(|url| url.to_file_path().ok())
+                .unwrap_or_else(|| PathBuf::from(base));
+            base_path
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == "node_modules"))
+                .map(Path::to_path_buf)
+        }
         _ => None,
+    });
+    let node_modules = node_modules.or_else(|| {
+        let payload_parent = home.join("legacy-plugin-payload");
+        std::fs::read_dir(&payload_parent)
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join("node_modules"))
+            .filter(|candidate| {
+                candidate
+                    .join("@deepseek-ai/dsh-client-ui-renderer/package.json")
+                    .is_file()
+            })
+            .max_by_key(|candidate| {
+                candidate
+                    .metadata()
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+            })
     });
     let entries = booted
         .activations
@@ -341,7 +367,7 @@ pub async fn boot_with(
         &activation_providers,
     )
     .await?;
-    activate_dynamic_client_entries(&booted, &profile);
+    activate_dynamic_client_entries(&booted, &profile, home);
     Ok(booted)
 }
 

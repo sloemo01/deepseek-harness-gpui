@@ -503,17 +503,21 @@ pub(crate) fn has_slot(slot: &str) -> bool {
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.
+fn measure_ready(surface: &Surface) -> Option<(f32, f32)> {
+    let now = crate::platform::date_now();
+    if now - surface.measure_at.get() > 250.0 && !surface.pending.borrow().values().any(|kind| matches!(kind, SurfaceEvalKind::Measure)) {
+        surface.measure_at.set(now);
+        evaluate_surface(surface, SurfaceEvalKind::Measure, bridge_expression("b.measureSelf()"));
+    }
+    let measure = surface.measure.borrow();
+    measure.valid.then_some((measure.width, measure.height))
+}
+
 pub(crate) fn measure(id: &str) -> Option<(f32, f32)> {
     drain_runtime();
     SURFACES.with_borrow(|surfaces| {
         let SurfaceEntry::Ready(surface) = surfaces.get(id)? else { return None };
-        let now = crate::platform::date_now();
-        if now - surface.measure_at.get() > 250.0 && !surface.pending.borrow().values().any(|kind| matches!(kind, SurfaceEvalKind::Measure)) {
-            surface.measure_at.set(now);
-            evaluate_surface(surface, SurfaceEvalKind::Measure, bridge_expression("b.measureSelf()"));
-        }
-        let measure = surface.measure.borrow();
-        measure.valid.then_some((measure.width, measure.height))
+        measure_ready(surface)
     })
 }
 
@@ -622,7 +626,7 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                     attach(&id, &content, surface);
                     window.request_animation_frame();
                 }
-                if let Some(size) = measure(&id)
+                if let Some(size) = measure_ready(surface)
                     && surface.measured.replace(size) != size
                 {
                     window.request_animation_frame();

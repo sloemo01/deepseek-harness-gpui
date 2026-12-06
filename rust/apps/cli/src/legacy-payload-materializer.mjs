@@ -323,6 +323,30 @@ for (const [dependency, importers] of externalDependencies) {
   externalInstalls.set(dependency, version || spec || 'latest');
 }
 
+function clientBundleTargets(pkg) {
+  if (!pkg.manifest.dsh || typeof pkg.manifest.dsh !== 'object' || pkg.manifest.dsh.client === undefined) return [];
+  const exportsField = pkg.manifest.exports;
+  if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return [];
+  const targets = new Set();
+  const collect = (value) => {
+    if (typeof value === 'string') { if (value.startsWith('./lib/') && value.endsWith('.js')) targets.add(value.slice(2)); return; }
+    if (value && typeof value === 'object') for (const nested of Object.values(value)) collect(nested);
+  };
+  collect(exportsField['./client']);
+  return [...targets];
+}
+
+function clientBundleArtifactFiles(pkg) {
+  const files = new Set(clientBundleTargets(pkg));
+  const lib = path.join(pkg.dir, 'lib');
+  if (fs.existsSync(lib)) {
+    for (const entry of fs.readdirSync(lib)) {
+      if (/^client(?:\..+)?\.js$/.test(entry)) files.add(`lib/${entry}`);
+    }
+  }
+  return [...files].sort();
+}
+
 function hashInputs() {
   const hash = crypto.createHash('sha256');
   hash.update(String(materializerVersion));
@@ -337,6 +361,11 @@ function hashInputs() {
     const pkg = neededPackages.get(name);
     hash.update(`manifest\0${name}\0`);
     hash.update(fs.readFileSync(path.join(pkg.dir, 'package.json')));
+    for (const target of clientBundleArtifactFiles(pkg)) {
+      hash.update(`client\0${name}\0${target}\0`);
+      const file = path.join(pkg.dir, target);
+      hash.update(fs.existsSync(file) ? fs.readFileSync(file) : 'missing');
+    }
   }
   for (const [dep, version] of [...externalInstalls.entries()].sort()) hash.update(`external\0${dep}\0${version}\0`);
   return hash.digest('hex').slice(0, 24);
@@ -474,22 +503,15 @@ try {
   // (`window.__ModuleLoader__.load` format), which transpiling sources cannot
   // produce; the client-modules registry serves it from the payload.
   const copyBuiltClientBundle = (pkg, destination) => {
-    if (!pkg.manifest.dsh || typeof pkg.manifest.dsh !== 'object' || pkg.manifest.dsh.client === undefined) return;
-    const exportsField = pkg.manifest.exports;
-    if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return;
-    const targets = new Set();
-    const collect = (value) => {
-      if (typeof value === 'string') { if (value.startsWith('./lib/') && value.endsWith('.js')) targets.add(value.slice(2)); return; }
-      if (value && typeof value === 'object') for (const nested of Object.values(value)) collect(nested);
-    };
-    collect(exportsField['./client']);
-    for (const file of [...targets].flatMap(target => [target, `${target}.map`])) {
+    for (const file of clientBundleArtifactFiles(pkg).flatMap(target => [target, `${target}.map`])) {
       const source = path.join(pkg.dir, file);
       if (!fs.existsSync(source)) continue;
       const output = path.join(destination, file);
       fs.mkdirSync(path.dirname(output), { recursive: true });
       fs.copyFileSync(source, output);
     }
+    const assets = path.join(pkg.dir, 'lib/assets');
+    if (fs.existsSync(assets)) fs.cpSync(assets, path.join(destination, 'lib/assets'), { recursive: true });
   };
 
   const materializedPackages = [];
