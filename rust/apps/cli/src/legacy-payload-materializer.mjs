@@ -338,10 +338,18 @@ function clientBundleTargets(pkg) {
 
 function clientBundleArtifactFiles(pkg) {
   const files = new Set(clientBundleTargets(pkg));
-  const lib = path.join(pkg.dir, 'lib');
-  if (fs.existsSync(lib)) {
-    for (const entry of fs.readdirSync(lib)) {
-      if (/^client(?:\..+)?\.js$/.test(entry)) files.add(`lib/${entry}`);
+  const queue = [...files];
+  while (queue.length) {
+    const current = queue.shift();
+    const source = path.join(pkg.dir, current);
+    if (!fs.existsSync(source)) continue;
+    const text = fs.readFileSync(source, 'utf8');
+    for (const match of text.matchAll(/['"](\.\/[^'"]+\.js)['"]/g)) {
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(current), match[1]));
+      if (!files.has(resolved)) {
+        files.add(resolved);
+        queue.push(resolved);
+      }
     }
   }
   return [...files].sort();
