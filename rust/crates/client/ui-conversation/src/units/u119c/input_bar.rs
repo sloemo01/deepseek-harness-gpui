@@ -592,7 +592,7 @@ impl InputBar {
             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
                 ComposerInputEvent::DraftChanged => {
                     let text = editor.read(cx).draft().text().to_owned();
-                    this.props.facts.draft = text.clone();
+                    this.props.facts.draft.clone_from(&text);
                     cx.emit(InputBarEvent::DraftChanged(text));
                     cx.notify();
                 }
@@ -717,6 +717,18 @@ impl InputBar {
         cx.notify();
     }
 
+    /// Publish owner facts with a separately borrowed draft, reusing the
+    /// resident text buffer for both editor echoes and external updates.
+    pub fn update_with_draft(
+        &mut self,
+        mut props: InputBarProps,
+        draft: &str,
+        cx: &mut Context<Self>,
+    ) {
+        props.facts.draft = reuse_draft(&mut self.props.facts.draft, draft);
+        self.update(props, cx);
+    }
+
     fn emit_primary(&mut self, cx: &mut Context<Self>) {
         let decision = derive_input_bar(&self.props.facts);
         if decision.primary_disabled {
@@ -810,6 +822,13 @@ impl InputBar {
             .as_ref()
             .and_then(|render| render(slot, locked, viewport, cx))
     }
+}
+
+fn reuse_draft(current: &mut String, draft: &str) -> String {
+    if current != draft {
+        draft.clone_into(current);
+    }
+    std::mem::take(current)
 }
 
 impl Render for InputBar {
@@ -1396,6 +1415,20 @@ impl Render for InputBar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editor_echo_and_owner_replacement_reuse_the_draft_buffer() {
+        let draft = "first line\nsecond line café".repeat(500);
+        let mut current = draft.clone();
+        let allocation = current.as_ptr();
+        let mut current = reuse_draft(&mut current, &draft);
+        assert_eq!(current, draft);
+        assert_eq!(current.as_ptr(), allocation);
+
+        let current = reuse_draft(&mut current, "replacement\n📝");
+        assert_eq!(current, "replacement\n📝");
+        assert_eq!(current.as_ptr(), allocation);
+    }
 
     #[test]
     fn compact_toolbar_gap_uses_content_width_inside_the_row_padding() {
