@@ -45,6 +45,7 @@ members = [
     "crates/client/hmr",
     "crates/client/locale",
     "crates/client/modules",
+    "crates/client/plugin-tree",
     "crates/client/product-analytics",
     "crates/client/remote-connection",
     "crates/client/resources",

@@ -2924,6 +2924,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsh-client-plugin-tree"
+version = "0.0.0"
+
+[[package]]
 name = "dsh-client-product-analytics"
 version = "0.0.0"
 dependencies = [
