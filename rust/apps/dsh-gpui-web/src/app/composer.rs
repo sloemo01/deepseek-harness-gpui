@@ -471,7 +471,6 @@ impl Hero {
 
     pub(super) fn sync_composer(&self, window: &Window, cx: &mut Context<Self>) {
         let mut props = Self::composer_props(self.column_width(window), cx);
-        props.facts.draft.clone_from(&self.turn.draft);
         props.facts.draft_rev = self.turn.draft_revision;
         props.facts.session_present = self.turn.session.is_some();
         props.facts.hero_seats = self.turn.session.is_none();
@@ -654,8 +653,9 @@ impl Hero {
                 _ => None,
             }
         }));
-        self.composer
-            .update(cx, |input, cx| input.update(props, cx));
+        self.composer.update(cx, |input, cx| {
+            input.update_with_draft(props, &self.turn.draft, cx)
+        });
         crate::diagnostics::set_draft_bytes(self.turn.draft.len());
     }
 
