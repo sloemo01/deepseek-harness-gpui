@@ -440,10 +440,12 @@ impl BrowserPane {
                 let url = request.target.url.clone();
                 let mut page = native.page.borrow_mut();
                 match page.parse_address(&url) {
-                    Ok(target) if page.load(&target.url) => {
+                    Ok(target) => {
+                        let url = target.url.clone();
                         native.state.target = Some(target);
                         native.state.loading = true;
                         native.state.error = None;
+                        page.load(&url);
                     }
                     _ => {
                         native.state.loading = false;
