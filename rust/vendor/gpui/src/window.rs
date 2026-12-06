@@ -828,6 +828,8 @@ impl Frame {
 /// Holds the state for a specific window.
 pub struct Window {
     pub(crate) handle: AnyWindowHandle,
+    #[cfg(target_os = "macos")]
+    pub(crate) inspection_tree: Option<(Vec<serde_json::Value>, Vec<usize>)>,
     pub(crate) invalidator: WindowInvalidator,
     pub(crate) removed: bool,
     pub(crate) platform_window: Box<dyn PlatformWindow>,
@@ -1226,6 +1228,8 @@ impl Window {
 
         Ok(Window {
             handle,
+            #[cfg(target_os = "macos")]
+            inspection_tree: None,
             invalidator,
             removed: false,
             platform_window,
@@ -1400,6 +1404,22 @@ impl Window {
             self.refreshing = true;
             self.invalidator.set_dirty(true);
         }
+    }
+
+    /// Redraw and return the full prepaint element tree in traversal order.
+    /// Each element's parent is an index into the returned array.
+    #[cfg(target_os = "macos")]
+    pub fn inspect_element_tree(&mut self, cx: &mut App) -> Vec<serde_json::Value> {
+        self.inspection_tree = Some((Vec::new(), Vec::new()));
+        self.refresh();
+        self.draw(cx).clear();
+        self.inspection_tree.take().unwrap().0
+    }
+
+    /// Save the current rendered scene at native device resolution.
+    #[cfg(target_os = "macos")]
+    pub fn capture_frame_png(&self, path: &std::path::Path) -> anyhow::Result<()> {
+        self.platform_window.capture_frame_png(&self.rendered_frame.scene, path)
     }
 
     /// Close this window.
@@ -3878,6 +3898,17 @@ impl Window {
         }
 
         false
+    }
+
+    /// Insert committed text through the window's focused text input handler.
+    #[cfg(target_os = "macos")]
+    pub fn dispatch_text_input(&mut self, input: &str, cx: &mut App) -> bool {
+        let Some(mut handler) = self.platform_window.take_input_handler() else {
+            return false;
+        };
+        handler.dispatch_input(input, self, cx);
+        self.platform_window.set_input_handler(handler);
+        true
     }
 
     /// Return a key binding string for an action, to display in the UI. Uses the highest precedence
