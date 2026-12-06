@@ -86,7 +86,7 @@ impl GpuRenderer {
             .find(|format| *format == format.remove_srgb_suffix())
             .unwrap_or(capabilities.formats[0]);
         let config = ::wgpu::SurfaceConfiguration {
-            usage: ::wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: ::wgpu::TextureUsages::RENDER_ATTACHMENT | ::wgpu::TextureUsages::COPY_SRC,
             format,
             width: size.width.0.max(1) as u32,
             height: size.height.0.max(1) as u32,
@@ -188,7 +188,7 @@ impl GpuRenderer {
         };
         let view = frame.texture.create_view(&Default::default());
         self.scene
-            .draw(&self.device, &self.queue, scene, atlas, size, &view);
+            .draw(&self.device, &self.queue, scene, atlas, size, &view, Some(&frame.texture));
         self.log_memory_stats(atlas);
         self.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
@@ -225,7 +225,7 @@ impl GpuRenderer {
             texture_binding_view_dimension: None,
         });
         let view = target.create_view(&Default::default());
-        self.scene.draw(&self.device, &self.queue, scene, atlas, size, &view);
+        self.scene.draw(&self.device, &self.queue, scene, atlas, size, &view, Some(&target));
 
         let row_bytes = width * 4;
         let stride = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;

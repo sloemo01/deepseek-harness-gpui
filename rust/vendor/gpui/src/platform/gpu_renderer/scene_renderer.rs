@@ -264,6 +264,9 @@ enum Op {
         /// level, the two blur passes, then the composite.
         uniforms: u32,
         blurred: bool,
+        copy: bool,
+        copy_origin: [u32; 2],
+        copy_size: [u32; 2],
     },
 }
 
@@ -604,13 +607,13 @@ impl SceneRenderer {
             backdrop_copy: pipeline(fullscreen(
                 "backdrop_copy",
                 &backdrop_layout,
-                TARGET_FORMAT,
+                surface_format,
                 None,
             )),
             backdrop_blur: pipeline(fullscreen(
                 "backdrop_blur",
                 &backdrop_layout,
-                TARGET_FORMAT,
+                surface_format,
                 None,
             )),
             backdrop_composite: pipeline(fullscreen(
@@ -818,7 +821,7 @@ impl SceneRenderer {
     ) -> wgpu::Texture {
         let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
         if sample_count == 1 {
-            usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+            usage |= wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
         }
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
@@ -973,7 +976,13 @@ impl SceneRenderer {
         }
     }
 
-    fn plan_backdrop(&mut self, device: &wgpu::Device, quad: &Quad, viewport: [f32; 2]) {
+    fn plan_backdrop(
+        &mut self,
+        device: &wgpu::Device,
+        quad: &Quad,
+        viewport: [f32; 2],
+        surface_copy: bool,
+    ) {
         let [sigma, _, _] = quad.backdrop_filter;
         let (x, y) = (quad.bounds.origin.x.0, quad.bounds.origin.y.0);
         let (width, height) = (quad.bounds.size.width.0, quad.bounds.size.height.0);
@@ -992,9 +1001,13 @@ impl SceneRenderer {
         // The capture is halved at most once by its copy, where linear
         // filtering still averages every pixel; mip levels do the rest.
         let scale = (sigma / 4.0).max(1.0).log2().floor() as i32;
-        let halved = scale.min(1);
-        let capture_size =
-            span.map(|side| ((side as i32 + halved) >> halved).clamp(1, MAX_BACKDROP_SIDE));
+        let copy = surface_copy && span[0] * span[1] <= vx * vy / 2.0;
+        let halved = if copy { 0 } else { scale.min(1) };
+        let capture_size = if copy {
+            span.map(|side| (side as i32).max(1))
+        } else {
+            span.map(|side| ((side as i32 + halved) >> halved).clamp(1, MAX_BACKDROP_SIDE))
+        };
         let level = (scale - halved).min(capture_size[0].max(capture_size[1]).ilog2() as i32);
         let index = self
             .backdrop_targets
@@ -1011,7 +1024,7 @@ impl SceneRenderer {
                         Self::target(
                             device,
                             "backdrop capture",
-                            TARGET_FORMAT,
+                            self.surface_format,
                             as_u32(capture_size),
                             level as u32 + 1,
                             1,
@@ -1019,7 +1032,7 @@ impl SceneRenderer {
                         Self::target(
                             device,
                             "backdrop blur",
-                            TARGET_FORMAT,
+                            self.surface_format,
                             as_u32(blur_size),
                             1,
                             1,
@@ -1027,7 +1040,7 @@ impl SceneRenderer {
                         Self::target(
                             device,
                             "backdrop blur",
-                            TARGET_FORMAT,
+                            self.surface_format,
                             as_u32(blur_size),
                             1,
                             1,
@@ -1077,10 +1090,19 @@ impl SceneRenderer {
             targets: index,
             uniforms,
             blurred: sigma > 0.0,
+            copy,
+            copy_origin: [left as u32, top as u32],
+            copy_size: [span[0] as u32, span[1] as u32],
         });
     }
 
-    fn plan_quads(&mut self, device: &wgpu::Device, quads: &[Quad], viewport: [f32; 2]) {
+    fn plan_quads(
+        &mut self,
+        device: &wgpu::Device,
+        quads: &[Quad],
+        viewport: [f32; 2],
+        surface_copy: bool,
+    ) {
         let mut start = 0;
         for end in 0..=quads.len() {
             if end < quads.len() && quads[end].backdrop_filter[2] <= 0.0 {
@@ -1089,7 +1111,7 @@ impl SceneRenderer {
             let batch = &quads[start..end];
             self.push_draw(DrawKind::Quads, as_bytes(batch), batch.len());
             if let Some(quad) = quads.get(end) {
-                self.plan_backdrop(device, quad, viewport);
+                self.plan_backdrop(device, quad, viewport, surface_copy);
                 start = end + 1;
             }
         }
@@ -1201,6 +1223,7 @@ impl SceneRenderer {
         atlas: &WebAtlas,
         size: Size<DevicePixels>,
         target: &wgpu::TextureView,
+        copy_source: Option<&wgpu::Texture>,
     ) {
         atlas.finish_frame(
             scene
@@ -1226,7 +1249,9 @@ impl SceneRenderer {
         }
         for batch in scene.batches() {
             match batch {
-                PrimitiveBatch::Quads(quads) => self.plan_quads(device, quads, viewport),
+                PrimitiveBatch::Quads(quads) => {
+                    self.plan_quads(device, quads, viewport, copy_source.is_some())
+                }
                 PrimitiveBatch::Shadows(shadows) => {
                     self.push_draw(DrawKind::Shadows, as_bytes(shadows), shadows.len())
                 }
@@ -1290,10 +1315,22 @@ impl SceneRenderer {
             0,
             &globals_bytes(viewport, [0.; 2], coverage),
         );
-        // Backdrop filters read back what the frame has drawn, so only then
-        // does the frame go through its own target; otherwise it draws
-        // straight into the surface.
-        let direct = !self.ops.iter().any(|op| matches!(op, Op::Backdrop { .. }));
+        // A small backdrop can copy its covered region straight out of the
+        // surface. One large backdrop still needs the fullscreen intermediate;
+        // use that single path for every backdrop in the same frame so later
+        // backdrops see earlier filtered pixels exactly as before.
+        let needs_frame = self
+            .ops
+            .iter()
+            .any(|op| matches!(op, Op::Backdrop { copy: false, .. }));
+        if needs_frame {
+            for op in &mut self.ops {
+                if let Op::Backdrop { copy, .. } = op {
+                    *copy = false;
+                }
+            }
+        }
+        let direct = !needs_frame;
         if direct {
             self.frames_without_backdrops = self.frames_without_backdrops.saturating_add(1);
             if self.frames_without_backdrops > IDLE_TARGET_FRAMES {
@@ -1377,7 +1414,7 @@ impl SceneRenderer {
             let Some(op) = self.ops.get(index) else {
                 break;
             };
-            self.encode_offscreen(device, &mut encoder, op, &backdrop_bind_group);
+            self.encode_offscreen(device, &mut encoder, op, &backdrop_bind_group, copy_source);
             resume = Some(index);
             index += 1;
         }
@@ -1522,6 +1559,7 @@ impl SceneRenderer {
         encoder: &mut wgpu::CommandEncoder,
         op: &Op,
         backdrop_bind_group: &wgpu::BindGroup,
+        copy_source: Option<&wgpu::Texture>,
     ) {
         match *op {
             Op::Paths {
@@ -1562,9 +1600,16 @@ impl SceneRenderer {
                 targets,
                 uniforms,
                 blurred,
+                copy,
+                copy_origin,
+                copy_size,
             } => {
                 let targets = &self.backdrop_targets[targets];
-                let frame_bind_group = &self.frame.as_ref().expect("frame target exists").3;
+                let frame_bind_group = if copy {
+                    None
+                } else {
+                    Some(&self.frame.as_ref().expect("frame target exists").3)
+                };
                 let level_view = |texture: &wgpu::Texture, level: u32| {
                     texture.create_view(&wgpu::TextureViewDescriptor {
                         base_mip_level: level,
@@ -1573,6 +1618,32 @@ impl SceneRenderer {
                     })
                 };
                 let mut record = uniforms;
+                if copy {
+                    encoder.copy_texture_to_texture(
+                        wgpu::TexelCopyTextureInfo {
+                            texture: copy_source.expect("copy-capable frame source"),
+                            mip_level: 0,
+                            origin: wgpu::Origin3d {
+                                x: copy_origin[0],
+                                y: copy_origin[1],
+                                z: 0,
+                            },
+                            aspect: wgpu::TextureAspect::All,
+                        },
+                        wgpu::TexelCopyTextureInfo {
+                            texture: &targets.textures[0],
+                            mip_level: 0,
+                            origin: wgpu::Origin3d::ZERO,
+                            aspect: wgpu::TextureAspect::All,
+                        },
+                        wgpu::Extent3d {
+                            width: copy_size[0].max(1),
+                            height: copy_size[1].max(1),
+                            depth_or_array_layers: 1,
+                        },
+                    );
+                    record += 1;
+                }
                 let mut pass = |label: &str,
                                 view: &wgpu::TextureView,
                                 source: &wgpu::BindGroup,
@@ -1603,12 +1674,14 @@ impl SceneRenderer {
                     record += 1;
                 };
                 let capture = &targets.textures[0];
-                pass(
-                    "backdrop capture",
-                    &level_view(capture, 0),
-                    frame_bind_group,
-                    &self.pipelines.backdrop_copy,
-                );
+                if let Some(frame_bind_group) = frame_bind_group {
+                    pass(
+                        "backdrop capture",
+                        &level_view(capture, 0),
+                        frame_bind_group,
+                        &self.pipelines.backdrop_copy,
+                    );
+                }
                 for level in 1..=targets.level as u32 {
                     let source = self.texture_bind_group(
                         device,
@@ -1670,6 +1743,7 @@ impl SceneRenderer {
                 targets,
                 uniforms,
                 blurred,
+                ..
             } => {
                 let targets = &self.backdrop_targets[targets];
                 // Copy, mip levels, two blur passes, then the composite.
@@ -1768,7 +1842,7 @@ mod tests {
             width: DevicePixels(WIDTH as i32),
             height: DevicePixels(HEIGHT as i32),
         };
-        renderer.draw(&device, &queue, scene, &WebAtlas::new(), frame, &view);
+        renderer.draw(&device, &queue, scene, &WebAtlas::new(), frame, &view, Some(&target));
 
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
