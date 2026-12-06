@@ -285,7 +285,7 @@ def project_key(cwd: str) -> str:
     slug = "".join(readable).lstrip("-") or "root"
     return f"--{slug[:251]}--"
 
-def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str, title: str = "Benchmark long session") -> tuple[str, str]:
+def inject_long_session(run_dir: Path, turns: int, tool_steps: int, answer: str, title: str = "Benchmark long session", provider: str = "deepseek-official", model: str = "deepseek-flash", effort: str = "low") -> tuple[str, str]:
     records = sorted((run_dir / "web-backend/workspace/records").glob("*.json"))
     if not records:
         raise RuntimeError("frozen store has no workspace records")
