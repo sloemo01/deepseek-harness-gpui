@@ -349,7 +349,11 @@ fn materialize_legacy_payload(
         "outputParent": output_parent,
         "entries": entries,
         "installationPackage": installation_package,
+        "scriptDigest": materializer_digest(),
     });
+    if let Some(report) = unchanged_legacy_payload(&output_parent, &config) {
+        return legacy_payload_from_report(&report).map(Some);
+    }
     let config_path = output_parent.join("legacy-payload-materializer.config.json");
     std::fs::write(&config_path, serde_json::to_vec(&config)?)
         .with_context(|| format!("write {}", config_path.display()))?;
@@ -376,6 +380,12 @@ fn materialize_legacy_payload(
         .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
     let report: serde_json::Value = serde_json::from_str(line)
         .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+    legacy_payload_from_report(&report).map(Some)
+}
+
+/// Read one materializer report (fresh or recorded marker) into the payload
+/// the profile resolution consumes.
+fn legacy_payload_from_report(report: &serde_json::Value) -> Result<MaterializedPayload> {
     if let Some(missing) = report
         .get("missing")
         .and_then(serde_json::Value::as_array)
@@ -405,10 +415,81 @@ fn materialize_legacy_payload(
         .get("root")
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| anyhow!("legacy payload materializer report has no root"))?;
-    Ok(Some(MaterializedPayload {
+    Ok(MaterializedPayload {
         root: PathBuf::from(root),
         packages,
-    }))
+    })
+}
+
+/// Digest of the embedded materializer source; a changed script never reuses
+/// inputs recorded by another one.
+fn materializer_digest() -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    LEGACY_PAYLOAD_MATERIALIZER.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// The completed generation's report when every filesystem input the
+/// materializer read while computing its generation key is unchanged: same
+/// config, same size/mtime/ctime/inode for each read path, and each absent
+/// probe still absent. Any doubt returns `None` so the materializer runs.
+fn unchanged_legacy_payload(
+    output_parent: &Path,
+    config: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    let source = std::fs::read(output_parent.join(".dsh-payload-inputs.json")).ok()?;
+    let record: serde_json::Value = serde_json::from_slice(&source).ok()?;
+    if record.get("version")?.as_u64()? != 1 || record.get("config")? != config {
+        return None;
+    }
+    for entry in record.get("files")?.as_array()? {
+        let [path, fingerprint] = entry.as_array()?.as_slice() else {
+            return None;
+        };
+        let expected = fingerprint
+            .as_array()?
+            .iter()
+            .map(|value| value.as_str())
+            .collect::<Option<Vec<_>>>()?;
+        let actual = file_fingerprint(Path::new(path.as_str()?))?;
+        if expected.len() != actual.len() || expected.iter().zip(&actual).any(|(a, b)| a != b) {
+            return None;
+        }
+    }
+    for path in record.get("absent")?.as_array()? {
+        match std::fs::metadata(path.as_str()?) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    let key = record.get("key")?.as_str()?;
+    if key.is_empty() || key.contains(['/', '\\', '.']) {
+        return None;
+    }
+    let marker = std::fs::read(output_parent.join(key).join(".dsh-payload-complete.json")).ok()?;
+    let mut report: serde_json::Value = serde_json::from_slice(&marker).ok()?;
+    report.as_object_mut()?.insert("cached".to_owned(), true.into());
+    Some(report)
+}
+
+/// The `[size, mtimeNs, ctimeNs, ino]` strings Node's bigint `statSync` reports.
+#[cfg(unix)]
+fn file_fingerprint(path: &Path) -> Option<[String; 4]> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(path).ok()?;
+    let nanos = |seconds: i64, nanos: i64| (i128::from(seconds) * 1_000_000_000 + i128::from(nanos)).to_string();
+    Some([
+        metadata.size().to_string(),
+        nanos(metadata.mtime(), metadata.mtime_nsec()),
+        nanos(metadata.ctime(), metadata.ctime_nsec()),
+        metadata.ino().to_string(),
+    ])
+}
+
+#[cfg(not(unix))]
+fn file_fingerprint(_path: &Path) -> Option<[String; 4]> {
+    None
 }
 
 /// Scan the materialized npm closure for product plugin packages and overlay
@@ -871,6 +952,89 @@ fn bridge_config_with_loader(loader: Option<&Path>) -> NodeJsBridgeConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A completed generation plus the inputs record the materializer writes.
+    #[cfg(unix)]
+    fn recorded_generation(
+        root: &Path,
+    ) -> (PathBuf, serde_json::Value, PathBuf, PathBuf, PathBuf) {
+        let source = root.join("source");
+        let output = root.join("payload");
+        std::fs::create_dir_all(source.join("src")).unwrap();
+        std::fs::create_dir_all(output.join("k1")).unwrap();
+        let file = source.join("src/index.ts");
+        std::fs::write(&file, "export {}").unwrap();
+        let absent = source.join("src/index.tsx");
+        let directory = source.join("src");
+        std::fs::write(
+            output.join("k1/.dsh-payload-complete.json"),
+            r#"{"key":"k1","root":"/payload/k1","packages":[],"missing":[]}"#,
+        )
+        .unwrap();
+        let config = serde_json::json!({
+            "sourceRoot": source,
+            "entries": ["@deepseek-ai/dsh-a"],
+            "scriptDigest": materializer_digest(),
+        });
+        let fingerprint = |path: &Path| serde_json::json!([path, file_fingerprint(path).unwrap()]);
+        std::fs::write(
+            output.join(".dsh-payload-inputs.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "version": 1,
+                "config": config,
+                "key": "k1",
+                "files": [fingerprint(&file), fingerprint(&directory)],
+                "absent": [absent],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        (output, config, file, absent, directory)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unchanged_inputs_reuse_the_completed_generation() {
+        let root = tempfile::tempdir().unwrap();
+        let (output, config, ..) = recorded_generation(root.path());
+        let report = unchanged_legacy_payload(&output, &config).expect("inputs unchanged");
+        assert_eq!(report["key"], "k1");
+        assert_eq!(report["cached"], true);
+        assert_eq!(legacy_payload_from_report(&report).unwrap().root, PathBuf::from("/payload/k1"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn any_changed_input_runs_the_materializer() {
+        let changed_file = tempfile::tempdir().unwrap();
+        let (output, config, file, ..) = recorded_generation(changed_file.path());
+        std::fs::write(&file, "export { changed }").unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let appeared = tempfile::tempdir().unwrap();
+        let (output, config, _, absent, _) = recorded_generation(appeared.path());
+        std::fs::write(&absent, "export {}").unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let new_entry = tempfile::tempdir().unwrap();
+        let (output, config, _, _, directory) = recorded_generation(new_entry.path());
+        std::thread::sleep(Duration::from_millis(5));
+        std::fs::create_dir(directory.join("feature")).unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let other_config = tempfile::tempdir().unwrap();
+        let (output, mut config, ..) = recorded_generation(other_config.path());
+        config["entries"] = serde_json::json!(["@deepseek-ai/dsh-b"]);
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+        config["entries"] = serde_json::json!(["@deepseek-ai/dsh-a"]);
+        config["scriptDigest"] = serde_json::json!("another script");
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let no_marker = tempfile::tempdir().unwrap();
+        let (output, config, ..) = recorded_generation(no_marker.path());
+        std::fs::remove_file(output.join("k1/.dsh-payload-complete.json")).unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+    }
 
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {

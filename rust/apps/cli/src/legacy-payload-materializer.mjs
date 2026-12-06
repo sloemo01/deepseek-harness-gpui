@@ -14,6 +14,58 @@ const outputParent = path.resolve(config.outputParent);
 const requestedEntries = [...new Set(config.entries || [])].sort();
 const materializerVersion = 6;
 
+// Every filesystem read that decides the generation key is recorded so the
+// launcher can skip this script while none of them changed. Paths below the
+// output parent are generation outputs, not inputs; the TypeScript version
+// they contribute is recorded explicitly.
+const inputs = { files: new Map(), absent: new Set() };
+let recordingInputs = true;
+const fsRead = {
+  existsSync: fs.existsSync,
+  statSync: fs.statSync,
+  readFileSync: fs.readFileSync,
+  readdirSync: fs.readdirSync,
+};
+function recordInput(target) {
+  if (!recordingInputs || typeof target !== 'string') return;
+  const absolute = path.resolve(target);
+  if (absolute === outputParent || absolute.startsWith(outputParent + path.sep)) return;
+  if (inputs.files.has(absolute) || inputs.absent.has(absolute)) return;
+  let stat;
+  try {
+    stat = fsRead.statSync(absolute, { bigint: true });
+  } catch {
+    // A missing or unreadable path is an absent probe: it must stay absent.
+    inputs.absent.add(absolute);
+    return;
+  }
+  inputs.files.set(absolute, [String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.ino)]);
+}
+for (const name of Object.keys(fsRead)) {
+  fs[name] = (target, ...rest) => {
+    recordInput(target);
+    return fsRead[name](target, ...rest);
+  };
+}
+function recordTypescriptManifest() {
+  const manifest = path.join(outputParent, '.build-tools/node_modules/typescript/package.json');
+  const stat = fsRead.statSync(manifest, { bigint: true });
+  inputs.files.set(manifest, [String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.ino)]);
+}
+function writeInputs(key) {
+  const record = {
+    version: 1,
+    config,
+    key,
+    files: [...inputs.files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    absent: [...inputs.absent].sort(),
+  };
+  const target = path.join(outputParent, '.dsh-payload-inputs.json');
+  const staging = `${target}.${process.pid}.tmp`;
+  fs.writeFileSync(staging, JSON.stringify(record));
+  fs.renameSync(staging, target);
+}
+
 function packageRoot(specifier) {
   const parts = specifier.split('/');
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
@@ -380,10 +432,13 @@ function hashInputs() {
 }
 
 const generationKey = hashInputs();
+recordingInputs = false;
+recordTypescriptManifest();
 const outDir = path.join(outputParent, generationKey);
 const markerPath = path.join(outDir, '.dsh-payload-complete.json');
 if (fs.existsSync(markerPath)) {
   const existing = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+  writeInputs(generationKey);
   await new Promise((resolve) => process.stdout.write(`${JSON.stringify({ ...existing, cached: true })}\n`, resolve));
   process.exit(0);
 }
@@ -550,6 +605,7 @@ try {
   report.root = outDir;
   for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
   fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
+  writeInputs(generationKey);
   console.log(JSON.stringify(report));
 } catch (error) {
   fs.rmSync(tmpDir, { recursive: true, force: true });
