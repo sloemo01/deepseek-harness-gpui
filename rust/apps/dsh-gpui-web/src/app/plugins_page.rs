@@ -526,6 +526,49 @@ pub struct PluginManagerSurface {
     presets: AgentPresetSettingsState,
 }
 
+/// Render one third-party slot surface at its measured height. A zero-height
+/// entry still reserves one pixel while its runtime decides whether the owner
+/// subject applies to it.
+fn plugin_slot_surface(id: String, content: Value, fallback_height: f32) -> AnyElement {
+    let height =
+        super::plugin_bridge::measure(&id).map_or(fallback_height, |(_, height)| height.max(1.0));
+    gpui::div()
+        .w_full()
+        .h(gpui::px(height))
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .child(super::plugin_bridge::surface(id, content.to_string()))
+        .into_any_element()
+}
+
+fn plugin_list_surfaces(
+    entries: &[super::plugin_bridge::SlotEntry],
+    slot: &str,
+    subject: &Value,
+    id_prefix: &str,
+    fallback_height: f32,
+) -> Vec<AnyElement> {
+    entries
+        .iter()
+        .filter(|entry| entry.slot == slot)
+        .filter_map(|entry| {
+            let entry_id = entry.id.as_ref()?;
+            let content = json!({
+                "kind": "slot",
+                "slot": slot,
+                "only": entry_id,
+                "owner": { "subject": subject },
+            });
+            Some(plugin_slot_surface(
+                format!("{id_prefix}-{entry_id}"),
+                content,
+                fallback_height,
+            ))
+        })
+        .collect()
+}
+
 impl PluginManagerSurface {
     pub fn new(
         locale: Locale,
@@ -1677,33 +1720,246 @@ impl PluginManagerSurface {
             self.voice_card =
                 Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
-        // A third-party bundle's own configuration panel (`plugins.bundle.config`).
-        if let View::Package { name, .. } = &self.navigation.view {
-            let registered = super::plugin_bridge::catalog().into_iter().any(|entry| {
-                entry.slot == "plugins.bundle.config" && entry.key.as_deref() == Some(name.as_str())
-            });
-            if registered {
-                // The detail page shows bundle configs only for ledger bundles.
-                self.ledger.bundles.insert(name.clone());
-                let id = format!("bundle-config-{name}");
-                let height =
-                    super::plugin_bridge::measure(&id).map_or(40.0, |(_, height)| height.max(1.0));
-                let content =
-                    serde_json::json!({ "kind": "slot", "slot": "plugins.bundle.config", "key": name }).to_string();
-                slots.bundle_configs.insert(
-                    name.clone(),
-                    vec![
-                        gpui::div()
-                            .w_full()
-                            .h(gpui::px(height))
-                            .flex_shrink_0()
-                            .flex()
-                            .flex_col()
-                            .child(super::plugin_bridge::surface(id, content))
-                            .into_any_element(),
-                    ],
-                );
+        let slot_entries = super::plugin_bridge::catalog();
+        // Row configuration registration alone adds the row's configure affordance;
+        // the surface itself is mounted only when that row's detail paints.
+        for entry in slot_entries
+            .iter()
+            .filter(|entry| entry.slot == "plugins.row.config")
+        {
+            if let Some(key) = &entry.key {
+                self.ledger.rows.insert(key.clone());
             }
+        }
+
+        let package_ref = |pkg: &dsh_client_ui_plugin_manager::units::u153b::state::PackageView| {
+            json!({
+                "name": pkg.name,
+                "version": pkg.version,
+                "installed": pkg.installed,
+                "availability": match pkg.availability {
+                    Availability::Installation => "installation",
+                    Availability::Profile => "profile",
+                    Availability::Missing => "missing",
+                },
+                "official": pkg.official,
+                "enabled": pkg.enabled,
+                "rows": pkg.rows.iter().map(|row| json!({
+                    "rowId": row.declared.row_id,
+                    "moduleName": row.declared.module_name,
+                    "enabled": row.enabled,
+                })).collect::<Vec<_>>(),
+            })
+        };
+
+        // Third-party detail contributions and configuration surfaces. List
+        // contributions are mounted one at a time through `only` so one
+        // plugin cannot hide or reorder another plugin's entry.
+        match &self.navigation.view {
+            View::Package { name, .. } => {
+                if let Some(pkg) = self
+                    .manager
+                    .snapshot()
+                    .packages
+                    .iter()
+                    .find(|pkg| &pkg.name == name)
+                {
+                    let pkg_ref = package_ref(pkg);
+                    let subject = json!({ "kind": "bundle", "pkg": pkg_ref });
+                    slots.detail_actions.insert(
+                        name.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.actions",
+                            &subject,
+                            &format!("detail-actions-{name}"),
+                            32.0,
+                        ),
+                    );
+                    slots.detail_badges.insert(
+                        name.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.badge",
+                            &subject,
+                            &format!("detail-badge-{name}"),
+                            20.0,
+                        ),
+                    );
+                    slots.detail_sections.insert(
+                        name.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.section",
+                            &subject,
+                            &format!("detail-section-{name}"),
+                            80.0,
+                        ),
+                    );
+                }
+                let registered = slot_entries.iter().any(|entry| {
+                    entry.slot == "plugins.bundle.config"
+                        && entry.key.as_deref() == Some(name.as_str())
+                });
+                if registered {
+                    // The detail page shows bundle configs only for ledger bundles.
+                    self.ledger.bundles.insert(name.clone());
+                    let content = json!({
+                        "kind": "slot",
+                        "slot": "plugins.bundle.config",
+                        "key": name,
+                        "owner": { "view": "page" },
+                    });
+                    slots.bundle_configs.insert(
+                        name.clone(),
+                        vec![plugin_slot_surface(
+                            format!("bundle-config-{name}"),
+                            content,
+                            40.0,
+                        )],
+                    );
+                }
+            }
+            View::Row { name, row_id, .. } => {
+                if let Some(pkg) = self
+                    .manager
+                    .snapshot()
+                    .packages
+                    .iter()
+                    .find(|pkg| &pkg.name == name)
+                    && let Some(row) = pkg.rows.iter().find(|row| row.declared.row_id == *row_id)
+                {
+                    let pkg_ref = package_ref(pkg);
+                    let row_ref = json!({
+                        "rowId": row.declared.row_id,
+                        "moduleName": row.declared.module_name,
+                        "enabled": row.enabled,
+                    });
+                    let subject = json!({ "kind": "row", "pkg": pkg_ref, "row": row_ref });
+                    let key = format!("{name}#{row_id}");
+                    let detail_key = format!("row:{key}");
+                    slots.detail_actions.insert(
+                        detail_key.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.actions",
+                            &subject,
+                            &format!("detail-actions-{key}"),
+                            32.0,
+                        ),
+                    );
+                    slots.detail_badges.insert(
+                        detail_key.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.badge",
+                            &subject,
+                            &format!("detail-badge-{key}"),
+                            20.0,
+                        ),
+                    );
+                    slots.detail_sections.insert(
+                        detail_key,
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.section",
+                            &subject,
+                            &format!("detail-section-{key}"),
+                            80.0,
+                        ),
+                    );
+                    if slot_entries.iter().any(|entry| {
+                        entry.slot == "plugins.row.config"
+                            && entry.key.as_deref() == Some(key.as_str())
+                    }) {
+                        for (view, target) in [("page", true), ("summary", false)] {
+                            let content = json!({
+                                "kind": "slot",
+                                "slot": "plugins.row.config",
+                                "key": key,
+                                "owner": { "view": view },
+                            });
+                            let element = plugin_slot_surface(
+                                format!("row-config-{view}-{key}"),
+                                content,
+                                if view == "page" { 80.0 } else { 20.0 },
+                            );
+                            if target {
+                                slots.row_pages.insert(key.clone(), vec![element]);
+                            } else {
+                                slots.row_summaries.insert(key.clone(), vec![element]);
+                            }
+                        }
+                    }
+                }
+            }
+            View::Item { id } => {
+                let subject = json!({ "kind": "item", "id": id });
+                let detail_key = format!("item:{id}");
+                slots.detail_actions.insert(
+                    detail_key.clone(),
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.actions",
+                        &subject,
+                        &format!("detail-actions-item-{id}"),
+                        32.0,
+                    ),
+                );
+                slots.detail_badges.insert(
+                    detail_key.clone(),
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.badge",
+                        &subject,
+                        &format!("detail-badge-item-{id}"),
+                        20.0,
+                    ),
+                );
+                slots.detail_sections.insert(
+                    detail_key,
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.section",
+                        &subject,
+                        &format!("detail-section-item-{id}"),
+                        80.0,
+                    ),
+                );
+                for entry in slot_entries
+                    .iter()
+                    .filter(|entry| entry.slot == "plugins.item")
+                {
+                    let Some(entry_id) = &entry.id else { continue };
+                    for (view, summary) in [("page", false), ("summary", true)] {
+                        let content = json!({
+                            "kind": "slot",
+                            "slot": "plugins.item",
+                            "only": entry_id,
+                            "owner": { "view": view },
+                        });
+                        let element = plugin_slot_surface(
+                            format!("plugin-item-{view}-{id}-{entry_id}"),
+                            content,
+                            if summary { 20.0 } else { 80.0 },
+                        );
+                        if summary {
+                            slots
+                                .item_summaries
+                                .entry(id.clone())
+                                .or_default()
+                                .push(element);
+                        } else {
+                            slots
+                                .item_pages
+                                .entry(id.clone())
+                                .or_default()
+                                .push(element);
+                        }
+                    }
+                }
+            }
+            View::List | View::More => {}
         }
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
