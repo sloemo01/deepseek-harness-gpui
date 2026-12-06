@@ -1696,6 +1696,12 @@ impl Window {
         RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(callback));
     }
 
+    /// Observe submission of this scene to the native GPU surface. Register during drawing.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn observe_scene_presentation(&mut self, observer: fn()) {
+        self.next_frame.scene.presentation_observers.push(observer);
+    }
+
     /// Schedule a frame to be drawn on the next animation frame.
     ///
     /// This is useful for elements that need to animate continuously, such as a video player or an animated GIF.

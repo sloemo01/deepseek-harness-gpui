@@ -192,7 +192,12 @@ impl GpuRenderer {
         self.log_memory_stats(atlas);
         self.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
-        mark_first_frame_presented();
+        {
+            mark_first_frame_presented();
+            for observer in &scene.presentation_observers {
+                observer();
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]
