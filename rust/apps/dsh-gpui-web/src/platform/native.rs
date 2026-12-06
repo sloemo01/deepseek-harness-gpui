@@ -183,6 +183,7 @@ const ICU_ZONE_NAMES: &[(&str, &str)] = &[
     ("Pacific/Pohnpei", "Pacific/Ponape"),
     ("Pacific/Samoa", "Pacific/Pago_Pago"),
     ("Pacific/Yap", "Pacific/Truk"),
+    ("US/Pacific", "America/Los_Angeles"),
 ];
 
 /// Matches `Intl.NumberFormat` unit style "long" for the shipped locales.
