@@ -234,14 +234,14 @@ struct PathTargets {
     bind_group: wgpu::BindGroup,
 }
 
-/// A backdrop capture with its mip chain, and the two small targets its blur
-/// alternates between. Every blurred surface on screen keeps its own.
+/// A backdrop capture with its mip chain. Blurs too small to use a mip level
+/// also keep the two small targets their blur alternates between.
 struct BackdropTargets {
     capture_size: [i32; 2],
     blur_size: [i32; 2],
     level: i32,
-    /// The capture, then the two blur targets.
-    textures: [wgpu::Texture; 3],
+    capture: wgpu::Texture,
+    blur: Option<[wgpu::Texture; 2]>,
     used: bool,
 }
 
@@ -1078,32 +1078,34 @@ impl SceneRenderer {
                     capture_size,
                     blur_size,
                     level,
-                    textures: [
-                        Self::target(
-                            device,
-                            "backdrop capture",
-                            self.surface_format,
-                            as_u32(capture_size),
-                            level as u32 + 1,
-                            1,
-                        ),
-                        Self::target(
-                            device,
-                            "backdrop blur",
-                            self.surface_format,
-                            as_u32(blur_size),
-                            1,
-                            1,
-                        ),
-                        Self::target(
-                            device,
-                            "backdrop blur",
-                            self.surface_format,
-                            as_u32(blur_size),
-                            1,
-                            1,
-                        ),
-                    ],
+                    capture: Self::target(
+                        device,
+                        "backdrop capture",
+                        self.surface_format,
+                        as_u32(capture_size),
+                        level as u32 + 1,
+                        1,
+                    ),
+                    blur: (level == 0).then(|| {
+                        [
+                            Self::target(
+                                device,
+                                "backdrop blur",
+                                self.surface_format,
+                                as_u32(blur_size),
+                                1,
+                                1,
+                            ),
+                            Self::target(
+                                device,
+                                "backdrop blur",
+                                self.surface_format,
+                                as_u32(blur_size),
+                                1,
+                                1,
+                            ),
+                        ]
+                    }),
                     used: true,
                 });
                 self.backdrop_targets.len() - 1
@@ -1122,17 +1124,25 @@ impl SceneRenderer {
             0.,
             None,
         );
-        for _ in 0..level {
-            self.push_backdrop_uniform(full, [0., 0., 1., 1.], [0.; 2], 0., 0., None);
-        }
         let steps = [
             [1. / blur_size[0] as f32, 0.],
             [0., 1. / blur_size[1] as f32],
         ];
-        for (pass, step) in steps.into_iter().enumerate() {
-            // Sigma in texels of the blur targets along this pass.
-            let pass_sigma = sigma / (span[pass] * step[pass]);
-            self.push_backdrop_uniform(full, [0.; 4], step, pass_sigma, 0., None);
+        let pass_sigma = |pass: usize| sigma / (span[pass] * steps[pass][pass]);
+        let fused = sigma > 0.0 && level > 0;
+        for mip in 1..=level {
+            if fused && mip == level {
+                self.push_backdrop_uniform(full, [0.; 4], steps[0], pass_sigma(0), 0., None);
+            } else {
+                self.push_backdrop_uniform(full, [0., 0., 1., 1.], [0.; 2], 0., 0., None);
+            }
+        }
+        if sigma > 0.0 && !fused {
+            for (pass, step) in steps.into_iter().enumerate() {
+                // Sigma in texels of the blur targets along this pass.
+                let pass_sigma = sigma / (span[pass] * step[pass]);
+                self.push_backdrop_uniform(full, [0.; 4], step, pass_sigma, 0., None);
+            }
         }
         self.push_backdrop_uniform(
             [
@@ -1142,8 +1152,8 @@ impl SceneRenderer {
                 1. - 2. * y / vy,
             ],
             [left, top, span[0], span[1]],
-            [0.; 2],
-            0.,
+            if fused { steps[1] } else { [0.; 2] },
+            if fused { pass_sigma(1) } else { 0. },
             0.,
             Some(quad),
         );
@@ -1570,9 +1580,10 @@ impl SceneRenderer {
                 .map_or(0, |_| pixels * 4 * self.path_samples as usize);
         }
         for targets in &self.backdrop_targets {
-            stats.backdrop_capture_bytes += texture_bytes(&targets.textures[0]);
-            stats.backdrop_blur_bytes +=
-                texture_bytes(&targets.textures[1]) + texture_bytes(&targets.textures[2]);
+            stats.backdrop_capture_bytes += texture_bytes(&targets.capture);
+            if let Some(blur) = &targets.blur {
+                stats.backdrop_blur_bytes += texture_bytes(&blur[0]) + texture_bytes(&blur[1]);
+            }
         }
         stats.instance_buffer_bytes = self
             .instance_buffer
@@ -1720,7 +1731,7 @@ impl SceneRenderer {
                             aspect: wgpu::TextureAspect::All,
                         },
                         wgpu::TexelCopyTextureInfo {
-                            texture: &targets.textures[0],
+                            texture: &targets.capture,
                             mip_level: 0,
                             origin: wgpu::Origin3d::ZERO,
                             aspect: wgpu::TextureAspect::All,
@@ -1762,7 +1773,7 @@ impl SceneRenderer {
                     pass.draw(0..4, 0..1);
                     record += 1;
                 };
-                let capture = &targets.textures[0];
+                let capture = &targets.capture;
                 if let Some(frame_bind_group) = frame_bind_group {
                     pass(
                         "backdrop capture",
@@ -1771,28 +1782,34 @@ impl SceneRenderer {
                         &self.pipelines.backdrop_copy,
                     );
                 }
+                let fused = blurred && targets.level > 0;
                 for level in 1..=targets.level as u32 {
                     let source = self.texture_bind_group(
                         device,
                         &level_view(capture, level - 1),
                         &self.samplers.mirror,
                     );
+                    let horizontal = fused && level == targets.level as u32;
                     pass(
                         "backdrop mip",
                         &level_view(capture, level),
                         &source,
-                        &self.pipelines.backdrop_copy,
+                        if horizontal {
+                            &self.pipelines.backdrop_blur
+                        } else {
+                            &self.pipelines.backdrop_copy
+                        },
                     );
                 }
-                if blurred {
+                if blurred && !fused {
+                    let blur = targets.blur.as_ref().expect("full-size blur targets exist");
                     let sources = [
-                        level_view(capture, targets.level as u32),
-                        targets.textures[1].create_view(&Default::default()),
+                        level_view(capture, 0),
+                        blur[0].create_view(&Default::default()),
                     ];
                     for (pass_index, source) in sources.iter().enumerate() {
                         let source = self.texture_bind_group(device, source, &self.samplers.mirror);
-                        let target =
-                            targets.textures[pass_index + 1].create_view(&Default::default());
+                        let target = blur[pass_index].create_view(&Default::default());
                         pass(
                             "backdrop blur",
                             &target,
@@ -1835,12 +1852,20 @@ impl SceneRenderer {
                 ..
             } => {
                 let targets = &self.backdrop_targets[targets];
-                // Copy, mip levels, two blur passes, then the composite.
-                let record = uniforms + 1 + targets.level as u32 + 2;
-                let source = if blurred {
-                    targets.textures[2].create_view(&Default::default())
+                let fused = blurred && targets.level > 0;
+                let blur_records = u32::from(blurred && !fused) * 2;
+                let record = uniforms + 1 + targets.level as u32 + blur_records;
+                let source = if fused {
+                    targets.capture.create_view(&wgpu::TextureViewDescriptor {
+                        base_mip_level: targets.level as u32,
+                        mip_level_count: Some(1),
+                        ..Default::default()
+                    })
+                } else if blurred {
+                    targets.blur.as_ref().expect("full-size blur targets exist")[1]
+                        .create_view(&Default::default())
                 } else {
-                    targets.textures[0].create_view(&wgpu::TextureViewDescriptor {
+                    targets.capture.create_view(&wgpu::TextureViewDescriptor {
                         mip_level_count: Some(1),
                         ..Default::default()
                     })

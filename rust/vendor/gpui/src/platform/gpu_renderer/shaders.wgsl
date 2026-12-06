@@ -1076,7 +1076,19 @@ fn fs_backdrop_composite(input: BackdropVarying) -> @location(0) vec4<f32> {
     let distance = shaped_quad_sdf(abs(local) - half_size + radius, radius, backdrop.smooth_corners != 0u);
     let coverage = saturate(0.5 - distance);
     let uv = (position - backdrop.sample_rect.xy) / backdrop.sample_rect.zw;
-    let color = textureSampleLevel(t_sprite, s_sprite, uv, 0.0).rgb;
+    var color = textureSampleLevel(t_sprite, s_sprite, uv, 0.0).rgb;
+    if (backdrop.sigma > 0.0) {
+        let reach = min(i32(ceil(3.0 * backdrop.sigma)), 32);
+        var sum = vec4<f32>(0.0);
+        var weight_sum = 0.0;
+        for (var i = -reach; i <= reach; i += 1) {
+            let x = f32(i) / backdrop.sigma;
+            let weight = exp(-0.5 * x * x);
+            sum += textureSampleLevel(t_sprite, s_sprite, uv + f32(i) * backdrop.step, 0.0) * weight;
+            weight_sum += weight;
+        }
+        color = (sum / weight_sum).rgb;
+    }
     let gray = dot(color, vec3<f32>(0.213, 0.715, 0.072));
     return vec4<f32>(mix(vec3<f32>(gray), color, backdrop.material.x), coverage * backdrop.material.y);
 }
