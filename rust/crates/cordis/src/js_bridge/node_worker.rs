@@ -70,7 +70,10 @@ impl Default for NodeJsBridgeConfig {
         Self {
             node_bin: PathBuf::from("node"),
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
-            node_args: Vec::new(),
+            // V8 otherwise retains a large young generation in every mostly
+            // idle plugin worker. Four MiB semi-spaces keep the worker's
+            // footprint proportional to the plugin heap it really uses.
+            node_args: vec!["--max-semi-space-size=4".into()],
             config_eval_anchor: None,
         }
     }
