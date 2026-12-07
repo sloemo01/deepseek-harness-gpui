@@ -32,7 +32,7 @@ The hardest part of this rewrite is not the shell — it is plugins. DeepSeek Ha
 
 The detail matters because it destroys naive plans. Selector-targeting CSS appears in **46.4% of all repos**. 13,707 plugins append directly to `document.body`/`head`. 9,767 use `querySelector`. 7,174 read `getBoundingClientRect`. 4,140 run a `MutationObserver`. 6,804 use `localStorage`. 1,834 use canvas, 524 use WebGL, 553 inject iframes. The most popular plugin slots in the market are `settings.section` (6,382 plugins), `shell.overlay`, `sidebar.panellist`, `sidebar.footer.action`, `conversation.input.dock`, and `conversation.view`.
 
-Conclusion the architecture is built on: **the DOM is not an edge case — it is the market.** Any design that only supports clean React slots abandons the majority of what users actually install. The full data is in [MARKET-SCAN-REPORT.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md).
+Conclusion the architecture is built on: **the DOM is not an edge case — it is the market.** Any design that only supports clean React slots abandons the majority of what users actually install. The full data is in [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md).
 
 ## The plugin architecture: three render tiers, three ownership states
 
@@ -90,7 +90,41 @@ The WASM engine demonstrates the discipline in miniature: the browser client boo
 
 ## Correctness engineering: the zero-bug mandate
 
-An exhaustive audit — every one of the 136 source files in the native app, host, and web bridge, 83,696 lines — produced the committed [ZERO-BUG-MANDATE-AUDIT.md](rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md): 28 concrete defects with file, line, severity, and fix direction, being executed in severity order. The audit caught real classes of bugs: a multibyte string panic reachable through CJK/emoji mention edits, UI-thread-blocking synchronous storage writes, an infinite animation-frame loop when surfaces mount before the host connects, unbounded caches growing forever across long sessions, and geometry-measurement defects collapsing plugin surfaces. Fixing them is not optional polish — it is the mandate.
+An exhaustive audit — every one of the 136 source files in the native app, host, and web bridge, 83,696 lines — produced the committed [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md): 28 concrete defects with file, line, severity, and fix direction, being executed in severity order. The audit caught real classes of bugs: a multibyte string panic reachable through CJK/emoji mention edits, UI-thread-blocking synchronous storage writes, an infinite animation-frame loop when surfaces mount before the host connects, unbounded caches growing forever across long sessions, and geometry-measurement defects collapsing plugin surfaces. Fixing them is not optional polish — it is the mandate.
+
+## How the engineering differs from the oracle
+
+These are deliberate architectural departures — places where the rewrite is not a copy but a correction.
+
+**No daemon, ever.** Every launch is self-contained. There is no persistent background service, no auto-respawn, no hidden process keeping state warm. When the user quits, everything is gone. opencode-rune's warm-start numbers are daemon-assisted; this project's are not.
+
+**No cached or staged content.** First paint is genuine fresh execution — no stale frames, no skeleton screens pretending to be content, no fake input readiness. If a plugin's UI takes 300ms to execute, its geometry is reserved from frame 1 and the real content appears in place; nothing counterfeit is ever shown.
+
+**The pre-Host composer.** In the oracle, the input box exists only after the entire JavaScript backend has booted, the plugin runtime has hydrated, and the UI has mounted — seconds of dead time. Here the composer is native and accepts keystrokes at ~278ms warm / 272ms cold measured, before the backend is even up; input buffers and fires the moment the session goes live. Typing is never blocked by infrastructure.
+
+**Session-open click-to-content in 23.5ms.** opencode-rune measures 552ms for the same action. Session transcripts are projected incrementally by the Rust backend and rendered as native rows; there is no re-hydration of a web app per session switch.
+
+**Streaming that doesn't tax the UI thread.** In the oracle, every streamed token passes through the shared web runtime. Here, streaming deltas append into bounded native row projections; the renderer holds 60–120fps during long generations, and scrollback memory is windowed rather than cumulative.
+
+**Trash semantics done right.** Delete-forever strips pin/sidebar metadata only after the session log deletion is confirmed — the oracle's ordering can orphan metadata on failure. Permanent deletion is atomic with respect to its metadata, per an explicit correctness spec.
+
+**Bounded everything.** Transcript rows, terminal scrollback, catalog caches, media, diagnostics, host history, request residency — every growth point in the app has an explicit bound, because the oracle's unbounded growth is precisely the operational pain that motivated this rewrite. The oracle leaks ~5.5MB per turn in long soaks and white-screens; this project treats leaks as defects with an owner and a verdict process.
+
+**Event-driven, not polled.** The bridge, the bootstrap, and the plugin lifecycle are event-driven. There are no production polling loops burning idle CPU — a poll loop found in the audit is treated as a bug to delete, not a mechanism to keep.
+
+**Negative results are recorded permanently.** When an optimization idea is measured and found worthless, the measurement is committed so the idea is never re-proposed. Example: multi-call Mach-O preloading (~8–16ms ceiling) and order-file/F_RDADVISE (~16ms ceiling) are recorded dead ends — the team does not re-litigate them.
+
+## Engineering notebook
+
+Concrete artifacts of the measurement-first culture, each verified in the packaged application:
+
+- **Memory cuts with commit-level evidence**: V8 young-generation cap in the host worker cut backend RSS 457→356MB at zero boot cost; GPU backdrop eviction with region copy, compact glyph instances, compact element-state keys, demand-sized monochrome atlas, and scene primitive indexing cut shell memory from 70+MB to ~45MB; backdrop blur passes fused and downsampled.
+- **The JSC spike that set the architecture**: 40 representative plugins across 120 slots evaluated in embedded JavaScriptCore in **7.5ms total using 9MB** — the measurement that proved tier-1 native plugin rendering was physically plausible before a line of it was built.
+- **First frame at the hardware floor**: ~160ms warm, at the measured AppKit window floor for the machine; the honest impossibles are written down — purge-cold below ~220ms is impossible because the OS/dyld floor is measured at 220ms on a 70KB empty binary before any application code executes.
+- **The extraction pipeline**: `rust/tools/extract-ui-spec.mjs` dumps every visible element of the live oracle — exact computed styles, sub-pixel geometry, SVG icon geometry/fills/strokes, pseudo-elements, 1,051 CSS design-token variables, 57 keyframe animations, interaction-state probes, motion timings — into machine-readable specs, and `rust/tools/diff-ui-specs.py` numerically diffs oracle-vs-clone element-by-element. Visual parity is a number, not an opinion.
+- **Canonical benchmark harnesses**: `tools/launch-bench.py` and `tools/warm-gate.py` produce the timing marks every speed claim cites, with `shell.live` as a first-class gate; a plugin-cohort benchmark measures the plugins-loaded tax with real plugins, not synthetic ones.
+- **Correctness archaeology**: the audit trail includes a multibyte preview-text slice panic that killed the whole app on em-dash/CJK/emoji boundaries, emoji clipping caused by Apple Color Emoji's nonlinear side bearings (fixed by measuring exact raster size), a legacy `US/Pacific` timezone alias that blocked sending entirely, and permission-preset flips that discarded user selection — each root-caused, fixed, and given a regression test.
+- **The gates the project holds itself to**: input.ready 200ms warm / 450ms purge-cold p90; shell.live/content.live 300/650ms; first tier-2 plugin pixel 500/1000ms; send-live 600/1200ms; host tree 45MB idle with no JS plane, 120MB with it; 50 plugins versus 0 must measure within noise on every mark.
 
 ## What works today
 
@@ -101,6 +135,7 @@ Verified in the packaged native application with real model turns against the li
 - **Plugin infrastructure** — install-time classification, the zero-copy tier index, an event-driven teardown-safe bridge lifecycle, persistent plugin storage (`localStorage`/IndexedDB survive restarts through a deterministic origin), single-process WebContent consolidation.
 - **Terminal execution** — real shell processes with a live prompt in the native app.
 - **The WASM browser engine** — vendored GPUI compiling to `wasm32-unknown-unknown`, the application rendering through GPUI itself in the browser, keyless end-to-end composer turns with IME composition, paste, and streamed transcripts.
+- **UX depth beyond the oracle in places** — steering submissions (send-while-streaming appears immediately), inline compaction summaries in chat, the tab-affordance chip in composer ghost text, oracle-spacing parity passes across settings/permissions/dialogs/scrollbars.
 - **Measurement tooling** — oracle UI extraction (`rust/tools/extract-ui-spec.mjs` dumps every element's computed styles, sub-pixel geometry, SVG icon geometry, 1,051 design tokens, 57 keyframe animations from the live oracle) and numerical diffing (`rust/tools/diff-ui-specs.py`) so visual parity is machine-verified element-by-element rather than eyeballed.
 
 ## What is not done yet
@@ -116,15 +151,15 @@ Honest gaps, in rough priority order:
 
 ## Documentation
 
-The architecture documentation lives in [rust/apps/dsh-gpui-web/docs/architecture/](rust/apps/dsh-gpui-web/docs/architecture/):
+The architecture documentation lives in [rust/apps/dsh-gpui-web/docs/architecture/](https://github.com/sloemo01/deepseek-harness-gpui/tree/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/):
 
-- [MASTER-PLAN.md](rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md) — the master implementation plan and architecture rulings
-- [MARKET-SCAN-REPORT.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md) — the complete 29,657-repo market analysis
-- [WALLS-AND-BREAKTHROUGHS.md](rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md) — the eight performance walls and how each breaks
-- [NEON-WIRING-BLUEPRINT.md](rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md) — the shared-overlay wiring blueprint
-- [ZERO-BUG-MANDATE-AUDIT.md](rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md) — the exhaustive defect audit
-- [MARKET-TOP10-MATRIX.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md) — the top-10 plugin compatibility matrix
-- [COLD-START-BEFORE-BASELINE.md](rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md) — the independent speed baseline
+- [MASTER-PLAN.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md) — the master implementation plan and architecture rulings
+- [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md) — the complete 29,657-repo market analysis
+- [WALLS-AND-BREAKTHROUGHS.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md) — the eight performance walls and how each breaks
+- [NEON-WIRING-BLUEPRINT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md) — the shared-overlay wiring blueprint
+- [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md) — the exhaustive defect audit
+- [MARKET-TOP10-MATRIX.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md) — the top-10 plugin compatibility matrix
+- [COLD-START-BEFORE-BASELINE.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md) — the independent speed baseline
 
 Use the upstream [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) repository for the current supported product.
 

@@ -32,7 +32,7 @@ DeepSeek Harness 是一个构建于万物皆插件架构（Cordis）之上的开
 
 细节至关重要，因为它摧毁天真的计划。针对选择器的 CSS 出现在**所有仓库的 46.4%** 中。13,707 个插件直接 append 到 `document.body`/`head`。9,767 个使用 `querySelector`。7,174 个读取 `getBoundingClientRect`。4,140 个运行 `MutationObserver`。6,804 个使用 `localStorage`。1,834 个使用 canvas，524 个使用 WebGL，553 个注入 iframe。市场中最流行的插件槽位是 `settings.section`（6,382 个插件）、`shell.overlay`、`sidebar.panellist`、`sidebar.footer.action`、`conversation.input.dock` 和 `conversation.view`。
 
-架构建立的结论：**DOM 不是边缘情况——它就是市场。** 任何只支持干净 React 槽位的设计都抛弃了用户实际安装内容的大多数。完整数据见 [MARKET-SCAN-REPORT.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)。
+架构建立的结论：**DOM 不是边缘情况——它就是市场。** 任何只支持干净 React 槽位的设计都抛弃了用户实际安装内容的大多数。完整数据见 [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)。
 
 ## 插件架构：三个渲染层级，三种所有权状态
 
@@ -90,7 +90,41 @@ WASM 引擎以缩影展示了这种纪律：浏览器客户端以约 14MiB 线�
 
 ## 正确性工程：零缺陷 mandate
 
-一次详尽的审计——原生应用、宿主与 Web 桥的全部 136 个源文件、83,696 行——产生了已提交的 [ZERO-BUG-MANDATE-AUDIT.md](rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)：28 个具体缺陷，带文件、行号、严重级别与修复方向，正按严重级别顺序执行。审计捕获了真实的缺陷类别：可通过 CJK/emoji 提及编辑触发的多字节字符串 panic、UI 线程阻塞的同步存储写入、表面在宿主连接前挂载时的无限动画帧循环、跨长会话永远增长的无界缓存，以及压塌插件表面的几何测量缺陷。修复它们不是可选的打磨——而是 mandate。
+一次详尽的审计——原生应用、宿主与 Web 桥的全部 136 个源文件、83,696 行——产生了已提交的 [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)：28 个具体缺陷，带文件、行号、严重级别与修复方向，正按严重级别顺序执行。审计捕获了真实的缺陷类别：可通过 CJK/emoji 提及编辑触发的多字节字符串 panic、UI 线程阻塞的同步存储写入、表面在宿主连接前挂载时的无限动画帧循环、跨长会话永远增长的无界缓存，以及压塌插件表面的几何测量缺陷。修复它们不是可选的打磨——而是 mandate。
+
+## 工程上与 oracle 的差异
+
+这些是深思熟虑的架构偏离——在这些地方，重写不是复制而是纠正。
+
+**永远没有守护进程。** 每次启动都是自包含的。没有持久后台服务、没有自动重生、没有隐藏进程保持状态温热。用户退出时，一切消失。opencode-rune 的热启动数字有守护进程加持；本项目的没有。
+
+**没有缓存或预制内容。** 首帧是真实的新鲜执行——没有陈旧帧、没有伪装成内容的骨架屏、没有虚假的输入就绪。如果插件的 UI 需要 300ms 执行，其几何从第 1 帧预留，真实内容就地出现；永不展示任何伪造物。
+
+**前置 Host 的 composer。** 在 oracle 中，输入框只有在整个 JavaScript 后端启动、插件运行时水合、UI 挂载之后才存在——数秒的死时间。这里的 composer 是原生的，实测热启动约 278ms / 冷启动 272ms 即接受击键，此时后端甚至尚未启动；输入被缓冲，在会话上线的那一刻发出。输入永远不会被基础设施阻塞。
+
+**会话打开点击到内容 23.5ms。** opencode-rune 对同一操作测量为 552ms。会话转录由 Rust 后端增量投影并渲染为原生行；不存在每次会话切换时 Web 应用的重新水合。
+
+**不向 UI 线程征税的流式输出。** 在 oracle 中，每个流式 token 都经过共享 Web 运行时。这里，流式增量追加到有界的原生行投影中；长生成期间渲染器保持 60–120fps，回滚内存是窗口化的而非累积的。
+
+**正确实现的回收站语义。** 永久删除只在会话日志删除被确认之后才剥离 pin/侧栏元数据——oracle 的顺序在失败时可能留下孤儿元数据。永久删除相对于其元数据是原子的，遵循明确的正确性规范。
+
+**一切皆有界。** 转录行、终端回滚、目录缓存、媒体、诊断、宿主历史、请求驻留——应用中每个增长点都有明确界限，因为 oracle 的无界增长正是激发这次重写的运维痛点。oracle 在长时浸泡中每轮泄漏约 5.5MB 并白屏；本项目把泄漏视为有负责人和判定流程的缺陷。
+
+**事件驱动，而非轮询。** 桥、引导与插件生命周期都是事件驱动的。没有消耗空闲 CPU 的生产轮询循环——审计中发现的轮询循环被视为要删除的 bug，而非要保留的机制。
+
+**负面结果永久记录。** 当一个优化想法被测量并发现无价值时，测量结果被提交，使该想法永远不会被重新提出。示例：多调用 Mach-O 预加载（约 8–16ms 上限）与 order-file/F_RDADVISE（约 16ms 上限）是被记录的死路——团队不会重新争论它们。
+
+## 工程笔记
+
+测量优先文化的具体产物，每一项都在打包应用中验证：
+
+- **带提交级证据的内存削减**：宿主 worker 中的 V8 年轻代上限将后端 RSS 削减 457→356MB，零启动成本；GPU 背景逐出与区域复制、紧凑字形实例、紧凑元素状态键、按需尺寸单色图集与场景图元索引将 shell 内存从 70+MB 削减到约 45MB；背景模糊通道融合并降采样。
+- **奠定架构的 JSC 尖峰实验**：40 个代表性插件横跨 120 个槽位，在嵌入式 JavaScriptCore 中求值共 **7.5ms、占用 9MB**——这项测量在任何一行代码写出之前证明了 tier-1 原生插件渲染在物理上可行。
+- **首帧处于硬件地板**：热启动约 160ms，处于该机实测的 AppKit 窗口地板；诚实的不可能性被写下——purge-cold 低于约 220ms 不可能，因为 OS/dyld 地板在一个 70KB 空二进制上实测为 220ms，此时任何应用代码尚未执行。
+- **抽取流水线**：`rust/tools/extract-ui-spec.mjs` 把 live oracle 的每个可见元素——精确计算样式、亚像素几何、SVG 图标几何/填充/描边、伪元素、1,051 个 CSS 设计令牌变量、57 个关键帧动画、交互状态探针、动效计时——导出为机器可读规格，`rust/tools/diff-ui-specs.py` 逐元素数值比对 oracle 与克隆。视觉对等是数字而非观点。
+- **规范基准线束**：`tools/launch-bench.py` 与 `tools/warm-gate.py` 产生每个速度声明引用的计时标记，以 `shell.live` 为一等门禁；插件群组基准用真实插件而非合成插件测量插件加载税。
+- **正确性考古**：审计线索包括一个在 em-dash/CJK/emoji 边界杀死整个应用的多字节预览文本切片 panic、由 Apple Color Emoji 非线性侧承间导致的 emoji 裁剪（通过测量精确栅格尺寸修复）、完全阻止发送的遗留 `US/Pacific` 时区别名，以及丢弃用户选择的权限预设翻转——每个都被根因、修复并配有回归测试。
+- **项目自我要求的门禁**：input.ready 热启动 200ms / purge-cold 450ms p90；shell.live/content.live 300/650ms；首个 tier-2 插件像素 500/1000ms；发送就绪 600/1200ms；宿主树无 JS 平面空闲 45MB、有则 120MB；50 个插件对比 0 个在每个标记上必须处于噪声范围内。
 
 ## 目前已可用的部分
 
@@ -101,6 +135,7 @@ WASM 引擎以缩影展示了这种纪律：浏览器客户端以约 14MiB 线�
 - **插件基础设施**——安装时分类、零拷贝层级索引、事件驱动且拆卸安全的桥生命周期、持久化插件存储（localStorage/IndexedDB 通过确定性 origin 跨重启存活）、单进程 WebContent 整合。
 - **终端执行**——原生应用中真实 shell 进程与 live prompt。
 - **WASM 浏览器引擎**——vendored GPUI 编译到 `wasm32-unknown-unknown`，应用通过 GPUI 本身在浏览器中渲染，免密钥端到端 composer 轮次，含 IME 组合、粘贴与流式转录。
+- **在多处超越 oracle 的 UX 深度**——转向提交（流式中发送立即显示）、聊天中的内联压缩摘要、composer 幽灵文本中的 tab 功能 chip、横跨设置/权限/对话框/滚动条的 oracle 间距对等 pass。
 - **测量工具**——oracle UI 抽取（`rust/tools/extract-ui-spec.mjs` 从 live oracle 导出每个元素的计算样式、亚像素几何、SVG 图标几何、1,051 个设计令牌、57 个关键帧动画）与数值比对（`rust/tools/diff-ui-specs.py`），使视觉对等逐元素机器验证而非目测。
 
 ## 尚未完成的部分
@@ -116,15 +151,15 @@ WASM 引擎以缩影展示了这种纪律：浏览器客户端以约 14MiB 线�
 
 ## 文档
 
-架构文档位于 [rust/apps/dsh-gpui-web/docs/architecture/](rust/apps/dsh-gpui-web/docs/architecture/)：
+架构文档位于 [rust/apps/dsh-gpui-web/docs/architecture/](https://github.com/sloemo01/deepseek-harness-gpui/tree/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/)：
 
-- [MASTER-PLAN.md](rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md)——总体实施计划与架构裁决
-- [MARKET-SCAN-REPORT.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)——完整的 29,657 仓库市场分析
-- [WALLS-AND-BREAKTHROUGHS.md](rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md)——八堵性能墙及各自的突破方式
-- [NEON-WIRING-BLUEPRINT.md](rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md)——共享叠加层接线蓝图
-- [ZERO-BUG-MANDATE-AUDIT.md](rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)——详尽的缺陷审计
-- [MARKET-TOP10-MATRIX.md](rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md)——前 10 插件兼容性矩阵
-- [COLD-START-BEFORE-BASELINE.md](rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md)——独立速度基线
+- [MASTER-PLAN.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md)——总体实施计划与架构裁决
+- [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)——完整的 29,657 仓库市场分析
+- [WALLS-AND-BREAKTHROUGHS.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md)——八堵性能墙及各自的突破方式
+- [NEON-WIRING-BLUEPRINT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md)——共享叠加层接线蓝图
+- [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)——详尽的缺陷审计
+- [MARKET-TOP10-MATRIX.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md)——前 10 插件兼容性矩阵
+- [COLD-START-BEFORE-BASELINE.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md)——独立速度基线
 
 请使用上游 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 仓库获取当前受支持的产品。
 
