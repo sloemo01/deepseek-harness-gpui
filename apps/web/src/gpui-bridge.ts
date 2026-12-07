@@ -250,6 +250,11 @@ interface OutletProps {
   SessionProvider: (props: { session: object; children: ReactNode }) => ReactNode
 }
 
+/** Slim root: keeps slot machinery alive without mounting Oracle's full layout tree. */
+function SlimAnchorRoot(props: OutletProps): ReactNode {
+  return props.renderSlot('gpui.bridge.outlet' as never, {})
+}
+
 /** Renders the shown surface into the frame through the original slot renderer. */
 function BridgeOutlet(props: OutletProps): ReactNode {
   return [createElement(surfaces.Outlet, { ...props, key: 'frames' }), createElement(SettingsOutlet, { ...props, key: 'settings' })]
@@ -336,8 +341,18 @@ async function boot(ctx: Context): Promise<void> {
   if (host.parentElement === null) document.body.append(host)
   installGhostHost(host)
   const slots = ctx.get('slots') as Context['slots']
-  slots.inject('shell.overlay' as never, () => slots.register(
-    { name: 'shell.overlay', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
+  slots.inject('root', () => slots.register(
+    {
+      name: 'root',
+      id: 'gpui.slim-anchor',
+      priority: -1000,
+      registrant: BRIDGE_REGISTRANT,
+      children: { 'gpui.bridge.outlet': { kind: 'list', scope: 'root' } },
+    } as never,
+    SlimAnchorRoot as never,
+  ) as never)
+  slots.inject('gpui.bridge.outlet' as never, () => slots.register(
+    { name: 'gpui.bridge.outlet', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
     BridgeOutlet as never,
   ) as never)
   ctx.on('slots/changed', (key: string) => {
