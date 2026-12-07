@@ -891,6 +891,14 @@ pub fn install_desktop_early_remote(
     );
     router
         .register_early(
+            "session/events",
+            Arc::new(EarlySessionEvents {
+                surface: surface.clone(),
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    router
+        .register_early(
             "session/list",
             Arc::new(EarlySessionList {
                 surface,
@@ -925,6 +933,26 @@ impl dsh_host::rpc::EarlyEndpoint for EarlySessionList {
             .clone()
             .flatten()?;
         let value = self.surface.session_list(&fingerprint).await?;
+        Some(Ok(Some(value)))
+    }
+}
+
+/// `session/events` before the backend opens: the newest history page of a
+/// top-level Session from its stored log, so a client can show the
+/// transcript while its `session/follow` waits for the backend. Other
+/// requests defer to the backend.
+struct EarlySessionEvents {
+    surface: Arc<dsh_app_web::backend::EarlySurface>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlySessionEvents {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        let args = payload.as_ref()?.get("args")?.as_object()?;
+        if args.len() != 1 {
+            return None;
+        }
+        let value = self.surface.session_events(args.get("request")?).await?;
         Some(Ok(Some(value)))
     }
 }
@@ -1245,6 +1273,87 @@ mod tests {
             deferred.await.unwrap()["result"],
             json!({"ok": true, "value": {"items": []}})
         );
+    }
+
+    #[tokio::test]
+    async fn early_session_events_answer_the_newest_page_as_the_backend_does() {
+        let root = tempfile::tempdir().unwrap();
+        let stores = dsh_app_web::backend::BackendStores::open(root.path())
+            .await
+            .expect("stores open");
+        let mut full = RpcRouter::new(Arc::new(Admit));
+        install_desktop_remote_with(
+            &mut full,
+            root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            DesktopEarlyState {
+                stores: Some(stores.clone()),
+                ..DesktopEarlyState::default()
+            },
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let full = Arc::new(HostState::new(full));
+        let created = unary(
+            full.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"))
+            .to_owned();
+        for title in ["First", "Second"] {
+            let renamed = unary(
+                full.clone(),
+                "session/rename",
+                json!({"request":{"sessionId":id,"title":title}}),
+            )
+            .await;
+            assert_eq!(renamed["result"]["ok"], json!(true), "{renamed}");
+        }
+        let newest = json!({"request":{"address":{"kind":"session","sessionId":id},"maxMessages":8}});
+        let expected = unary(full.clone(), "session/events", newest.clone()).await;
+        assert!(
+            expected["result"]["value"]["records"]
+                .as_array()
+                .is_some_and(|records| !records.is_empty()),
+            "{expected}"
+        );
+
+        let (_composed, composition) = tokio::sync::watch::channel(None);
+        let early = install_desktop_early_remote(
+            RpcRouter::new(Arc::new(Admit)),
+            root.path(),
+            stores,
+            composition,
+        )
+        .expect("early surface installs");
+        let (state, _installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        let answered = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state.clone(), "session/events", newest),
+        )
+        .await
+        .expect("the early surface answers without the full surface");
+        assert_eq!(answered["result"], expected["result"]);
+        // An older page and an unknown Session wait for the backend.
+        for request in [
+            json!({"request":{"address":{"kind":"session","sessionId":id},"beforeSeq":1}}),
+            json!({"request":{"address":{"kind":"session","sessionId":"missing"}}}),
+        ] {
+            let deferred = tokio::spawn(unary(state.clone(), "session/events", request));
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            assert!(!deferred.is_finished());
+            deferred.abort();
+        }
     }
 
     #[tokio::test]

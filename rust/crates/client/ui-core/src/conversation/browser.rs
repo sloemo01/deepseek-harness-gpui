@@ -322,21 +322,28 @@ impl TranscriptProjection {
                 assistant_stream,
                 ..
             } => {
-                self.rows.clear();
-                self.seen_sequences.clear();
-                self.turn_starts.clear();
-                self.turn_ends.clear();
-                self.live_attempt_id = None;
-                self.live_blocks.clear();
-                for record in records {
-                    self.append_event(&record.event);
-                }
+                self.replace_events(records.iter().map(|record| &record.event));
                 if let Some(stream) = assistant_stream {
                     self.apply_assistant_baseline(&stream);
                 }
             }
             SessionFollowFrame::Event { event } => self.append_event(&event),
             SessionFollowFrame::AssistantStream { frame } => self.apply_assistant_frame(&frame),
+        }
+    }
+
+    /// Replace the durable rows with `events`, ascending by sequence, and drop
+    /// any live assistant stream; a follow snapshot does this before applying
+    /// its assistant baseline.
+    pub fn replace_events<'a>(&mut self, events: impl IntoIterator<Item = &'a SessionWireEvent>) {
+        self.rows.clear();
+        self.seen_sequences.clear();
+        self.turn_starts.clear();
+        self.turn_ends.clear();
+        self.live_attempt_id = None;
+        self.live_blocks.clear();
+        for event in events {
+            self.append_event(event);
         }
     }
 

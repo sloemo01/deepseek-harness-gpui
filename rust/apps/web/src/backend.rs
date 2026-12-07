@@ -619,6 +619,48 @@ fn session_page_not_found(address: &SessionAddress) -> RemoteFailure {
     }
 }
 
+/// The `session/events` page `request` selects from a Session's `events`:
+/// the newest message-aligned page before `beforeSeq` at the inclusive cut
+/// `throughSeq`, or at the log end when the request names none.
+fn history_page(
+    request: &SessionPageRequest,
+    events: &[EventEnvelope],
+) -> Result<SessionEventsPage, RemoteFailure> {
+    let observed_cursor = events
+        .last()
+        .map(|event| event.seq.get() as i64)
+        .unwrap_or(-1);
+    let cursor = match request.through_seq {
+        None => observed_cursor,
+        Some(-1) => -1,
+        Some(value) => value,
+    };
+    if cursor > observed_cursor {
+        return Err(bad_request(format!(
+            "session history cut {cursor} exceeds {observed_cursor}"
+        )));
+    }
+    let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+    let before_seq = request.before_seq.map(|value| value as usize);
+    let (page_events, has_more) = paginate_session_history(
+        events,
+        before_seq,
+        max_messages,
+        cursor,
+        request.turn_window.as_ref(),
+    );
+    Ok(SessionEventsPage {
+        records: page_events
+            .into_iter()
+            .map(|event| SessionEventEntry {
+                event: wire_event(event),
+            })
+            .collect(),
+        has_more,
+        cursor,
+    })
+}
+
 fn validate_history_address(
     address: &SessionAddress,
     header: &CoreSessionHeader,
@@ -3075,6 +3117,39 @@ impl EarlySurface {
         .await
         .ok()??;
         encode(SessionListValue { items }).ok()
+    }
+
+    /// The `session/events` value for the newest history page of a top-level
+    /// Session (`request` names no `throughSeq` or `beforeSeq`), read from its
+    /// stored log as the backend reads a Session that is not live. `None` for
+    /// any other request, a trashed Session, or a failed read; the backend
+    /// then answers it.
+    pub async fn session_events(&self, request: &Value) -> Option<Value> {
+        let request = serde_json::from_value::<SessionPageRequest>(request.clone()).ok()?;
+        let SessionAddress::Session { session_id } = &request.address else {
+            return None;
+        };
+        if request.through_seq.is_some() || request.before_seq.is_some() {
+            return None;
+        }
+        validate_history_page_request(&request).ok()?;
+        if self.stores.trash.contains(session_id.as_str()) {
+            return None;
+        }
+        let inspection = SessionPersistenceRuntime::new(Arc::new(self.stores.persistence.clone()))
+            .inspect_session(&CoreSessionId::from(session_id.as_str()))
+            .await
+            .ok()?;
+        let (header, events) = (inspection.meta, inspection.events);
+        header.cwd.as_ref()?;
+        validate_history_address(
+            &request.address,
+            &header,
+            find_inherited_event_count(&events).get() as usize,
+            None,
+        )
+        .ok()?;
+        encode(history_page(&request, &events).ok()?).ok()
     }
 
     /// A gateway serving `workspace/follow` from these stores, through the
@@ -5665,39 +5740,7 @@ impl BrowserBackend {
             inherited_event_count,
             projections.as_ref(),
         )?;
-        let observed_cursor = events
-            .last()
-            .map(|event| event.seq.get() as i64)
-            .unwrap_or(-1);
-        let cursor = match request.through_seq {
-            None => observed_cursor,
-            Some(-1) => -1,
-            Some(value) => value,
-        };
-        if cursor > observed_cursor {
-            return Err(bad_request(format!(
-                "session history cut {cursor} exceeds {observed_cursor}"
-            )));
-        }
-        let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
-        let before_seq = request.before_seq.map(|value| value as usize);
-        let (page_events, has_more) = paginate_session_history(
-            &events,
-            before_seq,
-            max_messages,
-            cursor,
-            request.turn_window.as_ref(),
-        );
-        encode(SessionEventsPage {
-            records: page_events
-                .into_iter()
-                .map(|event| SessionEventEntry {
-                    event: wire_event(event),
-                })
-                .collect(),
-            has_more,
-            cursor,
-        })
+        encode(history_page(&request, &events)?)
     }
 
     /// One non-activating projection read: the exact sequenced baseline at

@@ -453,6 +453,7 @@ impl Hero {
             if let Some(id) = id {
                 self.turn.session = Some(id.to_owned());
                 self.follow_session(id.to_owned(), window, cx);
+                self.preview_history(id, window, cx);
                 self.fetch_prompt_suggestion(id.to_owned(), window, cx);
             }
             self.acknowledge_open_session(window, cx);
@@ -1103,6 +1104,84 @@ impl Hero {
         }
     }
 
+    /// Replace the session's events and activity with the `records` and
+    /// `hasMore` of a follow snapshot or `session/events` page.
+    fn replace_records(&mut self, value: &Value) {
+        let records = value
+            .get("records")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        self.turn.has_more = value
+            .get("hasMore")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.turn.events = records
+            .iter()
+            .filter_map(|record| serde_json::to_string(record.get("event").unwrap_or(record)).ok())
+            .collect();
+        self.turn.activity.clear();
+        let cwd = self
+            .turn
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.cwd_of(id));
+        self.turn.activity.set_cwd(cwd);
+        for record in records {
+            self.turn
+                .activity
+                .apply(record.get("event").unwrap_or(record));
+        }
+    }
+
+    /// Show the newest `session/events` page of a top-level Session while its
+    /// `session/follow` opens, which a Host still booting answers only once
+    /// its backend is ready. The follow snapshot replaces these rows; a page
+    /// read after it, or for a session no longer open, is dropped.
+    fn preview_history(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+        let address = self.subagents.wire_address(id);
+        if address.get("kind").and_then(Value::as_str) != Some("session") {
+            return;
+        }
+        let generation = self.turn.follow_generation;
+        cx.spawn_in(window, async move |this, cx| {
+            let page = transport::unary::<Value>(
+                "session/events",
+                json!({ "request": { "address": address, "maxMessages": 8 } }),
+            )
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.turn.follow_generation != generation || this.turn.snapshot_ready {
+                    return;
+                }
+                match page {
+                    Ok(page) => this.show_history_page(page, cx),
+                    Err(error) => log::warn!("session/events: {error}"),
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn show_history_page(&mut self, page: Value, cx: &mut Context<Self>) {
+        let events = page
+            .get("records")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|record| {
+                serde_json::from_value(record.get("event").unwrap_or(record).clone()).ok()
+            })
+            .collect::<Vec<dsh_client_ui_core::conversation::browser::SessionWireEvent>>();
+        self.replace_records(&page);
+        self.turn.transcript.replace_events(&events);
+        self.turn.sync_lines();
+        if self.turn.activity.all_presented().next().is_some() {
+            self.load_present_host(cx);
+        }
+        cx.notify();
+    }
+
     pub(super) fn receive_session(
         &mut self,
         mut value: Value,
@@ -1119,38 +1198,7 @@ impl Hero {
             }
         }
         match value.get("type").and_then(Value::as_str) {
-            Some("snapshot") => {
-                self.turn.has_more = value
-                    .get("hasMore")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                self.turn.events = value
-                    .get("records")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|record| {
-                        serde_json::to_string(record.get("event").unwrap_or(record)).ok()
-                    })
-                    .collect();
-                self.turn.activity.clear();
-                let cwd = self
-                    .turn
-                    .session
-                    .as_deref()
-                    .and_then(|id| self.sessions.cwd_of(id));
-                self.turn.activity.set_cwd(cwd);
-                for record in value
-                    .get("records")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                {
-                    self.turn
-                        .activity
-                        .apply(record.get("event").unwrap_or(record));
-                }
-            }
+            Some("snapshot") => self.replace_records(&value),
             Some("event") => {
                 if let Some(event) = value.get("event") {
                     self.turn.activity.apply(event);
