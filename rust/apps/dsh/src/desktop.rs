@@ -58,22 +58,28 @@ impl Events {
     }
 }
 
+fn usable_web_dist(dist: &Path) -> bool {
+    dist.join("index.html").is_file() || dist.join("gpui/plugin-runtime.html").is_file()
+}
+
+fn executable_web_dist(executable_dir: &Path) -> Option<PathBuf> {
+    let sibling = executable_dir.join("web-dist");
+    if usable_web_dist(&sibling) {
+        return Some(sibling);
+    }
+    let resources = executable_dir.parent()?.join("Resources").join("web-dist");
+    usable_web_dist(&resources).then_some(resources)
+}
+
 fn desktop_dist_index() -> Option<String> {
     let root = std::env::var_os("DSH_WEB_DIST")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .or_else(|| {
-            let dist = std::env::current_exe().ok()?.parent()?.join("web-dist");
-            dist.join("index.html").is_file().then_some(dist)
-        })
+        .or_else(|| executable_web_dist(std::env::current_exe().ok()?.parent()?))
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/dist"));
     let root = std::fs::canonicalize(&root).unwrap_or(root);
     let index = root.join("index.html");
-    if index.is_file() || root.join("gpui/plugin-runtime.html").is_file() {
-        Some(index.to_string_lossy().into_owned())
-    } else {
-        None
-    }
+    usable_web_dist(&root).then(|| index.to_string_lossy().into_owned())
 }
 
 const DESKTOP_PORT_BASE: u16 = 20_000;
@@ -768,8 +774,28 @@ async fn next_message(
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::{desktop_port, desktop_port_seed, validate_control_socket};
+    use super::{desktop_port, desktop_port_seed, executable_web_dist, validate_control_socket};
     use std::os::fd::AsRawFd;
+
+    #[test]
+    fn executable_web_dist_prefers_the_sibling_tree() {
+        let directory = tempfile::tempdir().unwrap();
+        let sibling = directory.path().join("web-dist");
+        std::fs::create_dir_all(&sibling).unwrap();
+        std::fs::write(sibling.join("index.html"), "shell").unwrap();
+        assert_eq!(executable_web_dist(directory.path()), Some(sibling));
+    }
+
+    #[test]
+    fn executable_web_dist_falls_back_to_the_macos_resources_tree() {
+        let directory = tempfile::tempdir().unwrap();
+        let macos = directory.path().join("Contents").join("MacOS");
+        let resources = directory.path().join("Contents").join("Resources").join("web-dist");
+        std::fs::create_dir_all(resources.join("gpui")).unwrap();
+        std::fs::create_dir_all(&macos).unwrap();
+        std::fs::write(resources.join("gpui").join("plugin-runtime.html"), "runtime").unwrap();
+        assert_eq!(executable_web_dist(&macos), Some(resources));
+    }
 
     #[test]
     fn control_socket_validation_rejects_absent_non_socket_and_non_unix_descriptors() {
