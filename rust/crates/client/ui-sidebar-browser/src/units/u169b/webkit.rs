@@ -38,6 +38,7 @@ thread_local! {
     /// Each web view's cut-outs, in its own coordinates, as its mask last drew
     /// them. A click there belongs to GPUI, which draws in the hole.
     static HOLES: std::cell::RefCell<HashMap<usize, Vec<NSRect>>> = std::cell::RefCell::default();
+    static INPUT_REGIONS: std::cell::RefCell<HashMap<usize, Vec<NSRect>>> = std::cell::RefCell::default();
 }
 
 /// `WKWebView` whose cut-outs let the pointer through to the GPUI view below.
@@ -71,7 +72,17 @@ extern "C" fn hit_test(this: &Object, _: Sel, point: NSPoint) -> id {
                 })
             })
         });
-        if in_hole {
+        let outside_input = INPUT_REGIONS.with_borrow(|regions| {
+            regions.get(&key).is_some_and(|rects| {
+                !rects.iter().any(|rect| {
+                    local.x >= rect.origin.x
+                        && local.x < rect.origin.x + rect.size.width
+                        && local.y >= rect.origin.y
+                        && local.y < rect.origin.y + rect.size.height
+                })
+            })
+        });
+        if in_hole || outside_input {
             return nil;
         }
         msg_send![super(this, class!(WKWebView)), hitTest: point]
@@ -685,8 +696,24 @@ impl WebKit {
         }
     }
 
+    /// Restrict pointer input to top-down rectangles in the view's CSS pixels.
+    /// Painting is unaffected, including for pointer-transparent plugin content.
+    pub fn restrict_input(&self, height: f64, rects: &[(f64, f64, f64, f64)]) {
+        let flipped: BOOL = unsafe { msg_send![self.view, isFlipped] };
+        INPUT_REGIONS.with_borrow_mut(|regions| {
+            regions.insert(
+                self.view as usize,
+                rects.iter().map(|&(x, top, width, h)| {
+                    let y = if flipped == YES { top } else { height - top - h };
+                    NSRect::new(NSPoint::new(x, y), NSSize::new(width, h))
+                }).collect(),
+            );
+        });
+    }
+
     pub fn hide(&mut self) {
         HOLES.with_borrow_mut(|holes| holes.remove(&(self.view as usize)));
+        INPUT_REGIONS.with_borrow_mut(|regions| regions.remove(&(self.view as usize)));
         if self.visible {
             unsafe {
                 let window: id = msg_send![self.view, window];

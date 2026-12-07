@@ -25,7 +25,7 @@ use dsh_prelude::{
     tokio::{
         io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
         process::{Child, ChildStdin, Command},
-        sync::{Mutex, oneshot},
+        sync::{Mutex, MutexGuard, oneshot},
         task::JoinHandle,
         time::{self, Duration},
     },
@@ -452,11 +452,20 @@ impl NodeJsBridge {
         params: Value,
         timeout: impl Into<Option<Duration>>,
     ) -> Result<WorkerResponse, JsBridgeError> {
-        let timeout = timeout.into();
         let mut guard = self.worker.lock().await;
         if guard.is_none() {
             *guard = Some(self.spawn_worker()?);
         }
+        self.call_running_worker(guard, method, params, timeout.into()).await
+    }
+
+    async fn call_running_worker(
+        &self,
+        mut guard: MutexGuard<'_, Option<WorkerProcess>>,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Result<WorkerResponse, JsBridgeError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let request = json!({
             "id": id,
@@ -1307,6 +1316,35 @@ impl JsBridge for NodeJsBridge {
             });
         }
         Ok(())
+    }
+
+    async fn collect_desktop_index_injections(
+        &self,
+        peer_id: &str,
+    ) -> Result<Vec<Value>, JsBridgeError> {
+        let guard = self.worker.lock().await;
+        if guard.is_none() {
+            return Ok(Vec::new());
+        }
+        let response = self
+            .call_running_worker(
+                guard,
+                "collectDesktopIndexInjections",
+                json!({ "id": peer_id }),
+                Some(self.config.request_timeout),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map_or_else(
+                    || "desktop index injection failed".to_owned(),
+                    |error| error.message,
+                ),
+            });
+        }
+        serde_json::from_value(response.result).map_err(|error| JsBridgeError::RuntimeTransport {
+            message: format!("malformed desktop index injections: {error}"),
+        })
     }
 
     async fn invoke_web_index_tap(
@@ -8148,6 +8186,11 @@ rl.on('line', async (line) => {
       result = await handleInvokeWebRoute(params);
     } else if (method === 'invokeWebUpgrade') {
       result = await handleInvokeWebUpgrade(params);
+    } else if (method === 'collectDesktopIndexInjections') {
+      const rows = [];
+      const peer = { id: params.id, principal: { kind: 'owner' } };
+      workerEvents.emit('webserver/index-inject', rows, peer);
+      result = rows;
     } else if (method === 'invokeWebIndexTap') {
       result = await handleInvokeWebIndexTap(params);
     } else if (method === 'invokeLlmAdapter') {
@@ -8186,6 +8229,39 @@ mod tests {
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[tokio::test]
+    async fn desktop_index_injections_follow_plugin_activation() {
+        let bridge = NodeJsBridge::default();
+        assert!(bridge.collect_desktop_index_injections("owner").await.unwrap().is_empty());
+        assert!(bridge.worker.lock().await.is_none());
+
+        let directory = probe_dir("desktop-index");
+        let plugin = directory.join("index.mjs");
+        fs::write(&plugin, r#"
+export function apply(ctx) {
+  ctx.on('webserver/index-inject', (rows, peer) => {
+    if (peer.principal.kind === 'owner') {
+      rows.push({ kind: 'global', name: 'widgetPeer', value: peer.id });
+    }
+  });
+}
+"#).unwrap();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("desktop-index", plugin.to_string_lossy().into_owned()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            bridge.collect_desktop_index_injections("owner").await.unwrap(),
+            vec![json!({ "kind": "global", "name": "widgetPeer", "value": "owner" })],
+        );
+        bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+        assert!(bridge.collect_desktop_index_injections("owner").await.unwrap().is_empty());
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[tokio::test]
     async fn cordis_inspect_calls_the_live_worker_registry() {

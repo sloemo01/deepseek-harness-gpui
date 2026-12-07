@@ -142,7 +142,7 @@ fn host_url(host: &str, path: &str) -> String {
     format!("{}{}", host.trim_end_matches('/'), path)
 }
 
-fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Page, async_channel::Receiver<webkit::Event>) {
+pub(super) fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Page, async_channel::Receiver<webkit::Event>) {
     let (sender, receiver) = async_channel::unbounded();
     let host = url::Url::parse(&host).expect("Host origin");
     let page = webkit::WebKit::host_locked(host, "plugins", sender, cx, &cookie);

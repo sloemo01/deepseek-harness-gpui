@@ -52,6 +52,12 @@ mkdir -p "$APP/Contents/Resources/runtime"
 cp -R "$node_dir/bin" "$APP/Contents/Resources/runtime/bin"
 cp -R "$node_dir/lib" "$APP/Contents/Resources/runtime/lib"
 cp -R "$closure/node_modules" "$APP/Contents/Resources/node_modules"
+web_dist="${DSH_WEB_DIST:-$(cd "$(dirname "$0")/../../../.." && pwd)/apps/web/dist}"
+if [ -f "$web_dist/index.html" ]; then
+  rm -rf "$APP/Contents/Resources/web-dist"
+  mkdir -p "$APP/Contents/Resources/web-dist"
+  cp -R "$web_dist/." "$APP/Contents/Resources/web-dist"
+fi
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

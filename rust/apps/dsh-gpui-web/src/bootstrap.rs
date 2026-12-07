@@ -48,6 +48,12 @@ pub fn run_native_bootstrapped(
                 }
             });
             let options = app::main_window_options(cx);
+            #[cfg(target_os = "macos")]
+            if std::env::var("DSH_NATIVE_WEB_CLIENT").as_deref() == Ok("1") {
+                crate::platform::web_client_native::open(cx, options, failure);
+                cx.activate(true);
+                return;
+            }
             let window = cx
                 .open_window(options, |window, cx| {
                     crate::diagnostics::install_global_hook(window.to_async(cx));

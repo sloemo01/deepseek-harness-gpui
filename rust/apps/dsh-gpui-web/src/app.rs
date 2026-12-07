@@ -208,6 +208,8 @@ pub(crate) struct Hero {
     /// the empty key is the next new conversation's.
     drafts: std::collections::HashMap<String, (String, Vec<attachments::Attachment>)>,
     turn: Turn,
+    #[cfg(target_os = "macos")]
+    pub(crate) index_overlay: crate::platform::index_overlay_native::IndexOverlay,
     sessions: Sessions,
     settings: Settings,
     shortcuts: shortcuts_web::Shortcuts,
@@ -572,6 +574,8 @@ impl Hero {
             prompt_suggestions: Default::default(),
             drafts: Default::default(),
             turn: Turn::new(),
+            #[cfg(target_os = "macos")]
+            index_overlay: Default::default(),
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),
             panels: Panels::default(),
@@ -1119,6 +1123,14 @@ impl Render for Hero {
         // nothing reserves a 1px row.
         let bottom = plugin_bridge::has_slot("shell.bottom")
             .then(|| plugin_bridge::measure("shell-bottom").map_or(1.0, |(_, height)| height.max(1.0)));
+        #[cfg(target_os = "macos")]
+        let index_overlay = self.index_overlay.render(
+            self.turn.session.as_deref(),
+            self.pages.active.is_none() && !self.settings.open,
+            cx,
+        );
+        #[cfg(not(target_os = "macos"))]
+        let index_overlay = None::<gpui::AnyElement>;
         {
             let hero = cx.weak_entity();
             div()
@@ -1257,6 +1269,7 @@ impl Render for Hero {
             .when(plugin_bridge::has_slot("shell.overlay"), |root| {
                 root.child(plugin_bridge::overlay("overlay-shell", "shell.overlay"))
             })
+            .children(index_overlay)
             .child(plugin_bridge::sweep())
             .into_any_element()
         }

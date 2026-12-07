@@ -19,7 +19,7 @@ use dsh_host_frontend_static::units::u009b::{
 };
 use dsh_host_webserver::units::u007c::{
     IndexInjection, IndexInjectionPlacement, RegistrationGuard, WebAuthPolicy,
-    WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, resource,
+    WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, render_index_injections, resource,
 };
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt;
@@ -39,6 +39,7 @@ pub struct InstalledAssetService {
 pub struct AssetService {
     fallback: FallbackResource,
     webserver: Arc<WebServer>,
+    desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 }
 
 struct StaticPeer(WebPeer);
@@ -51,6 +52,7 @@ impl StaticPeerScope for StaticPeer {
 
 struct WebIndexRenderer {
     webserver: Arc<WebServer>,
+    desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 }
 
 impl IndexRenderer<StaticPeer> for WebIndexRenderer {
@@ -59,12 +61,16 @@ impl IndexRenderer<StaticPeer> for WebIndexRenderer {
         html: &str,
         peer: &StaticPeer,
     ) -> Result<String, dsh_prelude::anyhow::Error> {
-        // The Rust/WASM product has no handwritten JavaScript bootstrap; only
-        // extension-owned rows use the full injection renderer.
-        if self.webserver.collect_index_injections(&peer.0).is_empty() {
+        let mut rows = self.webserver.collect_index_injections(&peer.0);
+        if let Some(bridge) = &self.desktop_bridge {
+            for row in bridge.bridge().collect_desktop_index_injections(&peer.0.id).await? {
+                rows.push(serde_json::from_value(row)?);
+            }
+        }
+        if rows.is_empty() {
             self.webserver.apply_index_taps(html).await
         } else {
-            self.webserver.render_index(html, &peer.0).await
+            self.webserver.apply_index_taps(&render_index_injections(html, &rows)).await
         }
     }
 }
@@ -120,10 +126,20 @@ impl AssetService {
         webserver: Arc<WebServer>,
         dist_index: String,
     ) -> Result<InstalledAssetService, String> {
+        Self::install_with_bridge(webserver, dist_index, None)
+    }
+
+    /// Use the oracle Web document with the desktop worker's boot listeners.
+    pub fn install_with_bridge(
+        webserver: Arc<WebServer>,
+        dist_index: String,
+        desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+    ) -> Result<InstalledAssetService, String> {
         let fallback = FallbackResource::new(StaticConfig { dist_index });
         let service = Arc::new(Self {
             fallback: fallback.clone(),
             webserver: webserver.clone(),
+            desktop_bridge,
         });
         let selector = {
             let fallback = fallback.clone();
@@ -170,6 +186,7 @@ impl AssetService {
         }));
         let renderer = WebIndexRenderer {
             webserver: self.webserver.clone(),
+            desktop_bridge: self.desktop_bridge.clone(),
         };
         let abort = RequestAbort {
             token: request.signal.clone(),

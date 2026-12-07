@@ -33,6 +33,9 @@ use tokio::{
 };
 use uuid::Uuid;
 
+#[path = "desktop_plugin_overlay.rs"]
+mod plugin_overlay;
+
 const DESKTOP_PEER: &str = "desktop-owner";
 
 struct DesktopWebAuthentication {
@@ -64,6 +67,13 @@ fn desktop_dist_index() -> Option<String> {
     let root = std::env::var_os("DSH_WEB_DIST")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+        .or_else(|| {
+            if std::env::var("DSH_NATIVE_WEB_CLIENT").as_deref() != Ok("1") {
+                return None;
+            }
+            let dist = std::env::current_exe().ok()?.parent()?.join("web-dist");
+            dist.join("index.html").is_file().then_some(dist)
+        })
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/dist"));
     let root = std::fs::canonicalize(&root).unwrap_or(root);
     let index = root.join("index.html");
@@ -474,9 +484,26 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let bridge = runtime.booted.runtime.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+        dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+    );
+    let _index_overlay = host_webserver.as_ref().and_then(|webserver| {
+        match plugin_overlay::install(webserver, bridge.clone()) {
+            Ok(installed) => Some(installed),
+            Err(error) => {
+                tracing::error!("desktop index overlay route unavailable: {error}");
+                None
+            }
+        }
+    });
     let _static_assets = host_webserver.as_ref().and_then(|webserver| {
         let dist_index = desktop_dist_index()?;
-        match AssetService::install(webserver.clone(), dist_index) {
+        let web_bridge = if std::env::var("DSH_NATIVE_WEB_CLIENT").as_deref() == Ok("1") {
+            bridge.clone()
+        } else {
+            None
+        };
+        match AssetService::install_with_bridge(webserver.clone(), dist_index, web_bridge) {
             Ok(installed) => Some(installed),
             Err(error) => {
                 eprintln!("dsh desktop host static asset composition failed: {error}");

@@ -39,6 +39,10 @@ pub(crate) use browser_frames::*;
 pub(crate) mod plugin_bridge_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod plugin_bridge_native;
+#[cfg(target_os = "macos")]
+pub(crate) mod index_overlay_native;
+#[cfg(target_os = "macos")]
+pub(crate) mod web_client_native;
 
 /// A part of an image, `(x, y, width, height)`, and the pixels to draw it at.
 pub(crate) type Crop = ((f64, f64, f64, f64), (f64, f64));

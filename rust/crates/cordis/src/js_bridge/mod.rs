@@ -1103,6 +1103,15 @@ pub trait JsBridge: Send + Sync {
         Ok(())
     }
 
+    /// Collect desktop index injection rows from the already running worker.
+    async fn collect_desktop_index_injections(
+        &self,
+        peer_id: &str,
+    ) -> Result<Vec<Value>, JsBridgeError> {
+        let _ = peer_id;
+        Ok(Vec::new())
+    }
+
     /// Invoke one captured raw index transform inside the bridge backend.
     /// The oracle function is a pure synchronous html-to-html transform; the
     /// future represents only cross-process transport, not a widened plugin
