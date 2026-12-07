@@ -28,7 +28,7 @@ pub fn prepare_profile_resolution(
     registry: &mut Registry,
 ) -> Result<ProfileResolution> {
     let mut legacy_entry_names = BTreeSet::new();
-    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    collect_admitted_legacy_names(&composition.tree.entries, registry, &mut legacy_entry_names);
     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
     tracing::info!(
         legacy_entries = legacy_entries.len(),
@@ -45,17 +45,14 @@ pub fn prepare_profile_resolution(
     let install_anchor = install_anchor(install_directory);
     // Packaged oracle installations carry the product plugin closure inside the
     // installation's own `node_modules` because the CLI is itself an npm
-    // package. A native binary distribution has no such closure, so neither
-    // the product bundles nor their admitted plugins can resolve — the boot
-    // then composes a bare native runtime whose inventory never even names the
-    // missing entries. The oracle-faithful fallback materializes the published
-    // npm closure once per closure version below the Harness home and resolves
-    // product packages from it, mirroring how the oracle installation carries
-    // the same closure. This must fire whenever the installation lacks the
-    // closure, unconditionally: gating on the composed entries inverts the
-    // dependency, because a closure-less composition cannot name the entries
-    // it failed to resolve.
-    let npm_closure = if materialized.is_none()
+    // package. A closure is needed here only when an admitted row truly remains
+    // JavaScript: rows bound to native factories never enter the payload, and
+    // source checkouts resolve their product packages from the checkout. When
+    // a closure-less native binary distribution does admit JavaScript, the
+    // oracle-faithful fallback materializes the published npm closure once per
+    // closure version below the Harness home.
+    let npm_closure = if !legacy_entries.is_empty()
+        && materialized.is_none()
         && !install_directory
             .join("node_modules/@deepseek-ai/dsh/package.json")
             .is_file()
@@ -469,7 +466,9 @@ fn unchanged_legacy_payload(
     }
     let marker = std::fs::read(output_parent.join(key).join(".dsh-payload-complete.json")).ok()?;
     let mut report: serde_json::Value = serde_json::from_slice(&marker).ok()?;
-    report.as_object_mut()?.insert("cached".to_owned(), true.into());
+    report
+        .as_object_mut()?
+        .insert("cached".to_owned(), true.into());
     Some(report)
 }
 
@@ -478,7 +477,9 @@ fn unchanged_legacy_payload(
 fn file_fingerprint(path: &Path) -> Option<[String; 4]> {
     use std::os::unix::fs::MetadataExt;
     let metadata = std::fs::metadata(path).ok()?;
-    let nanos = |seconds: i64, nanos: i64| (i128::from(seconds) * 1_000_000_000 + i128::from(nanos)).to_string();
+    let nanos = |seconds: i64, nanos: i64| {
+        (i128::from(seconds) * 1_000_000_000 + i128::from(nanos)).to_string()
+    };
     Some([
         metadata.size().to_string(),
         nanos(metadata.mtime(), metadata.mtime_nsec()),
@@ -599,29 +600,34 @@ fn ensure_npm_closure(home: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(closure_root))
 }
 
-fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
-    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
+fn collect_admitted_legacy_names(
+    values: &[serde_json::Value],
+    registry: &Registry,
+    output: &mut BTreeSet<String>,
+) {
+    fn walk(value: &serde_json::Value, registry: &Registry, output: &mut BTreeSet<String>) {
         match value {
             serde_json::Value::Array(items) => {
                 for item in items {
-                    walk(item, output);
+                    walk(item, registry, output);
                 }
             }
             serde_json::Value::Object(object) => {
                 if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
                     && app_boot::legacy_admission(name).is_some()
+                    && !registry.has_native(name)
                 {
                     output.insert(name.to_owned());
                 }
                 for child in object.values() {
-                    walk(child, output);
+                    walk(child, registry, output);
                 }
             }
             _ => {}
         }
     }
     for value in values {
-        walk(value, output);
+        walk(value, registry, output);
     }
 }
 
@@ -955,9 +961,7 @@ mod tests {
 
     /// A completed generation plus the inputs record the materializer writes.
     #[cfg(unix)]
-    fn recorded_generation(
-        root: &Path,
-    ) -> (PathBuf, serde_json::Value, PathBuf, PathBuf, PathBuf) {
+    fn recorded_generation(root: &Path) -> (PathBuf, serde_json::Value, PathBuf, PathBuf, PathBuf) {
         let source = root.join("source");
         let output = root.join("payload");
         std::fs::create_dir_all(source.join("src")).unwrap();
@@ -1000,7 +1004,10 @@ mod tests {
         let report = unchanged_legacy_payload(&output, &config).expect("inputs unchanged");
         assert_eq!(report["key"], "k1");
         assert_eq!(report["cached"], true);
-        assert_eq!(legacy_payload_from_report(&report).unwrap().root, PathBuf::from("/payload/k1"));
+        assert_eq!(
+            legacy_payload_from_report(&report).unwrap().root,
+            PathBuf::from("/payload/k1")
+        );
     }
 
     #[cfg(unix)]
@@ -1034,6 +1041,38 @@ mod tests {
         let (output, config, ..) = recorded_generation(no_marker.path());
         std::fs::remove_file(output.join("k1/.dsh-payload-complete.json")).unwrap();
         assert!(unchanged_legacy_payload(&output, &config).is_none());
+    }
+
+    #[test]
+    fn native_factories_keep_rows_out_of_the_legacy_payload() {
+        struct Native;
+        impl app_boot::NativeFactory for Native {
+            fn required_services(&self) -> &[String] {
+                &[]
+            }
+
+            fn create(&self, _config: serde_json::Value) -> Result<Arc<dyn dsh_cordis::Plugin>> {
+                unimplemented!("the collection test never activates the row")
+            }
+        }
+
+        let mut registry = Registry::default();
+        registry
+            .register(
+                "@deepseek-ai/dsh-client-ui-model-selection",
+                Arc::new(Native),
+            )
+            .unwrap();
+        let rows = serde_json::json!([
+            { "name": "@deepseek-ai/dsh-client-ui-model-selection" },
+            { "name": "@deepseek-ai/dsh-client-ui-plugin-manager" },
+        ]);
+        let mut names = BTreeSet::new();
+        collect_admitted_legacy_names(rows.as_array().unwrap(), &registry, &mut names);
+        assert_eq!(
+            names.into_iter().collect::<Vec<_>>(),
+            vec!["@deepseek-ai/dsh-client-ui-plugin-manager".to_owned()]
+        );
     }
 
     #[test]
