@@ -2161,7 +2161,9 @@ fn composer_row_seat(
     if !super::plugin_bridge::has_slot(slot) {
         return None;
     }
-    let (width, height) = super::plugin_bridge::measure(id).unwrap_or((1.0, 1.0));
+    // A tool-row seat is a standard-control-sized box until its intrinsic
+    // measurement arrives; a 1px seed would circularly measure its own clip.
+    let (width, height) = super::plugin_bridge::measure(id).unwrap_or((28.0, 28.0));
     let content = json!({ "kind": "slot", "slot": slot, "owner": owner }).to_string();
     let seat = div().flex_none().w(px(width.max(1.0))).h(px(height.max(1.0)));
     Some(match handler {

@@ -126,7 +126,10 @@ impl Hero {
         // original's `InputZone` facts the native composer holds.
         let plugin = plugin.then(|| {
             let id = super::composer::COMPOSER_DOCK;
-            let height = super::plugin_bridge::measure(id).map_or(1.0, |(_, height)| height.max(1.0));
+            // A dock seat is control-height until its intrinsic measurement
+            // arrives; a 1px seed would circularly measure its own clip.
+            let height = super::plugin_bridge::measure(id)
+                .map_or(28.0, |(_, height)| height.max(1.0));
             let owner = json!({
                 "session": { "sessionId": self.turn.session },
                 "input": {

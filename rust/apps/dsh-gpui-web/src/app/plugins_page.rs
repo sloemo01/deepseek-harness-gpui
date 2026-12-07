@@ -2068,7 +2068,9 @@ impl PluginManagerSurface {
             };
             let id = format!("bundle-activation-{name}");
             let measured = super::plugin_bridge::measure(&id);
-            let height = measured.map_or(1.0, |(_, height)| height.max(1.0));
+            // Content-height plugin seats use a control-height seed until
+            // measurement; 1px would circularly measure its own clip.
+            let height = measured.map_or(40.0, |(_, height)| height.max(1.0));
             slots.bundle_activations.insert(
                 name,
                 vec![gpui::div()

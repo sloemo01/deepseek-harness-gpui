@@ -42,7 +42,14 @@ describe('GPUI bridge mapped slots', () => {
     expect(isBridged('conversation.input.dock', { options: { id: 'forge-panel.worktree' }, module: 'dyn/forge-panel' })).toBe(true)
     expect(isBridged('conversation.input.right', { options: { id: 'todo' } })).toBe(false)
     expect(isBridged('conversation.input.right', { options: { id: 'todo' }, registrant: 'dyn/dock-tools' })).toBe(true)
+    expect(isBridged('conversation.input.right', { options: { id: 'composer-expand' }, module: 'dsh-composer-expand' })).toBe(true)
+    expect(isBridged('conversation.input.right', { options: { id: 'composer-expand' }, registrant: 'WB' })).toBe(false)
     expect(isBridged('conversation.input.right', { options: {}, module: '@deepseek-ai/dsh-client-ui-conversation' })).toBe(false)
+    expect(isBridged('sidebar.brand.name', { options: {}, registrant: 'WB' })).toBe(false)
+    expect(isBridged('sidebar.footer.action', { options: { id: 'cordis-panel' }, registrant: 'WB' })).toBe(false)
+    expect(isBridged('sidebar.footer.action', { options: { id: 'talk-map' }, module: 'dsh-talk-map' })).toBe(true)
+    expect(isBridged('sidebar.right.pane.tab', { options: { key: '@deepseek-ai/dsh-client-ui-plan' }, registrant: 'WB' })).toBe(false)
+    expect(isBridged('sidebar.right.pane.tab', { options: { key: 'dsh-better-sidebar:files' }, module: 'dsh-better-sidebar' })).toBe(true)
   })
 
   it('lists only slots the client catalog declares as unhosted', () => {

@@ -248,7 +248,51 @@ interface SlotsFace {
 /** Whether a registration comes from a third-party package rather than the product or this runtime. */
 export function isThirdParty(entry: Pick<Stored, 'module' | 'registrant'>): boolean {
   if (entry.registrant === BRIDGE_REGISTRANT) return false
-  return entry.module !== undefined && !entry.module.startsWith('@deepseek-ai/')
+  const dynamic = (name: string | undefined): boolean => name?.startsWith('dyn/') === true
+  return dynamic(entry.module) || dynamic(entry.registrant)
+    || (entry.module !== undefined && !entry.module.startsWith('@deepseek-ai/'))
+}
+
+const INTRINSIC_BOX_PROPERTIES = new Set(['height', 'min-height', 'max-height', 'width', 'min-width', 'max-width'])
+
+/**
+ * Temporarily relax percentage stylesheet box constraints. Measurement is
+ * synchronous, so the original rules are restored before paint; viewport and
+ * fixed pixel caps keep their oracle meaning because the shared overlay already
+ * has the window's real viewport.
+ */
+function relaxPercentageRuleConstraints(ownerDocument: Document): () => void {
+  const touched: { style: CSSStyleDeclaration; property: string; value: string; priority: string }[] = []
+  const visit = (rules: CSSRuleList): void => {
+    for (let index = 0; index < rules.length; index += 1) {
+      const rule = rules[index]
+      const nested = (rule as CSSGroupingRule).cssRules
+      if (nested !== undefined) visit(nested)
+      const style = (rule as CSSStyleRule).style
+      if (style === undefined) continue
+      for (let propertyIndex = 0; propertyIndex < style.length; propertyIndex += 1) {
+        const property = style[propertyIndex]
+        if (property === undefined || !INTRINSIC_BOX_PROPERTIES.has(property)) continue
+        const value = style.getPropertyValue(property)
+        if (!value.includes('%')) continue
+        const relaxed = property.startsWith('max-') ? 'none' : property.startsWith('min-') ? '0' : 'auto'
+        touched.push({ style, property, value, priority: style.getPropertyPriority(property) })
+        style.setProperty(property, relaxed, style.getPropertyPriority(property))
+      }
+    }
+  }
+  for (const sheet of ownerDocument.styleSheets) {
+    try {
+      visit(sheet.cssRules)
+    } catch (_inaccessibleSheet: unknown) {
+      // Cross-origin sheets cannot constrain the locally mirrored plugin entries.
+    }
+  }
+  return () => {
+    for (const change of touched.reverse()) {
+      change.style.setProperty(change.property, change.value, change.priority)
+    }
+  }
 }
 
 interface Surface {
@@ -364,6 +408,15 @@ const COMPOSER_ROW_SLOTS: ReadonlySet<MappedSlot> = new Set(['conversation.input
 
 /** Composer seats whose entries may restyle the composer through its data-attribute anchors. */
 const COMPOSER_SLOTS: ReadonlySet<MappedSlot> = new Set([...COMPOSER_ROW_SLOTS, 'conversation.input.dock'])
+
+/** Seats whose native width is the content's intrinsic width rather than a region width. */
+const INTRINSIC_WIDTH_SLOTS: ReadonlySet<MappedSlot> = new Set([
+  ...COMPOSER_ROW_SLOTS,
+  'conversation.session.header.utilities',
+  'sidebar.brand.name',
+  'plugins.detail.actions',
+  'plugins.detail.badge',
+])
 
 /** Composer text layout a plugin stylesheet computes on the anchor stand-ins. */
 export interface ComposerStyle {
@@ -647,16 +700,66 @@ export class SurfaceHost {
     const surface = this.surfaces.get(id)
     if (surface === undefined) return undefined
     const origin = surface.container.getBoundingClientRect()
-    const rects: { x: number; y: number; width: number; height: number }[] = []
+
+    // Measure a cloned, unconstrained probe rather than the live frame. In the
+    // live frame a `width: 100%` or block root is circular evidence: a seat
+    // seeded too small would measure its own clipping rectangle forever. The
+    // probe keeps region-width seats at the frame width, lets intrinsic-width
+    // seats shrink-to-fit, and gives height its natural max-content size.
+    const probe = surface.container.cloneNode(true) as HTMLElement
+    probe.removeAttribute('id')
+    probe.setAttribute('aria-hidden', 'true')
+    probe.style.cssText += ';position:fixed;left:-10000px;top:0;margin:0;overflow:visible;height:max-content;min-height:0;max-height:none;opacity:0;pointer-events:none;box-sizing:border-box;'
+    if (surface.content.kind === 'slot' && INTRINSIC_WIDTH_SLOTS.has(surface.content.slot)) {
+      probe.style.width = 'max-content'
+      probe.style.minWidth = '0'
+      probe.style.maxWidth = 'none'
+    } else {
+      probe.style.width = `${surface.container.clientWidth}px`
+    }
+    const ownerDocument = surface.container.ownerDocument
+    const measureElements = [probe, ...probe.querySelectorAll<HTMLElement>('*')]
+    // Percentage heights in the clone resolve against the measurement box and
+    // circularly reproduce the seed frame. Intrinsic measurement needs the
+    // content height beneath those seat-filling roots.
+    const percentTied = (value: string): boolean => value.includes('%')
+    for (const element of measureElements) {
+      if (element.style.height.endsWith('%')) element.style.height = 'auto'
+      // Percentage caps resolve against the seed frame, so they can otherwise
+      // measure their own circular fixed point rather than the content.
+      if (percentTied(element.style.maxHeight)) element.style.maxHeight = 'none'
+      if (percentTied(element.style.minHeight)) element.style.minHeight = '0'
+      if (percentTied(element.style.maxWidth)) element.style.maxWidth = 'none'
+      if (percentTied(element.style.minWidth)) element.style.minWidth = '0'
+    }
+    ownerDocument.body.append(probe)
+    const restoreRules = relaxPercentageRuleConstraints(ownerDocument)
     let width = 0
     let height = 0
+    try {
+      width = probe.scrollWidth
+      height = probe.scrollHeight
+      const probeRect = probe.getBoundingClientRect()
+      for (const element of measureElements) {
+        const rect = element.getBoundingClientRect()
+        const style = ownerDocument.defaultView?.getComputedStyle(element)
+        if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
+        width = Math.max(width, rect.right - probeRect.left)
+        height = Math.max(height, rect.bottom - probeRect.top)
+      }
+    } finally {
+      restoreRules()
+      probe.remove()
+    }
+
+    // Hit-test rectangles describe what is actually painted in the live,
+    // constrained frame, so they are read only after the probe is gone.
+    const rects: { x: number; y: number; width: number; height: number }[] = []
     for (const element of surface.container.querySelectorAll('*')) {
       const box = element.getBoundingClientRect()
       const rect = { x: box.x - origin.x, y: box.y - origin.y, width: box.width, height: box.height, right: box.right - origin.x, bottom: box.bottom - origin.y }
       const style = element.ownerDocument.defaultView?.getComputedStyle(element)
       if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
-      if (style?.display !== 'block') width = Math.max(width, rect.right)
-      height = Math.max(height, rect.bottom)
       if (style?.position === 'fixed' || style?.position === 'absolute' || layoutParent(element) === surface.container) {
         rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
       }
@@ -683,7 +786,7 @@ export class SurfaceHost {
       // The GPUI window paints the seat's background beneath this web view. A sheet,
       // not inline style: the theme rewrites the root elements' inline styles.
       const transparent = document.createElement('style')
-      transparent.textContent = 'html, html body { background: transparent; }'
+      transparent.textContent = 'html, html body { background: transparent; margin: 0; overflow: hidden; } #dsh-plugin-surface { box-sizing: border-box; overflow: hidden; }'
       document.head.append(transparent)
     }
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
@@ -700,7 +803,7 @@ export class SurfaceHost {
   /** Keys of the third-party `sidebar.right.pane.tab.title` entries. */
   private titleKeys(): string[] {
     return this.slots.entries('sidebar.right.pane.tab.title')
-      .filter(isThirdParty)
+      .filter(entry => isThirdParty(entry))
       .flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key])
   }
 
@@ -756,9 +859,13 @@ export class SurfaceHost {
             ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
           : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
             ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
-          // Footer actions are a natural-height horizontal row across the sidebar foot.
+          // Footer actions are a natural-height row. The oracle's collapsed
+          // `.footerActions` is auto-width and centered in the rail; wide uses
+          // the full sidebar foot.
           : content.kind === 'slot' && content.slot === 'sidebar.footer.action'
-            ? { display: 'flex', width: '100%', verticalAlign: 'top' }
+            ? content.owner?.wide === false
+              ? { display: 'flex', justifyContent: 'center', width: 'auto', verticalAlign: 'top' }
+              : { display: 'flex', width: '100%', verticalAlign: 'top' }
           // Content-height seats: GPUI sizes their frames from the measured height.
             : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
               ? {}

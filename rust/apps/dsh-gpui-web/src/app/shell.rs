@@ -366,7 +366,7 @@ impl Hero {
         // A plugin's sidebar.brand.name entry replaces the local-build name,
         // as wide as its content measures.
         let brand_name = super::plugin_bridge::has_slot("sidebar.brand.name").then(|| {
-            super::plugin_bridge::measure("sidebar-brand-name").map_or(1.0, |(width, _)| width.max(1.0))
+            super::plugin_bridge::measure("sidebar-brand-name").map_or(80.0, |(width, _)| width.max(1.0))
         });
         div()
             .flex()
@@ -834,13 +834,19 @@ impl Hero {
         if !super::plugin_bridge::has_slot("sidebar.footer.action") {
             return None;
         }
-        let id = if wide { "sidebar-footer-actions" } else { "sidebar-footer-actions-rail" };
+        // Wide and rail never coexist; reusing one surface keeps one plugin
+        // instance (and one popover owner) across sidebar width transitions.
+        let id = "sidebar-footer-actions";
         let height = super::plugin_bridge::measure(id)
             .map_or(32.0, |(_, height)| height.max(1.0));
         Some(
             div()
                 .flex_none()
-                .w_full()
+                .when(wide, |seat| seat.w_full())
+                // Oracle collapsed `.footerActions` is auto-width and centered,
+                // letting its content use the full 56px rail rather than the
+                // 36px width left inside the rail's horizontal padding.
+                .when(!wide, |seat| seat.w(px(RAIL_WIDTH)))
                 .h(px(height))
                 .child(super::plugin_bridge::surface(
                     id.to_owned(),
