@@ -2,6 +2,9 @@
 //! locked to the owning Host, and GPUI places that view or one surface view
 //! over each rectangle it reserves. All bridge calls are asynchronous
 //! JavaScript evaluations; render code reads only their cached replies.
+//! While the runtime lives, a 250 ms pump drains replies and polls
+//! measurements, and repaints only when a cached reply changed, so an idle
+//! window with plugin surfaces draws no frames.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -95,7 +98,6 @@ thread_local! {
     static RUNTIME_MOUNTING: Cell<bool> = const { Cell::new(false) };
     static IDLE_PROBE_SCHEDULED: Cell<bool> = const { Cell::new(false) };
     static PAINTED: Cell<bool> = const { Cell::new(false) };
-    static LAST_PLACED: Cell<f64> = const { Cell::new(f64::NEG_INFINITY) };
     static MODAL: Cell<bool> = const { Cell::new(false) };
     static SURFACES: RefCell<HashMap<String, SurfaceEntry>> = RefCell::default();
     static SESSION_VALUE: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -214,6 +216,24 @@ pub(crate) fn ensure_mounted() {
         for window in cx.windows() {
             let _ = window.update(cx, |_, window, _| window.refresh());
         }
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(PUMP).await;
+                let alive = cx.update(|cx| {
+                    let alive = RUNTIME.with_borrow(Option::is_some);
+                    if alive && pump() {
+                        for window in cx.windows() {
+                            let _ = window.update(cx, |_, window, _| window.refresh());
+                        }
+                    }
+                    alive
+                });
+                if !matches!(alive, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
     });
     if !queued {
         RUNTIME_MOUNTING.set(false);
@@ -246,6 +266,71 @@ fn drain_runtime() {
     for event in events {
         runtime_event(event);
     }
+}
+
+/// Interval of the reply pump.
+const PUMP: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Drain every view's replies and issue the periodic reads painting would
+/// issue; true when a cached reply that painting reads changed.
+fn pump() -> bool {
+    let before = fingerprint();
+    drain_runtime();
+    SURFACES.with_borrow(|surfaces| {
+        for surface in surfaces.values() {
+            if let SurfaceEntry::Ready(surface) = surface {
+                read_measurements(surface);
+                let _ = measure_ready(surface);
+            }
+        }
+    });
+    let _ = catalog();
+    // The runtime is ready once it has listed its settings sections; ask
+    // until it has, since only the settings page asks otherwise.
+    if RUNTIME.with_borrow(|slot| slot.as_ref().is_some_and(|runtime| !runtime.ready.get())) {
+        let _ = sections();
+    }
+    before != fingerprint()
+}
+
+/// Hash of the cached replies painting reads.
+fn fingerprint() -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    let measure = |hasher: &mut std::hash::DefaultHasher, measure: &Measure| {
+        (measure.valid, measure.width.to_bits(), measure.height.to_bits()).hash(hasher);
+        for (x, y, width, height) in &measure.rects {
+            (x.to_bits(), y.to_bits(), width.to_bits(), height.to_bits()).hash(hasher);
+        }
+    };
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return };
+        runtime.ready.get().hash(&mut hasher);
+        for section in &runtime.sections.borrow().value {
+            (&section.id, &section.label).hash(&mut hasher);
+        }
+        for entry in &runtime.catalog.borrow().value {
+            (&entry.slot, &entry.key, &entry.id, &entry.label).hash(&mut hasher);
+        }
+        let mut measures: Vec<_> = runtime.measures.borrow().iter().map(|(id, cache)| (id.clone(), cache.value.clone())).collect();
+        measures.sort_by(|left, right| left.0.cmp(&right.0));
+        for (id, value) in &measures {
+            id.hash(&mut hasher);
+            measure(&mut hasher, value);
+        }
+    });
+    SURFACES.with_borrow(|surfaces| {
+        let mut ids: Vec<&String> = surfaces.keys().collect();
+        ids.sort();
+        for id in ids {
+            id.hash(&mut hasher);
+            if let Some(SurfaceEntry::Ready(surface)) = surfaces.get(id) {
+                surface.attached.borrow().hash(&mut hasher);
+                measure(&mut hasher, &surface.measure.borrow());
+            }
+        }
+    });
+    hasher.finish()
 }
 
 fn runtime_event(event: webkit::Event) {
@@ -500,7 +585,6 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
                 let mut page = runtime.page.borrow_mut();
                 page.present(visible, window);
                 page.cut_out(visible, &covers);
-                LAST_PLACED.set(crate::platform::date_now());
                 PAINTED.set(true);
             });
         },
@@ -563,12 +647,9 @@ pub(crate) fn surfaces_report() -> serde_json::Value {
 pub(crate) fn sweep() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {},
-        |_, (), window, _cx| {
+        |_, (), _window, _cx| {
             drain_runtime();
             MODAL.set(false);
-            if booting() || crate::platform::date_now() - LAST_PLACED.get() < 400.0 {
-                window.request_animation_frame();
-            }
             if !PAINTED.replace(false) {
                 RUNTIME.with_borrow(|slot| {
                     if let Some(runtime) = slot.as_ref() {
@@ -777,7 +858,6 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                 let mut page = surface.page.borrow_mut();
                 page.present(visible, window);
                 page.cut_out(visible, &covers);
-                LAST_PLACED.set(crate::platform::date_now());
                 surface.painted.set(true);
                 surface.last_painted.set(crate::platform::date_now());
             });
@@ -863,9 +943,6 @@ pub(crate) fn overlay(id: &'static str, slot: &'static str) -> impl IntoElement 
                         let Some(bounds) = surface.bounds.get() else { return };
                         let covers = inverse_covers(bounds, &rects);
                         surface.page.borrow_mut().cut_out(bounds, &covers);
-                        if !rects.is_empty() {
-                            window.request_animation_frame();
-                        }
                     });
                 },
             )
