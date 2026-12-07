@@ -254,6 +254,16 @@ fn session_mention(session_id: &str, label: &str) -> String {
     format!("@[{label}](dsh-session:{})", base64url(payload.as_bytes()))
 }
 
+/// Byte range a stale trigger span may replace in `draft`. Menu spans are
+/// recorded before async candidates return; text edited in the meantime can
+/// move them outside the draft or into a UTF-8 continuation byte.
+fn replacement_bounds(draft: &str, span: std::ops::Range<usize>) -> std::ops::Range<usize> {
+    let len = draft.len();
+    let start = draft.floor_char_boundary(span.start.min(len));
+    let end = draft.ceil_char_boundary(span.end.min(len)).max(start);
+    start..end
+}
+
 impl Hero {
     /// Re-detect the trigger token at the draft end after a draft change.
     pub(super) fn track_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -892,8 +902,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut draft = self.turn.draft.clone();
-        let start = span.start.min(draft.len());
-        draft.replace_range(start..span.end.max(start), text);
+        draft.replace_range(replacement_bounds(&draft, span), text);
         self.turn.draft = draft;
         self.turn.draft_revision += 1;
         self.track_trigger(window, cx);
@@ -1179,4 +1188,17 @@ pub(super) fn overlay(
         .bottom(px(0.0))
         .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::replacement_bounds;
+
+    #[test]
+    fn replacement_bounds_clamp_and_snap_stale_spans() {
+        assert_eq!(replacement_bounds("你好的", 1..2), 0..3);
+        assert_eq!(replacement_bounds("a😀b", 2..3), 1..5);
+        assert_eq!(replacement_bounds("ab", 1..99), 1..2);
+        assert_eq!(replacement_bounds("ab", 2..1), 2..2);
+    }
 }
