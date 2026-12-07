@@ -188,6 +188,40 @@ fn gpui_directory_url_serves_the_gpui_index_as_a_dist_asset() {
 }
 
 #[test]
+fn plugin_runtime_is_an_authenticated_injected_document_without_a_second_base() {
+    let dist = Dist::new();
+    let resource = dist.resource();
+    fs::create_dir(dist.root.join("gpui")).unwrap();
+    fs::write(
+        dist.root.join("gpui/plugin-runtime.html"),
+        "<head><base href=\"/\"></head><body>plugins</body>",
+    )
+    .unwrap();
+
+    let route = request("/gpui/plugin-runtime.html");
+    assert_eq!(
+        resource.authorization(&route.url).unwrap(),
+        AuthRequirement::Required
+    );
+    let response = serve(&resource, &route).unwrap();
+    assert_eq!(response.status, 200);
+    assert_eq!(response.header("content-type"), Some(HTML_MIME));
+    assert_eq!(response.header("cache-control"), Some("no-cache"));
+    assert_eq!(response.header("etag"), None);
+    let html = String::from_utf8(response.body).expect("utf8");
+    assert!(html.contains("window.__T__=1"));
+    assert!(html.contains("plugins"));
+    assert_eq!(html.matches("<base").count(), 1);
+    assert!(html.contains("<base href=\"/\">"));
+
+    let surface = request("/gpui/plugin-surface.html");
+    assert_eq!(
+        resource.authorization(&surface.url).unwrap(),
+        AuthRequirement::Anonymous
+    );
+}
+
+#[test]
 fn files_above_inline_cap_are_streamed_after_chunked_etag_validation() {
     let dist = Dist::new();
     let resource = dist.resource();

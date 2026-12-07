@@ -503,11 +503,7 @@ pub async fn run(
     });
     let _static_assets = host_webserver.as_ref().and_then(|webserver| {
         let dist_index = desktop_dist_index()?;
-        let web_bridge = if std::env::var("DSH_NATIVE_WEB_CLIENT").as_deref() == Ok("1") {
-            bridge.clone()
-        } else {
-            None
-        };
+        let web_bridge = bridge.clone();
         match AssetService::install_with_bridge(webserver.clone(), dist_index, web_bridge) {
             Ok(installed) => Some(installed),
             Err(error) => {

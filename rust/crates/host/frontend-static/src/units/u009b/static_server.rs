@@ -72,6 +72,12 @@ pub struct FallbackResource {
     dist_root: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IndexDocument {
+    Shell,
+    PluginRuntime,
+}
+
 impl FallbackResource {
     /// Build the resource from the plugin config. `dist_root` is the lexical
     /// `dirname(distIndex)`, not a canonicalized path, matching the oracle's
@@ -114,13 +120,22 @@ impl FallbackResource {
         target.starts_with(&prefix)
     }
 
-    /// The synchronous fallback-seat auth selector. Only the dist root and the
-    /// configured index path require browser authentication; every other target
+    fn index_document(&self, target: &str) -> Option<IndexDocument> {
+        if target == self.dist_root || target == self.dist_index {
+            return Some(IndexDocument::Shell);
+        }
+        let plugin_runtime = path::resolve_join(&self.dist_root, "/gpui/plugin-runtime.html");
+        (target == plugin_runtime).then_some(IndexDocument::PluginRuntime)
+    }
+
+    /// The synchronous fallback-seat auth selector. Rendered application
+    /// documents require browser authentication because index injection rows can
+    /// carry plugin configuration and executable markup; every other target
     /// (including misses and traversal attempts) is anonymous. Malformed escapes
     /// reject before classification, as `decodeURIComponent` does in the oracle.
     pub fn authorization(&self, url: &Url) -> Result<AuthRequirement, ServeError> {
         let target = self.target_for_url(url)?;
-        if target == self.dist_root || target == self.dist_index {
+        if self.index_document(&target).is_some() {
             Ok(AuthRequirement::Required)
         } else {
             Ok(AuthRequirement::Anonymous)
@@ -161,11 +176,12 @@ impl FallbackResource {
             return Ok(StaticResponse::empty(403));
         }
 
-        if target != self.dist_root && target != self.dist_index {
+        let Some(document) = self.index_document(&target) else {
             return self.serve_file(request, &target).await;
-        }
+        };
 
-        self.serve_index(request, peer, renderer, signal).await
+        self.serve_index(request, &target, document, peer, renderer, signal)
+            .await
     }
 
     async fn serve_file(
@@ -234,6 +250,8 @@ impl FallbackResource {
     async fn serve_index<P, R>(
         &self,
         request: &StaticRequest,
+        target: &str,
+        document: IndexDocument,
         peer: &P,
         renderer: &R,
         signal: &dyn AbortSignal,
@@ -242,7 +260,11 @@ impl FallbackResource {
         P: PeerScope + ?Sized,
         R: IndexRenderer<P> + ?Sized,
     {
-        let bytes = match fs::read(&self.dist_index).await {
+        let source = match document {
+            IndexDocument::Shell => &self.dist_index,
+            IndexDocument::PluginRuntime => target,
+        };
+        let bytes = match fs::read(source).await {
             Ok(bytes) => bytes,
             Err(error) if is_static_miss(&error) => return Ok(StaticResponse::empty(404)),
             Err(error) => return Err(ServeError::Io(error)),
@@ -260,7 +282,10 @@ impl FallbackResource {
             .render_index(&html, peer)
             .await
             .map_err(ServeError::Render)?;
-        let body = insert_document_base(&rendered).into_bytes();
+        let body = match document {
+            IndexDocument::Shell => insert_document_base(&rendered).into_bytes(),
+            IndexDocument::PluginRuntime => rendered.into_bytes(),
+        };
         let headers = vec![
             ("content-type".to_owned(), HTML_MIME.to_owned()),
             ("cache-control".to_owned(), "no-cache".to_owned()),
