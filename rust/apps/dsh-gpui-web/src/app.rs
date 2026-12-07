@@ -1100,6 +1100,8 @@ impl Render for Hero {
         self.store_panels(cx);
         self.open_pending_plan_review(window, cx);
         self.focus_pending_answer(window, cx);
+        let floating_left = !self.drawer() && shell::pill_frame(window).is_some();
+        let sidebar_inset = if floating_left { self.sidebar_width() } else { 0.0 };
         let left = self.left_sidebar(window, cx);
         let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
@@ -1118,14 +1120,18 @@ impl Render for Hero {
             .flex_1()
             .min_w_0()
             .h_full()
+            .pl(px(sidebar_inset))
             .when(self.dock_covers_main(), |main| main.overflow_hidden())
             .child(body);
         // A narrow window's sidebar covers the main column instead of sharing
-        // the row with it.
-        let (column, drawer) = if self.drawer() {
-            (None, Some(left))
+        // the row with it. On the macOS frame the docked pill floats over the
+        // full-width main column so its backdrop filter has content to sample.
+        let (column, floating, drawer) = if self.drawer() {
+            (None, None, Some(left))
+        } else if floating_left {
+            (None, Some(left), None)
         } else {
-            (Some(left), None)
+            (Some(left), None, None)
         };
         // The original's full-width bottom row below all three columns: its
         // content height comes out of theirs, and a plugin that renders
@@ -1171,6 +1177,7 @@ impl Render for Hero {
             })
             .children(column)
             .child(main)
+            .children(floating)
             .children(right)
             .children(drawer)
             .when_some(bottom, |root, height| {

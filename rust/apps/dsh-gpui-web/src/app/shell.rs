@@ -9,7 +9,7 @@ use dsh_ui_prelude::{
     metrics::{motion, radius, sidebar as sb},
 };
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, FontWeight, IntoElement, ParentElement,
+    Animation, AnimationExt, AnyElement, App, Context, FontWeight, IntoElement, ParentElement,
     SharedString, Styled, Window, div, prelude::*, px,
 };
 
@@ -76,6 +76,14 @@ const AUTO_COLLAPSE_BELOW: f32 = 1024.0;
 const DRAWER_BELOW: f32 = 768.0;
 const RAIL_SETTLE_MS: f32 = 150.0;
 const RAIL_ENTER_OFFSET: f32 = 49.0;
+const SIDEBAR_BLUR: f32 = 40.0;
+const SIDEBAR_BLUR_SATURATION: f32 = 1.5;
+
+fn sidebar_fill(cx: &App) -> gpui::Hsla {
+    let fill = cx.theme().palette.specific_sidebar_fill;
+    let alpha = if cx.theme().appearance.is_dark() { 0.74 } else { 0.78 };
+    gpui::Hsla::from(fill).alpha(alpha)
+}
 
 pub(super) struct SidebarSlide {
     started: f64,
@@ -255,6 +263,8 @@ impl Hero {
             .opacity(if wide_enter { 1.0 } else { opacity })
             .child(content);
         let font = cx.theme().typography.text_family.clone();
+        let sliding = self.sidebar_slide.is_some();
+        let fill = sidebar_fill(cx);
         let Some(top) = pill_frame(window) else {
             return div()
                 .id("left-sidebar")
@@ -275,14 +285,15 @@ impl Hero {
         // On the macOS frame the sidebar floats as a rounded pill below the
         // traffic lights; the band above it moves the window.
         div()
-            .relative()
-            .flex_none()
+            .absolute()
+            .top_0()
+            .left_0()
+            .bottom_0()
             .h_full()
             .w(px(width + 2.0 * PILL_GUTTER))
             .pt(px(top))
             .px(px(PILL_GUTTER))
             .pb(px(PILL_GUTTER))
-            .bg(p.alias_bg_base)
             .child(window_drag_band(top))
             .child(
                 div()
@@ -294,7 +305,11 @@ impl Hero {
                     .w(px(width))
                     .overflow_hidden()
                     .rounded(px(PILL_RADIUS))
-                    .bg(p.specific_sidebar_fill)
+                    .occlude()
+                    .when(!sliding, |sidebar| {
+                        sidebar.backdrop_filter(px(SIDEBAR_BLUR), SIDEBAR_BLUR_SATURATION)
+                    })
+                    .bg(fill)
                     .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .font_family(font)
@@ -351,7 +366,10 @@ impl Hero {
                     .left(px(shown - SIDEBAR_WIDTH))
                     .w(px(SIDEBAR_WIDTH))
                     .occlude()
-                    .bg(p.specific_sidebar_fill)
+                    .when(self.sidebar_slide.is_none(), |sidebar| {
+                        sidebar.backdrop_filter(px(SIDEBAR_BLUR), SIDEBAR_BLUR_SATURATION)
+                    })
+                    .bg(sidebar_fill(cx))
                     .font_family(cx.theme().typography.text_family.clone())
                     .child(self.wide_sidebar(1.0, window, cx)),
             )
