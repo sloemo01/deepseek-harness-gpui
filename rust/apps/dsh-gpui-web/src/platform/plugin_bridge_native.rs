@@ -214,7 +214,12 @@ pub(crate) fn ensure_mounted() {
     RUNTIME_MOUNTING.set(true);
     let queued = crate::platform::with_app(move |cx| {
         RUNTIME_MOUNTING.set(false);
-        let (page, receiver) = make_page(host.clone(), cookie, cx);
+        let (sender, receiver) = async_channel::unbounded();
+        let (bridge, messages) = async_channel::bounded(8);
+        let origin = url::Url::parse(&host).expect("Host origin");
+        let page = Rc::new(RefCell::new(webkit::WebKit::host_overlay(
+            origin, RUNTIME_PAGE, sender, bridge, cx, &cookie,
+        )));
         page.borrow_mut().load(&host_url(&host, RUNTIME_PAGE));
         RUNTIME.with_borrow_mut(|slot| {
             *slot = Some(Runtime {
@@ -253,10 +258,27 @@ pub(crate) fn ensure_mounted() {
             }
         })
         .detach();
+        cx.spawn(async move |cx| {
+            while let Ok(message) = messages.recv().await {
+                let Ok(BridgePush::Theme { snapshot }) = serde_json::from_str(&message) else {
+                    continue;
+                };
+                if cx.update(|cx| super::plugin_theme_native::apply(cx, &snapshot.to_string())).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
     });
     if !queued {
         RUNTIME_MOUNTING.set(false);
     }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum BridgePush {
+    Theme { snapshot: serde_json::Value },
 }
 
 fn evaluate(runtime: &Runtime, kind: EvalKind, script: String) {

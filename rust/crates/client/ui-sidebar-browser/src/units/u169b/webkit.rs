@@ -10,7 +10,7 @@ use cocoa::foundation::{NSPoint, NSRect, NSSize};
 use dsh_ui_prelude::gpui::{App, Bounds, Global, Pixels, Window};
 use objc::declare::ClassDecl;
 use objc::rc::StrongPtr;
-use objc::runtime::{Class, Object, Sel};
+use objc::runtime::{Class, Object, Protocol, Sel};
 use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use url::Url;
@@ -159,12 +159,20 @@ impl Annotate {
 
 /// The annotator's script; it installs `__dshAnnotate` once per page.
 const ANNOTATE_JS: &str = include_str!("annotate.js");
+const BRIDGE_CHANNEL: &str = "dshBridge";
+const MAX_BRIDGE_MESSAGE_BYTES: usize = 256 * 1024;
+
+struct ScriptBridge {
+    path: String,
+    sender: async_channel::Sender<String>,
+}
 
 struct Delegate {
     events: async_channel::Sender<Event>,
     host: Url,
     policy: NavigationPolicy,
     navigation: id,
+    bridge: Option<ScriptBridge>,
 }
 
 pub struct WebKit {
@@ -183,6 +191,7 @@ pub struct WebKit {
     /// Cookie header sent on the first document request while WebKit's cookie
     /// store finishes installing it for later subresources and RPCs.
     initial_cookie: Option<String>,
+    has_script_bridge: bool,
 }
 
 #[derive(Default)]
@@ -228,6 +237,37 @@ unsafe fn url(value: id) -> Option<String> {
 
 unsafe fn delegate(this: &Object) -> *mut Delegate {
     unsafe { (*this.get_ivar::<*mut c_void>("state")).cast() }
+}
+
+fn accepts_bridge_message(source: &str, main_frame: bool, host: &Url, path: &str) -> bool {
+    main_frame
+        && allowed(source, host, NavigationPolicy::HostLocked)
+        && Url::parse(source).is_ok_and(|source| source.path() == path)
+}
+
+extern "C" fn script_message(this: &Object, _: Sel, _: id, message: id) {
+    unsafe {
+        let state = &*delegate(this);
+        let Some(bridge) = &state.bridge else { return };
+        let frame: id = msg_send![message, frameInfo];
+        let main: BOOL = msg_send![frame, isMainFrame];
+        let request: id = msg_send![frame, request];
+        let Some(source) = url(msg_send![request, URL]) else { return };
+        if !accepts_bridge_message(&source, main == YES, &state.host, &bridge.path) {
+            return;
+        }
+        let body: id = msg_send![message, body];
+        let is_string: BOOL = msg_send![body, isKindOfClass: class!(NSString)];
+        if is_string != YES {
+            return;
+        }
+        let bytes: usize = msg_send![body, lengthOfBytesUsingEncoding: 4usize];
+        if (1..=MAX_BRIDGE_MESSAGE_BYTES).contains(&bytes)
+            && let Some(body) = string(body)
+        {
+            let _ = bridge.sender.try_send(body);
+        }
+    }
 }
 
 extern "C" fn policy(this: &Object, _: Sel, _: id, action: id, reply: *const c_void) {
@@ -329,6 +369,13 @@ fn delegate_class() -> &'static Class {
     CLASS.get_or_init(|| unsafe {
         let mut decl = ClassDecl::new("DSHBrowserWebKitDelegate", class!(NSObject)).unwrap();
         decl.add_ivar::<*mut c_void>("state");
+        if let Some(protocol) = Protocol::get("WKScriptMessageHandler") {
+            decl.add_protocol(protocol);
+        }
+        decl.add_method(
+            sel!(userContentController:didReceiveScriptMessage:),
+            script_message as extern "C" fn(&Object, Sel, id, id),
+        );
         decl.add_method(
             sel!(webView:decidePolicyForNavigationAction:decisionHandler:),
             policy as extern "C" fn(&Object, Sel, id, id, *const c_void),
@@ -369,7 +416,7 @@ unsafe fn ns_string(text: &str) -> id {
 
 /// Install a Cookie header's pairs in the web view's isolated store. The
 /// values stay in WebKit-owned memory; they are never logged or exposed here.
-unsafe fn install_cookies(configuration: id, host: &Url, cookie_header: &str) {
+unsafe fn install_cookies(configuration: id, host: &Url, cookie_header: &str, session_only: bool) {
     unsafe {
         let store: id = msg_send![configuration, websiteDataStore];
         let cookie_store: id = msg_send![store, httpCookieStore];
@@ -398,9 +445,18 @@ unsafe fn install_cookies(configuration: id, host: &Url, cookie_header: &str) {
                 let object = ns_string(object);
                 let _: () = msg_send![properties, setObject: object forKey: key];
             }
+            if session_only {
+                let key = ns_string("Discard");
+                let value = ns_string("TRUE");
+                let _: () = msg_send![properties, setObject: value forKey: key];
+            }
             let cookie: id = msg_send![class!(NSHTTPCookie), cookieWithProperties: properties];
             let _: () = msg_send![properties, release];
             if cookie == nil {
+                continue;
+            }
+            let session: BOOL = msg_send![cookie, isSessionOnly];
+            if session_only && session != YES {
                 continue;
             }
             let completion = ConcreteBlock::new(|| {}).copy();
@@ -416,7 +472,7 @@ impl WebKit {
         events: async_channel::Sender<Event>,
         cx: &mut App,
     ) -> Self {
-        Self::with_policy(host, workspace, events, cx, NavigationPolicy::Guest, None)
+        Self::with_policy(host, workspace, events, cx, NavigationPolicy::Guest, None, None)
     }
 
     /// A view locked to `host`; `cookie_header` is installed in its
@@ -435,7 +491,31 @@ impl WebKit {
             cx,
             NavigationPolicy::HostLocked,
             Some(cookie_header),
+            None,
         )
+    }
+
+    /// The shared application runtime. Only this carrier uses a persistent
+    /// WebKit store; its Host authentication cookie remains session-only.
+    pub fn host_overlay(
+        host: Url,
+        path: &str,
+        events: async_channel::Sender<Event>,
+        bridge: async_channel::Sender<String>,
+        cx: &mut App,
+        cookie_header: &str,
+    ) -> Self {
+        let page = Self::with_policy(
+            host,
+            "",
+            events,
+            cx,
+            NavigationPolicy::HostLocked,
+            Some(cookie_header),
+            Some(ScriptBridge { path: path.to_owned(), sender: bridge }),
+        );
+        page.transparent();
+        page
     }
 
     fn with_policy(
@@ -445,9 +525,15 @@ impl WebKit {
         cx: &mut App,
         policy: NavigationPolicy,
         cookie_header: Option<&str>,
+        bridge: Option<ScriptBridge>,
     ) -> Self {
         unsafe {
-            let store = cx
+            let has_script_bridge = bridge.is_some();
+            let store = if has_script_bridge {
+                let store: id = msg_send![class!(WKWebsiteDataStore), defaultDataStore];
+                StrongPtr::retain(store)
+            } else {
+                cx
                 .default_global::<WebKitStores>()
                 .0
                 .entry(workspace.to_owned())
@@ -455,7 +541,8 @@ impl WebKit {
                     let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
                     StrongPtr::retain(store)
                 })
-                .clone();
+                .clone()
+            };
             let configuration: id = msg_send![class!(WKWebViewConfiguration), new];
             let controller: id = msg_send![configuration, userContentController];
             let retained: id = msg_send![controller, retain];
@@ -507,7 +594,7 @@ impl WebKit {
             let store = *store;
             let _: () = msg_send![configuration, setWebsiteDataStore: store];
             if let Some(cookie_header) = cookie_header {
-                install_cookies(configuration, &host, cookie_header);
+                install_cookies(configuration, &host, cookie_header, has_script_bridge);
             }
             let view: id = msg_send![web_view_class(), alloc];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
@@ -520,11 +607,16 @@ impl WebKit {
                     host: host.clone(),
                     policy,
                     navigation: nil,
+                    bridge,
                 }))
                 .cast::<c_void>(),
             );
             let _: () = msg_send![view, setNavigationDelegate: delegate];
             let _: () = msg_send![view, setUIDelegate: delegate];
+            if has_script_bridge {
+                let name = ns_string(BRIDGE_CHANNEL);
+                let _: () = msg_send![controller, addScriptMessageHandler: delegate name: name];
+            }
             let _: () = msg_send![view, setHidden: YES];
             let name = CString::new("dsh-annotate").unwrap();
             let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
@@ -540,6 +632,7 @@ impl WebKit {
                 corners: None,
                 annotate_world: StrongPtr::retain(world),
                 initial_cookie: cookie_header.map(str::to_owned),
+                has_script_bridge,
             }
         }
     }
@@ -920,6 +1013,11 @@ impl Drop for WebKit {
     fn drop(&mut self) {
         self.hide();
         unsafe {
+            if self.has_script_bridge {
+                let controller: id = msg_send![*self.configuration, userContentController];
+                let name = ns_string(BRIDGE_CHANNEL);
+                let _: () = msg_send![controller, removeScriptMessageHandlerForName: name];
+            }
             let _: () = msg_send![self.view, setNavigationDelegate: nil];
             let _: () = msg_send![self.view, setUIDelegate: nil];
             let _: () = msg_send![self.view, stopLoading];
@@ -933,6 +1031,17 @@ impl Drop for WebKit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bridge_messages_require_the_runtime_main_frame() {
+        let host = Url::parse("http://127.0.0.1:39847").unwrap();
+        let path = "/gpui/plugin-runtime.html";
+        let page = "http://127.0.0.1:39847/gpui/plugin-runtime.html";
+        assert!(accepts_bridge_message(page, true, &host, path));
+        assert!(!accepts_bridge_message(page, false, &host, path));
+        assert!(!accepts_bridge_message("http://127.0.0.1:39847/", true, &host, path));
+        assert!(!accepts_bridge_message("http://127.0.0.1:39848/gpui/plugin-runtime.html", true, &host, path));
+    }
 
     #[test]
     fn guest_navigation_blocks_host_aliases_and_credentials() {
