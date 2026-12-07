@@ -1823,6 +1823,42 @@ impl PluginManagerSurface {
                         &format!("detail-section-{name}"),
                         80.0,
                     ));
+                    if !pkg.official && pkg.availability != Availability::Missing {
+                        let unsupported =
+                            super::plugin_mechanisms::installed(&pkg.name, pkg.version.as_deref());
+                        if !unsupported.is_empty() {
+                            let p = cx.theme().palette;
+                            let tone = p.alias_state_error_primary;
+                            slots.detail_badges.entry(name.clone()).or_default().insert(
+                                0,
+                                dsh_ui_prelude::div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .h(px(18.0))
+                                    .px(px(7.0))
+                                    .rounded_full()
+                                    .bg(dsh_ui_prelude::gpui::Hsla::from(tone).opacity(0.1))
+                                    .text_size(px(10.0))
+                                    .line_height(px(10.0))
+                                    .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+                                    .text_color(tone)
+                                    .child(super::plugin_mechanisms::badge(self.locale))
+                                    .into_any_element(),
+                            );
+                            let reasons = unsupported.into_iter().map(|mechanism| {
+                                dsh_ui_prelude::div()
+                                    .text_size(px(12.0))
+                                    .line_height(px(18.0))
+                                    .text_color(tone)
+                                    .whitespace_normal()
+                                    .child(super::plugin_mechanisms::reason(self.locale, mechanism))
+                                    .into_any_element()
+                            });
+                            let sections = slots.detail_sections.entry(name.clone()).or_default();
+                            sections.splice(0..0, reasons);
+                        }
+                    }
                 }
                 let registered = slot_entries.iter().any(|entry| {
                     entry.slot == "plugins.bundle.config"

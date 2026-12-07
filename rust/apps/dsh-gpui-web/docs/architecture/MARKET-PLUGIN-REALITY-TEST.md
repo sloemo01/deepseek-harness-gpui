@@ -9,8 +9,8 @@ clean VM. Plugins installed from GitHub per market install commands.
 | plugin | mechanism | result |
 |---|---|---|
 | dsh-composer-expand 0.1.5 | `slots.inject("conversation.input.right")` — a real slot | WORKS natively after wiring the `conversation.input.left/right/activity/dock` seats: the Expand button renders in the composer row (78×24 px measured), Expand grows the composer to 70vh, Collapse restores it |
-| dsh-status-rotator 0.38.0 | querySelector DOM patching of the web client (`[data-slot="conversation.composer.bar"]` etc.) | Cannot work natively by design — no DOM. Must be reported unsupported with reason |
-| dsh-whale-widget-bowl 0.5.0 | `webserver/index-inject` boot-HTML overlay | Unsupported hook — needs the injection bridge design (larger) |
+| dsh-status-rotator 0.38.0 | querySelector DOM patching of the web client (`[data-slot="conversation.composer.bar"]` etc.) | Cannot work natively by design — no DOM. Reported on its plugin page: "Unsupported in native app" badge plus the DOM-patching reason |
+| dsh-whale-widget-bowl 0.5.0 | `webserver/index-inject` boot-HTML overlay | Unsupported hook — needs the injection bridge design (larger). Reported on its plugin page: "Unsupported in native app" badge plus the index-inject reason |
 | dsh-pin-window 1.0.0 | Windows title-bar pin via win32 | Wrong platform; also host-side endpoints absent |
 
 ## Migration bugs found
@@ -58,6 +58,29 @@ clean VM. Plugins installed from GitHub per market install commands.
    white background over the sidebar fill. FIXED: inline surface roots (brand
    name, composer rows, header utilities) align to the top, and standalone
    surface pages make `html` and `body` transparent.
+10. **Hand-installed desktop plugins missing from the native Plugins page**: the
+   desktop backend composed its own plugin management over a separate profile
+   directory and answered `pluginManager.listBundles` from the
+   composition-derived inventory (a fixed bundle order with `installed: false`
+   everywhere). Packages the desktop profile declares never appeared, so neither
+   their state nor a compatibility report could reach the user. FIXED: the
+   backend honors `compose_plugin_manager: false`, so the booted profile's own
+   plugin manager answers.
+
+## Unsupported-mechanism reporting
+
+The native plugin page scans each installed non-official package's JavaScript
+(`node_modules/<name>`, depth 4, files up to 4 MiB, nested `node_modules`
+skipped) once per name and version:
+
+- DOM patching: a file uses `querySelector` together with a `[data-slot=`
+  selector, so it patches Web client slot elements the native app never renders.
+  Plugins querying only the hosted composer stand-ins (`dsh-composer-expand`)
+  stay supported.
+- Boot HTML injection: a file references `webserver/index-inject`.
+
+A match adds an "Unsupported in native app" badge beside the version and a
+reason line after the package's components, and logs a warning.
 
 ## Positive results
 
