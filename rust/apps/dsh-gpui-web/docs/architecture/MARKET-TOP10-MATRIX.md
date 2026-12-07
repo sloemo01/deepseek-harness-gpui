@@ -148,7 +148,7 @@ The exact native tool error is unchanged:
 Error: workflow run failed: workflow execution failed (worker-exit): this.ctx.subprocess.resolveExecutable is not a function
 ```
 
-The parent assistant still says `workflow-parent-done` because it was instructed to reply after the tool result; that text is not evidence of successful workflow execution. The blocking mechanism is therefore backend/host capability exposure (`subprocess.resolveExecutable`) before workflow run events exist, not merely missing transcript chrome. Embedding the desktop Host plane did not close this gap.
+The parent assistant still says `workflow-parent-done` because it was instructed to reply after the tool result; that text is not evidence of successful workflow execution. The blocking mechanism is backend/host capability exposure before workflow run events exist, not merely missing transcript chrome. It is now isolated precisely: the embedded JS compatibility worker's `subprocess` projection implements `spawn(spec)` for simple bridged tools but does not implement the `SubprocessRuntime.resolveExecutable` method that the legacy PTC runtime calls. Embedding the desktop Host plane did not close this projection gap; it is not evidence that process spawning in general is broken.
 
 ### `workflow` transcript chrome
 
@@ -193,7 +193,7 @@ The visible transcript chrome is also equivalent: both runtimes collapse the tod
 
 **Verdict at `777763531` under the embedded Host plane: pass in both packaged native and oracle.** A separate explicit real Command Code turn required exactly one `bash` call running `printf "bash-probe-ok"` with description `Verify bash tool execution`. Durable evidence is identical in both runtimes: one tool call, one tool result, zero tool errors, the exact requested command, probe output `bash-probe-ok`, and final parent text `bash-parent-done`.
 
-The visible completed transcript chrome is also equivalent: both runtimes collapse the process details into the generic completed-turn disclosure. Evidence: [native bash final](tool-parity/native-bash-final.png), [oracle bash final](tool-parity/oracle-bash-final.png). This pass shows that the bash execution path still works under the embedded Host plane; it does not prove the separate PTC/workflow worker executable-resolution path, which remains broken as documented above.
+The visible completed transcript chrome is also equivalent: both runtimes collapse the process details into the generic completed-turn disclosure. Evidence: [native bash final](tool-parity/native-bash-final.png), [oracle bash final](tool-parity/oracle-bash-final.png). This pass shows that the bash execution path still works under the embedded Host plane; it does not exercise the JS bridge's incomplete `subprocess` projection used by the PTC/workflow worker. The contrast confirms that the workflow failure is a projection-surface gap, not a total inability to execute commands.
 
 ## Validation use for wall-breaking work
 
