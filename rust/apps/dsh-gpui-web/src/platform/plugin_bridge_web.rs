@@ -74,6 +74,8 @@ pub(crate) fn intern(id: &str) -> &'static str {
 /// Browser startup keeps the existing eager probe; native defers it.
 pub(crate) fn probe_after_input() {}
 
+pub(crate) fn content_settled() {}
+
 /// Browser GPUI development already composes the runtime document itself;
 /// the native shared-carrier overlay has no separate view to place here.
 pub(crate) fn shared_overlay() -> impl IntoElement {

@@ -15,9 +15,6 @@ use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use url::Url;
 
-#[link(name = "WebKit", kind = "framework")]
-unsafe extern "C" {}
-
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
     fn CGPathCreateMutable() -> *mut c_void;
@@ -34,6 +31,24 @@ unsafe extern "C" {
 
 use super::frame::{BrowserAddressState, BrowserFrameState, BrowserLoadError};
 
+unsafe extern "C" {
+    fn dlopen(filename: *const c_char, flag: i32) -> *mut c_void;
+}
+
+/// Load WebKit only when a plugin or browser surface first needs it. Keeping
+/// the framework out of the executable's launch closure protects native input
+/// startup on profiles with no browser-hosted UI.
+fn ensure_framework() {
+    static LOADED: OnceLock<bool> = OnceLock::new();
+    let loaded = LOADED.get_or_init(|| unsafe {
+        const RTLD_NOW: i32 = 2;
+        const RTLD_GLOBAL: i32 = 8;
+        let path = c"/System/Library/Frameworks/WebKit.framework/WebKit";
+        !dlopen(path.as_ptr(), RTLD_NOW | RTLD_GLOBAL).is_null()
+    });
+    assert!(*loaded, "WebKit.framework cannot load");
+}
+
 thread_local! {
     /// Each web view's cut-outs, in its own coordinates, as its mask last drew
     /// them. A click there belongs to GPUI, which draws in the hole.
@@ -45,6 +60,7 @@ thread_local! {
 fn web_view_class() -> &'static Class {
     static CLASS: OnceLock<usize> = OnceLock::new();
     let class = *CLASS.get_or_init(|| {
+        ensure_framework();
         let mut decl = ClassDecl::new("DSHBrowserWebView", class!(WKWebView)).unwrap();
         unsafe {
             decl.add_method(
@@ -537,6 +553,7 @@ impl WebKit {
         cookie_header: Option<&str>,
         bridge: Option<ScriptBridge>,
     ) -> Self {
+        ensure_framework();
         unsafe {
             let has_script_bridge = bridge.is_some();
             let store = if has_script_bridge {

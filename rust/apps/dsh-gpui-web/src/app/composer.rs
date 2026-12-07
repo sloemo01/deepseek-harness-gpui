@@ -1332,6 +1332,7 @@ impl Hero {
             // page shown while the Host booted.
             #[cfg(not(target_arch = "wasm32"))]
             crate::mark("content.followed");
+            super::plugin_bridge::content_settled();
             // A newly opened session starts at its floor, on the latest Turn;
             // a reader who scrolled the history page shown before keeps place.
             if !self.turn.snapshot_ready && !std::mem::take(&mut self.turn.history_preview) {

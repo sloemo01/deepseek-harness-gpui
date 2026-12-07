@@ -131,6 +131,9 @@ enum SurfaceEntry {
 static FIRST_FRAME_PRESENTED: AtomicBool = AtomicBool::new(false);
 static FIRST_FRAME_OBSERVED: AtomicBool = AtomicBool::new(false);
 static MOUNT_WANTED: AtomicBool = AtomicBool::new(false);
+static CONTENT_SETTLED: AtomicBool = AtomicBool::new(false);
+static BOOTSTRAP_STARTED: AtomicBool = AtomicBool::new(false);
+static BOOTSTRAP_READY: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
@@ -179,81 +182,64 @@ pub(super) fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Pa
     (Rc::new(RefCell::new(page)), receiver)
 }
 
-fn tier_index_needs_runtime() -> Option<bool> {
-    let home = std::env::var_os("DSH_HOME")?;
-    let path = std::path::Path::new(&home)
-        .join("profiles/desktop/plugin-tier-index.json");
-    let body = std::fs::read_to_string(path).ok()?;
-    let index = serde_json::from_str::<serde_json::Value>(&body).ok()?;
-    let summary_overlay = index
-        .get("summary")
-        .is_some_and(|summary| {
-            summary.get("has_any_tier2_overlay").and_then(serde_json::Value::as_bool) == Some(true)
-                || summary.get("has_any_tier2_underlay").and_then(serde_json::Value::as_bool) == Some(true)
-        });
-    Some(summary_overlay || index.get("plugins").and_then(serde_json::Value::as_object).is_some_and(|plugins| {
-        plugins.values().any(|plugin| {
-            plugin.get("enabled").and_then(serde_json::Value::as_bool) == Some(true)
-                && (plugin.get("index_inject").and_then(serde_json::Value::as_bool) == Some(true)
-                    || plugin.get("tier").and_then(serde_json::Value::as_str) == Some("tier2_web"))
-        })
-    }))
-}
-
-fn boot_graph_needs_runtime(body: &str) -> bool {
-    let Ok(graph) = serde_json::from_str::<serde_json::Value>(body) else {
-        return true;
-    };
-    let Some(entries) = graph.get("entries").and_then(serde_json::Value::as_array) else {
-        return true;
-    };
-    entries.iter().any(|entry| {
-        entry
-            .get("id")
-            .and_then(serde_json::Value::as_str)
-            .map_or(true, |id| !id.starts_with("@deepseek-ai/dsh-"))
-    })
-}
-
-/// Start the startup catalog probe after the input path has settled when the
-/// composed graph includes third-party client packages. First-party packages
-/// are not mirrored into GPUI slots, so their runtime cost waits for settings
-/// or an actual plugin surface.
-pub(crate) fn probe_after_input() {
-    if IDLE_PROBE_SCHEDULED.get() || RUNTIME.with_borrow(|runtime| runtime.is_some()) {
+/// Load the install-time index and mount only after native content settles.
+fn start_bootstrap() {
+    if BOOTSTRAP_STARTED.swap(true, Ordering::Relaxed) {
         return;
     }
-    if crate::platform::plugin_index_native::installed() && crate::platform::plugin_index_native::opening_screen_packages().is_empty() {
-        log::debug!("plugin runtime stays asleep: no opening-screen plugin surface");
+    let scheduled = crate::platform::with_app(|cx| {
+        cx.spawn(async move |cx| {
+            let background = cx.background_executor().clone();
+            let load = background.spawn(async move {
+                crate::platform::plugin_index_native::load_configured();
+            });
+            load.await;
+            for _ in 0..50 {
+                if host_parts().is_some() {
+                    break;
+                }
+                background.timer(std::time::Duration::from_millis(100)).await;
+            }
+            let needs_runtime = MOUNT_WANTED.load(Ordering::Relaxed)
+                || !crate::platform::plugin_index_native::opening_screen_packages().is_empty();
+            let _ = cx.update(|cx| {
+                BOOTSTRAP_READY.store(true, Ordering::Relaxed);
+                if needs_runtime {
+                    ensure_mounted();
+                }
+                for window in cx.windows() {
+                    let _ = window.update(cx, |_, window, _| window.refresh());
+                }
+            });
+        })
+        .detach();
+    });
+    if !scheduled {
+        BOOTSTRAP_STARTED.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Native transcript content has settled; plugin chrome may boot behind it.
+pub(crate) fn content_settled() {
+    CONTENT_SETTLED.store(true, Ordering::Relaxed);
+    start_bootstrap();
+}
+
+/// Start the deferred plugin bootstrap after input is ready. Direct-to-session
+/// startup normally boots it at `content.followed`; this timer covers Home,
+/// where there is no transcript settle mark.
+pub(crate) fn probe_after_input() {
+    if IDLE_PROBE_SCHEDULED.get() || BOOTSTRAP_STARTED.load(Ordering::Relaxed) || RUNTIME.with_borrow(|runtime| runtime.is_some()) {
         return;
     }
     IDLE_PROBE_SCHEDULED.set(true);
     let scheduled = crate::platform::with_app(|cx| {
         cx.spawn(async move |cx| {
-            // WKWebView construction is expensive enough to distort first paint
-            // and early input, while overlay plugins are non-critical chrome.
-            let background = cx.background_executor().clone();
-            background.timer(std::time::Duration::from_millis(1200)).await;
-            let mut needs_runtime = match crate::transport::http("GET", "/plugins-boot.json").await {
-                Ok((200, body)) => boot_graph_needs_runtime(&body),
-                _ => true,
-            };
-            if !needs_runtime {
-                // Host-only `webserver/index-inject` plugins do not appear in
-                // the client-entry graph; the install-time tier index classifies
-                // them before their first client module exists.
-                needs_runtime = match tier_index_needs_runtime() {
-                    Some(needs) => needs,
-                    None => match crate::transport::http("GET", RUNTIME_PAGE).await {
-                        Ok((200, body)) => body.contains("__DSH_BOOT_READY__"),
-                        _ => true,
-                    },
-                };
-            }
+            cx.background_executor().timer(std::time::Duration::from_millis(4000)).await;
             let _ = cx.update(|_| {
                 IDLE_PROBE_SCHEDULED.set(false);
-                if needs_runtime {
-                    ensure_mounted();
+                if !CONTENT_SETTLED.load(Ordering::Relaxed) {
+                    start_bootstrap();
                 }
             });
         })
@@ -275,9 +261,6 @@ fn first_frame_presented() {
         return;
     }
     log::debug!("plugin bridge: first frame presented");
-    if MOUNT_WANTED.swap(false, Ordering::Relaxed) {
-        ensure_mounted();
-    }
     crate::platform::with_app(|cx| {
         for window in cx.windows() {
             let _ = window.update(cx, |_, window, _| window.refresh());
@@ -304,6 +287,7 @@ pub(crate) fn ensure_mounted() {
     }
     let Some((host, cookie)) = host_parts() else {
         log::debug!("plugin bridge: runtime mount waits for host connection");
+        MOUNT_WANTED.store(true, Ordering::Relaxed);
         return;
     };
     log::debug!("plugin bridge: mounting runtime");
@@ -317,6 +301,7 @@ pub(crate) fn ensure_mounted() {
             origin, RUNTIME_PAGE, sender, bridge, cx, &cookie,
         )));
         page.borrow_mut().load(&host_url(&host, RUNTIME_PAGE));
+        MOUNT_WANTED.store(false, Ordering::Relaxed);
         RUNTIME.with_borrow_mut(|slot| {
             *slot = Some(Runtime {
                 page,
@@ -843,7 +828,6 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
     gpui::canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |bounds, hitbox, window, _cx| {
-            ensure_mounted();
             drain_runtime();
             if MODAL.get() {
                 return;
@@ -1329,10 +1313,13 @@ pub(crate) fn surface_with_callbacks(id: String, content: String, handler: Callb
 /// The area surface `id` covers, showing `content` (the JSON of a runtime
 /// `SurfaceContent`) there while painted.
 pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
+    MOUNT_WANTED.store(true, Ordering::Relaxed);
+    if BOOTSTRAP_READY.load(Ordering::Relaxed) {
+        ensure_mounted();
+    }
     gpui::canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |bounds, hitbox, window, _cx| {
-            ensure_mounted();
             drain_runtime();
             if MODAL.get() {
                 return;

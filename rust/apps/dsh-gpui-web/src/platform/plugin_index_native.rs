@@ -1,5 +1,6 @@
-//! The validated zero-copy plugin tier index loaded before Frame 1. Bytes are
-//! immutable while installed; lookup borrows the archived representation
+//! The validated zero-copy plugin tier index. Startup only records its path;
+//! loading is deferred until native content has settled. Bytes are immutable
+//! while installed; lookup borrows the archived representation
 //! directly instead of deserializing plugin metadata into native objects.
 
 use std::sync::RwLock;
@@ -7,6 +8,27 @@ use std::sync::RwLock;
 use dsh_host_plugin_inventory::tier_index::{self, ArchivedTierIndex};
 
 static INDEX: RwLock<Option<rkyv::util::AlignedVec>> = RwLock::new(None);
+static PROFILE_DIR: RwLock<Option<std::path::PathBuf>> = RwLock::new(None);
+
+/// Remember where the launch index lives without touching the disk.
+pub(crate) fn configure(profile_dir: std::path::PathBuf) {
+    *PROFILE_DIR.write().expect("plugin tier index path lock") = Some(profile_dir);
+}
+
+/// Read, validate, and install the configured index. Call off the UI thread.
+pub(crate) fn load_configured() {
+    let profile_dir = PROFILE_DIR.read().expect("plugin tier index path lock").clone();
+    let Some(profile_dir) = profile_dir else { return };
+    match tier_index::read_binary(&profile_dir) {
+        Ok(Some(bytes)) => {
+            if let Err(error) = install(bytes) {
+                log::warn!("plugin tier index is invalid: {error}");
+            }
+        }
+        Ok(None) => log::debug!("plugin tier index is absent"),
+        Err(error) => log::warn!("plugin tier index cannot load: {error}"),
+    }
+}
 
 /// Install or replace the launch index after validating its archived layout.
 pub(crate) fn install(bytes: rkyv::util::AlignedVec) -> Result<(), rkyv::rancor::Error> {
