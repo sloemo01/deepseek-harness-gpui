@@ -1,6 +1,6 @@
-//! Plugin mechanisms the native shell cannot host, detected from the
-//! installed package files so the plugin page reports them instead of the
-//! plugin silently doing nothing.
+//! Plugin mechanisms the native shell cannot host, read from install-time
+//! classification so the plugin page reports them instead of the plugin
+//! silently doing nothing.
 
 use dsh_ui_prelude::Locale;
 
@@ -34,85 +34,25 @@ pub(crate) fn detect(source: &str) -> Vec<Unsupported> {
     found
 }
 
-/// Mechanisms the installed desktop-profile package `name` relies on, read once
-/// per package and version.
+/// Mechanisms the installed desktop-profile package `name` relies on, read
+/// from the validated zero-copy install-time index. The UI thread never scans
+/// `node_modules`; install-time classification already owns that evidence.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn installed(name: &str, version: Option<&str>) -> Vec<Unsupported> {
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-    thread_local! {
-        static SCANNED: RefCell<HashMap<(String, Option<String>), Vec<Unsupported>>> = RefCell::default();
-    }
-    let key = (name.to_owned(), version.map(str::to_owned));
-    if let Some(found) = SCANNED.with_borrow(|scanned| scanned.get(&key).cloned()) {
-        return found;
-    }
-    let root = profile_dir().join("node_modules").join(name);
+pub(crate) fn installed(name: &str, _version: Option<&str>) -> Vec<Unsupported> {
+    let (host_dom, index_inject) = crate::platform::plugin_index_native::package_mechanisms(name);
     let mut found = Vec::new();
-    scan(&root, 0, &mut found);
-    found.sort();
-    found.dedup();
-    if !found.is_empty() {
-        log::warn!("plugin {name}: unsupported in the native app: {found:?}");
+    if host_dom {
+        found.push(Unsupported::DomPatching);
     }
-    SCANNED.with_borrow_mut(|scanned| scanned.insert(key, found.clone()));
+    if index_inject {
+        found.push(Unsupported::IndexInject);
+    }
     found
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn installed(_name: &str, _version: Option<&str>) -> Vec<Unsupported> {
     Vec::new()
-}
-
-/// The desktop profile the native Host boots, resolved as the Host resolves it.
-#[cfg(not(target_arch = "wasm32"))]
-fn profile_dir() -> std::path::PathBuf {
-    let env = |key| {
-        std::env::var_os(key)
-            .filter(|value| !value.is_empty())
-            .map(std::path::PathBuf::from)
-    };
-    env("DSH_DESKTOP_PROJECT_DIR").unwrap_or_else(|| {
-        env("DSH_HOME")
-            .or_else(|| env("HOME").map(|home| home.join(".dsh")))
-            .unwrap_or_default()
-            .join("profiles")
-            .join("desktop")
-    })
-}
-
-/// Scan the package's JavaScript files, skipping its own dependencies.
-#[cfg(not(target_arch = "wasm32"))]
-fn scan(dir: &std::path::Path, depth: usize, found: &mut Vec<Unsupported>) {
-    const MAX_DEPTH: usize = 4;
-    const MAX_FILE_BYTES: u64 = 4 << 20;
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Ok(kind) = entry.file_type() else {
-            continue;
-        };
-        if kind.is_dir() {
-            if depth < MAX_DEPTH
-                && entry.file_name() != "node_modules"
-                && entry.file_name() != ".git"
-            {
-                scan(&path, depth + 1, found);
-            }
-        } else if kind.is_file()
-            && path
-                .extension()
-                .is_some_and(|ext| ext == "js" || ext == "mjs" || ext == "cjs")
-            && entry
-                .metadata()
-                .is_ok_and(|meta| meta.len() <= MAX_FILE_BYTES)
-            && let Ok(source) = std::fs::read_to_string(&path)
-        {
-            found.extend(detect(&source));
-        }
-    }
 }
 
 const COPY: &[(Locale, &str, &str)] = &[

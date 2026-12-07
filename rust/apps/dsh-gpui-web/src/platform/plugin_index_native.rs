@@ -91,6 +91,29 @@ pub(crate) fn slot_cascade(slot: &str) -> Cascade {
     .unwrap_or_default()
 }
 
+/// Browser mechanisms the archived install-time scan found for `name`.
+pub(crate) fn package_mechanisms(name: &str) -> (bool, bool) {
+    with_archived(|index| {
+        let Some(plugin) = index.plugins.get(name) else {
+            return (false, false);
+        };
+        let host_dom = plugin
+            .page_signals
+            .as_slice()
+            .iter()
+            .any(|signal| matches!(signal, tier_index::ArchivedSignal::HostDom))
+            || plugin.slot_routes.as_slice().iter().any(|route| {
+                route
+                    .signals
+                    .as_slice()
+                    .iter()
+                    .any(|signal| matches!(signal, tier_index::ArchivedSignal::HostDom))
+            });
+        (host_dom, plugin.has_index_inject)
+    })
+    .unwrap_or_default()
+}
+
 pub(crate) fn plugin_count() -> usize {
     with_archived(|index| index.plugins.len()).unwrap_or_default()
 }
