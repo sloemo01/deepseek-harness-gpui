@@ -121,6 +121,60 @@ Three full ten-plugin validation passes were run after the initial `59fa9eeb7` m
 
 Thus the newer commits are important architecture and memory enablers, but they still do **not** produce oracle parity for any of these ten market plugins. The committed native screenshots and memory table above are from the current `cd12018a3` run; oracle screenshots remain the rendering reference for the same plugin versions.
 
+## Oracle tool and compaction parity
+
+Measured in the packaged native app and the plain TypeScript web oracle at `c451ebc97`, using one explicit real Command Code turn that required exactly one foreground `workflow` call with two child agents. Session-event evidence was read from the durable `session.v4.jsonl.zstd` files rather than inferred from visible text.
+
+### `workflow` execution
+
+**Verdict: packaged-native execution fails before the workflow starts.**
+
+| Runtime | Durable execution evidence | Transcript evidence |
+|---|---|---|
+| Oracle web | 1 `workflow` tool call/result, 0 tool errors, 1 `tool-workflow/run-start`, 2 `tool-workflow/agent-start`, 2 `tool-workflow/agent-end`, 1 `tool-workflow/run-end`; result text contains `workflow "native-parity-probe" completed (2 agents)` and `workflow-parity-complete` | Dedicated workflow card appears while running and completes; right sidebar lists two subagents |
+| Packaged native | 1 `workflow` tool call/result, 1 tool error, zero run-start/agent/run-end events | No workflow card or progress chrome can appear; the final transcript only has generic `Called tools` chrome with a red `Run workflow` error row |
+
+The exact native tool error is:
+
+```text
+Error: workflow run failed: workflow execution failed (worker-exit): this.ctx.subprocess.resolveExecutable is not a function
+```
+
+The parent assistant still says `workflow-parent-done` because it was instructed to reply after the tool result; that text is not evidence of successful workflow execution. The blocking mechanism is therefore backend/host capability exposure (`subprocess.resolveExecutable`) before workflow run events exist, not merely missing transcript chrome.
+
+### `workflow` transcript chrome
+
+Oracle running state shows a separate durable workflow node beneath the generic `Run workflow` row:
+
+- root card `native-parity-probe · 2 members · Running`;
+- nested `probe · 2 members · Running 2` phase;
+- child rows `child one` and `child two`, each `Running`;
+- run and phase disclosure rows are expanded (`aria-expanded=true`);
+- the right sidebar shows `Subagents · 2 in progress`.
+
+Oracle completed state keeps the dedicated card: the root run disclosure remains expanded while the phase disclosure is collapsed (`aria-expanded=false`), and the sidebar changes to `2 completed`. Native never reaches this state. During the native turn the transcript shows only context-injection rows plus `Deep diving`; afterward it shows ordinary `Completed … / Called tools` chrome with the red workflow error row. There is no native `[data-workflow-run]`-equivalent card, no phase tree, no child rows, and no subagent sidebar entries.
+
+Evidence: [oracle running](tool-parity/oracle-workflow-progress.png), [oracle completed](tool-parity/oracle-workflow-final-expanded.png), [native in-progress](tool-parity/native-workflow-progress.png), [native failed final chrome](tool-parity/native-workflow-final-expanded.png).
+
+### Compaction command and presentation
+
+**Execution verdict: manual `/compact` fails in packaged native.** The command is parsed and submitted, but native returns `compaction is not available for this agent`; durable native evidence has zero `compaction/start`, `compaction/summary`, and `compaction/end` events. The same command in oracle succeeds with one of each event and one `command/done` row. Evidence: [native command failure](tool-parity/native-compact-command-unavailable.png).
+
+**Presentation verdict: native compaction chrome is not oracle parity.** Oracle does not use an inline dropdown. Its marker is a row reading `compact · Compacted 6 history items (~1396 tokens)`; the button has no `aria-expanded` state. Clicking it opens a right-sidebar document tab titled `Context summary` containing the formatted compaction summary; the transcript itself does not expand. Evidence: [oracle marker](tool-parity/oracle-compaction-marker.png), [oracle sidebar summary](tool-parity/oracle-compaction-sidebar-summary.png).
+
+To isolate rendering independent of the native command failure, the oracle-generated compacted session file was copied verbatim into the packaged native session store and reopened. Native renders the marker, but clicking it toggles an inline expansion: the chevron changes direction and the full summary appears as a bordered card inside the transcript. The right sidebar does not gain a `Context summary` tab. Evidence: [native compacted marker](tool-parity/native-compacted-marker.png), [native inline expansion](tool-parity/native-compaction-inline-expanded.png).
+
+The precise delta is therefore:
+
+| Surface | Oracle | Packaged native |
+|---|---|---|
+| Manual `/compact` execution | Succeeds | Fails: `compaction is not available for this agent` |
+| Compaction marker behavior | Opens right-sidebar `Context summary` document | Expands/collapses summary inline in transcript |
+| Inline summary | Not shown | Shown in bordered card under marker |
+| Sidebar tab | `Context summary` appears | No `Context summary` tab appears |
+
+The copied-session test is only a rendering probe. Its subagent sidebar load errors are an artifact of copying the parent session without child-session state and are not counted as product defects.
+
 ## Validation use for wall-breaking work
 
 Minimum acceptance checks implied by this matrix:
