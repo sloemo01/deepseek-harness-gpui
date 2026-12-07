@@ -200,6 +200,12 @@ pub(crate) struct Hero {
     account: account::Account,
     composer: Entity<InputBar>,
     voice: voice::Voice,
+    /// Active state a plugin `conversation.input.activity` entry reports.
+    plugin_activity: std::rc::Rc<std::cell::Cell<bool>>,
+    /// Activity state the composer was last synced with.
+    plugin_activity_shown: bool,
+    /// Composer text layout a composer seat plugin set, as last synced.
+    composer_restyle: Option<plugin_bridge::ComposerStyle>,
     /// Where the reader left each session that was not following its floor.
     reading_positions: std::collections::HashMap<String, gpui::ListOffset>,
     /// Latest next-prompt suggestion per session, until the user sends.
@@ -570,6 +576,9 @@ impl Hero {
             shortcuts,
             composer,
             voice,
+            plugin_activity: Default::default(),
+            plugin_activity_shown: false,
+            composer_restyle: None,
             reading_positions: Default::default(),
             prompt_suggestions: Default::default(),
             drafts: Default::default(),
@@ -1082,6 +1091,7 @@ impl Render for Hero {
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.probe_mentions(window, cx);
+        self.sync_composer_plugins(window, cx);
         if self.embedded() {
             return self.side_chat_body(window, cx);
         }

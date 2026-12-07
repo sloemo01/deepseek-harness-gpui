@@ -656,7 +656,13 @@ impl Hero {
             viewport.width.into(),
             viewport.height.into(),
         );
-        props.facts.activity_expanded = voice_expanded;
+        let plugin_activity = self.plugin_activity.clone();
+        props.facts.activity_expanded = voice_expanded || (voice.is_none() && plugin_activity.get());
+        if let Some(style) = &self.composer_restyle {
+            props.facts.text_max_height = style.text_max_height(window.viewport_size().height.into());
+            props.facts.text_scroll_min_height = style.scroll_min_height;
+            props.facts.text_input_min_height = style.input_min_height;
+        }
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
@@ -692,6 +698,23 @@ impl Hero {
                     hero.clone(),
                     cx,
                 ),
+                InputBarSlot::Left => composer_row_seat(COMPOSER_LEFT, "conversation.input.left", json!({}), None),
+                InputBarSlot::Right => composer_row_seat(COMPOSER_RIGHT, "conversation.input.right", json!({}), None),
+                // The single activity seat: the native voice control when present, else a plugin's entry.
+                InputBarSlot::Activity if voice.is_none() => {
+                    let active = plugin_activity.clone();
+                    composer_row_seat(
+                        COMPOSER_ACTIVITY,
+                        "conversation.input.activity",
+                        json!({ "locked": locked, "onActiveChange": { "$callback": "activeChange" } }),
+                        Some(Rc::new(move |name, args, cx| {
+                            if name == "activeChange" {
+                                active.set(args.first().and_then(Value::as_bool).unwrap_or(false));
+                                cx.refresh_windows();
+                            }
+                        })),
+                    )
+                }
                 InputBarSlot::Activity => voice.as_ref().map(|view| {
                     gpui::div()
                         .relative()
@@ -730,6 +753,18 @@ impl Hero {
             input.update_with_draft(props, &self.turn.draft, cx)
         });
         crate::diagnostics::set_draft_bytes(self.turn.draft.len());
+    }
+
+    /// Re-sync the composer when a composer seat plugin changes the text
+    /// layout or its activity state.
+    pub(super) fn sync_composer_plugins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let restyle = super::plugin_bridge::composer_restyle(&COMPOSER_SEATS);
+        let activity = self.plugin_activity.get();
+        if restyle != self.composer_restyle || activity != self.plugin_activity_shown {
+            self.composer_restyle = restyle;
+            self.plugin_activity_shown = activity;
+            cx.defer_in(window, |hero, window, cx| hero.sync_composer(window, cx));
+        }
     }
 
     pub(super) fn submit(
@@ -2106,4 +2141,35 @@ fn prompt_transport_text(error: &str) -> String {
         .split_once("TypeError: ")
         .map_or(error, |(_, rest)| rest.lines().next().unwrap_or(rest));
     format!("client api: session/prompt failed: {reason} (gateway/internal)")
+}
+
+const COMPOSER_LEFT: &str = "composer-input-left";
+const COMPOSER_RIGHT: &str = "composer-input-right";
+const COMPOSER_ACTIVITY: &str = "composer-input-activity";
+pub(super) const COMPOSER_DOCK: &str = "composer-input-dock";
+/// Surfaces of the composer seats, whose plugins may restyle the composer text.
+const COMPOSER_SEATS: [&str; 4] = [COMPOSER_LEFT, COMPOSER_RIGHT, COMPOSER_ACTIVITY, COMPOSER_DOCK];
+
+/// The third-party entries of composer tool-row `slot`, in a seat as large as
+/// they measure; `None` while no plugin registers there.
+fn composer_row_seat(
+    id: &'static str,
+    slot: &str,
+    owner: Value,
+    handler: Option<super::plugin_bridge::CallbackHandler>,
+) -> Option<gpui::AnyElement> {
+    if !super::plugin_bridge::has_slot(slot) {
+        return None;
+    }
+    let (width, height) = super::plugin_bridge::measure(id).unwrap_or((1.0, 1.0));
+    let content = json!({ "kind": "slot", "slot": slot, "owner": owner }).to_string();
+    let seat = div().flex_none().w(px(width.max(1.0))).h(px(height.max(1.0)));
+    Some(match handler {
+        Some(handler) => seat
+            .child(super::plugin_bridge::surface_with_callbacks(id.to_owned(), content, handler))
+            .into_any_element(),
+        None => seat
+            .child(super::plugin_bridge::surface(id.to_owned(), content))
+            .into_any_element(),
+    })
 }

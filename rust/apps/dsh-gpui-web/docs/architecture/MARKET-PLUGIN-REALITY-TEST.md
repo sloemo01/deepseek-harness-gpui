@@ -8,7 +8,7 @@ clean VM. Plugins installed from GitHub per market install commands.
 
 | plugin | mechanism | result |
 |---|---|---|
-| dsh-composer-expand 0.1.5 | `slots.inject("conversation.input.right")` — a real slot | Not rendered: native wires only `conversation.input.overlay` (+ plan in dock). FIXABLE — wire the composer/input slot family |
+| dsh-composer-expand 0.1.5 | `slots.inject("conversation.input.right")` — a real slot | WORKS natively after wiring the `conversation.input.left/right/activity/dock` seats: the Expand button renders in the composer row (78×24 px measured), Expand grows the composer to 70vh, Collapse restores it |
 | dsh-status-rotator 0.38.0 | querySelector DOM patching of the web client (`[data-slot="conversation.composer.bar"]` etc.) | Cannot work natively by design — no DOM. Must be reported unsupported with reason |
 | dsh-whale-widget-bowl 0.5.0 | `webserver/index-inject` boot-HTML overlay | Unsupported hook — needs the injection bridge design (larger) |
 | dsh-pin-window 1.0.0 | Windows title-bar pin via win32 | Wrong platform; also host-side endpoints absent |
@@ -34,6 +34,13 @@ clean VM. Plugins installed from GitHub per market install commands.
 6. **npm closure `latest` is a moving target**: build-dsh-app.sh defaults
    DSH_NPM_CLOSURE_VERSION=latest — the dmg is not reproducible, and closure
    0.2.2-rc.5 vs binary 0.2.3-alpha.2 are mismatched.
+
+7. **Session-scoped tab titles blanked every plugin surface**: the runtime
+   outlet rendered the `sidebar.right.pane.tab.title` mirror (a strict session
+   slot) outside the Session scope. The resulting `SlotAssemblyError` aborted the
+   whole outlet render, so every native plugin surface measured 0×0, including
+   the composer seats with `composer-expand` already registered in `catalog()`.
+   FIXED: titles render inside the shown Session's scope.
 
 ## Positive results
 

@@ -19285,6 +19285,9 @@ impl HarnessShell {
             column_width: column,
             user_width: None,
             activity_expanded: false,
+            text_max_height: None,
+            text_scroll_min_height: 0.0,
+            text_input_min_height: 0.0,
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
         };

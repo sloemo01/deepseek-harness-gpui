@@ -27,6 +27,10 @@ export const MAPPED_SLOTS = {
   'plugins.bundle.config': 'keyed',
   'plugins.bundle.activation': 'keyed',
   'conversation.input.overlay': 'list',
+  'conversation.input.left': 'list',
+  'conversation.input.right': 'list',
+  'conversation.input.activity': 'single',
+  'conversation.input.dock': 'list',
   'sidebar.right.tab.guide': 'chain',
   'conversation.view': 'list',
   'settings.models.footer': 'list',
@@ -75,10 +79,7 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'conversation.hero.options': 'pending',
   'conversation.hero.workspace': 'pending',
   'conversation.hero.workspace.directoryFlow': 'pending',
-  'conversation.input.activity': 'pending',
   'conversation.input.attachments': 'pending',
-  'conversation.input.dock': 'pending',
-  'conversation.input.left': 'pending',
   'conversation.input.model': 'pending',
   'conversation.input.model.label': 'pending',
   'conversation.input.model.options': 'pending',
@@ -86,7 +87,6 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'conversation.input.permission': 'pending',
   'conversation.input.placeholder': 'pending',
   'conversation.input.plan': 'pending',
-  'conversation.input.right': 'pending',
   'conversation.plan-review.actions': 'pending',
   'conversation.session': 'pending',
   'conversation.session.header': 'pending',
@@ -164,6 +164,21 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
 /** One mapped slot name. */
 export type MappedSlot = keyof typeof MAPPED_SLOTS
 
+/**
+ * Product entries of mapped slots that GPUI draws natively; mirroring them too
+ * would paint each twice. Keyed by registration `id`.
+ */
+const NATIVE_DRAWN: Partial<Record<MappedSlot, readonly string[]>> = {
+  'conversation.input.dock': ['todo', 'goal', 'queue'],
+}
+
+/** Whether the bridge mirrors `entry` of `slot`: third-party and not drawn natively. */
+export function isBridged(slot: MappedSlot, entry: Pick<Stored, 'module' | 'registrant' | 'options'>): boolean {
+  if (!isThirdParty(entry)) return false
+  const id = entry.options.id
+  return id === undefined || !(NATIVE_DRAWN[slot]?.includes(id) ?? false)
+}
+
 /** Registrant of the runtime's own entries. */
 export const BRIDGE_REGISTRANT = 'gpui-plugin-bridge'
 
@@ -196,6 +211,7 @@ export function mirrorChildren(): Record<string, { kind: string; scope: 'root' |
 const SESSION_SLOTS: ReadonlySet<MappedSlot> = new Set([
   'sidebar.right.pane.tab', 'sidebar.right.pane.tab.title', 'sidebar.right.tab.guide',
   'conversation.view', 'conversation.session.panel.section', 'conversation.input.overlay',
+  'conversation.input.left', 'conversation.input.right', 'conversation.input.activity', 'conversation.input.dock',
 ])
 
 /** What one surface frame shows. */
@@ -337,6 +353,70 @@ function viewOwner(): Record<string, unknown> {
 
 const OVERLAY_SLOTS: ReadonlySet<MappedSlot> = new Set(['shell.overlay', 'conversation.input.overlay'])
 
+/** Composer tool-row seats: their entries line up as in the original's `.standardControls` row. */
+const COMPOSER_ROW_SLOTS: ReadonlySet<MappedSlot> = new Set(['conversation.input.left', 'conversation.input.right', 'conversation.input.activity'])
+
+/** Composer seats whose entries may restyle the composer through its data-attribute anchors. */
+const COMPOSER_SLOTS: ReadonlySet<MappedSlot> = new Set([...COMPOSER_ROW_SLOTS, 'conversation.input.dock'])
+
+/** Composer text layout a plugin stylesheet computes on the anchor stand-ins. */
+export interface ComposerStyle {
+  /** Computed `--dsh-composer-text-max-height` of the seat, as CSS text (`336px`, `70vh`). */
+  textMaxHeight: string
+  /** Computed `min-height` of the text scrollport, in CSS pixels. */
+  scrollMinHeight: number
+  /** Computed `min-height` of the editable host, in CSS pixels. */
+  inputMinHeight: number
+}
+
+/**
+ * Off-screen stand-ins for the original composer's data-attribute anchors
+ * (`data-conversation-scroll` > `data-composer-seat` > `data-input-scroll`,
+ * `data-composer-input`) in the runtime document, where composer plugin code
+ * runs, so its selectors and stylesheets find them; GPUI applies the layout
+ * they compute to its own composer.
+ */
+function composerAnchors(): HTMLElement {
+  let scroll = document.getElementById('dsh-composer-anchors')
+  if (scroll !== null) return scroll
+  scroll = document.createElement('div')
+  scroll.id = 'dsh-composer-anchors'
+  scroll.setAttribute('aria-hidden', 'true')
+  scroll.setAttribute('data-conversation-scroll', '')
+  scroll.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;visibility:hidden'
+  const seat = document.createElement('div')
+  seat.setAttribute('data-composer-seat', '')
+  // The original seat's `--dsh-composer-text-max-height`.
+  seat.style.setProperty('--dsh-composer-text-max-height', '336px')
+  const input = document.createElement('div')
+  input.setAttribute('data-input-scroll', '')
+  const editor = document.createElement('div')
+  editor.setAttribute('data-composer-input', '')
+  seat.append(input, editor)
+  scroll.append(seat)
+  document.body.append(scroll)
+  return scroll
+}
+
+/** Composer text layout the anchor stand-ins compute now. */
+function composerStyle(): ComposerStyle {
+  const scroll = composerAnchors()
+  const view = scroll.ownerDocument.defaultView
+  const computed = (selector: string): CSSStyleDeclaration | undefined => {
+    const element = scroll.querySelector(selector)
+    return element === null ? undefined : view?.getComputedStyle(element)
+  }
+  const pixels = (value: string | undefined): number => {
+    const parsed = Number.parseFloat(value ?? '')
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  return {
+    textMaxHeight: computed('[data-composer-seat]')?.getPropertyValue('--dsh-composer-text-max-height').trim() ?? '',
+    scrollMinHeight: pixels(computed('[data-input-scroll]')?.minHeight),
+    inputMinHeight: pixels(computed('[data-composer-input]')?.minHeight),
+  }
+}
+
 /**
  * `owner` with every callback marker `{ $callback: name }` replaced by a
  * function that reports `name` and its JSON arguments to `call`.
@@ -405,7 +485,7 @@ export class SurfaceHost {
     for (const dispose of this.twins.get(slot) ?? []) dispose()
     const disposers: (() => void)[] = []
     for (const entry of this.slots.entries(slot)) {
-      if (!isThirdParty(entry)) continue
+      if (!isBridged(slot, entry)) continue
       const inject = entry.inject
       const options = {
         name: mirrorKey(slot),
@@ -438,7 +518,7 @@ export class SurfaceHost {
     const rows: SlotRow[] = []
     for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) {
       for (const entry of this.slots.entries(slot)) {
-        if (!isThirdParty(entry)) continue
+        if (!isBridged(slot, entry)) continue
         const label = typeof entry.options.label === 'function'
           ? entry.options.label()
           : entry.options.label ?? (slot === 'sidebar.right.pane.tab' && entry.options.key !== undefined ? renderedTitle(entry.options.key) : undefined)
@@ -496,6 +576,7 @@ export class SurfaceHost {
       container.id = 'dsh-plugin-surface'
       target.body.append(container)
     }
+    if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
     this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: mirrorDocument(document, target, frame ?? undefined) })
     this.bump()
     return true
@@ -511,7 +592,7 @@ export class SurfaceHost {
   }
 
   /** Content size of frame `id` in CSS pixels, or undefined before attachment. */
-  measure(id: string): { width: number; height: number; rects: { x: number; y: number; width: number; height: number }[] } | undefined {
+  measure(id: string): { width: number; height: number; rects: { x: number; y: number; width: number; height: number }[]; composer?: ComposerStyle } | undefined {
     const surface = this.surfaces.get(id)
     if (surface === undefined) return undefined
     const rects: { x: number; y: number; width: number; height: number }[] = []
@@ -527,7 +608,8 @@ export class SurfaceHost {
         rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
       }
     }
-    return { width: Math.ceil(width), height: Math.ceil(height), rects }
+    const composer = surface.content.kind === 'slot' && COMPOSER_SLOTS.has(surface.content.slot) ? { composer: composerStyle() } : {}
+    return { width: Math.ceil(width), height: Math.ceil(height), rects, ...composer }
   }
 
   /**
@@ -546,6 +628,7 @@ export class SurfaceHost {
       container.id = 'dsh-plugin-surface'
       document.body.append(container)
     }
+    if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
     this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: () => {} })
     this.bump()
     return true
@@ -587,7 +670,9 @@ export class SurfaceHost {
     useSyncExternalStore(listener => this.subscribe(listener), () => this.version)
     const titles = this.titleKeys().map(key => createElement('span', { key, 'data-title-key': key },
       renderSlot(mirrorKey('sidebar.right.pane.tab.title'), {}, { entryKey: key, hookContext: tabHookContext(key, true, this.lifetime.signal) })))
-    return [createPortal(titles, titleElement(), 'titles'), ...[...this.surfaces].map(([id, surface]) => {
+    // Tab titles are session-scoped, so they render only inside the shown Session.
+    const titlesShown = this.sessionReference === undefined ? null : createElement(SessionProvider, { session: this.sessionReference, children: titles })
+    return [createPortal(titlesShown, titleElement(), 'titles'), ...[...this.surfaces].map(([id, surface]) => {
       const { content, owner } = surface
       const body = content.kind === 'settings.section'
         ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
@@ -606,10 +691,13 @@ export class SurfaceHost {
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
           ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
           // The brand name occupant owns its width; GPUI sizes the seat from the measured width.
+          // Composer tool-row seats lay their entries out like `.standardControls`; GPUI sizes the seat from the measured width.
+          : content.kind === 'slot' && COMPOSER_ROW_SLOTS.has(content.slot)
+            ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap' }
           : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
             ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap' }
           // Content-height seats: GPUI sizes their frames from the measured height.
-            : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom'].includes(content.slot)
+            : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
               ? {}
               : { height: '100%' }
       const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)

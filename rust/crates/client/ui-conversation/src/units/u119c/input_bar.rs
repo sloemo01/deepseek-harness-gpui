@@ -105,6 +105,13 @@ pub struct InputBarFacts {
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
+    /// Text scrollport cap in pixels a composer plugin sets; `None` keeps the
+    /// original `--dsh-composer-text-max-height`.
+    pub text_max_height: Option<f32>,
+    /// Text scrollport floor in pixels a composer plugin sets.
+    pub text_scroll_min_height: f32,
+    /// Editable host floor in pixels a composer plugin sets.
+    pub text_input_min_height: f32,
     /// Canonical `contextPressure` projection consumed by the oracle meter.
     #[cfg(not(target_arch = "wasm32"))]
     pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
@@ -1014,7 +1021,11 @@ impl Render for InputBar {
                 .child(self.editor.clone());
         }
 
-        let mut grow = div().relative().w_full().child(input);
+        let mut grow = div()
+            .relative()
+            .w_full()
+            .min_h(px(facts.text_input_min_height))
+            .child(input);
         if let Some(placeholder_element) = placeholder_element {
             let mut placeholder_box = div()
                 .absolute()
@@ -1040,7 +1051,10 @@ impl Render for InputBar {
             .debug_selector(|| "composer-input-surface".into())
             .w_full()
             .flex_none()
-            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+            .min_h(px(facts.text_scroll_min_height))
+            .max_h(px(facts
+                .text_max_height
+                .unwrap_or(composer_metrics::TEXT_MAX_HEIGHT)))
             .overflow_y_scroll()
             .track_scroll(&self.editor_scroll)
             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))

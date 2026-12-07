@@ -115,12 +115,34 @@ impl Hero {
         let mut queued = self.queued_rows();
         queued.extend(self.sending_rows(&queued));
         crate::diagnostics::set_card_count("queueRows", queued.len());
-        if todos.is_empty() && goal.is_none() && queued.is_empty() {
+        let plugin = super::plugin_bridge::has_slot("conversation.input.dock");
+        if todos.is_empty() && goal.is_none() && queued.is_empty() && !plugin {
             return None;
         }
         let width = self.column_width(window);
         let max = cm::card_max_width(width) - 4.0 * DOCK_INSET;
         let column = (width - 2.0 * cm::SIDE_CLEARANCE - 4.0 * DOCK_INSET).min(max);
+        // Third-party entries follow the order-0 todo panel; their owner is the
+        // original's `InputZone` facts the native composer holds.
+        let plugin = plugin.then(|| {
+            let id = super::composer::COMPOSER_DOCK;
+            let height = super::plugin_bridge::measure(id).map_or(1.0, |(_, height)| height.max(1.0));
+            let owner = json!({
+                "session": { "sessionId": self.turn.session },
+                "input": {
+                    "draft": self.turn.draft,
+                    "draftRev": self.turn.draft_revision,
+                    "attachmentIds": [],
+                    "phase": "plain",
+                    "occurrences": [],
+                    "queue": [],
+                },
+            });
+            div().w(px(column)).h(px(height)).child(super::plugin_bridge::surface(
+                id.to_owned(),
+                json!({ "kind": "slot", "slot": "conversation.input.dock", "owner": owner }).to_string(),
+            ))
+        });
         Some(
             div()
                 .flex()
@@ -132,6 +154,7 @@ impl Hero {
                 .when(!todos.is_empty(), |stack| {
                     stack.child(self.todo_panel(&todos, column, cx))
                 })
+                .children(plugin)
                 .when_some(goal, |stack, goal| {
                     stack.child(self.goal_bar(&goal, column, cx))
                 })

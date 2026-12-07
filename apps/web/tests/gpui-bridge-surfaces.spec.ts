@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { CLIENT_SLOT_API } from '@deepseek-ai/dsh-cordis-client-runner/src/client/slot-catalog.ts'
-import { MAPPED_SLOTS, UNHOSTED_SLOTS, mirrorChildren, mirrorKey, resolveCallbacks } from '../src/gpui-bridge-surfaces.ts'
+import { MAPPED_SLOTS, UNHOSTED_SLOTS, isBridged, mirrorChildren, mirrorKey, resolveCallbacks } from '../src/gpui-bridge-surfaces.ts'
 
 describe('GPUI bridge mapped slots', () => {
   it('mirrors the Models footer so provider sign-in cards reach the GPUI Models section', () => {
@@ -23,6 +23,21 @@ describe('GPUI bridge mapped slots', () => {
       if (entry.key in MAPPED_SLOTS) expect(UNHOSTED_SLOTS[entry.key]).toBeUndefined()
       if (entry.kind === 'hoc') expect(UNHOSTED_SLOTS[entry.key]).toBe('wrapper')
     }
+  })
+
+  it('mirrors the composer input row and dock as session-scoped seats', () => {
+    expect(mirrorChildren()[mirrorKey('conversation.input.left')]).toEqual({ kind: 'list', scope: 'session' })
+    expect(mirrorChildren()[mirrorKey('conversation.input.right')]).toEqual({ kind: 'list', scope: 'session' })
+    expect(mirrorChildren()[mirrorKey('conversation.input.activity')]).toEqual({ kind: 'single', scope: 'session' })
+    expect(mirrorChildren()[mirrorKey('conversation.input.dock')]).toEqual({ kind: 'list', scope: 'session' })
+  })
+
+  it('leaves product dock entries GPUI draws natively out of the mirror', () => {
+    expect(isBridged('conversation.input.dock', { options: { id: 'todo' } })).toBe(false)
+    expect(isBridged('conversation.input.dock', { options: { id: 'queue' } })).toBe(false)
+    expect(isBridged('conversation.input.dock', { options: { id: 'forge-panel.worktree' } })).toBe(true)
+    expect(isBridged('conversation.input.right', { options: { id: 'todo' } })).toBe(true)
+    expect(isBridged('conversation.input.right', { options: {}, module: '@deepseek-ai/dsh-client-ui-conversation' })).toBe(false)
   })
 
   it('lists only slots the client catalog declares as unhosted', () => {

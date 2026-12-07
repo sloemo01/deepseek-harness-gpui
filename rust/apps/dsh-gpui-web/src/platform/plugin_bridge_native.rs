@@ -15,7 +15,7 @@ use std::rc::Rc;
 use dsh_client_ui_sidebar_browser::units::u169b::webkit;
 use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, div, px};
 
-use crate::app::plugin_bridge::{CallbackHandler, PluginSection, SlotEntry, issued_callbacks};
+use crate::app::plugin_bridge::{CallbackHandler, ComposerStyle, PluginSection, SlotEntry, issued_callbacks};
 
 const RUNTIME_PAGE: &str = "/gpui/plugin-runtime.html";
 const SURFACE_PAGE: &str = "/gpui/plugin-runtime.html?standaloneSurface=1";
@@ -55,6 +55,7 @@ struct Measure {
     width: f32,
     height: f32,
     rects: Vec<(f64, f64, f64, f64)>,
+    composer: Option<ComposerStyle>,
     valid: bool,
 }
 
@@ -78,6 +79,8 @@ struct Surface {
     attach_inflight: Cell<bool>,
     painted: Cell<bool>,
     measured: Cell<(f32, f32)>,
+    /// Composer layout last reported to the owner, to re-lay it out on change.
+    composer_seen: RefCell<Option<ComposerStyle>>,
     measure: RefCell<Measure>,
     measure_at: Cell<f64>,
     next_eval: Cell<u64>,
@@ -482,7 +485,7 @@ fn read_measure_reply(surface: &str, reply: Option<String>) {
         {
             let mut measures = runtime.measures.borrow_mut();
             let cache = measures.entry(surface.to_owned()).or_default();
-            cache.value = Measure { width: width as f32, height: height as f32, rects, valid: true };
+            cache.value = Measure { width: width as f32, height: height as f32, rects, composer: ComposerStyle::from_json(&value), valid: true };
         }
     });
 }
@@ -590,7 +593,7 @@ fn read_surface_measure(surface: &Surface, reply: Option<String>) {
         })
         .unwrap_or_default();
     if let (Some(width), Some(height)) = (number("width"), number("height")) {
-        *surface.measure.borrow_mut() = Measure { width: width as f32, height: height as f32, rects, valid: true };
+        *surface.measure.borrow_mut() = Measure { width: width as f32, height: height as f32, rects, composer: ComposerStyle::from_json(&value), valid: true };
     }
 }
 
@@ -800,6 +803,14 @@ fn measure_ready(surface: &Surface) -> Option<(f32, f32)> {
     measure.valid.then_some((measure.width, measure.height))
 }
 
+/// Composer layout surface `id` last measured, when it hosts a composer seat.
+pub(crate) fn composer_style(id: &str) -> Option<ComposerStyle> {
+    SURFACES.with_borrow(|surfaces| match surfaces.get(id) {
+        Some(SurfaceEntry::Ready(surface)) => surface.measure.borrow().composer.clone(),
+        _ => None,
+    })
+}
+
 pub(crate) fn measure(id: &str) -> Option<(f32, f32)> {
     drain_runtime();
     SURFACES.with_borrow(|surfaces| {
@@ -861,6 +872,7 @@ fn queue_surface(id: &str) {
                         attach_inflight: Cell::new(false),
                         painted: Cell::new(false),
                         measured: Cell::new((0.0, 0.0)),
+                        composer_seen: RefCell::default(),
                         measure: RefCell::default(),
                         measure_at: Cell::new(f64::NEG_INFINITY),
                         next_eval: Cell::new(1),
@@ -924,6 +936,10 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                 if let Some(size) = measure_ready(surface)
                     && surface.measured.replace(size) != size
                 {
+                    window.request_animation_frame();
+                }
+                let composer = surface.measure.borrow().composer.clone();
+                if composer.is_some() && surface.composer_seen.replace(composer.clone()) != composer {
                     window.request_animation_frame();
                 }
                 // A seat scrolled or clipped out of view keeps its view, hidden,

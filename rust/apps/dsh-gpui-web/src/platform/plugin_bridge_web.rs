@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 
 use gpui::{Bounds, IntoElement, ParentElement, Pixels, Styled, div};
 
-use crate::app::plugin_bridge::{CallbackHandler, PluginSection, SlotEntry, issued_callbacks};
+use crate::app::plugin_bridge::{CallbackHandler, ComposerStyle, PluginSection, SlotEntry, issued_callbacks};
 use wasm_bindgen::{JsCast, JsValue};
 
 /// Runtime page path, relative to the GPUI document.
@@ -345,6 +345,13 @@ fn measured_rects(id: &str) -> Vec<(f64, f64, f64, f64)> {
             Some((field("x")?, field("y")?, field("width")?, field("height")?))
         })
         .collect()
+}
+
+/// Composer layout surface `id` measures, when it hosts a composer seat.
+pub(crate) fn composer_style(id: &str) -> Option<ComposerStyle> {
+    let size = runtime_bridge().and_then(|bridge| call(&bridge, "measure", Some(&JsValue::from_str(id))))?;
+    let json = js_sys::JSON::stringify(&size).ok()?.as_string()?;
+    ComposerStyle::from_json(&serde_json::from_str(&json).ok()?)
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.
