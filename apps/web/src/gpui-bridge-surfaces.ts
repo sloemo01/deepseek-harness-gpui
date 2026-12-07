@@ -261,15 +261,23 @@ const INTRINSIC_BOX_PROPERTIES = new Set(['height', 'min-height', 'max-height', 
  * fixed pixel caps keep their oracle meaning because the shared overlay already
  * has the window's real viewport.
  */
-function relaxPercentageRuleConstraints(ownerDocument: Document): () => void {
+function relaxPercentageRuleConstraints(ownerDocument: Document, probeElements: readonly HTMLElement[]): () => void {
   const touched: { style: CSSStyleDeclaration; property: string; value: string; priority: string }[] = []
+  const applies = (rule: CSSStyleRule): boolean => {
+    try {
+      return probeElements.some(element => element.matches(rule.selectorText))
+    } catch (_invalidSelector: unknown) {
+      return false
+    }
+  }
   const visit = (rules: CSSRuleList): void => {
     for (let index = 0; index < rules.length; index += 1) {
       const rule = rules[index]
       const nested = (rule as CSSGroupingRule).cssRules
       if (nested !== undefined) visit(nested)
-      const style = (rule as CSSStyleRule).style
-      if (style === undefined) continue
+      const styleRule = rule as CSSStyleRule
+      const style = styleRule.style
+      if (style === undefined || !applies(styleRule)) continue
       for (let propertyIndex = 0; propertyIndex < style.length; propertyIndex += 1) {
         const property = style[propertyIndex]
         if (property === undefined || !INTRINSIC_BOX_PROPERTIES.has(property)) continue
@@ -293,6 +301,43 @@ function relaxPercentageRuleConstraints(ownerDocument: Document): () => void {
       change.style.setProperty(change.property, change.value, change.priority)
     }
   }
+}
+
+const MEASURE_SANDBOXES = new WeakMap<Document, HTMLElement>()
+
+/** Off-body measurement host, so probes do not fire body subtree observers. */
+function measureSandbox(ownerDocument: Document): HTMLElement {
+  const existing = MEASURE_SANDBOXES.get(ownerDocument)
+  if (existing !== undefined) return existing
+  const host = ownerDocument.createElement('dsh-measure-sandbox') as HTMLElement
+  host.setAttribute('aria-hidden', 'true')
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:0;height:0;overflow:visible;pointer-events:none;opacity:0;'
+  const bodyStyle = ownerDocument.defaultView?.getComputedStyle(ownerDocument.body)
+  if (bodyStyle !== undefined) {
+    host.style.font = bodyStyle.font
+    host.style.lineHeight = bodyStyle.lineHeight
+    host.style.letterSpacing = bodyStyle.letterSpacing
+    host.style.color = bodyStyle.color
+  }
+  ownerDocument.documentElement.append(host)
+  MEASURE_SANDBOXES.set(ownerDocument, host)
+  return host
+}
+
+/** Remove clone-only identities and network-loading embeds from a measurement probe. */
+function sanitizeMeasureProbe(probe: HTMLElement, ownerDocument: Document, live: readonly HTMLElement[]): void {
+  probe.removeAttribute('id')
+  for (const element of [probe, ...probe.querySelectorAll<HTMLElement>('[id]')]) element.removeAttribute('id')
+  probe.querySelectorAll<HTMLElement>('iframe,video,audio').forEach((element, index) => {
+    const replacement = ownerDocument.createElement('span')
+    replacement.setAttribute('style', element.getAttribute('style') ?? '')
+    replacement.setAttribute('class', element.getAttribute('class') ?? '')
+    replacement.style.display = 'inline-block'
+    const box = live[index]?.getBoundingClientRect() ?? element.getBoundingClientRect()
+    replacement.style.width = `${box.width}px`
+    replacement.style.height = `${box.height}px`
+    element.replaceWith(replacement)
+  })
 }
 
 interface Surface {
@@ -718,6 +763,8 @@ export class SurfaceHost {
       probe.style.width = `${surface.container.clientWidth}px`
     }
     const ownerDocument = surface.container.ownerDocument
+    const liveEmbeds = [...surface.container.querySelectorAll<HTMLElement>('iframe,video,audio')]
+    sanitizeMeasureProbe(probe, ownerDocument, liveEmbeds)
     const measureElements = [probe, ...probe.querySelectorAll<HTMLElement>('*')]
     // Percentage heights in the clone resolve against the measurement box and
     // circularly reproduce the seed frame. Intrinsic measurement needs the
@@ -732,8 +779,8 @@ export class SurfaceHost {
       if (percentTied(element.style.maxWidth)) element.style.maxWidth = 'none'
       if (percentTied(element.style.minWidth)) element.style.minWidth = '0'
     }
-    ownerDocument.body.append(probe)
-    const restoreRules = relaxPercentageRuleConstraints(ownerDocument)
+    measureSandbox(ownerDocument).append(probe)
+    const restoreRules = relaxPercentageRuleConstraints(ownerDocument, measureElements)
     let width = 0
     let height = 0
     try {
