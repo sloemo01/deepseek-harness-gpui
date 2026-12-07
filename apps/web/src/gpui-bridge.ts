@@ -51,6 +51,8 @@ function postNative(row: object): void {
 
 const INTERNAL_OVERLAY_IDS = new Set(['root', 'dsh-plugin-host', 'dsh-plugin-surface', 'dsh-plugin-titles', 'dsh-composer-anchors'])
 const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="button"],[role="link"],[role="menuitem"],[role="option"],[role="switch"],[role="tab"],[role="checkbox"],[role="radio"],[role="slider"],[role="combobox"],[role="textbox"]'
+const ADDITIVE_ATTRIBUTE = 'data-gpui-additive'
+const ADDITIVE_SELECTOR = '[class*="dsh-"],[id*="dsh-"],[data-dsh],[data-plugin],[data-plugin-css],[class*="holo"],[id*="holo"],[data-holo],[class*="whale"],[id*="whale"],[data-whale]'
 
 function overlayHitRects(): HitRect[] {
   const view = document.defaultView
@@ -70,6 +72,10 @@ function overlayHitRects(): HitRect[] {
     if (depth < 8) for (const child of element.children) walk(child, depth + 1)
   }
   for (const child of document.body.children) {
+    if (child.id === 'root') {
+      for (const additive of child.querySelectorAll(`[${ADDITIVE_ATTRIBUTE}]`)) walk(additive, 0)
+      continue
+    }
     if (INTERNAL_OVERLAY_IDS.has(child.id)) continue
     const name = child.nodeName.toLowerCase()
     if (name === 'script' || name === 'style' || name === 'link' || name === 'svg') continue
@@ -97,7 +103,10 @@ function installOverlayHitPush(): void {
     scheduled = true
     requestAnimationFrame(publish)
   }
-  const observer = new MutationObserver(schedule)
+  const observer = new MutationObserver(() => {
+    schedule()
+    publishThemeDirty()
+  })
   observer.observe(document.body, {
     childList: true,
     subtree: true,
@@ -105,8 +114,63 @@ function installOverlayHitPush(): void {
     attributeFilter: ['class', 'style', 'hidden', 'inert'],
   })
   window.addEventListener('resize', schedule)
-  window.setInterval(schedule, 250)
   publish()
+}
+
+function markAdditive(root: ParentNode): void {
+  const mark = (element: Element): void => {
+    if (element.matches(ADDITIVE_SELECTOR)) element.setAttribute(ADDITIVE_ATTRIBUTE, '')
+  }
+  if (root instanceof Element) mark(root)
+  for (const element of root.querySelectorAll(ADDITIVE_SELECTOR)) element.setAttribute(ADDITIVE_ATTRIBUTE, '')
+}
+
+/**
+ * Keeps the Oracle tree present but invisible while additive plugin nodes stay
+ * in their original DOM positions. `visibility` is inherited but may be
+ * re-enabled per descendant, so this preserves each node's layout context,
+ * listeners, canvas state, shadow roots, and mutation-observer relationships.
+ */
+function installGhostHost(host: HTMLElement): void {
+  host.classList.add('dsh-native-host-ghost')
+  const style = document.createElement('style')
+  style.textContent = `
+.dsh-native-host-ghost [${ADDITIVE_ATTRIBUTE}] { visibility: visible !important; }
+.dsh-native-host-ghost [${ADDITIVE_ATTRIBUTE}]:where(${INTERACTIVE_SELECTOR}),
+.dsh-native-host-ghost [${ADDITIVE_ATTRIBUTE}] :where(${INTERACTIVE_SELECTOR}) { pointer-events: auto !important; }
+`
+  document.head.append(style)
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'attributes' && record.target instanceof Element && record.target.matches(ADDITIVE_SELECTOR)) {
+        record.target.setAttribute(ADDITIVE_ATTRIBUTE, '')
+      }
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) markAdditive(node)
+      }
+    }
+  })
+  observer.observe(host, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'id', 'data-dsh', 'data-holo', 'data-whale'],
+  })
+  markAdditive(host)
+}
+
+function publishCatalog(): void {
+  if (ctx.get('slots') === undefined) return
+  postNative({ kind: 'catalog', rows: surfaces.catalog() })
+}
+
+let themeDirtyTimer: number | undefined
+function publishThemeDirty(): void {
+  if (themeDirtyTimer !== undefined) window.clearTimeout(themeDirtyTimer)
+  themeDirtyTimer = window.setTimeout(() => {
+    themeDirtyTimer = undefined
+    postNative({ kind: 'themeDirty' })
+  }, 120)
 }
 
 /** What the frame shows. */
@@ -260,13 +324,10 @@ async function boot(ctx: Context): Promise<void> {
   const host = document.getElementById('root') ?? document.createElement('div')
   host.id = 'root'
   host.setAttribute('aria-hidden', 'true')
-  // Not `visibility:hidden`: SVG `url(#id)` references resolve document-wide to
-  // the first element with that id, often this hidden copy, and a clip path or
-  // mask whose shapes inherit `hidden` paints nothing in the shown surface.
-  host.inert = true
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;opacity:0;pointer-events:none'
+  host.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;visibility:hidden;pointer-events:none'
   host.hidden = false
   if (host.parentElement === null) document.body.append(host)
+  installGhostHost(host)
   const slots = ctx.get('slots') as Context['slots']
   slots.inject('shell.overlay' as never, () => slots.register(
     { name: 'shell.overlay', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
@@ -278,9 +339,12 @@ async function boot(ctx: Context): Promise<void> {
       surfaces.syncTwins(key as MappedSlot)
       for (const listener of sectionListeners) listener()
     }
+    publishCatalog()
   })
   for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
   await mountClient(ctx, host)
+  publishCatalog()
+  publishThemeDirty()
 }
 
 const ctx = new Context()
