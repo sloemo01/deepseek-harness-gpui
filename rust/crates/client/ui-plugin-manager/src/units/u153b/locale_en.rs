@@ -334,6 +334,10 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("metadataError", r#"Package metadata error: {error}"#),
     ("moreAction", r#"More"#),
     ("moreTitle", r#"Experimental plugins"#),
+    (
+        "nativeWebComposerRequired",
+        r#"This plugin modifies the Web composer DOM. The native conversation does not have that DOM."#,
+    ),
     ("openDetail", r#"View {name}"#),
     (
         "overriddenNotice",

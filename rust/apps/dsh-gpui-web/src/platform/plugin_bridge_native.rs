@@ -63,6 +63,8 @@ enum EvalKind {
     Sections,
     Catalog,
     Unhosted,
+    #[cfg(target_os = "macos")]
+    Theme,
     Measure(String),
     Attach { surface: String, content: String },
     Ignore,
@@ -305,6 +307,15 @@ fn pump() -> bool {
     if RUNTIME.with_borrow(|slot| slot.as_ref().is_some_and(|runtime| !runtime.ready.get())) {
         let _ = sections();
     }
+    #[cfg(target_os = "macos")]
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref()
+            && runtime.ready.get()
+            && !runtime.pending.borrow().values().any(|kind| matches!(kind, EvalKind::Theme))
+        {
+            evaluate(runtime, EvalKind::Theme, super::plugin_theme_native::expression());
+        }
+    });
     before != fingerprint()
 }
 
@@ -365,6 +376,12 @@ fn runtime_event(event: webkit::Event) {
                 Some(EvalKind::Sections) => read_sections_reply(reply),
                 Some(EvalKind::Catalog) => read_catalog_reply(reply),
                 Some(EvalKind::Unhosted) => read_unhosted_reply(reply),
+                #[cfg(target_os = "macos")]
+                Some(EvalKind::Theme) => {
+                    if let Some(reply) = reply {
+                        crate::platform::with_app(move |cx| super::plugin_theme_native::apply(cx, &reply));
+                    }
+                }
                 Some(EvalKind::Measure(surface)) => read_measure_reply(&surface, reply),
                 Some(EvalKind::Attach { surface, content }) => read_attach_reply(&surface, &content, reply),
                 _ => {}

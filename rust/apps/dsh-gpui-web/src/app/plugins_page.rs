@@ -67,6 +67,14 @@ use super::plugin_document::PluginDocument;
 use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams};
 use crate::transport;
 
+#[cfg(target_os = "macos")]
+fn native_compatibility_key(name: &str, installed: bool, enabled: bool) -> Option<&'static str> {
+    match (name, installed, enabled) {
+        ("dsh-status-rotator", true, true) => Some("nativeWebComposerRequired"),
+        _ => None,
+    }
+}
+
 /// A failed Host call; the browser transport reports only a message.
 struct HostRpcError {
     code: String,
@@ -1798,16 +1806,23 @@ impl PluginManagerSurface {
                             20.0,
                         ),
                     );
-                    slots.detail_sections.insert(
-                        name.clone(),
-                        plugin_list_surfaces(
-                            &slot_entries,
-                            "plugins.detail.section",
-                            &subject,
-                            &format!("detail-section-{name}"),
-                            80.0,
-                        ),
-                    );
+                    let sections = slots.detail_sections.entry(name.clone()).or_default();
+                    #[cfg(target_os = "macos")]
+                    if let Some(key) = native_compatibility_key(name, pkg.installed, pkg.enabled) {
+                        sections.push(
+                            gpui::div()
+                                .text_color(cx.theme().palette.alias_label_secondary)
+                                .child(translate(locale.code(), key, &[]))
+                                .into_any_element(),
+                        );
+                    }
+                    sections.extend(plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.section",
+                        &subject,
+                        &format!("detail-section-{name}"),
+                        80.0,
+                    ));
                 }
                 let registered = slot_entries.iter().any(|entry| {
                     entry.slot == "plugins.bundle.config"
@@ -2884,6 +2899,23 @@ impl PluginManagerSurface {
             self.row_filter_editors.keys().cloned().collect();
         self.row_filters
             .retain(|package, _| editor_keys.contains(package));
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod native_compatibility_tests {
+    use super::*;
+
+    #[test]
+    fn reports_verified_web_composer_dependency_only_when_enabled() {
+        let key = native_compatibility_key("dsh-status-rotator", true, true).unwrap();
+        assert_eq!(
+            translate("en", key, &[]),
+            "This plugin modifies the Web composer DOM. The native conversation does not have that DOM.",
+        );
+        assert_eq!(native_compatibility_key("dsh-status-rotator", true, false), None);
+        assert_eq!(native_compatibility_key("dsh-status-rotator", false, true), None);
+        assert_eq!(native_compatibility_key("dsh-theme-holo", true, true), None);
     }
 }
 

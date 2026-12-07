@@ -4814,7 +4814,7 @@ impl BrowserBackend {
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
             session_content_hooks,
             session_content_runtime,
-            plugin_management: if booted_plugin_manager {
+            plugin_management: if booted_plugin_manager || !options.compose_plugin_manager {
                 None
             } else {
                 match crate::plugin_management::compose_plugin_management_in(
@@ -14809,6 +14809,52 @@ mod tests {
             .expect_err("missing arguments fail through the oracle namespace");
         assert_eq!(missing.code, "plugin-manager/arguments-invalid");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn desktop_dispatcher_lists_bundles_from_the_installed_profile_manager() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = root.path().join("profile");
+        let package = profile.join("node_modules/dsh-test-bundle");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{"dependencies":{"dsh-test-bundle":"1.0.0"},"dsh":{"profile":{"bundles":["dsh-test-bundle"]}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            r#"{"name":"dsh-test-bundle","version":"1.0.0","dsh":{"bundle":{"patch":"cordis.patch.yml"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(package.join("cordis.patch.yml"), "[]\n").unwrap();
+        let anchor = root.path().join("package.json");
+        std::fs::write(&anchor, "{}").unwrap();
+
+        let backend = BrowserBackend::open_with_options(
+            &root.path().join("state"),
+            BrowserBackendOptions {
+                compose_plugin_manager: false,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+        backend.install_plugin_manager(Arc::new(PluginManager::new(PluginManagerConfig::new(
+            "desktop", profile, anchor,
+        ))));
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, None);
+        let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
+            .await
+            .unwrap();
+        let bundle = bundles
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == "dsh-test-bundle")
+            .unwrap();
+        assert_eq!(bundle["installed"], json!(true));
+        assert_eq!(bundle["enabled"], json!(true));
     }
 
     #[tokio::test]

@@ -68,9 +68,6 @@ fn desktop_dist_index() -> Option<String> {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
-            if std::env::var("DSH_NATIVE_WEB_CLIENT").as_deref() != Ok("1") {
-                return None;
-            }
             let dist = std::env::current_exe().ok()?.parent()?.join("web-dist");
             dist.join("index.html").is_file().then_some(dist)
         })

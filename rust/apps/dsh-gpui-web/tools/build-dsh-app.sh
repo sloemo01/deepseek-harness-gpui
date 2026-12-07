@@ -58,6 +58,11 @@ if [ -f "$web_dist/index.html" ]; then
   mkdir -p "$APP/Contents/Resources/web-dist"
   cp -R "$web_dist/." "$APP/Contents/Resources/web-dist"
 fi
+bridge_dist="$(dirname "$web_dist")/dist-gpui-bridge"
+if [ -f "$bridge_dist/plugin-runtime.html" ]; then
+  mkdir -p "$APP/Contents/Resources/web-dist/gpui"
+  cp -R "$bridge_dist/." "$APP/Contents/Resources/web-dist/gpui"
+fi
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

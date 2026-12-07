@@ -1131,12 +1131,18 @@ impl Render for Hero {
         );
         #[cfg(not(target_os = "macos"))]
         let index_overlay = None::<gpui::AnyElement>;
+        #[cfg(target_os = "macos")]
+        let wallpaper = crate::platform::plugin_theme_native::wallpaper(cx);
+        #[cfg(not(target_os = "macos"))]
+        let wallpaper = None::<gpui::AnyElement>;
         {
             let hero = cx.weak_entity();
             div()
             .relative()
             .flex()
             .size_full()
+            .when_some(cx.theme().background_override(), |root, color| root.bg(color))
+            .children(wallpaper)
             .drag_over::<gpui::ExternalPaths>(|style, _, window, _cx| {
                 composer_files::note_native_drag(window);
                 style
@@ -1329,7 +1335,7 @@ impl Hero {
             .items_center()
             .justify_center()
             .min_w_0()
-            .bg(p.alias_bg_base)
+            .when(!uses_shell_background(cx), |home| home.bg(p.alias_bg_base))
             .font_family(typography.text_family.clone())
             .pt(px(HERO_HEADER_HEIGHT))
             .child(self.whale.layer())
@@ -1504,6 +1510,14 @@ pub fn run_native(
             boot(cx, options);
             cx.activate(true);
         });
+}
+
+fn uses_shell_background(cx: &App) -> bool {
+    #[cfg(target_os = "macos")]
+    if crate::platform::plugin_theme_native::has_wallpaper(cx) {
+        return true;
+    }
+    cx.theme().background_override().is_some()
 }
 
 pub(crate) fn init_ui(cx: &mut App) {

@@ -40,6 +40,8 @@ pub(crate) mod plugin_bridge_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod plugin_bridge_native;
 #[cfg(target_os = "macos")]
+pub(crate) mod plugin_theme_native;
+#[cfg(target_os = "macos")]
 pub(crate) mod index_overlay_native;
 #[cfg(target_os = "macos")]
 pub(crate) mod web_client_native;

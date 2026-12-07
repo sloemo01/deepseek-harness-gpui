@@ -1932,7 +1932,9 @@ impl Hero {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.alias_bg_base)
+            .when(self.embedded() || !super::uses_shell_background(cx), |body| {
+                body.bg(p.alias_bg_base)
+            })
             .font_family(theme.typography.text_family.clone())
             .text_color(p.alias_label_primary)
             .children((!self.embedded()).then(|| chat::header(

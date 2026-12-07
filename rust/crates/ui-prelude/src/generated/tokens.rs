@@ -36,6 +36,13 @@ macro_rules! define_gpui_palette {
                     _ => None,
                 }
             }
+
+            pub fn set_token(&mut self, name: &str, value: Rgba) {
+                match name.trim_start_matches("--") {
+                    $($name => self.$field = value,)*
+                    _ => {}
+                }
+            }
         }
     };
 }

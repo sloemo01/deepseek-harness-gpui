@@ -1,5 +1,7 @@
 //! Colour tokens, appearance resolution, elevation and typography from `ui-theme`.
 
+use std::collections::BTreeMap;
+
 use gpui::{
     App, BoxShadow, FontWeight, Global, Hsla, Rgba, SharedString, WindowAppearance, point, px,
 };
@@ -29,6 +31,7 @@ pub struct Theme {
     pub platform: Platform,
     pub palette: Palette,
     pub typography: Typography,
+    token_overrides: BTreeMap<String, Rgba>,
 }
 
 impl Global for Theme {}
@@ -43,6 +46,7 @@ impl Theme {
             platform,
             palette: Self::palette_for(appearance, platform),
             typography: Typography::for_platform(platform),
+            token_overrides: BTreeMap::new(),
         }
     }
 
@@ -74,6 +78,18 @@ impl Theme {
     fn refresh(&mut self) {
         self.appearance = self.preference.resolve(self.system);
         self.palette = Self::palette_for(self.appearance, self.platform);
+        for (name, value) in &self.token_overrides {
+            self.palette.set_token(name, *value);
+        }
+    }
+
+    pub fn set_token_overrides(&mut self, overrides: BTreeMap<String, Rgba>) {
+        self.token_overrides = overrides;
+        self.refresh();
+    }
+
+    pub fn background_override(&self) -> Option<Rgba> {
+        self.token_overrides.get("dsw-alias-bg-base").copied()
     }
 
     /// `--dsw-focus-ring-color` default.
