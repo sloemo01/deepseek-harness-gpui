@@ -39,6 +39,8 @@ pub(crate) use browser_frames::*;
 pub(crate) mod plugin_bridge_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod plugin_bridge_native;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod plugin_index_native;
 #[cfg(target_os = "macos")]
 pub(crate) mod plugin_theme_native;
 #[cfg(target_os = "macos")]

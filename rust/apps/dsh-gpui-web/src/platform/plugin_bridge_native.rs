@@ -178,6 +178,10 @@ pub(crate) fn probe_after_input() {
     if IDLE_PROBE_SCHEDULED.get() || RUNTIME.with_borrow(|runtime| runtime.is_some()) {
         return;
     }
+    if crate::platform::plugin_index_native::installed() && crate::platform::plugin_index_native::opening_screen_packages().is_empty() {
+        log::debug!("plugin runtime stays asleep: no opening-screen plugin surface");
+        return;
+    }
     IDLE_PROBE_SCHEDULED.set(true);
     let scheduled = crate::platform::with_app(|cx| {
         cx.spawn(async move |cx| {
@@ -811,7 +815,7 @@ pub(crate) fn catalog() -> Vec<SlotEntry> {
 
 /// Whether some third-party plugin registered into `slot`.
 pub(crate) fn has_slot(slot: &str) -> bool {
-    catalog().iter().any(|entry| entry.slot == slot)
+    catalog().iter().any(|entry| entry.slot == slot) || crate::platform::plugin_index_native::slot_has_packages(slot)
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.

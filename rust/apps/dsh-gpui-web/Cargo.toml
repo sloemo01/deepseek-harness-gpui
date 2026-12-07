@@ -39,7 +39,9 @@ agentation = ["dep:dsh-client-agentation"]
 brotli = "7"
 cpal = "0.15.3"
 dsh-host = { path = "../../crates/host", default-features = false }
+dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
 reqwest = { workspace = true }
+rkyv = "0.8"
 tokio-tungstenite = { workspace = true }
 dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
 tokio = { workspace = true }

@@ -6,8 +6,16 @@ use super::*;
 fn package(root: &Path, name: &str, version: &str, client: Option<&str>, host: &str) {
     let dir = root.join("node_modules").join(name);
     fs::create_dir_all(dir.join("lib")).unwrap();
-    let exports = if client.is_some() { r#","exports":{"./client":"./lib/client.js"}"# } else { "" };
-    fs::write(dir.join("package.json"), format!(r#"{{"name":"{name}","version":"{version}"{exports}}}"#)).unwrap();
+    let exports = if client.is_some() {
+        r#","exports":{"./client":"./lib/client.js"}"#
+    } else {
+        ""
+    };
+    fs::write(
+        dir.join("package.json"),
+        format!(r#"{{"name":"{name}","version":"{version}"{exports}}}"#),
+    )
+    .unwrap();
     if let Some(client) = client {
         fs::write(dir.join("lib/client.js"), client).unwrap();
     }
@@ -51,9 +59,26 @@ fn a_slot_that_only_touches_the_provided_composer_anchors_routes_natively() {
     assert_eq!(routes.slot_routes[0].slot, "conversation.input.right");
     assert_eq!(routes.slot_routes[0].route, Route::NativeJsc);
     assert_eq!(routes.page_route, None);
-    assert_eq!((routes.tier, routes.bucket.as_str(), routes.layer), (Tier::Tier1Jsc, "C", Layer::None));
+    assert_eq!(
+        (routes.tier, routes.bucket.as_str(), routes.layer),
+        (Tier::Tier1Jsc, "C", Layer::None)
+    );
     assert_eq!(routes.slots, ["conversation.input.right"]);
-    assert!(routes.dom_anchors.contains(&"[data-conversation-scroll]".to_owned()));
+    assert_eq!(
+        routes.slot_tiers.get("conversation.input.right"),
+        Some(&SlotTier::Tier1Jsc)
+    );
+    let seat = &routes.slot_routes[0];
+    assert_eq!(
+        (seat.containment, seat.visibility),
+        (Containment::Composer, MountVisibility::OpeningScreen)
+    );
+    assert!(routes.mutated_regions.is_empty());
+    assert!(
+        routes
+            .dom_anchors
+            .contains(&"[data-conversation-scroll]".to_owned())
+    );
 }
 
 #[test]
@@ -73,10 +98,90 @@ export function apply(ctx) {
     );
     assert_eq!(routes.slot_routes[0].slot, "settings.section");
     assert_eq!(routes.slot_routes[0].route, Route::NativeJsc);
+    assert_eq!(
+        (
+            routes.slot_routes[0].containment,
+            routes.slot_routes[0].visibility
+        ),
+        (Containment::Settings, MountVisibility::SurfaceOpen)
+    );
+    assert_eq!(
+        routes.slot_tiers.get("settings.section"),
+        Some(&SlotTier::Tier1Jsc)
+    );
     assert_eq!(routes.page_route, Some(Route::Webview));
     assert_eq!(routes.page_signals, vec![Signal::HostDom]);
-    assert_eq!(routes.dom_anchors, [r#"[data-slot="conversation.composer.bar"]"#]);
-    assert_eq!((routes.tier, routes.layer), (Tier::Tier2Web, Layer::Overlay));
+    assert_eq!(
+        routes.dom_anchors,
+        [r#"[data-slot="conversation.composer.bar"]"#]
+    );
+    assert_eq!(routes.mutated_regions, [ShellRegion::Composer]);
+    assert!(!routes.fake_d_candidate);
+    assert_eq!(
+        (routes.tier, routes.layer),
+        (Tier::Tier2Web, Layer::Overlay)
+    );
+}
+
+#[test]
+fn additive_slot_anchor_injection_is_a_fake_d_jsc_candidate() {
+    let routes = classify_source(
+        r#"
+function rotate() {
+  const bar = document.querySelector('[data-slot="conversation.composer.bar"]');
+  if (!bar) return;
+  const span = document.createElement('span');
+  span.textContent = 'Deep diving';
+  bar.appendChild(span);
+}
+export function apply(ctx) {
+  new MutationObserver(rotate).observe(document.body, { subtree: true });
+}
+"#,
+    );
+    assert_eq!(routes.page_route, Some(Route::Webview));
+    assert_eq!(routes.mutated_regions, []);
+    assert!(routes.fake_d_candidate);
+    assert_eq!(routes.jsc_shims, [JscShim::SlotAnchorInjection]);
+    assert_eq!(
+        (routes.tier, routes.layer),
+        (Tier::Tier2Web, Layer::Overlay)
+    );
+}
+
+#[test]
+fn sidebar_rewrite_and_css_restyle_capture_state2_regions() {
+    let routes = classify_source(
+        r#"
+const css = `[data-slot="sidebar"] .session-row { transform: translateX(4px); }`;
+function rewrite() {
+  const sidebar = document.querySelector('[data-slot="sidebar"]');
+  if (sidebar) sidebar.replaceChildren();
+}
+export function apply(ctx) { rewrite() }
+"#,
+    );
+    assert_eq!(routes.mutated_regions, [ShellRegion::Sidebar]);
+    assert!(!routes.fake_d_candidate);
+}
+
+#[test]
+fn a_negative_z_webgl_backdrop_can_be_underlay_only() {
+    let routes = classify_source(
+        r#"
+function mount() {
+  const canvas = document.createElement('canvas');
+  canvas.getContext('webgl');
+  canvas.style.zIndex = '-1';
+  document.body.appendChild(canvas);
+}
+export function apply(ctx) { mount() }
+"#,
+    );
+    assert_eq!(
+        (routes.tier, routes.layer),
+        (Tier::Tier2Web, Layer::Underlay)
+    );
 }
 
 #[test]
@@ -95,10 +200,19 @@ export function apply(ctx) {
 }
 "#,
     );
-    let slot = |name: &str| routes.slot_routes.iter().find(|slot| slot.slot == name).unwrap();
+    let slot = |name: &str| {
+        routes
+            .slot_routes
+            .iter()
+            .find(|slot| slot.slot == name)
+            .unwrap()
+    };
     assert_eq!(slot("sidebar.footer.action").route, Route::NativeJsc);
     assert_eq!(slot("shell.overlay").route, Route::Webview);
-    assert_eq!(slot("shell.overlay").signals, vec![Signal::Canvas, Signal::Webgl]);
+    assert_eq!(
+        slot("shell.overlay").signals,
+        vec![Signal::Canvas, Signal::Webgl]
+    );
     assert_eq!(routes.page_route, None);
 }
 
@@ -113,10 +227,22 @@ export function apply(ctx) {
 }
 "#,
     );
-    assert!(routes.slot_routes.iter().any(|slot| slot.slot == "my-plugin.panel" && slot.declared));
+    assert!(
+        routes
+            .slot_routes
+            .iter()
+            .any(|slot| slot.slot == "my-plugin.panel" && slot.declared)
+    );
     assert_eq!(routes.slots, ["sidebar.panellist"]);
-    let panel = routes.slot_routes.iter().find(|slot| slot.slot == "sidebar.panellist").unwrap();
-    assert_eq!((panel.route, panel.signals.as_slice()), (Route::Webview, [Signal::BodyMount].as_slice()));
+    let panel = routes
+        .slot_routes
+        .iter()
+        .find(|slot| slot.slot == "sidebar.panellist")
+        .unwrap();
+    assert_eq!(
+        (panel.route, panel.signals.as_slice()),
+        (Route::Webview, [Signal::BodyMount].as_slice())
+    );
 }
 
 #[test]
@@ -143,27 +269,92 @@ fn refresh_classifies_new_packages_once_and_drops_removed_ones() {
         r#"{"dependencies":{"dsh-composer-expand":"1","dsh-whale-widget-bowl":"1","@deepseek-ai/dsh-bundle-base":"1"}}"#,
     )
     .unwrap();
-    package(profile, "dsh-composer-expand", "0.4.0", Some(COMPOSER_EXPAND), "");
-    package(profile, "dsh-whale-widget-bowl", "1.2.0", None, "root.on('webserver/index-inject', (table) => {})");
+    package(
+        profile,
+        "dsh-composer-expand",
+        "0.4.0",
+        Some(COMPOSER_EXPAND),
+        "",
+    );
+    package(
+        profile,
+        "dsh-whale-widget-bowl",
+        "1.2.0",
+        None,
+        r#"
+root.on('webserver/index-inject', (table) => {});
+export function apply(ctx) {
+  ctx.commands.register({ name: 'whale.next', description: 'Next whale', handler: () => {} });
+  ctx.tools.register(defineTool({ name: 'whale_feed', description: 'Feed', parameters: {}, execute: () => ({}) }));
+  ctx.llm.registerAdapter(['whale', 'ocean'], {});
+}
+"#,
+    );
     let all = |_: &str| true;
     let index = refresh(profile, &all).unwrap();
-    assert_eq!(index.plugins.keys().collect::<Vec<_>>(), ["dsh-composer-expand", "dsh-whale-widget-bowl"]);
+    assert_eq!(
+        index.plugins.keys().collect::<Vec<_>>(),
+        ["dsh-composer-expand", "dsh-whale-widget-bowl"]
+    );
     let bowl = &index.plugins["dsh-whale-widget-bowl"];
-    assert!(bowl.index_inject && bowl.needs_node_at_boot);
+    assert!(bowl.has_index_inject && bowl.needs_node_at_boot);
     assert_eq!((bowl.tier, bowl.layer), (Tier::Tier2Web, Layer::Overlay));
+    assert_eq!(bowl.commands, ["whale.next"]);
+    assert_eq!(bowl.tools, ["whale_feed"]);
+    assert_eq!(bowl.model_providers, ["ocean", "whale"]);
     assert!(index.summary.has_any_tier2_overlay && index.summary.boot_node_eagerly);
+    assert_eq!(
+        index.indexes.command_id["whale.next"],
+        ["dsh-whale-widget-bowl"]
+    );
+    assert_eq!(
+        index.indexes.tool_name["whale_feed"],
+        ["dsh-whale-widget-bowl"]
+    );
+    assert_eq!(
+        index.indexes.model_provider["whale"],
+        ["dsh-whale-widget-bowl"]
+    );
+    assert_eq!(
+        index.indexes.slot_id["conversation.input.right"],
+        ["dsh-composer-expand"]
+    );
+    let opening = &index.indexes.surface_visibility["opening_screen"];
+    assert!(opening.contains(&"dsh-composer-expand".to_owned()));
+    assert!(opening.contains(&"dsh-whale-widget-bowl".to_owned()));
     assert_eq!(read(profile).unwrap(), Some(index.clone()));
+    let json = fs::read_to_string(profile.join(INDEX_FILE)).unwrap();
+    assert!(json.contains(r#""tier1_jsc""#));
+    assert!(json.contains(r#""slot_tiers""#));
+    assert!(json.contains(r#""surface_visibility""#));
+    let binary = read_binary(profile).unwrap().expect("zero-copy index");
+    let archived = access_archived(binary.as_slice()).expect("valid zero-copy index");
+    assert_eq!(archived.plugins.len(), 2);
 
-    let modified = fs::metadata(profile.join(INDEX_FILE)).unwrap().modified().unwrap();
+    let modified = fs::metadata(profile.join(INDEX_FILE))
+        .unwrap()
+        .modified()
+        .unwrap();
     assert_eq!(refresh(profile, &all).unwrap(), index);
-    assert_eq!(fs::metadata(profile.join(INDEX_FILE)).unwrap().modified().unwrap(), modified);
+    assert_eq!(
+        fs::metadata(profile.join(INDEX_FILE))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        modified
+    );
 
     let only_expand = |name: &str| name == "dsh-composer-expand";
     let disabled = refresh(profile, &only_expand).unwrap();
     assert!(!disabled.plugins["dsh-whale-widget-bowl"].enabled);
     assert!(!disabled.summary.has_any_tier2_overlay);
+    assert!(!disabled.indexes.command_id.contains_key("whale.next"));
 
-    fs::write(profile.join("package.json"), r#"{"dependencies":{"dsh-composer-expand":"1"}}"#).unwrap();
+    fs::write(
+        profile.join("package.json"),
+        r#"{"dependencies":{"dsh-composer-expand":"1"}}"#,
+    )
+    .unwrap();
     assert_eq!(refresh(profile, &all).unwrap().plugins.len(), 1);
 }
 
@@ -177,11 +368,57 @@ fn an_unreadable_client_entry_is_recorded_as_a_failure() {
 }
 
 #[test]
+fn zero_copy_index_validates_500_plugins() {
+    let template = classify_source(COMPOSER_EXPAND);
+    let plugins: BTreeMap<String, PluginTier> = (0..500)
+        .map(|number| (format!("dsh-market-plugin-{number:04}"), template.clone()))
+        .collect();
+    let summary = Summary::of(&plugins);
+    let indexes = TierIndexes::of(&plugins);
+    let index = TierIndex {
+        schema_version: SCHEMA_VERSION,
+        generated_at: "2026-12-07T00:00:00Z".into(),
+        cordis_lock_hash: "synthetic".into(),
+        plugins,
+        indexes,
+        summary,
+    };
+    let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&index).expect("serialize");
+    let mut best = u128::MAX;
+    for _ in 0..100 {
+        let started = std::time::Instant::now();
+        let archived = std::hint::black_box(
+            access_archived(std::hint::black_box(bytes.as_slice())).expect("validate"),
+        );
+        best = best.min(started.elapsed().as_nanos());
+        assert_eq!(archived.plugins.len(), 500);
+    }
+    eprintln!(
+        "zero-copy validation of 500 plugins: {} µs best ({} bytes)",
+        best as f64 / 1000.0,
+        bytes.len()
+    );
+    if !cfg!(debug_assertions) {
+        assert!(
+            best < 500_000,
+            "zero-copy index must validate in under 0.5 ms"
+        );
+    }
+}
+
+#[test]
 fn root_tokens_and_font_faces_are_hoisted() {
     let routes = classify_source(
         r#"const css = `:root { --dsh-accent: #4d6bfe; --unrelated: 1px } @font-face { font-family: "Whale Sans"; src: url(x) }`;"#,
     );
-    assert_eq!(routes.tier0_tokens.css_vars.get("--dsh-accent").map(String::as_str), Some("#4d6bfe"));
+    assert_eq!(
+        routes
+            .tier0_tokens
+            .css_vars
+            .get("--dsh-accent")
+            .map(String::as_str),
+        Some("#4d6bfe")
+    );
     assert!(!routes.tier0_tokens.css_vars.contains_key("--unrelated"));
     assert_eq!(routes.tier0_tokens.fonts, ["Whale Sans"]);
 }

@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::Signal;
+use super::{JscShim, ShellRegion, Signal};
 
 /// Anchors the native composer seat provides to plugin code as stand-ins.
 const HOSTED_ANCHORS: [&str; 4] = [
@@ -25,7 +25,8 @@ const MAX_REACHED: usize = 512;
 
 macro_rules! pattern {
     ($name:ident, $source:expr) => {
-        static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($source).expect("valid pattern"));
+        static $name: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new($source).expect("valid pattern"));
     };
 }
 
@@ -48,8 +49,37 @@ pattern!(PORTAL, r"\bcreatePortal\s*\(");
 pattern!(ELEMENT, r"\b(?:createElement|jsxs?|jsxDEV|h)\s*\(");
 pattern!(JSX_ELEMENT, r"<(canvas|iframe|video|audio)\b");
 pattern!(CONTEXT, r"\bgetContext\s*\(");
-pattern!(OWN_ID, r#"(?:\.id\s*=|\bid\s*:|\bid=)\s*\{?\s*['"`]([A-Za-z0-9_\-]+)['"`]"#);
+pattern!(
+    OWN_ID,
+    r#"(?:\.id\s*=|\bid\s*:|\bid=)\s*\{?\s*['"`]([A-Za-z0-9_\-]+)['"`]"#
+);
 pattern!(BODY_REFERENCE, r"\bdocument\s*\.\s*body\b");
+pattern!(
+    HOST_ASSIGNMENT,
+    r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$"
+);
+pattern!(
+    DESTRUCTIVE_METHOD,
+    r"\b([A-Za-z_$][\w$]*)\s*\.\s*(?:remove|replaceWith|replaceChildren|replaceChild|removeChild|insertBefore)\s*\("
+);
+pattern!(
+    DESTRUCTIVE_ASSIGNMENT,
+    r"\b([A-Za-z_$][\w$]*)\s*\.\s*(?:innerHTML|outerHTML|textContent)\s*="
+);
+pattern!(
+    HOST_STYLE_WRITE,
+    r"\b([A-Za-z_$][\w$]*)\s*\.\s*(?:style\s*\.\s*[A-Za-z_$]|className\s*=)"
+);
+pattern!(
+    CONTENTEDITABLE_HIJACK,
+    r"(?:contenteditable|data-lexical-editor)"
+);
+pattern!(WEB_STORAGE, r"\b(?:localStorage|sessionStorage)\b");
+pattern!(
+    STYLE_CREATION,
+    r#"(?:createElement|jsxs?|jsxDEV|h)\s*\(\s*['"`]style['"`]"#
+);
+pattern!(CSS_BLOCK, r"([^{}]+)\{([^{}]*)\}");
 
 /// One registration found in the source.
 pub(crate) struct Registration {
@@ -65,6 +95,10 @@ pub(crate) struct Findings {
     pub selectors: BTreeSet<String>,
     /// Literal selectors of composer anchors the native seats provide.
     pub anchors: BTreeSet<String>,
+    /// Regions whose host chrome this code destructively mutates or restyles.
+    pub mutated_regions: BTreeSet<ShellRegion>,
+    /// Browser patterns a JSC shim can absorb without WebKit.
+    pub jsc_shims: BTreeSet<JscShim>,
 }
 
 pub(crate) struct Source<'a> {
@@ -83,7 +117,9 @@ impl<'a> Source<'a> {
             let whole = capture.get(0).expect("match");
             let params = whole.end() - 1;
             let after = close(bytes, params);
-            let Some(body) = next_brace(bytes, after) else { continue };
+            let Some(body) = next_brace(bytes, after) else {
+                continue;
+            };
             let name = capture.get(1).expect("name");
             definitions
                 .entry(&raw[name.start()..name.end()])
@@ -113,7 +149,12 @@ impl<'a> Source<'a> {
             .captures_iter(raw)
             .map(|capture| capture[1].to_owned())
             .collect();
-        Self { raw, code, definitions, own_ids }
+        Self {
+            raw,
+            code,
+            definitions,
+            own_ids,
+        }
     }
 
     /// Slot injections and named slot declarations. A registration nested in
@@ -131,17 +172,27 @@ impl<'a> Source<'a> {
             .collect();
         calls.sort_by_key(|call| !call.0);
         for (inject, open, end) in calls {
-            if !inject && found.iter().any(|seen| !seen.declared && seen.span.0 <= open && open < seen.span.1) {
+            if !inject
+                && found
+                    .iter()
+                    .any(|seen| !seen.declared && seen.span.0 <= open && open < seen.span.1)
+            {
                 continue;
             }
             let argument = &self.raw[open + 1..end.saturating_sub(1).max(open + 1)];
             let slot = if inject {
-                LEADING_LITERAL.captures(argument).map(|capture| capture[2].to_owned())
+                LEADING_LITERAL
+                    .captures(argument)
+                    .map(|capture| capture[2].to_owned())
             } else {
                 self.declared_name(open + 1, end)
             };
             if let Some(slot) = slot {
-                found.push(Registration { slot, declared: !inject, span: (open, end) });
+                found.push(Registration {
+                    slot,
+                    declared: !inject,
+                    span: (open, end),
+                });
             }
         }
         found.sort_by_key(|registration| registration.span.0);
@@ -155,10 +206,12 @@ impl<'a> Source<'a> {
             return None;
         }
         let object_end = close(bytes, start);
-        NAME_FIELD.captures_iter(&self.raw[start..object_end]).find_map(|capture| {
-            let at = start + capture.get(0).expect("match").start();
-            (depth(bytes, start, at) == 1).then(|| capture[1].to_owned())
-        })
+        NAME_FIELD
+            .captures_iter(&self.raw[start..object_end])
+            .find_map(|capture| {
+                let at = start + capture.get(0).expect("match").start();
+                (depth(bytes, start, at) == 1).then(|| capture[1].to_owned())
+            })
     }
 
     /// The `roots` plus every definition they reach.
@@ -225,6 +278,7 @@ impl<'a> Source<'a> {
     fn scan(&self, start: usize, end: usize, findings: &mut Findings) {
         let code = &self.code[start..end];
         let literal = |open: usize| self.string_at(start + open + 1);
+        let mut host_vars: Vec<(String, BTreeSet<ShellRegion>)> = Vec::new();
         for found in HOST_QUERY.captures_iter(code) {
             let open = found.get(0).expect("match").end() - 1;
             let selector = literal(open).map(|value| match &found[1] {
@@ -240,6 +294,17 @@ impl<'a> Source<'a> {
                 }
                 Some(selector) => {
                     findings.signals.insert(Signal::HostDom);
+                    if is_slot_anchor_selector(&selector) {
+                        findings.jsc_shims.insert(JscShim::SlotAnchorInjection);
+                    }
+                    let regions = regions_for_selector(&selector);
+                    if !regions.is_empty()
+                        && let Some(binding) = HOST_ASSIGNMENT
+                            .captures_iter(&code[..found.get(0).expect("match").start()])
+                            .last()
+                    {
+                        host_vars.push((binding[1].to_owned(), regions.clone()));
+                    }
                     findings.selectors.insert(selector);
                 }
                 None => {
@@ -249,11 +314,13 @@ impl<'a> Source<'a> {
         }
         if BODY_MOUNT.is_match(code) {
             findings.signals.insert(Signal::BodyMount);
+            findings.jsc_shims.insert(JscShim::SimpleBodyAppend);
         }
         for portal in PORTAL.find_iter(code) {
             let portal_end = close(self.code.as_bytes(), start + portal.end() - 1).min(end);
             if BODY_REFERENCE.is_match(&self.code[start + portal.start()..portal_end]) {
                 findings.signals.insert(Signal::BodyMount);
+                findings.jsc_shims.insert(JscShim::SimpleBodyAppend);
             }
         }
         for element in ELEMENT.find_iter(code) {
@@ -270,12 +337,41 @@ impl<'a> Source<'a> {
         }
         for context in CONTEXT.find_iter(code) {
             if let Some(kind) = literal(context.end() - 1) {
-                findings.signals.insert(if kind.starts_with("webgl") || kind == "webgpu" {
-                    Signal::Webgl
-                } else {
-                    Signal::Canvas
-                });
+                findings
+                    .signals
+                    .insert(if kind.starts_with("webgl") || kind == "webgpu" {
+                        Signal::Webgl
+                    } else {
+                        Signal::Canvas
+                    });
             }
+        }
+        if WEB_STORAGE.is_match(code) {
+            findings.jsc_shims.insert(JscShim::WebStorage);
+        }
+        if STYLE_CREATION.is_match(code) {
+            findings.jsc_shims.insert(JscShim::SelfScopedStyle);
+        }
+        let mut destructive_regions = BTreeSet::new();
+        for destructive in [
+            &DESTRUCTIVE_METHOD,
+            &DESTRUCTIVE_ASSIGNMENT,
+            &HOST_STYLE_WRITE,
+        ] {
+            for found in destructive.captures_iter(code) {
+                if let Some((_, regions)) = host_vars.iter().find(|(name, _)| name == &found[1]) {
+                    destructive_regions.extend(regions.iter().copied());
+                }
+            }
+        }
+        findings
+            .mutated_regions
+            .extend(destructive_regions.iter().copied());
+        if !destructive_regions.is_empty() && CONTENTEDITABLE_HIJACK.is_match(code) {
+            findings.mutated_regions.insert(ShellRegion::Composer);
+        }
+        for css in string_literals(&self.raw[start..end]) {
+            findings.mutated_regions.extend(stylesheet_mutations(css));
         }
     }
 
@@ -307,13 +403,143 @@ impl<'a> Source<'a> {
         selector.split(',').all(|part| {
             let part = part.trim();
             part.starts_with("style[data-plugin-css")
-                || HOSTED_ANCHORS.iter().any(|anchor| part.contains(&format!("[{anchor}")))
+                || HOSTED_ANCHORS
+                    .iter()
+                    .any(|anchor| part.contains(&format!("[{anchor}")))
                 || part
                     .strip_prefix('#')
-                    .map(|rest| rest.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_')).next().unwrap_or(""))
+                    .map(|rest| {
+                        rest.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
+                            .next()
+                            .unwrap_or("")
+                    })
                     .is_some_and(|id| self.own_ids.contains(id))
         })
     }
+}
+
+/// Whether `selector` is a simple injection target the JSC shim can map to a native slot.
+pub(crate) fn is_slot_anchor_selector(selector: &str) -> bool {
+    selector.split(',').all(|part| {
+        let part = part.trim();
+        part.starts_with("[data-slot=") || part.starts_with("[data-slot\"")
+    })
+}
+
+/// Shell regions a host selector addresses. Additive overlays such as
+/// `[data-shell-overlay]` intentionally do not map to a takeover region.
+fn regions_for_selector(selector: &str) -> BTreeSet<ShellRegion> {
+    let lower = selector.to_ascii_lowercase();
+    let mut regions = BTreeSet::new();
+    let composer = lower.contains("composer")
+        || lower.contains("contenteditable")
+        || lower.contains("lexical-editor")
+        || lower.contains("textarea");
+    if composer {
+        regions.insert(ShellRegion::Composer);
+    }
+    if lower.contains("sidebar.right")
+        || lower.contains("sidebar-right")
+        || lower.contains("rightbar")
+    {
+        regions.insert(ShellRegion::Rightbar);
+    } else if lower.contains("sidebar") {
+        regions.insert(ShellRegion::Sidebar);
+    }
+    let header = lower.contains("session.header") || lower.contains("data-header") || lower.contains("shell.header");
+    if header {
+        regions.insert(ShellRegion::Header);
+    }
+    if !composer && !header && (lower.contains("conversation") || lower.contains("chat")) {
+        regions.insert(ShellRegion::Conversation);
+    }
+    if lower.contains("#root") || lower.contains("#app") || lower.contains("data-dsh-frame") {
+        regions.extend([
+            ShellRegion::Sidebar,
+            ShellRegion::Rightbar,
+            ShellRegion::Header,
+            ShellRegion::Conversation,
+            ShellRegion::Composer,
+        ]);
+    }
+    regions
+}
+
+fn token_only_rules(body: &str) -> bool {
+    body.split(';')
+        .filter(|part| !part.trim().is_empty())
+        .all(|part| part.trim_start().starts_with("--"))
+}
+
+fn generic_chrome_selector(selector: &str) -> bool {
+    let selector = selector.trim_start();
+    selector == "*"
+        || selector.starts_with("button")
+        || selector.starts_with("input")
+        || selector.starts_with("textarea")
+}
+
+/// Regions whose built-in chrome a stylesheet mutates. `:root` token rules and
+/// selectors that cannot be tied to Oracle chrome stay native/Tier 0 evidence.
+pub(crate) fn stylesheet_mutations(css: &str) -> BTreeSet<ShellRegion> {
+    let mut regions = BTreeSet::new();
+    for block in CSS_BLOCK.captures_iter(css) {
+        let selector = block[1].trim();
+        let body = block[2].trim();
+        if selector.is_empty() || body.len() < 3 || !body.contains(':') {
+            continue;
+        }
+        if selector.starts_with(":root") && token_only_rules(body) {
+            continue;
+        }
+        let mut targeted = regions_for_selector(selector);
+        if targeted.is_empty() && generic_chrome_selector(selector) {
+            targeted.extend([
+                ShellRegion::Sidebar,
+                ShellRegion::Rightbar,
+                ShellRegion::Header,
+                ShellRegion::Conversation,
+                ShellRegion::Composer,
+            ]);
+        }
+        regions.extend(targeted);
+    }
+    regions
+}
+
+/// String and template literal contents in `raw`. This deliberately ignores
+/// escape semantics beyond quote skipping; it is only a lexical evidence scan.
+fn string_literals(raw: &str) -> Vec<&str> {
+    let bytes = raw.as_bytes();
+    let mut literals = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        let quote = bytes[at];
+        if !matches!(quote, b'\'' | b'"' | b'`') {
+            at += 1;
+            continue;
+        }
+        let start = at + 1;
+        at += 1;
+        while at < bytes.len() {
+            if bytes[at] == b'\\' {
+                at += 2;
+                continue;
+            }
+            if bytes[at] == quote {
+                break;
+            }
+            if quote != b'`' && bytes[at] == b'\n' {
+                break;
+            }
+            at += 1;
+        }
+        if at <= bytes.len() && at >= start {
+            literals.push(&raw[start..at.min(raw.len())]);
+        }
+        at += 1;
+    }
+    literals
 }
 
 fn element_signal(tag: &str) -> Option<Signal> {
@@ -329,7 +555,10 @@ fn element_signal(tag: &str) -> Option<Signal> {
 /// replaced by spaces, so byte offsets match the original.
 fn blank(raw: &str) -> String {
     let bytes = raw.as_bytes();
-    let mut out: Vec<u8> = bytes.iter().map(|&b| if b.is_ascii() { b } else { b' ' }).collect();
+    let mut out: Vec<u8> = bytes
+        .iter()
+        .map(|&b| if b.is_ascii() { b } else { b' ' })
+        .collect();
     let wipe = |from: usize, to: usize, out: &mut Vec<u8>| {
         for byte in &mut out[from..to.min(bytes.len())] {
             if *byte != b'\n' {
@@ -401,11 +630,13 @@ fn next_brace(code: &[u8], from: usize) -> Option<usize> {
 
 /// Bracket depth at `at`, counted from `from`.
 fn depth(code: &[u8], from: usize, at: usize) -> usize {
-    code[from..at].iter().fold(0usize, |level, &byte| match byte {
-        b'(' | b'[' | b'{' => level + 1,
-        b')' | b']' | b'}' => level.saturating_sub(1),
-        _ => level,
-    })
+    code[from..at]
+        .iter()
+        .fold(0usize, |level, &byte| match byte {
+            b'(' | b'[' | b'{' => level + 1,
+            b')' | b']' | b'}' => level.saturating_sub(1),
+            _ => level,
+        })
 }
 
 /// End of the binding initializer starting at `from`.
@@ -424,7 +655,9 @@ fn expression_end(code: &[u8], from: usize) -> usize {
 
 fn starts_statement(rest: &[u8]) -> bool {
     let text = std::str::from_utf8(rest).unwrap_or("").trim_start();
-    ["const ", "let ", "var ", "function", "export ", "import ", "class ", "return "]
-        .iter()
-        .any(|keyword| text.starts_with(keyword))
+    [
+        "const ", "let ", "var ", "function", "export ", "import ", "class ", "return ",
+    ]
+    .iter()
+    .any(|keyword| text.starts_with(keyword))
 }

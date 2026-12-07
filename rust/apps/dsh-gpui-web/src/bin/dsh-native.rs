@@ -139,7 +139,8 @@ fn main() {
         eprintln!("dsh-native: host ready at {}", ready.url);
         Ok((ready.url, ready.authentication_cookie))
     };
-    dsh_gpui_web::run_native_bootstrapped(wait, runtime.clone(), move || {
+    let profile_dir = dsh_host::desktop_runtime::layout(&launch::instance_directory()).project_dir;
+    dsh_gpui_web::run_native_bootstrapped(wait, runtime.clone(), profile_dir, move || {
         runtime.block_on(launch.quit());
     });
 }

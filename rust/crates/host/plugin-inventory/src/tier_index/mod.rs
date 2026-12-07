@@ -1,9 +1,10 @@
-//! Install-time plugin tier index (`plugin-tier-index.json`).
+//! Install-time plugin tier index (`plugin-tier-index.rkyv` plus a JSON projection).
 //!
 //! Each third-party package of a profile is classified once, when it is
-//! installed, enabled or disabled, or first seen at Host boot, and the result
-//! is kept in the profile's [`INDEX_FILE`] for the native shell to read before
-//! its first frame. Routing is per slot: a slot whose entry code stays within
+//! installed, enabled or disabled, or first seen at Host boot. The zero-copy
+//! [`BINARY_FILE`] is what the native shell reads before its first frame; the
+//! human-readable [`INDEX_FILE`] carries the same content for inspection.
+//! Routing is per slot: a slot whose entry code stays within
 //! standard components and the composer anchors the native seats provide
 //! routes to the native seat (`native-jsc`); a slot whose code reaches raw
 //! page DOM, canvas, WebGL, frames or media routes to the shared Web client
@@ -24,27 +25,72 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Profile-relative file holding the index.
+/// Profile-relative human-readable index file.
 pub const INDEX_FILE: &str = "plugin-tier-index.json";
+/// Profile-relative zero-copy launch index. This is the format the native
+/// shell reads; the JSON file is the inspectable debugging projection.
+pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
 pub const SCHEMA_VERSION: u32 = 1;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"2";
+const CLASSIFIER_REVISION: &[u8] = b"3";
 const MAX_SOURCE_BYTES: u64 = 8 << 20;
 const MAX_HOST_DEPTH: usize = 4;
-const TOKEN_PREFIXES: [&str; 6] = ["--dsh-", "--bg-", "--fg-", "--accent-", "--font-", "--radius-"];
+const TOKEN_PREFIXES: [&str; 6] = [
+    "--dsh-",
+    "--bg-",
+    "--fg-",
+    "--accent-",
+    "--font-",
+    "--radius-",
+];
 
 static ROUTE_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\.(?:get|post|put|patch|delete|all|use|route|register)\s*\(\s*['"`](/[A-Za-z0-9_\-]+)"#).expect("valid pattern")
+    Regex::new(
+        r#"\.(?:get|post|put|patch|delete|all|use|route|register)\s*\(\s*['"`](/[A-Za-z0-9_\-]+)"#,
+    )
+    .expect("valid pattern")
 });
-static ROOT_BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r":root\s*\{([^}]*)\}").expect("valid pattern"));
-static CSS_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(--[A-Za-z0-9_\-]+)\s*:\s*([^;}]+)").expect("valid pattern"));
-static FONT_FACE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"@font-face\s*\{[^}]*font-family\s*:\s*['"]?([^;'"}]+)"#).expect("valid pattern"));
-static NEGATIVE_Z: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"z-?[iI]ndex['\x22]?\s*:\s*['\x22]?-\d").expect("valid pattern"));
+static ROOT_BLOCK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r":root\s*\{([^}]*)\}").expect("valid pattern"));
+static CSS_VAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(--[A-Za-z0-9_\-]+)\s*:\s*([^;}]+)").expect("valid pattern"));
+static FONT_FACE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"@font-face\s*\{[^}]*font-family\s*:\s*['"]?([^;'"}]+)"#).expect("valid pattern")
+});
+static NEGATIVE_Z: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"z-?[iI]ndex['\x22]?\s*[:=]\s*['\x22]?-\d").expect("valid pattern")
+});
+static COMMAND_REGISTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?s)(?:ctx\s*\.\s*)?commands\s*\.\s*register\s*\(.{0,700}?\bname\s*:\s*['"`]([A-Za-z0-9_.\-/]+)"#).expect("valid pattern")
+});
+static TOOL_REGISTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?s)(?:ctx\s*\.\s*)?tools\s*\.\s*register\s*\(.{0,800}?\bname\s*:\s*['"`]([A-Za-z0-9_\-/]+)"#).expect("valid pattern")
+});
+static PROVIDER_ARRAY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"registerAdapter\s*\(\s*\[([^\]]{0,400})\]"#).expect("valid pattern")
+});
+static PROVIDER_DIRECT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"registerAdapter\s*\(\s*['"`]([A-Za-z0-9_.:/-]+)"#).expect("valid pattern")
+});
+static STRING_ITEM: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"['"`]([A-Za-z0-9_.:/-]+)['"`]"#).expect("valid pattern"));
 
 /// The surface a slot entry or page effect renders on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Route {
     /// A native seat.
@@ -54,7 +100,21 @@ pub enum Route {
 }
 
 /// A browser mechanism that needs the Web client page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Signal {
     /// Queries Web client elements other than the provided composer anchors.
@@ -69,8 +129,159 @@ pub enum Signal {
     Media,
 }
 
+/// The launch tier of one slot.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SlotTier {
+    /// Static tokens, fonts or assets GPUI can paint without JavaScript.
+    Tier0,
+    /// Clean JavaScript the JSC-to-GPUI lane can host natively.
+    #[default]
+    Tier1Jsc,
+    /// Browser behavior the shared Web client surface owns.
+    Tier2Web,
+}
+
+/// A shell region that can independently stay native or hand over to its DOM twin.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ShellRegion {
+    Sidebar,
+    Rightbar,
+    Header,
+    Conversation,
+    Composer,
+}
+
+/// The surface containing a slot, used by visibility-gated mounting.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Containment {
+    Sidebar,
+    Rightbar,
+    Header,
+    Conversation,
+    Composer,
+    Overlay,
+    Settings,
+    Plugins,
+    Main,
+    #[default]
+    Unknown,
+}
+
+/// When a slot can first own visible pixels.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum MountVisibility {
+    /// Potentially visible in the opening window layout.
+    OpeningScreen,
+    /// Visible whenever its containing shell region is visible.
+    RegionVisible,
+    /// Hidden until the user opens its containing surface, drawer or tab.
+    SurfaceOpen,
+    /// Mounted only when its row or message enters the viewport.
+    ViewportVisible,
+    /// Invoked by a command, tool, route or other explicit demand.
+    #[default]
+    OnDemand,
+}
+
+/// A browser-pattern shim that can make a Bucket-D-looking slot JSC-native.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum JscShim {
+    SelfScopedStyle,
+    WebStorage,
+    SimpleBodyAppend,
+    SlotAnchorInjection,
+}
+
 /// The package's overall tier, the most demanding of its parts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Tier {
     /// No client contribution.
@@ -80,38 +291,100 @@ pub enum Tier {
 }
 
 /// Where a Tier 2 package's surface sits relative to the native shell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub enum Layer {
     #[serde(rename = "none")]
     None,
     #[serde(rename = "overlay")]
     Overlay,
+    #[serde(rename = "underlay")]
+    Underlay,
     #[serde(rename = "underlay+overlay")]
     UnderlayOverlay,
 }
 
 /// Routing of one slot the package injects into or declares.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub struct SlotRoute {
     pub slot: String,
     /// Whether the package declares this slot rather than injecting into it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub declared: bool,
     pub route: Route,
+    /// Launch tier derived from `route`, mirrored into the plugin's `slot_tiers` map.
+    #[serde(default)]
+    pub tier: SlotTier,
+    /// Where this slot is contained, for visibility-gated lazy mounting.
+    #[serde(default)]
+    pub containment: Containment,
+    /// When this slot can first own visible pixels.
+    #[serde(default)]
+    pub visibility: MountVisibility,
+    /// Regions this slot's code evidence destructively mutates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mutated_regions: Vec<ShellRegion>,
+    /// JSC shims this slot needs before it can be promoted out of WebKit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jsc_shims: Vec<JscShim>,
+    /// Whether this slot is a "Fake D" JSC-native candidate once its shims exist.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fake_d_candidate: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signals: Vec<Signal>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub selectors: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub struct Tier0Tokens {
     pub css_vars: BTreeMap<String, String>,
     pub fonts: Vec<String>,
 }
 
 /// One package's entry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub struct PluginTier {
     pub enabled: bool,
     pub tier: Tier,
@@ -121,6 +394,12 @@ pub struct PluginTier {
     pub client_immediately: bool,
     pub needs_node_at_boot: bool,
     pub slots: Vec<String>,
+    /// The exact per-slot launch tiers consumed before Frame 1.
+    #[serde(default)]
+    pub slot_tiers: BTreeMap<String, SlotTier>,
+    /// Shell regions with destructive host-chrome mutation evidence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mutated_regions: Vec<ShellRegion>,
     pub route_prefixes: Vec<String>,
     pub dom_anchors: Vec<String>,
     pub tier0_tokens: Tier0Tokens,
@@ -137,12 +416,32 @@ pub struct PluginTier {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub page_signals: Vec<Signal>,
     /// Whether the host half pushes `webserver/index-inject` rows.
+    #[serde(
+        rename = "has_index_inject",
+        alias = "index_inject",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub has_index_inject: bool,
+    /// JSC shims the package needs before a "Fake D" promotion.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jsc_shims: Vec<JscShim>,
+    /// Whether this package only looks DOM-heavy because of shim-able patterns.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub index_inject: bool,
+    pub fake_d_candidate: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     #[serde(default)]
     pub digest: String,
+    /// Command ids this package can register, indexed for on-demand activation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<String>,
+    /// Tool names this package can register, indexed for on-demand activation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<String>,
+    /// Model provider ids this package can register, indexed for on-demand activation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub model_providers: Vec<String>,
     /// Why the package could not be classified: the last-resort diagnostic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
@@ -158,6 +457,8 @@ impl PluginTier {
             client_immediately: false,
             needs_node_at_boot: false,
             slots: Vec::new(),
+            slot_tiers: BTreeMap::new(),
+            mutated_regions: Vec::new(),
             route_prefixes: Vec::new(),
             dom_anchors: Vec::new(),
             tier0_tokens: Tier0Tokens::default(),
@@ -165,7 +466,12 @@ impl PluginTier {
             slot_routes: Vec::new(),
             page_route: None,
             page_signals: Vec::new(),
-            index_inject: false,
+            has_index_inject: false,
+            jsc_shims: Vec::new(),
+            fake_d_candidate: false,
+            commands: Vec::new(),
+            tools: Vec::new(),
+            model_providers: Vec::new(),
             version,
             digest: String::new(),
             failure: Some(failure),
@@ -173,7 +479,18 @@ impl PluginTier {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub struct Summary {
     pub has_any_tier2_overlay: bool,
     pub has_any_tier2_underlay: bool,
@@ -184,25 +501,118 @@ pub struct Summary {
 impl Summary {
     fn of(plugins: &BTreeMap<String, PluginTier>) -> Self {
         let enabled = || plugins.values().filter(|plugin| plugin.enabled);
-        let mut prefixes: Vec<String> = enabled().flat_map(|plugin| plugin.route_prefixes.iter().cloned()).collect();
+        let mut prefixes: Vec<String> = enabled()
+            .flat_map(|plugin| plugin.route_prefixes.iter().cloned())
+            .collect();
         prefixes.sort_unstable();
         prefixes.dedup();
         Self {
             has_any_tier2_overlay: enabled().any(|plugin| plugin.layer != Layer::None),
-            has_any_tier2_underlay: enabled().any(|plugin| plugin.layer == Layer::UnderlayOverlay),
+            has_any_tier2_underlay: enabled()
+                .any(|plugin| matches!(plugin.layer, Layer::Underlay | Layer::UnderlayOverlay)),
             boot_node_eagerly: enabled().any(|plugin| plugin.needs_node_at_boot),
             eager_route_prefixes: prefixes,
         }
     }
 }
 
+/// Lookup tables built at install time so launch never scans every package.
+/// Each map's value is the enabled package names owning that key.
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+pub struct TierIndexes {
+    /// `opening_screen`, `region_visible`, `surface_open`, `viewport_visible` and `on_demand`.
+    pub surface_visibility: BTreeMap<String, Vec<String>>,
+    pub slot_id: BTreeMap<String, Vec<String>>,
+    pub route_prefix: BTreeMap<String, Vec<String>>,
+    pub command_id: BTreeMap<String, Vec<String>>,
+    pub tool_name: BTreeMap<String, Vec<String>>,
+    pub model_provider: BTreeMap<String, Vec<String>>,
+}
+
+impl TierIndexes {
+    fn of(plugins: &BTreeMap<String, PluginTier>) -> Self {
+        fn insert(index: &mut BTreeMap<String, Vec<String>>, key: &str, package: &str) {
+            let owners = index.entry(key.to_owned()).or_default();
+            if !owners.iter().any(|owner| owner == package) {
+                owners.push(package.to_owned());
+            }
+        }
+
+        let mut indexes = Self::default();
+        for (name, plugin) in plugins.iter().filter(|(_, plugin)| plugin.enabled) {
+            for slot in &plugin.slot_routes {
+                insert(
+                    &mut indexes.surface_visibility,
+                    visibility_key(slot.visibility),
+                    name,
+                );
+                insert(&mut indexes.slot_id, &slot.slot, name);
+            }
+            if plugin.page_route.is_some() || plugin.client_immediately || plugin.has_index_inject {
+                insert(
+                    &mut indexes.surface_visibility,
+                    visibility_key(MountVisibility::OpeningScreen),
+                    name,
+                );
+            }
+            for prefix in &plugin.route_prefixes {
+                insert(&mut indexes.route_prefix, prefix, name);
+            }
+            for command in &plugin.commands {
+                insert(&mut indexes.command_id, command, name);
+            }
+            for tool in &plugin.tools {
+                insert(&mut indexes.tool_name, tool, name);
+            }
+            for provider in &plugin.model_providers {
+                insert(&mut indexes.model_provider, provider, name);
+            }
+        }
+        indexes
+    }
+}
+
+fn visibility_key(visibility: MountVisibility) -> &'static str {
+    match visibility {
+        MountVisibility::OpeningScreen => "opening_screen",
+        MountVisibility::RegionVisible => "region_visible",
+        MountVisibility::SurfaceOpen => "surface_open",
+        MountVisibility::ViewportVisible => "viewport_visible",
+        MountVisibility::OnDemand => "on_demand",
+    }
+}
+
 /// The whole index file.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 pub struct TierIndex {
     pub schema_version: u32,
     pub generated_at: String,
     pub cordis_lock_hash: String,
     pub plugins: BTreeMap<String, PluginTier>,
+    #[serde(default)]
+    pub indexes: TierIndexes,
     pub summary: Summary,
 }
 
@@ -211,6 +621,7 @@ impl TierIndex {
         self.schema_version == other.schema_version
             && self.cordis_lock_hash == other.cordis_lock_hash
             && self.plugins == other.plugins
+            && self.indexes == other.indexes
             && self.summary == other.summary
     }
 }
@@ -220,7 +631,10 @@ pub enum TierIndexError {
     #[error("cannot read {path}: {source}")]
     Read { path: PathBuf, source: io::Error },
     #[error("cannot parse {path}: {source}")]
-    Parse { path: PathBuf, source: serde_json::Error },
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
     #[error("cannot write {path}: {source}")]
     Write { path: PathBuf, source: io::Error },
 }
@@ -233,21 +647,36 @@ pub fn read(profile_dir: &Path) -> Result<Option<TierIndex>, TierIndexError> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(source) => return Err(TierIndexError::Read { path, source }),
     };
-    let index: TierIndex = serde_json::from_str(&text).map_err(|source| TierIndexError::Parse { path, source })?;
+    let index: TierIndex =
+        serde_json::from_str(&text).map_err(|source| TierIndexError::Parse { path, source })?;
     Ok((index.schema_version == SCHEMA_VERSION).then_some(index))
 }
 
 /// Reclassify every third-party dependency of the profile whose version or
 /// client code changed since the stored index, apply `enabled`, drop removed
 /// packages, and store the result when it changed.
-pub fn refresh(profile_dir: &Path, enabled: &dyn Fn(&str) -> bool) -> Result<TierIndex, TierIndexError> {
+pub fn refresh(
+    profile_dir: &Path,
+    enabled: &dyn Fn(&str) -> bool,
+) -> Result<TierIndex, TierIndexError> {
     let manifest_path = profile_dir.join("package.json");
-    let manifest_bytes = fs::read(&manifest_path).map_err(|source| TierIndexError::Read { path: manifest_path.clone(), source })?;
+    let manifest_bytes = fs::read(&manifest_path).map_err(|source| TierIndexError::Read {
+        path: manifest_path.clone(),
+        source,
+    })?;
     let manifest: Value =
-        serde_json::from_slice(&manifest_bytes).map_err(|source| TierIndexError::Parse { path: manifest_path, source })?;
+        serde_json::from_slice(&manifest_bytes).map_err(|source| TierIndexError::Parse {
+            path: manifest_path,
+            source,
+        })?;
     let mut lock = Sha256::new();
     lock.update(&manifest_bytes);
-    for name in ["pnpm-lock.yaml", "package-lock.json", "cordis.yml", "cordis.patch.yml"] {
+    for name in [
+        "pnpm-lock.yaml",
+        "package-lock.json",
+        "cordis.yml",
+        "cordis.patch.yml",
+    ] {
         if let Ok(bytes) = fs::read(profile_dir.join(name)) {
             lock.update(&bytes);
         }
@@ -270,7 +699,13 @@ pub fn refresh(profile_dir: &Path, enabled: &dyn Fn(&str) -> bool) -> Result<Tie
         let on = enabled(name);
         let mut plugin = match fingerprint(&dir) {
             Ok((version, digest)) => match stored.plugins.get(name) {
-                Some(known) if known.digest == digest && known.version == version && known.failure.is_none() => known.clone(),
+                Some(known)
+                    if known.digest == digest
+                        && known.version == version
+                        && known.failure.is_none() =>
+                {
+                    known.clone()
+                }
                 _ => classify(&dir, version, digest),
             },
             Err(error) => PluginTier::unclassified(on, None, error.to_string()),
@@ -282,23 +717,158 @@ pub fn refresh(profile_dir: &Path, enabled: &dyn Fn(&str) -> bool) -> Result<Tie
         plugins.insert(name.to_owned(), plugin);
     }
     let summary = Summary::of(&plugins);
+    let indexes = TierIndexes::of(&plugins);
     let index = TierIndex {
         schema_version: SCHEMA_VERSION,
         generated_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         cordis_lock_hash: format!("sha256:{}", hex(&lock.finalize())),
         plugins,
+        indexes,
         summary,
     };
-    if index.same_content(&stored) {
+    if index.same_content(&stored) && profile_dir.join(BINARY_FILE).is_file() {
         return Ok(stored);
     }
-    let path = profile_dir.join(INDEX_FILE);
-    let staged = profile_dir.join(format!(".{INDEX_FILE}.tmp"));
+    let binary_path = profile_dir.join(BINARY_FILE);
+    let binary =
+        rkyv::to_bytes::<rkyv::rancor::Error>(&index).map_err(|error| TierIndexError::Write {
+            path: binary_path,
+            source: io::Error::other(format!("cannot serialize zero-copy index: {error}")),
+        })?;
+    write_atomic(profile_dir, BINARY_FILE, binary.as_slice())?;
     let text = serde_json::to_string_pretty(&index).expect("serializable index");
-    fs::write(&staged, text)
-        .and_then(|()| fs::rename(&staged, &path))
-        .map_err(|source| TierIndexError::Write { path, source })?;
+    write_atomic(profile_dir, INDEX_FILE, text.as_bytes())?;
     Ok(index)
+}
+
+fn write_atomic(profile_dir: &Path, name: &str, bytes: &[u8]) -> Result<(), TierIndexError> {
+    let path = profile_dir.join(name);
+    let staged = profile_dir.join(format!(".{name}.tmp"));
+    fs::write(&staged, bytes)
+        .and_then(|()| fs::rename(&staged, &path))
+        .map_err(|source| TierIndexError::Write { path, source })
+}
+
+/// Read the zero-copy launch index into aligned memory.
+pub fn read_binary(profile_dir: &Path) -> Result<Option<rkyv::util::AlignedVec>, TierIndexError> {
+    let path = profile_dir.join(BINARY_FILE);
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => return Err(TierIndexError::Read { path, source }),
+    };
+    let mut aligned = rkyv::util::AlignedVec::with_capacity(bytes.len());
+    aligned.extend_from_slice(&bytes);
+    Ok(Some(aligned))
+}
+
+/// Validate and borrow the archived index without copying or deserializing it.
+pub fn access_archived(bytes: &[u8]) -> Result<&ArchivedTierIndex, rkyv::rancor::Error> {
+    rkyv::access::<ArchivedTierIndex, rkyv::rancor::Error>(bytes)
+}
+
+fn slot_tier(route: Route) -> SlotTier {
+    match route {
+        Route::NativeJsc => SlotTier::Tier1Jsc,
+        Route::Webview => SlotTier::Tier2Web,
+    }
+}
+
+/// The containing surface and first-paint visibility of a client slot. These
+/// are install-time facts about the slot contract, not evidence of a plugin's
+/// runtime state, and let the launcher mount only opening-screen contributions.
+fn containment_of(slot: &str) -> Containment {
+    if slot == "shell.overlay" || slot == "shell.bottom" || slot == "conversation.input.overlay" {
+        Containment::Overlay
+    } else if slot.starts_with("settings.") {
+        Containment::Settings
+    } else if slot.starts_with("plugins.") {
+        Containment::Plugins
+    } else if slot == "main" || slot.starts_with("main.") {
+        Containment::Main
+    } else if slot.starts_with("sidebar.right") {
+        Containment::Rightbar
+    } else if slot.starts_with("sidebar.") || slot == "sidebar" {
+        Containment::Sidebar
+    } else if slot.starts_with("conversation.input")
+        || slot.starts_with("conversation.composer")
+        || slot == "conversation.composer"
+    {
+        Containment::Composer
+    } else if slot.starts_with("conversation.session.header")
+        || slot.starts_with("conversation.header")
+        || slot == "conversation.header"
+    {
+        Containment::Header
+    } else if slot.starts_with("conversation.") {
+        Containment::Conversation
+    } else {
+        Containment::Unknown
+    }
+}
+
+fn visibility_of(slot: &str, containment: Containment) -> MountVisibility {
+    if matches!(
+        containment,
+        Containment::Settings | Containment::Plugins | Containment::Main
+    ) {
+        return MountVisibility::SurfaceOpen;
+    }
+    if slot.starts_with("sidebar.right.pane.tab") || slot.starts_with("sidebar.right.tab") {
+        return MountVisibility::SurfaceOpen;
+    }
+    if slot.starts_with("conversation.chat")
+        || slot.starts_with("conversation.user")
+        || slot == "conversation.view"
+    {
+        return MountVisibility::ViewportVisible;
+    }
+    if slot.starts_with("contextMenu.")
+        || slot.starts_with("settings.launcher")
+        || slot.starts_with("workspace.")
+    {
+        return MountVisibility::OnDemand;
+    }
+    if matches!(containment, Containment::Overlay)
+        || slot.starts_with("sidebar.panellist")
+        || slot.starts_with("sidebar.footer")
+        || slot.starts_with("sidebar.brand")
+        || slot.starts_with("conversation.input")
+        || slot.starts_with("conversation.session.header.utilities")
+    {
+        return MountVisibility::OpeningScreen;
+    }
+    if containment == Containment::Unknown {
+        MountVisibility::OnDemand
+    } else {
+        MountVisibility::RegionVisible
+    }
+}
+
+/// Whether the web-facing evidence is only the DOM-looking patterns the Wall 6
+/// JSC shims can absorb. Heavy browser primitives and destructive host-chrome
+/// mutation remain irreducible Tier 2 evidence.
+fn fake_d_candidate(
+    signals: &BTreeSet<Signal>,
+    selectors: &BTreeSet<String>,
+    mutated_regions: &BTreeSet<ShellRegion>,
+    jsc_shims: &BTreeSet<JscShim>,
+) -> bool {
+    let domy = signals
+        .iter()
+        .any(|signal| matches!(signal, Signal::BodyMount | Signal::HostDom));
+    let shimable = signals
+        .iter()
+        .all(|signal| matches!(signal, Signal::BodyMount | Signal::HostDom));
+    let simple_selectors = selectors
+        .iter()
+        .all(|selector| scan::is_slot_anchor_selector(selector));
+    let proven_selectors = !signals.contains(&Signal::HostDom) || !selectors.is_empty();
+    domy && shimable
+        && simple_selectors
+        && proven_selectors
+        && mutated_regions.is_empty()
+        && !jsc_shims.is_empty()
 }
 
 /// Classify the package at `dir`, enabled.
@@ -322,9 +892,14 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         tier: Tier::Backend,
         bucket: "A".into(),
         layer: Layer::None,
-        client_immediately: client.and_then(|client| client.get("immediately")).and_then(Value::as_bool).unwrap_or(false),
+        client_immediately: client
+            .and_then(|client| client.get("immediately"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         needs_node_at_boot: host_entry(dir, &manifest),
         slots: Vec::new(),
+        slot_tiers: BTreeMap::new(),
+        mutated_regions: Vec::new(),
         route_prefixes: host.route_prefixes.into_iter().collect(),
         dom_anchors: Vec::new(),
         tier0_tokens: Tier0Tokens::default(),
@@ -332,12 +907,18 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         slot_routes: Vec::new(),
         page_route: None,
         page_signals: Vec::new(),
-        index_inject: host.index_inject,
+        has_index_inject: host.index_inject,
+        jsc_shims: Vec::new(),
+        fake_d_candidate: false,
+        commands: host.commands.into_iter().collect(),
+        tools: host.tools.into_iter().collect(),
+        model_providers: host.model_providers.into_iter().collect(),
         version,
         digest,
         failure: None,
     };
     let mut styles = host.styles;
+    let host_style_count = styles.len();
     let mut anchors = BTreeSet::new();
     let mut underlay_source = false;
     if let Some(entry) = client_entry(dir, &manifest) {
@@ -347,27 +928,84 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         };
         let source = scan::Source::new(&raw);
         let mut slot_ranges = Vec::new();
+        let mut mutated_regions = BTreeSet::new();
+        let mut jsc_shims = BTreeSet::new();
         for registration in source.registrations() {
             let ranges = source.reached(&[registration.span]);
             let findings = source.findings(&ranges);
             slot_ranges.extend(ranges);
             anchors.extend(findings.selectors.iter().cloned());
-            anchors.extend(findings.anchors);
-            let route = if findings.signals.is_empty() { Route::NativeJsc } else { Route::Webview };
-            let known = plugin
-                .slot_routes
-                .iter_mut()
-                .find(|known| known.slot == registration.slot && known.declared == registration.declared);
+            anchors.extend(findings.anchors.iter().cloned());
+            mutated_regions.extend(findings.mutated_regions.iter().copied());
+            jsc_shims.extend(findings.jsc_shims.iter().copied());
+            let route = if findings.signals.is_empty() {
+                Route::NativeJsc
+            } else {
+                Route::Webview
+            };
+            let tier = slot_tier(route);
+            let containment = containment_of(&registration.slot);
+            let visibility = visibility_of(&registration.slot, containment);
+            let slot_mutations: Vec<ShellRegion> =
+                findings.mutated_regions.iter().copied().collect();
+            let slot_shims: Vec<JscShim> = findings.jsc_shims.iter().copied().collect();
+            let fake_d = fake_d_candidate(
+                &findings.signals,
+                &findings.selectors,
+                &findings.mutated_regions,
+                &findings.jsc_shims,
+            );
+            let known = plugin.slot_routes.iter_mut().find(|known| {
+                known.slot == registration.slot && known.declared == registration.declared
+            });
             match known {
                 Some(known) => {
                     known.route = known.route.max(route);
-                    known.signals = known.signals.iter().copied().chain(findings.signals).collect::<BTreeSet<_>>().into_iter().collect();
-                    known.selectors = known.selectors.iter().cloned().chain(findings.selectors).collect::<BTreeSet<_>>().into_iter().collect();
+                    known.tier = known.tier.max(tier);
+                    known.mutated_regions = known
+                        .mutated_regions
+                        .iter()
+                        .copied()
+                        .chain(slot_mutations)
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
+                    known.jsc_shims = known
+                        .jsc_shims
+                        .iter()
+                        .copied()
+                        .chain(slot_shims)
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
+                    known.fake_d_candidate |= fake_d;
+                    known.signals = known
+                        .signals
+                        .iter()
+                        .copied()
+                        .chain(findings.signals)
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
+                    known.selectors = known
+                        .selectors
+                        .iter()
+                        .cloned()
+                        .chain(findings.selectors)
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
                 }
                 None => plugin.slot_routes.push(SlotRoute {
                     slot: registration.slot,
                     declared: registration.declared,
                     route,
+                    tier,
+                    containment,
+                    visibility,
+                    mutated_regions: slot_mutations,
+                    jsc_shims: slot_shims,
+                    fake_d_candidate: fake_d,
                     signals: findings.signals.into_iter().collect(),
                     selectors: findings.selectors.into_iter().collect(),
                 }),
@@ -375,23 +1013,96 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         }
         let page = source.outside(&slot_ranges);
         anchors.extend(page.selectors.iter().cloned());
-        anchors.extend(page.anchors);
+        anchors.extend(page.anchors.iter().cloned());
+        mutated_regions.extend(page.mutated_regions.iter().copied());
+        jsc_shims.extend(page.jsc_shims.iter().copied());
+        let page_selectors = page.selectors.clone();
+        let page_fake_d = fake_d_candidate(
+            &page.signals,
+            &page_selectors,
+            &page.mutated_regions,
+            &page.jsc_shims,
+        );
         if !page.signals.is_empty() {
             plugin.page_route = Some(Route::Webview);
             plugin.page_signals = page.signals.iter().copied().collect();
         }
-        let all_signals = || plugin.page_signals.iter().chain(plugin.slot_routes.iter().flat_map(|slot| slot.signals.iter()));
-        underlay_source = all_signals().any(|signal| matches!(signal, Signal::Webgl | Signal::Media)) && NEGATIVE_Z.is_match(&raw);
+        plugin.mutated_regions = mutated_regions.iter().copied().collect();
+        plugin.jsc_shims = jsc_shims.iter().copied().collect();
+        plugin.fake_d_candidate = !jsc_shims.is_empty()
+            && mutated_regions.is_empty()
+            && (page_fake_d || plugin.slot_routes.iter().any(|slot| slot.fake_d_candidate));
+        let all_signals = || {
+            plugin.page_signals.iter().chain(
+                plugin
+                    .slot_routes
+                    .iter()
+                    .flat_map(|slot| slot.signals.iter()),
+            )
+        };
+        underlay_source = all_signals()
+            .any(|signal| matches!(signal, Signal::Webgl | Signal::Media))
+            && NEGATIVE_Z.is_match(&raw);
         styles.push(raw);
+    }
+    for style in styles.iter().take(host_style_count) {
+        plugin.mutated_regions = plugin
+            .mutated_regions
+            .iter()
+            .copied()
+            .chain(scan::stylesheet_mutations(style))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+    }
+    if !plugin.mutated_regions.is_empty() {
+        plugin.fake_d_candidate = false;
     }
     plugin.tier0_tokens = tokens(&styles);
     plugin.dom_anchors = anchors.into_iter().collect();
-    let mut slots: Vec<String> = plugin.slot_routes.iter().filter(|route| !route.declared).map(|route| route.slot.clone()).collect();
+    let mut slots: Vec<String> = plugin
+        .slot_routes
+        .iter()
+        .filter(|route| !route.declared)
+        .map(|route| route.slot.clone())
+        .collect();
     slots.dedup();
     plugin.slots = slots;
-    let web = plugin.index_inject || plugin.page_route == Some(Route::Webview) || plugin.slot_routes.iter().any(|slot| slot.route == Route::Webview);
+    plugin.slot_tiers = plugin
+        .slot_routes
+        .iter()
+        .filter(|route| !route.declared)
+        .map(|route| (route.slot.clone(), route.tier))
+        .collect();
+    let web = plugin.has_index_inject
+        || plugin.page_route == Some(Route::Webview)
+        || plugin
+            .slot_routes
+            .iter()
+            .any(|slot| slot.route == Route::Webview);
+    let foreground_overlay = plugin.has_index_inject
+        || plugin.page_signals.contains(&Signal::HostDom)
+        || plugin.slot_routes.iter().any(|slot| {
+            slot.signals.contains(&Signal::HostDom)
+                || (slot.route == Route::Webview
+                    && slot.signals.iter().any(|signal| {
+                        !matches!(
+                            signal,
+                            Signal::BodyMount | Signal::Canvas | Signal::Webgl | Signal::Media
+                        )
+                    }))
+        });
+    let web_layer = if underlay_source {
+        if foreground_overlay {
+            Layer::UnderlayOverlay
+        } else {
+            Layer::Underlay
+        }
+    } else {
+        Layer::Overlay
+    };
     (plugin.tier, plugin.bucket, plugin.layer) = if web {
-        (Tier::Tier2Web, "D".into(), if underlay_source { Layer::UnderlayOverlay } else { Layer::Overlay })
+        (Tier::Tier2Web, "D".into(), web_layer)
     } else if !plugin.slot_routes.is_empty() {
         (Tier::Tier1Jsc, "C".into(), Layer::None)
     } else {
@@ -404,12 +1115,17 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
 struct HostScan {
     index_inject: bool,
     route_prefixes: BTreeSet<String>,
+    commands: BTreeSet<String>,
+    tools: BTreeSet<String>,
+    model_providers: BTreeSet<String>,
     styles: Vec<String>,
 }
 
 impl HostScan {
     fn scan(&mut self, dir: &Path, level: usize) {
-        let Ok(entries) = fs::read_dir(dir) else { return };
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             let name = entry.file_name();
@@ -420,7 +1136,11 @@ impl HostScan {
                 continue;
             }
             let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
-            let Ok(text) = (if matches!(extension, "js" | "mjs" | "cjs" | "css") { read_source(&path) } else { continue }) else {
+            let Ok(text) = (if matches!(extension, "js" | "mjs" | "cjs" | "css") {
+                read_source(&path)
+            } else {
+                continue;
+            }) else {
                 continue;
             };
             if extension == "css" {
@@ -429,8 +1149,34 @@ impl HostScan {
             }
             self.index_inject |= text.contains("webserver/index-inject");
             if text.contains("webServer") {
-                self.route_prefixes.extend(ROUTE_PREFIX.captures_iter(&text).map(|capture| capture[1].to_owned()));
+                self.route_prefixes.extend(
+                    ROUTE_PREFIX
+                        .captures_iter(&text)
+                        .map(|capture| capture[1].to_owned()),
+                );
             }
+            self.commands.extend(
+                COMMAND_REGISTER
+                    .captures_iter(&text)
+                    .map(|capture| capture[1].to_owned()),
+            );
+            self.tools.extend(
+                TOOL_REGISTER
+                    .captures_iter(&text)
+                    .map(|capture| capture[1].to_owned()),
+            );
+            for adapter in PROVIDER_ARRAY.captures_iter(&text) {
+                self.model_providers.extend(
+                    STRING_ITEM
+                        .captures_iter(&adapter[1])
+                        .map(|capture| capture[1].to_owned()),
+                );
+            }
+            self.model_providers.extend(
+                PROVIDER_DIRECT
+                    .captures_iter(&text)
+                    .map(|capture| capture[1].to_owned()),
+            );
         }
     }
 }
@@ -441,12 +1187,21 @@ fn tokens(styles: &[String]) -> Tier0Tokens {
     for style in styles {
         for block in ROOT_BLOCK.captures_iter(style) {
             for var in CSS_VAR.captures_iter(&block[1]) {
-                if TOKEN_PREFIXES.iter().any(|prefix| var[1].starts_with(prefix)) {
-                    tokens.css_vars.insert(var[1].to_owned(), var[2].trim().to_owned());
+                if TOKEN_PREFIXES
+                    .iter()
+                    .any(|prefix| var[1].starts_with(prefix))
+                {
+                    tokens
+                        .css_vars
+                        .insert(var[1].to_owned(), var[2].trim().to_owned());
                 }
             }
         }
-        tokens.fonts.extend(FONT_FACE.captures_iter(style).map(|font| font[1].trim().to_owned()));
+        tokens.fonts.extend(
+            FONT_FACE
+                .captures_iter(style)
+                .map(|font| font[1].trim().to_owned()),
+        );
     }
     tokens.fonts.sort_unstable();
     tokens.fonts.dedup();
@@ -456,18 +1211,29 @@ fn tokens(styles: &[String]) -> Tier0Tokens {
 /// The package version and a digest of its manifest and client entry.
 fn fingerprint(dir: &Path) -> Result<(Option<String>, String), TierIndexError> {
     let manifest_path = dir.join("package.json");
-    let manifest_bytes =
-        fs::read(&manifest_path).map_err(|source| TierIndexError::Read { path: manifest_path.clone(), source })?;
+    let manifest_bytes = fs::read(&manifest_path).map_err(|source| TierIndexError::Read {
+        path: manifest_path.clone(),
+        source,
+    })?;
     let manifest: Value =
-        serde_json::from_slice(&manifest_bytes).map_err(|source| TierIndexError::Parse { path: manifest_path, source })?;
+        serde_json::from_slice(&manifest_bytes).map_err(|source| TierIndexError::Parse {
+            path: manifest_path,
+            source,
+        })?;
     let mut hasher = Sha256::new();
     hasher.update(CLASSIFIER_REVISION);
     hasher.update(&manifest_bytes);
     if let Some(entry) = client_entry(dir, &manifest) {
-        let bytes = fs::read(&entry).map_err(|source| TierIndexError::Read { path: entry, source })?;
+        let bytes = fs::read(&entry).map_err(|source| TierIndexError::Read {
+            path: entry,
+            source,
+        })?;
         hasher.update(&bytes);
     }
-    let version = manifest.get("version").and_then(Value::as_str).map(str::to_owned);
+    let version = manifest
+        .get("version")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     Ok((version, hex(&hasher.finalize())))
 }
 
@@ -476,41 +1242,70 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn export_target(value: &Value) -> Option<&str> {
-    value
-        .as_str()
-        .or_else(|| ["browser", "import", "default"].iter().find_map(|key| value.get(key).and_then(export_target)))
+    value.as_str().or_else(|| {
+        ["browser", "import", "default"]
+            .iter()
+            .find_map(|key| value.get(key).and_then(export_target))
+    })
 }
 
 /// The browser entry of the package's client half.
 fn client_entry(dir: &Path, manifest: &Value) -> Option<PathBuf> {
-    let exported = manifest.get("exports").and_then(|exports| exports.get("./client")).and_then(export_target);
+    let exported = manifest
+        .get("exports")
+        .and_then(|exports| exports.get("./client"))
+        .and_then(export_target);
     exported
         .into_iter()
-        .chain(["lib/client.js", "lib/client.mjs", "dist/client.js", "src/client/index.js", "src/client.js"])
+        .chain([
+            "lib/client.js",
+            "lib/client.mjs",
+            "dist/client.js",
+            "src/client/index.js",
+            "src/client.js",
+        ])
         .map(|relative| dir.join(relative.trim_start_matches("./")))
         .find(|path| path.is_file())
 }
 
 /// Whether the package has a Host entry, which the Node worker loads at boot.
 fn host_entry(dir: &Path, manifest: &Value) -> bool {
-    let exported = manifest.get("exports").and_then(|exports| exports.get(".").or(Some(exports))).and_then(export_target);
+    let exported = manifest
+        .get("exports")
+        .and_then(|exports| exports.get(".").or(Some(exports)))
+        .and_then(export_target);
     let main = manifest.get("main").and_then(Value::as_str);
-    exported.into_iter().chain(main).chain(["index.js", "lib/index.js"]).any(|relative| dir.join(relative.trim_start_matches("./")).is_file())
+    exported
+        .into_iter()
+        .chain(main)
+        .chain(["index.js", "lib/index.js"])
+        .any(|relative| dir.join(relative.trim_start_matches("./")).is_file())
 }
 
 fn read_source(path: &Path) -> Result<String, TierIndexError> {
-    let read = |source| TierIndexError::Read { path: path.to_owned(), source };
+    let read = |source| TierIndexError::Read {
+        path: path.to_owned(),
+        source,
+    };
     let length = fs::metadata(path).map_err(read)?.len();
     if length > MAX_SOURCE_BYTES {
-        return Err(read(io::Error::other(format!("{length} bytes exceeds the {MAX_SOURCE_BYTES}-byte scan limit"))));
+        return Err(read(io::Error::other(format!(
+            "{length} bytes exceeds the {MAX_SOURCE_BYTES}-byte scan limit"
+        ))));
     }
     let bytes = fs::read(path).map_err(read)?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn read_json(path: &Path) -> Result<Value, TierIndexError> {
-    let text = fs::read_to_string(path).map_err(|source| TierIndexError::Read { path: path.to_owned(), source })?;
-    serde_json::from_str(&text).map_err(|source| TierIndexError::Parse { path: path.to_owned(), source })
+    let text = fs::read_to_string(path).map_err(|source| TierIndexError::Read {
+        path: path.to_owned(),
+        source,
+    })?;
+    serde_json::from_str(&text).map_err(|source| TierIndexError::Parse {
+        path: path.to_owned(),
+        source,
+    })
 }
 
 #[cfg(test)]
