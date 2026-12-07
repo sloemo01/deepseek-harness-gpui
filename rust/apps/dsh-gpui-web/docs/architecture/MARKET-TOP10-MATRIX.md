@@ -1,7 +1,7 @@
 # Market top-10 plugin compatibility matrix
 
 **Role:** ground-truth compatibility matrix for the highest-starred market plugins in the packaged DSH native macOS app.
-**Measured build:** branch `claude/inspiring-dirac-t3bb9n` at `59fa9eeb7cf25e9475995901797543bfc1b02d1d`, including `9a9419910`/`3b09a22e9` (index-inject shared-runtime compositing) and `8b3e1e7c0` (dynamic-only slot mirrors). Packaged-app SHA-256: `dsh-native` `d1cb344253d317a38fc6466a5c46fa920455e85462a6fdc94fbb112391f9a22f`, embedded `dsh` `48466e0a4eb80e43456a6c04d57d84f48e450657c0ee8c83bef493bafbe42f37`.
+**Measured build:** branch `claude/inspiring-dirac-t3bb9n` at `99a84e3cac60b7fa2291e4f2b67195f90674797b`, including index-inject shared-runtime compositing, dynamic-only slot mirrors, additive-DOM ghost-root projection, deterministic desktop plugin storage origin, and shared-overlay GPUI slot surfaces. Packaged-app SHA-256: `dsh-native` `7e6c31fdc69e64287435fb69bbab6828254f11dd90d957980a2b144994851c55`, embedded `dsh` `597a18745f9c6efdf5374910a05fc0c8ed042f430163916ebcfd30f7064188e2`.
 **Runtime:** Apple M4 Pro VM, macOS 26.6.2, packaged `DSH.app`, Node v24.22.3, Command Code `deepseek/deepseek-v4.1-flash` with medium reasoning.
 
 This document is measurement data for the bridge lanes. It does not propose or implement bridge fixes.
@@ -93,23 +93,32 @@ Current no-plugin control, measured at the end-of-replay Settings state: **561.6
 
 | Plugin | After-turn footprint | After-turn WebContent processes | End-state footprint | End-state WebContent processes |
 |---|---:|---:|---:|---:|
-| Wallpaper Engine | 617.2 MiB | 1 | 623.3 MiB | 1 |
-| Whale Widget | 539.1 MiB | 1 | 562.6 MiB | 1 |
-| Better Sidebar | 569.2 MiB | 1 | 559.5 MiB | 1 |
-| GenUI | 552.0 MiB | 1 | 555.2 MiB | 1 |
-| Claude Style | 597.2 MiB | 1 | 604.4 MiB | 1 |
-| Plugin Hub | 528.5 MiB | 1 | 534.0 MiB | 1 |
-| MarkText | 545.0 MiB | 1 | 533.0 MiB | 1 |
-| Liang Skin | 540.7 MiB | 1 | 541.6 MiB | 1 |
-| Whale Girl | 531.9 MiB | 1 | 532.4 MiB | 1 |
-| Codex UI | 590.2 MiB | 1 | 599.6 MiB | 1 |
+| Wallpaper Engine | 612.6 MiB | 1 | 606.3 MiB | 1 |
+| Whale Widget | 561.0 MiB | 1 | 585.5 MiB | 1 |
+| Better Sidebar | 562.9 MiB | 1 | 551.7 MiB | 1 |
+| GenUI | 581.0 MiB | 1 | 586.8 MiB | 1 |
+| Claude Style | 605.6 MiB | 1 | 614.4 MiB | 1 |
+| Plugin Hub | 550.8 MiB | 1 | 543.7 MiB | 1 |
+| MarkText | 562.2 MiB | 1 | 562.4 MiB | 1 |
+| Liang Skin | 564.3 MiB | 1 | 567.2 MiB | 1 |
+| Whale Girl | 546.5 MiB | 1 | 559.4 MiB | 1 |
+| Codex UI | 557.5 MiB | 1 | 586.2 MiB | 1 |
 
 Independent before/after validation of the shared-runtime overlay commits:
 
 - In the immediately preceding `aa8157260`-shape build, the same harness produced **six or seven simultaneous WebContent processes** and **1.4–2.0 GiB** after-turn totals for Wallpaper Engine, Better Sidebar, GenUI, Claude Style, Plugin Hub, MarkText, Liang Skin, and Codex UI.
-- In the measured `59fa9eeb7` build, every one of the ten cases has **exactly one WebContent process both after the turn and at end state**, with after-turn totals of **528.5–617.2 MiB**.
+- In the measured `99a84e3ca` build, every one of the ten cases has **exactly one WebContent process both after the turn and at end state**, with after-turn totals of **546.5–612.6 MiB**.
 - This is strong ground-truth support for the shared-runtime memory breakthrough. The remaining memory wall is the fixed ~562 MiB no-plugin floor and the smaller plugin-to-plugin variance, not transient WebContent multiplication in this one-plugin replay shape.
 - These totals still do not isolate plugin live-heap cost. Values below the no-plugin control (for example Plugin Hub) are measurement variance/allocator state, not negative memory use. A controlled GC/heap snapshot harness is still needed for marginal per-plugin memory.
+
+## Validation of the post-`59fa` bridge commits
+
+Two full ten-plugin validation passes were run after the initial `59fa9eeb7` matrix:
+
+1. At the `086160569` code shape (`4cd1cb9b8` additive-DOM ghost-root projection, `0d9640128` event-driven bridge lifecycle, and `086160569` deterministic desktop plugin storage origin), every plugin outcome remained materially unchanged.
+2. At the current `99a84e3ca` shared-overlay GPUI slot-surface build, every plugin outcome again remained materially unchanged: both mascots are absent, Plugin Hub's settings body is blank, Better Sidebar and Codex UI remain stock, GenUI remains raw JSON, Wallpaper/Liang retain their destructive black-layer behavior, and MarkText editor activation remains unverified.
+
+Thus the newer commits are important architecture and memory enablers, but they do **not** yet produce user-visible parity for any of these ten market plugins. The committed native screenshots and memory table above are from the current `99a84e3ca` run; oracle screenshots remain the rendering reference for the same plugin versions.
 
 ## Validation use for wall-breaking work
 
@@ -118,7 +127,7 @@ Minimum acceptance checks implied by this matrix:
 1. **Wall 6 / JSC expansion:** Plugin Hub must render its marketplace in native Settings; Whale Girl must appear as a native overlay; Liang's intensity control must appear in the composer.
 2. **Wall 3 / compositing:** Wallpaper Engine must layer video/WebGL/canvas beneath native content without blacking out the conversation or inverting contrast; mascots must remain above the shell without blocking input.
 3. **Wall 2 / State 2:** Better Sidebar's tiled right-panel start page and Codex UI's shell/composer transformation must reproduce the oracle layout, not merely open the stock panel or mount isolated slots.
-4. **Wall 1 / memory:** preserve the independently measured shared-runtime result: one WebContent process and roughly 528–617 MiB after-turn in these single-plugin cases. The next memory target is reducing the fixed ~562 MiB no-plugin floor, not merely eliminating the old six/seven-process spike.
+4. **Wall 1 / memory:** preserve the independently measured shared-runtime result: one WebContent process and roughly 546–613 MiB after-turn in these single-plugin cases. The next memory target is reducing the fixed ~562 MiB no-plugin floor, not merely eliminating the old six/seven-process spike.
 5. **Wall 7 / backend:** Whale Widget and Better Sidebar need their host routes/services to work in the packaged embedded backend, not only in the oracle web server.
 6. **Transcript hosting:** GenUI's fenced probe must render the stat card rather than raw JSON.
 
