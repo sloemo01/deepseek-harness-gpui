@@ -1087,6 +1087,8 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        #[cfg(not(target_arch = "wasm32"))]
+        plugin_bridge::observe_first_frame(window);
         self.probe_mentions(window, cx);
         self.sync_composer_plugins(window, cx);
         if self.embedded() {

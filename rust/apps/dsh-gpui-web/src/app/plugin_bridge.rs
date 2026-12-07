@@ -11,9 +11,9 @@ pub(crate) use crate::platform::plugin_bridge_web::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::platform::plugin_bridge_native::{
-    booting, catalog, composer_style, ensure_mounted, has_slot, intern, measure, overlay, pending,
-    probe_after_input, sections, set_modal, set_session, shared_overlay, surface, surface_with_callbacks,
-    surfaces_report, sweep, unhosted_report, viewport,
+    booting, catalog, composer_style, ensure_mounted, has_slot, intern, measure, observe_first_frame,
+    overlay, pending, probe_after_input, sections, set_modal, set_session, shared_overlay, surface,
+    surface_with_callbacks, surfaces_report, sweep, unhosted_report, viewport,
 };
 
 /// Composer text layout a composer seat plugin's stylesheet computes on the

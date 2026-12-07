@@ -11,6 +11,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use dsh_client_ui_sidebar_browser::units::u169b::webkit;
 use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, div, px};
@@ -126,6 +127,10 @@ enum SurfaceEntry {
     Ready(Surface),
     Shared(SharedSurface),
 }
+
+static FIRST_FRAME_PRESENTED: AtomicBool = AtomicBool::new(false);
+static FIRST_FRAME_OBSERVED: AtomicBool = AtomicBool::new(false);
+static MOUNT_WANTED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
@@ -259,14 +264,49 @@ pub(crate) fn probe_after_input() {
     }
 }
 
+/// Whether WebKit objects may be created now. Plugin chrome is non-critical,
+/// so no runtime or surface view may exist before the first native frame.
+fn webkit_allowed() -> bool {
+    FIRST_FRAME_PRESENTED.load(Ordering::Relaxed)
+}
+
+fn first_frame_presented() {
+    if FIRST_FRAME_PRESENTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    log::debug!("plugin bridge: first frame presented");
+    if MOUNT_WANTED.swap(false, Ordering::Relaxed) {
+        ensure_mounted();
+    }
+    crate::platform::with_app(|cx| {
+        for window in cx.windows() {
+            let _ = window.update(cx, |_, window, _| window.refresh());
+        }
+    });
+}
+
+/// Mark the first presented scene and unblock the lazy plugin mounts it deferred.
+pub(crate) fn observe_first_frame(window: &mut gpui::Window) {
+    if FIRST_FRAME_OBSERVED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    window.on_next_frame(|_, _| first_frame_presented());
+}
+
 /// Mount the hidden runtime web view once.
 pub(crate) fn ensure_mounted() {
+    if !webkit_allowed() {
+        MOUNT_WANTED.store(true, Ordering::Relaxed);
+        return;
+    }
     if RUNTIME.with_borrow(|runtime| runtime.is_some()) || RUNTIME_MOUNTING.get() {
         return;
     }
     let Some((host, cookie)) = host_parts() else {
+        log::debug!("plugin bridge: runtime mount waits for host connection");
         return;
     };
+    log::debug!("plugin bridge: mounting runtime");
     RUNTIME_MOUNTING.set(true);
     let queued = crate::platform::with_app(move |cx| {
         RUNTIME_MOUNTING.set(false);
@@ -1046,11 +1086,7 @@ pub(crate) fn has_slot(slot: &str) -> bool {
     if catalog().iter().any(|entry| entry.slot == slot) {
         return true;
     }
-    let classified = crate::platform::plugin_index_native::slot_has_packages(slot);
-    if classified && crate::platform::plugin_index_native::slot_cascade(slot) == crate::platform::plugin_index_native::Cascade::EmbeddedWeb {
-        ensure_mounted();
-    }
-    classified
+    crate::platform::plugin_index_native::slot_has_packages(slot)
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.
@@ -1232,8 +1268,11 @@ fn take_shared_callbacks(runtime: &Runtime) {
     }
 }
 
-fn queue_surface(id: &str) {
-    let Some((host, cookie)) = host_parts() else { return };
+fn queue_surface(id: &str) -> bool {
+    if !webkit_allowed() {
+        return false;
+    }
+    let Some((host, cookie)) = host_parts() else { return false };
     let id_owned = id.to_owned();
     let id_for_page = id.to_owned();
     crate::platform::with_app(move |cx| {
@@ -1263,7 +1302,7 @@ fn queue_surface(id: &str) {
             }
         });
         let _ = id_owned;
-    });
+    })
 }
 
 fn attach(id: &str, content: &str, surface: &Surface) {
