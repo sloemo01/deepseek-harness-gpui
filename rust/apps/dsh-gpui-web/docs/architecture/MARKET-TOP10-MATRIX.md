@@ -1,0 +1,127 @@
+# Market top-10 plugin compatibility matrix
+
+**Role:** ground-truth compatibility matrix for the highest-starred market plugins in the packaged DSH native macOS app.
+**Measured build:** branch `claude/inspiring-dirac-t3bb9n` at `59fa9eeb7cf25e9475995901797543bfc1b02d1d`, including `9a9419910`/`3b09a22e9` (index-inject shared-runtime compositing) and `8b3e1e7c0` (dynamic-only slot mirrors). Packaged-app SHA-256: `dsh-native` `d1cb344253d317a38fc6466a5c46fa920455e85462a6fdc94fbb112391f9a22f`, embedded `dsh` `48466e0a4eb80e43456a6c04d57d84f48e450657c0ee8c83bef493bafbe42f37`.
+**Runtime:** Apple M4 Pro VM, macOS 26.6.2, packaged `DSH.app`, Node v24.22.3, Command Code `deepseek/deepseek-v4.1-flash` with medium reasoning.
+
+This document is measurement data for the bridge lanes. It does not propose or implement bridge fixes.
+
+## Method
+
+For every plugin:
+
+1. Created a fresh packaged-app desktop profile with only `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, and the market plugin in `package.json`; installed with pnpm/npm because the CLI refuses desktop-profile plugin installation.
+2. Booted the signed packaged app and completed one real Command Code model turn. Every native run reported `backendReady=true`, `completedTurns=1`, and `sessionRows=1` (`assistantBytes=14` for the exact-echo probes; GenUI intentionally returned a longer JSON payload).
+3. Repeated the same install and turn in the plain TypeScript web client (“oracle”) in Chrome.
+4. Captured the composer after the turn, right panel, plugin detail page, Settings home, and plugin Settings section where the plugin registers one.
+5. Recorded physical memory with macOS `footprint -j` immediately after the turn and again at the end of the replay.
+
+The oracle is the rendering reference, not a claim that every oracle behavior is desirable. The native screenshots are the authoritative native result for this build.
+
+### Evidence caveats
+
+- **Settings bodies were captured 1.8 s after selecting the row in the full matrix.** All five plugin bodies were blank. A supplemental Plugin Hub control that waited **8 s** reproduced the same blank body, so this is not merely the 1.8 s capture deadline.
+- **MarkText editor activation is not proven.** The current native Start page shows no MarkText entry by default, and this harness did not successfully open a Markdown file in either runtime. Treat MarkText as untested beyond install/boot/model-turn health, not as an editor acceptance test.
+- **Memory is a whole-tree physical footprint, not marginal plugin heap cost.** In the current build every case had one WebContent process at both sample points, so the old process-startup race is gone. The end-state sample is still taken while Settings suppresses normal surfaces, and V8/WebKit allocator state makes small deltas noisy.
+- `pluginUnhosted` is not used as per-plugin evidence: it contains many first-party pending slots and does not reliably identify the registrant.
+
+## Executive matrix
+
+| Plugin | Market stars / tested package | Oracle reference | Packaged-native verdict | Exact missing or failing mechanism | Tier | Walls exercised |
+|---|---:|---|---|---|---|---|
+| Wallpaper Engine | 8.9K / `dsh-plugin-wallpaper-engine@1.5.2` | Dark liquid-glass transformation with mascot/overlay and first-run modal; no local external Wallpaper Engine scene was proven | **Broken/misrendered.** Conversation becomes a black low-contrast surface while sidebar/composer remain light; no mascot or oracle glass composition is visible | Direct `document.body` layer insertion; WebGL/WebGL2/canvas/video/iframe-capable scene machinery; broad destructive CSS and `[data-slot]` host patching. Native cannot map those host-DOM rewrites onto GPUI regions; the shared overlay exposes enough of the layer/global CSS to black out content but not enough for correct composition | **Hard-D** | 1, 2, 3, 7 |
+| Whale Widget | 7.5K / `dsh-whale-widget@0.4.2` | Large chibi whale/maid overlay at bottom-right | **Absent.** Native remains stock; plugin page shows the unsupported badge | The plugin depends on boot HTML injection through `webserver/index-inject` / `webServer.tapIndex` loading `/dsh-whale/widget.js`, then direct `document.body` DOM/audio/menu nodes. The shared-runtime index-inject path now exists but the widget still does not appear; this run does not isolate whether the remaining failure is script fetch/execution, host API absence, or overlay compositing | **Fake D** | 3, 6, 7 |
+| Better Sidebar | 5.4K / `dsh-better-sidebar@0.33.0` | Right panel becomes tiled Files/Git/Terminal/Tasks/Side Chat cards | **Major failure.** Native right panel now opens the stock standard cards rather than the oracle tiled Better Sidebar cards; plugin is badged unsupported | Clean React registrations exist, but full behavior depends on host-layout DOM lookup/rewrites (`#root [data-slot="main.conversation"]` etc.), observers, sidebar service routes, editor/terminal surfaces, and State 2 ownership. `settings.section.icon` is also unhosted | **Hard-D** (with Bucket-C islands) | 2, 6, 7 |
+| GenUI | 1.1K / `@changfenhuang/dsh-genui@0.17.0` | `dsh-ui` fenced reply becomes a rendered “GenUI Probe” stat card/sparkline | **Absent.** Native shows the raw JSON code block | `conversation.chat.markdown.fence` is a wrapper slot and `tool.call.toolview` is pending/unhosted, so fence interception and tool-view rendering never reach native. Full GenUI also includes canvas/3D/mermaid/iframe-capable rendering | **Hard-D overall** (simple cards are JSC-able subset) | 2, 6 |
+| Claude Style | 789 / `dsh-claude-style@0.22.8` | Complete Claude-like shell: brand, right context meter, custom composer, crab mascot | **Main transformation absent.** Only minor warm accent leakage is visible; no Claude shell, context meter, or mascot. Unsupported badge shown | No slot registration boundary; extensive `querySelector`/`[data-slot]` selectors, MutationObserver-driven DOM replacement, global CSS/font/asset injection, direct body additions | **Hard-D** | 2, 3 |
+| Plugin Hub | 587 / `dsh-plugin@2.4.4` | Settings section renders a complete marketplace: search, categories, 7,913 plugins, install buttons | **Discovered but body blank.** Native Settings nav shows `Plugin Hub`; selecting it leaves the body empty | The plugin is a clean `settings.section` React registration. The failure is therefore in the native settings viewport/surface path, not in plugin mechanism coverage; this run does not establish whether the surface never mounted or was occluded/transparent | **Bucket C true** | 6 |
+| MarkText | 500 / `dsh-marktext@0.1.17` | No visible default composer change; editor requires file activation | **Not user-visible by default.** Native Start page shows only the stock standard cards; editor activation remains unverified | The editor body is an iframe hosting a Muya-like editor with host open/save messaging. Even though `sidebar.right.pane.tab` is mapped, the content is iframe/editor infrastructure rather than JSC-native UI | **Hard-D** | 1, 6 |
+| Liang Skin | 426 / `@leon___/dsh-client-liang-intensity-skin@0.1.21` | Dark/gold skin plus large right-side portrait/backdrop and composer intensity slider | **Broken/misrendered.** Native becomes a black low-contrast full-shell surface; the portrait/backdrop and visible intensity control are absent; Settings body is blank | Clean `settings.section`, bundle config, and `conversation.input.right` registrations coexist with body-level backdrop injection, MutationObservers, and global skin CSS. The body/global CSS path leaks through the shared overlay as an uncontrolled black layer rather than correct composition | **Fake D** (with hard-D CSS tail) | 2, 3, 6 |
+| Whale Girl | 422 / `whale-girl@0.2.4` | Bottom-right whale-girl mascot | **Absent.** Native remains stock; no unsupported badge because the detector misses direct body overlays | Mascot host is appended directly to `document.body`; dialog/inert state is synchronized with a MutationObserver. No declarative slot or index injection exists for the visible mascot | **Fake D** | 3, 6 |
+| Codex UI | 323 / `@michengai/dsh-codex-ui@2.4.18` | Dramatically restyled shell: floating rounded navigation, narrower centered conversation, compact sidebar, input-history hint | **Mostly absent.** Native remains stock; no input-history/dock transformation; unsupported badge shown | Mixed clean dock/settings registrations plus destructive seam scanning, `querySelector`, MutationObservers, direct `innerHTML` mutation, composer/sidebar/theme DOM rewrites. Key regions (`conversation.hero.workspace`, `sidebar.session.action`, `contextMenu.icon`, composer internals) are pending or wrapper slots | **Hard-D** (with Bucket-C islands) | 2, 3, 6 |
+
+## Visual evidence index
+
+Each link is committed under `market-top10/`.
+
+| Plugin | Native after turn | Oracle after turn | Additional decisive evidence |
+|---|---|---|---|
+| Wallpaper Engine | [native](market-top10/wallpaper-engine-native-after.png) | [oracle](market-top10/wallpaper-engine-oracle-after.png) | [blank native settings body](market-top10/wallpaper-engine-native-settings-section.png), [oracle settings](market-top10/wallpaper-engine-oracle-settings-section.png) |
+| Whale Widget | [native](market-top10/whale-widget-native-after.png) | [oracle](market-top10/whale-widget-oracle-after.png) | [native detail badge](market-top10/whale-widget-native-detail.png) |
+| Better Sidebar | [native](market-top10/better-sidebar-native-after.png) | [oracle](market-top10/better-sidebar-oracle-after.png) | [stock native right panel](market-top10/better-sidebar-native-right.png), [tiled oracle right panel](market-top10/better-sidebar-oracle-right.png), [blank native settings](market-top10/better-sidebar-native-settings-section.png) |
+| GenUI | [native raw code block](market-top10/genui-native-after.png) | [oracle rendered stat card](market-top10/genui-oracle-after.png) | [native detail](market-top10/genui-native-detail.png) |
+| Claude Style | [native](market-top10/claude-style-native-after.png) | [oracle](market-top10/claude-style-oracle-after.png) | [native unsupported badge](market-top10/claude-style-native-detail.png) |
+| Plugin Hub | [native](market-top10/plugin-hub-native-after.png) | [oracle](market-top10/plugin-hub-oracle-after.png) | [blank native settings body](market-top10/plugin-hub-native-settings-section.png), [oracle marketplace settings](market-top10/plugin-hub-oracle-settings-section.png) |
+| MarkText | [native](market-top10/marktext-native-after.png) | [oracle](market-top10/marktext-oracle-after.png) | [stock native right panel](market-top10/marktext-native-right.png) |
+| Liang Skin | [native](market-top10/liang-skin-native-after.png) | [oracle](market-top10/liang-skin-oracle-after.png) | [blank native settings body](market-top10/liang-skin-native-settings-section.png), [oracle settings](market-top10/liang-skin-oracle-settings-section.png) |
+| Whale Girl | [native](market-top10/whale-girl-native-after.png) | [oracle](market-top10/whale-girl-oracle-after.png) | [native detail, no unsupported badge](market-top10/whale-girl-native-detail.png) |
+| Codex UI | [native](market-top10/codex-ui-native-after.png) | [oracle](market-top10/codex-ui-oracle-after.png) | [native unsupported badge](market-top10/codex-ui-native-detail.png), [blank native settings](market-top10/codex-ui-native-settings-section.png), [oracle settings](market-top10/codex-ui-oracle-settings-section.png) |
+
+## Cross-plugin ground truths
+
+### 1. The current unsupported-mechanism detector is useful but incomplete
+
+The static detector recognizes `querySelector` plus `[data-slot=` and `webserver/index-inject`. In this cohort it visibly or statically covers Better Sidebar, Claude Style, Codex UI, Wallpaper Engine, and Whale Widget. The Whale Widget badge is now also a detector-staleness signal: index-inject has a partial shared-runtime implementation, yet the badge still says unsupported and the widget still does not render. The detector does **not** warn for:
+
+- Whale Girl, despite the mascot being direct `document.body` DOM;
+- GenUI, despite chat-fence/tool-view hosting being unavailable;
+- MarkText, despite the editor depending on iframe infrastructure;
+- Liang Skin, despite body-level backdrop injection and global skin behavior;
+- Plugin Hub, which is genuinely clean but still renders a blank native settings body in this build.
+
+Therefore “no unsupported badge” must not be interpreted as compatibility.
+
+### 2. Settings section discovery is ahead of settings body rendering
+
+Wallpaper Engine, Better Sidebar, Plugin Hub, Liang Skin, and Codex UI all appear as native Settings navigation rows. In every case the selected body area was blank in the packaged-native capture. Plugin Hub is the decisive control because it is a clean React `settings.section` plugin with a rich oracle UI. This means the blank-body failure is not explained by destructive DOM patching.
+
+### 3. Clean slot registration does not imply user-visible parity
+
+Better Sidebar and Codex UI register many mapped slots, but their defining user value comes from restructuring host regions. The native bridge can open a cleaned stock right panel without reproducing the oracle layout. MarkText no longer exposes the erroneous raw internal Start-page entry after the dynamic-entry filtering commit, but its actual editor path remains unverified.
+
+### 4. Body overlays are common and currently invisible
+
+Both mascot plugins render in the oracle by escaping the slot system. Whale Widget additionally depends on boot HTML injection; Whale Girl directly appends its host. Neither appears natively even after the shared-runtime index-inject/compositing commits. These remain good “Fake D” validation cases, but the exact remaining failure stage is not yet isolated.
+
+### 5. GenUI is the clearest transcript-hosting failure
+
+The oracle converts the fenced `dsh-ui` payload into a rendered stat card. Native renders the raw JSON code block. This isolates the missing `conversation.chat.markdown.fence` / `tool.call.toolview` hosting path without ambiguity.
+
+## Memory ground truth
+
+Current no-plugin control, measured at the end-of-replay Settings state: **561.6 MiB total physical footprint**, six processes, one `com.apple.WebKit.WebContent` (`node` 219.4 MiB, WebContent 199.3 MiB, `dsh` 65.5 MiB, `dsh-native` 60.0 MiB, GPU 9.9 MiB, Networking 7.9 MiB). The control replay omitted the right-panel-open step, so it is a floor reference rather than a perfectly shape-matched control.
+
+| Plugin | After-turn footprint | After-turn WebContent processes | End-state footprint | End-state WebContent processes |
+|---|---:|---:|---:|---:|
+| Wallpaper Engine | 617.2 MiB | 1 | 623.3 MiB | 1 |
+| Whale Widget | 539.1 MiB | 1 | 562.6 MiB | 1 |
+| Better Sidebar | 569.2 MiB | 1 | 559.5 MiB | 1 |
+| GenUI | 552.0 MiB | 1 | 555.2 MiB | 1 |
+| Claude Style | 597.2 MiB | 1 | 604.4 MiB | 1 |
+| Plugin Hub | 528.5 MiB | 1 | 534.0 MiB | 1 |
+| MarkText | 545.0 MiB | 1 | 533.0 MiB | 1 |
+| Liang Skin | 540.7 MiB | 1 | 541.6 MiB | 1 |
+| Whale Girl | 531.9 MiB | 1 | 532.4 MiB | 1 |
+| Codex UI | 590.2 MiB | 1 | 599.6 MiB | 1 |
+
+Independent before/after validation of the shared-runtime overlay commits:
+
+- In the immediately preceding `aa8157260`-shape build, the same harness produced **six or seven simultaneous WebContent processes** and **1.4–2.0 GiB** after-turn totals for Wallpaper Engine, Better Sidebar, GenUI, Claude Style, Plugin Hub, MarkText, Liang Skin, and Codex UI.
+- In the measured `59fa9eeb7` build, every one of the ten cases has **exactly one WebContent process both after the turn and at end state**, with after-turn totals of **528.5–617.2 MiB**.
+- This is strong ground-truth support for the shared-runtime memory breakthrough. The remaining memory wall is the fixed ~562 MiB no-plugin floor and the smaller plugin-to-plugin variance, not transient WebContent multiplication in this one-plugin replay shape.
+- These totals still do not isolate plugin live-heap cost. Values below the no-plugin control (for example Plugin Hub) are measurement variance/allocator state, not negative memory use. A controlled GC/heap snapshot harness is still needed for marginal per-plugin memory.
+
+## Validation use for wall-breaking work
+
+Minimum acceptance checks implied by this matrix:
+
+1. **Wall 6 / JSC expansion:** Plugin Hub must render its marketplace in native Settings; Whale Girl must appear as a native overlay; Liang's intensity control must appear in the composer.
+2. **Wall 3 / compositing:** Wallpaper Engine must layer video/WebGL/canvas beneath native content without blacking out the conversation or inverting contrast; mascots must remain above the shell without blocking input.
+3. **Wall 2 / State 2:** Better Sidebar's tiled right-panel start page and Codex UI's shell/composer transformation must reproduce the oracle layout, not merely open the stock panel or mount isolated slots.
+4. **Wall 1 / memory:** preserve the independently measured shared-runtime result: one WebContent process and roughly 528–617 MiB after-turn in these single-plugin cases. The next memory target is reducing the fixed ~562 MiB no-plugin floor, not merely eliminating the old six/seven-process spike.
+5. **Wall 7 / backend:** Whale Widget and Better Sidebar need their host routes/services to work in the packaged embedded backend, not only in the oracle web server.
+6. **Transcript hosting:** GenUI's fenced probe must render the stat card rather than raw JSON.
+
+## Raw harness provenance
+
+The working harness and full artifacts remain outside the repo in `/Users/devin/repos/dsh-lane-d-testing/artifacts` on the measurement VM. Committed screenshots are the stable evidence set. The harness used fixed-coordinate replay and CDP automation; it is suitable for this matrix but not yet a general CI gate.
