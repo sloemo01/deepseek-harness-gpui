@@ -1,0 +1,70 @@
+{
+  "baselineWebkitPids": [],
+  "memoryAfterTurn": {
+    "pids": [
+      7572,
+      7580
+    ],
+    "available": true,
+    "footprint_stdout_tail": "3    IOAccelerator\n 128 KB        0 B          0 B          2    CoreUI image data\n 128 KB        0 B          0 B          1    Accelerate image backing stores\n 128 KB        0 B          0 B          5    IOKit\n  64 KB        0 B          0 B          2    MALLOC_NANO\n  48 KB        0 B          0 B          2    Activity Tracing\n  32 KB        0 B          0 B          2    tag 22\n  32 KB        0 B          0 B          2    os_alloc_once\n  32 KB        0 B          0 B          2    CoreGraphics\n  16 KB        0 B          0 B          1    Foundation\n  16 KB        0 B          0 B          1    ColorSync\n    0 B      86 MB          0 B       1458    __TEXT\n    0 B      11 MB          0 B          8    __LINKEDIT\n    0 B        0 B          0 B          2    __FONT_DATA\n    0 B        0 B          0 B          2    __CTF\n    0 B        0 B          0 B       1417    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 310 MB     111 MB       272 KB      11626    TOTAL\n",
+    "totalFootprintMiB": 310.1,
+    "processes": [
+      {
+        "pid": 7580,
+        "name": "node",
+        "footprintMiB": 224.1
+      },
+      {
+        "pid": 7572,
+        "name": "dsh-native",
+        "footprintMiB": 86.0
+      }
+    ]
+  },
+  "memoryEndState": {
+    "pids": [
+      7572,
+      7580,
+      7634,
+      7635,
+      7636
+    ],
+    "available": true,
+    "footprint_stdout_tail": "       0 B          5    os_alloc_once\n  64 KB        0 B        64 KB          4    SQLite page cache\n  64 KB        0 B          0 B          4    ColorSync\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      88 MB          0 B       3591    __TEXT\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          2    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        125    guard\n    0 B        0 B          0 B       3476    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 353 MB     119 MB        17 MB      28033    TOTAL\n",
+    "totalFootprintMiB": 352.9,
+    "processes": [
+      {
+        "pid": 7580,
+        "name": "node",
+        "footprintMiB": 224.1
+      },
+      {
+        "pid": 7572,
+        "name": "dsh-native",
+        "footprintMiB": 98.1
+      },
+      {
+        "pid": 7636,
+        "name": "com.apple.WebKit.WebContent",
+        "footprintMiB": 15.7
+      },
+      {
+        "pid": 7635,
+        "name": "com.apple.WebKit.GPU",
+        "footprintMiB": 8.5
+      },
+      {
+        "pid": 7634,
+        "name": "com.apple.WebKit.Networking",
+        "footprintMiB": 6.9
+      }
+    ]
+  },
+  "report": {
+    "backendReady": true,
+    "assistantBytes": 14,
+    "completedTurns": 1,
+    "sessionRows": 1,
+    "settingsOpen": true
+  }
+}
