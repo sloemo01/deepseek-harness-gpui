@@ -487,6 +487,12 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
+        ",\"pluginSurfaces\":{}",
+        crate::app::plugin_bridge::surfaces_report(),
+    )
+    .expect("writing to a String cannot fail");
+    write!(
+        json,
         ",\"compactionCenter\":{},\"triggerMenuBounds\":{}",
         serde_json::json!(center(COMPACTION_BOUNDS.get())),
         serde_json::json!(TRIGGER_MENU_BOUNDS.get()),

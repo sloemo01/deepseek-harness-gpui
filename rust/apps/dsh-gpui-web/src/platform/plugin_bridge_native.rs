@@ -489,6 +489,46 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
     .size_full()
 }
 
+/// Every plugin surface view, sorted by id: its state, attached content,
+/// whether a viewport placed it within the last 250 ms, its last visible
+/// bounds and its measured content size. Diagnostic snapshots read this,
+/// since frame captures exclude the views.
+pub(crate) fn surfaces_report() -> serde_json::Value {
+    let now = crate::platform::date_now();
+    let mut entries: Vec<(String, serde_json::Value)> = SURFACES.with_borrow(|surfaces| {
+        surfaces
+            .iter()
+            .map(|(id, entry)| {
+                let value = match entry {
+                    SurfaceEntry::Mounting => serde_json::json!({ "id": id, "state": "mounting" }),
+                    SurfaceEntry::Ready(surface) => {
+                        let bounds = surface.bounds.get().map(|bounds| {
+                            [
+                                f32::from(bounds.origin.x),
+                                f32::from(bounds.origin.y),
+                                f32::from(bounds.size.width),
+                                f32::from(bounds.size.height),
+                            ]
+                        });
+                        let (width, height) = surface.measured.get();
+                        serde_json::json!({
+                            "id": id,
+                            "state": "ready",
+                            "content": surface.attached.borrow().clone(),
+                            "visible": now - surface.last_painted.get() < 250.0,
+                            "bounds": bounds,
+                            "measured": [width, height],
+                        })
+                    }
+                };
+                (id.clone(), value)
+            })
+            .collect()
+    });
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+    serde_json::Value::Array(entries.into_iter().map(|(_, value)| value).collect())
+}
+
 /// Hides views no viewport painted this frame and polls the asynchronous bridge.
 pub(crate) fn sweep() -> impl IntoElement {
     gpui::canvas(
