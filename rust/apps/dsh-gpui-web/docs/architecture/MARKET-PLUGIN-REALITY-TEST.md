@@ -50,6 +50,14 @@ clean VM. Plugins installed from GitHub per market install commands.
    paint nothing. This affects any plugin whose SVG uses id-referenced clip
    paths, masks, or gradients. FIXED: hidden containers use `opacity:0` plus
    `inert` instead of `visibility:hidden`.
+9. **Inline seat frames grew scrollbars (brand badge clipped)**: the brand name
+   frame measured exactly 156×24, but the inline-flex surface root sat on the
+   text baseline, so the line box's descender overflowed the frame height. The
+   standalone web view then showed scrollbars, which took width and cut off the
+   right end of the "HARNESS" badge. The page body also painted the theme's
+   white background over the sidebar fill. FIXED: inline surface roots (brand
+   name, composer rows, header utilities) align to the top, and standalone
+   surface pages make `html` and `body` transparent.
 
 ## Positive results
 

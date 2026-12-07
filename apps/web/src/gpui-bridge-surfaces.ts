@@ -630,6 +630,11 @@ export class SurfaceHost {
       container = document.createElement('div')
       container.id = 'dsh-plugin-surface'
       document.body.append(container)
+      // The GPUI window paints the seat's background beneath this web view. A sheet,
+      // not inline style: the theme rewrites the root elements' inline styles.
+      const transparent = document.createElement('style')
+      transparent.textContent = 'html, html body { background: transparent; }'
+      document.head.append(transparent)
     }
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
     this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: () => {} })
@@ -689,16 +694,18 @@ export class SurfaceHost {
               : {},
           })
       // List slots lay their entries out in a row, as the original header and overlay seats do.
+      // Inline roots align to the top: on the baseline, the line box's descender
+      // overflows the measured frame and the frame grows scrollbars that clip it.
       const style = content.kind === 'slot' && OVERLAY_SLOTS.has(content.slot)
         ? { display: 'contents' }
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
-          ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
+          ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%', verticalAlign: 'top' }
           // The brand name occupant owns its width; GPUI sizes the seat from the measured width.
           // Composer tool-row seats lay their entries out like `.standardControls`; GPUI sizes the seat from the measured width.
           : content.kind === 'slot' && COMPOSER_ROW_SLOTS.has(content.slot)
-            ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap' }
+            ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
           : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
-            ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap' }
+            ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
           // Content-height seats: GPUI sizes their frames from the measured height.
             : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
               ? {}
