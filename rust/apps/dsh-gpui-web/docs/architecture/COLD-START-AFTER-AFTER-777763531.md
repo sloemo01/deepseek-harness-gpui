@@ -8,6 +8,8 @@ Host: Apple M4 Pro (Virtual), macOS 26.6.2 (25G83)
 
 This is the independent Lane D re-measurement of the structural startup wave ending at `777763531`. It uses the same fixture, harness shape, and ordering controls as [COLD-START-BEFORE-BASELINE.md](COLD-START-BEFORE-BASELINE.md) and [COLD-START-AFTER-8A9421517.md](COLD-START-AFTER-8A9421517.md). It is a measurement record, not single-commit attribution: the measured span includes the embedded Host plane, native-bound legacy-payload filtering, plugin lifecycle changes, and compaction/workflow-adjacent host work.
 
+Post-measurement integration caveat: subsequent route/control verification in [MARKET-TOP10-MATRIX.md](MARKET-TOP10-MATRIX.md) found that the default embedded Host answers 404 for `/gpui/plugin-runtime.html` because its executable-relative `web-dist` lookup does not find `Contents/Resources/web-dist`. Therefore these startup and memory numbers remain valid for the shipped process/backend startup path, but the plugin-client runtime is a 404 page in this build. Do not use the plugin-count or footprint rows as proof of cost under functioning plugin surfaces until the static-route defect is fixed and the measurement is repeated.
+
 ## Fixed artifacts
 
 Raw harness rows are committed beside this document:
@@ -183,6 +185,6 @@ One row family is not restored to the original baseline: first-after-update `she
 1. The intervening cold-start regression is reversed. Use the repeated ordering control as the canonical comparison: cold `input.ready` 1819.5→967.5 ms versus previous AFTER, `shell.live` 2353.0→1350.0 ms, `content.live` 2441.5→1359.5 ms.
 2. The warm hard gate now passes: `input.ready` 186.0 ms median / 223 ms p90 against the 250 ms target.
 3. Cold start is still not at target: repeated-control medians miss by +410.5 ms `input.ready`, +793.0 ms `shell.live`, and +754.5 ms `content.live`.
-4. The invisible-50 startup cost is small in warm mode and unresolved in cold/update modes; do not claim a proven constant-startup invariant.
-5. Embedded-Host steady-state memory is modestly better (−7.1 MiB 0-plugin median, −9.1 MiB 50-plugin median) and the separate `dsh` child is gone.
+4. The invisible-50 startup cost is small in warm mode and unresolved in cold/update modes; do not claim a proven constant-startup invariant, especially because the plugin-client runtime is a 404 page in the measured embedded Host.
+5. Embedded-Host steady-state memory is modestly better (−7.1 MiB 0-plugin median, −9.1 MiB 50-plugin median) and the separate `dsh` child is gone, but this memory result must be revalidated once plugin runtime assets actually serve.
 6. First-after-update live shell/content remains a real regression versus the original baseline and should not be hidden by the cold/warm wins.

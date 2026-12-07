@@ -1,0 +1,18 @@
+{
+  "measuredAtUtc": "2026-12-07T21:34Z",
+  "codeHead": "7777635313975915ef3516e2714a44b4ef8e5419",
+  "profilePlugin": "dsh-plugin@2.4.4",
+  "embeddedHostDefault": {
+    "runtimePage": {"path": "/gpui/plugin-runtime.html", "status": 404, "bytes": 0},
+    "runtimeAsset": {"path": "/gpui/plugin-runtime/plugin-runtime-C-PHAvHp.js", "status": 404, "bytes": 0},
+    "bootGraph": {"path": "/plugins-boot.json", "status": 200, "bytes": 34125, "entries": 78, "includesDshPlugin": true},
+    "separateDshChildProcess": false
+  },
+  "childHostControl": {
+    "runtimePage": {"path": "/gpui/plugin-runtime.html", "status": 200, "bytes": 40062},
+    "bootGraph": {"path": "/plugins-boot.json", "status": 200, "bytes": 34125, "entries": 78, "includesDshPlugin": true},
+    "separateDshChildProcess": true,
+    "settingsProbe": "Plugin Hub navigation row returned; body remained blank after selection"
+  },
+  "mechanism": "The embedded Host runs inside Contents/MacOS/dsh-native; desktop_dist_index() looks for web-dist beside current_exe, while the packaged asset tree is Contents/Resources/web-dist. In child-host mode current_exe is Contents/Resources/dsh, so the same lookup finds the asset tree."
+}
