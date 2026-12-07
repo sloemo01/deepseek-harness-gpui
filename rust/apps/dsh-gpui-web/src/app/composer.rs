@@ -98,6 +98,8 @@ pub(super) struct Turn {
     pub(super) follow_generation: u64,
     carrier: Option<Mux>,
     pub(super) snapshot_ready: bool,
+    /// Whether a `session/events` page was shown before the follow snapshot.
+    history_preview: bool,
     creating: bool,
     pub(super) pending_plus_menu: bool,
     /// Provider, model and effort picked before the session exists.
@@ -184,6 +186,7 @@ impl Turn {
             follow_generation: 0,
             carrier: None,
             snapshot_ready: false,
+            history_preview: false,
             creating: false,
             pending_plus_menu: false,
             pending_model: None,
@@ -1173,6 +1176,7 @@ impl Hero {
                 serde_json::from_value(record.get("event").unwrap_or(record).clone()).ok()
             })
             .collect::<Vec<dsh_client_ui_core::conversation::browser::SessionWireEvent>>();
+        self.turn.history_preview = true;
         self.replace_records(&page);
         self.turn.transcript.replace_events(&events);
         self.turn.sync_lines();
@@ -1289,8 +1293,13 @@ impl Hero {
             self.refresh_sessions(window, cx);
         }
         if opened {
-            // A newly opened session starts at its floor, on the latest Turn.
-            if !self.turn.snapshot_ready {
+            // The follow snapshot from the activated agent, after any history
+            // page shown while the Host booted.
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::mark("content.followed");
+            // A newly opened session starts at its floor, on the latest Turn;
+            // a reader who scrolled the history page shown before keeps place.
+            if !self.turn.snapshot_ready && !std::mem::take(&mut self.turn.history_preview) {
                 self.turn.rail.reader_scrolled = false;
             }
             self.turn.snapshot_ready = true;

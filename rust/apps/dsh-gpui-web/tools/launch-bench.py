@@ -25,8 +25,9 @@ may remain valid. The update copy is not timed and can leave file pages warm.
 
 The JSONL file holds per-run trace timestamps and elapsed milliseconds from
 just before process spawn, followed by per-mode summaries. The first occurrence
-of each mark is recorded. shell.live and content.live are required when a
-fixture session is requested.
+of each mark is recorded. shell.live, content.live (the first transcript row)
+and content.followed (the session's follow snapshot, from the activated agent)
+are required when a fixture session is requested.
 Otherwise missing values are null and omitted from the median and nearest-rank
 p90. Use --cold with --release and --plugin-cohort to run the cold gate.
 """
@@ -46,7 +47,8 @@ import tempfile
 import time
 
 
-MARKS = ("process.start", "frame.first.presented", "input.ready", "focus.ready", "shell.live", "content.live")
+MARKS = ("process.start", "frame.first.presented", "input.ready", "focus.ready", "shell.live", "content.live",
+         "content.followed")
 MODES = ("cold", "warm", "first-after-update")
 COLD_TARGETS_MS = {"shell.live": 557, "input.ready": 557, "content.live": 605}
 ATTACH_KEYS = ("DSH_NATIVE_ATTACH_URL", "DSH_NATIVE_ATTACH_COOKIE_FILE")
@@ -180,7 +182,7 @@ def stop_process(pid: int) -> None:
 
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
             *, preflight: bool = False, rss: bool = False) -> dict:
-    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-1]
+    required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-2]
     launch_ms = time.time_ns() // 1_000_000
     memory = {}
     with subprocess.Popen(
