@@ -432,6 +432,13 @@ impl JsBridge for NodeJsBridgeDiet {
             .await
     }
 
+    async fn collect_desktop_index_injections(
+        &self,
+        peer_id: &str,
+    ) -> Result<Vec<Value>, JsBridgeError> {
+        self.inner.collect_desktop_index_injections(peer_id).await
+    }
+
     async fn invoke_web_index_tap(
         &self,
         callback_id: &str,
@@ -493,6 +500,39 @@ impl JsBridge for NodeJsBridgeDiet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collects_index_injections_through_the_desktop_bridge() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let bridge = NodeJsBridgeDiet::new(Arc::new(NodeJsBridge::default()));
+                let directory = tempfile::tempdir().unwrap();
+                let plugin = directory.path().join("index.mjs");
+                std::fs::write(&plugin, r#"
+export function apply(ctx) {
+  ctx.on('webserver/index-inject', (rows, peer) => {
+    rows.push({ kind: 'global', name: 'peer', value: peer.id });
+  });
+}
+"#).unwrap();
+                let activation = bridge
+                    .activate_plugin(
+                        &JsPluginSpec::new("desktop-index", plugin.to_string_lossy().into_owned()),
+                        &EvalScope::default(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    bridge.collect_desktop_index_injections("desktop").await.unwrap(),
+                    vec![json!({ "kind": "global", "name": "peer", "value": "desktop" })],
+                );
+                bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+                bridge.shutdown().await.unwrap();
+            });
+    }
 
     #[test]
     fn evaluates_shipped_profile_expressions() {
