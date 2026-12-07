@@ -1,0 +1,266 @@
+{
+  "native": {
+    "report": {
+      "linearMemoryBytes": 0,
+      "frames": 0,
+      "drawCalls": 0,
+      "uploadedBytes": 0,
+      "gpuBufferBytes": 0,
+      "gpuAtlasTextureBytes": 0,
+      "gpuPathTargetBytes": 0,
+      "gpuBackdropTargetBytes": 0,
+      "scratchCapacityBytes": 0,
+      "atlasTextures": [
+        0,
+        0
+      ],
+      "atlasTiles": 0,
+      "atlasEvictedTiles": 0,
+      "backendReady": true,
+      "presetsLoaded": true,
+      "workspacesLoaded": true,
+      "draftBytes": 0,
+      "assistantBytes": 16,
+      "completedTurns": 1,
+      "turnUsageTokens": 22035,
+      "sessionRows": 1,
+      "pendingApprovals": 0,
+      "triggerRows": 0,
+      "trajectoryRecords": 0,
+      "fileRows": 0,
+      "previewBytes": 0,
+      "settingsOpen": false,
+      "settingsEditable": true,
+      "themePreference": "system",
+      "transcriptScrollY": 0,
+      "presentedCardCenter": null,
+      "floatMenuRowCenter": null,
+      "pairingDenyCenter": null,
+      "dockDividerCenter": null,
+      "dockVisibleWidth": 0,
+      "dockSliding": false,
+      "sidebarWidth": 280,
+      "sidebarWide": true,
+      "sidebarOpacity": 1,
+      "cards": {
+        "admittedSteeringRows": 0,
+        "commandRows": 0,
+        "compactionMarkers": 0,
+        "compactionPreview": 0,
+        "composerContext": 1,
+        "composerStatDialogs": 2,
+        "composerStatOpen": 0,
+        "composerStats": 2,
+        "connectionPill": 0,
+        "contextInjectionRows": 0,
+        "dockDropHint": 0,
+        "dockPanes": 0,
+        "dockTabsLeft": 0,
+        "dockTabsRight": 0,
+        "dockedEnvironment": 1,
+        "expandedCommands": 0,
+        "expandedInjectedContextGroups": 0,
+        "goalBar": 0,
+        "goalCommandInputs": 0,
+        "hoverFooters": 0,
+        "injectedContextGroups": 0,
+        "maxTokensRows": 0,
+        "pendingQuestions": 0,
+        "planPreview": 0,
+        "queueRows": 0,
+        "retryRows": 0,
+        "sidebarPending": 0,
+        "stoppedReplyBadges": 0,
+        "stoppedTurnRows": 0,
+        "submittedPlans": 0,
+        "todoRows": 2,
+        "turnErrorRows": 0
+      },
+      "pluginSurfaces": [],
+      "pluginUnhosted": [],
+      "compactionCenter": null,
+      "triggerMenuBounds": null,
+      "changesCardCenter": null,
+      "branchButton": [
+        25,
+        [
+          469.0,
+          371.0
+        ]
+      ],
+      "headerMenuTriggers": [
+        [
+          1378.0,
+          25.0
+        ],
+        [
+          481.0,
+          58.0
+        ]
+      ],
+      "headerMenuFrame": [
+        "closed",
+        0.0
+      ],
+      "footerCopyCenter": [
+        361.0,
+        371.0
+      ],
+      "changesPreviewCenter": null,
+      "changesPreviewHeight": null,
+      "workspaceListFrame": [
+        "workspace-tree-motion",
+        1.0
+      ],
+      "injectedContextCenter": null,
+      "commandDisclosureCenter": null,
+      "planReviewCenters": [
+        null,
+        null
+      ],
+      "composerStatCenters": [
+        [
+          590.5,
+          885.0
+        ],
+        [
+          787.0,
+          885.0
+        ]
+      ],
+      "dockTabCenters": [
+        [],
+        []
+      ],
+      "dockTabWidths": [
+        [],
+        []
+      ],
+      "sessionPanelFrame": [
+        291.15997314453125,
+        1.0
+      ],
+      "sessionPanelToggleCenter": [
+        1342.0,
+        25.0
+      ],
+      "environmentOverlayOpacity": 0.0,
+      "runningStatusLabel": "",
+      "runningShimmerStep": 48,
+      "runningWhaleFrame": 2,
+      "voiceControlCenter": null,
+      "voiceSetupDetailsCenter": null,
+      "voiceSettingsCenters": [
+        null,
+        null,
+        null
+      ],
+      "voiceSettingsValues": [
+        "",
+        "",
+        ""
+      ],
+      "pluginsLauncherCenter": [
+        149.0,
+        187.0
+      ],
+      "voiceSwitchCenter": null,
+      "firstSearchHit": null,
+      "goalToggle": null,
+      "fileGuideCenter": null,
+      "fileRowCenters": {}
+    },
+    "session": "/Users/devin/repos/dsh-lane-d-testing/dist-app/profile-web/web-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-928d556a-600c-406c-86db-ccde4c9af9a6/session.v4.jsonl.zstd",
+    "evidence": {
+      "todoWriteToolCalls": 1,
+      "todoWriteToolResults": 1,
+      "todoWriteToolErrors": 0,
+      "todoWriteEvents": 1,
+      "latestTodoWrite": [
+        {
+          "content": "alpha todo probe",
+          "status": "pending"
+        },
+        {
+          "content": "beta todo probe",
+          "status": "in_progress"
+        }
+      ],
+      "expectedTodoWrite": true,
+      "successText": true,
+      "errorText": null,
+      "parentDone": true,
+      "eventTypes": [
+        "agent/inbox/spliced",
+        "approval/policy",
+        "assistant/message",
+        "permission/preset",
+        "request/context",
+        "request/header",
+        "sandbox/mode",
+        "session",
+        "session/title",
+        "session/title-llm-request",
+        "step/end",
+        "step/start",
+        "system/message",
+        "todo/write",
+        "tool/call",
+        "tool/result",
+        "turn/end",
+        "turn/start",
+        "user/message"
+      ]
+    }
+  },
+  "oracle": {
+    "installExit": 0,
+    "url": "http://127.0.0.1:3399/?token=IWQssWvrNBlygUX1mf9SXoA61wy-gMmSk7aQjGBO0ss",
+    "modelReady": true,
+    "promptSubmitted": true,
+    "turnCompletedSeen": true,
+    "finalText": "DSH Local Build\n0.2.3-alpha.2-99f48ad\nNew Session\n\u2325\n\u2318\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nTodo probe tool request\nnow\nMore\nTodo probe tool request\nStandard mode\nSession panel\nChat\nTrajectory\nEnvironment\ndefault-workspace\n~/Documents/deepseek-harness\nThis is an explicit todo_write tool request. Use the todo_write tool exactly once. Replace the whole todo list with exactly these two items in this order: content \"alpha todo probe\", status \"pending\"; content \"beta todo probe\", status \"in_progress\". After the todo_write tool result arrives, reply exactly: todo-parent-done. Do not use any other tool.\n12:29\nCompleted\nCompleted in 3s\n\ntodo-parent-done\n\nUsage 19.8K tok\n12:30\nTo-dos\n1 in progress\u2002\u00b7\u20021 pending\nMessage or run a task, / commands, @ files or sessions\nWorkspace Write\nDeepSeek V4.1 Flash\nMedium\n1 turns 2 steps\u00b7215 tok/s\n19.8K tok\u00b7Cache hit 49%\n1%",
+    "session": "/Users/devin/repos/dsh-lane-d-testing/todo-oracle-home/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-e578e0ea-183c-45f7-a4f5-c4c830880afd/session.v4.jsonl.zstd",
+    "evidence": {
+      "todoWriteToolCalls": 1,
+      "todoWriteToolResults": 1,
+      "todoWriteToolErrors": 0,
+      "todoWriteEvents": 1,
+      "latestTodoWrite": [
+        {
+          "content": "alpha todo probe",
+          "status": "pending"
+        },
+        {
+          "content": "beta todo probe",
+          "status": "in_progress"
+        }
+      ],
+      "expectedTodoWrite": true,
+      "successText": true,
+      "errorText": null,
+      "parentDone": true,
+      "eventTypes": [
+        "agent/inbox/spliced",
+        "approval/policy",
+        "assistant/message",
+        "permission/preset",
+        "request/context",
+        "request/header",
+        "sandbox/mode",
+        "session",
+        "session/title",
+        "session/title-llm-request",
+        "step/end",
+        "step/start",
+        "system/message",
+        "todo/write",
+        "tool/call",
+        "tool/result",
+        "turn/end",
+        "turn/start",
+        "user/message"
+      ]
+    }
+  }
+}

@@ -51,7 +51,7 @@ Each link is committed under `market-top10/`.
 | Better Sidebar | [native](market-top10/better-sidebar-native-after.png) | [oracle](market-top10/better-sidebar-oracle-after.png) | [blank native right panel](market-top10/better-sidebar-native-right.png), [tiled oracle right panel](market-top10/better-sidebar-oracle-right.png), [missing native settings row](market-top10/better-sidebar-native-settings-section.png) |
 | GenUI | [native raw code block](market-top10/genui-native-after.png) | [oracle rendered stat card](market-top10/genui-oracle-after.png) | [native detail](market-top10/genui-native-detail.png) |
 | Claude Style | [native](market-top10/claude-style-native-after.png) | [oracle](market-top10/claude-style-oracle-after.png) | [native unsupported badge](market-top10/claude-style-native-detail.png) |
-| Plugin Hub | [native](market-top10/plugin-hub-native-after.png) | [oracle](market-top10/plugin-hub-oracle-after.png) | [missing native settings row](market-top10/plugin-hub-native-settings-section.png), [oracle marketplace settings](market-top10/plugin-hub-oracle-settings-section.png) |
+| Plugin Hub | [native](market-top10/plugin-hub-native-after.png) | [oracle](market-top10/plugin-hub-oracle-after.png) | [missing native settings row](market-top10/plugin-hub-native-settings-section.png), [warm-relaunch missing row](market-top10/plugin-hub-native-warm-settings-section.png), [oracle marketplace settings](market-top10/plugin-hub-oracle-settings-section.png) |
 | MarkText | [native](market-top10/marktext-native-after.png) | [oracle](market-top10/marktext-oracle-after.png) | [stock native right panel](market-top10/marktext-native-right.png) |
 | Liang Skin | [native](market-top10/liang-skin-native-after.png) | [oracle](market-top10/liang-skin-oracle-after.png) | [missing native settings row](market-top10/liang-skin-native-settings-section.png), [oracle settings](market-top10/liang-skin-oracle-settings-section.png) |
 | Whale Girl | [native](market-top10/whale-girl-native-after.png) | [oracle](market-top10/whale-girl-oracle-after.png) | [native unsupported badge](market-top10/whale-girl-native-detail.png) |
@@ -69,7 +69,7 @@ The badge still does not identify the failing mechanism or prove that the plugin
 
 At `8d390829c`, Wallpaper Engine, Better Sidebar, Plugin Hub, Liang Skin, and Codex UI appeared as native Settings navigation rows; their bodies were blank or miscomposited. At `777763531`, none of those plugin rows appears. The click probe lands on General because there is no row to select.
 
-Plugin Hub remains the decisive control because it is a clean React `settings.section` plugin with a rich oracle UI. The install-time tier index still classifies plugin `settings.section` slots (for example Codex UI's index contains `settings.section` and `settings.section.icon`), so the failure is in runtime registration/projection, not merely static mechanism classification. Because the compaction-sidebar, embedded-Host, and payload-filtering commits landed together, this matrix does not attribute the regression to one of those commits without a bisection.
+Plugin Hub remains the decisive control because it is a clean React `settings.section` plugin with a rich oracle UI. The install-time tier index still classifies plugin `settings.section` slots (for example Codex UI's index contains `settings.section` and `settings.section.icon`), so the failure is in runtime registration/projection, not merely static mechanism classification. A separate warm-relaunch control reused the same Plugin Hub profile after the first boot and opened Settings again; the row was still absent, so this is not explained by first-boot payload materialization or the 8 second capture deadline. Because the compaction-sidebar, embedded-Host, and payload-filtering commits landed together, this matrix does not attribute the regression to one of those commits without a bisection.
 
 ### 3. Clean slot registration still does not imply user-visible parity
 
@@ -186,6 +186,12 @@ The copied-session test is only a rendering probe. It does not prove native comp
 **Verdict at `777763531` under the embedded Host plane: pass in both packaged native and oracle.** A separate explicit real Command Code turn required exactly one `todo_write` call replacing the whole list with `alpha todo probe` (`pending`) then `beta todo probe` (`in_progress`). Durable evidence is identical in both runtimes: one tool call, one tool result, zero tool errors, one `todo/write` event, the exact expected two-item list, result text `Updated todo list: 1 pending, 1 in progress, 0 completed.`, and final parent text `todo-parent-done`.
 
 The visible transcript chrome is also equivalent: both runtimes collapse the todo state into a `To-dos · 1 in progress · 1 pending` disclosure immediately above the composer. Evidence: [native todo final](tool-parity/native-todo-final.png), [oracle todo final](tool-parity/oracle-todo-final.png).
+
+### `bash` auxiliary execution and presentation check
+
+**Verdict at `777763531` under the embedded Host plane: pass in both packaged native and oracle.** A separate explicit real Command Code turn required exactly one `bash` call running `printf "bash-probe-ok"` with description `Verify bash tool execution`. Durable evidence is identical in both runtimes: one tool call, one tool result, zero tool errors, the exact requested command, probe output `bash-probe-ok`, and final parent text `bash-parent-done`.
+
+The visible completed transcript chrome is also equivalent: both runtimes collapse the process details into the generic completed-turn disclosure. Evidence: [native bash final](tool-parity/native-bash-final.png), [oracle bash final](tool-parity/oracle-bash-final.png). This pass shows that the bash execution path still works under the embedded Host plane; it does not prove the separate PTC/workflow worker executable-resolution path, which remains broken as documented above.
 
 ## Validation use for wall-breaking work
 
