@@ -248,8 +248,7 @@ interface SlotsFace {
 /** Whether a registration comes from a third-party package rather than the product or this runtime. */
 export function isThirdParty(entry: Pick<Stored, 'module' | 'registrant'>): boolean {
   if (entry.registrant === BRIDGE_REGISTRANT) return false
-  const dynamic = (name: string | undefined): boolean => name?.startsWith('dyn/') === true
-  return dynamic(entry.module) || dynamic(entry.registrant)
+  return entry.module !== undefined && !entry.module.startsWith('@deepseek-ai/')
 }
 
 interface Surface {

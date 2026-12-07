@@ -26,7 +26,7 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, Stored, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
+import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -36,8 +36,6 @@ const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
 const CLIENT_BOOT_PATH = 'plugins-boot.json'
 /** Private mirror of `settings.section` for compositions whose settings shell owns that slot directly. */
 const SETTINGS_MIRROR_SLOT = 'gpui.bridge.settings.section'
-/** Settings pages the native shell draws itself; every other section is plugin content. */
-const NATIVE_SETTINGS_SECTIONS = new Set(['account', 'agent-presets', 'general', 'models', 'plugins', 'remote-connection'])
 
 interface HitRect { x: number; y: number; width: number; height: number }
 
@@ -296,9 +294,79 @@ function sectionRows(ctx: Context): SectionRow[] {
     .sort((a, b) => a.order - b.order)
 }
 
-/** Whether a settings entry belongs in the bridge mirror rather than a native settings page. */
-function settingsSectionMirrored(entry: Stored): boolean {
-  return !NATIVE_SETTINGS_SECTIONS.has(entry.options.id ?? '')
+interface PluginRegistration {
+  id: string
+  factory: unknown
+}
+
+type ModuleApply = (this: unknown, ctx: Context) => unknown
+
+/** Read a plain object member without narrowing the whole value at the module boundary. */
+function objectValue(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : undefined
+}
+
+/** Give one market module's slots service a register method that stamps the module id. */
+function wrapModuleSlots(slots: object, module: string): object {
+  return new Proxy(slots, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop)
+      if (typeof value !== 'function') return value
+      const bound = value.bind(target) as (options: object, component: unknown) => () => void
+      if (prop !== 'register') return bound
+      return (options: object, component: unknown): () => void => (
+        'module' in options ? bound(options, component) : bound({ ...options, module }, component)
+      )
+    },
+  })
+}
+
+/** Overlay a plugin Context so every use of its slots service keeps that plugin's module identity. */
+function wrapModuleContext(ctx: Context, module: string): Context {
+  let slotsProxy: object | undefined
+  return new Proxy(ctx, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver)
+      if (prop !== 'slots' || typeof value !== 'object' || value === null) return value
+      slotsProxy ??= wrapModuleSlots(value, module)
+      return slotsProxy
+    },
+  })
+}
+
+/** Wrap a plugin export's apply path; Loader accepts the same object shape with one replaced function. */
+function wrapPluginExports(exports: unknown, module: string, seen = new WeakSet<object>()): unknown {
+  const object = objectValue(exports)
+  if (object === undefined || seen.has(object)) return exports
+  seen.add(object)
+  const wrapped: Record<string, unknown> = { ...object }
+  if (typeof object.apply === 'function') {
+    const apply = object.apply as ModuleApply
+    wrapped.apply = function (this: unknown, ctx: Context): unknown {
+      return apply.call(this, wrapModuleContext(ctx, module))
+    }
+  }
+  if ('default' in object) wrapped.default = wrapPluginExports(object.default, module, seen)
+  return wrapped
+}
+
+/** Wrap each market package factory; batch concatenation erases per-package script URLs in stack traces. */
+function wrapRegistration(registration: PluginRegistration, marketIds: ReadonlySet<string>): PluginRegistration {
+  if (!marketIds.has(registration.id) || typeof registration.factory !== 'function') return registration
+  const factory = registration.factory as (require: unknown) => unknown
+  return {
+    ...registration,
+    factory(require: unknown): unknown {
+      return wrapPluginExports(factory(require), registration.id)
+    },
+  }
+}
+
+/** Intercept live bundle registrations after the module system adopts the page-global facade. */
+function installProvenancePatch(graph: WebBootGraph): void {
+  const marketIds = new Set(graph.entries.map(entry => entry.id).filter(id => !id.startsWith('@deepseek-ai/')))
+  const load = registrationQueue.load.bind(registrationQueue)
+  registrationQueue.load = registration => { load(wrapRegistration(registration, marketIds)) }
 }
 
 /**
@@ -336,6 +404,7 @@ async function boot(ctx: Context): Promise<void> {
     { id: CLIENT_MODULES_ID, exports: modulesClient },
     { boot: graph, staticModules: getStaticModules() },
   )
+  installProvenancePatch(graph)
   await Promise.all(modules.manifest.plugins
     .filter(row => row.immediately)
     .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {
@@ -379,7 +448,7 @@ async function boot(ctx: Context): Promise<void> {
   }), 'gpui bridge: slot error diagnostics')
   ctx.on('slots/changed', (key: string) => {
     if (key === 'settings.section') {
-      surfaces.syncTwins(key as MappedSlot, settingsSectionMirrored)
+      surfaces.syncTwins(key as MappedSlot)
       for (const listener of sectionListeners) listener()
     }
     if (key in MAPPED_SLOTS) {
@@ -389,7 +458,7 @@ async function boot(ctx: Context): Promise<void> {
     publishCatalog()
   })
   for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
-  surfaces.syncTwins('settings.section' as MappedSlot, settingsSectionMirrored)
+  surfaces.syncTwins('settings.section' as MappedSlot)
   await mountClient(ctx, host)
   publishCatalog()
   publishThemeDirty()
