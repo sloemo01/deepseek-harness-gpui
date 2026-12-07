@@ -79,6 +79,39 @@ fn desktop_dist_index() -> Option<String> {
     }
 }
 
+const DESKTOP_PORT_BASE: u16 = 20_000;
+const DESKTOP_PORT_SPAN: u16 = 20_000;
+
+fn desktop_port_seed(profile: &Path) -> u16 {
+    let canonical = std::fs::canonicalize(profile).unwrap_or_else(|_| profile.to_path_buf());
+    let mut hash = 2_166_136_261_u32;
+    for byte in canonical.to_string_lossy().bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    DESKTOP_PORT_BASE + u16::try_from(hash % u32::from(DESKTOP_PORT_SPAN)).unwrap_or(0)
+}
+
+/// Stable loopback port for one profile. Occupied candidates advance within
+/// the deterministic range so an unrelated service cannot prevent launch;
+/// ordinary restarts reuse the first candidate and therefore the same origin.
+fn desktop_port(profile: &Path) -> u16 {
+    let seed = desktop_port_seed(profile);
+    for offset in 0..32_u16 {
+        let port = DESKTOP_PORT_BASE + (seed - DESKTOP_PORT_BASE + offset) % DESKTOP_PORT_SPAN;
+        if std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).is_ok() {
+            return port;
+        }
+    }
+    seed
+}
+
+fn desktop_host_options(profile: &Path) -> HostOptions {
+    let mut options = HostOptions::desktop();
+    options.bind.set_port(desktop_port(profile));
+    options
+}
+
 fn boot_options(
     runtime_dir: Option<PathBuf>,
     project_dir: Option<PathBuf>,
@@ -94,7 +127,7 @@ fn boot_options(
             "--host".into(),
             "127.0.0.1".into(),
             "--port".into(),
-            "0".into(),
+            desktop_port(&profile_directory).to_string(),
         ],
         cwd: profile_directory.clone(),
         home,
@@ -262,6 +295,10 @@ pub async fn run(
         }
     }
     let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
+    let host_options = options
+        .profile_directory
+        .as_deref()
+        .map_or_else(HostOptions::desktop, desktop_host_options);
     let boot = tokio::spawn(boot_profile(options));
     // The listener binds while the profile boots. Until the composed Remote
     // surface is installed it serves the early Session list and Workspace
@@ -301,7 +338,7 @@ pub async fn run(
     let state = Arc::new(state);
     let (stop, stopped) = oneshot::channel::<()>();
     let server = tokio::spawn(serve_until(
-        HostOptions::desktop(),
+        host_options,
         state.clone(),
         async move {
             let _ = stopped.await;
@@ -719,7 +756,7 @@ async fn next_message(
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::validate_control_socket;
+    use super::{desktop_port, desktop_port_seed, validate_control_socket};
     use std::os::fd::AsRawFd;
 
     #[test]
@@ -733,6 +770,18 @@ mod tests {
         let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let error = validate_control_socket(tcp.as_raw_fd()).unwrap_err();
         assert!(error.to_string().contains("is not a Unix-domain socket"));
+    }
+
+    #[test]
+    fn desktop_port_is_stable_per_profile_and_in_user_range() {
+        let directory = tempfile::tempdir().unwrap();
+        let profile = directory.path().join("profiles").join("desktop");
+        std::fs::create_dir_all(&profile).unwrap();
+        let first = desktop_port_seed(&profile);
+        assert_eq!(first, desktop_port_seed(&profile));
+        assert!((20_000..40_000).contains(&first));
+        assert_eq!(desktop_port(&profile), desktop_port(&profile));
+        assert!((20_000..40_000).contains(&desktop_port(&profile)));
     }
 
     #[test]
