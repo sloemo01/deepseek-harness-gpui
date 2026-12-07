@@ -69,6 +69,7 @@ enum EvalKind {
     Theme,
     Measure(String),
     Attach { surface: String, content: String },
+    Callbacks,
     Ignore,
 }
 
@@ -105,9 +106,25 @@ struct CallbackCall {
     args: Vec<serde_json::Value>,
 }
 
+struct SharedSurface {
+    id: String,
+    attached: RefCell<Option<String>>,
+    attach_inflight: Cell<bool>,
+    seat: RefCell<Option<String>>,
+    hidden: Cell<bool>,
+    painted: Cell<bool>,
+    measured: Cell<(f32, f32)>,
+    /// Composer layout last reported to the owner, to re-lay it out on change.
+    composer_seen: RefCell<Option<ComposerStyle>>,
+    measure_at: Cell<f64>,
+    last_painted: Cell<f64>,
+    bounds: Cell<Option<Bounds<Pixels>>>,
+}
+
 enum SurfaceEntry {
     Mounting,
     Ready(Surface),
+    Shared(SharedSurface),
 }
 
 thread_local! {
@@ -413,6 +430,11 @@ fn pump() -> bool {
             }
         }
     });
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            take_shared_callbacks(runtime);
+        }
+    });
     // The runtime is ready once it has listed its settings sections; ask
     // until it has, since only the settings page asks otherwise.
     if RUNTIME.with_borrow(|slot| slot.as_ref().is_some_and(|runtime| !runtime.ready.get())) {
@@ -486,6 +508,7 @@ fn runtime_event(event: webkit::Event) {
                 }
                 Some(EvalKind::Measure(surface)) => read_measure_reply(&surface, reply),
                 Some(EvalKind::Attach { surface, content }) => read_attach_reply(&surface, &content, reply),
+                Some(EvalKind::Callbacks) => read_runtime_callbacks(reply),
                 _ => {}
             }
         }
@@ -599,11 +622,20 @@ fn read_measure_reply(surface: &str, reply: Option<String>) {
 fn read_attach_reply(surface: &str, content: &str, reply: Option<String>) {
     let attached = reply.as_deref() == Some("true");
     SURFACES.with_borrow(|surfaces| {
-        if let Some(SurfaceEntry::Ready(surface)) = surfaces.get(surface) {
-            surface.attach_inflight.set(false);
-            if attached {
-                *surface.attached.borrow_mut() = Some(content.to_owned());
+        match surfaces.get(surface) {
+            Some(SurfaceEntry::Ready(surface)) => {
+                surface.attach_inflight.set(false);
+                if attached {
+                    *surface.attached.borrow_mut() = Some(content.to_owned());
+                }
             }
+            Some(SurfaceEntry::Shared(surface)) => {
+                surface.attach_inflight.set(false);
+                if attached {
+                    *surface.attached.borrow_mut() = Some(content.to_owned());
+                }
+            }
+            _ => {}
         }
     });
 }
@@ -659,6 +691,26 @@ fn read_callbacks(surface: &Surface, reply: Option<String>) {
             let args = row.get("args").and_then(|args| args.as_array()).cloned().unwrap_or_default();
             calls.push(CallbackCall { surface: surface.id.clone(), name: name.to_owned(), args });
         }
+    });
+}
+
+fn read_runtime_callbacks(reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(serde_json::Value::Array(rows)) = serde_json::from_str::<serde_json::Value>(&reply) else { return };
+    CALLS.with_borrow_mut(|calls| {
+        SURFACES.with_borrow(|surfaces| {
+            for row in rows {
+                let Some(surface_id) = row.get("surface").and_then(|surface| surface.as_str()) else { continue };
+                let Some(SurfaceEntry::Shared(surface)) = surfaces.get(surface_id) else { continue };
+                let Some(name) = row.get("name").and_then(|name| name.as_str()) else { continue };
+                let issued = surface.attached.borrow().as_deref().map(issued_callbacks).unwrap_or_default();
+                if !issued.iter().any(|issued| issued == name) {
+                    continue;
+                }
+                let args = row.get("args").and_then(|args| args.as_array()).cloned().unwrap_or_default();
+                calls.push(CallbackCall { surface: surface.id.clone(), name: name.to_owned(), args });
+            }
+        });
     });
 }
 
@@ -864,6 +916,25 @@ pub(crate) fn surfaces_report() -> serde_json::Value {
                             "measured": [width, height],
                         })
                     }
+                    SurfaceEntry::Shared(surface) => {
+                        let bounds = surface.bounds.get().map(|bounds| {
+                            [
+                                f32::from(bounds.origin.x),
+                                f32::from(bounds.origin.y),
+                                f32::from(bounds.size.width),
+                                f32::from(bounds.size.height),
+                            ]
+                        });
+                        let (width, height) = surface.measured.get();
+                        serde_json::json!({
+                            "id": id,
+                            "state": "shared",
+                            "content": surface.attached.borrow().clone(),
+                            "visible": now - surface.last_painted.get() < 250.0,
+                            "bounds": bounds,
+                            "measured": [width, height],
+                        })
+                    }
                 };
                 (id.clone(), value)
             })
@@ -893,14 +964,29 @@ pub(crate) fn sweep() -> impl IntoElement {
             let expired: Vec<String> = SURFACES.with_borrow(|surfaces| {
                 let mut expired = Vec::new();
                 for (id, surface) in surfaces.iter() {
-                    if let SurfaceEntry::Ready(surface) = surface {
-                        read_measurements(surface);
-                        if !surface.painted.replace(false) {
-                            surface.page.borrow_mut().hide();
-                            if now - surface.last_painted.get() > 750.0 {
-                                expired.push(id.clone());
+                    match surface {
+                        SurfaceEntry::Ready(surface) => {
+                            read_measurements(surface);
+                            if !surface.painted.replace(false) {
+                                surface.page.borrow_mut().hide();
+                                if now - surface.last_painted.get() > 750.0 {
+                                    expired.push(id.clone());
+                                }
                             }
                         }
+                        SurfaceEntry::Shared(surface) => {
+                            if !surface.painted.replace(false) {
+                                RUNTIME.with_borrow(|slot| {
+                                    if let Some(runtime) = slot.as_ref() {
+                                        hide_shared(runtime, surface);
+                                    }
+                                });
+                                if now - surface.last_painted.get() > 750.0 {
+                                    expired.push(id.clone());
+                                }
+                            }
+                        }
+                        SurfaceEntry::Mounting => {}
                     }
                 }
                 expired
@@ -908,6 +994,16 @@ pub(crate) fn sweep() -> impl IntoElement {
             if !expired.is_empty() {
                 SURFACES.with_borrow_mut(|surfaces| {
                     for id in expired {
+                        if let Some(SurfaceEntry::Shared(surface)) = surfaces.get(&id)
+                            && surface.attached.borrow().is_some()
+                        {
+                            let escaped = serde_json::to_string(&surface.id).unwrap_or_else(|_| "\"surface\"".to_owned());
+                            RUNTIME.with_borrow(|slot| {
+                                if let Some(runtime) = slot.as_ref() {
+                                    evaluate(runtime, EvalKind::Ignore, bridge_expression(&format!("(b.detach({escaped}),true)")));
+                                }
+                            });
+                        }
                         surfaces.remove(&id);
                     }
                 });
@@ -968,6 +1064,9 @@ fn measure_ready(surface: &Surface) -> Option<(f32, f32)> {
 pub(crate) fn composer_style(id: &str) -> Option<ComposerStyle> {
     SURFACES.with_borrow(|surfaces| match surfaces.get(id) {
         Some(SurfaceEntry::Ready(surface)) => surface.measure.borrow().composer.clone(),
+        Some(SurfaceEntry::Shared(surface)) => RUNTIME.with_borrow(|slot| {
+            slot.as_ref().and_then(|runtime| shared_measure(runtime, &surface.id)).and_then(|measure| measure.composer)
+        }),
         _ => None,
     })
 }
@@ -975,8 +1074,14 @@ pub(crate) fn composer_style(id: &str) -> Option<ComposerStyle> {
 pub(crate) fn measure(id: &str) -> Option<(f32, f32)> {
     drain_runtime();
     SURFACES.with_borrow(|surfaces| {
-        let SurfaceEntry::Ready(surface) = surfaces.get(id)? else { return None };
-        measure_ready(surface)
+        match surfaces.get(id)? {
+            SurfaceEntry::Ready(surface) => measure_ready(surface),
+            SurfaceEntry::Shared(surface) => RUNTIME.with_borrow(|slot| {
+                let runtime = slot.as_ref()?;
+                measure_shared(runtime, surface)
+            }),
+            SurfaceEntry::Mounting => None,
+        }
     })
 }
 
@@ -985,6 +1090,9 @@ fn measured_rects(id: &str) -> Vec<(f64, f64, f64, f64)> {
     SURFACES.with_borrow(|surfaces| {
         match surfaces.get(id) {
             Some(SurfaceEntry::Ready(surface)) => surface.measure.borrow().rects.clone(),
+            Some(SurfaceEntry::Shared(surface)) => RUNTIME.with_borrow(|slot| {
+                slot.as_ref().and_then(|runtime| shared_measure(runtime, &surface.id)).map(|measure| measure.rects).unwrap_or_default()
+            }),
             _ => Vec::new(),
         }
     })
@@ -1012,6 +1120,112 @@ pub(crate) fn set_session(session: Option<&str>) {
             }
         }
     });
+}
+
+impl SharedSurface {
+    fn new(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            attached: RefCell::default(),
+            attach_inflight: Cell::new(false),
+            seat: RefCell::default(),
+            hidden: Cell::new(false),
+            painted: Cell::new(false),
+            measured: Cell::new((0.0, 0.0)),
+            composer_seen: RefCell::default(),
+            measure_at: Cell::new(f64::NEG_INFINITY),
+            last_painted: Cell::new(f64::NEG_INFINITY),
+            bounds: Cell::new(None),
+        }
+    }
+}
+
+fn session_expression() -> String {
+    SESSION_VALUE.with_borrow(|session| {
+        session.as_deref().map_or("undefined".to_owned(), |session| {
+            serde_json::to_string(session).unwrap_or_else(|_| "undefined".to_owned())
+        })
+    })
+}
+
+fn shared_seat(bounds: Bounds<Pixels>, visible: bool) -> String {
+    serde_json::json!({
+        "x": f32::from(bounds.origin.x),
+        "y": f32::from(bounds.origin.y),
+        "width": f32::from(bounds.size.width),
+        "height": f32::from(bounds.size.height),
+        "visible": visible,
+    })
+    .to_string()
+}
+
+fn attach_shared(runtime: &Runtime, content: &str, seat: &str, surface: &SharedSurface) {
+    let content_changed = surface.attached.borrow().as_deref() != Some(content);
+    if content_changed && surface.attach_inflight.get() {
+        return;
+    }
+    if !content_changed && surface.seat.borrow().as_deref() == Some(seat) {
+        return;
+    }
+    let id = serde_json::to_string(&surface.id).unwrap_or_else(|_| "\"surface\"".to_owned());
+    let session = session_expression();
+    let script = bridge_expression(&format!("(b.setSession({session}),b.attachShared({id},{content},{seat}))"));
+    evaluate(runtime, EvalKind::Attach { surface: surface.id.clone(), content: content.to_owned() }, script);
+    if content_changed {
+        surface.attach_inflight.set(true);
+    }
+    *surface.seat.borrow_mut() = Some(seat.to_owned());
+    surface.hidden.set(!seat.contains("\"visible\":true"));
+}
+
+fn hide_shared(runtime: &Runtime, surface: &SharedSurface) {
+    if surface.hidden.replace(true) {
+        return;
+    }
+    let Some(seat) = surface.seat.borrow().clone() else { return };
+    let Ok(mut seat) = serde_json::from_str::<serde_json::Value>(&seat) else { return };
+    seat["visible"] = serde_json::Value::Bool(false);
+    let Some(content) = surface.attached.borrow().clone() else { return };
+    let id = serde_json::to_string(&surface.id).unwrap_or_else(|_| "\"surface\"".to_owned());
+    let script = bridge_expression(&format!("(b.attachShared({id},{content},{seat}),true)"));
+    evaluate(runtime, EvalKind::Ignore, script);
+}
+
+fn measure_shared(runtime: &Runtime, surface: &SharedSurface) -> Option<(f32, f32)> {
+    let now = crate::platform::date_now();
+    let measure_pending = runtime
+        .pending
+        .borrow()
+        .values()
+        .any(|kind| matches!(kind, EvalKind::Measure(id) if id == &surface.id));
+    if now - surface.measure_at.get() > 250.0 && !measure_pending {
+        surface.measure_at.set(now);
+        let id = serde_json::to_string(&surface.id).unwrap_or_else(|_| "\"surface\"".to_owned());
+        evaluate(runtime, EvalKind::Measure(surface.id.clone()), bridge_expression(&format!("b.measure({id})")));
+    }
+    let measures = runtime.measures.borrow();
+    let measure = measures.get(&surface.id)?;
+    measure.value.valid.then_some((measure.value.width, measure.value.height))
+}
+
+fn shared_measure(runtime: &Runtime, id: &str) -> Option<Measure> {
+    runtime.measures.borrow().get(id).map(|cache| cache.value.clone())
+}
+
+fn take_shared_callbacks(runtime: &Runtime) {
+    if runtime.pending.borrow().values().any(|kind| matches!(kind, EvalKind::Callbacks)) {
+        return;
+    }
+    let needed = SURFACES.with_borrow(|surfaces| {
+        surfaces.values().any(|entry| {
+            matches!(entry, SurfaceEntry::Shared(surface)
+                if HANDLERS.with_borrow(|handlers| handlers.contains_key(&surface.id))
+                    && surface.attached.borrow().as_deref().is_some_and(|content| content.contains("\"$callback\"")))
+        })
+    });
+    if needed {
+        evaluate(runtime, EvalKind::Callbacks, bridge_expression("b.takeCallbacks?b.takeCallbacks():[]"));
+    }
 }
 
 fn queue_surface(id: &str) {
@@ -1080,51 +1294,40 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
             if MODAL.get() {
                 return;
             }
-            SURFACES.with_borrow_mut(|surfaces| {
-                if !surfaces.contains_key(&id) {
-                    surfaces.insert(id.clone(), SurfaceEntry::Mounting);
-                    queue_surface(&id);
-                }
-                let Some(SurfaceEntry::Ready(surface)) = surfaces.get(&id) else {
-                    window.request_animation_frame();
-                    return;
-                };
-                read_measurements(surface);
-                if surface.attached.borrow().as_deref() != Some(content.as_str()) {
-                    attach(&id, &content, surface);
-                    window.request_animation_frame();
-                }
-                if let Some(size) = measure_ready(surface)
-                    && surface.measured.replace(size) != size
-                {
-                    window.request_animation_frame();
-                }
-                let composer = surface.measure.borrow().composer.clone();
-                if composer.is_some() && surface.composer_seen.replace(composer.clone()) != composer {
-                    window.request_animation_frame();
-                }
-                // A seat scrolled or clipped out of view keeps its view, hidden,
-                // so the sweep does not drop and remount it every frame.
-                surface.painted.set(true);
-                surface.last_painted.set(crate::platform::date_now());
-                let visible = bounds.intersect(&hitbox.content_mask.bounds);
-                if visible.is_empty() {
-                    surface.page.borrow_mut().hide();
+            RUNTIME.with_borrow(|slot| {
+                let Some(runtime) = slot.as_ref() else { return };
+                // Settings owns the shared runtime document while a plugin section
+                // fills its surface; slot surfaces resume when it hides.
+                if runtime.shown.borrow().is_some() {
                     return;
                 }
-                surface.bounds.set(Some(visible));
-                let covers: Vec<(Bounds<Pixels>, f32)> = window
-                    .occlusions_above(&hitbox)
-                    .into_iter()
-                    .chain(dsh_ui_prelude::hint::bubble_bounds())
-                    .chain(window.tooltip_bounds())
-                    .map(|cover| (cover, 0.0))
-                    .collect();
-                let mut page = surface.page.borrow_mut();
-                page.present(visible, window);
-                page.cut_out(visible, &covers);
-                surface.painted.set(true);
-                surface.last_painted.set(crate::platform::date_now());
+                SURFACES.with_borrow_mut(|surfaces| {
+                    if !surfaces.contains_key(&id) {
+                        surfaces.insert(id.clone(), SurfaceEntry::Shared(SharedSurface::new(&id)));
+                    }
+                    let Some(SurfaceEntry::Shared(surface)) = surfaces.get(&id) else { return };
+                    let visible_bounds = bounds.intersect(&hitbox.content_mask.bounds);
+                    let visible = !visible_bounds.is_empty();
+                    let seat_bounds = if visible { visible_bounds } else { bounds };
+                    let seat = shared_seat(seat_bounds, visible);
+                    let attached = surface.attached.borrow().as_deref() == Some(content.as_str());
+                    if !attached || surface.seat.borrow().as_deref() != Some(seat.as_str()) {
+                        attach_shared(runtime, &content, &seat, surface);
+                        window.request_animation_frame();
+                    }
+                    if let Some(size) = measure_shared(runtime, surface)
+                        && surface.measured.replace(size) != size
+                    {
+                        window.request_animation_frame();
+                    }
+                    let composer = shared_measure(runtime, &surface.id).and_then(|measure| measure.composer);
+                    if composer.is_some() && surface.composer_seen.replace(composer.clone()) != composer {
+                        window.request_animation_frame();
+                    }
+                    surface.painted.set(true);
+                    surface.last_painted.set(crate::platform::date_now());
+                    surface.bounds.set(visible.then_some(visible_bounds));
+                });
             });
         },
     )
@@ -1188,30 +1391,5 @@ fn local_rect(bounds: Bounds<Pixels>, x: f32, y: f32, width: f32, height: f32) -
 /// paints are visible and take input.
 pub(crate) fn overlay(id: &'static str, slot: &'static str) -> impl IntoElement {
     let content = serde_json::json!({ "kind": "slot", "slot": slot }).to_string();
-    div()
-        .absolute()
-        .inset_0()
-        .child(surface(id.to_owned(), content))
-        .child(
-            gpui::canvas(
-                |_, _, _| {},
-                move |_, (), window, _cx| {
-                    // Keep measuring even when the seat's own paint did not
-                    // need a repaint; empty and nonempty overlays both change here.
-                    let _ = measure(id);
-                    let rects = measured_rects(id);
-                    SURFACES.with_borrow(|surfaces| {
-                        let Some(SurfaceEntry::Ready(surface)) = surfaces.get(id) else {
-                            window.request_animation_frame();
-                            return;
-                        };
-                        let Some(bounds) = surface.bounds.get() else { return };
-                        let covers = inverse_covers(bounds, &rects);
-                        surface.page.borrow_mut().cut_out(bounds, &covers);
-                    });
-                },
-            )
-            .absolute()
-            .size_0(),
-        )
+    div().absolute().inset_0().child(surface(id.to_owned(), content))
 }

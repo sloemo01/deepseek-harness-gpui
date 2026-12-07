@@ -219,6 +219,9 @@ export type SurfaceContent =
   | { kind: 'settings.section'; id: string }
   | { kind: 'slot'; slot: MappedSlot; key?: string; only?: string; owner?: Record<string, unknown> }
 
+/** Window-relative CSS rectangle GPUI reserved for one shared-overlay surface. */
+export interface SharedSeat { x: number; y: number; width: number; height: number; visible?: boolean }
+
 /** One third-party registration of a mapped slot. */
 export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: string; order: number; module?: string }
 
@@ -438,6 +441,22 @@ export function resolveCallbacks(owner: Record<string, unknown>, call: (name: st
   return resolve(owner) as Record<string, unknown>
 }
 
+function ensureSharedSurfaceStyle(): void {
+  if (document.getElementById('dsh-plugin-shared-surface-style') !== null) return
+  const style = document.createElement('style')
+  style.id = 'dsh-plugin-shared-surface-style'
+  style.textContent = '.dsh-plugin-shared-surface{position:fixed;overflow:visible}'
+  document.head.append(style)
+}
+
+function placeSharedSeat(container: HTMLElement, seat: SharedSeat): void {
+  container.style.left = `${seat.x}px`
+  container.style.top = `${seat.y}px`
+  container.style.width = `${seat.width}px`
+  container.style.height = `${seat.height}px`
+  container.style.opacity = seat.visible === false ? '0' : '1'
+}
+
 /** Runtime state for every attached surface and the mirror twins. */
 export class SurfaceHost {
   private readonly surfaces = new Map<string, Surface>()
@@ -595,15 +614,46 @@ export class SurfaceHost {
     this.bump()
   }
 
+  /**
+   * Show `content` at GPUI's window-relative `seat` inside this runtime's own
+   * document. This is the shared-overlay counterpart of `attach`: no frame,
+   * no second WebKit process, and no stylesheet mirroring.
+   */
+  attachShared(id: string, content: SurfaceContent, seat: SharedSeat): boolean {
+    const current = this.surfaces.get(id)
+    if (current !== undefined && JSON.stringify(current.content) === JSON.stringify(content)) {
+      placeSharedSeat(current.container, seat)
+      return true
+    }
+    current?.dispose()
+    const container = document.createElement('div')
+    container.className = 'dsh-plugin-shared-surface'
+    container.setAttribute('data-plugin-shared-surface', id)
+    document.body.append(container)
+    ensureSharedSurfaceStyle()
+    placeSharedSeat(container, seat)
+    if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
+    this.surfaces.set(id, {
+      content,
+      owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined),
+      container,
+      dispose: () => container.remove(),
+    })
+    this.bump()
+    return true
+  }
+
   /** Content size of frame `id` in CSS pixels, or undefined before attachment. */
   measure(id: string): { width: number; height: number; rects: { x: number; y: number; width: number; height: number }[]; composer?: ComposerStyle } | undefined {
     const surface = this.surfaces.get(id)
     if (surface === undefined) return undefined
+    const origin = surface.container.getBoundingClientRect()
     const rects: { x: number; y: number; width: number; height: number }[] = []
     let width = 0
     let height = 0
     for (const element of surface.container.querySelectorAll('*')) {
-      const rect = element.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const rect = { x: box.x - origin.x, y: box.y - origin.y, width: box.width, height: box.height, right: box.right - origin.x, bottom: box.bottom - origin.y }
       const style = element.ownerDocument.defaultView?.getComputedStyle(element)
       if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
       if (style?.display !== 'block') width = Math.max(width, rect.right)

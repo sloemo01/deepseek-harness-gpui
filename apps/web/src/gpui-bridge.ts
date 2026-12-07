@@ -26,7 +26,7 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { CallbackCall, MappedSlot, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
+import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -67,7 +67,7 @@ function overlayHitRects(): HitRect[] {
     const rect = element.getBoundingClientRect()
     if (rect.width >= 1 && rect.height >= 1 && style.pointerEvents !== 'none') {
       const positioned = style.position === 'fixed' || style.position === 'absolute'
-      if (element.parentElement === document.body || positioned || element.matches(INTERACTIVE_SELECTOR)) push(rect)
+      if ((element.parentElement === document.body && !element.classList.contains('dsh-plugin-shared-surface')) || positioned || element.matches(INTERACTIVE_SELECTOR)) push(rect)
     }
     if (depth < 8) for (const child of element.children) walk(child, depth + 1)
   }
@@ -117,12 +117,17 @@ function installOverlayHitPush(): void {
   publish()
 }
 
+function insideMappedSlot(element: Element): boolean {
+  const seat = element.closest('[data-slot]')?.getAttribute('data-slot')
+  return seat !== undefined && seat !== null && seat in MAPPED_SLOTS
+}
+
 function markAdditive(root: ParentNode): void {
   const mark = (element: Element): void => {
-    if (element.matches(ADDITIVE_SELECTOR)) element.setAttribute(ADDITIVE_ATTRIBUTE, '')
+    if (element.matches(ADDITIVE_SELECTOR) && !insideMappedSlot(element)) element.setAttribute(ADDITIVE_ATTRIBUTE, '')
   }
   if (root instanceof Element) mark(root)
-  for (const element of root.querySelectorAll(ADDITIVE_SELECTOR)) element.setAttribute(ADDITIVE_ATTRIBUTE, '')
+  for (const element of root.querySelectorAll(ADDITIVE_SELECTOR)) mark(element)
 }
 
 /**
@@ -142,7 +147,7 @@ function installGhostHost(host: HTMLElement): void {
   document.head.append(style)
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === 'attributes' && record.target instanceof Element && record.target.matches(ADDITIVE_SELECTOR)) {
+      if (record.type === 'attributes' && record.target instanceof Element && record.target.matches(ADDITIVE_SELECTOR) && !insideMappedSlot(record.target)) {
         record.target.setAttribute(ADDITIVE_ATTRIBUTE, '')
       }
       for (const node of record.addedNodes) {
@@ -197,6 +202,8 @@ interface PluginBridge {
   unhosted(): UnhostedRow[]
   /** Show `content` in the GPUI frame `[data-plugin-surface="id"]`; false until that frame has loaded. */
   attach(id: string, content: FrameContent): boolean
+  /** Show `content` at GPUI's window-relative seat inside this shared runtime document. */
+  attachShared(id: string, content: FrameContent, seat: SharedSeat): boolean
   /** Stop showing anything in frame `id`. */
   detach(id: string): void
   /** Content size and painted rectangles of frame `id`. */
@@ -363,6 +370,7 @@ const bridge: PluginBridge = {
   catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),
   unhosted: () => (ctx.get('slots') === undefined ? [] : surfaces.unhosted()),
   attach: (id, content) => surfaces.attach(id, content),
+  attachShared: (id, content, seat) => surfaces.attachShared(id, content, seat),
   detach(id) { surfaces.detach(id) },
   measure: id => surfaces.measure(id),
   attachSelf: content => surfaces.attachSelf(content),
