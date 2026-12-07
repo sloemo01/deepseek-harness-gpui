@@ -216,8 +216,26 @@ impl PluginManager {
         self.events.emit(event, payload);
     }
 
+    /// Reclassify the profile's packages into its plugin tier index, as after
+    /// every install, removal and enablement change.
+    pub fn refresh_tier_index(
+        &self,
+    ) -> Result<dsh_host_plugin_inventory::tier_index::TierIndex, String> {
+        let bundles = self.list_bundles()?;
+        let enabled = |name: &str| bundles.iter().any(|bundle| bundle.name == name && bundle.enabled);
+        dsh_host_plugin_inventory::tier_index::refresh(&self.config.profile_dir, &enabled)
+            .map_err(|error| error.to_string())
+    }
+
+    fn refresh_tier_index_after_change(&self) {
+        if let Err(error) = self.refresh_tier_index() {
+            eprintln!("plugin tier index of {}: {error}", self.config.profile_dir.display());
+        }
+    }
+
     fn emit_changed(&self, result: &ChangeResult, reason: PluginChangeReason) {
         if result.changed {
+            self.refresh_tier_index_after_change();
             self.emit_event(
                 PLUGIN_MANAGER_CHANGED_EVENT,
                 serde_json::json!({"reason": reason}),
@@ -405,6 +423,9 @@ impl PluginManager {
             .unwrap_or(false);
         if result.application != ChangeApplication::RestartRequired {
             result.restart_reason = None;
+        }
+        if result.changed {
+            self.refresh_tier_index_after_change();
         }
         self.emit_event(
             PLUGIN_MANAGER_CHANGED_EVENT,

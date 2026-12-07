@@ -2689,6 +2689,7 @@ dependencies = [
  "dsh-boot-hmr",
  "dsh-cordis",
  "dsh-core-tools",
+ "dsh-host-plugin-inventory",
  "dsh-prelude",
  "dsh-typert-protocol",
  "dsh-util-atomic-write",
@@ -5420,9 +5421,13 @@ dependencies = [
 name = "dsh-host-plugin-inventory"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "dsh-prelude",
+ "regex",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
  "thiserror 2.0.21",
  "uuid",
 ]

@@ -18,6 +18,7 @@ dsh-prelude = { path = "../../prelude" }
 dsh-cordis = { path = "../../cordis" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-boot-hmr = { path = "../hmr" }
+dsh-host-plugin-inventory = { path = "../../host/plugin-inventory" }
 dsh-util-official-bundles = { path = "../../util/official-bundles" }
 dsh-util-plugin-detail = { path = "../../util/plugin-detail" }
 dsh-typert-protocol = { path = "../../typert/protocol" }

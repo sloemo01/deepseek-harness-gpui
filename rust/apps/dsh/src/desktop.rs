@@ -364,6 +364,14 @@ pub async fn run(
         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
     );
+    if let Some(manager) = plugin_manager.clone() {
+        // Packages installed outside the manager are classified on first sight.
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = manager.refresh_tier_index() {
+                tracing::warn!("plugin tier index refresh failed: {error}");
+            }
+        });
+    }
     let gateway = match async {
         if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
             install_remote_connection(&mut router, remote_connection)?;
