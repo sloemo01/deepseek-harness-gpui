@@ -239,6 +239,16 @@ unsafe fn delegate(this: &Object) -> *mut Delegate {
     unsafe { (*this.get_ivar::<*mut c_void>("state")).cast() }
 }
 
+unsafe fn delegate_ref(this: &Object) -> Option<&Delegate> {
+    let state = unsafe { delegate(this) };
+    (!state.is_null()).then(|| unsafe { &*state })
+}
+
+unsafe fn delegate_mut(this: &Object) -> Option<&mut Delegate> {
+    let state = unsafe { delegate(this) };
+    (!state.is_null()).then(|| unsafe { &mut *state })
+}
+
 fn accepts_bridge_message(source: &str, main_frame: bool, host: &Url, path: &str) -> bool {
     main_frame
         && allowed(source, host, NavigationPolicy::HostLocked)
@@ -247,7 +257,7 @@ fn accepts_bridge_message(source: &str, main_frame: bool, host: &Url, path: &str
 
 extern "C" fn script_message(this: &Object, _: Sel, _: id, message: id) {
     unsafe {
-        let state = &*delegate(this);
+        let Some(state) = delegate_ref(this) else { return };
         let Some(bridge) = &state.bridge else { return };
         let frame: id = msg_send![message, frameInfo];
         let main: BOOL = msg_send![frame, isMainFrame];
@@ -272,7 +282,7 @@ extern "C" fn script_message(this: &Object, _: Sel, _: id, message: id) {
 
 extern "C" fn policy(this: &Object, _: Sel, _: id, action: id, reply: *const c_void) {
     unsafe {
-        let state = &*delegate(this);
+        let Some(state) = delegate_ref(this) else { return };
         let request: id = msg_send![action, request];
         let frame: id = msg_send![action, targetFrame];
         let main: BOOL = if frame == nil {
@@ -295,7 +305,7 @@ extern "C" fn policy(this: &Object, _: Sel, _: id, action: id, reply: *const c_v
 
 extern "C" fn popup(this: &Object, _: Sel, _: id, _: id, action: id, _: id) -> id {
     unsafe {
-        let state = &*delegate(this);
+        let Some(state) = delegate_ref(this) else { return nil };
         let request: id = msg_send![action, request];
         let body: id = msg_send![request, HTTPBody];
         let stream: id = msg_send![request, HTTPBodyStream];
@@ -314,7 +324,7 @@ extern "C" fn popup(this: &Object, _: Sel, _: id, _: id, action: id, _: id) -> i
 
 extern "C" fn started(this: &Object, _: Sel, _: id, navigation: id) {
     unsafe {
-        let state = &mut *delegate(this);
+        let Some(state) = delegate_mut(this) else { return };
         state.navigation = navigation;
         let _ = state.events.try_send(Event::Changed {
             loading: true,
@@ -325,7 +335,7 @@ extern "C" fn started(this: &Object, _: Sel, _: id, navigation: id) {
 
 extern "C" fn changed(this: &Object, selector: Sel, _: id, navigation: id) {
     unsafe {
-        let state = &*delegate(this);
+        let Some(state) = delegate_ref(this) else { return };
         if state.navigation == navigation {
             let _ = state.events.try_send(Event::Changed {
                 loading: selector != sel!(webView:didFinishNavigation:),
@@ -337,7 +347,7 @@ extern "C" fn changed(this: &Object, selector: Sel, _: id, navigation: id) {
 
 extern "C" fn failed(this: &Object, _: Sel, _: id, navigation: id, error: id) {
     unsafe {
-        let state = &*delegate(this);
+        let Some(state) = delegate_ref(this) else { return };
         let code: isize = msg_send![error, code];
         if state.navigation == navigation && code != -999 {
             let _ = state.events.try_send(Event::Changed {
@@ -1022,7 +1032,9 @@ impl Drop for WebKit {
             let _: () = msg_send![self.view, setUIDelegate: nil];
             let _: () = msg_send![self.view, stopLoading];
             let _: () = msg_send![self.view, release];
-            drop(Box::from_raw(delegate(&*self.delegate)));
+            let state = delegate(&*self.delegate);
+            (*self.delegate).set_ivar::<*mut c_void>("state", std::ptr::null_mut());
+            drop(Box::from_raw(state));
             let _: () = msg_send![self.delegate, release];
         }
     }

@@ -254,7 +254,7 @@ pub(crate) fn ensure_mounted() {
     let queued = crate::platform::with_app(move |cx| {
         RUNTIME_MOUNTING.set(false);
         let (sender, receiver) = async_channel::unbounded();
-        let (bridge, messages) = async_channel::bounded(8);
+        let (bridge, messages) = async_channel::unbounded();
         let origin = url::Url::parse(&host).expect("Host origin");
         let page = Rc::new(RefCell::new(webkit::WebKit::host_overlay(
             origin, RUNTIME_PAGE, sender, bridge, cx, &cookie,
@@ -307,6 +307,20 @@ pub(crate) fn ensure_mounted() {
                     BridgePush::Theme { snapshot } => {
                         super::plugin_theme_native::apply(cx, &snapshot.to_string());
                     }
+                    BridgePush::ThemeDirty => {
+                        RUNTIME.with_borrow(|slot| {
+                            if let Some(runtime) = slot.as_ref()
+                                && !runtime.pending.borrow().values().any(|kind| matches!(kind, EvalKind::Theme))
+                            {
+                                evaluate(runtime, EvalKind::Theme, super::plugin_theme_native::expression());
+                            }
+                        });
+                    }
+                    BridgePush::Catalog { rows } => {
+                        if let Ok(reply) = serde_json::to_string(&rows) {
+                            read_catalog_reply(Some(reply));
+                        }
+                    }
                     BridgePush::HitRegions { rects } => {
                         let changed = RUNTIME.with_borrow(|slot| {
                             slot.as_ref().is_some_and(|runtime| {
@@ -349,6 +363,8 @@ struct HitRect {
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum BridgePush {
     Theme { snapshot: serde_json::Value },
+    ThemeDirty,
+    Catalog { rows: Vec<serde_json::Value> },
     HitRegions { rects: Vec<HitRect> },
 }
 
@@ -397,21 +413,11 @@ fn pump() -> bool {
             }
         }
     });
-    let _ = catalog();
     // The runtime is ready once it has listed its settings sections; ask
     // until it has, since only the settings page asks otherwise.
     if RUNTIME.with_borrow(|slot| slot.as_ref().is_some_and(|runtime| !runtime.ready.get())) {
         let _ = sections();
     }
-    #[cfg(target_os = "macos")]
-    RUNTIME.with_borrow(|slot| {
-        if let Some(runtime) = slot.as_ref()
-            && runtime.ready.get()
-            && !runtime.pending.borrow().values().any(|kind| matches!(kind, EvalKind::Theme))
-        {
-            evaluate(runtime, EvalKind::Theme, super::plugin_theme_native::expression());
-        }
-    });
     before != fingerprint()
 }
 
@@ -502,8 +508,14 @@ fn read_sections_reply(reply: Option<String>) {
         if let Some(runtime) = slot.as_ref() {
             let was = runtime.ready.replace(true);
             runtime.sections.borrow_mut().value = sections;
-            if !was && let Some(shown) = runtime.shown.borrow().clone() {
-                show(runtime, &shown);
+            if !was {
+                #[cfg(target_os = "macos")]
+                if !runtime.pending.borrow().values().any(|kind| matches!(kind, EvalKind::Theme)) {
+                    evaluate(runtime, EvalKind::Theme, super::plugin_theme_native::expression());
+                }
+                if let Some(shown) = runtime.shown.borrow().clone() {
+                    show(runtime, &shown);
+                }
             }
         }
     });
@@ -541,6 +553,7 @@ fn read_catalog_reply(reply: Option<String>) {
         if let Some(runtime) = slot.as_ref() {
             let mut cache = runtime.catalog.borrow_mut();
             let changed = cache.value != entries;
+            cache.at = crate::platform::date_now();
             cache.value = entries;
             changed
         } else {
