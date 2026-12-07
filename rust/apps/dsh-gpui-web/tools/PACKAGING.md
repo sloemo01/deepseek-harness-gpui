@@ -9,17 +9,19 @@ plugin payload — no source checkout, no first-run download).
 1. Build the release binaries:
 
    ```sh
-   cargo build --release --manifest-path rust/Cargo.toml \
+   cargo build --profile dist --manifest-path rust/Cargo.toml \
      -p dsh-gpui-web -p dsh-app-web \
      --features dsh-gpui-web/composer-e2e,dsh-gpui-web/agentation \
-     --target-dir <target-release-dir>
+     --target-dir <target-dir>
    ```
 
 2. Assemble the app bundle:
 
    ```sh
-   sh rust/apps/dsh-gpui-web/tools/build-dsh-app.sh <target-release-dir> <out-dir>
+   sh rust/apps/dsh-gpui-web/tools/build-dsh-app.sh <target-dir> <out-dir>
    ```
+
+   The `dist` profile (fat LTO, one codegen unit, stripped symbols) shortens the first launch after an install or update, when macOS reads the whole executable; `DSH_CARGO_PROFILE=release` packages a release build instead.
 
    Produces `<out-dir>/DSH.app`. Node and the npm plugin closure cache under
    `tools/.cache/` across builds.

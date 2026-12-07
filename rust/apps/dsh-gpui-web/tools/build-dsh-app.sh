@@ -2,15 +2,17 @@
 # Assemble DSH.app: the native UI, the host, the Node runtime and the plugin
 # payload, so the app never needs the source checkout or a first-run download.
 #
-#   build-dsh-app.sh <target-release-dir> <output-dir>
+#   build-dsh-app.sh <target-dir> <output-dir>
 #
-# <target-release-dir> holds release-built dsh-native and dsh (cargo build
-# --release --bin dsh-native --bin dsh). <output-dir> receives DSH.app, ready
+# <target-dir> holds dsh-native and dsh built with the `dist` profile (cargo
+# build --profile dist --bin dsh-native --bin dsh); DSH_CARGO_PROFILE names
+# another profile, such as release. <output-dir> receives DSH.app, ready
 # to sign with `codesign -f --deep -s - DSH.app`. Node and the npm plugin
 # closure are cached next to the script's work directory under .cache/.
 set -eu
 
-TARGET="${1:?target release dir}"
+TARGET="${1:?target dir}"
+PROFILE="${DSH_CARGO_PROFILE:-dist}"
 OUT="${2:?output dir}"
 NODE_VERSION="${DSH_NODE_VERSION:-v24.22.3-darwin-arm64}"
 CLOSURE_VERSION="${DSH_NPM_CLOSURE_VERSION:-latest}"
@@ -43,8 +45,8 @@ if [ ! -f "$closure/node_modules/@deepseek-ai/dsh/package.json" ]; then
   rm -rf "$tmp"
 fi
 
-cp "$TARGET/release/dsh-native" "$APP/Contents/MacOS/dsh-native"
-cp "$TARGET/release/dsh" "$APP/Contents/Resources/dsh"
+cp "$TARGET/$PROFILE/dsh-native" "$APP/Contents/MacOS/dsh-native"
+cp "$TARGET/$PROFILE/dsh" "$APP/Contents/Resources/dsh"
 rm -rf "$APP/Contents/Resources/runtime" "$APP/Contents/Resources/node_modules"
 mkdir -p "$APP/Contents/Resources/runtime"
 cp -R "$node_dir/bin" "$APP/Contents/Resources/runtime/bin"
