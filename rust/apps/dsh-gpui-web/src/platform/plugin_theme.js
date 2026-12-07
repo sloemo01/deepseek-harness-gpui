@@ -33,13 +33,31 @@
   const probe = document.createElement('span');
   probe.hidden = true;
   body.append(probe);
+  const pixel = document.createElement('canvas');
+  pixel.width = 1;
+  pixel.height = 1;
+  const pixelContext = pixel.getContext('2d', { willReadFrequently: true });
+  const normalizeColor = value => {
+    if (!pixelContext) return value;
+    // Canvas resolves the whole CSS Color 4 grammar into device pixels. The
+    // native parser consumes only legacy rgb/rgba triples, so this conversion
+    // is what preserves oklch(), color-mix(), color() and space-separated rgb().
+    pixelContext.fillStyle = '#000001';
+    pixelContext.fillStyle = value;
+    if (pixelContext.fillStyle === '#000001') return null;
+    pixelContext.clearRect(0, 0, 1, 1);
+    pixelContext.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pixelContext.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${Math.round((a / 255) * 1000) / 1000})`;
+  };
   try {
     const colors = {};
     for (const name of candidates) {
       const value = computed.getPropertyValue(name).trim();
       if (!CSS.supports('color', value)) continue;
       probe.style.setProperty('color', value, 'important');
-      colors[name] = getComputedStyle(probe).color;
+      const resolved = normalizeColor(getComputedStyle(probe).color);
+      if (resolved !== null) colors[name] = resolved;
     }
     const image = [computed.backgroundImage, rootStyle.backgroundImage]
       .map(value => /^url\("(.*)"\)$/.exec(value)?.[1])
