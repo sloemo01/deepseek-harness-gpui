@@ -228,7 +228,7 @@ export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: 
 /** One third-party registration of a slot GPUI does not host. */
 export interface UnhostedRow { slot: string; unhosted: UnhostedReason; key?: string; id?: string; module?: string }
 
-interface Stored {
+export interface Stored {
   component: unknown
   options: { key?: string; id?: string; order?: number; label?: string | (() => string); priority?: number }
   select?: (owner: object) => unknown
@@ -502,13 +502,13 @@ export class SurfaceHost {
     for (const listener of this.listeners) listener()
   }
 
-  /** Re-register the twins of `slot` from its current third-party entries. */
-  syncTwins(slot: MappedSlot): void {
+  /** Re-register the twins of `slot`; `include` overrides the third-party filter for split-ownership slots. */
+  syncTwins(slot: MappedSlot, include?: (entry: Stored) => boolean): void {
     if (this.ctx.get('slots') === undefined) return
     for (const dispose of this.twins.get(slot) ?? []) dispose()
     const disposers: (() => void)[] = []
     for (const entry of this.slots.entries(slot)) {
-      if (!isBridged(slot, entry)) continue
+      if (!(include?.(entry) ?? isBridged(slot, entry))) continue
       const inject = entry.inject
       const options = {
         name: mirrorKey(slot),

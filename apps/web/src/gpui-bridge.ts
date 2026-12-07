@@ -26,7 +26,7 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
+import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, Stored, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -34,6 +34,10 @@ const { createClientModuleSystem } = modulesClient
 const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
 /** Host route serving the composed client graph (`CLIENT_BOOT_ROUTE` in app-boot). */
 const CLIENT_BOOT_PATH = 'plugins-boot.json'
+/** Private mirror of `settings.section` for compositions whose settings shell owns that slot directly. */
+const SETTINGS_MIRROR_SLOT = 'gpui.bridge.settings.section'
+/** Settings pages the native shell draws itself; every other section is plugin content. */
+const NATIVE_SETTINGS_SECTIONS = new Set(['account', 'agent-presets', 'general', 'models', 'plugins', 'remote-connection'])
 
 interface HitRect { x: number; y: number; width: number; height: number }
 
@@ -261,7 +265,7 @@ function BridgeOutlet(props: OutletProps): ReactNode {
 }
 
 /** Renders the settings section the runtime document itself shows. */
-function SettingsOutlet({ renderFactorySlot }: OutletProps): ReactNode {
+function SettingsOutlet({ renderSlot }: OutletProps): ReactNode {
   useSyncExternalStore(
     (listener) => { shownListeners.add(listener); return () => { shownListeners.delete(listener) } },
     () => shownVersion,
@@ -270,7 +274,7 @@ function SettingsOutlet({ renderFactorySlot }: OutletProps): ReactNode {
   switch (shown.kind) {
     case 'settings.section':
       return createPortal(
-        renderFactorySlot('settings.section.view', { id: shown.id, close: () => { setShown(undefined) } }),
+        renderSlot(SETTINGS_MIRROR_SLOT, { close: () => { setShown(undefined) } }, { only: shown.id }),
         surfaceElement(),
         `${shown.kind}:${shown.id}`,
       )
@@ -290,6 +294,11 @@ function sectionRows(ctx: Context): SectionRow[] {
     }))
     .filter(row => row.id !== '')
     .sort((a, b) => a.order - b.order)
+}
+
+/** Whether a settings entry belongs in the bridge mirror rather than a native settings page. */
+function settingsSectionMirrored(entry: Stored): boolean {
+  return !NATIVE_SETTINGS_SECTIONS.has(entry.options.id ?? '')
 }
 
 /**
@@ -352,11 +361,27 @@ async function boot(ctx: Context): Promise<void> {
     SlimAnchorRoot as never,
   ) as never)
   slots.inject('gpui.bridge.outlet' as never, () => slots.register(
-    { name: 'gpui.bridge.outlet', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,
+    {
+      name: 'gpui.bridge.outlet',
+      id: 'gpui.plugin-bridge',
+      registrant: BRIDGE_REGISTRANT,
+      children: { ...mirrorChildren(), [SETTINGS_MIRROR_SLOT]: { kind: 'list', scope: 'root' } },
+    } as never,
     BridgeOutlet as never,
   ) as never)
+  ctx.effect(() => slots.onEntryError((key, _registration, error, info) => {
+    postNative({
+      kind: 'slotError',
+      key,
+      message: error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ''}` : String(error),
+      abdicated: info.abdicated,
+    })
+  }), 'gpui bridge: slot error diagnostics')
   ctx.on('slots/changed', (key: string) => {
-    if (key === 'settings.section') for (const listener of sectionListeners) listener()
+    if (key === 'settings.section') {
+      surfaces.syncTwins(key as MappedSlot, settingsSectionMirrored)
+      for (const listener of sectionListeners) listener()
+    }
     if (key in MAPPED_SLOTS) {
       surfaces.syncTwins(key as MappedSlot)
       for (const listener of sectionListeners) listener()
@@ -364,6 +389,7 @@ async function boot(ctx: Context): Promise<void> {
     publishCatalog()
   })
   for (const slot of Object.keys(MAPPED_SLOTS) as MappedSlot[]) surfaces.syncTwins(slot)
+  surfaces.syncTwins('settings.section' as MappedSlot, settingsSectionMirrored)
   await mountClient(ctx, host)
   publishCatalog()
   publishThemeDirty()

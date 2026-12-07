@@ -338,6 +338,9 @@ pub(crate) fn ensure_mounted() {
                             read_catalog_reply(Some(reply));
                         }
                     }
+                    BridgePush::SlotError { key, message, abdicated } => {
+                        log::warn!("plugin slot {key} failed{}: {message}", if abdicated { " and abdicated" } else { "" });
+                    }
                     BridgePush::HitRegions { rects } => {
                         let changed = RUNTIME.with_borrow(|slot| {
                             slot.as_ref().is_some_and(|runtime| {
@@ -383,6 +386,7 @@ enum BridgePush {
     ThemeDirty,
     Catalog { rows: Vec<serde_json::Value> },
     HitRegions { rects: Vec<HitRect> },
+    SlotError { key: String, message: String, abdicated: bool },
 }
 
 fn evaluate(runtime: &Runtime, kind: EvalKind, script: String) {
