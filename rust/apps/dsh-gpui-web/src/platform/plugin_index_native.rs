@@ -40,6 +40,7 @@ pub(crate) fn opening_screen_packages() -> Vec<String> {
             .get("opening_screen")
             .map(|owners| {
                 owners
+                    .as_slice()
                     .iter()
                     .map(|owner| owner.as_str().to_owned())
                     .collect()
@@ -52,6 +53,42 @@ pub(crate) fn opening_screen_packages() -> Vec<String> {
 /// Whether an enabled plugin was classified into `slot` at install time.
 pub(crate) fn slot_has_packages(slot: &str) -> bool {
     with_archived(|index| index.indexes.slot_id.contains_key(slot)).unwrap_or_default()
+}
+
+/// Where a slot's contributions must render.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Cascade {
+    /// No enabled package owns the slot, or every owner can use a native/JSC seat.
+    #[default]
+    NativeJsc,
+    /// At least one owner needs browser behavior, so the slot cascades into the shared client surface.
+    EmbeddedWeb,
+}
+
+/// The most demanding route any enabled package needs for `slot`.
+pub(crate) fn slot_cascade(slot: &str) -> Cascade {
+    with_archived(|index| {
+        let mut cascade = Cascade::NativeJsc;
+        let Some(owners) = index.indexes.slot_id.get(slot) else {
+            return cascade;
+        };
+        for owner in owners.as_slice() {
+            let Some(plugin) = index.plugins.get(owner.as_str()) else {
+                continue;
+            };
+            if plugin
+                .slot_routes
+                .as_slice()
+                .iter()
+                .filter(|route| route.slot.as_str() == slot)
+                .any(|route| matches!(route.route, tier_index::ArchivedRoute::Webview))
+            {
+                cascade = Cascade::EmbeddedWeb;
+            }
+        }
+        cascade
+    })
+    .unwrap_or_default()
 }
 
 pub(crate) fn plugin_count() -> usize {

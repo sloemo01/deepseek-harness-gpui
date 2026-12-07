@@ -22,6 +22,7 @@ export const MAPPED_SLOTS = {
   'conversation.session.header.utilities': 'list',
   'shell.overlay': 'list',
   'sidebar.panellist': 'list',
+  'sidebar.footer.action': 'list',
   'main': 'keyed',
   'conversation.session.panel.section': 'list',
   'plugins.bundle.config': 'keyed',
@@ -132,7 +133,6 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'sidebar': 'pending',
   'sidebar.brand.mark': 'pending',
   'sidebar.chat.conversation': 'pending',
-  'sidebar.footer.action': 'pending',
   'sidebar.panellist.actions': 'pending',
   'sidebar.panellist.trailing': 'pending',
   'sidebar.right.tab.document': 'pending',
@@ -706,6 +706,9 @@ export class SurfaceHost {
             ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
           : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
             ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
+          // Footer actions are a natural-height horizontal row across the sidebar foot.
+          : content.kind === 'slot' && content.slot === 'sidebar.footer.action'
+            ? { display: 'flex', width: '100%', verticalAlign: 'top' }
           // Content-height seats: GPUI sizes their frames from the measured height.
             : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
               ? {}

@@ -33,6 +33,7 @@ macro_rules! pattern {
 pattern!(REGISTRATION, r"\bslots\s*\.\s*(inject|register)\s*\(");
 pattern!(LEADING_LITERAL, r#"^\s*(['"`])([A-Za-z0-9_.:\-]+)['"`]"#);
 pattern!(NAME_FIELD, r#"\bname\s*:\s*['"`]([A-Za-z0-9_.:\-]+)['"`]"#);
+pattern!(DECLARATION_FIELD, r"\b(?:children|kind|scope)\s*:");
 pattern!(FUNCTION, r"\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(");
 pattern!(BINDING, r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=");
 pattern!(CLASS, r"\bclass\s+([A-Za-z_$][\w$]*)[^{;]*\{");
@@ -180,17 +181,17 @@ impl<'a> Source<'a> {
                 continue;
             }
             let argument = &self.raw[open + 1..end.saturating_sub(1).max(open + 1)];
-            let slot = if inject {
+            let registration = if inject {
                 LEADING_LITERAL
                     .captures(argument)
-                    .map(|capture| capture[2].to_owned())
+                    .map(|capture| (capture[2].to_owned(), false))
             } else {
-                self.declared_name(open + 1, end)
+                self.named_registration(open + 1, end)
             };
-            if let Some(slot) = slot {
+            if let Some((slot, declared)) = registration {
                 found.push(Registration {
                     slot,
-                    declared: !inject,
+                    declared,
                     span: (open, end),
                 });
             }
@@ -199,18 +200,22 @@ impl<'a> Source<'a> {
         found
     }
 
-    fn declared_name(&self, from: usize, end: usize) -> Option<String> {
+    fn named_registration(&self, from: usize, end: usize) -> Option<(String, bool)> {
         let bytes = self.code.as_bytes();
         let start = (from..end).find(|&at| !bytes[at].is_ascii_whitespace())?;
         if bytes[start] != b'{' {
             return None;
         }
         let object_end = close(bytes, start);
+        let depth_one = |at: usize| depth(bytes, start, at) == 1;
+        let declared = DECLARATION_FIELD
+            .captures_iter(&self.raw[start..object_end])
+            .any(|capture| depth_one(start + capture.get(0).expect("match").start()));
         NAME_FIELD
             .captures_iter(&self.raw[start..object_end])
             .find_map(|capture| {
                 let at = start + capture.get(0).expect("match").start();
-                (depth(bytes, start, at) == 1).then(|| capture[1].to_owned())
+                depth_one(at).then(|| (capture[1].to_owned(), declared))
             })
     }
 

@@ -82,6 +82,26 @@ fn a_slot_that_only_touches_the_provided_composer_anchors_routes_natively() {
 }
 
 #[test]
+fn indirect_injection_helpers_still_publish_the_slot_route() {
+    let routes = classify_source(
+        r#"
+function Button() { return h("button", null, "Map") }
+export function apply(ctx) {
+  const registerSafely = (slot, factory) => ctx.slots.inject(slot, factory);
+  registerSafely("sidebar.footer.action", () => ctx.slots.register({
+    name: "sidebar.footer.action",
+    id: "talk-map",
+  }, Button));
+}
+"#,
+    );
+    assert_eq!(routes.slot_routes.len(), 1);
+    assert_eq!(routes.slot_routes[0].slot, "sidebar.footer.action");
+    assert_eq!(routes.slots, ["sidebar.footer.action"]);
+    assert!(routes.slot_tiers.contains_key("sidebar.footer.action"));
+}
+
+#[test]
 fn page_patching_outside_slots_routes_the_page_to_the_web_client() {
     let routes = classify_source(
         r#"

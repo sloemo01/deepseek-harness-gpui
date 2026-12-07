@@ -815,7 +815,14 @@ pub(crate) fn catalog() -> Vec<SlotEntry> {
 
 /// Whether some third-party plugin registered into `slot`.
 pub(crate) fn has_slot(slot: &str) -> bool {
-    catalog().iter().any(|entry| entry.slot == slot) || crate::platform::plugin_index_native::slot_has_packages(slot)
+    if catalog().iter().any(|entry| entry.slot == slot) {
+        return true;
+    }
+    let classified = crate::platform::plugin_index_native::slot_has_packages(slot);
+    if classified && crate::platform::plugin_index_native::slot_cascade(slot) == crate::platform::plugin_index_native::Cascade::EmbeddedWeb {
+        ensure_mounted();
+    }
+    classified
 }
 
 /// Content size of surface `id` in CSS pixels, once attached.

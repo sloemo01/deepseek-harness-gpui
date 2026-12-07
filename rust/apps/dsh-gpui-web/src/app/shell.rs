@@ -459,6 +459,7 @@ impl Hero {
                     .pb(px(8.0))
                     .child(self.account.ui.read(cx).render_notices()),
             )
+            .children(self.sidebar_footer_actions(true))
             .child(self.sidebar_footer(cx))
     }
 
@@ -598,6 +599,7 @@ impl Hero {
                             ),
                     ),
             )
+            .children(self.sidebar_footer_actions(false))
             .child(self.account_launcher(false, cx))
     }
 
@@ -824,6 +826,33 @@ impl Hero {
                         .into_any_element()
                 },
             ))
+    }
+
+    /// Optional third-party actions above the sidebar foot, full-width as in
+    /// the original client.
+    fn sidebar_footer_actions(&self, wide: bool) -> Option<AnyElement> {
+        if !super::plugin_bridge::has_slot("sidebar.footer.action") {
+            return None;
+        }
+        let id = if wide { "sidebar-footer-actions" } else { "sidebar-footer-actions-rail" };
+        let height = super::plugin_bridge::measure(id)
+            .map_or(32.0, |(_, height)| height.max(1.0));
+        Some(
+            div()
+                .flex_none()
+                .w_full()
+                .h(px(height))
+                .child(super::plugin_bridge::surface(
+                    id.to_owned(),
+                    serde_json::json!({
+                        "kind": "slot",
+                        "slot": "sidebar.footer.action",
+                        "owner": { "wide": wide },
+                    })
+                    .to_string(),
+                ))
+                .into_any_element(),
+        )
     }
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
