@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 
 use gpui::{Bounds, IntoElement, ParentElement, Pixels, Styled, div};
 
-use crate::app::plugin_bridge::{PluginSection, SlotEntry};
+use crate::app::plugin_bridge::{CallbackHandler, PluginSection, SlotEntry, issued_callbacks};
 use wasm_bindgen::{JsCast, JsValue};
 
 /// Runtime page path, relative to the GPUI document.
@@ -377,6 +377,37 @@ fn mount_surface(id: &str) -> Option<Surface> {
     element.set_src(SURFACE_PAGE);
     document.body()?.append_child(&element).ok()?;
     Some(Surface { element, placed: RefCell::default(), attached: RefCell::default(), painted: Cell::new(false), measured: Cell::new((0.0, 0.0)) })
+}
+
+/// [`surface`] whose owner callbacks reach `handler`; `content` issues them as
+/// `{ "$callback": name }` markers in its `owner`. Painting it takes the
+/// runtime's queued calls and runs each, after the frame, through the handler
+/// of the surface that issued its name.
+pub(crate) fn surface_with_callbacks(id: String, content: String, handler: CallbackHandler) -> impl IntoElement {
+    thread_local! {
+        static HANDLERS: RefCell<std::collections::HashMap<String, (String, CallbackHandler)>> = RefCell::default();
+    }
+    HANDLERS.with_borrow_mut(|handlers| handlers.insert(id.clone(), (content.clone(), handler)));
+    div().size_full().child(surface(id, content)).child(gpui::canvas(
+        |_, _, _| {},
+        |_, (), _, cx| {
+            let Some(calls) = runtime_bridge().and_then(|bridge| call(&bridge, "takeCallbacks", None)) else { return };
+            for row in js_sys::Array::from(&calls).iter() {
+                let (Some(surface), Some(name)) = (text(&row, "surface"), text(&row, "name")) else { continue };
+                let Some((content, handler)) = HANDLERS.with_borrow(|handlers| handlers.get(&surface).cloned()) else { continue };
+                if !issued_callbacks(&content).contains(&name) {
+                    continue;
+                }
+                let args = js_sys::Reflect::get(&row, &JsValue::from_str("args"))
+                    .ok()
+                    .and_then(|args| js_sys::JSON::stringify(&args).ok())
+                    .and_then(|json| json.as_string())
+                    .and_then(|json| serde_json::from_str::<Vec<serde_json::Value>>(&json).ok())
+                    .unwrap_or_default();
+                cx.defer(move |cx| handler(&name, &args, cx));
+            }
+        },
+    ).absolute().size_0())
 }
 
 /// The area surface `id` covers, showing `content` (the JSON of a runtime

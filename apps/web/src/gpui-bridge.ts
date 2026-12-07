@@ -26,7 +26,7 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { MappedSlot, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
+import type { CallbackCall, MappedSlot, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -69,6 +69,8 @@ interface PluginBridge {
   measureSelf(): ReturnType<SurfaceHost['measure']>
   /** Session whose scope session-scoped plugin entries render in. */
   setSession(id: string | undefined): void
+  /** Owner callbacks plugin entries called since the last take; GPUI handles each by its issued name. */
+  takeCallbacks(): CallbackCall[]
 }
 
 let shown: SurfaceContent | undefined
@@ -221,6 +223,7 @@ const bridge: PluginBridge = {
   measure: id => surfaces.measure(id),
   attachSelf: content => surfaces.attachSelf(content),
   measureSelf: () => surfaces.measureSelf(),
+  takeCallbacks: () => surfaces.takeCallbacks(),
   setSession(id) {
     if (surfaces.session === id) return
     surfaces.session = id

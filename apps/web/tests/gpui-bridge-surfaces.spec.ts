@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { CLIENT_SLOT_API } from '@deepseek-ai/dsh-cordis-client-runner/src/client/slot-catalog.ts'
-import { MAPPED_SLOTS, UNHOSTED_SLOTS, mirrorChildren, mirrorKey } from '../src/gpui-bridge-surfaces.ts'
+import { MAPPED_SLOTS, UNHOSTED_SLOTS, mirrorChildren, mirrorKey, resolveCallbacks } from '../src/gpui-bridge-surfaces.ts'
 
 describe('GPUI bridge mapped slots', () => {
   it('mirrors the Models footer so provider sign-in cards reach the GPUI Models section', () => {
@@ -28,5 +28,22 @@ describe('GPUI bridge mapped slots', () => {
   it('lists only slots the client catalog declares as unhosted', () => {
     const declared = new Set(CLIENT_SLOT_API.map(entry => entry.key))
     expect(Object.keys(UNHOSTED_SLOTS).filter(key => !declared.has(key))).toEqual([])
+  })
+})
+
+describe('GPUI bridge owner callbacks', () => {
+  it('turns only callback markers into functions that report their name and JSON arguments', () => {
+    const calls: [string, unknown[]][] = []
+    const owner = resolveCallbacks(
+      { packageName: 'pkg', onDismiss: { $callback: 'dismiss' }, nested: { onOpen: { $callback: 'open' } }, plain: { $callback: 1 } },
+      (name, args) => { calls.push([name, args]) },
+    )
+    expect(owner.packageName).toBe('pkg')
+    expect(owner.plain).toEqual({ $callback: 1 })
+    ;(owner.onDismiss as () => void)()
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    ;((owner.nested as { onOpen: (...args: unknown[]) => void }).onOpen)(true, { a: 1 }, cyclic)
+    expect(calls).toEqual([['dismiss', []], ['open', [true, { a: 1 }, null]]])
   })
 })

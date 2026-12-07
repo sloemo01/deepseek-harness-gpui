@@ -25,6 +25,7 @@ export const MAPPED_SLOTS = {
   'main': 'keyed',
   'conversation.session.panel.section': 'list',
   'plugins.bundle.config': 'keyed',
+  'plugins.bundle.activation': 'keyed',
   'conversation.input.overlay': 'list',
   'sidebar.right.tab.guide': 'chain',
   'conversation.view': 'list',
@@ -35,6 +36,7 @@ export const MAPPED_SLOTS = {
   'plugins.detail.badge': 'list',
   'plugins.detail.section': 'list',
   'shell.bottom': 'single',
+  'sidebar.brand.name': 'single',
 } as const
 
 /**
@@ -107,7 +109,6 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'forge.review.conversation': 'pending',
   'main.conversation': 'pending',
   'plugins.add.actions': 'pending',
-  'plugins.bundle.activation': 'pending',
   'plugins.tab': 'pending',
   'rightbar': 'pending',
   'rightbar.session': 'pending',
@@ -130,7 +131,6 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'shell.quota-notice': 'pending',
   'sidebar': 'pending',
   'sidebar.brand.mark': 'pending',
-  'sidebar.brand.name': 'pending',
   'sidebar.chat.conversation': 'pending',
   'sidebar.footer.action': 'pending',
   'sidebar.panellist.actions': 'pending',
@@ -234,8 +234,33 @@ export function isThirdParty(entry: Pick<Stored, 'module' | 'registrant'>): bool
 
 interface Surface {
   content: SurfaceContent
+  /** `content.owner` with its callback markers replaced by queueing functions; kept so their identity is stable across renders. */
+  owner: Record<string, unknown>
   container: HTMLElement
   dispose: () => void
+}
+
+/** One owner callback a plugin entry called, waiting for GPUI to take it. */
+export interface CallbackCall { surface: string; name: string; args: unknown[] }
+
+/** Most calls held for GPUI between two takes; older ones are dropped. */
+const CALLBACK_QUEUE_LIMIT = 64
+
+/** Whether `value` is a callback marker: `{ $callback: name }` standing for an owner function GPUI handles. */
+function isCallbackMarker(value: unknown): value is { $callback: string } {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    && Object.keys(value).length === 1 && typeof (value as { $callback?: unknown }).$callback === 'string'
+}
+
+/** `args` as JSON values; events and other non-serializable arguments become null. */
+function jsonArgs(args: unknown[]): unknown[] {
+  return args.map((arg) => {
+    try {
+      return JSON.parse(JSON.stringify(arg) ?? 'null') as unknown
+    } catch {
+      return null
+    }
+  })
 }
 
 /** Nearest ancestor that generates a box (`display: contents` elements do not). */
@@ -312,11 +337,29 @@ function viewOwner(): Record<string, unknown> {
 
 const OVERLAY_SLOTS: ReadonlySet<MappedSlot> = new Set(['shell.overlay', 'conversation.input.overlay'])
 
+/**
+ * `owner` with every callback marker `{ $callback: name }` replaced by a
+ * function that reports `name` and its JSON arguments to `call`.
+ */
+export function resolveCallbacks(owner: Record<string, unknown>, call: (name: string, args: unknown[]) => void): Record<string, unknown> {
+  const resolve = (value: unknown): unknown => {
+    if (isCallbackMarker(value)) {
+      const name = value.$callback
+      return (...args: unknown[]) => { call(name, jsonArgs(args)) }
+    }
+    if (Array.isArray(value)) return value.map(resolve)
+    if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]))
+    return value
+  }
+  return resolve(owner) as Record<string, unknown>
+}
+
 /** Runtime state for every attached surface and the mirror twins. */
 export class SurfaceHost {
   private readonly surfaces = new Map<string, Surface>()
   private readonly twins = new Map<MappedSlot, (() => void)[]>()
   private readonly listeners = new Set<() => void>()
+  private readonly calls: CallbackCall[] = []
   private version = 0
   /** Never aborted: GPUI-hosted tabs live as long as the runtime page. */
   private readonly lifetime = new AbortController()
@@ -332,6 +375,23 @@ export class SurfaceHost {
   /** Re-render every attached surface. */
   refresh(): void {
     this.bump()
+  }
+
+  /**
+   * `owner` with every callback marker replaced by a function that queues the
+   * call for GPUI. Only the names the owner itself issued become functions, so
+   * GPUI receives no call it did not hand out.
+   */
+  private resolveOwner(id: string, owner: Record<string, unknown> | undefined): Record<string, unknown> {
+    return resolveCallbacks(owner ?? {}, (name, args) => {
+      if (this.calls.length >= CALLBACK_QUEUE_LIMIT) this.calls.shift()
+      this.calls.push({ surface: id, name, args })
+    })
+  }
+
+  /** Owner callbacks called since the last take, oldest first. */
+  takeCallbacks(): CallbackCall[] {
+    return this.calls.splice(0)
   }
 
   private bump(): void {
@@ -436,7 +496,7 @@ export class SurfaceHost {
       container.id = 'dsh-plugin-surface'
       target.body.append(container)
     }
-    this.surfaces.set(id, { content, container, dispose: mirrorDocument(document, target, frame ?? undefined) })
+    this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: mirrorDocument(document, target, frame ?? undefined) })
     this.bump()
     return true
   }
@@ -486,7 +546,7 @@ export class SurfaceHost {
       container.id = 'dsh-plugin-surface'
       document.body.append(container)
     }
-    this.surfaces.set(id, { content, container, dispose: () => {} })
+    this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: () => {} })
     this.bump()
     return true
   }
@@ -528,12 +588,12 @@ export class SurfaceHost {
     const titles = this.titleKeys().map(key => createElement('span', { key, 'data-title-key': key },
       renderSlot(mirrorKey('sidebar.right.pane.tab.title'), {}, { entryKey: key, hookContext: tabHookContext(key, true, this.lifetime.signal) })))
     return [createPortal(titles, titleElement(), 'titles'), ...[...this.surfaces].map(([id, surface]) => {
-      const { content } = surface
+      const { content, owner } = surface
       const body = content.kind === 'settings.section'
         ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
         : content.slot === 'sidebar.right.tab.guide'
           ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo() })
-          : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : content.owner ?? {}, {
+          : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : owner, {
             ...content.key === undefined ? {} : { entryKey: content.key },
             ...content.only === undefined ? {} : { only: content.only },
             ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
@@ -545,10 +605,13 @@ export class SurfaceHost {
         ? { display: 'contents' }
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
           ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
+          // The brand name occupant owns its width; GPUI sizes the seat from the measured width.
+          : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
+            ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap' }
           // Content-height seats: GPUI sizes their frames from the measured height.
-          : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom'].includes(content.slot)
-            ? {}
-            : { height: '100%' }
+            : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom'].includes(content.slot)
+              ? {}
+              : { height: '100%' }
       const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)
       const reference = this.sessionReference
       const shown = !scoped ? body : reference === undefined ? null : createElement(SessionProvider, { session: reference, children: body })

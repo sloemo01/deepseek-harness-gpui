@@ -363,6 +363,11 @@ impl Hero {
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
         let version: SharedString = env!("DSH_BUILD_LABEL").into();
+        // A plugin's sidebar.brand.name entry replaces the local-build name,
+        // as wide as its content measures.
+        let brand_name = super::plugin_bridge::has_slot("sidebar.brand.name").then(|| {
+            super::plugin_bridge::measure("sidebar-brand-name").map_or(1.0, |(width, _)| width.max(1.0))
+        });
         div()
             .flex()
             .flex_col()
@@ -388,7 +393,15 @@ impl Hero {
                             .gap(px(5.0))
                             .opacity(enter_opacity)
                             .child(FishLogo::new(sb::BRAND_MARK))
-                            .child(
+                            .when_some(brand_name, |identity, width| {
+                                identity.child(div().flex_none().w(px(width)).h(px(sb::BRAND_MARK)).child(
+                                    super::plugin_bridge::surface(
+                                        "sidebar-brand-name".to_owned(),
+                                        serde_json::json!({ "kind": "slot", "slot": "sidebar.brand.name" }).to_string(),
+                                    ),
+                                ))
+                            })
+                            .when(brand_name.is_none(), |identity| identity.child(
                                 div()
                                     .flex()
                                     .flex_col()
@@ -425,7 +438,7 @@ impl Hero {
                                                     .child(SharedString::from(glyph.to_string()))
                                             })),
                                     ),
-                            ),
+                            )),
                     )
                     .child(self.sidebar_toggle(cx)),
             )

@@ -1976,6 +1976,60 @@ impl PluginManagerSurface {
             }
             View::List | View::More => {}
         }
+        // A plugin's activation entry for the bundle just enabled, while that
+        // bundle stays enabled and settled; the renderer seats it below the
+        // Installed list.
+        let snapshot = self.manager.snapshot();
+        if let Some(name) = self.activated.clone()
+            && slot_entries.iter().any(|entry| {
+                entry.slot == "plugins.bundle.activation" && entry.key.as_deref() == Some(name.as_str())
+            })
+            && snapshot.packages.iter().any(|pkg| pkg.name == name && pkg.enabled)
+            && !snapshot.busy.contains(&name)
+        {
+            let content = json!({
+                "kind": "slot",
+                "slot": "plugins.bundle.activation",
+                "key": name,
+                "owner": {
+                    "packageName": name,
+                    "onDismiss": { "$callback": "dismiss" },
+                    "onOpenDetails": { "$callback": "openDetails" },
+                },
+            });
+            let page = cx.weak_entity();
+            let from_more = matches!(self.navigation.view, View::More);
+            let handler: super::plugin_bridge::CallbackHandler = {
+                let name = name.clone();
+                Rc::new(move |callback, _, cx| {
+                    let _ = page.update(cx, |page, cx| {
+                        page.activated = None;
+                        if callback == "openDetails" {
+                            page.navigation.set_view(View::Package {
+                                name: name.clone(),
+                                origin: Origin { from_more, return_tab: None },
+                            });
+                            page.ensure_inputs(cx);
+                        }
+                        cx.notify();
+                    });
+                })
+            };
+            let id = format!("bundle-activation-{name}");
+            let measured = super::plugin_bridge::measure(&id);
+            let height = measured.map_or(1.0, |(_, height)| height.max(1.0));
+            slots.bundle_activations.insert(
+                name,
+                vec![gpui::div()
+                    .w_full()
+                    .h(gpui::px(height))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .child(super::plugin_bridge::surface_with_callbacks(id, content.to_string(), handler))
+                    .into_any_element()],
+            );
+        }
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
                 super::voice_settings::BUNDLE.to_owned(),
@@ -2192,8 +2246,25 @@ impl PluginManagerSurface {
 
     fn gesture(&mut self, gesture: PageGesture, cx: &mut Context<Self>) {
         match gesture {
-            PageGesture::Manager(action) => self.act(action, cx),
+            PageGesture::Manager(action) => {
+                // The oracle offers a bundle's activation entry right after
+                // enabling it, from its switch or from the install dialog.
+                match &action {
+                    Action::SetEnabled { package, enabled } => {
+                        self.activated = enabled.then(|| package.clone());
+                    }
+                    Action::EnableInstalled => {
+                        self.activated = self.manager.snapshot().install.installed.clone();
+                    }
+                    _ => {}
+                }
+                self.act(action, cx)
+            }
             PageGesture::Navigate(view) => {
+                // Opening a package card dismisses a pending activation entry.
+                if matches!(view, View::Package { .. }) {
+                    self.activated = None;
+                }
                 self.navigation.set_view(view);
                 cx.notify();
                 self.ensure_inputs(cx);

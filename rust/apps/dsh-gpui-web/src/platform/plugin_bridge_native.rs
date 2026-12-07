@@ -4,7 +4,9 @@
 //! JavaScript evaluations; render code reads only their cached replies.
 //! While the runtime lives, a 250 ms pump drains replies and polls
 //! measurements, and repaints only when a cached reply changed, so an idle
-//! window with plugin surfaces draws no frames.
+//! window with plugin surfaces draws no frames. Owner callbacks a surface
+//! issues as `{ "$callback": name }` markers come back through the same pump
+//! and reach the handler the surface was drawn with.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -13,7 +15,7 @@ use std::rc::Rc;
 use dsh_client_ui_sidebar_browser::units::u169b::webkit;
 use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, div, px};
 
-use crate::app::plugin_bridge::{PluginSection, SlotEntry};
+use crate::app::plugin_bridge::{CallbackHandler, PluginSection, SlotEntry, issued_callbacks};
 
 const RUNTIME_PAGE: &str = "/gpui/plugin-runtime.html";
 const SURFACE_PAGE: &str = "/gpui/plugin-runtime.html?standaloneSurface=1";
@@ -67,6 +69,7 @@ enum EvalKind {
 }
 
 struct Surface {
+    id: String,
     page: Page,
     receiver: async_channel::Receiver<webkit::Event>,
     attached: RefCell<Option<String>>,
@@ -85,7 +88,15 @@ struct Surface {
 enum SurfaceEvalKind {
     Attach { content: String },
     Measure,
+    Callbacks,
     Ignore,
+}
+
+/// One owner callback call waiting for its handler.
+struct CallbackCall {
+    surface: String,
+    name: String,
+    args: Vec<serde_json::Value>,
 }
 
 enum SurfaceEntry {
@@ -101,6 +112,8 @@ thread_local! {
     static MODAL: Cell<bool> = const { Cell::new(false) };
     static SURFACES: RefCell<HashMap<String, SurfaceEntry>> = RefCell::default();
     static SESSION_VALUE: RefCell<Option<String>> = const { RefCell::new(None) };
+    static HANDLERS: RefCell<HashMap<String, CallbackHandler>> = RefCell::default();
+    static CALLS: RefCell<Vec<CallbackCall>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(crate) fn set_modal(modal: bool) {
@@ -221,7 +234,8 @@ pub(crate) fn ensure_mounted() {
                 cx.background_executor().timer(PUMP).await;
                 let alive = cx.update(|cx| {
                     let alive = RUNTIME.with_borrow(Option::is_some);
-                    if alive && pump() {
+                    let changed = alive && pump();
+                    if alive && (dispatch_callbacks(cx) || changed) {
                         for window in cx.windows() {
                             let _ = window.update(cx, |_, window, _| window.refresh());
                         }
@@ -281,6 +295,7 @@ fn pump() -> bool {
             if let SurfaceEntry::Ready(surface) = surface {
                 read_measurements(surface);
                 let _ = measure_ready(surface);
+                take_callbacks(surface);
             }
         }
     });
@@ -483,12 +498,55 @@ fn read_measurements(surface: &Surface) {
                         }
                     }
                     SurfaceEvalKind::Measure => read_surface_measure(surface, reply),
+                    SurfaceEvalKind::Callbacks => read_callbacks(surface, reply),
                     SurfaceEvalKind::Ignore => {}
                 }
             }
             _ => {}
         }
     }
+}
+
+/// Ask surface `surface` for the owner callbacks called since the last take,
+/// when it has a handler and its attached content issues any.
+fn take_callbacks(surface: &Surface) {
+    if !HANDLERS.with_borrow(|handlers| handlers.contains_key(&surface.id))
+        || !surface.attached.borrow().as_deref().is_some_and(|content| content.contains("\"$callback\""))
+        || surface.pending.borrow().values().any(|kind| matches!(kind, SurfaceEvalKind::Callbacks))
+    {
+        return;
+    }
+    evaluate_surface(surface, SurfaceEvalKind::Callbacks, bridge_expression("b.takeCallbacks?b.takeCallbacks():[]"));
+}
+
+/// Queue the calls in a `takeCallbacks` reply whose names the attached content issued.
+fn read_callbacks(surface: &Surface, reply: Option<String>) {
+    let Some(reply) = reply else { return };
+    let Ok(serde_json::Value::Array(rows)) = serde_json::from_str::<serde_json::Value>(&reply) else { return };
+    let issued = surface.attached.borrow().as_deref().map(issued_callbacks).unwrap_or_default();
+    CALLS.with_borrow_mut(|calls| {
+        for row in rows {
+            let Some(name) = row.get("name").and_then(|name| name.as_str()) else { continue };
+            if !issued.iter().any(|issued| issued == name) {
+                continue;
+            }
+            let args = row.get("args").and_then(|args| args.as_array()).cloned().unwrap_or_default();
+            calls.push(CallbackCall { surface: surface.id.clone(), name: name.to_owned(), args });
+        }
+    });
+}
+
+/// Run every queued callback call through its surface's handler.
+/// @returns whether any ran.
+fn dispatch_callbacks(cx: &mut gpui::App) -> bool {
+    let calls = CALLS.with_borrow_mut(std::mem::take);
+    let mut ran = false;
+    for call in calls {
+        let Some(handler) = HANDLERS.with_borrow(|handlers| handlers.get(&call.surface).cloned()) else { continue };
+        handler(&call.name, &call.args, cx);
+        ran = true;
+    }
+    ran
 }
 
 fn evaluate_surface(surface: &Surface, kind: SurfaceEvalKind, script: String) {
@@ -779,6 +837,7 @@ fn queue_surface(id: &str) {
                 surfaces.insert(
                     id_for_page,
                     SurfaceEntry::Ready(Surface {
+                        id: id_owned.clone(),
                         page,
                         receiver,
                         attached: RefCell::default(),
@@ -813,6 +872,13 @@ fn attach(id: &str, content: &str, surface: &Surface) {
     let _ = id;
 }
 
+/// [`surface`] whose owner callbacks reach `handler`; `content` issues them as
+/// `{ "$callback": name }` markers in its `owner`.
+pub(crate) fn surface_with_callbacks(id: String, content: String, handler: CallbackHandler) -> impl IntoElement {
+    HANDLERS.with_borrow_mut(|handlers| handlers.insert(id.clone(), handler));
+    surface(id, content)
+}
+
 /// The area surface `id` covers, showing `content` (the JSON of a runtime
 /// `SurfaceContent`) there while painted.
 pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
@@ -843,8 +909,13 @@ pub(crate) fn surface(id: String, content: String) -> impl IntoElement {
                 {
                     window.request_animation_frame();
                 }
+                // A seat scrolled or clipped out of view keeps its view, hidden,
+                // so the sweep does not drop and remount it every frame.
+                surface.painted.set(true);
+                surface.last_painted.set(crate::platform::date_now());
                 let visible = bounds.intersect(&hitbox.content_mask.bounds);
                 if visible.is_empty() {
+                    surface.page.borrow_mut().hide();
                     return;
                 }
                 surface.bounds.set(Some(visible));
