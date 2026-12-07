@@ -9,6 +9,17 @@ use crate::theme::{Appearance, Theme};
 /// Chrome's caret spends half a second visible and half a second hidden.
 const BLINK: Duration = Duration::from_millis(500);
 
+/// In the native build a caret left still for 10 s stops blinking and stays
+/// drawn, as GTK's default `gtk-cursor-blink-timeout` does. Each blink is a
+/// GPU frame, and the macOS Metal driver keeps about 150 MiB charged to the
+/// process until the GPU has been idle for 2-3 s, so an endless blink pins
+/// that memory. The browser build keeps blinking, as the page's own text
+/// fields do.
+#[cfg(not(target_arch = "wasm32"))]
+const BLINKS: Option<u128> = Some(10_000 / BLINK.as_millis());
+#[cfg(target_arch = "wasm32")]
+const BLINKS: Option<u128> = None;
+
 /// Blink state of one text field's caret.
 pub struct Caret {
     at: (usize, usize),
@@ -34,7 +45,8 @@ impl Caret {
 
     /// Update the blink while painting and return whether to draw the caret.
     /// `active` is false while the field has no caret, which stops the timer.
-    /// A change of `at` (caret offset and text length) restarts the blink.
+    /// A change of `at` (caret offset and text length) restarts the blink,
+    /// which ends, caret shown, after [`BLINKS`] blinks.
     /// `caret` returns this state from its owner.
     pub fn blink<V: 'static>(
         &mut self,
@@ -51,12 +63,16 @@ impl Caret {
             self.at = at;
             self.on = true;
             self.timer = Some(cx.spawn(async move |owner, cx| {
-                loop {
+                let blinks = BLINKS.unwrap_or(u128::MAX);
+                for blink in 1..=blinks {
                     cx.background_executor().timer(BLINK).await;
                     let alive = owner.update(cx, |owner, cx| {
                         let caret = caret(owner);
-                        caret.on = !caret.on;
-                        cx.notify();
+                        let on = blink == blinks || !caret.on;
+                        if caret.on != on {
+                            caret.on = on;
+                            cx.notify();
+                        }
                     });
                     if alive.is_err() {
                         break;
