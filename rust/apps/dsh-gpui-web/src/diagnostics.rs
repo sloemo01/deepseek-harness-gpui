@@ -487,8 +487,9 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"pluginSurfaces\":{}",
+        ",\"pluginSurfaces\":{},\"pluginUnhosted\":{}",
         crate::app::plugin_bridge::surfaces_report(),
+        crate::app::plugin_bridge::unhosted_report(),
     )
     .expect("writing to a String cannot fail");
     write!(

@@ -125,6 +125,17 @@ async fn run(
         };
         result.map_err(|error| error.context(format!("replay step {}", index + 1)))?;
     }
+    if options.snap.is_some() {
+        // The report shows the plugin runtime's last answer; ask it again so
+        // the snapshot reflects registrations made during the replay.
+        window.update(|_, _| {
+            crate::app::plugin_bridge::unhosted_report();
+        })?;
+        window
+            .background_executor()
+            .timer(Duration::from_millis(500))
+            .await;
+    }
     window.update(|window, cx| -> gpui::Result<()> {
         if let Some(path) = &options.tree {
             let tree = window.inspect_element_tree(cx);

@@ -237,6 +237,11 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
 
 /// Hides the surface when no viewport painted it this frame. Must be painted
 /// after every viewport.
+/// Unhosted plugin entries for diagnostic snapshots; the Web build reports none.
+pub(crate) fn unhosted_report() -> serde_json::Value {
+    serde_json::Value::Array(Vec::new())
+}
+
 /// Plugin surfaces for diagnostic snapshots; the Web build reports none.
 pub(crate) fn surfaces_report() -> serde_json::Value {
     serde_json::Value::Array(Vec::new())

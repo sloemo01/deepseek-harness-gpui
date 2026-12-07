@@ -34,7 +34,132 @@ export const MAPPED_SLOTS = {
   'plugins.detail.actions': 'list',
   'plugins.detail.badge': 'list',
   'plugins.detail.section': 'list',
+  'shell.bottom': 'single',
 } as const
+
+/**
+ * Why GPUI does not host a slot's third-party entries: `wrapper` slots wrap
+ * the original's React components, which GPUI does not render; `pending`
+ * slots have a GPUI seat whose plugin entries GPUI does not show yet. Every
+ * slot of the client slot catalog is either mapped or listed here.
+ */
+export type UnhostedReason = 'wrapper' | 'pending'
+
+/** Client slots GPUI does not host, by reason. */
+export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
+  'contextMenu.content': 'pending',
+  'contextMenu.icon': 'pending',
+  'conversation.approval.detail': 'pending',
+  'conversation.chat.aside': 'pending',
+  'conversation.chat.assistant-actions': 'pending',
+  'conversation.chat.commandview': 'pending',
+  'conversation.chat.flow': 'pending',
+  'conversation.chat.markdown.fence': 'wrapper',
+  'conversation.chat.message.images': 'pending',
+  'conversation.chat.node': 'pending',
+  'conversation.chat.reasoning.body': 'pending',
+  'conversation.chat.text-interaction': 'pending',
+  'conversation.chat.turnTail': 'pending',
+  'conversation.chat.user.before': 'pending',
+  'conversation.chat.user.images': 'pending',
+  'conversation.composer': 'pending',
+  'conversation.composer.bar': 'pending',
+  'conversation.composer.dock': 'pending',
+  'conversation.header': 'pending',
+  'conversation.header.leading': 'pending',
+  'conversation.hero.agentPreset': 'pending',
+  'conversation.hero.brand.mark': 'pending',
+  'conversation.hero.frame': 'wrapper',
+  'conversation.hero.options': 'pending',
+  'conversation.hero.workspace': 'pending',
+  'conversation.hero.workspace.directoryFlow': 'pending',
+  'conversation.input.activity': 'pending',
+  'conversation.input.attachments': 'pending',
+  'conversation.input.dock': 'pending',
+  'conversation.input.left': 'pending',
+  'conversation.input.model': 'pending',
+  'conversation.input.model.label': 'pending',
+  'conversation.input.model.options': 'pending',
+  'conversation.input.model.pane': 'pending',
+  'conversation.input.permission': 'pending',
+  'conversation.input.placeholder': 'pending',
+  'conversation.input.plan': 'pending',
+  'conversation.input.right': 'pending',
+  'conversation.plan-review.actions': 'pending',
+  'conversation.session': 'pending',
+  'conversation.session.header': 'pending',
+  'conversation.session.header.actions': 'pending',
+  'conversation.session.header.corner': 'pending',
+  'conversation.session.header.lineage': 'pending',
+  'conversation.session.header.views.actions': 'pending',
+  'conversation.session.panel.environment.row': 'pending',
+  'conversation.session.panel.indicator': 'pending',
+  'conversation.session.panel.section.actions': 'pending',
+  'conversation.trajectory.images': 'pending',
+  'conversation.user.text.node': 'pending',
+  'deliverables.file.actions': 'pending',
+  'deliverables.review.file.actions': 'pending',
+  'forge.change-request.card.actions': 'pending',
+  'forge.changes.file.menu': 'pending',
+  'forge.changes.toolbar': 'pending',
+  'forge.diff.comment.actions': 'pending',
+  'forge.diff.line.annotation': 'pending',
+  'forge.review.conversation': 'pending',
+  'main.conversation': 'pending',
+  'plugins.add.actions': 'pending',
+  'plugins.bundle.activation': 'pending',
+  'plugins.tab': 'pending',
+  'rightbar': 'pending',
+  'rightbar.session': 'pending',
+  'root': 'pending',
+  'settings.action': 'pending',
+  'settings.close': 'pending',
+  'settings.general.item': 'pending',
+  'settings.header': 'pending',
+  'settings.launcher': 'pending',
+  'settings.launcher.notifications': 'pending',
+  'settings.models.provider-card': 'pending',
+  'settings.models.sign-in': 'pending',
+  'settings.notice': 'pending',
+  'settings.onboarding': 'pending',
+  'settings.remoteConnection.content': 'pending',
+  'settings.remoteConnection.extensions': 'pending',
+  'settings.section.icon': 'pending',
+  'settings.trigger': 'pending',
+  'shell.leading': 'pending',
+  'shell.quota-notice': 'pending',
+  'sidebar': 'pending',
+  'sidebar.brand.mark': 'pending',
+  'sidebar.brand.name': 'pending',
+  'sidebar.chat.conversation': 'pending',
+  'sidebar.footer.action': 'pending',
+  'sidebar.panellist.actions': 'pending',
+  'sidebar.panellist.trailing': 'pending',
+  'sidebar.right.tab.document': 'pending',
+  'sidebar.right.tab.document.action': 'pending',
+  'sidebar.right.tab.document.actions': 'pending',
+  'sidebar.right.tab.document.office.pdf': 'pending',
+  'sidebar.right.tab.document.unpreviewable': 'pending',
+  'sidebar.right.tab.files.actions': 'pending',
+  'sidebar.right.tab.guide.actions': 'pending',
+  'sidebar.right.tab.guide.entry': 'pending',
+  'sidebar.right.tab.menu.item': 'pending',
+  'sidebar.session.action': 'wrapper',
+  'sidebar.session.row.hover': 'pending',
+  'sidebar.session.row.leading': 'pending',
+  'sidebar.session.row.trailing': 'pending',
+  'sidebar.settings': 'pending',
+  'sidebar.toggle.badge': 'pending',
+  'sidebar.workspaces': 'pending',
+  'sidebar.workspaces.directoryFlow': 'pending',
+  'sidebar.workspaces.session.menu.item': 'pending',
+  'sidebar.workspaces.session.row.action': 'pending',
+  'tool.call.images': 'pending',
+  'tool.call.toolview': 'pending',
+  'tool.view.cordis': 'pending',
+  'workspace.picker.directoryFlow': 'pending',
+  'workspace.toast': 'pending',
+}
 
 /** One mapped slot name. */
 export type MappedSlot = keyof typeof MAPPED_SLOTS
@@ -80,6 +205,9 @@ export type SurfaceContent =
 
 /** One third-party registration of a mapped slot. */
 export interface SlotRow { slot: MappedSlot; key?: string; id?: string; label?: string; order: number; module?: string }
+
+/** One third-party registration of a slot GPUI does not host. */
+export interface UnhostedRow { slot: string; unhosted: UnhostedReason; key?: string; id?: string; module?: string }
 
 interface Stored {
   component: unknown
@@ -268,6 +396,28 @@ export class SurfaceHost {
   }
 
   /**
+   * Third-party registrations of the slots GPUI does not host, with the reason.
+   * An injection into a slot that no loaded owner declares never registers, so
+   * it is not listed.
+   */
+  unhosted(): UnhostedRow[] {
+    const rows: UnhostedRow[] = []
+    for (const [slot, reason] of Object.entries(UNHOSTED_SLOTS)) {
+      for (const entry of this.slots.entries(slot)) {
+        if (!isThirdParty(entry)) continue
+        rows.push({
+          slot,
+          unhosted: reason,
+          ...entry.options.key === undefined ? {} : { key: entry.options.key },
+          ...entry.options.id === undefined ? {} : { id: entry.options.id },
+          ...entry.module === undefined ? {} : { module: entry.module },
+        })
+      }
+    }
+    return rows
+  }
+
+  /**
    * Show `content` in the GPUI frame `[data-plugin-surface="id"]`.
    * @returns false when that frame is not ready.
    */
@@ -396,7 +546,7 @@ export class SurfaceHost {
         : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
           ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%' }
           // Content-height seats: GPUI sizes their frames from the measured height.
-          : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item'].includes(content.slot)
+          : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom'].includes(content.slot)
             ? {}
             : { height: '100%' }
       const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)

@@ -27,6 +27,8 @@ struct Runtime {
     pending: RefCell<HashMap<u64, EvalKind>>,
     sections: RefCell<Cache<Vec<PluginSection>>>,
     catalog: RefCell<Cache<Vec<SlotEntry>>>,
+    /// Third-party entries of slots GPUI does not host, as last read.
+    unhosted: RefCell<serde_json::Value>,
     measures: RefCell<HashMap<String, Cache<Measure>>>,
     session: RefCell<Option<String>>,
 }
@@ -55,6 +57,7 @@ struct Measure {
 enum EvalKind {
     Sections,
     Catalog,
+    Unhosted,
     Measure(String),
     Attach { surface: String, content: String },
     Ignore,
@@ -203,6 +206,7 @@ pub(crate) fn ensure_mounted() {
                 pending: RefCell::default(),
                 sections: RefCell::default(),
                 catalog: RefCell::default(),
+                unhosted: RefCell::new(serde_json::Value::Array(Vec::new())),
                 measures: RefCell::default(),
                 session: RefCell::default(),
             });
@@ -260,6 +264,7 @@ fn runtime_event(event: webkit::Event) {
             match kind {
                 Some(EvalKind::Sections) => read_sections_reply(reply),
                 Some(EvalKind::Catalog) => read_catalog_reply(reply),
+                Some(EvalKind::Unhosted) => read_unhosted_reply(reply),
                 Some(EvalKind::Measure(surface)) => read_measure_reply(&surface, reply),
                 Some(EvalKind::Attach { surface, content }) => read_attach_reply(&surface, &content, reply),
                 _ => {}
@@ -287,6 +292,20 @@ fn read_sections_reply(reply: Option<String>) {
             if !was && let Some(shown) = runtime.shown.borrow().clone() {
                 show(runtime, &shown);
             }
+        }
+    });
+}
+
+fn read_unhosted_reply(reply: Option<String>) {
+    let Some(rows) = reply
+        .and_then(|reply| serde_json::from_str::<serde_json::Value>(&reply).ok())
+        .filter(serde_json::Value::is_array)
+    else {
+        return;
+    };
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            *runtime.unhosted.borrow_mut() = rows;
         }
     });
 }
@@ -487,6 +506,17 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
         },
     )
     .size_full()
+}
+
+/// Third-party entries of slots GPUI does not host, as last read, and a
+/// fresh read for the next report.
+pub(crate) fn unhosted_report() -> serde_json::Value {
+    drain_runtime();
+    RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return serde_json::Value::Array(Vec::new()) };
+        evaluate(runtime, EvalKind::Unhosted, bridge_expression("b.unhosted()"));
+        runtime.unhosted.borrow().clone()
+    })
 }
 
 /// Every plugin surface view, sorted by id: its state, attached content,

@@ -26,7 +26,7 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { MappedSlot, SlotRow, SurfaceContent as FrameContent } from './gpui-bridge-surfaces.ts'
+import type { MappedSlot, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem } = modulesClient
 
@@ -55,6 +55,8 @@ interface PluginBridge {
   clear(): void
   /** Third-party registrations of the slots GPUI hosts. */
   catalog(): SlotRow[]
+  /** Third-party registrations of the declared slots GPUI does not host, with the reason. */
+  unhosted(): UnhostedRow[]
   /** Show `content` in the GPUI frame `[data-plugin-surface="id"]`; false until that frame has loaded. */
   attach(id: string, content: FrameContent): boolean
   /** Stop showing anything in frame `id`. */
@@ -212,7 +214,9 @@ const bridge: PluginBridge = {
   },
   show(content) { setShown(content) },
   clear() { setShown(undefined) },
-  catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),  attach: (id, content) => surfaces.attach(id, content),
+  catalog: () => (ctx.get('slots') === undefined ? [] : surfaces.catalog()),
+  unhosted: () => (ctx.get('slots') === undefined ? [] : surfaces.unhosted()),
+  attach: (id, content) => surfaces.attach(id, content),
   detach(id) { surfaces.detach(id) },
   measure: id => surfaces.measure(id),
   attachSelf: content => surfaces.attachSelf(content),

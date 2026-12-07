@@ -1114,6 +1114,11 @@ impl Render for Hero {
         } else {
             (Some(left), None)
         };
+        // The original's full-width bottom row below all three columns: its
+        // content height comes out of theirs, and a plugin that renders
+        // nothing reserves a 1px row.
+        let bottom = plugin_bridge::has_slot("shell.bottom")
+            .then(|| plugin_bridge::measure("shell-bottom").map_or(1.0, |(_, height)| height.max(1.0)));
         {
             let hero = cx.weak_entity();
             div()
@@ -1149,6 +1154,20 @@ impl Render for Hero {
             .child(main)
             .children(right)
             .children(drawer)
+            .when_some(bottom, |root, height| {
+                root.pb(px(height)).child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .h(px(height))
+                        .child(plugin_bridge::surface(
+                            "shell-bottom".to_owned(),
+                            serde_json::json!({ "kind": "slot", "slot": "shell.bottom" }).to_string(),
+                        )),
+                )
+            })
             .children(self.closed_aside_target(window, cx))
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
