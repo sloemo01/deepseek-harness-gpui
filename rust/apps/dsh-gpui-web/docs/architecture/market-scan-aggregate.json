@@ -1,0 +1,1680 @@
+{
+  "schema_version": 1,
+  "coverage": {
+    "catalog_total": 29657,
+    "catalog_total_stars": 587862,
+    "attempted": 29657,
+    "inspected_ok": 29454,
+    "dead_or_failed": 203,
+    "inspected_stars": 587649,
+    "inspected_star_share_pct": 99.96
+  },
+  "manifest_signals": {
+    "has_client": 21793,
+    "has_client_pct": 73.99,
+    "client_immediately": 7642,
+    "client_immediately_pct": 25.95,
+    "patch_has_js_expr": 0,
+    "top_50_heavy_deps": [
+      {
+        "dep": "sharp",
+        "count": 127
+      },
+      {
+        "dep": "playwright-core",
+        "count": 122
+      },
+      {
+        "dep": "@xterm/xterm",
+        "count": 75
+      },
+      {
+        "dep": "@xterm/addon-fit",
+        "count": 71
+      },
+      {
+        "dep": "@napi-rs/canvas",
+        "count": 55
+      },
+      {
+        "dep": "node-pty",
+        "count": 51
+      },
+      {
+        "dep": "playwright",
+        "count": 49
+      },
+      {
+        "dep": "chokidar",
+        "count": 42
+      },
+      {
+        "dep": "@codemirror/view",
+        "count": 37
+      },
+      {
+        "dep": "puppeteer-core",
+        "count": 36
+      },
+      {
+        "dep": "@codemirror/state",
+        "count": 36
+      },
+      {
+        "dep": "three",
+        "count": 34
+      },
+      {
+        "dep": "@codemirror/language",
+        "count": 33
+      },
+      {
+        "dep": "@codemirror/commands",
+        "count": 32
+      },
+      {
+        "dep": "@codemirror/lang-markdown",
+        "count": 31
+      },
+      {
+        "dep": "sherpa-onnx-node",
+        "count": 30
+      },
+      {
+        "dep": "better-sqlite3",
+        "count": 29
+      },
+      {
+        "dep": "@electron/get",
+        "count": 28
+      },
+      {
+        "dep": "mermaid",
+        "count": 27
+      },
+      {
+        "dep": "onnxruntime-node",
+        "count": 27
+      },
+      {
+        "dep": "@codemirror/lang-json",
+        "count": 26
+      },
+      {
+        "dep": "@codemirror/lang-javascript",
+        "count": 25
+      },
+      {
+        "dep": "@codemirror/lang-python",
+        "count": 23
+      },
+      {
+        "dep": "@codemirror/lang-css",
+        "count": 22
+      },
+      {
+        "dep": "@codemirror/lang-html",
+        "count": 22
+      },
+      {
+        "dep": "@codemirror/search",
+        "count": 19
+      },
+      {
+        "dep": "@electron-internal/extract-zip",
+        "count": 19
+      },
+      {
+        "dep": "@xterm/headless",
+        "count": 18
+      },
+      {
+        "dep": "electron",
+        "count": 18
+      },
+      {
+        "dep": "sqlite-vec",
+        "count": 17
+      },
+      {
+        "dep": "@xterm/addon-serialize",
+        "count": 16
+      },
+      {
+        "dep": "esbuild",
+        "count": 16
+      },
+      {
+        "dep": "@codemirror/lang-xml",
+        "count": 15
+      },
+      {
+        "dep": "codemirror",
+        "count": 14
+      },
+      {
+        "dep": "@codemirror/lang-yaml",
+        "count": 13
+      },
+      {
+        "dep": "@codemirror/lang-cpp",
+        "count": 12
+      },
+      {
+        "dep": "@codemirror/legacy-modes",
+        "count": 12
+      },
+      {
+        "dep": "echarts",
+        "count": 11
+      },
+      {
+        "dep": "@codemirror/lang-rust",
+        "count": 11
+      },
+      {
+        "dep": "@codemirror/lang-sql",
+        "count": 11
+      },
+      {
+        "dep": "@codemirror/lang-java",
+        "count": 10
+      },
+      {
+        "dep": "@codemirror/autocomplete",
+        "count": 9
+      },
+      {
+        "dep": "@ffmpeg-installer/ffmpeg",
+        "count": 9
+      },
+      {
+        "dep": "@xterm/addon-search",
+        "count": 9
+      },
+      {
+        "dep": "sherpa-onnx",
+        "count": 9
+      },
+      {
+        "dep": "@xterm/addon-web-links",
+        "count": 8
+      },
+      {
+        "dep": "recharts",
+        "count": 8
+      },
+      {
+        "dep": "@playwright/mcp",
+        "count": 8
+      },
+      {
+        "dep": "@codemirror/theme-one-dark",
+        "count": 8
+      },
+      {
+        "dep": "@codemirror/lang-go",
+        "count": 8
+      }
+    ]
+  },
+  "buckets": {
+    "A": {
+      "count": 7275,
+      "raw_pct": 24.7,
+      "stars": 121648,
+      "star_weighted_pct": 20.7
+    },
+    "B": {
+      "count": 67,
+      "raw_pct": 0.23,
+      "stars": 10333,
+      "star_weighted_pct": 1.76
+    },
+    "C": {
+      "count": 6047,
+      "raw_pct": 20.53,
+      "stars": 37301,
+      "star_weighted_pct": 6.35
+    },
+    "D": {
+      "count": 16065,
+      "raw_pct": 54.54,
+      "stars": 418367,
+      "star_weighted_pct": 71.19
+    }
+  },
+  "buckets_by_category": {
+    "tools": {
+      "A": 3059,
+      "B": 27,
+      "C": 1711,
+      "D": 4968,
+      "total": 9765
+    },
+    "interface": {
+      "A": 199,
+      "B": 15,
+      "C": 847,
+      "D": 3506,
+      "total": 4567
+    },
+    "model": {
+      "A": 469,
+      "B": 2,
+      "C": 770,
+      "D": 1668,
+      "total": 2909
+    },
+    "dev": {
+      "A": 906,
+      "B": 8,
+      "C": 463,
+      "D": 1004,
+      "total": 2381
+    },
+    "session": {
+      "A": 277,
+      "B": 1,
+      "C": 553,
+      "D": 1541,
+      "total": 2372
+    },
+    "integration": {
+      "A": 547,
+      "B": 2,
+      "C": 516,
+      "D": 823,
+      "total": 1888
+    },
+    "agent": {
+      "A": 667,
+      "B": 2,
+      "C": 373,
+      "D": 611,
+      "total": 1653
+    },
+    "knowledge": {
+      "A": 449,
+      "B": 1,
+      "C": 238,
+      "D": 502,
+      "total": 1190
+    },
+    "memory": {
+      "A": 336,
+      "B": 4,
+      "C": 236,
+      "D": 362,
+      "total": 938
+    },
+    "fun": {
+      "A": 138,
+      "B": 4,
+      "C": 175,
+      "D": 599,
+      "total": 916
+    },
+    "workflow": {
+      "A": 228,
+      "B": 1,
+      "C": 165,
+      "D": 481,
+      "total": 875
+    }
+  },
+  "archetypes": {
+    "uses_official_slots": 19899,
+    "custom_webserver_routes": 13788,
+    "document_body_overlay": 13707,
+    "selector_targeting_css": 13660,
+    "eager_client_immediately": 7642,
+    "pure_backend": 7275,
+    "mutation_observer_host_patch": 4140,
+    "canvas_webgl_video": 2415,
+    "token_only_css": 1745,
+    "iframe_embed": 553
+  },
+  "css_types": {
+    "none": 14049,
+    "selector-targeting": 7729,
+    "both": 5931,
+    "token-only": 1745
+  },
+  "dom_apis": {
+    "css-selector": 24036,
+    "body.append": 13707,
+    "querySelector": 9767,
+    "getBoundingClientRect": 7174,
+    "querySelectorAll": 6191,
+    "getElementById": 5843,
+    "MutationObserver": 4140,
+    "getElementsByTagName": 42,
+    "getElementsByClassName": 7
+  },
+  "browser_primitives": {
+    "localStorage": 6804,
+    "canvas": 1834,
+    "audio": 1157,
+    "selection": 1034,
+    "iframe": 553,
+    "video": 524,
+    "webgl": 524,
+    "websocket": 493,
+    "indexedDB": 273,
+    "shadowDOM": 171
+  },
+  "boot_side_effects": {
+    "child_process": 11272,
+    "fs": 10868,
+    "network": 10498
+  },
+  "top_100_slots": [
+    {
+      "slot": "settings.section",
+      "count": 6382,
+      "stars": 315502
+    },
+    {
+      "slot": "shell.overlay",
+      "count": 3948,
+      "stars": 81386
+    },
+    {
+      "slot": "sidebar.panellist",
+      "count": 3694,
+      "stars": 66854
+    },
+    {
+      "slot": "sidebar.footer.action",
+      "count": 1931,
+      "stars": 61344
+    },
+    {
+      "slot": "plugins.bundle.config",
+      "count": 1563,
+      "stars": 74550
+    },
+    {
+      "slot": "sidebar.right.pane.tab",
+      "count": 1533,
+      "stars": 45755
+    },
+    {
+      "slot": "conversation.composer.dock",
+      "count": 1480,
+      "stars": 25599
+    },
+    {
+      "slot": "conversation.input.dock",
+      "count": 1352,
+      "stars": 30183
+    },
+    {
+      "slot": "conversation.input.left",
+      "count": 1213,
+      "stars": 22783
+    },
+    {
+      "slot": "conversation.session.header.utilities",
+      "count": 1165,
+      "stars": 53372
+    },
+    {
+      "slot": "conversation.view",
+      "count": 1144,
+      "stars": 43886
+    },
+    {
+      "slot": "conversation.input.right",
+      "count": 1143,
+      "stars": 44310
+    },
+    {
+      "slot": "conversation.session.header.actions",
+      "count": 968,
+      "stars": 28605
+    },
+    {
+      "slot": "settings.general.item",
+      "count": 808,
+      "stars": 23957
+    },
+    {
+      "slot": "plugins.row.config",
+      "count": 715,
+      "stars": 32910
+    },
+    {
+      "slot": "settings.plugin.item",
+      "count": 713,
+      "stars": 24673
+    },
+    {
+      "slot": "conversation.chat.node",
+      "count": 629,
+      "stars": 27417
+    },
+    {
+      "slot": "settings.plugins.tab",
+      "count": 588,
+      "stars": 19779
+    },
+    {
+      "slot": "settings.section.icon",
+      "count": 583,
+      "stars": 21487
+    },
+    {
+      "slot": "conversation.chat.turnTail",
+      "count": 529,
+      "stars": 12883
+    },
+    {
+      "slot": "conversation.chat.assistant-actions",
+      "count": 516,
+      "stars": 11243
+    },
+    {
+      "slot": "conversation.input.overlay",
+      "count": 443,
+      "stars": 13676
+    },
+    {
+      "slot": "sidebar.workspaces.session.menu.item",
+      "count": 426,
+      "stars": 1768
+    },
+    {
+      "slot": "sidebar.workspaces",
+      "count": 418,
+      "stars": 5818
+    },
+    {
+      "slot": "conversation.input.model",
+      "count": 353,
+      "stars": 7072
+    },
+    {
+      "slot": "conversation.session",
+      "count": 290,
+      "stars": 9548
+    },
+    {
+      "slot": "sidebar.settings",
+      "count": 265,
+      "stars": 8833
+    },
+    {
+      "slot": "conversation.composer",
+      "count": 231,
+      "stars": 3864
+    },
+    {
+      "slot": "plugins.item",
+      "count": 229,
+      "stars": 2738
+    },
+    {
+      "slot": "sidebar.brand.mark",
+      "count": 193,
+      "stars": 2047
+    },
+    {
+      "slot": "conversation.content",
+      "count": 190,
+      "stars": 8005
+    },
+    {
+      "slot": "sidebar.brand.name",
+      "count": 181,
+      "stars": 2033
+    },
+    {
+      "slot": "plugins.detail.section",
+      "count": 181,
+      "stars": 1215
+    },
+    {
+      "slot": "sidebar.workspaces.session.row.action",
+      "count": 179,
+      "stars": 2223
+    },
+    {
+      "slot": "conversation.chat.commandview",
+      "count": 171,
+      "stars": 6855
+    },
+    {
+      "slot": "sidebar.session.row.leading",
+      "count": 168,
+      "stars": 6824
+    },
+    {
+      "slot": "conversation.hero.brand.mark",
+      "count": 167,
+      "stars": 1908
+    },
+    {
+      "slot": "conversation.composer.bar",
+      "count": 157,
+      "stars": 3608
+    },
+    {
+      "slot": "sidebar.workspaces.directoryFlow",
+      "count": 157,
+      "stars": 2626
+    },
+    {
+      "slot": "main.conversation",
+      "count": 151,
+      "stars": 18019
+    },
+    {
+      "slot": "sidebar.right.tab.document",
+      "count": 143,
+      "stars": 577
+    },
+    {
+      "slot": "conversation.session.header",
+      "count": 142,
+      "stars": 7819
+    },
+    {
+      "slot": "conversation.hero.options",
+      "count": 140,
+      "stars": 2367
+    },
+    {
+      "slot": "conversation.user.text.node",
+      "count": 139,
+      "stars": 1328
+    },
+    {
+      "slot": "conversation.chat.flow",
+      "count": 138,
+      "stars": 1503
+    },
+    {
+      "slot": "conversation.hero.workspace.directoryFlow",
+      "count": 137,
+      "stars": 2033
+    },
+    {
+      "slot": "settings.models.provider-card",
+      "count": 135,
+      "stars": 2787
+    },
+    {
+      "slot": "conversation.hero.workspace",
+      "count": 119,
+      "stars": 1430
+    },
+    {
+      "slot": "sidebar.session.row.hover",
+      "count": 118,
+      "stars": 1260
+    },
+    {
+      "slot": "sidebar.right.tab.document.actions",
+      "count": 112,
+      "stars": 827
+    },
+    {
+      "slot": "conversation.hero.agentPreset",
+      "count": 100,
+      "stars": 4367
+    },
+    {
+      "slot": "settings.models.footer",
+      "count": 96,
+      "stars": 1271
+    },
+    {
+      "slot": "plugins.detail.actions",
+      "count": 91,
+      "stars": 14266
+    },
+    {
+      "slot": "sidebar.panellist.actions",
+      "count": 90,
+      "stars": 4112
+    },
+    {
+      "slot": "conversation.header",
+      "count": 86,
+      "stars": 2445
+    },
+    {
+      "slot": "conversation.input.permission",
+      "count": 85,
+      "stars": 3656
+    },
+    {
+      "slot": "sidebar.session.row.trailing",
+      "count": 84,
+      "stars": 1401
+    },
+    {
+      "slot": "conversation.header.leading",
+      "count": 84,
+      "stars": 614
+    },
+    {
+      "slot": "settings.models",
+      "count": 84,
+      "stars": 365
+    },
+    {
+      "slot": "plugins.tab",
+      "count": 83,
+      "stars": 3884
+    },
+    {
+      "slot": "settings.model",
+      "count": 83,
+      "stars": 769
+    },
+    {
+      "slot": "conversation.input.activity",
+      "count": 74,
+      "stars": 2845
+    },
+    {
+      "slot": "main.py",
+      "count": 71,
+      "stars": 3087
+    },
+    {
+      "slot": "conversation.input.attachments",
+      "count": 70,
+      "stars": 2586
+    },
+    {
+      "slot": "settings.plugins",
+      "count": 58,
+      "stars": 82
+    },
+    {
+      "slot": "settings.account",
+      "count": 57,
+      "stars": 79
+    },
+    {
+      "slot": "conversation.chat.text-interaction",
+      "count": 56,
+      "stars": 392
+    },
+    {
+      "slot": "settings.pluginInventory",
+      "count": 55,
+      "stars": 95
+    },
+    {
+      "slot": "conversation.input.plan",
+      "count": 54,
+      "stars": 2175
+    },
+    {
+      "slot": "conversation.chat.user.content",
+      "count": 54,
+      "stars": 507
+    },
+    {
+      "slot": "shell.bottom",
+      "count": 52,
+      "stars": 68
+    },
+    {
+      "slot": "sidebar.right.tab.menu.item",
+      "count": 48,
+      "stars": 230
+    },
+    {
+      "slot": "sidebar.chat",
+      "count": 47,
+      "stars": 957
+    },
+    {
+      "slot": "conversation.session.header.corner",
+      "count": 45,
+      "stars": 894
+    },
+    {
+      "slot": "conversation.chat.reasoning.body",
+      "count": 44,
+      "stars": 575
+    },
+    {
+      "slot": "conversation.input.model.options",
+      "count": 42,
+      "stars": 778
+    },
+    {
+      "slot": "sidebar.session.action",
+      "count": 41,
+      "stars": 460
+    },
+    {
+      "slot": "plugins.detail.badge",
+      "count": 38,
+      "stars": 382
+    },
+    {
+      "slot": "sidebar.right.tab.files.actions",
+      "count": 37,
+      "stars": 450
+    },
+    {
+      "slot": "plugins.bundle.activation",
+      "count": 36,
+      "stars": 3679
+    },
+    {
+      "slot": "settings.header",
+      "count": 35,
+      "stars": 920
+    },
+    {
+      "slot": "conversation.chat.markdown.fence",
+      "count": 35,
+      "stars": 205
+    },
+    {
+      "slot": "sidebar.right.tab.guide.entry",
+      "count": 35,
+      "stars": 237
+    },
+    {
+      "slot": "conversation.chat.message.images",
+      "count": 34,
+      "stars": 1594
+    },
+    {
+      "slot": "conversation.chat.reasoning.content",
+      "count": 34,
+      "stars": 169
+    },
+    {
+      "slot": "conversation.session.header.lineage",
+      "count": 32,
+      "stars": 443
+    },
+    {
+      "slot": "shell.leading",
+      "count": 31,
+      "stars": 371
+    },
+    {
+      "slot": "conversation.chat.user.before",
+      "count": 31,
+      "stars": 149
+    },
+    {
+      "slot": "conversation.approval.detail",
+      "count": 30,
+      "stars": 355
+    },
+    {
+      "slot": "settings.about",
+      "count": 30,
+      "stars": 226
+    },
+    {
+      "slot": "settings.modelHint",
+      "count": 30,
+      "stars": 70
+    },
+    {
+      "slot": "conversation.images.content",
+      "count": 27,
+      "stars": 1457
+    },
+    {
+      "slot": "composer.lock",
+      "count": 27,
+      "stars": 174
+    },
+    {
+      "slot": "conversation.hero.frame",
+      "count": 27,
+      "stars": 222
+    },
+    {
+      "slot": "sidebar.toggle.badge",
+      "count": 27,
+      "stars": 60
+    },
+    {
+      "slot": "composer.send",
+      "count": 26,
+      "stars": 193
+    },
+    {
+      "slot": "rightbar.session",
+      "count": 24,
+      "stars": 289
+    },
+    {
+      "slot": "conversation.user.text",
+      "count": 24,
+      "stars": 168
+    },
+    {
+      "slot": "sidebar.right.tab.document.unpreviewable",
+      "count": 24,
+      "stars": 17
+    },
+    {
+      "slot": "conversation.chat.user.images",
+      "count": 21,
+      "stars": 853
+    }
+  ],
+  "top_100_dom_selectors": [
+    {
+      "pattern": "body.append: document.body/head",
+      "count": 13707
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=",
+      "count": 1543
+    },
+    {
+      "pattern": "css-selector: #root",
+      "count": 497
+    },
+    {
+      "pattern": "getElementById: root",
+      "count": 435
+    },
+    {
+      "pattern": "querySelectorAll: button",
+      "count": 286
+    },
+    {
+      "pattern": "querySelector: [data-conversation-scroll]",
+      "count": 268
+    },
+    {
+      "pattern": "querySelector: [data-composer-card]",
+      "count": 205
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=\\",
+      "count": 182
+    },
+    {
+      "pattern": "querySelectorAll: [",
+      "count": 175
+    },
+    {
+      "pattern": "querySelector: [data-shell-overlay]",
+      "count": 148
+    },
+    {
+      "pattern": "querySelector: [data-composer-seat]",
+      "count": 118
+    },
+    {
+      "pattern": "querySelector: [",
+      "count": 89
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=${JSON.stringify(tagId)}]",
+      "count": 89
+    },
+    {
+      "pattern": "querySelectorAll: *",
+      "count": 88
+    },
+    {
+      "pattern": "querySelector: [data-chat-flow]",
+      "count": 87
+    },
+    {
+      "pattern": "css-selector: #app",
+      "count": 87
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"sidebar\"]",
+      "count": 84
+    },
+    {
+      "pattern": "querySelector: [data-composer-input]",
+      "count": 76
+    },
+    {
+      "pattern": "css-selector: [data-slot]",
+      "count": 74
+    },
+    {
+      "pattern": "querySelectorAll: body *",
+      "count": 70
+    },
+    {
+      "pattern": "querySelector: [data-conversation-session]",
+      "count": 70
+    },
+    {
+      "pattern": "querySelectorAll: button[aria-label]",
+      "count": 68
+    },
+    {
+      "pattern": "css-selector: [data-dsh-frame]",
+      "count": 67
+    },
+    {
+      "pattern": "querySelector: textarea",
+      "count": 66
+    },
+    {
+      "pattern": "querySelectorAll: textarea",
+      "count": 65
+    },
+    {
+      "pattern": "querySelector: [data-conversation-tabs]",
+      "count": 55
+    },
+    {
+      "pattern": "getElementById: app",
+      "count": 54
+    },
+    {
+      "pattern": "querySelectorAll: [data-chat-anchor-key]",
+      "count": 52
+    },
+    {
+      "pattern": "querySelector: [data-conversation-content]",
+      "count": 50
+    },
+    {
+      "pattern": "querySelector: style[",
+      "count": 47
+    },
+    {
+      "pattern": "querySelector: [data-sidebar-collapsed]",
+      "count": 44
+    },
+    {
+      "pattern": "querySelector: [data-phase]",
+      "count": 44
+    },
+    {
+      "pattern": "css-selector: [data-dsh-ssh-entry]",
+      "count": 44
+    },
+    {
+      "pattern": "querySelectorAll: nav",
+      "count": 43
+    },
+    {
+      "pattern": "querySelectorAll: .",
+      "count": 42
+    },
+    {
+      "pattern": "css-selector: [data-slot='sidebar']",
+      "count": 42
+    },
+    {
+      "pattern": "querySelectorAll: [role=\\",
+      "count": 40
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.composer.dock\"]",
+      "count": 39
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"main\"]",
+      "count": 39
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"sidebar.footer.action\"]",
+      "count": 38
+    },
+    {
+      "pattern": "querySelectorAll: [data-composer-card]",
+      "count": 37
+    },
+    {
+      "pattern": "querySelectorAll: [data-conversation-scroll]",
+      "count": 37
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=${JSON.stringify(STYLE_ID)}]",
+      "count": 37
+    },
+    {
+      "pattern": "querySelector: main",
+      "count": 35
+    },
+    {
+      "pattern": "querySelectorAll: [data-conversation-session]",
+      "count": 34
+    },
+    {
+      "pattern": "querySelectorAll: style",
+      "count": 34
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.composer.bar\"]",
+      "count": 33
+    },
+    {
+      "pattern": "querySelector: [data-windows-menu]",
+      "count": 33
+    },
+    {
+      "pattern": "querySelectorAll: iframe",
+      "count": 32
+    },
+    {
+      "pattern": "querySelector: [data-rightbar-col]",
+      "count": 32
+    },
+    {
+      "pattern": "querySelectorAll: [data-chat-turn]",
+      "count": 32
+    },
+    {
+      "pattern": "querySelector: title",
+      "count": 31
+    },
+    {
+      "pattern": "querySelector: .",
+      "count": 31
+    },
+    {
+      "pattern": "getElementById: status",
+      "count": 30
+    },
+    {
+      "pattern": "css-selector: .dsh-star-ask",
+      "count": 29
+    },
+    {
+      "pattern": "querySelectorAll: div",
+      "count": 29
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.chat.node\"]",
+      "count": 28
+    },
+    {
+      "pattern": "querySelectorAll: a[href]",
+      "count": 28
+    },
+    {
+      "pattern": "querySelector: [role=\\",
+      "count": 28
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"main.conversation\"]",
+      "count": 28
+    },
+    {
+      "pattern": "css-selector: [data-slot='sidebar.footer.action']",
+      "count": 26
+    },
+    {
+      "pattern": "querySelector: [data-sidebar-right-panel]",
+      "count": 26
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.input.dock\"]",
+      "count": 26
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.session\"]",
+      "count": 26
+    },
+    {
+      "pattern": "querySelectorAll: [data-chat-flow]",
+      "count": 26
+    },
+    {
+      "pattern": "querySelector: [data-dsh-hero-workspace-row]",
+      "count": 25
+    },
+    {
+      "pattern": "css-selector: .dsh-pet-bubble",
+      "count": 25
+    },
+    {
+      "pattern": "css-selector: .dsh-star-dot",
+      "count": 25
+    },
+    {
+      "pattern": "css-selector: .dsh-star-row",
+      "count": 25
+    },
+    {
+      "pattern": "css-selector: .dsh-star-ver",
+      "count": 25
+    },
+    {
+      "pattern": "getElementById: stage",
+      "count": 25
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.chat.flow\"]",
+      "count": 25
+    },
+    {
+      "pattern": "querySelector: [data-conversation-hero]",
+      "count": 24
+    },
+    {
+      "pattern": "querySelector: [data-conversation-tabrow]",
+      "count": 24
+    },
+    {
+      "pattern": "querySelector: [data-dsh-boot]",
+      "count": 24
+    },
+    {
+      "pattern": "querySelectorAll: [data-chat-flow-kind]",
+      "count": 24
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=${JSON.stringify(id)}]",
+      "count": 24
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"root\"]",
+      "count": 24
+    },
+    {
+      "pattern": "querySelector: [data-composer-card] textarea",
+      "count": 23
+    },
+    {
+      "pattern": "querySelector: dialog[open]",
+      "count": 23
+    },
+    {
+      "pattern": "querySelector: style[data-plugin-css=${JSON.stringify(STYLE_TAG_ID)}]",
+      "count": 23
+    },
+    {
+      "pattern": "querySelectorAll: [${NAV_ICON_MARKER}]",
+      "count": 22
+    },
+    {
+      "pattern": "css-selector: [data-dsh-boot]",
+      "count": 22
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.input.model\"]",
+      "count": 22
+    },
+    {
+      "pattern": "querySelectorAll: [data-turn-tail]",
+      "count": 22
+    },
+    {
+      "pattern": "css-selector: [data-slot='sidebar.settings']",
+      "count": 22
+    },
+    {
+      "pattern": "querySelectorAll: [data-chat-node-key]",
+      "count": 22
+    },
+    {
+      "pattern": "querySelectorAll: #",
+      "count": 22
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"sidebar.workspaces\"]",
+      "count": 21
+    },
+    {
+      "pattern": "querySelectorAll: img",
+      "count": 21
+    },
+    {
+      "pattern": "css-selector: [data-dsh-taskboard-entry]",
+      "count": 21
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.header\"]",
+      "count": 21
+    },
+    {
+      "pattern": "querySelectorAll: style[data-plugin-css]",
+      "count": 21
+    },
+    {
+      "pattern": "querySelector: [data-pane=\\",
+      "count": 21
+    },
+    {
+      "pattern": "querySelectorAll: webview",
+      "count": 21
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation\"]",
+      "count": 20
+    },
+    {
+      "pattern": "querySelector: [class*=\\",
+      "count": 20
+    },
+    {
+      "pattern": "querySelector: [data-chat-running]",
+      "count": 20
+    },
+    {
+      "pattern": "css-selector: [data-slot=\"conversation.session.header\"]",
+      "count": 19
+    },
+    {
+      "pattern": "getElementById: toast",
+      "count": 19
+    }
+  ],
+  "top_50_host_services": [
+    {
+      "service": "slots",
+      "count": 19318
+    },
+    {
+      "service": "webServer",
+      "count": 13788
+    },
+    {
+      "service": "tools",
+      "count": 10570
+    },
+    {
+      "service": "locale",
+      "count": 10339
+    },
+    {
+      "service": "sessions",
+      "count": 5657
+    },
+    {
+      "service": "connection",
+      "count": 5046
+    },
+    {
+      "service": "systemPrompt",
+      "count": 4351
+    },
+    {
+      "service": "remote",
+      "count": 3259
+    },
+    {
+      "service": "llm",
+      "count": 3176
+    },
+    {
+      "service": "agents",
+      "count": 3005
+    },
+    {
+      "service": "settings",
+      "count": 2938
+    },
+    {
+      "service": "commands",
+      "count": 2141
+    },
+    {
+      "service": "skills",
+      "count": 2120
+    },
+    {
+      "service": "configForms",
+      "count": 1628
+    },
+    {
+      "service": "uiWorkspace",
+      "count": 1426
+    },
+    {
+      "service": "credentials",
+      "count": 1352
+    },
+    {
+      "service": "sidebarRightTabs",
+      "count": 1329
+    },
+    {
+      "service": "layout",
+      "count": 1308
+    },
+    {
+      "service": "workspaceRegistry",
+      "count": 1240
+    },
+    {
+      "service": "workspaces",
+      "count": 1164
+    },
+    {
+      "service": "sessionProjections",
+      "count": 1025
+    },
+    {
+      "service": "sidebarRight",
+      "count": 1015
+    },
+    {
+      "service": "timer",
+      "count": 920
+    },
+    {
+      "service": "theme",
+      "count": 889
+    },
+    {
+      "service": "sessionPersistence",
+      "count": 881
+    },
+    {
+      "service": "subprocess",
+      "count": 821
+    },
+    {
+      "service": "sessionQuery",
+      "count": 797
+    },
+    {
+      "service": "fs",
+      "count": 794
+    },
+    {
+      "service": "remote.session",
+      "count": 720
+    },
+    {
+      "service": "agentDefaultModel",
+      "count": 696
+    },
+    {
+      "service": "sessionController",
+      "count": 692
+    },
+    {
+      "service": "attachments",
+      "count": 656
+    },
+    {
+      "service": "settingsScope",
+      "count": 635
+    },
+    {
+      "service": "uiConversation",
+      "count": 631
+    },
+    {
+      "service": "conversation",
+      "count": 630
+    },
+    {
+      "service": "storageDomain",
+      "count": 613
+    },
+    {
+      "service": "agentPresets",
+      "count": 584
+    },
+    {
+      "service": "subagents",
+      "count": 573
+    },
+    {
+      "service": "modelDirectories",
+      "count": 554
+    },
+    {
+      "service": "invariants",
+      "count": 509
+    },
+    {
+      "service": "workingDirectory",
+      "count": 501
+    },
+    {
+      "service": "typert",
+      "count": 470
+    },
+    {
+      "service": "web",
+      "count": 470
+    },
+    {
+      "service": "uiSession",
+      "count": 453
+    },
+    {
+      "service": "sandboxPolicy",
+      "count": 434
+    },
+    {
+      "service": "loader",
+      "count": 430
+    },
+    {
+      "service": "inputTriggers",
+      "count": 390
+    },
+    {
+      "service": "remote.commands",
+      "count": 352
+    },
+    {
+      "service": "remote.settings",
+      "count": 345
+    },
+    {
+      "service": "betterSidebar",
+      "count": 311
+    }
+  ],
+  "top_50_route_prefixes": [
+    {
+      "prefix": "/api",
+      "count": 1865
+    },
+    {
+      "prefix": "/plugins",
+      "count": 204
+    },
+    {
+      "prefix": "/tmp",
+      "count": 161
+    },
+    {
+      "prefix": "/v1",
+      "count": 89
+    },
+    {
+      "prefix": "/etc",
+      "count": 50
+    },
+    {
+      "prefix": "/x",
+      "count": 49
+    },
+    {
+      "prefix": "/health",
+      "count": 47
+    },
+    {
+      "prefix": "/Users",
+      "count": 45
+    },
+    {
+      "prefix": "/home",
+      "count": 41
+    },
+    {
+      "prefix": "/dsh-purge",
+      "count": 37
+    },
+    {
+      "prefix": "/chat",
+      "count": 31
+    },
+    {
+      "prefix": "/a",
+      "count": 30
+    },
+    {
+      "prefix": "/usr",
+      "count": 29
+    },
+    {
+      "prefix": "/user",
+      "count": 27
+    },
+    {
+      "prefix": "/dsh-whale",
+      "count": 25
+    },
+    {
+      "prefix": "/ws",
+      "count": 23
+    },
+    {
+      "prefix": "/opt",
+      "count": 22
+    },
+    {
+      "prefix": "/_dsh",
+      "count": 21
+    },
+    {
+      "prefix": "/repo",
+      "count": 21
+    },
+    {
+      "prefix": "/dsh-balance",
+      "count": 21
+    },
+    {
+      "prefix": "/sidebar",
+      "count": 18
+    },
+    {
+      "prefix": "/config",
+      "count": 18
+    },
+    {
+      "prefix": "/Applications",
+      "count": 18
+    },
+    {
+      "prefix": "/workspace",
+      "count": 18
+    },
+    {
+      "prefix": "/plugin",
+      "count": 18
+    },
+    {
+      "prefix": "/orchestrator",
+      "count": 17
+    },
+    {
+      "prefix": "/status",
+      "count": 16
+    },
+    {
+      "prefix": "/fixture",
+      "count": 16
+    },
+    {
+      "prefix": "/p",
+      "count": 16
+    },
+    {
+      "prefix": "/login",
+      "count": 15
+    },
+    {
+      "prefix": "/b",
+      "count": 15
+    },
+    {
+      "prefix": "/root",
+      "count": 15
+    },
+    {
+      "prefix": "/dsh-memory",
+      "count": 15
+    },
+    {
+      "prefix": "/auth",
+      "count": 13
+    },
+    {
+      "prefix": "/images",
+      "count": 13
+    },
+    {
+      "prefix": "/usage",
+      "count": 13
+    },
+    {
+      "prefix": "/dsh-restart",
+      "count": 13
+    },
+    {
+      "prefix": "/bin",
+      "count": 12
+    },
+    {
+      "prefix": "/data",
+      "count": 12
+    },
+    {
+      "prefix": "/meta",
+      "count": 12
+    },
+    {
+      "prefix": "/srv",
+      "count": 12
+    },
+    {
+      "prefix": "/repos",
+      "count": 12
+    },
+    {
+      "prefix": "/models",
+      "count": 12
+    },
+    {
+      "prefix": "/responses",
+      "count": 12
+    },
+    {
+      "prefix": "/work",
+      "count": 12
+    },
+    {
+      "prefix": "/healthz",
+      "count": 11
+    },
+    {
+      "prefix": "/w",
+      "count": 11
+    },
+    {
+      "prefix": "/json",
+      "count": 10
+    },
+    {
+      "prefix": "/app",
+      "count": 10
+    },
+    {
+      "prefix": "/projects",
+      "count": 10
+    }
+  ]
+}
