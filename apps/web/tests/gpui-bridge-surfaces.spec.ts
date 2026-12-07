@@ -39,8 +39,9 @@ describe('GPUI bridge mapped slots', () => {
   it('leaves product dock entries GPUI draws natively out of the mirror', () => {
     expect(isBridged('conversation.input.dock', { options: { id: 'todo' } })).toBe(false)
     expect(isBridged('conversation.input.dock', { options: { id: 'queue' } })).toBe(false)
-    expect(isBridged('conversation.input.dock', { options: { id: 'forge-panel.worktree' } })).toBe(true)
-    expect(isBridged('conversation.input.right', { options: { id: 'todo' } })).toBe(true)
+    expect(isBridged('conversation.input.dock', { options: { id: 'forge-panel.worktree' }, module: 'dyn/forge-panel' })).toBe(true)
+    expect(isBridged('conversation.input.right', { options: { id: 'todo' } })).toBe(false)
+    expect(isBridged('conversation.input.right', { options: { id: 'todo' }, registrant: 'dyn/dock-tools' })).toBe(true)
     expect(isBridged('conversation.input.right', { options: {}, module: '@deepseek-ai/dsh-client-ui-conversation' })).toBe(false)
   })
 
