@@ -1962,17 +1962,18 @@ impl Hero {
         };
         let address = self.subagents.wire_address(&session);
         let generation = self.panels.generation;
-        let key = format!("compact-{seq}");
-        if self
+        if let Some(text) = self
             .panels
             .compactions
             .get(&seq)
-            .is_some_and(|state| state.text.is_some())
+            .and_then(|state| state.text.clone())
         {
-            if !self.turn.expanded.remove(&key) {
-                self.turn.expanded.insert(key);
-            }
-            self.turn.sync_lines();
+            let already_open = self.panels.open;
+            self.open_right();
+            self.panels
+                .reveal(Tab::Compaction { seq, text }, true, already_open);
+            self.sync_right_width(window);
+            self.sync_composer(window, cx);
             cx.notify();
             return;
         }
@@ -1982,8 +1983,6 @@ impl Hero {
         }
         state.opening = true;
         state.failure = None;
-        self.turn.expanded.insert(key);
-        self.turn.sync_lines();
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
             #[derive(Deserialize)]
@@ -2021,9 +2020,14 @@ impl Hero {
                 state.opening = false;
                 match result {
                     Ok(Some(text)) => {
-                        state.text = Some(text.into());
-                        let rows = hero.turn.lines.borrow().len();
-                        hero.turn.list.remeasure(0..rows);
+                        let text = SharedString::from(text);
+                        state.text = Some(text.clone());
+                        let already_open = hero.panels.open;
+                        hero.open_right();
+                        hero.panels
+                            .reveal(Tab::Compaction { seq, text }, true, already_open);
+                        hero.sync_right_width(window);
+                        hero.sync_composer(window, cx);
                     }
                     other => {
                         let key = if other.is_err() {
