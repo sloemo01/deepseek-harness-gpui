@@ -54,6 +54,9 @@ thread_local! {
     /// them. A click there belongs to GPUI, which draws in the hole.
     static HOLES: std::cell::RefCell<HashMap<usize, Vec<NSRect>>> = std::cell::RefCell::default();
     static INPUT_REGIONS: std::cell::RefCell<HashMap<usize, Vec<NSRect>>> = std::cell::RefCell::default();
+    /// Views owning a pressed pointer. Dragging must keep its capture after
+    /// the pointer leaves the small DOM rectangle that accepted the press.
+    static POINTER_CAPTURE: std::cell::RefCell<HashMap<usize, bool>> = std::cell::RefCell::default();
 }
 
 /// `WKWebView` whose cut-outs let the pointer through to the GPUI view below.
@@ -88,9 +91,9 @@ extern "C" fn hit_test(this: &Object, _: Sel, point: NSPoint) -> id {
                 })
             })
         });
-        let outside_input = INPUT_REGIONS.with_borrow(|regions| {
-            regions.get(&key).is_some_and(|rects| {
-                !rects.iter().any(|rect| {
+        let inside_input = INPUT_REGIONS.with_borrow(|regions| {
+            regions.get(&key).is_none_or(|rects| {
+                rects.iter().any(|rect| {
                     local.x >= rect.origin.x
                         && local.x < rect.origin.x + rect.size.width
                         && local.y >= rect.origin.y
@@ -98,7 +101,23 @@ extern "C" fn hit_test(this: &Object, _: Sel, point: NSPoint) -> id {
                 })
             })
         });
-        if in_hole || outside_input {
+        let outside_input = !inside_input;
+        let application: id = msg_send![class!(NSApplication), sharedApplication];
+        let event: id = if application == nil { nil } else { msg_send![application, currentEvent] };
+        let event_type: usize = if event == nil { 0 } else { msg_send![event, type] };
+        let buttons: usize = msg_send![class!(NSEvent), pressedMouseButtons];
+        // NSEventType: left/right/other mouse down = 1/3/25, up = 2/4/26.
+        let mouse_down = matches!(event_type, 1 | 3 | 25);
+        let mouse_up = matches!(event_type, 2 | 4 | 26);
+        if mouse_down && inside_input && !in_hole {
+            POINTER_CAPTURE.with_borrow_mut(|capture| capture.insert(key, true));
+        }
+        let captured = POINTER_CAPTURE.with_borrow(|capture| capture.get(&key).copied().unwrap_or(false));
+        if mouse_up || buttons == 0 {
+            POINTER_CAPTURE.with_borrow_mut(|capture| capture.remove(&key));
+        }
+        let capture_active = captured && (buttons != 0 || mouse_up);
+        if in_hole || (outside_input && !capture_active) {
             return nil;
         }
         msg_send![super(this, class!(WKWebView)), hitTest: point]
@@ -834,6 +853,7 @@ impl WebKit {
     pub fn hide(&mut self) {
         HOLES.with_borrow_mut(|holes| holes.remove(&(self.view as usize)));
         INPUT_REGIONS.with_borrow_mut(|regions| regions.remove(&(self.view as usize)));
+        POINTER_CAPTURE.with_borrow_mut(|capture| capture.remove(&(self.view as usize)));
         if self.visible {
             unsafe {
                 let window: id = msg_send![self.view, window];
