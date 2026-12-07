@@ -49,8 +49,14 @@ thread_local! {
 }
 
 /// Give platform services access to the app. Call once on the main thread.
-pub(crate) fn install(cx: &gpui::App) {
+pub(crate) fn install(cx: &mut gpui::App) {
     APP.with_borrow_mut(|slot| *slot = Some(cx.to_async()));
+    preload_time_zone_inventory();
+    cx.on_app_quit(|_| {
+        flush_storage();
+        async {}
+    })
+    .detach();
 }
 
 /// Run `f` with the app on the next main-thread turn; `false` before startup
@@ -200,8 +206,8 @@ pub(crate) fn unit_text(value: u64, unit: &str, locale: &str) -> String {
     format!("{value} {unit}{plural}")
 }
 
-/// `localStorage` for the native app: one JSON object per profile, written
-/// through on every change.
+/// `localStorage` for the native app: one JSON object per profile, persisted
+/// off the UI thread after a short write coalescing delay.
 pub(crate) struct Storage(());
 
 #[derive(Debug)]
@@ -210,9 +216,18 @@ pub(crate) struct StorageError(String);
 struct StorageFile {
     path: std::path::PathBuf,
     items: std::collections::BTreeMap<String, String>,
+    dirty: bool,
 }
 
 static STORAGE: OnceLock<std::sync::Mutex<StorageFile>> = OnceLock::new();
+static STORAGE_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static STORAGE_FLUSH: OnceLock<std::sync::mpsc::Sender<()>> = OnceLock::new();
+
+fn lock_storage() -> std::sync::MutexGuard<'static, StorageFile> {
+    storage_file()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn storage_file() -> &'static std::sync::Mutex<StorageFile> {
     STORAGE.get_or_init(|| {
@@ -228,41 +243,89 @@ fn storage_file() -> &'static std::sync::Mutex<StorageFile> {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        std::sync::Mutex::new(StorageFile { path, items })
+        std::sync::Mutex::new(StorageFile { path, items, dirty: false })
     })
 }
 
-impl StorageFile {
-    fn save(&self) -> Result<(), StorageError> {
-        let error = |error: std::io::Error| StorageError(error.to_string());
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent).map_err(error)?;
-        }
-        let bytes = serde_json::to_vec(&self.items).map_err(|e| StorageError(e.to_string()))?;
-        let temporary = self.path.with_extension("json.tmp");
-        std::fs::write(&temporary, bytes).map_err(error)?;
-        std::fs::rename(&temporary, &self.path).map_err(error)
+fn write_storage(
+    path: &std::path::Path,
+    items: &std::collections::BTreeMap<String, String>,
+) -> Result<(), StorageError> {
+    let error = |error: std::io::Error| StorageError(error.to_string());
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(error)?;
     }
+    let bytes = serde_json::to_vec(items).map_err(|e| StorageError(e.to_string()))?;
+    let temporary = path.with_extension("json.tmp");
+    std::fs::write(&temporary, bytes).map_err(error)?;
+    std::fs::rename(&temporary, path).map_err(error)
+}
+
+fn flush_storage() {
+    let _write = STORAGE_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let snapshot = {
+        let mut file = lock_storage();
+        if !file.dirty {
+            return;
+        }
+        file.dirty = false;
+        (file.path.clone(), file.items.clone())
+    };
+    if let Err(error) = write_storage(&snapshot.0, &snapshot.1) {
+        lock_storage().dirty = true;
+        log::warn!("native local storage flush failed: {}", error.0);
+    }
+}
+
+fn flush_sender() -> &'static std::sync::mpsc::Sender<()> {
+    STORAGE_FLUSH.get_or_init(|| {
+        let (sender, receiver) = std::sync::mpsc::channel::<()>();
+        let worker = std::thread::Builder::new()
+            .name("dsh-local-storage-flush".to_owned())
+            .spawn(move || {
+                loop {
+                    let Ok(()) = receiver.recv() else {
+                        break;
+                    };
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    while receiver.try_recv().is_ok() {}
+                    flush_storage();
+                }
+            });
+        if let Err(error) = worker {
+            log::warn!("native local storage flush worker failed to start: {error}");
+        }
+        sender
+    })
+}
+
+fn schedule_storage_flush(file: &mut StorageFile) -> Result<(), StorageError> {
+    file.dirty = true;
+    flush_sender()
+        .send(())
+        .map_err(|_| StorageError("local storage flush worker is unavailable".to_owned()))
 }
 
 impl Storage {
     pub(crate) fn get_item(&self, key: &str) -> Result<Option<String>, StorageError> {
-        Ok(storage_file().lock().unwrap().items.get(key).cloned())
+        Ok(lock_storage().items.get(key).cloned())
     }
 
     pub(crate) fn set_item(&self, key: &str, value: &str) -> Result<(), StorageError> {
-        let mut file = storage_file().lock().unwrap();
+        let mut file = lock_storage();
         if file.items.get(key).map(String::as_str) == Some(value) {
             return Ok(());
         }
         file.items.insert(key.to_owned(), value.to_owned());
-        file.save()
+        schedule_storage_flush(&mut file)
     }
 
     pub(crate) fn remove_item(&self, key: &str) -> Result<(), StorageError> {
-        let mut file = storage_file().lock().unwrap();
+        let mut file = lock_storage();
         if file.items.remove(key).is_some() {
-            file.save()?;
+            schedule_storage_flush(&mut file)?;
         }
         Ok(())
     }
@@ -273,8 +336,9 @@ pub(crate) fn local_storage() -> Option<Storage> {
 }
 
 
-/// IANA zone names installed with the operating system's time-zone database.
-pub(crate) fn time_zone_inventory() -> Option<Vec<String>> {
+static TIME_ZONE_INVENTORY: OnceLock<Option<Vec<String>>> = OnceLock::new();
+
+fn scan_time_zone_inventory() -> Option<Vec<String>> {
     fn walk(root: &std::path::Path, prefix: &str, zones: &mut Vec<String>) {
         let Ok(entries) = std::fs::read_dir(root) else {
             return;
@@ -297,6 +361,28 @@ pub(crate) fn time_zone_inventory() -> Option<Vec<String>> {
     walk(std::path::Path::new("/usr/share/zoneinfo"), "", &mut zones);
     zones.sort();
     (!zones.is_empty()).then_some(zones)
+}
+
+fn preload_time_zone_inventory() {
+    static PRELOAD: std::sync::Once = std::sync::Once::new();
+    PRELOAD.call_once(|| {
+        let worker = std::thread::Builder::new()
+            .name("dsh-time-zone-inventory".to_owned())
+            .spawn(|| {
+                let _ = TIME_ZONE_INVENTORY.set(scan_time_zone_inventory());
+            });
+        if let Err(error) = worker {
+            log::warn!("time-zone inventory scanner failed to start: {error}");
+        }
+    });
+}
+
+/// IANA zone names installed with the operating system's time-zone database,
+/// scanned once off the UI thread. Until that scan finishes the caller uses its
+/// ordinary fallback catalog.
+pub(crate) fn time_zone_inventory() -> Option<Vec<String>> {
+    preload_time_zone_inventory();
+    TIME_ZONE_INVENTORY.get().and_then(|zones| zones.clone())
 }
 
 /// Native CLDR generic zone names are not yet available; use the IANA name,
