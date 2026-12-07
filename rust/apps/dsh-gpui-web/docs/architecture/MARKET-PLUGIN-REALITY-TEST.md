@@ -41,6 +41,15 @@ clean VM. Plugins installed from GitHub per market install commands.
    whole outlet render, so every native plugin surface measured 0×0, including
    the composer seats with `composer-expand` already registered in `catalog()`.
    FIXED: titles render inside the shown Session's scope.
+8. **SVG clip paths blanked in plugin surfaces (brand badge)**: the official
+   `sidebar.brand.name` wordmark drew its "HARNESS" badge as a solid black bar
+   once a Session opened. The runtime keeps the product UI and tab titles in
+   `visibility:hidden` containers, and SVG `url(#id)` references resolve to the
+   first element with that id in the document, the hidden copy. Its clip-path
+   shapes inherit `hidden`, so the clip is empty and the clipped badge letters
+   paint nothing. This affects any plugin whose SVG uses id-referenced clip
+   paths, masks, or gradients. FIXED: hidden containers use `opacity:0` plus
+   `inert` instead of `visibility:hidden`.
 
 ## Positive results
 

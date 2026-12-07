@@ -185,7 +185,11 @@ async function boot(ctx: Context): Promise<void> {
   const host = document.createElement('div')
   host.id = 'dsh-plugin-host'
   host.setAttribute('aria-hidden', 'true')
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;visibility:hidden;opacity:0'
+  // Not `visibility:hidden`: SVG `url(#id)` references resolve document-wide to
+  // the first element with that id, often this hidden copy, and a clip path or
+  // mask whose shapes inherit `hidden` paints nothing in the shown surface.
+  host.inert = true
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;opacity:0;pointer-events:none'
   document.body.append(host)
   const slots = ctx.get('slots') as Context['slots']
   slots.inject('shell.overlay' as never, () => slots.register(

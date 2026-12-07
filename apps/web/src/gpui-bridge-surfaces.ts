@@ -328,7 +328,10 @@ function titleElement(): HTMLElement {
     element = document.createElement('div')
     element.id = 'dsh-plugin-titles'
     element.setAttribute('aria-hidden', 'true')
-    element.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;white-space:nowrap'
+    // Hidden like the product UI host, without `visibility:hidden`, which would
+    // blank surface SVGs that reference this copy's ids.
+    element.inert = true
+    element.style.cssText = 'position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;white-space:nowrap'
     document.body.append(element)
   }
   return element
