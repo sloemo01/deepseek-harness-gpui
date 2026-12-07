@@ -47,6 +47,9 @@ fn main() {
             };
             unsafe { std::env::set_var(key, path) };
         }
+        if arg == "--host-child" {
+            unsafe { std::env::set_var("DSH_NATIVE_HOST_CHILD", "1") };
+        }
         if arg == "--launch-trace" && index + 1 < args.len() {
             unsafe {
                 std::env::set_var("DSH_LAUNCH_TRACE", &args[index + 1]);
@@ -117,25 +120,20 @@ fn main() {
                 if let Some(host) = backend.host() {
                     break host;
                 }
-                let recheck = std::time::Duration::from_millis(250);
                 match states.as_mut() {
                     Some(states) => {
-                        if let Ok(None) = tokio::time::timeout(recheck, states.recv()).await {
-                            tokio::time::sleep(recheck).await;
+                        if states.recv().await.is_none() {
+                            std::future::pending::<()>().await
                         }
                     }
-                    None => tokio::time::sleep(recheck).await,
+                    None => std::future::pending::<()>().await,
                 }
             }
         };
-        let (_, process_backend) =
-            tokio::time::timeout(std::time::Duration::from_secs(600), ready)
-                .await
-                .map_err(|_| "desktop backend did not start".to_owned())?;
-        let process = process_backend
-            .process()
-            .ok_or("desktop host process is not ready")?;
-        let ready = process.ready().await.map_err(|error| error.to_string())?;
+        let (_, host) = tokio::time::timeout(std::time::Duration::from_secs(600), ready)
+            .await
+            .map_err(|_| "desktop backend did not start".to_owned())?;
+        let ready = host.ready().await.map_err(|error| error.to_string())?;
         eprintln!("dsh-native: host ready at {}", ready.url);
         Ok((ready.url, ready.authentication_cookie))
     };

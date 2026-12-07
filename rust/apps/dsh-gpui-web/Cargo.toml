@@ -36,6 +36,8 @@ composer-e2e = ["dep:dsh-test-support-llm-mock-server"]
 agentation = ["dep:dsh-client-agentation"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+anyhow = { workspace = true }
+dsh = { path = "../dsh" }
 brotli = "7"
 cpal = "0.15.3"
 dsh-host = { path = "../../crates/host", default-features = false }

@@ -5,9 +5,7 @@
 //! over its owned loopback HTTP listener, authenticated by the private
 //! credential received on the inherited control socket.
 
-use crate::desktop_remote::{
-    install_authorization_remote, install_remote_connection,
-};
+use crate::desktop_remote::{install_authorization_remote, install_remote_connection};
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
@@ -32,7 +30,6 @@ use tokio::{
     sync::{Mutex, oneshot},
 };
 use uuid::Uuid;
-
 
 const DESKTOP_PEER: &str = "desktop-owner";
 
@@ -115,6 +112,7 @@ fn desktop_host_options(profile: &Path) -> HostOptions {
 fn boot_options(
     runtime_dir: Option<PathBuf>,
     project_dir: Option<PathBuf>,
+    environment_overrides: Vec<(String, String)>,
 ) -> anyhow::Result<RuntimeBootOptions> {
     let home = harness_home(None)?;
     let install_directory = runtime_dir.unwrap_or_else(discover_install_directory);
@@ -137,6 +135,7 @@ fn boot_options(
         profile_directory: Some(profile_directory),
         profile_name: "desktop".into(),
         composed: None,
+        environment_overrides,
     })
 }
 
@@ -249,6 +248,19 @@ pub async fn run(
     // the launcher contract makes this process its sole Rust owner.
     let stream = unsafe { control::transport::adopt(control::transport::CHILD_CONTROL_FD) }
         .map_err(|error| anyhow::anyhow!("desktop control channel is unavailable: {error}"))?;
+    run_with_control(stream, signals, runtime_dir, project_dir, Vec::new()).await
+}
+
+/// Run the desktop Host over an already connected control stream. Embedding
+/// shells use the same lifecycle protocol without paying for a second host
+/// executable; the wire protocol the UI consumes remains loopback HTTP.
+pub async fn run_with_control(
+    stream: tokio::net::UnixStream,
+    signals: crate::Signals,
+    runtime_dir: Option<PathBuf>,
+    project_dir: Option<PathBuf>,
+    environment_overrides: Vec<(String, String)>,
+) -> anyhow::Result<ExitCode> {
     let (read, write) = stream.into_split();
     let events = Arc::new(Events(Mutex::new(write)));
     let mut reader = BufReader::new(read);
@@ -267,7 +279,7 @@ pub async fn run(
     };
 
     let mut signals = signals;
-    let mut options = boot_options(runtime_dir, project_dir)?;
+    let mut options = boot_options(runtime_dir, project_dir, environment_overrides)?;
     let (composed, composition) = tokio::sync::watch::channel(None);
     options.composed = Some(Arc::new(composed));
     // DSH_WEB_STATE_DIR shares one settings and session store with a Web host
@@ -337,13 +349,9 @@ pub async fn run(
     let (state, installer) = HostState::staged(early);
     let state = Arc::new(state);
     let (stop, stopped) = oneshot::channel::<()>();
-    let server = tokio::spawn(serve_until(
-        host_options,
-        state.clone(),
-        async move {
-            let _ = stopped.await;
-        },
-    ));
+    let server = tokio::spawn(serve_until(host_options, state.clone(), async move {
+        let _ = stopped.await;
+    }));
     // Announce the listener as soon as it is bound; a listener failure is
     // reported once the boot settles, as before.
     let announced = match state.lifecycle().ready().await {
@@ -524,9 +532,10 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
-    let bridge = runtime.booted.runtime.get::<dsh_cordis::js_bridge::JsCompatFacade>(
-        dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
-    );
+    let bridge = runtime
+        .booted
+        .runtime
+        .get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY);
     let _static_assets = host_webserver.as_ref().and_then(|webserver| {
         let dist_index = desktop_dist_index()?;
         let web_bridge = bridge.clone();
@@ -615,7 +624,10 @@ pub async fn run(
     // for the Sessions this run changed so the next launch lists them early.
     if let Some(backend) = list_backend.get() {
         let refresh = backend.refresh_list_index();
-        if tokio::time::timeout(LIST_INDEX_REFRESH_TIMEOUT, refresh).await.is_err() {
+        if tokio::time::timeout(LIST_INDEX_REFRESH_TIMEOUT, refresh)
+            .await
+            .is_err()
+        {
             tracing::warn!("session list index: refresh exceeded its shutdown budget");
         }
     }

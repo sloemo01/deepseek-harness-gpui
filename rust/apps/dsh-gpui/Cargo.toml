@@ -10,6 +10,8 @@ name = "dsh-gpui"
 path = "src/main.rs"
 
 [dependencies]
+anyhow = { workspace = true }
+dsh = { path = "../dsh" }
 dsh-client-web = { path = "../../crates/client/web" }
 dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }

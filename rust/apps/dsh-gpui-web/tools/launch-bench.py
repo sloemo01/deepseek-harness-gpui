@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Measure macOS dsh-native launches from just before process spawn.
 
-For the canonical workload, build dsh-native with agentation and its sibling
-dsh in release and use --release --fixture-store STORE --fixture-session ID.
-Supervised (the default) starts a new Host through the native launcher on each
-run. An untimed launch primes the isolated profile; these runs don't measure
-Launch Services or first-run profile setup. Use --binary to override the
-release binary path, or DSH_DESKTOP_HOST to specify a non-sibling Host.
+For the canonical workload, build dsh-native with agentation in release and
+use --release --fixture-store STORE --fixture-session ID.
+Supervised (the default) starts the in-process Rust Host plane through the
+native launcher on each run. An untimed launch primes the isolated profile;
+these runs don't measure Launch Services or first-run profile setup. Use
+--binary to override the release binary path, or DSH_DESKTOP_HOST to specify a
+non-sibling Host for --host-child debugging.
 
 Attach results are B-ceiling only (not user-launch timings). Set
 DSH_NATIVE_ATTACH_URL and DSH_NATIVE_ATTACH_COOKIE_FILE as for the native walk.
@@ -78,9 +79,10 @@ def launch_environment(
             env.pop(key, None)
         env["DSH_DESKTOP_INSTANCE_DIR"] = str(work / "instance")
         host_binary = Path(env.get("DSH_DESKTOP_HOST") or source.with_name("dsh")).resolve()
-        if not host_binary.is_file() or not os.access(host_binary, os.X_OK):
-            raise ValueError("supervised Host must be an executable sibling dsh or DSH_DESKTOP_HOST")
-        env["DSH_DESKTOP_HOST"] = str(host_binary)
+        if host_binary.is_file() and os.access(host_binary, os.X_OK):
+            env["DSH_DESKTOP_HOST"] = str(host_binary)
+        else:
+            env.pop("DSH_DESKTOP_HOST", None)
         env.pop("DSH_DESKTOP_PROJECT_DIR", None)
         for directory, key in (("home", "DSH_HOME"), ("web-backend", "DSH_WEB_STATE_DIR")):
             target = work / directory
@@ -211,8 +213,6 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
                     ["/bin/ps", "-axo", "pid=,ppid=,rss="], check=True, capture_output=True, text=True,
                 ).stdout
                 memory = rss_snapshot(child.pid, rows)
-                if not memory["host_tree"]:
-                    raise RuntimeError("RSS sampling did not find the supervised Host")
         finally:
             if child.poll() is None:
                 hosts = [] if env.get(ATTACH_KEYS[0]) else descendant_pids(child.pid)

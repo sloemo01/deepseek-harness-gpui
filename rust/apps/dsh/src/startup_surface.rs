@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 /// drained, so a noisy platform opener cannot grow Host memory without bound.
 const BROWSER_STDERR_CAPTURE_BYTES: usize = 4 * 1024;
 
-pub(crate) struct StartupSurfaceGuard {
+pub struct StartupSurfaceGuard {
     browser: Option<BrowserHandoffGuard>,
 }
 
@@ -41,7 +41,7 @@ impl Drop for BrowserHandoffGuard {
 /// Whether the inherited launch environment proves an SSH launch. Oracle:
 /// `launchedThroughSsh`; a non-empty inherited connection or tty variable
 /// suppresses only the browser handoff, never URL printing.
-pub(crate) fn process_launched_through_ssh() -> bool {
+pub fn process_launched_through_ssh() -> bool {
     ["SSH_CONNECTION", "SSH_TTY"]
         .iter()
         .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
@@ -86,7 +86,7 @@ fn startup_output_lines(
 /// Print the startup rows and begin at most one browser handoff. The returned
 /// guard must stay alive for the Host lifetime; dropping it cancels an unfinished
 /// launcher before profile teardown continues.
-pub(crate) fn publish_startup_surface(
+pub fn publish_startup_surface(
     config: &WebAppConfig,
     advertised_url: &str,
     webserver: &WebServer,

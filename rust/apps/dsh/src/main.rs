@@ -1,15 +1,12 @@
 mod config;
-#[cfg(unix)]
-mod desktop;
-mod desktop_remote;
-mod runtime_boot;
-mod settings_profile;
-mod startup_surface;
 
-use crate::runtime_boot::{
+use dsh::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
     install_anchor,
 };
+use dsh::{Signals, finish, startup_surface};
+#[cfg(unix)]
+use dsh::desktop;
 use dsh_app_cli::units::u019a::{
     VersionCommand, allow_version_warning, dsh_help, initialize_profile_from_default,
     is_git_hosted_plugin_spec, parse_version_command, version_command_success,
@@ -29,7 +26,7 @@ use dsh_client_connection_trust::assert_trusted_authority;
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_host::{
     HostOptions, HostState, resolve_bind_address, serve_until,
-    shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
+    shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
 };
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock_io};
 use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
@@ -407,6 +404,7 @@ async fn serve_web(
         profile_directory: None,
         profile_name: profile,
         composed: None,
+        environment_overrides: Vec::new(),
     }));
     let mut boot = boot;
     let runtime = tokio::select! {
@@ -652,56 +650,3 @@ fn init_tracing() {
         .init();
 }
 
-/// A forced exit must not wait for live handles in the runtime.
-fn finish(exit: Exit) -> anyhow::Result<ExitCode> {
-    match exit {
-        Exit::Complete(code) => Ok(ExitCode::from(code)),
-        Exit::Force(code) => std::process::exit(code.into()),
-    }
-}
-
-/// Profile shutdown uses 0 for SIGTERM and 130 for SIGINT, after cleanup.
-/// See `apps/cli/src/profile-boot.ts`.
-struct Signals {
-    #[cfg(unix)]
-    interrupt: tokio::signal::unix::Signal,
-    #[cfg(unix)]
-    terminate: tokio::signal::unix::Signal,
-}
-
-impl Signals {
-    fn install() -> io::Result<Self> {
-        #[cfg(unix)]
-        {
-            use tokio::signal::unix::{SignalKind, signal};
-            Ok(Self {
-                interrupt: signal(SignalKind::interrupt())?,
-                terminate: signal(SignalKind::terminate())?,
-            })
-        }
-        #[cfg(not(unix))]
-        Ok(Self {})
-    }
-
-    async fn wait(&mut self) -> u8 {
-        #[cfg(unix)]
-        {
-            let Self {
-                interrupt,
-                terminate,
-            } = self;
-            tokio::select! {
-                _ = interrupt.recv() => 130,
-                _ = terminate.recv() => 0,
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            if let Err(error) = tokio::signal::ctrl_c().await {
-                tracing::error!(%error, "could not receive a shutdown signal");
-                return 1;
-            }
-            130
-        }
-    }
-}

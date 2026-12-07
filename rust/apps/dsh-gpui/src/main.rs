@@ -342,7 +342,7 @@ use dsh_client_ui_workspace::units::u165c::{
     BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
 };
 use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
-use dsh_host::supervisor::{BackendController, ProcessBackend};
+use dsh_host::supervisor::BackendController;
 use dsh_prelude::anyhow;
 use dsh_ui_prelude::components::{
     icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
@@ -1438,7 +1438,7 @@ fn composer_image_media_type(path: &std::path::Path) -> Option<UploadImageMediaT
 /// Upload through the migrated file-upload client and its Reqwest transport,
 /// authenticating the native client with the supervised Host's loopback cookie.
 async fn upload_composer_path(
-    backend: Arc<BackendController<ProcessBackend>>,
+    backend: Arc<BackendController<launch::DesktopBackend>>,
     session_id: String,
     path: std::path::PathBuf,
     name: String,
@@ -2529,7 +2529,7 @@ fn file_workspace_target_with_hint(
 
 #[derive(Clone)]
 pub(crate) struct HostBridge {
-    pub(crate) backend: Option<Arc<BackendController<ProcessBackend>>>,
+    pub(crate) backend: Option<Arc<BackendController<launch::DesktopBackend>>>,
     pub(crate) backend_error: Option<String>,
     pub(crate) runtime: tokio::runtime::Handle,
     http: reqwest::Client,
@@ -3600,21 +3600,14 @@ fn start_host_event_listener(
 }
 
 async fn host_origin(
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<String, HostRpcError> {
-    let (_, process_backend) = backend
+    let (_, host) = backend
         .host()
         .ok_or_else(|| HostRpcError::transport("desktop backend is not ready"))?;
-    let process = process_backend
-        .process()
-        .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
+    let ready = host
+        .ready()
         .await
-        .map_err(|_| HostRpcError::transport("desktop host readiness channel closed"))?
-        .clone()
-        .expect("ready receiver settled")
         .map_err(|error| HostRpcError::transport(error.to_string()))?;
     let url = reqwest::Url::parse(&ready.url)
         .map_err(|error| HostRpcError::transport(format!("invalid Host URL: {error}")))?;
@@ -3631,22 +3624,12 @@ const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
 /// the read Host publishes no release identity.
 async fn host_boot_release(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<Option<WebBootRelease>, String> {
-    let (_, process_backend) = backend
+    let (_, host) = backend
         .host()
         .ok_or_else(|| "desktop backend is not ready".to_owned())?;
-    let process = process_backend
-        .process()
-        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
-        .await
-        .map_err(|_| "desktop host readiness channel closed".to_owned())?
-        .clone()
-        .expect("ready receiver settled")
-        .map_err(|error| error.to_string())?;
+    let ready = host.ready().await.map_err(|error| error.to_string())?;
     let url = format!("{}/", ready.url.trim_end_matches('/'));
     let response = http
         .get(url)
@@ -3671,7 +3654,7 @@ async fn host_boot_release(
 
 async fn host_rpc(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, String> {
@@ -3684,7 +3667,7 @@ async fn host_rpc(
 /// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, String> {
@@ -3694,7 +3677,7 @@ async fn host_rpc_named(
 }
 
 async fn host_ready_metadata(
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<(String, String), HostRpcError> {
     // Startup races the supervised Host child: the shell issues its first
     // reads before the backend reaches Ready, and an instant failure here was
@@ -3712,16 +3695,9 @@ async fn host_ready_metadata(
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     };
-    let process = process_backend
-        .process()
-        .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
+    let ready = process_backend
+        .ready()
         .await
-        .map_err(|_| HostRpcError::transport("desktop host readiness channel closed"))?
-        .clone()
-        .expect("ready receiver settled")
         .map_err(|error| HostRpcError::transport(error.to_string()))?;
     Ok((ready.url, ready.authentication_cookie))
 }
@@ -3788,7 +3764,7 @@ fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcE
 
 pub(crate) async fn host_rpc_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, HostRpcError> {
@@ -3799,7 +3775,7 @@ pub(crate) async fn host_rpc_typed(
 /// Generated Typert unary call with its exact named-argument object.
 pub(crate) async fn host_rpc_named_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
@@ -3808,7 +3784,7 @@ pub(crate) async fn host_rpc_named_typed(
 
 async fn host_rpc_args_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
@@ -13357,7 +13333,7 @@ impl HarnessShell {
         name: String,
         media: Option<UploadImageMediaType>,
         session_id: String,
-        backend: Arc<BackendController<ProcessBackend>>,
+        backend: Arc<BackendController<launch::DesktopBackend>>,
     ) {
         let events = self.host_events.clone();
         let progress_id = id.clone();
@@ -14191,9 +14167,7 @@ impl HarnessShell {
     fn sync_browser_host(&mut self) {
         let host = self.host_bridge.backend.as_ref().and_then(|backend| {
             let (_, host) = backend.host()?;
-            let ready = host.process()?.ready_receiver();
-            let ready = ready.borrow();
-            reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
+            reqwest::Url::parse(&host.ready_now()?.url).ok()
         });
         if host != self.browser_host {
             self.browser_views.clear();
@@ -21855,8 +21829,7 @@ fn main() {
                                 handle.spawn(async move {
                                     let result = async {
                                         let (_, host) = backend.host().ok_or("backend host unavailable")?;
-                                        let process = host.process().ok_or("backend process unavailable")?;
-                                        let ready = process.ready().await.map_err(|e| e.to_string())?;
+                                        let ready = host.ready().await.map_err(|e| e.to_string())?;
                                         let client = remote::HostUnaryClient::new(
                                             ready.url,
                                             ready.authentication_cookie,

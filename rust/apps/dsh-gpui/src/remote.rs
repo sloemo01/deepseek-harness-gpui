@@ -1325,22 +1325,12 @@ impl TerminalRemote for NativeTerminalRemote {
 
 /// Ready Host HTTP origin and authentication cookie shared by unary and stream clients.
 pub async fn host_ready_endpoint(
-    backend: &Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+    backend: &Arc<dsh_host::supervisor::BackendController<crate::launch::DesktopBackend>>,
 ) -> Result<(String, String), String> {
-    let (_, process_backend) = backend
+    let (_, host) = backend
         .host()
         .ok_or_else(|| "desktop backend is not ready".to_owned())?;
-    let process = process_backend
-        .process()
-        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
-        .await
-        .map_err(|_| "desktop host readiness channel closed".to_owned())?
-        .clone()
-        .expect("ready receiver settled")
-        .map_err(|error| error.to_string())?;
+    let ready = host.ready().await.map_err(|error| error.to_string())?;
     Ok((ready.url, ready.authentication_cookie))
 }
 
@@ -1366,7 +1356,7 @@ pub struct NativeAccountWatch {
 
 impl NativeAccountWatch {
     pub fn start(
-        backend: Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+        backend: Arc<dsh_host::supervisor::BackendController<crate::launch::DesktopBackend>>,
         events: tokio::sync::mpsc::Sender<NativeAccountStreamEvent>,
     ) -> Self {
         let (stop, mut stop_rx) = watch::channel(false);
