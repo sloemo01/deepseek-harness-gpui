@@ -251,3 +251,74 @@ async fn supervised_desktop_host_authenticates_and_stops_gracefully() {
     host.stop(true).await.unwrap();
     assert!(host.inspect_quit().await.is_err());
 }
+
+async fn rpc_raw(url: &str, cookie: &str, method: &str, args: serde_json::Value) -> String {
+    let address = url.strip_prefix("http://").unwrap();
+    let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+    let body = serde_json::json!({
+        "type": "client-request",
+        "rpcId": "integration-rpc",
+        "method": method,
+        "payload": { "args": args }
+    })
+    .to_string();
+    let request = format!(
+        "POST /api/{method} HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut response = String::new();
+    // A Host that exits mid-request resets the connection; the request has
+    // settled either way.
+    let _ = stream.read_to_string(&mut response).await;
+    response
+}
+
+#[tokio::test]
+#[ignore = "requires a built dsh source checkout as the runtime; sparse rust checkouts only carry crates"]
+async fn a_profile_that_fails_to_boot_after_ready_settles_requests_and_reports_the_failure() {
+    let root = std::env::temp_dir().join(format!("dsh-desktop-host-test-{}", uuid::Uuid::new_v4()));
+    let runtime_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let project_dir = root.join("project");
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    dsh_host::desktop_runtime::ensure_project_profile(&project_dir).unwrap();
+    std::fs::write(project_dir.join("cordis.patch.yml"), "[ unclosed\n").unwrap();
+    let launch = HostLaunch {
+        program: env!("CARGO_BIN_EXE_dsh").into(),
+        args: vec![
+            "desktop-host".into(),
+            runtime_dir.clone().into_os_string(),
+            project_dir.clone().into_os_string(),
+        ],
+        env: vec![(OsString::from("HOME"), root.join("home").into_os_string())],
+        cwd: None,
+    };
+    let (failed, mut failure) = tokio::sync::mpsc::unbounded_channel();
+    let sink: dsh_host::supervisor::FailureSink = std::sync::Arc::new(move |_, error| {
+        let _ = failed.send(error);
+    });
+    let host = HostProcess::spawn(&launch, Generation::FIRST, Some(sink)).unwrap();
+    // The listener is announced before the profile composes.
+    let ready = tokio::time::timeout(Duration::from_secs(300), host.ready())
+        .await
+        .unwrap()
+        .unwrap();
+    // A request the early surface cannot answer waits for the boot, then
+    // settles instead of hanging once the boot fails.
+    let listed = tokio::time::timeout(
+        Duration::from_secs(300),
+        rpc_raw(&ready.url, &ready.authentication_cookie, "session/list", serde_json::json!({})),
+    )
+    .await
+    .expect("session/list settles after a failed boot");
+    assert!(!listed.contains("\"ok\":true"), "unexpected success: {listed}");
+    let error = tokio::time::timeout(Duration::from_secs(300), failure.recv())
+        .await
+        .expect("the failure is reported")
+        .expect("failure sink open");
+    assert!(
+        !matches!(error, dsh_host::supervisor::HostFailure::Exited { code: Some(0), .. }),
+        "the Host exited successfully: {error}"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
