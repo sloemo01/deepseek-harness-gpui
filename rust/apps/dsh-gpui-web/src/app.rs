@@ -1121,6 +1121,9 @@ impl Render for Hero {
             .min_w_0()
             .h_full()
             .pl(px(sidebar_inset))
+            .when(!uses_shell_background(cx), |main| {
+                main.bg(cx.theme().palette.alias_bg_base)
+            })
             .when(self.dock_covers_main(), |main| main.overflow_hidden())
             .child(body);
         // A narrow window's sidebar covers the main column instead of sharing
