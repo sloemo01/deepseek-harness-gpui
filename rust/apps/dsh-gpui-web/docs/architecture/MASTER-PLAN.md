@@ -114,11 +114,34 @@ Every GPUI shell region (`sidebar`, `rightbar`, `header`, `conversation`, `compo
    - Emit diffed region bounds; suppress GPUI paint only for State-2 taken-over regions; apply mirrored `:root` tokens to `Theme`; delete "Unsupported in native app" badge for all supported mechanisms (`plugins_page.rs`).
 - **Gate 2 (Zero-Unsupported Parity Gate):** 10/10 top-matrix plugins (whale bowl, Holo, status rotator, wallpaper engine, better-sidebar, composer-expand, floating text/glyphs, bottom-edge vegetation, live2d/canvas mascot, settings section) match Oracle pixel-for-pixel; zero "Unsupported" badges on any macOS plugin; 0 WebViews spawned when 0 Tier 2 plugins enabled.
 
-### Stage 3 — Node Off Critical Path + Fast Wake-Up + Idle Teardown (Domination on Startup)
-- `rust/crates/host/src/desktop_runtime.rs` + `startup_surface.rs`: Pure Rust startup for `input.ready`, `shell.live`, `content.live` — zero Node spawn before `content.live`.
-- `rust/crates/host/webserver/src/lib.rs`: Serve static plugin assets from disk where possible; lazy-spawn Node on first dynamic plugin `route_prefix` or first agent turn/tool call.
-- `rust/crates/cordis/src/js_bridge/{mod.rs, node_worker.rs}` + `js_bridge_diet.rs`: Drop 69 `dsh-client-*` rows; fix O(n^2) loader-entry re-serialization; skip double-import inspection via manifest `inject`; deterministic worker path + persistent `NODE_COMPILE_CACHE` + V8 startup snapshot (`node --build-snapshot`); 5-min idle teardown to 0 MiB.
-- **Gate 3:** Cold `input.ready <= 280 ms`, cold `content.live <= 380 ms`; 0-vs-50 plugin delta `<= 3%`; warm Node wake-up `<= 150 ms`.
+### Stage 3 — Cold-Start Domination (3.1–3.5 s True Cold -> <= 280–380 ms) & Lazy Node
+
+#### Measured True Cold-Start Breakdown (`tools/plugin-count-baseline.md`, page-cache purged)
+| Span | Measured Cold (VM) | Root Cause Burning the Time |
+|---|---:|---|
+| `0 -> 280 ms` (`process.start`) | ~280 ms | Cold disk fault + dyld load of `dsh-native` (43–74 MB) + eagerly linked macOS frameworks (`WebKit`, `AVFoundation`, media/PDF decoders) |
+| `280 -> 980 ms` (`input.ready` / `frame.first.presented`) | **+700 ms** | Cold GPUI Metal shader compilation (`MTLDevice.newLibraryWithSource`) + CoreText font loading + AppKit window init + spawning sibling `dsh` binary (a second ~45 MB cold Mach-O disk fault + dyld + control-socket handshake) |
+| `980 -> 1,300 ms` (`focus.ready`) | **+320 ms** | First-responder focus + 100 ms bootstrap polling loop (`bootstrap.rs`) |
+| `1,300 -> 3,300 ms` (`shell.live` / `content.live`) | **+2,000 ms** | **Cold `node` (~110 MB binary) + V8 parse + ~500 cold `node_modules` `stat`/`open` reads + 174 Cordis rows** still gating full Host readiness |
+
+#### The 5 Cold-Start Domination Levers (Owner-Approved — Execute in Order)
+1. **Lever 1 — Take Node 100% Off Cold `shell.live` & `content.live` (-1,800 to -2,200 ms):**
+   - `rust/crates/host/src/desktop_runtime.rs`, `rust/apps/dsh/src/desktop.rs`, `rust/apps/dsh/src/startup_surface.rs`: Complete `input.ready`, `shell.live`, and `content.live` purely from Rust SQLite/disk (`session/list`, first-page `session/events`, `workspaces`, `presets`, `plugin-tier-index`, static web assets) with **zero Node spawn** before `content.live`.
+   - `rust/crates/host/webserver/src/lib.rs`: Serve static plugin assets & `plugins-boot.json` directly from Rust; lazy-spawn Node strictly on first dynamic plugin `route_prefix` hit or first agent turn/tool call.
+   - `rust/crates/cordis/src/js_bridge/{mod.rs, node_worker.rs}` + `js_bridge_diet.rs`: When Node *does* wake, bundle Cordis core into **1 single JS file** (eliminating ~500 cold `stat`/`open` syscalls), drop the 69 `dsh-client-*` rows, fix O(n^2) loader-entry re-serialization, skip double-import inspection via manifest `inject`, enable deterministic persistent `NODE_COMPILE_CACHE` + V8 startup snapshot (`node --build-snapshot`), and enforce 5-min idle teardown to `0 MiB`.
+2. **Lever 2 — In-Process Rust Host Plane Inside `dsh-native` (-250 to -450 ms cold AND -40 to -60 MiB RAM):**
+   - `rust/apps/dsh-gpui-web/src/bin/dsh-native.rs` + `rust/apps/dsh/src/desktop.rs`: Run the Rust Host HTTP/SQLite plane on a Tokio runtime thread **inside `dsh-native`** instead of spawning a separate 45 MB sibling `dsh` child binary.
+   - Preserves every architectural invariant: **zero daemon** (dies with `dsh-native`), **still speaks loopback HTTP + private cookie auth** (same wire protocol), and **Node remains a separate lazy child process** woken only on demand. Eliminates an entire 45 MB cold Mach-O disk fault, double dyld, double Tokio/SQLite init, and fork/exec + control-socket handshake on every cold launch. (Keep `--host-child` fallback flag for external/CLI debugging.)
+3. **Lever 3 — Pre-Compiled `.metallib` + Lazy-`dlopen` Heavy Frameworks (-200 to -350 ms on `input.ready`):**
+   - **Pre-compiled GPUI Metal shaders:** Compile GPUI's `.metal` shaders at build time via `xcrun metal` + `xcrun metallib` into a shipped `.metallib` (embedded via `include_bytes!` or app bundle `Resources/`) and load via `newLibraryWithData` instead of runtime `MTLDevice.newLibraryWithSource`.
+   - **Lazy-`dlopen` `WebKit` & media frameworks:** Remove eager link-time dependency on `WebKit.framework` (and non-first-frame media/AV frameworks) in `rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs`; `dlopen("/System/Library/Frameworks/WebKit.framework/WebKit", RTLD_LAZY)` **only after `frame.first.presented`** and **only when `plugin-tier-index` reports a Tier 2 plugin** (`0 ms` dyld cost in State 0, and off critical path in State 1/2).
+   - **Binary & font diet:** Ship stripped fat-LTO `dist` profile (`<= 43 MB`) and lazy-load non-default fonts after Frame 1.
+4. **Lever 4 — Kill Bootstrap Polling & Defer Non-First-Frame UI Init (-150 to -250 ms on `focus.ready`):**
+   - `rust/apps/dsh-gpui-web/src/bootstrap.rs`: Replace the 100 ms bootstrap polling loop with an event-driven channel/notification from the in-process Host plane, and defer non-visible settings/sidebar-browser/tray/inspector subsystem setup until after `frame.first.presented`.
+5. **Lever 5 — Post-Frame-1 `OVERLAY_VIEW` + Rust-Served `plugins-boot.json` (Constant O(1) Cold Start at 0 vs 500 Plugins):**
+   - `rust/apps/dsh-gpui-web/src/platform/plugin_bridge_native.rs`: Spawn the single shared `OVERLAY_VIEW` immediately at `frame.first.presented` (never before, never stealing first-responder focus) with `WKWebsiteDataStore.default()`, and serve `plugins-boot.json` + client JS directly from Rust `host/webserver` so overlays never wait on Node and never delay `input.ready` or `content.live`.
+
+- **Gate 3 (Canonical Cold-Start Acceptance):** Cold `input.ready <= 280 ms` (Mac) / `<= 450 ms` (VM), cold `shell.live <= 320 ms` (Mac), cold `content.live <= 380 ms` (Mac) / `<= 650 ms` (VM); 0-vs-50 (and 0-vs-500 installed) plugin delta `<= 3%`; zero `node` process spawned before `content.live`; zero `WebKit.framework` loaded in `vmmap` when 0 Tier 2 plugins enabled; warm Node wake-up `<= 150 ms`.
 
 ### Stage 4 — Aggressive Memory Diet (Domination on RAM: Embed `< 120 MiB`, Total `< 260 MiB`)
 - **WebKit embed diet (`368 MiB -> < 120 MiB`, hard cap `< 150 MiB`):**
@@ -152,7 +175,7 @@ Every GPUI shell region (`sidebar`, `rightbar`, `header`, `conversation`, `compo
 
 ## 6. Lane Ownership Summary
 - **Lane A (Parity & 3-State Bridge):** Stage 2 (`webkit.rs`, `gpui-bridge.ts`, `plugin_bridge_native.rs`, `desktop_plugin_overlay.rs`, region bounds + State 2 takeover, delete transitional "Unsupported" badge).
-- **Lane B (Constant Startup & Lazy Node):** Stage 1 (`tier_index` `mutated_regions`/`slot_tiers`) + Stage 3 (Rust-only startup, lazy Node wake-up, `NODE_COMPILE_CACHE` + V8 snapshot, idle teardown).
+- **Lane B (Constant Startup, Cold-Start Domination & Lazy Node):** Stage 1 (`tier_index` `mutated_regions`/`slot_tiers`) + Stage 3 (all 5 cold-start levers: Node 100% off cold `shell.live`/`content.live`, in-process Rust Host plane inside `dsh-native`, pre-compiled `.metallib` + lazy-`dlopen` `WebKit`, kill 100 ms `bootstrap.rs` poll, post-Frame-1 `OVERLAY_VIEW` + Rust-served `plugins-boot.json`, single-file Cordis core bundle + `NODE_COMPILE_CACHE` + V8 snapshot + idle teardown).
 - **Lane C (Install/Packaging & Memory Diet):** Stage 0 (CLI/profile/packaging) + Stage 4 (Slim Anchor Mode, `< 120 MiB` WebKit diet, `<= 45 MiB` GPUI shell, `<= 30 MiB` Host parent, `--max-semi-space-size=4`).
 - **Lane D (Compatibility Matrix & Domination Benchmarks):** Top-10 Oracle pixel-parity matrix + canonical 0-vs-50 startup & `footprint` memory gates against `opencode-rune`.
 - **Phase 2:** Stage 5 (Tier 0 hoist + Tier 1 `dsh-client-plugin-tree` per-slot JSC promotion with auto-bailout).
