@@ -214,9 +214,19 @@ fn plugin_runtime_is_an_authenticated_injected_document_without_a_second_base() 
     assert_eq!(html.matches("<base").count(), 1);
     assert!(html.contains("<base href=\"/\">"));
 
-    let surface = request("/gpui/plugin-surface.html");
+    let surface = request("/gpui/plugin-runtime.html?standaloneSurface=1");
     assert_eq!(
         resource.authorization(&surface.url).unwrap(),
+        AuthRequirement::Required
+    );
+    let surface = serve(&resource, &surface).unwrap();
+    let surface = String::from_utf8(surface.body).expect("utf8");
+    assert!(surface.contains("plugins"));
+    assert!(!surface.contains("window.__T__=1"));
+
+    let missing = request("/gpui/plugin-surface.html");
+    assert_eq!(
+        resource.authorization(&missing.url).unwrap(),
         AuthRequirement::Anonymous
     );
 }

@@ -35,6 +35,80 @@ const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
 /** Host route serving the composed client graph (`CLIENT_BOOT_ROUTE` in app-boot). */
 const CLIENT_BOOT_PATH = 'plugins-boot.json'
 
+interface HitRect { x: number; y: number; width: number; height: number }
+
+interface NativeBridge {
+  postMessage(message: string): void
+}
+
+function nativeBridge(): NativeBridge | undefined {
+  return (globalThis as { webkit?: { messageHandlers?: { dshBridge?: NativeBridge } } }).webkit?.messageHandlers?.dshBridge
+}
+
+function postNative(row: object): void {
+  nativeBridge()?.postMessage(JSON.stringify(row))
+}
+
+const INTERNAL_OVERLAY_IDS = new Set(['root', 'dsh-plugin-host', 'dsh-plugin-surface', 'dsh-plugin-titles', 'dsh-composer-anchors'])
+const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="button"],[role="link"],[role="menuitem"],[role="option"],[role="switch"],[role="tab"],[role="checkbox"],[role="radio"],[role="slider"],[role="combobox"],[role="textbox"]'
+
+function overlayHitRects(): HitRect[] {
+  const view = document.defaultView
+  if (view === null) return []
+  const rects: HitRect[] = []
+  const push = (rect: DOMRect): void => {
+    if (rects.length < 256) rects.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+  }
+  const walk = (element: Element, depth: number): void => {
+    const style = view.getComputedStyle(element)
+    if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') return
+    const rect = element.getBoundingClientRect()
+    if (rect.width >= 1 && rect.height >= 1 && style.pointerEvents !== 'none') {
+      const positioned = style.position === 'fixed' || style.position === 'absolute'
+      if (element.parentElement === document.body || positioned || element.matches(INTERACTIVE_SELECTOR)) push(rect)
+    }
+    if (depth < 8) for (const child of element.children) walk(child, depth + 1)
+  }
+  for (const child of document.body.children) {
+    if (INTERNAL_OVERLAY_IDS.has(child.id)) continue
+    const name = child.nodeName.toLowerCase()
+    if (name === 'script' || name === 'style' || name === 'link' || name === 'svg') continue
+    walk(child, 0)
+  }
+  return rects
+}
+
+function installOverlayHitPush(): void {
+  const transparent = document.createElement('style')
+  transparent.textContent = 'html, html body { background: transparent; overflow: hidden; }'
+  document.head.append(transparent)
+  let scheduled = false
+  let last = ''
+  const publish = (): void => {
+    scheduled = false
+    const rects = overlayHitRects()
+    const payload = JSON.stringify(rects)
+    if (payload === last) return
+    last = payload
+    postNative({ kind: 'hitRegions', rects })
+  }
+  const schedule = (): void => {
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(publish)
+  }
+  const observer = new MutationObserver(schedule)
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'inert'],
+  })
+  window.addEventListener('resize', schedule)
+  window.setInterval(schedule, 250)
+  publish()
+}
+
 /** What the frame shows. */
 interface SurfaceContent { kind: 'settings.section'; id: string }
 
@@ -165,10 +239,11 @@ async function readGraph(): Promise<WebBootGraph> {
 }
 
 async function boot(ctx: Context): Promise<void> {
+  installOverlayHitPush()
   // Modal portals of the hidden product UI escape the offscreen host element.
   // They are not part of a GPUI surface, so keep them out of the composited page.
   const isolation = document.createElement('style')
-  isolation.textContent = 'body > div:not(#dsh-plugin-surface):not(#dsh-plugin-host):not(#dsh-plugin-titles):has([role="dialog"][aria-modal="true"]) { display: none !important; }'
+  isolation.textContent = 'body > div:not(#root):not(#dsh-plugin-surface):not(#dsh-plugin-host):not(#dsh-plugin-titles):has([role="dialog"][aria-modal="true"]) { display: none !important; }'
   document.head.append(isolation)
   const graph = await readGraph()
   const modules = createClientModuleSystem(
@@ -182,15 +257,16 @@ async function boot(ctx: Context): Promise<void> {
       // Prefetch only starts transport early; the Loader import reports a failed bundle.
     })))
   await bootClient({ ctx, modules, manifest: modules.manifest })
-  const host = document.createElement('div')
-  host.id = 'dsh-plugin-host'
+  const host = document.getElementById('root') ?? document.createElement('div')
+  host.id = 'root'
   host.setAttribute('aria-hidden', 'true')
   // Not `visibility:hidden`: SVG `url(#id)` references resolve document-wide to
   // the first element with that id, often this hidden copy, and a clip path or
   // mask whose shapes inherit `hidden` paints nothing in the shown surface.
   host.inert = true
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;overflow:hidden;opacity:0;pointer-events:none'
-  document.body.append(host)
+  host.hidden = false
+  if (host.parentElement === null) document.body.append(host)
   const slots = ctx.get('slots') as Context['slots']
   slots.inject('shell.overlay' as never, () => slots.register(
     { name: 'shell.overlay', id: 'gpui.plugin-bridge', registrant: BRIDGE_REGISTRANT, children: mirrorChildren() } as never,

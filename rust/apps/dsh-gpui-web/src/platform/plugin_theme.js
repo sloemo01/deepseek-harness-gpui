@@ -1,6 +1,6 @@
 ((names) => {
   const { body, documentElement: root } = document;
-  if (!body || !document.getElementById('dsh-plugin-host')) return null;
+  if (!body || !document.getElementById('root')) return null;
   const candidates = new Set();
   const collect = style => {
     for (const name of Array.from(style)) {

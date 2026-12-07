@@ -33,8 +33,6 @@ use tokio::{
 };
 use uuid::Uuid;
 
-#[path = "desktop_plugin_overlay.rs"]
-mod plugin_overlay;
 
 const DESKTOP_PEER: &str = "desktop-owner";
 
@@ -492,15 +490,6 @@ pub async fn run(
     let bridge = runtime.booted.runtime.get::<dsh_cordis::js_bridge::JsCompatFacade>(
         dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
     );
-    let _index_overlay = host_webserver.as_ref().and_then(|webserver| {
-        match plugin_overlay::install(webserver, bridge.clone()) {
-            Ok(installed) => Some(installed),
-            Err(error) => {
-                tracing::error!("desktop index overlay route unavailable: {error}");
-                None
-            }
-        }
-    });
     let _static_assets = host_webserver.as_ref().and_then(|webserver| {
         let dist_index = desktop_dist_index()?;
         let web_bridge = bridge.clone();

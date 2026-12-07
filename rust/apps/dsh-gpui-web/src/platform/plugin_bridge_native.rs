@@ -36,6 +36,7 @@ struct Runtime {
     unhosted: RefCell<serde_json::Value>,
     measures: RefCell<HashMap<String, Cache<Measure>>>,
     session: RefCell<Option<String>>,
+    hit_regions: RefCell<Vec<HitRect>>,
 }
 
 #[derive(Clone)]
@@ -114,6 +115,7 @@ thread_local! {
     static RUNTIME_MOUNTING: Cell<bool> = const { Cell::new(false) };
     static IDLE_PROBE_SCHEDULED: Cell<bool> = const { Cell::new(false) };
     static PAINTED: Cell<bool> = const { Cell::new(false) };
+    static SHARED_PAINTED: Cell<bool> = const { Cell::new(false) };
     static MODAL: Cell<bool> = const { Cell::new(false) };
     static SURFACES: RefCell<HashMap<String, SurfaceEntry>> = RefCell::default();
     static SESSION_VALUE: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -155,6 +157,27 @@ pub(super) fn make_page(host: String, cookie: String, cx: &mut gpui::App) -> (Pa
     (Rc::new(RefCell::new(page)), receiver)
 }
 
+fn tier_index_needs_runtime() -> Option<bool> {
+    let home = std::env::var_os("DSH_HOME")?;
+    let path = std::path::Path::new(&home)
+        .join("profiles/desktop/plugin-tier-index.json");
+    let body = std::fs::read_to_string(path).ok()?;
+    let index = serde_json::from_str::<serde_json::Value>(&body).ok()?;
+    let summary_overlay = index
+        .get("summary")
+        .is_some_and(|summary| {
+            summary.get("has_any_tier2_overlay").and_then(serde_json::Value::as_bool) == Some(true)
+                || summary.get("has_any_tier2_underlay").and_then(serde_json::Value::as_bool) == Some(true)
+        });
+    Some(summary_overlay || index.get("plugins").and_then(serde_json::Value::as_object).is_some_and(|plugins| {
+        plugins.values().any(|plugin| {
+            plugin.get("enabled").and_then(serde_json::Value::as_bool) == Some(true)
+                && (plugin.get("index_inject").and_then(serde_json::Value::as_bool) == Some(true)
+                    || plugin.get("tier").and_then(serde_json::Value::as_str) == Some("tier2_web"))
+        })
+    }))
+}
+
 fn boot_graph_needs_runtime(body: &str) -> bool {
     let Ok(graph) = serde_json::from_str::<serde_json::Value>(body) else {
         return true;
@@ -189,10 +212,22 @@ pub(crate) fn probe_after_input() {
             // and early input, while overlay plugins are non-critical chrome.
             let background = cx.background_executor().clone();
             background.timer(std::time::Duration::from_millis(1200)).await;
-            let needs_runtime = match crate::transport::http("GET", "/plugins-boot.json").await {
+            let mut needs_runtime = match crate::transport::http("GET", "/plugins-boot.json").await {
                 Ok((200, body)) => boot_graph_needs_runtime(&body),
                 _ => true,
             };
+            if !needs_runtime {
+                // Host-only `webserver/index-inject` plugins do not appear in
+                // the client-entry graph; the install-time tier index classifies
+                // them before their first client module exists.
+                needs_runtime = match tier_index_needs_runtime() {
+                    Some(needs) => needs,
+                    None => match crate::transport::http("GET", RUNTIME_PAGE).await {
+                        Ok((200, body)) => body.contains("__DSH_BOOT_READY__"),
+                        _ => true,
+                    },
+                };
+            }
             let _ = cx.update(|_| {
                 IDLE_PROBE_SCHEDULED.set(false);
                 if needs_runtime {
@@ -238,6 +273,7 @@ pub(crate) fn ensure_mounted() {
                 unhosted: RefCell::new(serde_json::Value::Array(Vec::new())),
                 measures: RefCell::default(),
                 session: RefCell::default(),
+                hit_regions: RefCell::default(),
             });
         });
         for window in cx.windows() {
@@ -264,10 +300,32 @@ pub(crate) fn ensure_mounted() {
         .detach();
         cx.spawn(async move |cx| {
             while let Ok(message) = messages.recv().await {
-                let Ok(BridgePush::Theme { snapshot }) = serde_json::from_str(&message) else {
+                let Ok(push) = serde_json::from_str::<BridgePush>(&message) else {
                     continue;
                 };
-                if cx.update(|cx| super::plugin_theme_native::apply(cx, &snapshot.to_string())).is_err() {
+                let alive = cx.update(|cx| match push {
+                    BridgePush::Theme { snapshot } => {
+                        super::plugin_theme_native::apply(cx, &snapshot.to_string());
+                    }
+                    BridgePush::HitRegions { rects } => {
+                        let changed = RUNTIME.with_borrow(|slot| {
+                            slot.as_ref().is_some_and(|runtime| {
+                                let mut regions = runtime.hit_regions.borrow_mut();
+                                let changed = *regions != rects;
+                                if changed {
+                                    *regions = rects;
+                                }
+                                changed
+                            })
+                        });
+                        if changed {
+                            for window in cx.windows() {
+                                let _ = window.update(cx, |_, window, _| window.refresh());
+                            }
+                        }
+                    }
+                });
+                if alive.is_err() {
                     break;
                 }
             }
@@ -279,10 +337,19 @@ pub(crate) fn ensure_mounted() {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+struct HitRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum BridgePush {
     Theme { snapshot: serde_json::Value },
+    HitRegions { rects: Vec<HitRect> },
 }
 
 fn evaluate(runtime: &Runtime, kind: EvalKind, script: String) {
@@ -696,6 +763,52 @@ pub(crate) fn viewport(id: String) -> impl IntoElement {
     .size_full()
 }
 
+/// The shared window-sized overlay page. Web content stays visually above the
+/// native shell, while WebKit's hit test admits only the rectangles the runtime
+/// reported as interactive plugin content.
+pub(crate) fn shared_overlay() -> impl IntoElement {
+    gpui::canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |bounds, hitbox, window, _cx| {
+            drain_runtime();
+            RUNTIME.with_borrow(|slot| {
+                // Mounting stays on the delayed plugin probe or on a concrete
+                // plugin seat; this canvas must never put WebKit on frame one's
+                // critical path.
+                let Some(runtime) = slot.as_ref() else { return };
+                // Settings owns the same document while one of its plugin sections
+                // is on screen; the full overlay resumes when that surface hides.
+                if runtime.shown.borrow().is_some() {
+                    return;
+                }
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                if visible.is_empty() {
+                    return;
+                }
+                let covers: Vec<(Bounds<Pixels>, f32)> = window
+                    .occlusions_above(&hitbox)
+                    .into_iter()
+                    .chain(dsh_ui_prelude::hint::bubble_bounds())
+                    .chain(window.tooltip_bounds())
+                    .map(|cover| (cover, 0.0))
+                    .collect();
+                let rects: Vec<(f64, f64, f64, f64)> = runtime
+                    .hit_regions
+                    .borrow()
+                    .iter()
+                    .map(|rect| (rect.x, rect.y, rect.width, rect.height))
+                    .collect();
+                let mut page = runtime.page.borrow_mut();
+                page.present(visible, window);
+                page.cut_out(visible, &covers);
+                page.restrict_input(f64::from(f32::from(visible.size.height)), &rects);
+                SHARED_PAINTED.set(true);
+            });
+        },
+    )
+    .size_full()
+}
+
 /// Third-party entries of slots GPUI does not host, as last read, and a
 /// fresh read for the next report.
 pub(crate) fn unhosted_report() -> serde_json::Value {
@@ -754,7 +867,9 @@ pub(crate) fn sweep() -> impl IntoElement {
         |_, (), _window, _cx| {
             drain_runtime();
             MODAL.set(false);
-            if !PAINTED.replace(false) {
+            let settings_painted = PAINTED.replace(false);
+            let shared_painted = SHARED_PAINTED.replace(false);
+            if !settings_painted && !shared_painted {
                 RUNTIME.with_borrow(|slot| {
                     if let Some(runtime) = slot.as_ref() {
                         hide(runtime);

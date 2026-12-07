@@ -278,10 +278,19 @@ impl FallbackResource {
         if peer.is_disposed() {
             return Err(ServeError::PeerDisposed);
         }
-        let rendered = renderer
-            .render_index(&html, peer)
-            .await
-            .map_err(ServeError::Render)?;
+        let standalone_surface = document == IndexDocument::PluginRuntime
+            && request
+                .url
+                .query_pairs()
+                .any(|(name, value)| name == "standaloneSurface" && value == "1");
+        let rendered = if standalone_surface {
+            html.into_owned()
+        } else {
+            renderer
+                .render_index(&html, peer)
+                .await
+                .map_err(ServeError::Render)?
+        };
         let body = match document {
             IndexDocument::Shell => insert_document_base(&rendered).into_bytes(),
             IndexDocument::PluginRuntime => rendered.into_bytes(),

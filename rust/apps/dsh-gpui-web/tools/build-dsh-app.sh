@@ -88,6 +88,7 @@ cat > "$APP/Contents/MacOS/launch" <<'LAUNCH'
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 profile="$root/profile"
+mkdir -p "$profile"
 export DSH_DESKTOP_HOST="$here/../Resources/dsh"
 export DSH_RUNTIME_DIR="$here/../Resources"
 export DSH_NODE_EXECUTABLE="$here/../Resources/runtime/bin/node"

@@ -44,7 +44,6 @@ pub(crate) mod plugin_index_native;
 #[cfg(target_os = "macos")]
 pub(crate) mod plugin_theme_native;
 #[cfg(target_os = "macos")]
-pub(crate) mod index_overlay_native;
 #[cfg(target_os = "macos")]
 pub(crate) mod web_client_native;
 
