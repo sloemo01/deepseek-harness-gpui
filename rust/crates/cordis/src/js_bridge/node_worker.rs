@@ -5761,11 +5761,21 @@ function getWorkerRootContext() {
 function subprocessScrubbedEnv(overrides) {
   const base = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/iu.test(name)) base[name] = value;
+    if (value !== undefined && !/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/iu.test(name) && !name.toUpperCase().startsWith('DSH_')) base[name] = value;
+  }
+  if (process.platform !== 'win32') {
+    for (const [name, value] of Object.entries(overrides ?? {})) {
+      if (value === undefined) delete base[name];
+      else base[name] = value;
+    }
+    return base;
   }
   for (const [name, value] of Object.entries(overrides ?? {})) {
-    if (value === undefined) delete base[name];
-    else base[name] = value;
+    const normalized = name.toUpperCase();
+    for (const inherited of Object.keys(base)) {
+      if (inherited.toUpperCase() === normalized) delete base[inherited];
+    }
+    if (value !== undefined) base[name] = value;
   }
   return base;
 }
@@ -5788,9 +5798,74 @@ function collectOutput(stream, maxBytes) {
   };
 }
 
+async function subprocessExecutableFile(candidate) {
+  try {
+    if (!(await fs.promises.stat(candidate)).isFile()) return false;
+    await fs.promises.access(candidate, fs.constants.X_OK);
+    return true;
+  } catch {
+    // Missing and inaccessible PATH candidates fall through to the final miss.
+    return false;
+  }
+}
+
+function subprocessEnvironmentValue(env, name) {
+  const exact = env[name];
+  if (exact !== undefined || process.platform !== 'win32') return exact;
+  const normalized = name.toUpperCase();
+  return Object.entries(env).find(([key]) => key.toUpperCase() === normalized)?.[1];
+}
+
+function subprocessExecutableCandidates(command, env) {
+  const pathValue = subprocessEnvironmentValue(env, 'PATH') ?? '';
+  const extensions = process.platform === 'win32' && path.extname(command) === ''
+    ? (subprocessEnvironmentValue(env, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';')
+    : [''];
+  return pathValue.split(path.delimiter).flatMap((directory) =>
+    extensions.map((extension) => path.resolve(process.cwd(), directory, command + extension)));
+}
+
+function subprocessThrowIfAborted(signal) {
+  if (!signal) return;
+  if (typeof signal.throwIfAborted === 'function') {
+    signal.throwIfAborted();
+    return;
+  }
+  if (signal.aborted) throw signal.reason ?? new Error('The operation was aborted');
+}
+
+function subprocessExecutableNotFound(message) {
+  const error = new Error(message);
+  error.name = 'SubprocessExecutableNotFoundError';
+  error.code = 'SUBPROCESS_EXECUTABLE_NOT_FOUND';
+  return error;
+}
+
 function makeSubprocessProjection() {
   return {
     __bridgeProjection: 'subprocess',
+    async resolveExecutable(command, env, signal) {
+      if (command.length === 0) throw new Error('subprocess-local: executable must be non-empty');
+      subprocessThrowIfAborted(signal);
+      const environment = subprocessScrubbedEnv(env);
+      const absolute = path.isAbsolute(command);
+      if (!absolute && (command.includes('/') || (process.platform === 'win32' && command.includes('\\')))) {
+        throw new Error(
+          `subprocess-local: command ${JSON.stringify(command)} is a relative path; use an absolute path or a bare PATH name`,
+        );
+      }
+      const candidates = absolute ? [command] : subprocessExecutableCandidates(command, environment);
+      for (const candidate of candidates) {
+        subprocessThrowIfAborted(signal);
+        const executable = await subprocessExecutableFile(candidate);
+        subprocessThrowIfAborted(signal);
+        if (executable) return candidate;
+      }
+      subprocessThrowIfAborted(signal);
+      throw subprocessExecutableNotFound(absolute
+        ? `subprocess-local: command ${JSON.stringify(command)} is not an executable file`
+        : `subprocess-local: command ${JSON.stringify(command)} was not found on PATH`);
+    },
     async spawn(spec) {
       const [program, ...argv] = spec.argv;
       const mode = (value) => (value === 'pipe' ? 'pipe' : value === 'inherit' ? 'inherit' : 'pipe');
@@ -9208,6 +9283,37 @@ try {
     throw new Error('a missing executable must reject');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
+  }
+  const resolveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-subprocess-resolve-'));
+  const probeName = process.platform === 'win32' ? 'probe.exe' : 'probe';
+  fs.writeFileSync(path.join(resolveDir, probeName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const resolveEnv = { PATH: resolveDir, PATHEXT: '.EXE' };
+  const resolved = await makeSubprocessProjection().resolveExecutable('probe', resolveEnv);
+  if (resolved !== path.join(resolveDir, probeName)) {
+    throw new Error(`subprocess resolveExecutable returned ${resolved}`);
+  }
+  try {
+    await makeSubprocessProjection().resolveExecutable('missing/probe', resolveEnv);
+    throw new Error('a relative executable path must reject');
+  } catch (error) {
+    if (!error.message.includes('is a relative path')) throw error;
+  }
+  try {
+    await makeSubprocessProjection().resolveExecutable('definitely-missing-dsh-probe', resolveEnv);
+    throw new Error('a missing PATH executable must reject');
+  } catch (error) {
+    if (error.code !== 'SUBPROCESS_EXECUTABLE_NOT_FOUND') throw error;
+  }
+  process.env.DSH_TEST_LEAK = 'leak';
+  const scrubbed = await makeSubprocessProjection().spawn({
+    argv: ['node', '-e', "process.stdout.write(process.env.DSH_TEST_LEAK ? 'leak' : 'clean')"],
+    cwd: '/tmp', graceMs: 100,
+    stdio: { stdin: 'ignore', stdout: { maxBytes: 16 }, stderr: { maxBytes: 16 } },
+  });
+  delete process.env.DSH_TEST_LEAK;
+  await scrubbed.done;
+  if (scrubbed.collected.stdout.readFrom(0).text !== 'clean') {
+    throw new Error('subprocess children must not inherit DSH_* environment entries');
   }
   delete serviceRegistry.sessions;
   serviceOwners.delete('sessions');
