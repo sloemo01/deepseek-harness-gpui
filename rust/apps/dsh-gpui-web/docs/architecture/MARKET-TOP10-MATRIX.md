@@ -193,6 +193,29 @@ Memory under the override (single samples, noisy; machine-readable data: [plugin
 
 Versus the no-plugin end-state control: Plugin Hub **+117.6 MiB** (almost entirely `node` +95.9 MiB — the marketplace's 7,913-plugin index work happens in the Node/compatibility layer, consistent with the child-Host outlier), Better Sidebar **+5.6 MiB**, Whale Girl **−19.6 MiB**. These are single-sample whole-tree footprints, not marginal heap cost; the Plugin Hub node cost is the one signal large enough to trust directionally.
 
+## Verification of the `85b58826e` static-route fix in the default packaged app
+
+Independent re-verification after the lane's fix landed. Measured build: branch head `bb59be654` (`Preserve plugin pointer capture during overlay drags`), packaged locally with the release profile and signed with the `DSH Local Signing` certificate; post-signing SHA-256 `dsh-native` `916fafa0ab1f4a31c566f90dd2e23ab7e82c5063c43b5c39d47e7356179765df`, embedded fallback `dsh` `c55c3c2a0e3ab8e231ccb95de9ee95b4f693c22ff843283ddf93e2dc8e95b389`. **No `DSH_WEB_DIST` override, no child-Host flag — this is the default shipping configuration.** All ten plugins reran the full harness: fresh profile, marketplace install, one real Command Code turn. Every case reported `backendReady=true`, `completedTurns=1`, `sessionRows=1`. Captures are OS-level. Machine-readable data: [fixed-build matrix](market-top10/f85-fixed-build-os-matrix.json).
+
+Route probe in the default embedded Host: `/gpui/plugin-runtime/plugin-runtime-C-PHAvHp.js` now answers **200 / 2,009,260 bytes** (was 404/0 at `777763531`); the HTML shell route and `/plugins-boot.json` answer 401 to an unauthenticated probe, meaning the routes exist. **The static-route defect is fixed as claimed.**
+
+Per-plugin user-visible verdicts in the default fixed build:
+
+| Plugin | Verdict at `bb59be654` default embedded | Evidence |
+|---|---|---|
+| Wallpaper Engine | Unchanged from the override preview: destructive transformation reaches the window (black center, cyan-tinted tiles, mascot composited at top), raw fallback Start row, settings surface renders. No wallpaper scene parity | [right](market-top10/f85-wallpaper-engine-right.jpg), [settings](market-top10/f85-wallpaper-engine-settings.jpg) |
+| Whale Widget | **Mascot renders at bottom-right in the default app** — the fix alone converted this row from absent to visible parity for the primary surface | [right](market-top10/f85-whale-widget-right.jpg) |
+| Better Sidebar | **Tiled right panel renders in the default app** (Files/Git/Terminal/Browser/Tasks/Side Chat/More), matching oracle layout; settings body renders. `settings.section.icon` still pending/unhosted | [right](market-top10/f85-better-sidebar-right.jpg), [settings](market-top10/f85-better-sidebar-settings.jpg) |
+| GenUI | Raw JSON code block persists; `tool.call.toolview` pending/unhosted — true negative, the clearest remaining hard gap | [right](market-top10/f85-genui-right.jpg) |
+| Claude Style | Whole-content blank-white state at the right-panel viewport reproduces in the default build; settings row exists, body blank | [right](market-top10/f85-claude-style-right.jpg), [settings](market-top10/f85-claude-style-settings.jpg) |
+| Plugin Hub | **Full marketplace renders in the default app Settings** — search, categories, 7,913-plugin index, install buttons. The decisive Bucket-C control passes visually in the shipping configuration | [settings](market-top10/f85-plugin-hub-settings.jpg), [right](market-top10/f85-plugin-hub-right.jpg) |
+| MarkText | Raw fallback `Dsh marktext/editor` row; editor activation still unverified | [right](market-top10/f85-marktext-right.jpg) |
+| Liang Skin | Blank off-white content state with only the small composer slider visible reproduces in the default build; settings body substantially renders; host corruption behind modal | [right](market-top10/f85-liang-skin-right.jpg), [settings](market-top10/f85-liang-skin-settings.jpg) |
+| Whale Girl | No mascot, confirmed in OS-level capture in the default build — true negative; isolates the gap to direct `document.body`-append projection | [right](market-top10/f85-whale-girl-right.jpg) |
+| Codex UI | Settings body fully renders (7 component cards); the whole-content blank-white state at the right-panel viewport reproduces in the default build | [right](market-top10/f85-codex-ui-right.jpg), [settings](market-top10/f85-codex-ui-settings.jpg) |
+
+Verdict on the fix wave: **the static-route fix is independently confirmed and is the largest single compatibility unlock measured in this project.** Three rows (Plugin Hub, Better Sidebar, Whale Widget) move from total absence to visual parity or near-parity for their primary surfaces in the default shipping configuration, and the settings surfaces of Wallpaper Engine, Liang Skin, and Codex UI render. The remaining hard walls, in order of clarity: GenUI transcript tool-view hosting, Whale Girl direct body-append overlays, destructive whole-shell skins blanking the host in the right-panel viewport state (Claude Style, Liang Skin, Codex UI), and Wallpaper Engine's destructive-but-projecting composition. The blank-white right-panel state is now the most important unexplained compositing defect: it reproduces across three destructive-CSS plugins and both host configurations, always tied to the right-panel viewport presentation, while the same windows render normal chrome behind the Settings modal.
+
 ## Oracle tool and compaction parity
 
 Workflow and compaction execution were re-measured in the packaged native app and the plain TypeScript web oracle at `777763531` (after the embedded-Host and compaction-sidebar commits), using one explicit real Command Code turn that required exactly one foreground `workflow` call with two child agents. Session-event evidence was read from the durable `session.v4.jsonl.zstd` files rather than inferred from visible text.
