@@ -300,6 +300,47 @@ impl Hero {
             )),
             px(PILL_RADIUS),
         );
+        // Keep the opaque shell color out from beneath the translucent pill;
+        // painting it there would hide the behind-window material.
+        let margins = div()
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(top))
+                    .bg(p.specific_sidebar_fill),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(top))
+                    .bottom(px(PILL_GUTTER))
+                    .left_0()
+                    .w(px(PILL_GUTTER))
+                    .bg(p.specific_sidebar_fill),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(top))
+                    .bottom(px(PILL_GUTTER))
+                    .right_0()
+                    .w(px(PILL_GUTTER))
+                    .bg(p.specific_sidebar_fill),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(PILL_GUTTER))
+                    .bg(p.specific_sidebar_fill),
+            );
         // On the macOS frame the sidebar floats as a rounded pill below the
         // traffic lights; the band above it moves the window.
         div()
@@ -312,6 +353,7 @@ impl Hero {
             .pt(px(top))
             .px(px(PILL_GUTTER))
             .pb(px(PILL_GUTTER))
+            .child(margins)
             .child(window_drag_band(top))
             .child(
                 div()
