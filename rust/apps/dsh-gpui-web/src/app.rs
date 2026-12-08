@@ -359,6 +359,8 @@ impl Hero {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<InputBar> {
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("input.construct.start");
         let composer = cx.new(|cx| InputBar::new(Self::composer_props(column, cx), window, cx));
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -388,9 +390,13 @@ impl Hero {
             None => column_width(window),
         };
         let composer = composer.unwrap_or_else(|| Self::new_composer(column, main, window, cx));
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("hero.composer.ready");
         if main {
             plugin_bridge::probe_after_input();
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("hero.plugin.probed");
         let hero = cx.entity().downgrade();
         #[cfg(all(target_os = "macos", feature = "agentation"))]
         if main {
@@ -529,6 +535,8 @@ impl Hero {
             )
         });
 
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("hero.composer.wired");
         let mux = Self::open_mux(window, cx);
         let (mux, host_error) = match mux {
             Ok(mux) => (Some(mux), None),
@@ -537,6 +545,8 @@ impl Hero {
                 (None, Some(cx.t("settings", "connection.error")))
             }
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("hero.mux.ready");
         cx.defer_in(window, |this, window, cx| {
             this.focus_composer(window, cx);
             this.refresh_sessions(window, cx);
@@ -570,6 +580,8 @@ impl Hero {
             .detach();
         let shortcuts = Self::new_shortcuts(window, cx);
         let voice = Self::new_voice(window, cx);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::mark("hero.controls.ready");
         Self {
             account,
             shortcuts,

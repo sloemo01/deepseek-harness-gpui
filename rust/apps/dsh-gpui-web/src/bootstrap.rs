@@ -22,10 +22,15 @@ pub fn run_native_bootstrapped(
         .run(move |cx: &mut App| {
             crate::mark("gpui.callback");
             crate::diagnostics::init_logging();
+            crate::mark("init.logging");
             crate::platform::plugin_index_native::configure(profile_dir.clone());
+            crate::mark("init.plugin.index");
             crate::platform::install(cx);
+            crate::mark("init.platform");
             app::init_ui(cx);
+            crate::mark("init.ui");
             crate::transport::prepare(runtime.clone(), cx.foreground_executor().clone());
+            crate::mark("init.transport");
             let on_quit = std::cell::RefCell::new(Some(on_quit));
             cx.on_app_quit(move |_| {
                 if let Some(on_quit) = on_quit.borrow_mut().take() {
@@ -58,9 +63,12 @@ pub fn run_native_bootstrapped(
                 cx.activate(true);
                 return;
             }
+            crate::mark("window.open.start");
             let window = cx
                 .open_window(options, |window, cx| {
+                    crate::mark("window.root.start");
                     crate::diagnostics::install_global_hook(window.to_async(cx));
+                    crate::mark("window.hooks");
                     pages::install_pages_hook();
                     cx.new(|cx| Hero::new_before_host(window, cx))
                 })
