@@ -159,6 +159,9 @@ pub struct ToolExecutionPipeline {
     source: Option<Arc<dyn ToolExecutionSource>>,
     pre_execute_listeners: Mutex<Vec<Arc<PreExecuteListener>>>,
     execute_listeners: Mutex<Vec<Arc<ExecuteListener>>>,
+    /// Execute wrappers registered on the owning registry, shared by every
+    /// pipeline it constructs and consulted ahead of this pipeline's own.
+    registry_execute_listeners: Arc<Mutex<Vec<Arc<ExecuteListener>>>>,
     post_execute_listeners: Mutex<Vec<Arc<PostExecuteListener>>>,
     guards: Mutex<Vec<Arc<dyn ToolGuard>>>,
     result_observers: Arc<Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
@@ -172,6 +175,7 @@ impl ToolExecutionPipeline {
             source: None,
             pre_execute_listeners: Mutex::new(Vec::new()),
             execute_listeners: Mutex::new(Vec::new()),
+            registry_execute_listeners: Arc::new(Mutex::new(Vec::new())),
             post_execute_listeners: Mutex::new(Vec::new()),
             guards: Mutex::new(Vec::new()),
             result_observers: Arc::new(Mutex::new(Vec::new())),
@@ -218,6 +222,13 @@ impl ToolExecutionPipeline {
             .lock()
             .expect("tool result observers poisoned")
             .push(observer);
+    }
+
+    pub(crate) fn use_registry_execute_listeners(
+        &mut self,
+        listeners: Arc<Mutex<Vec<Arc<ExecuteListener>>>>,
+    ) {
+        self.registry_execute_listeners = listeners;
     }
 
     pub(crate) fn use_result_observers(
@@ -448,11 +459,18 @@ impl ToolExecutionPipeline {
     }
 
     async fn run_execute_wrappers(&self, exec: &ToolRunContext) -> ExecuteOutput {
-        let listeners = self
-            .execute_listeners
+        let mut listeners = self
+            .registry_execute_listeners
             .lock()
-            .expect("execute listeners poisoned")
+            .expect("registry execute listeners poisoned")
             .clone();
+        listeners.extend(
+            self.execute_listeners
+                .lock()
+                .expect("execute listeners poisoned")
+                .iter()
+                .cloned(),
+        );
         let fallback = move || -> BoxFuture<'_, ExecuteOutput> {
             Box::pin(async move { self.dispatch_tool_body(exec).await })
         };

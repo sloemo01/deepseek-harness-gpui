@@ -37,7 +37,7 @@ use dsh_cordis::{
 use dsh_core_agent::units::u031b::ModelSelection;
 use dsh_core_agent::{Agent, Cancellation, UserMessage};
 use dsh_core_session::SessionId;
-use dsh_core_session::units::u023a::LiveSession;
+use dsh_core_session::units::u023a::{self, LiveSession};
 use dsh_core_tools::units::u022b::{
     self, ExecuteOutput, HarnessError, Next as ToolNext, ToolExecutionResult, ToolRunContext,
     WaterfallListener as ToolWaterfallListener,
@@ -99,6 +99,35 @@ impl CheckpointSessionsService {
     pub fn inner(&self) -> Arc<dyn CheckpointSessions> {
         self.0.clone()
     }
+}
+
+/// The core session store is the `sessions` service the native composition
+/// installs; its `flush` emits the oracle `session/flush` lifecycle event.
+impl CheckpointSessions for u023a::SessionStore {
+    fn get(&self, id: &SessionId) -> Option<LiveSession> {
+        u023a::SessionStore::get(self, id)
+    }
+
+    fn flush<'a>(
+        &'a self,
+        session: LiveSession,
+    ) -> CheckpointFuture<'a, Result<bool, HarnessError>> {
+        Box::pin(async move {
+            u023a::SessionStore::flush(self, &session).map_err(|error| {
+                HarnessError::harness(error.to_string(), "SESSION_FLUSH_FAILED")
+            })
+        })
+    }
+}
+
+/// The injected `sessions` service: the wrapper when a composition installs
+/// one, otherwise the core session store itself.
+fn injected_sessions(ctx: &Context) -> Option<Arc<dyn CheckpointSessions>> {
+    if let Some(service) = ctx.get::<CheckpointSessionsService>("sessions") {
+        return Some(service.inner());
+    }
+    ctx.get::<u023a::SessionStore>("sessions")
+        .map(|store| store as Arc<dyn CheckpointSessions>)
 }
 
 /// Materialize the canonical result for a call cancelled before tool dispatch.
@@ -296,13 +325,14 @@ impl Plugin for SessionCheckpointPolicyPlugin {
             return Err(missing("sessionPersistence"));
         }
         let llm = ctx.get::<LlmRuntime>("llm").ok_or_else(|| missing("llm"))?;
-        let sessions = ctx
-            .get::<CheckpointSessionsService>("sessions")
-            .ok_or_else(|| missing("sessions"))?
-            .inner();
-        let tools = ctx
-            .get::<u022b::ToolExecutionPipeline>("tools")
-            .ok_or_else(|| missing("tools"))?;
+        let sessions = injected_sessions(ctx).ok_or_else(|| missing("sessions"))?;
+        // The native composition provides the tool registry; a composition
+        // may instead hand this policy one pipeline directly.
+        let pipeline = ctx.get::<u022b::ToolExecutionPipeline>("tools");
+        let registry = ctx.get::<dsh_core_tools::units::u022a::ToolRegistry>("tools");
+        if pipeline.is_none() && registry.is_none() {
+            return Err(missing("tools"));
+        }
         let plane = ctx
             .get::<dsh_cordis::EventPlane>(EVENT_PLANE_SERVICE_KEY)
             .ok_or_else(|| anyhow::anyhow!("{NAME} requires the Cordis event plane"))?;
@@ -315,10 +345,18 @@ impl Plugin for SessionCheckpointPolicyPlugin {
         })?;
 
         let listener = Arc::new(CheckpointToolExecuteListener::new(sessions.clone()));
-        tools.add_execute_listener(listener.clone());
+        let installed: Arc<u022b::ExecuteListener> = listener.clone();
+        if let Some(pipeline) = pipeline {
+            pipeline.add_execute_listener(installed.clone());
+        } else if let Some(registry) = registry.as_ref() {
+            registry.add_execute_listener(installed.clone());
+        }
         let active = listener.active_handle();
         ctx.effect(move || async move {
             active.store(false, Ordering::SeqCst);
+            if let Some(registry) = registry {
+                registry.remove_execute_listener(&installed);
+            }
         })?;
 
         plane
