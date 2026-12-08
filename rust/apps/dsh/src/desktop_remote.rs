@@ -708,6 +708,17 @@ impl RemoteEndpoint for DesktopActivateEndpoint {
     }
 }
 
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for DesktopActivateEndpoint {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if let Err(error) = empty_arguments("desktop/activate", payload) {
+            return Some(Err(error));
+        }
+        self.activation.send_replace(true);
+        Some(Ok(None))
+    }
+}
+
 /// Register the shell's post-first-content activation signal. This private
 /// endpoint exists only on the staged early router: it starts deferred profile
 /// composition without making ambient startup subscriptions do so.
@@ -716,7 +727,7 @@ pub fn install_desktop_activation_remote(
     activation: tokio::sync::watch::Sender<bool>,
 ) -> anyhow::Result<()> {
     router
-        .register(
+        .register_early(
             "desktop/activate",
             Arc::new(DesktopActivateEndpoint { activation }),
         )
@@ -1273,6 +1284,23 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 64 * 1024).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn early_desktop_activate_opens_the_activation_gate_before_install() {
+        let (activation, gate) = tokio::sync::watch::channel(false);
+        let mut early = RpcRouter::new(Arc::new(Admit));
+        install_desktop_activation_remote(&mut early, activation).unwrap();
+        let (state, _installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state, "desktop/activate", json!({})),
+        )
+        .await
+        .expect("the activation signal answers without the full surface");
+        assert_eq!(response["result"], json!({"ok": true}));
+        assert!(*gate.borrow());
     }
 
     #[tokio::test]
