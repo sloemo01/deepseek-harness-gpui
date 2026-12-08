@@ -114,6 +114,7 @@ impl HostPeer {
         WebPeer {
             id: self.id.clone(),
             signal: self.signal.clone(),
+            principal_kind: self.principal.get("kind").and_then(|kind| kind.as_str()).map(str::to_owned),
         }
     }
 }

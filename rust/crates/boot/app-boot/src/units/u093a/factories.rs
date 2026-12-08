@@ -2017,6 +2017,7 @@ mod tests {
         let peer = WebPeer {
             id: "p".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
         };
         let read = |method: &str, url: &str| WebResourceRequest {
             method: method.into(),

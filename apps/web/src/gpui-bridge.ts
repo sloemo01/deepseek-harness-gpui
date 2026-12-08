@@ -57,6 +57,11 @@ function postNative(row: object): void {
  * instead of the slim anchor behind native GPUI.
  */
 const FULL_CLIENT = new URLSearchParams(window.location.search).get('client') === 'full'
+/**
+ * The full client has mounted. Until then it claims no input, so a boot that
+ * fails leaves the native shell beneath fully usable.
+ */
+let fullClientMounted = false
 
 /**
  * Height of the window's top strip in full client mode. The client's darwin
@@ -69,6 +74,7 @@ function titleStripHeight(): number {
 }
 
 function fullClientHitRects(): HitRect[] {
+  if (!fullClientMounted) return []
   const strip = Math.min(titleStripHeight(), window.innerHeight)
   const rects: HitRect[] = [{ x: 0, y: strip, width: window.innerWidth, height: window.innerHeight - strip }]
   for (const element of document.querySelectorAll(INTERACTIVE_SELECTOR)) {
@@ -757,7 +763,12 @@ async function bootFullClient(ctx: Context): Promise<void> {
   publishCatalog()
   publishThemeDirty()
   // Two frames: React has committed the shell and WebKit has painted it.
-  requestAnimationFrame(() => requestAnimationFrame(() => postNative({ kind: 'clientReady' })))
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    fullClientMounted = true
+    // Republish hit regions now that the client may claim the window.
+    window.dispatchEvent(new Event('resize'))
+    postNative({ kind: 'clientReady' })
+  }))
 }
 
 const ctx = new Context()

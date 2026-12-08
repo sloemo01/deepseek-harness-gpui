@@ -115,6 +115,7 @@ impl AdmissionController {
         let web = WebPeer {
             id: gateway.id.clone(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: Some("owner".to_owned()),
         };
         Arc::new(Self {
             runtime: tokio::sync::Mutex::new(runtime),
@@ -348,6 +349,7 @@ pub async fn handle_connect(
             let web = WebPeer {
                 id: id.clone(),
                 signal: tokio_util::sync::CancellationToken::new(),
+                principal_kind: Some("owner".to_owned()),
             };
             let handle = Arc::new(ApiPeerHandle::new(PeerId::new(id.clone()), interactions));
             let binding = Arc::new(ApiPeerBinding {

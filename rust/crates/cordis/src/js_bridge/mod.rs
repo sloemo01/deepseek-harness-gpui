@@ -607,7 +607,8 @@ pub struct JsWebPeer {
     pub id: String,
     #[serde(default)]
     pub signal_aborted: bool,
-    /// Kind of the admitted principal (`owner`), when the webserver knows it.
+    /// Kind of the admitted Peer's principal (such as `owner`), as its
+    /// protocol owner recorded it; absent when unknown.
     /// Oracle route fences such as `peer.principal?.kind === 'owner'` read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub principal_kind: Option<String>,

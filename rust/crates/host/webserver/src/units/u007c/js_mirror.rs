@@ -74,13 +74,10 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
 }
 
 fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
-    // Every Peer this webserver admits is the local owner: the desktop and
-    // Web authentication providers fix `Principal::Owner` when they create
-    // it; guest principals exist only on API-gateway peers, never here.
     peer.as_ref().map(|peer| JsWebPeer {
         id: peer.id.clone(),
         signal_aborted: peer.signal.is_cancelled(),
-        principal_kind: Some("owner".to_owned()),
+        principal_kind: peer.principal_kind.clone(),
     })
 }
 
@@ -701,6 +698,7 @@ export function apply(ctx) {
         let peer = WebPeer {
             id: "tap-peer".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
         };
         let rendered = server
             .render_index("<html><head></head><body>shell</body></html>", &peer)
@@ -765,6 +763,7 @@ export function apply(ctx) {
                     WebPeer {
                         id: "peer-fixture".into(),
                         signal: tokio_util::sync::CancellationToken::new(),
+                        principal_kind: Some("owner".to_owned()),
                     },
                 ))),
             }));
@@ -1289,6 +1288,7 @@ export function apply(ctx) {
                 WebPeer {
                     id: "owner-fixture".into(),
                     signal: tokio_util::sync::CancellationToken::new(),
+                    principal_kind: None,
                 },
             )))
         }));
@@ -1368,6 +1368,7 @@ export function apply(ctx) {
         let peer = WebPeer {
             id: "owner-fixture".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
         };
         let post = |endpoint: &str, body: &str| {
             let mut request = read("POST", &format!("http://x/fixture-rpc/{endpoint}"), body.as_bytes());

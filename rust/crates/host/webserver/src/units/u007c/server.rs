@@ -32,6 +32,9 @@ pub struct WebPeer {
     pub id: String,
     /// Live/dead state of the remote peer.
     pub signal: CancellationToken,
+    /// Kind of the admitted principal (such as `owner`), when the protocol
+    /// owner knows it; routes read it as `peer.principal.kind`.
+    pub principal_kind: Option<String>,
 }
 
 /// A route permits anonymous access, requires a live Peer, or refuses all access.
@@ -1558,6 +1561,7 @@ mod tests {
         let peer = WebPeer {
             id: "p".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1621,6 +1625,7 @@ mod tests {
         let peer = WebPeer {
             id: "p".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
         let required = server.serve_admitted(get("http://x/req/a"), Some(peer.clone())).await;
         assert_eq!((required.status, required.body), (200, b"p".to_vec()));
@@ -1651,6 +1656,7 @@ mod tests {
         let peer = WebPeer {
             id: "reader".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1762,6 +1768,7 @@ mod tests {
         let peer = WebPeer {
             id: "peer".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
 
         // Entry-url listeners are synchronous and make the positional-disposal
