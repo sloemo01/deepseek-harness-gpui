@@ -114,6 +114,7 @@ pub struct CompactionHost {
     model: Arc<dyn ModelAdapter>,
     fixed: Option<Arc<CompactionSettings>>,
     presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
     cache: Mutex<
         Option<(
             Arc<CompactionSettings>,
@@ -130,12 +131,14 @@ impl CompactionHost {
         model: Arc<dyn ModelAdapter>,
         fixed: Option<Arc<CompactionSettings>>,
         presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+        image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
     ) -> Arc<Self> {
         Arc::new(Self {
             agent,
             model,
             fixed,
             presets,
+            image_offload,
             cache: Mutex::new(None),
         })
     }
@@ -163,6 +166,11 @@ impl CompactionHost {
             self.model.clone(),
             &settings.config,
             prune,
+            Arc::new(super::image_offload::ImageOffloadSummaryRecovery {
+                agent: self.agent.clone(),
+                fixed: self.image_offload.clone(),
+                presets: self.presets.clone(),
+            }),
         ) {
             Ok(engine) => {
                 *cache = Some((settings, prune, engine.clone()));
@@ -217,6 +225,16 @@ impl DurableSessionBridge {
         {
             session.set_request_header(header);
         }
+        let projector = agent.clone();
+        session.set_message_projector(Arc::new(move |event: &FacadeEvent| {
+            let seq = usize::try_from(event.seq).ok()?;
+            let live = projector.session();
+            let durable = live.events_from(seq, 1).into_iter().next()?;
+            if durable.seq.get() as i64 != event.seq {
+                return None;
+            }
+            live.derive_event_message(&durable).ok()
+        }));
         let reader = agent.clone();
         session.set_event_sync(Arc::new(move |from| {
             reader.events().iter().skip(from).map(to_facade_event).collect()
@@ -342,11 +360,17 @@ impl SignalSlot {
 }
 
 fn failure_value(failure: &Failure) -> Value {
-    json!({ "code": failure.code, "message": failure.message })
+    let mut value = json!({ "code": failure.code, "message": failure.message });
+    if let Some(count) = failure.provider.offload_images {
+        value["offloadImages"] = json!(count);
+    }
+    value
 }
 
 fn harness_error(failure: &Failure) -> HarnessError {
-    HarnessError::new(failure.message.clone(), failure.code.clone())
+    let mut error = HarnessError::new(failure.message.clone(), failure.code.clone());
+    error.offload_images = failure.provider.offload_images;
+    error
 }
 
 /// One-shot summarization stream over the composer's [`ModelAdapter`].
@@ -595,6 +619,7 @@ impl NativeCompaction {
         model: Arc<dyn ModelAdapter>,
         config: &BasicCompactionConfig,
         prune: Option<ToolResultPruneConfig>,
+        recovery: Arc<dyn dsh_compaction_compaction_basic::units::u032a::SummaryRecovery>,
     ) -> Result<Arc<Self>, String> {
         let signal = SignalSlot::default();
         let meter = Arc::new(AgentTokenMeter::default());
@@ -615,6 +640,7 @@ impl NativeCompaction {
             None::<SummaryRoute>,
         )
         .map_err(|error| error.to_string())?;
+        engine.set_summary_recovery(recovery);
         if let Some(prune) = prune {
             engine.set_tool_result_pruner(Arc::new(NativePruner {
                 pruner: ToolResultPruner::new(prune)?,

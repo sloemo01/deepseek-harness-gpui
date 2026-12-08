@@ -18,6 +18,7 @@ pub mod event_window;
 pub mod fork;
 pub mod history;
 pub mod history_controller;
+pub mod image_offload;
 pub mod lifecycle;
 pub mod list;
 pub mod listeners;

@@ -26,6 +26,7 @@ dsh-llm-llm-retry = { path = "../../llm/llm-retry" }
 dsh-session-query-session-query = { path = "../../session-query/session-query" }
 dsh-llm-token-meter = { path = "../../llm/token-meter" }
 dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
+dsh-compaction-compaction-image-offload = { path = "../../compaction/compaction-image-offload" }
 dsh-compaction-compaction-tool-result-pruner = { path = "../../compaction/compaction-tool-result-pruner" }
 tokio-util = "0.7"
 dsh-fs-fs = { path = "../../fs/fs" }

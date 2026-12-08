@@ -233,6 +233,11 @@ impl BasicCompactionEngine {
         })
     }
 
+    /// Install the `compaction/summary-error` recovery listener.
+    pub fn set_summary_recovery(&mut self, recovery: Arc<dyn super::region::SummaryRecovery>) {
+        self.dependencies.recovery = recovery;
+    }
+
     pub fn set_tool_result_pruner(&mut self, pruner: Arc<dyn ToolResultPruner>) {
         self.pruner = Some(pruner);
     }

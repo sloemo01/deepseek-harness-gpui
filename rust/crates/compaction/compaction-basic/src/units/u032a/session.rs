@@ -122,9 +122,20 @@ impl std::fmt::Debug for SessionState {
 /// last looked, starting at the facade's current length.
 pub type EventSync = Arc<dyn Fn(usize) -> Vec<SessionEvent> + Send + Sync>;
 
+/// Projects one input event through the durable log's committed message
+/// projections (the oracle `Session.deriveEventMessage`, e.g. `image/offload`).
+/// `None` means the projector cannot see the event and the facade's own
+/// derivation applies; `Some(None)` means the event derives no message.
+pub type MessageProjector = Arc<dyn Fn(&SessionEvent) -> Option<Option<Value>> + Send + Sync>;
+
+/// Event types whose presence makes derived messages depend on projections.
+const MESSAGE_PROJECTION_EVENT_TYPES: &[&str] = &["image/offload"];
+
 #[derive(Default)]
 struct SessionState {
     sync: Option<EventSync>,
+    projector: Option<MessageProjector>,
+    projected: bool,
     sink: Option<EventSink>,
     sink_error: Option<String>,
     id: String,
@@ -175,6 +186,24 @@ impl Session {
     /// before assigning its own sequence.
     pub fn set_event_sync(&self, sync: EventSync) {
         self.lock().sync = Some(sync);
+    }
+
+    /// Install the projector used once a message-projection event is in the log.
+    pub fn set_message_projector(&self, projector: MessageProjector) {
+        self.lock().projector = Some(projector);
+    }
+
+    /// Fold events another writer appended to the durable log, so a recovery
+    /// that recorded a durable decision is visible to the next preparation.
+    pub fn sync(&self) {
+        let mut state = self.lock();
+        if let Some(sync) = state.sync.clone() {
+            for external in sync(state.events.len()) {
+                if external.seq as usize == state.events.len() {
+                    Self::push_event(&mut state, external);
+                }
+            }
+        }
     }
 
     /// Take the first durable-write failure recorded since the last call.
@@ -274,6 +303,9 @@ impl Session {
         let seq = event.seq;
         let surface_op = event.surface_op.clone();
         let eligible = is_surface_eligible_type(&event.event_type);
+        if MESSAGE_PROJECTION_EVENT_TYPES.contains(&event.event_type.as_str()) {
+            state.projected = true;
+        }
         state.events.push(event);
         if eligible {
             match surface_op.and_then(|op| op.replacement()) {
@@ -306,6 +338,15 @@ impl Session {
     /// Project one event into the LLM message it derives to.  Empty system,
     /// developer, and assistant nodes retain surface positions but produce no wire message.
     pub fn derive_event_message(&self, event: &SessionEvent) -> Option<Message> {
+        if matches!(event.event_type.as_str(), "user/message" | "tool/result") {
+            let projector = {
+                let state = self.lock();
+                state.projected.then(|| state.projector.clone()).flatten()
+            };
+            if let Some(projected) = projector.and_then(|projector| projector(event)) {
+                return projected.and_then(|value| serde_json::from_value(value).ok());
+            }
+        }
         match event.event_type.as_str() {
             "user/message" => serde_json::from_value(event.data.clone()).ok(),
             "system/message" | "developer/message" | "assistant/message" | "tool/result" => {

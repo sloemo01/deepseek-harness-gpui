@@ -2674,6 +2674,7 @@ pub struct TurnCompositionServices {
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
     compaction: Option<Arc<super::compaction::CompactionSettings>>,
+    image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
     plan_mode: Option<Arc<PlanModeService>>,
     goal_rounds: Option<Arc<GoalRounds>>,
 }
@@ -2763,6 +2764,7 @@ impl TurnCompositionServices {
             preset_registry: None,
             workspace_changes: None,
             compaction: None,
+            image_offload: None,
             plan_mode: None,
             goal_rounds: None,
         }
@@ -2781,6 +2783,15 @@ impl TurnCompositionServices {
     /// Enable native compaction (pressure pre-step and context-overflow recovery).
     pub fn with_compaction(mut self, settings: Arc<super::compaction::CompactionSettings>) -> Self {
         self.compaction = Some(settings);
+        self
+    }
+
+    /// Enable native image-offload recovery (`compaction-image-offload` row).
+    pub fn with_image_offload(
+        mut self,
+        recovery: Arc<super::image_offload::ImageOffloadRecovery>,
+    ) -> Self {
+        self.image_offload = Some(recovery);
         self
     }
 
@@ -2921,6 +2932,7 @@ impl AgentTurnComposer {
                 services.model.clone(),
                 services.compaction.clone(),
                 services.preset_registry.clone(),
+                services.image_offload.clone(),
             );
             // `/compact` may be the agent's first compaction touch: bind the
             // resolver now instead of waiting for a model-step hook.
@@ -2932,6 +2944,19 @@ impl AgentTurnComposer {
             compaction_registrations.push(hooks.register_request_error(
                 Some(agent.scope_key()),
                 Arc::new(super::compaction::CompactionRequestErrorListener(host)),
+            ));
+        }
+        // Image offload follows the oracle waterfall: it runs downstream of
+        // the retry listener, which passes non-retryable codes through, so an
+        // offload retry spends no retry budget and logs no `llm/retry`.
+        if services.image_offload.is_some() || services.preset_registry.is_some() {
+            compaction_registrations.push(hooks.register_request_error(
+                Some(agent.scope_key()),
+                Arc::new(super::image_offload::ImageOffloadRequestErrorListener {
+                    agent: agent.clone(),
+                    fixed: services.image_offload.clone(),
+                    presets: services.preset_registry.clone(),
+                }),
             ));
         }
         let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {

@@ -294,15 +294,11 @@ impl NativeFactory for CommandCompactFactory {
 }
 
 /// Register the compaction factories as native rows.
-/// Native `compaction-image-offload`, stage 1: registers the canonical
-/// `image/offload` message projection so offload decisions replay into the
-/// derived transcript exactly as the oracle's `imageOffloadProjection`.
-///
-/// Stage 2 (open, see FLEET-STATUS): the oracle row also recovers
-/// `IMAGE_OFFLOAD_REQUIRED` failures on `agent/request-error` and
-/// `compaction/summary-error`. Those hooks are composed per agent in the
-/// session controller and have no context-level seam yet; the pure recovery
-/// functions are ported in `dsh_compaction_compaction_image_offload::units::u034a::plugin`.
+/// Native `compaction-image-offload`: registers the canonical `image/offload`
+/// message projection (the oracle's `imageOffloadProjection`) and provides the
+/// recovery marker the session controller's per-agent `agent/request-error`
+/// and `compaction/summary-error` seams gate on
+/// (`dsh_api_session_controller::units::u002::image_offload`).
 struct ImageOffloadPlugin;
 
 #[async_trait]
@@ -320,7 +316,15 @@ impl Plugin for ImageOffloadPlugin {
                 dsh_compaction_compaction_image_offload::units::u034a::projection::ImageOffloadMessageProjection,
             ))
             .map_err(|error| anyhow!("compaction-image-offload: {error}"))?;
+        let recovery = Arc::new(
+            dsh_api_session_controller::units::u002::image_offload::ImageOffloadRecovery::default(),
+        );
+        ctx.provide(
+            dsh_api_session_controller::units::u002::image_offload::IMAGE_OFFLOAD_SERVICE,
+            recovery.clone(),
+        )?;
         ctx.effect(move || async move {
+            recovery.deactivate();
             drop(registration);
         })?;
         Ok(())

@@ -4605,6 +4605,13 @@ impl BrowserBackend {
         }) {
             turn_composition = turn_composition.with_compaction(compaction);
         }
+        if let Some(recovery) = profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_api_session_controller::units::u002::image_offload::ImageOffloadRecovery>(
+                dsh_api_session_controller::units::u002::image_offload::IMAGE_OFFLOAD_SERVICE,
+            )
+        }) {
+            turn_composition = turn_composition.with_image_offload(recovery);
+        }
         let profile_commands = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get("commands"));

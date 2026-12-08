@@ -236,6 +236,9 @@ pub struct GenerateOptions {
 pub struct HarnessError {
     pub message: String,
     pub code: Option<String>,
+    /// `IMAGE_OFFLOAD_REQUIRED`: additional retained image occurrences the
+    /// route needs omitted (the oracle `LlmError.failure.offloadImages`).
+    pub offload_images: Option<u64>,
 }
 
 impl HarnessError {
@@ -243,6 +246,7 @@ impl HarnessError {
         Self {
             message: message.into(),
             code: Some(code.into()),
+            offload_images: None,
         }
     }
 
@@ -254,6 +258,7 @@ impl HarnessError {
         Self {
             message: message.into(),
             code: None,
+            offload_images: None,
         }
     }
 }
@@ -643,9 +648,13 @@ fn finish_error(finish: &FinishReason) -> Option<HarnessError> {
             let code = failure
                 .and_then(|failure| failure.get("code"))
                 .and_then(Value::as_str);
+            let offload_images = failure
+                .and_then(|failure| failure.get("offloadImages"))
+                .and_then(Value::as_u64);
             Some(HarnessError {
                 message: message.to_owned(),
                 code: code.map(str::to_owned),
+                offload_images,
             })
         }
         "max-tokens" => Some(HarnessError::new(
