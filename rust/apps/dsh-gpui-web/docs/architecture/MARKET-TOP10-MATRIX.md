@@ -91,6 +91,19 @@ canvas paint) **partially works**, and what is broken is (a) the
 transparency/occlusion compositing and (b) the tier-0 token hoist that feeds
 native chrome. This narrows the fix surface considerably.
 
+## Native acceptance verification — batch 2 results
+
+Same harness and head as batch 1. Caveat: the packaged binary predates
+`4b7e6b754` (right-sidebar plugin tab navigation bridge); better-sidebar and
+marktext rows must be re-verified against a rebuild.
+
+| Plugin | Acceptance verdict | Machine/visual evidence |
+|---|---|---|
+| wallpaper-engine | **FAIL** (with rich partial evidence) | The dark liquid-glass transformation **is visible** in native: the transcript region renders black, sidebar text is cyan-tinted, and a floating chibi mascot appears top-center above the Chat/Trajectory tabs — none of which exist in stock. But the transcript content is illegible (black-on-black) and no video/WebGL wallpaper renders behind GPUI. Significance: destructive direct-CSS/DOM mutations **partially reach the native composition**, unlike tier-0 token themes which never do — the two theme mechanisms have different failure profiles, confirming the hoist (not client-entry execution itself) as the broken link for token themes. |
+| better-sidebar | **FAIL/untested** | No tiles or panel differences visible at idle vs stock. Acceptance rows are interaction-required (click tiles → `ctx.sidebarRight` dispatch) and the binary predates the sidebar-tab-navigation bridge. Re-verify after rebuild. |
+| plugin-hub | **FAIL/untested** | No marketplace or settings-row effect visible at idle. Acceptance row requires opening Settings → Plugin Hub (interaction automation pending). |
+| marktext | **FAIL/untested** | No idle-visible change — matches oracle, where marktext is also invisible until a `.md` file is clicked. Requires file-panel interaction automation. |
+
 **Interaction-required acceptance rows** (dragging, popovers, Up-arrow history,
 settings mounts, IME safety) are not yet covered by this harness — they need
 input injection automation, queued next.
