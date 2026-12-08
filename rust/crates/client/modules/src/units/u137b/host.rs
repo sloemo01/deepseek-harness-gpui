@@ -3,7 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
@@ -819,6 +822,7 @@ impl RegistryState {
 
 type RegistryListener = Arc<dyn Fn() + Send + Sync>;
 type RebuildListener = Arc<dyn Fn(&str, &str) + Send + Sync>;
+type DeferredEntriesProvider = Arc<dyn Fn() -> Vec<LoaderEntrySnapshot> + Send + Sync>;
 
 /// The web plugin table service: normalized package records, wire composition,
 /// bundle/chunk/asset responses, rebuild hooks, and graph subscriptions.
@@ -828,6 +832,9 @@ pub struct ClientModuleRegistry {
     synced_config: SyncedConfigPublisher,
     rebuild_listeners: Arc<Mutex<Vec<RebuildListener>>>,
     graph_listeners: Arc<Mutex<Vec<RegistryListener>>>,
+    deferred_entries_provider: Mutex<Option<DeferredEntriesProvider>>,
+    deferred_scan_lock: Mutex<()>,
+    deferred_scan_complete: AtomicBool,
 }
 
 impl ClientModuleRegistry {
@@ -838,6 +845,9 @@ impl ClientModuleRegistry {
             synced_config: SyncedConfigPublisher::new(),
             rebuild_listeners: Arc::new(Mutex::new(Vec::new())),
             graph_listeners: Arc::new(Mutex::new(Vec::new())),
+            deferred_entries_provider: Mutex::new(None),
+            deferred_scan_lock: Mutex::new(()),
+            deferred_scan_complete: AtomicBool::new(false),
         };
         let mut state = this.state.lock().expect("client registry poisoned");
         let graph = this.compose_locked(&mut state)?;
@@ -1145,12 +1155,83 @@ impl ClientModuleRegistry {
     }
 
     /// Serve an advertised revisioned bundle, source map, chunk, or package asset.
-    pub async fn fetch_bundle(&self, request: &BundleRequest) -> BundleResponse {
+    pub async fn fetch_bundle(self: &Arc<Self>, request: &BundleRequest) -> BundleResponse {
+        self.activate_deferred_entries().await;
         self.bundle_resource(
             &request.method,
             &request.url,
             request.if_none_match.as_deref(),
         )
+    }
+
+    /// Store the Loader enumeration scan behind first client-module use.
+    /// The provider runs at most once; it owns every activation snapshot and
+    /// path it needs, so no package manifest or bundle byte is read while the
+    /// native shell is opening ordinary content.
+    pub fn defer_entries(
+        &self,
+        provider: impl Fn() -> Vec<LoaderEntrySnapshot> + Send + Sync + 'static,
+    ) {
+        if self.deferred_scan_complete.load(Ordering::Acquire) {
+            return;
+        }
+        *self
+            .deferred_entries_provider
+            .lock()
+            .expect("deferred client entries poisoned") = Some(Arc::new(provider));
+    }
+
+    fn has_deferred_entries(&self) -> bool {
+        !self.deferred_scan_complete.load(Ordering::Acquire)
+            && self
+                .deferred_entries_provider
+                .lock()
+                .expect("deferred client entries poisoned")
+                .is_some()
+    }
+
+    /// Run a deferred enumeration scan once. Concurrent first uses share one
+    /// scan; a failure is terminal for that scan exactly as the oracle's
+    /// startup enumeration failure is terminal for that boot.
+    pub async fn activate_deferred_entries(self: &Arc<Self>) {
+        if !self.has_deferred_entries() {
+            return;
+        }
+        let registry = Arc::clone(self);
+        let result = dsh_prelude::tokio::task::spawn_blocking(move || {
+            let _scan = registry
+                .deferred_scan_lock
+                .lock()
+                .expect("deferred client scan poisoned");
+            if registry.deferred_scan_complete.load(Ordering::Acquire) {
+                return Ok(());
+            }
+            let provider = registry
+                .deferred_entries_provider
+                .lock()
+                .expect("deferred client entries poisoned")
+                .take();
+            let result = match provider {
+                Some(provider) => registry.activate_entries(&provider()),
+                None => Ok(()),
+            };
+            registry
+                .deferred_scan_complete
+                .store(true, Ordering::Release);
+            result
+        })
+        .await;
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => dsh_prelude::tracing::warn!(
+                error = %error,
+                "client-modules deferred activation scan failed"
+            ),
+            Err(error) => dsh_prelude::tracing::warn!(
+                %error,
+                "client-modules deferred activation scan failed to join"
+            ),
+        }
     }
 
     /// Activation pass over the complete Loader enumeration. This is the
@@ -1899,4 +1980,82 @@ pub fn nearest_package(
 
 pub fn exact_specifier_package(specifier: &str) -> Option<&str> {
     exact_package_specifier(specifier)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn deferred_entries_scan_waits_for_first_bundle_use() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let root = std::env::temp_dir().join(format!(
+                    "dsh-client-modules-deferred-{}",
+                    std::process::id()
+                ));
+                let _ = fs::remove_dir_all(&root);
+                let package = root.join("node_modules/@test/plugin");
+                fs::create_dir_all(&package).unwrap();
+                fs::write(
+                    package.join("package.json"),
+                    serde_json::json!({
+                        "name": "@test/plugin",
+                        "exports": { "./client": "./client.js" },
+                        "dsh": { "client": { "platform": "web" } }
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+                fs::write(package.join("client.js"), "export {};\n").unwrap();
+                fs::write(package.join("index.js"), "export {};\n").unwrap();
+
+                let registry = Arc::new(
+                    ClientModuleRegistry::new(WebBootRelease {
+                        version: "test".into(),
+                        commit: None,
+                    })
+                    .unwrap(),
+                );
+                let calls = Arc::new(AtomicUsize::new(0));
+                let module_path = package.join("index.js");
+                registry.defer_entries({
+                    let calls = Arc::clone(&calls);
+                    move || {
+                        calls.fetch_add(1, Ordering::Relaxed);
+                        vec![LoaderEntrySnapshot {
+                            name: "@test/plugin".into(),
+                            base_url: "file:///unused".into(),
+                            disabled: false,
+                            has_fiber: true,
+                            module_path: Some(module_path.clone()),
+                        }]
+                    }
+                });
+                assert_eq!(calls.load(Ordering::Relaxed), 0);
+                assert!(registry.graph().entries.is_empty());
+
+                let _ = registry
+                    .fetch_bundle(&BundleRequest {
+                        method: "GET".into(),
+                        url: "/plugins/unused".into(),
+                        if_none_match: None,
+                    })
+                    .await;
+                assert_eq!(calls.load(Ordering::Relaxed), 1);
+                assert!(
+                    registry
+                        .graph()
+                        .entries
+                        .iter()
+                        .any(|entry| entry.id == "@test/plugin")
+                );
+
+                fs::remove_dir_all(root).unwrap();
+            });
+    }
 }

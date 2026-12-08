@@ -550,7 +550,8 @@ impl NativeFactory for WebRuntimeFactory {
 pub const CLIENT_BOOT_ROUTE: &str = "/plugins-boot.json";
 
 /// Response of [`CLIENT_BOOT_ROUTE`]: the current graph, never cached.
-fn client_boot_response(registry: &ClientModuleRegistry, method: &str) -> WebResponse {
+async fn client_boot_response(registry: &Arc<ClientModuleRegistry>, method: &str) -> WebResponse {
+    registry.activate_deferred_entries().await;
     if method != "GET" && method != "HEAD" {
         return WebResponse::empty(405).header("allow", "GET, HEAD");
     }
@@ -621,7 +622,7 @@ pub fn register_client_module_routes(
         auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Required),
         resource: resource(move |request, _peer| {
             let registry = graph.clone();
-            async move { client_boot_response(&registry, &request.method) }
+            async move { client_boot_response(&registry, &request.method).await }
         }),
     };
     let boot_guard = match webserver.register(boot_route) {

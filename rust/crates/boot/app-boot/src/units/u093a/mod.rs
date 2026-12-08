@@ -165,25 +165,20 @@ fn unactivated_composed_names(values: &[dsh_prelude::serde_json::Value], output:
     }
 }
 
-/// Seed dynamic browser package discovery after activation.
-///
-/// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
-/// service is constructed. In this hybrid runtime native construction happens
-/// before external legacy fibers exist, so boot reconciles the successful
-/// activation snapshot once instead. The snapshot is bounded by the composed
-/// profile entry count; the registry itself owns bounded package/chunk caches.
-fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home: &Path) {
-    let Some(registry) = booted
-        .runtime
-        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
-    else {
-        return;
-    };
-    let fallback_base = profile.directory.display().to_string();
+/// Resolve the browser-package rows of the successful activation snapshot.
+/// This runs inside the first client-module use when discovery is deferred;
+/// until then it performs no package-manifest or bundle reads.
+fn dynamic_client_entries(
+    activations: &[ActivationRecord],
+    tree_entries: &[dsh_prelude::serde_json::Value],
+    profile_directory: &Path,
+    home: &Path,
+) -> Vec<dsh_client_modules::units::u137b::LoaderEntrySnapshot> {
+    let fallback_base = profile_directory.display().to_string();
     // Native rows for packages that also ship a browser half (the API gateway,
     // client connection, type registry) resolve that half from the same
     // node_modules chain as the legacy payload rows.
-    let node_modules = booted.activations.iter().find_map(|activation| match &activation.kind {
+    let node_modules = activations.iter().find_map(|activation| match &activation.kind {
         ActivationKind::Legacy {
             base_url: Some(base),
             ..
@@ -219,8 +214,7 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home:
                     .ok()
             })
     });
-    let entries = booted
-        .activations
+    let mut entries = activations
         .iter()
         .filter_map(|activation| {
             let (specifier, base_url) = match &activation.kind {
@@ -251,12 +245,11 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home:
     // their own (for example the Session controller, whose browser half
     // provides `sessions`) still contribute their browser half. Rows disabled
     // literally or by expression are skipped.
-    let mut entries = entries;
     if let Some(node_modules) = node_modules.as_ref() {
         let mut composed = Vec::new();
-        unactivated_composed_names(&profile.tree.entries, &mut composed);
+        unactivated_composed_names(tree_entries, &mut composed);
         for name in composed {
-            if booted.activations.iter().any(|activation| activation.name == name)
+            if activations.iter().any(|activation| activation.name == name)
                 || entries.iter().any(|entry| entry.name == name)
             {
                 continue;
@@ -275,6 +268,45 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home:
             });
         }
     }
+    entries
+}
+
+fn dynamic_client_entry_provider(
+    booted: &Booted,
+    profile: &Composition,
+    home: &Path,
+) -> impl Fn() -> Vec<dsh_client_modules::units::u137b::LoaderEntrySnapshot> + Send + Sync + 'static
+{
+    let activations = booted.activations.clone();
+    let tree_entries = profile.tree.entries.clone();
+    let profile_directory = profile.directory.clone();
+    let home = home.to_path_buf();
+    move || dynamic_client_entries(&activations, &tree_entries, &profile_directory, &home)
+}
+
+/// Seed dynamic browser package discovery after activation.
+///
+/// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
+/// service is constructed. In this hybrid runtime native construction happens
+/// before external legacy fibers exist, so boot reconciles the successful
+/// activation snapshot once instead. The snapshot is bounded by the composed
+/// profile entry count; the registry itself owns bounded package/chunk caches.
+/// The desktop shell defers that scan until plugin content actually asks for
+/// the client module graph, keeping ordinary native content free of browser
+/// package work.
+fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home: &Path) {
+    let Some(registry) = booted
+        .runtime
+        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
+    else {
+        return;
+    };
+    let provider = dynamic_client_entry_provider(booted, profile, home);
+    if profile.name == "desktop" {
+        registry.defer_entries(provider);
+        return;
+    }
+    let entries = provider();
     if entries.is_empty() {
         return;
     }
