@@ -5742,6 +5742,7 @@ function getWorkerRootContext() {
     },
   });
   root.registry = makeRegistryService(() => root);
+  root.root = root;
   root[CORDIS_ROOT_SYMBOL] = root;
   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
@@ -7024,7 +7025,10 @@ async function handleActivate(params) {
     },
     registry: undefined,
     runtime: undefined,
-    root: undefined,
+    // Published packages built against earlier Cordis read the root context
+    // as `ctx.root`; current Cordis spells it `ctx[Context.root]`. Both name
+    // the same root, as in the oracle.
+    root: getWorkerRootContext(),
     logger: loggerService,
     [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
     [CORDIS_ISOLATE_SYMBOL]: isolationRealms,
