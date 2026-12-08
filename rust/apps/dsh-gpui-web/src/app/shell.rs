@@ -80,13 +80,13 @@ const SIDEBAR_BLUR: f32 = 40.0;
 const SIDEBAR_BLUR_SATURATION: f32 = 1.5;
 
 fn sidebar_fill(cx: &App) -> gpui::Hsla {
-    let fill = cx.theme().palette.specific_sidebar_fill;
+    let fill = cx.theme().palette.alias_bg_base;
     let alpha = if super::motion::reduced() {
         1.0
     } else if cx.theme().appearance.is_dark() {
-        0.52
-    } else {
         0.58
+    } else {
+        0.64
     };
     gpui::Hsla::from(fill).alpha(alpha)
 }
