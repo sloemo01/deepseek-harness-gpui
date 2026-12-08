@@ -8,7 +8,9 @@ use dsh_cordis::js_bridge::NodeJsBridge;
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
 use dsh_core_tools::units::u022a::ToolRegistry;
-use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
+use dsh_credentials_credentials::units::u007a::{
+    CredentialKey, CredentialProvider, CredentialRecord, CredentialRef,
+};
 use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::tokio;
@@ -653,6 +655,60 @@ pub(crate) async fn credentials_service_call(
 /// credential service from a weak service view at call time.
 pub struct CredentialsBridgeHandler {
     pub services: dsh_cordis::WeakServices,
+    pub bridge: std::sync::Weak<NodeJsBridge>,
+}
+
+impl CredentialsBridgeHandler {
+    /// Oracle `modifyRecord(key, mutate)`: the worker mutator runs under
+    /// the native store lock (read-decide-replace). A mutator that throws
+    /// leaves the record unchanged and rejects the call.
+    async fn modify_record(
+        &self,
+        credentials: &HarnessCredentialService,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<dsh_prelude::serde_json::Value, String> {
+        use dsh_prelude::serde_json::{Value, from_value, to_value};
+        let raw = param_str(&params, "key").ok_or("credential record operation requires a key")?;
+        let key = CredentialKey::parse(raw).map_err(|error| error.to_string())?;
+        let fn_id = param_str(&params, "fnId").ok_or("modifyRecord requires a mutator")?.to_owned();
+        let bridge = self.bridge.upgrade().ok_or("the plugin worker has stopped")?;
+        let failure: Arc<std::sync::Mutex<Option<String>>> = Arc::default();
+        let mut mutate = {
+            let failure = failure.clone();
+            move |current: Option<CredentialRecord>| -> dsh_prelude::futures::future::BoxFuture<'_, Option<CredentialRecord>> {
+                let bridge = bridge.clone();
+                let fn_id = fn_id.clone();
+                let failure = failure.clone();
+                Box::pin(async move {
+                    let current = to_value(&current).unwrap_or(Value::Null);
+                    match bridge.call_worker_function(&fn_id, vec![current], None).await {
+                        Ok(Value::Null) => None,
+                        Ok(value) => match from_value::<CredentialRecord>(value) {
+                            Ok(record) => Some(record),
+                            Err(error) => {
+                                *failure.lock().expect("mutation failure poisoned") =
+                                    Some(format!("invalid credential record: {error}"));
+                                None
+                            }
+                        },
+                        Err((message, _)) => {
+                            *failure.lock().expect("mutation failure poisoned") = Some(message);
+                            None
+                        }
+                    }
+                })
+            }
+        };
+        let provider: &Arc<dyn CredentialProvider> = &credentials.0;
+        let result = provider
+            .modify_record(&key, &mut mutate)
+            .await
+            .map_err(|error| error.message)?;
+        if let Some(message) = failure.lock().expect("mutation failure poisoned").take() {
+            return Err(message);
+        }
+        to_value(result).map_err(|error| error.to_string())
+    }
 }
 
 #[dsh_prelude::async_trait]
@@ -668,6 +724,9 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for CredentialsBridgeHandler {
         let Some(credentials) = self.services.get::<HarnessCredentialService>("credentials") else {
             return Ok(None);
         };
+        if service == "credentials/modifyRecord" {
+            return self.modify_record(&credentials, params).await.map(Some);
+        }
         credentials_service_call(&credentials, service, params).await
     }
 }

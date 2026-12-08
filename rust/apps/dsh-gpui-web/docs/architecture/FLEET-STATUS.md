@@ -23,9 +23,11 @@ VM unless marked otherwise.
 | Traffic lights at {16,18}; `data-platform` and `data-fullscreen` markers | PASS | 1a3aa67d3, 4486b56eb; enter and exit fullscreen captured |
 | Load classifier v1 (data only) | PASS | 4e7b9de26; PLUGIN-LOAD-MODE.md |
 | session-checkpoint-policy mounts natively | PASS (mount) | 0ec438f5d |
-| checkpoint flush awaits durable SessionPersistenceRuntime flush; tool turn in packaged app writes tool-call events to disk (native-cs, 12 tool-call entries in session 4373df5a) | PASS (behaviour) | this change |
+| checkpoint flush awaits durable SessionPersistenceRuntime flush | PASS (mount + unit 12/12). Behaviour NOT yet proven: needs a packaged tool turn killed mid-dispatch with the pre-dispatch prefix on disk, on native-cs and native-stock | b347d4a36 |
 | ctx.sessionPersistence worker projection (create/open/flush/stat/list + handle ops), owner installed before rows boot | PASS (mount: workspace, schedule, message-feedback; JSONL round-trip test) | this change |
 | ctx.authorization.registerFlow projection (worker runner, native AuthorizationService; session commit/notify/prompt proxied; cancel aborts the runner) + pre-boot credentials/* owner | PASS (mount: deepseek-account). Flow run not yet exercised end to end in the packaged app | this change |
+| Call-time surface of newly mounting rows: authorization.begin (sign-in; interaction notify/prompt via worker functions, signal aborts), credentials.modifyRecord (worker mutator under the store lock), sessions.flush (store notify + awaited persistence flush) | PASS (compile + unit; no failures in packaged probe). Not yet driven through a real sign-in | this change |
+| Open: worker session handles are not released when the worker exits or a plugin is disposed (must land before lazy unload); image-offload recovery hooks (agent/request-error, compaction/summary-error) have no native seam and the worker never dispatches agent/request-error | OPEN | - |
 | settings mounts | PASS (mount) | a808344f4 |
 
 ## First-party Host rows failing natively that mount in the oracle desktop Host

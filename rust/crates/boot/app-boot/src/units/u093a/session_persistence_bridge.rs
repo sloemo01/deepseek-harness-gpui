@@ -185,10 +185,40 @@ impl SessionPersistenceBridgeHandler {
 #[dsh_prelude::async_trait]
 impl JsHostServiceHandler for SessionPersistenceBridgeHandler {
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        if service == "sessions/flush" {
+            return self.flush_live(&params).await.map(|flushed| Some(Value::Bool(flushed)));
+        }
         let Some(method) = service.strip_prefix(PREFIX) else {
             return Ok(None);
         };
         self.dispatch(method, params).await.map(Some)
+    }
+}
+
+impl SessionPersistenceBridgeHandler {
+    /// Oracle `sessions.flush(live)`: true when a durability listener
+    /// participated. The native store only notifies, so the persistence
+    /// runtime's awaited flush is what makes the prefix durable.
+    async fn flush_live(&self, params: &Value) -> Result<bool, String> {
+        let id = session_id(params)?;
+        let Some(store) = self
+            .services
+            .get::<dsh_core_session::units::u023a::SessionStore>("sessions")
+        else {
+            return Ok(false);
+        };
+        let Some(live) = store.get(&id) else {
+            return Ok(false);
+        };
+        let notified = store.flush(&live).map_err(text)?;
+        let persisted = match self
+            .services
+            .get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY)
+        {
+            Some(runtime) => runtime.flush_session(&live).await.map_err(text)?,
+            None => false,
+        };
+        Ok(notified || persisted)
     }
 }
 
@@ -212,6 +242,7 @@ impl Plugin for SessionPersistenceBridgeProvider {
         self.bridge.add_host_service_handler(Arc::new(
             super::agent_plane_bridge::CredentialsBridgeHandler {
                 services: ctx.weak_services(),
+                bridge: Arc::downgrade(&self.bridge),
             },
         ));
         self.bridge.add_host_service_handler(Arc::new(
@@ -304,6 +335,11 @@ mod tests {
             SessionPersistenceBridgeHandler::new(capture.0.lock().unwrap().clone().unwrap());
 
         assert_eq!(handler.call("agents/list", json!({})).await.unwrap(), None);
+        // No live session is registered: the oracle flush reports no participation.
+        assert_eq!(
+            handler.call("sessions/flush", json!({"id": "s-1"})).await.unwrap(),
+            Some(Value::Bool(false))
+        );
         assert_eq!(call(&handler, "list", json!({})).await, json!([]));
         assert_eq!(call(&handler, "stat", json!({"id": "s-1"})).await, Value::Null);
 

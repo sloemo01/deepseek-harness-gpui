@@ -291,6 +291,36 @@ impl NodeJsBridge {
         }
     }
 
+    /// Call a worker function registered by a projection (see
+    /// `registerWorkerFunction`). Returns the value, or the thrown error's
+    /// message and optional `code`.
+    pub async fn call_worker_function(
+        &self,
+        fn_id: &str,
+        args: Vec<Value>,
+        timeout: Option<Duration>,
+    ) -> Result<Value, (String, Option<String>)> {
+        let reply = self
+            .invoke_worker_callback(
+                "invokeWorkerFunction",
+                json!({ "fnId": fn_id, "args": args }),
+                timeout,
+            )
+            .await
+            .map_err(|message| (message, None))?;
+        if reply.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(reply.get("value").cloned().unwrap_or(Value::Null));
+        }
+        Err((
+            reply
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("worker function failed")
+                .to_owned(),
+            reply.get("code").and_then(Value::as_str).map(str::to_owned),
+        ))
+    }
+
     /// Push one mirror-maintenance event into the worker outside any
     /// request/response pair. Worker projections apply these to their local
     /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
@@ -3312,6 +3342,10 @@ function foldTurnBoundary(events) {
 // worker has mirrored (id and header) but cannot create, fork or flush one.
 function makeSessionsProjection() {
   return {
+    flush(session) {
+      const id = session?.header?.id ?? session?.id;
+      return hostServiceCall('sessions/flush', { id }).then((flushed) => flushed === true);
+    },
     get(id) {
       return agentMirror.get(id)?.session;
     },
@@ -5494,6 +5528,15 @@ function makeCredentialsProjection() {
     async deleteRecord(key) {
       await hostServiceCall('credentials/deleteRecord', { key });
     },
+    async modifyRecord(key, mutate) {
+      if (typeof mutate !== 'function') throw new TypeError('credentials.modifyRecord expects a mutate function');
+      const fnId = registerWorkerFunction((current) => mutate(current === null ? undefined : current));
+      try {
+        return await optional(hostServiceCall('credentials/modifyRecord', { key, fnId }));
+      } finally {
+        workerFunctions.delete(fnId);
+      }
+    },
   };
 }
 
@@ -5916,6 +5959,32 @@ function subprocessExecutableNotFound(message) {
 }
 
 const authorizationFlows = new Map();
+// Worker functions the host may call back while it owns an operation (a
+// credential mutator under the store lock, an authorization interaction).
+const workerFunctions = new Map();
+
+function registerWorkerFunction(fn) {
+  const fnId = `wfn-${nextCallbackId++}`;
+  workerFunctions.set(fnId, fn);
+  return fnId;
+}
+
+async function handleInvokeWorkerFunction(params) {
+  const fn = workerFunctions.get(params?.fnId);
+  if (typeof fn !== 'function') {
+    return { ok: false, message: `worker function ${params?.fnId} is no longer available`, code: 'GONE' };
+  }
+  try {
+    const value = await fn(...(Array.isArray(params.args) ? params.args : []));
+    return { ok: true, value: value === undefined ? null : sanitizeJson(value) };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error?.message ?? String(error),
+      code: typeof error?.code === 'string' ? error.code : undefined,
+    };
+  }
+}
 
 function makeSessionPersistenceProjection() {
   // Oracle `SessionPersistence` surface; operations cross to the native
@@ -8433,6 +8502,27 @@ function makeAuthorizationProjection() {
     cancel(key) {
       hostServiceCall('authorization/cancel', { key }).catch(() => undefined);
     },
+    begin(request) {
+      const interaction = request?.interaction ?? {};
+      const notifyId = registerWorkerFunction((notice) => { interaction.notify?.(notice); });
+      const promptId = registerWorkerFunction((prompt) => interaction.prompt(prompt));
+      const beginId = `auth-begin-${nextCallbackId++}`;
+      const signal = request?.signal;
+      const onAbort = () => { hostServiceCall('authorization/abortBegin', { beginId }).catch(() => undefined); };
+      signal?.addEventListener?.('abort', onAbort, { once: true });
+      return hostServiceCall('authorization/begin', {
+        beginId,
+        key: request?.key,
+        method: request?.method,
+        notifyId,
+        promptId,
+        aborted: signal?.aborted === true,
+      }).finally(() => {
+        signal?.removeEventListener?.('abort', onAbort);
+        workerFunctions.delete(notifyId);
+        workerFunctions.delete(promptId);
+      });
+    },
   };
 }
 
@@ -8525,6 +8615,8 @@ rl.on('line', async (line) => {
       result = await handleInvokeCordisInspect(params);
     } else if (method === 'invokeCommand') {
       result = await handleInvokeCommand(params);
+    } else if (method === 'invokeWorkerFunction') {
+      result = await handleInvokeWorkerFunction(params);
     } else if (method === 'invokeAuthorizationFlow') {
       result = await handleInvokeAuthorizationFlow(params);
     } else if (method === 'invokeWebRoute') {

@@ -14,9 +14,11 @@ use std::sync::{Arc, Mutex, Weak};
 use dsh_cordis::WeakServices;
 use dsh_cordis::js_bridge::{JsBridge, JsHostServiceHandler, NodeJsBridge};
 use dsh_credentials_authorization::units::u005b::{
-    AuthorizationError, AuthorizationFlow, AuthorizationFlowRegistration, AuthorizationMethod,
-    AuthorizationNotice, AuthorizationPrompt, AuthorizationService, AuthorizationSession,
+    AuthorizationError, AuthorizationFlow, AuthorizationFlowRegistration, AuthorizationInteraction,
+    AuthorizationMethod, AuthorizationNotice, AuthorizationPrompt, AuthorizationService,
+    AuthorizationSession,
 };
+use tokio_util::sync::CancellationToken;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialRecord};
 use dsh_prelude::serde_json::{self, Value, json};
 use dsh_prelude::tokio::sync::{mpsc, oneshot};
@@ -39,6 +41,7 @@ pub struct AuthorizationBridgeHandler {
     bridge: Weak<NodeJsBridge>,
     registrations: Mutex<HashMap<String, AuthorizationFlowRegistration>>,
     sessions: SessionTable,
+    begins: Mutex<HashMap<String, CancellationToken>>,
 }
 
 impl AuthorizationBridgeHandler {
@@ -48,6 +51,7 @@ impl AuthorizationBridgeHandler {
             bridge,
             registrations: Mutex::new(HashMap::new()),
             sessions: Arc::new(Mutex::new(HashMap::new())),
+            begins: Mutex::new(HashMap::new()),
         }
     }
 
@@ -101,6 +105,46 @@ impl AuthorizationBridgeHandler {
                 drop(removed);
                 Ok(Value::Null)
             }
+            "begin" => {
+                let begin_id = str_param(&params, "beginId")?.to_owned();
+                let key: CredentialKey = from_json(params.get("key"), "credential key")?;
+                let method = params.get("method").and_then(Value::as_str).map(str::to_owned);
+                let service = self
+                    .services
+                    .get::<AuthorizationService>("authorization")
+                    .ok_or("authorization service is not available")?;
+                let token = CancellationToken::new();
+                if params.get("aborted").and_then(Value::as_bool) == Some(true) {
+                    token.cancel();
+                }
+                self.begins
+                    .lock()
+                    .expect("authorization begins poisoned")
+                    .insert(begin_id.clone(), token.clone());
+                let interaction = Arc::new(JsInteraction {
+                    bridge: self.bridge.clone(),
+                    notify_id: str_param(&params, "notifyId")?.to_owned(),
+                    prompt_id: str_param(&params, "promptId")?.to_owned(),
+                });
+                let outcome = service.begin(key, method, interaction, Some(token)).await;
+                self.begins
+                    .lock()
+                    .expect("authorization begins poisoned")
+                    .remove(&begin_id);
+                serde_json::to_value(outcome.map_err(|error| error.message)?)
+                    .map_err(|error| error.to_string())
+            }
+            "abortBegin" => {
+                if let Some(token) = self
+                    .begins
+                    .lock()
+                    .expect("authorization begins poisoned")
+                    .get(str_param(&params, "beginId")?)
+                {
+                    token.cancel();
+                }
+                Ok(Value::Null)
+            }
             "cancel" => {
                 let key: CredentialKey = from_json(params.get("key"), "credential key")?;
                 if let Some(service) = self.services.get::<AuthorizationService>("authorization") {
@@ -147,6 +191,51 @@ impl JsHostServiceHandler for AuthorizationBridgeHandler {
             return Ok(None);
         };
         self.dispatch(method, params).await.map(Some)
+    }
+}
+
+/// Worker-side `AuthorizationInteraction` passed to `authorization.begin`.
+struct JsInteraction {
+    bridge: Weak<NodeJsBridge>,
+    notify_id: String,
+    prompt_id: String,
+}
+
+#[dsh_prelude::async_trait]
+impl AuthorizationInteraction for JsInteraction {
+    fn notify(&self, notice: AuthorizationNotice) -> Result<(), String> {
+        let Some(bridge) = self.bridge.upgrade() else {
+            return Err("the plugin worker has stopped".into());
+        };
+        let fn_id = self.notify_id.clone();
+        let notice = serde_json::to_value(notice).map_err(|error| error.to_string())?;
+        dsh_prelude::tokio::spawn(async move {
+            let _ = bridge
+                .call_worker_function(&fn_id, vec![notice], Some(std::time::Duration::from_secs(10)))
+                .await;
+        });
+        Ok(())
+    }
+
+    async fn prompt(&self, prompt: AuthorizationPrompt) -> Result<String, AuthorizationError> {
+        let bridge = self.bridge.upgrade().ok_or_else(|| {
+            AuthorizationError::new("the plugin worker has stopped", "PROMPT_FAILED")
+        })?;
+        let prompt = serde_json::to_value(prompt)
+            .map_err(|error| AuthorizationError::new(error.to_string(), "PROMPT_FAILED"))?;
+        match bridge.call_worker_function(&self.prompt_id, vec![prompt], None).await {
+            Ok(Value::String(answer)) => Ok(answer),
+            Ok(other) => Err(AuthorizationError::new(
+                format!("authorization prompt answered with a non-string value: {other}"),
+                "PROMPT_FAILED",
+            )),
+            // An oracle AuthorizationDeclinedError keeps its code so the
+            // native attempt records the decline.
+            Err((message, Some(code))) if code == "DECLINED" => {
+                Err(AuthorizationError::new(message, "DECLINED"))
+            }
+            Err((message, _)) => Err(AuthorizationError::new(message, "PROMPT_FAILED")),
+        }
     }
 }
 
