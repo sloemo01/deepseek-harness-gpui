@@ -2,7 +2,9 @@
 # lazy_turn.sh <home> <prompt> [turn-wait-ms] [--no-build]
 # Launch the packaged app with a native replay that types <prompt> into the
 # focused composer, presses Enter and waits. Frames land in <home>/frames.
-# EXTRA_ENV passes extra environment variables, as in host_probe.sh.
+# EXTRA_ENV passes extra environment variables, as in host_probe.sh. A fresh
+# DSH_BENCH_NONCE per launch changes the composition fingerprint, forcing a cold
+# boot: on a warm start nothing demands activation and the replay never starts.
 DIR=$(cd "$1" && pwd)
 PROMPT="$2"
 WAIT=${3:-90000}
@@ -22,7 +24,7 @@ json.dump([{"size": [1440, 900]}, {"wait": 12000}, {"shot": "ready"}, {"click": 
            {"type": prompt}, {"shot": "typed"}, {"key": "enter"},
            {"wait": wait}, {"shot": "after"}], open(path, "w"))
 EOF
-"$HOME/bin/cua" "source $HOME/.config/commandcode/env.sh; $EXTRA_ENV DSH_LOG=info DSH_NATIVE_FRAME_DIR='$DIR/frames' DSH_NATIVE_REPLAY='$DIR/replay.json' nohup '$DIR/DSH.app/Contents/MacOS/launch' > /dev/null 2>&1 &" >/dev/null
+"$HOME/bin/cua" "source $HOME/.config/commandcode/env.sh; DSH_BENCH_NONCE=$RANDOM $EXTRA_ENV DSH_LOG=info DSH_NATIVE_FRAME_DIR='$DIR/frames' DSH_NATIVE_REPLAY='$DIR/replay.json' nohup '$DIR/DSH.app/Contents/MacOS/launch' > /dev/null 2>&1 &" >/dev/null
 sleep $(( WAIT / 1000 + 25 ))
 pkill -f "$DIR/DSH.app"; pkill -f "Resources/dsh desktop-host"
 ls "$DIR/frames"

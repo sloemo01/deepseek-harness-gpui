@@ -286,6 +286,7 @@ impl NodeJsBridge {
         if !policy.may_defer(specifier) {
             return None;
         }
+        tracing::debug!(specifier, "lazy-load probe: resolving the row's entry");
         let response = self
             .call_worker(
                 "resolveEntry",

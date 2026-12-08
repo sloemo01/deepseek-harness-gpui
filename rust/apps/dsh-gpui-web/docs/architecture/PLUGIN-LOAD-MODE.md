@@ -250,8 +250,13 @@ Phase 1 follow-up checks:
   snapshot, the key is promoted: it is never recorded again and the row loads
   eagerly from the next boot. The call that found the mismatch is still served
   by the live module.
-- Prefilter. Bundled `@deepseek-ai/*` rows and rows the tier index marks
-  eager or client_only skip the probe. Rows with no recorded snapshot skip the
+- Prefilter. Bundled first-party rows (an `@deepseek-ai/` specifier or a path
+  under `node_modules/@deepseek-ai/`) and rows the tier index marks eager or
+  client_only skip the probe. The first-party skip also keeps the 15 bundled
+  lazy_candidate packages eager: first-party deferral would need its own
+  proof. In claude-lazy the tier index holds 0 plugins, so the index filter was
+  not exercised there. One lazy-on boot logged exactly two entry probes, both
+  for the test row (the inert check and the snapshot lookup each resolve it). Rows with no recorded snapshot skip the
   entry resolution and digest. `DSH_NATIVE_LAZY_LOAD=off` turns phases 1 and 2
   off.
 - Packaged proof (claude-lazy, a copy of native-stock, with test package
@@ -271,7 +276,10 @@ Phase 1 follow-up checks:
   (plugin-inventory). A new key retires the row's older snapshot and
   promotion, and the store persists (app-boot).
 - Cost (claude-lazy, `activation started` to `activation settled`, 6 cold boots
-  each, alternating): medians on 1037 ms, off 1025.5 ms, so +11.5 ms. Before the
+  each, alternating): medians on 1037 ms, off 1025.5 ms, so +11.5 ms. The
+  phase 1 goal of removing its ~10 ms is not met. Two later sets were taken
+  while a macOS service (systemstatusd, ~80% CPU, load average ~6) was busy
+  and spread over hundreds of ms, so they show neither a gain nor a cost. Before the
   first-party prefilter and the has-snapshot check it was about +30 ms, and
   before that about +150 ms (a classifier digest per row). This home has no
   heavy lazy candidate, so the gain is not measured yet.
@@ -283,8 +291,21 @@ Phase 1 follow-up checks:
   - Tools without `output.render` get `{content: null}` from the worker, which
     the mirror rejects. The oracle makes `output.render` mandatory, so this
     matches a contract violation, but the error surfaces only at call time.
-  - Warm-start stall (see FLEET-STATUS): a harness launch on an empty landing
-    page can wait forever for the backend's `ready`.
+  - Warm-start stall (see FLEET-STATUS): a launch on an empty landing page can
+    wait forever for the backend's `ready`. It predates phase 2: the Dec 7
+    binary stalls on its 2nd and 3rd warm launches too. The harness forces a
+    cold boot with a fresh `DSH_BENCH_NONCE`.
+- Re-proved after rebasing onto the composer, sidebar and model-discovery
+  commits: deferred and switch-off turns both answered `echo:hello42`, the
+  deferred one importing on first use. The test package, its snapshot and the
+  markers were removed afterwards.
+- Known gap: inside the worker, `ctx.tools.get/has/list` read worker-local
+  registrations, so another legacy plugin cannot see a deferred tool until
+  its first call. Native Rust tools are already absent from that view.
+  Closing this needs worker-side stand-ins that forward to the late
+  activation.
+- Unproven: command stand-ins. No test or packaged run invokes a command
+  through a placeholder; the tool path is proven.
 - Open: snapshots do not yet cover web routes, prompt sections or agent
   presets; the client half of a deferred row is still seeded from its record
   boot only.

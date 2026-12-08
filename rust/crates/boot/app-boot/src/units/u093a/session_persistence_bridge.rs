@@ -535,7 +535,7 @@ impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
         use dsh_host_plugin_inventory::tier_index::{self, LoadMode};
         // Bundled first-party rows gain nothing (the desktop binds its UI-only
         // ones natively) and would each pay a worker round trip.
-        if specifier.starts_with("@deepseek-ai/") {
+        if specifier.starts_with("@deepseek-ai/") || specifier.contains("/node_modules/@deepseek-ai/") {
             return false;
         }
         let index = self.index.get_or_init(|| {

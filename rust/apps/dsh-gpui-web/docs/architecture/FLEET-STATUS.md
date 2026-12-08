@@ -32,7 +32,7 @@ VM unless marked otherwise.
 | Open: worker session handles are not released when the worker exits or a plugin is disposed (must land before lazy unload); image-offload recovery hooks (agent/request-error, compaction/summary-error) have no native seam and the worker never dispatches agent/request-error | OPEN | - |
 | settings mounts | PASS (mount) | a808344f4 |
 | Loader phase 2: lazy_candidate rows deferred behind registration snapshots, imported on first tool call, promoted to eager on mismatch | PASS (packaged: record, deferred, switch-off, mismatch boots; +11.5 ms median over 6 boots each) | this change; PLUGIN-LOAD-MODE.md |
-| Warm-start stall: when `session/list` is answered by the early surface (cache valid for the composition fingerprint), no request demands activation, so the events stream never sends `ready` and a GUI on the empty landing page waits; opening a session (row render calls `desktop/activate`) wakes it. Replay harness workaround: a unique env var per launch forces a cold boot | OPEN (GPUI shell / host staging) | - |
+| Warm-start stall: when `session/list` is answered by the early surface (cache valid for the composition fingerprint), no request demands activation, so the events stream never sends `ready` and a GUI on the empty landing page waits; opening a session (row render calls `desktop/activate`) wakes it. Replay harness workaround: a unique env var per launch forces a cold boot | OPEN (GPUI shell / host staging). Pre-existing: the Dec 7 binary stalls on its 2nd and 3rd warm launches | - |
 
 ## First-party Host rows failing natively that mount in the oracle desktop Host
 
