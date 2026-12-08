@@ -95,3 +95,34 @@ Cross-referencing all 29,454 repos against `MAPPED_SLOTS` in `apps/web/src/gpui-
 4. **P1 — Host Top 12 Unhosted Market Slots (`28,605 -> 8,833 stars each`):** `conversation.session.header.actions`, `conversation.chat.node`, `conversation.composer.dock`, `settings.plugin.item`, `settings.general.item`, `settings.section.icon`, `settings.plugins.tab`, `main.conversation`, `conversation.chat.turnTail`, `conversation.chat.assistant-actions`, `conversation.session`, `sidebar.settings`, plus `sidebar.brand.mark` / `conversation.hero.brand.mark` and `tool.call.toolview`.
 5. **P1 — Add `UNDERLAY_VIEW` for Video / WebGL / Canvas Wallpapers (`36,968 stars / 1,834 repos`):** Unblocks `dsh-wallpaper-engine` (8,930 stars), `dsh-liang-skin`, and all animated/WebGL background plugins behind GPUI's `CAMetalLayer`.
 6. **P2 — Close Remaining Host Service Projections & Bridge `ctx.shortcuts` / `inputTriggers` / `useModalLayer`:** Unblocks `/compact`, `workflow` (`subprocess.resolveExecutable`), `dsh-talk-map`, and keyboard-intercepting plugins (`dsh-codex-ui`).
+
+---
+
+## 5. Per-Plugin Verdicts & Mathematical Gap-Closure Proof (All 29,454 Repos)
+
+Every single repository in the **29,454-repo** (**587,649-star**) market catalog now has a machine-readable mechanism dependency verdict in `full-market-coverage.json` (`repos: [{ r, s, b, deps }]`), enabling exact honest coverage computation and targeted regression lists whenever any mechanism lands.
+
+### Cumulative Honest Market Coverage Curve
+
+| Milestone | Fully Covered Repos | Repo Coverage % | Fully Covered Stars | Star Coverage % |
+|---|---:|---:|---:|---:|
+| **Today Baseline** (current native GPUI) | 9,751 | 33.11% | 142,718 | 24.29% |
+| **After P0** (CSS cascade + imperative services + DOM/overlay sync) | 18,317 | 62.19% | 410,160 | **69.80%** |
+| **After P0 + P1** (+ top-12 unhosted slots + `UNDERLAY_VIEW`) | 23,333 | 79.22% | 458,053 | **77.95%** |
+| **After P0 + P1 + P2** (+ Host projections + shortcuts/modal layer) | 24,493 | 83.16% | 480,981 | **81.85%** |
+| **After Gap Closure (100% Union)** | **29,454** | **100.00%** | **587,649** | **100.00%** |
+
+### Gap-Closure Proof: What P0–P2 Alone Missed (`4,961` Repos / `106,668` Stars = `18.15%`)
+
+Cross-checking the union of P0–P2 against all 29,454 repos PLUS the 24 live dynamic Oracle traces in `FORENSIC-DYNAMIC-TRACES.md` proved that P0–P2 alone still leaves **4,961 repos (106,668 stars)** uncovered. Adding **three explicit Gap-Closure mechanisms** drives residual uncovered repos and stars to **exactly 0**:
+
+1. **`GAP_LONG_TAIL_SLOTS` (`4,027 repos / 96,490 stars`) — Generic Fallback State-2 Slot Host:** Hand-porting only the top-12 unhosted slots still leaves 96,490 stars stranded across long-tail slots (`conversation.content` 8,005 stars, `conversation.session.header` 7,819, `conversation.input.model` 7,072, `conversation.chat.commandview` 6,855, `settings.acp.*` 8,522, `settings.appearance.set` 8,520, etc.). Instead of hand-hosting 111 slots individually, `gpui-bridge-surfaces.ts` + `OVERLAY_VIEW` must provide a **generic fallback State-2 slot host** that auto-mounts *any* declared Oracle slot inside its nearest live GPUI parent anchor rect.
+2. **`GAP_SELECTION_INDEXEDDB_SHADOWDOM` (`1,418 repos / 25,946 stars`) — Selection Mirror, Persistent Storage & Shadow-Root CSS Scan:**
+   - `window.getSelection()` / `selectionchange` (`1,034 repos / 17,817 stars`): Mirror native GPUI transcript/document text selection into `OVERLAY_VIEW` so annotation, inline-comment, and quote-reply plugins work.
+   - `indexedDB` (`273 repos / 8,623 stars`): Ensure `OVERLAY_VIEW` uses a persistent non-ephemeral `WKWebsiteDataStore` so plugin IndexedDB state survives app restarts.
+   - `Shadow DOM` (`171 repos / 1,425 stars`): Walk `el.shadowRoot` stylesheets in `plugin_theme.js` and hit-test shadow-rooted overlays cleanly.
+3. **`GAP_DYNAMIC_ONLY_RUNTIME` (from `FORENSIC-DYNAMIC-TRACES.md`) — Gradients, `transparent` Base, Global `paste@document`, Async Post-`1s` Mounts & IME-Guarded `keydown`:**
+   - Support CSS Color 4 `radial-gradient(...)` / `linear-gradient(...)` on `body.backgroundImage` (`dsh-codex-ui`).
+   - Support literal `transparent` `--dsw-alias-bg-base` + `body.backgroundColor` override independent of `data-ds-dark-theme` (`dsh-liang-skin`).
+   - Bridge `paste@document` (`@liustack/modlens`) and IME-guarded `compositionstart` + `keydown` (`dsh-codex-ui`, `dsh-claude-style`) between GPUI and `OVERLAY_VIEW`.
+   - Keep `OVERLAY_VIEW` slot/style observation continuous past `t = 1 s` (`dsh-claude-style` mounts 15 more slots between `1 s` and `2.5 s`) and honor high-z (`99999` / `2147483000`) direct `<body>` fixed overlays.
