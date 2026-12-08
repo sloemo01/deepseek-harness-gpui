@@ -18,6 +18,7 @@ use crate::js_bridge::{
     JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
 };
 use base64::Engine as _;
+use sha2::Digest as _;
 use dsh_prelude::{
     async_trait,
     serde::{Deserialize, Serialize},
@@ -33,7 +34,6 @@ use dsh_prelude::{
 use std::{
     collections::BTreeMap,
     collections::HashMap,
-    io::Write as _,
     path::PathBuf,
     process::Stdio,
     sync::Arc,
@@ -95,7 +95,6 @@ struct WorkerProcess {
     stdin: Arc<Mutex<ChildStdin>>,
     pending: PendingMap,
     reader: JoinHandle<()>,
-    _script: tempfile::TempPath,
 }
 
 impl WorkerProcess {
@@ -110,6 +109,71 @@ fn worker_script_error(error: std::io::Error) -> JsBridgeError {
     JsBridgeError::BridgeUnavailable {
         operation: "spawn_node_worker",
         reason: format!("could not write the private worker module: {error}"),
+    }
+}
+
+fn cordis_cache_root() -> PathBuf {
+    let home = std::env::var_os("DSH_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|home| PathBuf::from(home).join(".dsh"))
+        })
+        .unwrap_or_else(std::env::temp_dir);
+    home.join("cache").join("cordis")
+}
+
+fn private_directory(path: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+/// Materialize the worker below a content-addressed stable path. Node's
+/// compile cache keys compiled files by path, so a random temporary name makes
+/// every worker pay the same parse and compile cost again.
+fn cached_worker_script(
+    cache_root: &std::path::Path,
+    worker_script: &str,
+) -> std::io::Result<PathBuf> {
+    let scripts = cache_root.join("worker-scripts");
+    private_directory(&scripts)?;
+    let digest = sha2::Sha256::digest(worker_script.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let script = scripts.join(format!("worker-{digest}.mjs"));
+    if script.is_file() {
+        return Ok(script);
+    }
+    static NEXT_TEMPORARY: AtomicU64 = AtomicU64::new(0);
+    let temporary = scripts.join(format!(
+        ".worker-{}-{}.mjs",
+        std::process::id(),
+        NEXT_TEMPORARY.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::write(&temporary, worker_script)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o600))?;
+    }
+    match std::fs::rename(&temporary, &script) {
+        Ok(()) => Ok(script),
+        Err(_) if script.is_file() => {
+            let _ = std::fs::remove_file(&temporary);
+            Ok(script)
+        }
+        Err(error) => {
+            let _ = std::fs::remove_file(&temporary);
+            Err(error)
+        }
     }
 }
 
@@ -232,17 +296,13 @@ impl NodeJsBridge {
         let worker_script = WORKER_SCRIPT
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
             .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
-        // Keep stdin available for NDJSON and avoid the OS limit on a single
-        // argument. The temporary .mjs file stays alive for this worker.
-        let mut script = tempfile::Builder::new()
-            .prefix("dsh-cordis-worker-")
-            .suffix(".mjs")
-            .tempfile()
-            .map_err(worker_script_error)?;
-        script
-            .write_all(worker_script.as_bytes())
-            .map_err(worker_script_error)?;
-        let script = script.into_temp_path();
+        let cache_root = cordis_cache_root();
+        let script = cached_worker_script(&cache_root, &worker_script).map_err(worker_script_error)?;
+        if std::env::var_os("NODE_COMPILE_CACHE").is_none() {
+            let compile_cache = cache_root.join("node-compile-cache");
+            private_directory(&compile_cache).map_err(worker_script_error)?;
+            cmd.env("NODE_COMPILE_CACHE", compile_cache);
+        }
         cmd.args(&self.config.node_args)
             .arg(script.as_os_str())
             .stdin(Stdio::piped())
@@ -438,7 +498,6 @@ impl NodeJsBridge {
             stdin,
             pending,
             reader,
-            _script: script,
         })
     }
 
@@ -456,7 +515,8 @@ impl NodeJsBridge {
         if guard.is_none() {
             *guard = Some(self.spawn_worker()?);
         }
-        self.call_running_worker(guard, method, params, timeout.into()).await
+        self.call_running_worker(guard, method, params, timeout.into())
+            .await
     }
 
     async fn call_running_worker(
@@ -8230,15 +8290,35 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    #[test]
+    fn worker_script_cache_paths_are_stable_and_content_addressed() {
+        let directory = probe_dir("worker-script-cache");
+        let first = cached_worker_script(&directory, "one").unwrap();
+        assert_eq!(first, cached_worker_script(&directory, "one").unwrap());
+        assert_eq!(fs::read_to_string(&first).unwrap(), "one");
+        let second = cached_worker_script(&directory, "two").unwrap();
+        assert_ne!(first, second);
+        assert_eq!(fs::read_to_string(&second).unwrap(), "two");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     #[tokio::test]
     async fn desktop_index_injections_follow_plugin_activation() {
         let bridge = NodeJsBridge::default();
-        assert!(bridge.collect_desktop_index_injections("owner").await.unwrap().is_empty());
+        assert!(
+            bridge
+                .collect_desktop_index_injections("owner")
+                .await
+                .unwrap()
+                .is_empty()
+        );
         assert!(bridge.worker.lock().await.is_none());
 
         let directory = probe_dir("desktop-index");
         let plugin = directory.join("index.mjs");
-        fs::write(&plugin, r#"
+        fs::write(
+            &plugin,
+            r#"
 export function apply(ctx) {
   ctx.on('webserver/index-inject', (rows, peer) => {
     if (peer.principal.kind === 'owner') {
