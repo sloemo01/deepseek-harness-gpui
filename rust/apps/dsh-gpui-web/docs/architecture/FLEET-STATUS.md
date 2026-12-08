@@ -211,7 +211,7 @@ Code facts that bound every row:
 | 21 | State-2 DOM twins | OBSOLETE (superseded by decision) | decision | not needed |
 | 22 | Market migration, 500-plugin scale, soak | STILL NEEDED | - | needed |
 | 23 | Visual parity extraction diff | REDUCED for plugin stacks; STILL NEEDED at full size for the native default | - | needed |
-| 24 | DMG signing, last | STILL NEEDED | - | needed |
+| 24 | DMG signing, last | SCRIPTS READY, final artifact intentionally not produced here: one command signs 20 bare Mach-O files with hardened runtime/entitlements, preserves 2 notarized Computer Use helpers, creates the Finder drag-install layout, signs/notarizes/staples the dmg; structural ad-hoc signing verified the packaged bundle and a test dmg round trip preserved icon positions (170,205)/(490,205) | tools/PACKAGING.md; build-dsh-app.sh; package-dmg.sh; sign-dsh-app.py; make-dmg.sh | final run on a credentialed Mac |
 
 Backlog items not in section 5:
 - STILL NEEDED: host ctx-service gaps (partly done: sessionPersistence, authorization, credentials.modifyRecord, sessions.flush); dshDesktop bridge; coverage map; lazy load/unload and benchmarks (rescan running); Fetch-models parity; sidebar collapse parity test; settings/chat/shortcuts/theme switching/locale/profile import sweeps (native is the default mode, so full size); Command Code key end to end; security, polish, quality, CI, docs, real-Mac benchmarks; re-checks of codex-ui, liang-skin, wallpaper-engine.

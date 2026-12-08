@@ -7,7 +7,7 @@
 # <target-dir> holds dsh-native and dsh built with the `dist` profile (cargo
 # build --profile dist --bin dsh-native --bin dsh); DSH_CARGO_PROFILE names
 # another profile, such as release. <output-dir> receives DSH.app, ready
-# to sign with `codesign -f --deep -s - DSH.app`. Node and the npm plugin
+# for the packaging pipeline in package-dmg.sh. Node and the npm plugin
 # closure are cached next to the script's work directory under .cache/.
 set -eu
 
@@ -17,7 +17,30 @@ OUT="${2:?output dir}"
 NODE_VERSION="${DSH_NODE_VERSION:-v24.22.3-darwin-arm64}"
 CLOSURE_VERSION="${DSH_NPM_CLOSURE_VERSION:-latest}"
 CACHE="$(cd "$(dirname "$0")" && pwd)/.cache"
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 APP="$OUT/DSH.app"
+BUNDLE_ID="${DSH_BUNDLE_ID:-com.deepseek.dsh}"
+APP_VERSION="${DSH_APP_VERSION:-0.2.3-alpha.2}"
+
+case "$BUNDLE_ID" in
+  *[!A-Za-z0-9.-]*|*..*|.*|*.)
+    echo "invalid DSH_BUNDLE_ID: $BUNDLE_ID" >&2
+    exit 2
+    ;;
+esac
+case "$BUNDLE_ID" in
+  *.*) ;;
+  *)
+    echo "DSH_BUNDLE_ID must be reverse-DNS: $BUNDLE_ID" >&2
+    exit 2
+    ;;
+esac
+case "$APP_VERSION" in
+  *[!A-Za-z0-9.+-]*|'')
+    echo "invalid DSH_APP_VERSION: $APP_VERSION" >&2
+    exit 2
+    ;;
+esac
 
 mkdir -p "$CACHE" "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -52,7 +75,7 @@ mkdir -p "$APP/Contents/Resources/runtime"
 cp -c -R "$node_dir/bin" "$APP/Contents/Resources/runtime/bin"
 cp -c -R "$node_dir/lib" "$APP/Contents/Resources/runtime/lib"
 cp -c -R "$closure/node_modules" "$APP/Contents/Resources/node_modules"
-web_dist="${DSH_WEB_DIST:-$(cd "$(dirname "$0")/../../../.." && pwd)/apps/web/dist}"
+web_dist="${DSH_WEB_DIST:-$REPO/apps/web/dist}"
 if [ -f "$web_dist/index.html" ]; then
   rm -rf "$APP/Contents/Resources/web-dist"
   mkdir -p "$APP/Contents/Resources/web-dist"
@@ -64,21 +87,69 @@ if [ -f "$bridge_dist/plugin-runtime.html" ]; then
   cp -c -R "$bridge_dist/." "$APP/Contents/Resources/web-dist/gpui"
 fi
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+icon_source="${DSH_APP_ICON:-$REPO/apps/desktop/resources/icon-macos.png}"
+if [ -f "$icon_source" ]; then
+  iconset="$(mktemp -d /tmp/dsh-iconset.XXXXXX)/AppIcon.iconset"
+  mkdir -p "$iconset"
+  for spec in \
+    "16 icon_16x16.png" \
+    "32 icon_16x16@2x.png" \
+    "32 icon_32x32.png" \
+    "64 icon_32x32@2x.png" \
+    "128 icon_128x128.png" \
+    "256 icon_128x128@2x.png" \
+    "256 icon_256x256.png" \
+    "512 icon_256x256@2x.png" \
+    "512 icon_512x512.png" \
+    "1024 icon_512x512@2x.png"
+  do
+    set -- $spec
+    sips -z "$1" "$1" "$icon_source" --out "$iconset/$2" >/dev/null
+  done
+  iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$iconset"
+  rm -rf "$(dirname "$iconset")"
+fi
+
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>local.dsh.native-spike</string>
+	<string>$BUNDLE_ID</string>
 	<key>CFBundleExecutable</key>
 	<string>launch</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleName</key>
+	<string>DeepSeek Harness</string>
+	<key>CFBundleDisplayName</key>
+	<string>DeepSeek Harness</string>
+	<key>CFBundleVersion</key>
+	<string>$APP_VERSION</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$APP_VERSION</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh_CN</string>
+		<string>ja</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>de</string>
+		<string>ru</string>
+		<string>pt</string>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DeepSeek Harness uses your microphone to transcribe speech into message drafts.</string>
 </dict>
 </plist>
 PLIST
