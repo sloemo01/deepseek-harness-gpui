@@ -61,6 +61,22 @@ talk-map, then the seven boot-clean idlers.
 | talk-map | Clicking footer action opens ReactFlow map; dragging nodes never drops capture; clicking a node navigates GPUI to that session/message |
 | dsh-media-desk | **Out of scope** — broken in oracle itself (unsatisfied service dependency) |
 
+## Measurement-validity caveat on batches 1+2 (corrected in batch 3)
+
+Post-hoc discovery: the packaged app's embedded web client
+(`apps/web/dist` + `apps/web/dist-gpui-bridge`) predated the verification
+session — it did not include `004434454` (slim hidden runtime), `97205427b`
+(factory surface catalog), or `4b7e6b754` (right-sidebar tab navigation).
+Batch 1+2 native verdicts therefore measure current Rust against a frozen
+client. Anything depending on client-side bridge work (surfaces, seats,
+sidebar tabs) may have been falsely negative. Batch 3 re-verifies all ten
+plugins against a packaged app with freshly built client + bridge dists.
+The oracle-side evidence is unaffected (it never used the packaged app).
+Build recipe correction for all lanes: after any client-touching commit,
+`pnpm exec vite build` **and** `pnpm exec vite build --config
+vite.gpui-bridge.config.ts` in `apps/web` must run before
+`build-dsh-app.sh`, or the packaged app silently embeds stale client code.
+
 ## Native acceptance verification — batch 1 results (post-activation head)
 
 Measured in the packaged app rebuilt at `4f5ff84d8` + activation wave
