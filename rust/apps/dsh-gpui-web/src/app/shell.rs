@@ -16,7 +16,7 @@ use gpui::{
 use dsh_ui_prelude::navigation::NavigationId;
 
 /// Height of the band the macOS traffic lights take at the window's top.
-const FRAME_TOP_CLEARANCE: f32 = 48.0;
+pub(super) const FRAME_TOP_CLEARANCE: f32 = 48.0;
 /// Space around the floating sidebar pill on the macOS frame.
 pub(super) const PILL_GUTTER: f32 = 8.0;
 /// Corner radius of the floating sidebar pill.

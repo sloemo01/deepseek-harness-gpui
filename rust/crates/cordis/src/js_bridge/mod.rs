@@ -597,16 +597,20 @@ pub struct JsWebRouteCapture {
 /// Serializable facts of the admitted Peer passed to one captured web route.
 ///
 /// The oracle passes the live Peer object across the same process. The native
-/// webserver facade deliberately exposes only identity and liveness to route
-/// owners, so exactly those facts cross here; the worker rehydrates them into
-/// the oracle-shaped `id`/`signal.aborted` projection rather than inventing
-/// principal or interaction state it does not own.
+/// webserver facade exposes identity, liveness and the admitted principal's
+/// kind to route owners; the worker rehydrates them into the oracle-shaped
+/// `id`/`signal.aborted`/`principal.kind` projection. Interaction and
+/// disposal authority stay host-owned.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsWebPeer {
     pub id: String,
     #[serde(default)]
     pub signal_aborted: bool,
+    /// Kind of the admitted principal (`owner`), when the webserver knows it.
+    /// Oracle route fences such as `peer.principal?.kind === 'owner'` read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principal_kind: Option<String>,
 }
 
 /// One HTTP request projected into the bridge backend for a captured route.

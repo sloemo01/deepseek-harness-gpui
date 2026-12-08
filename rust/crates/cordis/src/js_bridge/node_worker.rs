@@ -7847,9 +7847,9 @@ async function handleInvokeWebUpgrade(params) {
 }
 
 function makeBridgePeer(facts) {
-  // The canonical native facade exposes only identity and liveness. Rehydrate
-  // exactly those facts in the oracle's object shape; do not fabricate the
-  // principal, interaction, or disposal authority that remains host-owned.
+  // The canonical native facade exposes identity, liveness and the admitted
+  // principal's kind. Rehydrate exactly those facts in the oracle's object
+  // shape; interaction and disposal authority remain host-owned.
   if (!facts || typeof facts !== 'object') return undefined;
   const aborted = facts.signalAborted === true;
   const signal = {
@@ -7861,10 +7861,12 @@ function makeBridgePeer(facts) {
     removeEventListener() {},
     dispatchEvent() { return false; },
   };
-  return {
+  const peer = {
     id: typeof facts.id === 'string' ? facts.id : '',
     signal,
   };
+  if (typeof facts.principalKind === 'string') peer.principal = Object.freeze({ kind: facts.principalKind });
+  return peer;
 }
 
 async function handleInvokeWebRoute(params) {

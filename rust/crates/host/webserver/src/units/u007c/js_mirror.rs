@@ -74,9 +74,13 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
 }
 
 fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
+    // Every Peer this webserver admits is the local owner: the desktop and
+    // Web authentication providers fix `Principal::Owner` when they create
+    // it; guest principals exist only on API-gateway peers, never here.
     peer.as_ref().map(|peer| JsWebPeer {
         id: peer.id.clone(),
         signal_aborted: peer.signal.is_cancelled(),
+        principal_kind: Some("owner".to_owned()),
     })
 }
 
@@ -730,7 +734,7 @@ export function apply(ctx) {
     path: '/hub/member-raw',
     auth: 'required',
     handler: (_request, response, peer) => {
-      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted) + ':' + String(peer?.principal?.kind));
     },
   });
   ctx.webServer.register({
@@ -794,13 +798,14 @@ export function apply(ctx) {
         assert_eq!(response.body, b"members-only:peer-fixture");
 
         // Raw node-style routes receive the same admitted peer as their third
-        // argument, matching the oracle webserver dispatch contract consumed by
-        // legacy plugin admission fences.
+        // argument, owner principal included, matching the oracle webserver
+        // dispatch contract consumed by legacy plugin admission fences
+        // (`peer.principal?.kind === 'owner'`).
         let response = server
             .serve_http(read("GET", "http://x/hub/member-raw", &[]))
             .await;
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
+        assert_eq!(response.body, b"raw-members-only:peer-fixture:false:owner");
 
         // The oracle connection service has no `requestRejection` helper, so
         // a legacy fence that looks for one finds it missing; the route's

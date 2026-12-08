@@ -1104,6 +1104,18 @@ impl Render for Hero {
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         #[cfg(not(target_arch = "wasm32"))]
         plugin_bridge::observe_first_frame(window);
+        // The genuine Web client paints and takes input for the whole window;
+        // the native shell keeps its state but draws nothing beneath it.
+        if plugin_bridge::full_client_active() {
+            // The top strip outside the client's controls falls through the
+            // web view's hit test; it moves and zooms the window as a title bar.
+            return div()
+                .size_full()
+                .relative()
+                .when(!window.is_fullscreen(), |root| root.child(shell::window_drag_band(shell::FRAME_TOP_CLEARANCE)))
+                .child(div().absolute().inset_0().child(plugin_bridge::shared_overlay()))
+                .into_any_element();
+        }
         self.probe_mentions(window, cx);
         self.sync_composer_plugins(window, cx);
         if self.embedded() {

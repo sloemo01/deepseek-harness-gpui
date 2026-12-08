@@ -139,3 +139,20 @@ pub(crate) fn package_mechanisms(name: &str) -> (bool, bool) {
 pub(crate) fn plugin_count() -> usize {
     with_archived(|index| index.plugins.len()).unwrap_or_default()
 }
+
+/// Distinct shell regions (sidebar, rightbar, header, conversation, composer)
+/// that enabled plugins rewrite in the Web client's DOM, per the install-time scan.
+pub(crate) fn mutated_region_count() -> usize {
+    with_archived(|index| {
+        let mut regions = std::collections::BTreeSet::new();
+        for plugin in index.plugins.values().filter(|plugin| plugin.enabled) {
+            for region in plugin.mutated_regions.as_slice() {
+                if let Ok(region) = rkyv::deserialize::<tier_index::ShellRegion, rkyv::rancor::Error>(region) {
+                    regions.insert(region);
+                }
+            }
+        }
+        regions.len()
+    })
+    .unwrap_or_default()
+}

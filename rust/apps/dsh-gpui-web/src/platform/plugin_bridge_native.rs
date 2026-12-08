@@ -20,6 +20,32 @@ use crate::app::plugin_bridge::{CallbackHandler, ComposerStyle, PluginSection, S
 
 const RUNTIME_PAGE: &str = "/gpui/plugin-runtime.html";
 const SURFACE_PAGE: &str = "/gpui/plugin-runtime.html?standaloneSurface=1";
+/// The runtime page booting the genuine Web client visibly over the window.
+const FULL_CLIENT_PAGE: &str = "/gpui/plugin-runtime.html?client=full";
+/// Distinct rewritten shell regions from which the whole window, rather than
+/// single regions, runs the genuine Web client.
+const FULL_CLIENT_REGIONS: usize = 3;
+
+/// The runtime was mounted as the full Web client.
+static FULL_CLIENT: AtomicBool = AtomicBool::new(false);
+/// The full Web client has painted; the native shell stops drawing under it.
+static FULL_CLIENT_READY: AtomicBool = AtomicBool::new(false);
+
+/// Whether enabled plugins rewrite enough of the Web shell that only the
+/// genuine client can show them. `DSH_NATIVE_PLUGIN_CLIENT=native` keeps the
+/// native shell; `=full` forces the Web client.
+fn full_client_wanted() -> bool {
+    match std::env::var("DSH_NATIVE_PLUGIN_CLIENT").as_deref() {
+        Ok("native") => false,
+        Ok("full") => true,
+        _ => crate::platform::plugin_index_native::mutated_region_count() >= FULL_CLIENT_REGIONS,
+    }
+}
+
+/// The genuine Web client owns the window: it painted, and takes all input.
+pub(crate) fn full_client_active() -> bool {
+    FULL_CLIENT_READY.load(Ordering::Relaxed)
+}
 const NATIVE_SECTIONS: [&str; 5] = ["general", "models", "agent-presets", "remote-connection", "plugins"];
 
 type Page = Rc<RefCell<webkit::WebKit>>;
@@ -285,6 +311,13 @@ pub(crate) fn ensure_mounted() {
     if RUNTIME.with_borrow(|runtime| runtime.is_some()) || RUNTIME_MOUNTING.get() {
         return;
     }
+    // The page mode comes from the install-time index, so mount only after
+    // the bootstrap has loaded it.
+    if !BOOTSTRAP_READY.load(Ordering::Relaxed) {
+        MOUNT_WANTED.store(true, Ordering::Relaxed);
+        start_bootstrap();
+        return;
+    }
     let Some((host, cookie)) = host_parts() else {
         log::debug!("plugin bridge: runtime mount waits for host connection");
         MOUNT_WANTED.store(true, Ordering::Relaxed);
@@ -297,10 +330,14 @@ pub(crate) fn ensure_mounted() {
         let (sender, receiver) = async_channel::unbounded();
         let (bridge, messages) = async_channel::unbounded();
         let origin = url::Url::parse(&host).expect("Host origin");
+        let full = full_client_wanted();
+        FULL_CLIENT.store(full, Ordering::Relaxed);
+        let path = if full { FULL_CLIENT_PAGE } else { RUNTIME_PAGE };
+        log::info!("plugin bridge: mounting {} runtime", if full { "full Web client" } else { "slim" });
         let page = Rc::new(RefCell::new(webkit::WebKit::host_overlay(
             origin, RUNTIME_PAGE, sender, bridge, cx, &cookie,
         )));
-        page.borrow_mut().load(&host_url(&host, RUNTIME_PAGE));
+        page.borrow_mut().load(&host_url(&host, path));
         MOUNT_WANTED.store(false, Ordering::Relaxed);
         RUNTIME.with_borrow_mut(|slot| {
             *slot = Some(Runtime {
@@ -363,6 +400,14 @@ pub(crate) fn ensure_mounted() {
                             read_catalog_reply(Some(reply));
                         }
                     }
+                    BridgePush::ClientReady => {
+                        if FULL_CLIENT.load(Ordering::Relaxed) && !FULL_CLIENT_READY.swap(true, Ordering::Relaxed) {
+                            log::info!("plugin bridge: full Web client painted; native shell yields");
+                            for window in cx.windows() {
+                                let _ = window.update(cx, |_, window, _| window.refresh());
+                            }
+                        }
+                    }
                     BridgePush::SlotError { key, message, abdicated } => {
                         log::warn!("plugin slot {key} failed{}: {message}", if abdicated { " and abdicated" } else { "" });
                     }
@@ -411,6 +456,7 @@ enum BridgePush {
     ThemeDirty,
     Catalog { rows: Vec<serde_json::Value> },
     HitRegions { rects: Vec<HitRect> },
+    ClientReady,
     SlotError { key: String, message: String, abdicated: bool },
 }
 

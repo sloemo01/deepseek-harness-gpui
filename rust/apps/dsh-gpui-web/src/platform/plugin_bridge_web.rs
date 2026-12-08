@@ -83,6 +83,11 @@ pub(crate) fn shared_overlay() -> impl IntoElement {
 }
 
 /// Mount the hidden runtime iframe once.
+/// The browser build always draws its own shell.
+pub(crate) fn full_client_active() -> bool {
+    false
+}
+
 pub(crate) fn ensure_mounted() {
     RUNTIME.with_borrow_mut(|runtime| {
         if runtime.is_some() {

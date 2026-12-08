@@ -51,12 +51,41 @@ function postNative(row: object): void {
   nativeBridge()?.postMessage(JSON.stringify(row))
 }
 
+/**
+ * Full Web client mode: enabled plugins rewrite so much of the Web shell that
+ * the runtime boots the genuine client visibly and takes the window's input,
+ * instead of the slim anchor behind native GPUI.
+ */
+const FULL_CLIENT = new URLSearchParams(window.location.search).get('client') === 'full'
+
+/**
+ * Height of the window's top strip in full client mode. The client's darwin
+ * frame keeps it clear for the traffic lights; outside its controls the strip
+ * stays with the native window so it drags as a title bar.
+ */
+function titleStripHeight(): number {
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dsh-frame-top-clearance'))
+  return Number.isFinite(value) && value > 0 ? value : 48
+}
+
+function fullClientHitRects(): HitRect[] {
+  const strip = Math.min(titleStripHeight(), window.innerHeight)
+  const rects: HitRect[] = [{ x: 0, y: strip, width: window.innerWidth, height: window.innerHeight - strip }]
+  for (const element of document.querySelectorAll(INTERACTIVE_SELECTOR)) {
+    const rect = element.getBoundingClientRect()
+    if (rect.top >= strip || rect.bottom <= 0 || rect.width < 1 || rect.height < 1) continue
+    if (rects.length < 256) rects.push({ x: rect.x, y: rect.y, width: rect.width, height: Math.min(rect.bottom, strip) - rect.y })
+  }
+  return rects
+}
+
 const INTERNAL_OVERLAY_IDS = new Set(['root', 'dsh-plugin-host', 'dsh-plugin-surface', 'dsh-plugin-titles', 'dsh-composer-anchors'])
 const INTERACTIVE_SELECTOR = 'a,button,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="button"],[role="link"],[role="menuitem"],[role="option"],[role="switch"],[role="tab"],[role="checkbox"],[role="radio"],[role="slider"],[role="combobox"],[role="textbox"]'
 const ADDITIVE_ATTRIBUTE = 'data-gpui-additive'
 const ADDITIVE_SELECTOR = '[class*="dsh-"],[id*="dsh-"],[data-dsh],[data-plugin],[data-plugin-css],[class*="holo"],[id*="holo"],[data-holo],[class*="whale"],[id*="whale"],[data-whale]'
 
 function overlayHitRects(): HitRect[] {
+  if (FULL_CLIENT) return fullClientHitRects()
   const view = document.defaultView
   if (view === null) return []
   const rects: HitRect[] = []
@@ -134,7 +163,9 @@ function installOverlayHitPush(): void {
   const transparent = document.createElement('style')
   transparent.textContent = 'html, html body { overflow: hidden; }'
   document.head.append(transparent)
-  installRootPaintHold()
+  // The full Web client is the page: its own root paint (a skin's page
+  // background) shows, as in the Web client.
+  if (!FULL_CLIENT) installRootPaintHold()
   let scheduled = false
   let last = ''
   const publish = (): void => {
@@ -569,6 +600,7 @@ async function readGraph(): Promise<WebBootGraph> {
 }
 
 async function boot(ctx: Context): Promise<void> {
+  if (FULL_CLIENT) return bootFullClient(ctx)
   installOverlayHitPush()
   // Modal portals of the hidden product UI escape the offscreen host element.
   // They are not part of a GPUI surface, so keep them out of the composited page.
@@ -640,6 +672,92 @@ async function boot(ctx: Context): Promise<void> {
   await mountClient(ctx, host)
   publishCatalog()
   publishThemeDirty()
+}
+
+/**
+ * Install the stylesheets of the statically linked platform libraries
+ * (primitives, slots, dock), as the renderer would for materialized module
+ * records: one `<style data-plugin data-path>` per sheet, ahead of every
+ * module sheet so dependents keep overriding them. The runtime links these
+ * libraries into its own bundle, so they never materialize as records here
+ * and their modal, menu and control styles would otherwise be absent.
+ */
+function installStaticModuleStyles(resolveAsset: (reference: string) => string): void {
+  const sheets: HTMLStyleElement[] = []
+  for (const manifest of getStaticModules()) {
+    let stylesheets: NonNullable<ReturnType<NonNullable<typeof manifest.meta>>['stylesheets']>
+    try {
+      stylesheets = manifest.meta?.().stylesheets ?? {}
+    } catch (error) {
+      console.error(`plugin bridge: styles of ${manifest.id} failed`, error)
+      continue
+    }
+    for (const [path, descriptor] of Object.entries(stylesheets)) {
+      const selector = `style[data-plugin="${CSS.escape(manifest.id)}"][data-path="${CSS.escape(path)}"]`
+      if (document.head.querySelector(selector) !== null) continue
+      try {
+        const element = document.createElement('style')
+        element.setAttribute('data-plugin', manifest.id)
+        element.setAttribute('data-path', path)
+        element.textContent = descriptor.text({ asset: resolveAsset })
+        sheets.push(element)
+      } catch (error) {
+        console.error(`plugin bridge: ${path} of ${manifest.id} failed`, error)
+      }
+    }
+  }
+  document.head.prepend(...sheets)
+}
+
+/**
+ * Boot the genuine Web client over the whole window, as the desktop shell
+ * does: every boot entry, the darwin frame (`data-platform`, as the desktop
+ * preload marks it, set once services have booted) and a visible,
+ * interactive `#root`. Native GPUI stops
+ * drawing beneath once the client reports its first paint.
+ */
+async function bootFullClient(ctx: Context): Promise<void> {
+  installOverlayHitPush()
+  const graph = await readGraph()
+  const modules = createClientModuleSystem(
+    registrationQueue as unknown as ClientModuleLoaderTarget,
+    { id: CLIENT_MODULES_ID, exports: modulesClient },
+    { boot: graph, staticModules: getStaticModules() },
+  )
+  installProvenancePatch(graph)
+  await Promise.all(modules.manifest.plugins
+    .filter(row => row.immediately)
+    .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {
+      // Prefetch only starts transport early; the Loader import reports a failed bundle.
+    })))
+  await bootClient({ ctx, modules, manifest: modules.manifest })
+  // The darwin frame (traffic-light clearance, title-strip drag rows) is
+  // layout only. Services boot first so they take their web paths: under the
+  // marker they would require Electron's `window.dshDesktop` bridges.
+  document.documentElement.dataset.platform = 'darwin'
+  // In normal flow, as in the Web page: portals (dialogs, menus) are
+  // positioned body children that must paint above the application root.
+  const host = document.getElementById('root') ?? document.createElement('div')
+  host.id = 'root'
+  host.style.cssText = 'width:100vw;height:100vh;overflow:hidden'
+  host.hidden = false
+  if (host.parentElement === null) document.body.append(host)
+  const slots = ctx.get('slots') as Context['slots']
+  ctx.effect(() => slots.onEntryError((key, _registration, error, info) => {
+    postNative({
+      kind: 'slotError',
+      key,
+      message: error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ''}` : String(error),
+      abdicated: info.abdicated,
+    })
+  }), 'gpui bridge: slot error diagnostics')
+  ctx.on('slots/changed', () => publishCatalog())
+  installStaticModuleStyles(reference => modules.resolveAsset(reference))
+  await mountClient(ctx, host)
+  publishCatalog()
+  publishThemeDirty()
+  // Two frames: React has committed the shell and WebKit has painted it.
+  requestAnimationFrame(() => requestAnimationFrame(() => postNative({ kind: 'clientReady' })))
 }
 
 const ctx = new Context()
