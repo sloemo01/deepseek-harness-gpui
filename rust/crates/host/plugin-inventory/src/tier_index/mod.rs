@@ -244,8 +244,10 @@ pub enum ClientLoadMode {
     /// The client entry provably does nothing when imported and applied.
     Inert,
     /// Only contributes to surfaces the user must open (settings pages,
-    /// on-demand panels) and starts no work on load. Still imported at boot:
-    /// only a recorded trace may defer it.
+    /// on-demand panels) and starts no work on load. The GPUI slim plugin
+    /// runtime holds it back on this static verdict alone (no recorded
+    /// trace): settings-only halves until plugin settings open, the rest until
+    /// the runtime has painted. `DSH_CLIENT_DEFER=off` keeps it eager.
     DeferredCandidate,
 }
 

@@ -28,7 +28,7 @@ import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
 import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
 
-const { createClientModuleSystem } = modulesClient
+const { createClientModuleSystem, stripClientSuffix } = modulesClient
 
 /** Package id of the module system; the Host's bootstrap batch row. */
 const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
@@ -550,15 +550,34 @@ interface SlimGraph {
  * Anchor avoids here, so dormant factories can be pruned without materializing.
  */
 function slimBootGraph(graph: WebBootGraph): SlimGraph {
-  const rows = new Map(graph.entries.map(row => [row.id, row]))
   const keep = new Set<string>()
   for (const row of graph.entries) {
     if (SLIM_CORE_ENTRIES.has(row.id) || !row.id.startsWith('@deepseek-ai/')) keep.add(row.id)
   }
+  const slim = keepClosed(graph, keep, row => row.inject ?? [])
+  return {
+    graph: slim,
+    omitted: new Set(graph.entries.map(row => row.id).filter(id => !keep.has(id))),
+  }
+}
+
+/**
+ * Close `keep` over the rows each kept row names through `edges`, then drop
+ * every other row from the entries and batches. Mutates `keep`.
+ */
+function keepClosed(
+  graph: WebBootGraph,
+  keep: Set<string>,
+  edges: (row: WebBootGraph['entries'][number]) => readonly string[],
+): WebBootGraph {
+  const rows = new Map(graph.entries.map(row => [row.id, row]))
   for (let changed = true; changed;) {
     changed = false
     for (const id of [...keep]) {
-      for (const dependency of rows.get(id)?.inject ?? []) {
+      const row = rows.get(id)
+      if (row === undefined) continue
+      for (const name of edges(row)) {
+        const dependency = rows.has(name) ? name : stripClientSuffix(name)
         if (rows.has(dependency) && !keep.has(dependency)) {
           keep.add(dependency)
           changed = true
@@ -570,10 +589,92 @@ function slimBootGraph(graph: WebBootGraph): SlimGraph {
   const batches = graph.batches
     .map(batch => ({ ...batch, entries: batch.entries.filter(id => keep.has(id)) }))
     .filter(batch => batch.entries.length > 0)
-  return {
-    graph: { ...graph, entries, batches },
-    omitted: new Set(graph.entries.map(row => row.id).filter(id => !keep.has(id))),
+  return { ...graph, entries, batches }
+}
+
+/** Market client halves the native shell holds back (`#inert=…&settings=…&idle=…`, from the install-time scan). */
+interface ClientDeferral {
+  /** Provably do nothing when applied: never activated. */
+  inert: ReadonlySet<string>
+  /** Contribute only to plugin settings: activated when settings first asks for sections. */
+  settings: ReadonlySet<string>
+  /** Contribute only to surfaces the user opens: activated once the runtime has painted. */
+  idle: ReadonlySet<string>
+}
+
+function readDeferral(): ClientDeferral {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const list = (key: string): Set<string> => new Set((params.get(key) ?? '').split(',').filter(Boolean))
+  return { inert: list('inert'), settings: list('settings'), idle: list('idle') }
+}
+
+/** Delay after the slim runtime paints before idle-held halves activate. */
+const DEFERRED_IDLE_MS = 1500
+
+/**
+ * `graph` without the `held` rows, except any a remaining row requests
+ * through `inject` or `external`: inert proves applying does nothing, not that
+ * nobody consumes the package's exports.
+ */
+function withoutHeld(graph: WebBootGraph, held: ReadonlySet<string>): WebBootGraph {
+  if (held.size === 0) return graph
+  const keep = new Set(graph.entries.map(row => row.id).filter(id => !held.has(id)))
+  return keepClosed(graph, keep, row => [...(row.inject ?? []), ...(row.external ?? [])])
+}
+
+const marketIds = (graph: WebBootGraph): string[] => graph.entries.map(row => row.id).filter(id => !id.startsWith('@deepseek-ai/'))
+
+/** Entries the module system reports failed after its last reconciliation, as `id: message`. */
+function entryFailures(modules: ReturnType<typeof createClientModuleSystem>): string[] {
+  return modules.entries.state.getSnapshot().failures.map(failure => `${failure.id}: ${failure.message}`.slice(0, 300))
+}
+
+/** Activates a held stage; a no-op until the slim runtime has booted, and for a stage already woken. */
+let wakeDeferred: (stage: 'settings' | 'idle') => void = () => {}
+
+/**
+ * Arm the held stages: each wake re-syncs the live entries to the slim graph
+ * minus what is still held. Every sync is a superset of the last, so the
+ * reconcile only ever adds entries.
+ */
+function armDeferral(
+  modules: ReturnType<typeof createClientModuleSystem>,
+  slim: WebBootGraph,
+  deferral: ClientDeferral,
+  held: Set<string>,
+): void {
+  const stages = { settings: new Set(deferral.settings), idle: new Set(deferral.idle) }
+  let queue = Promise.resolve()
+  wakeDeferred = stage => {
+    const ids = stages[stage]
+    if (ids.size === 0) return
+    stages[stage] = new Set()
+    for (const id of ids) held.delete(id)
+    const next = withoutHeld(slim, held)
+    queue = queue
+      .then(() => modules.entries.sync(next))
+      .then(() => {
+        const live = new Set(next.entries.map(row => row.id))
+        postNative({
+          kind: 'deferral',
+          stage,
+          activated: [...ids].filter(id => live.has(id)),
+          held: [...held].filter(id => !live.has(id)).length,
+          ms: performance.now(),
+          failures: entryFailures(modules),
+        })
+        publishCatalog()
+        for (const listener of sectionListeners) listener()
+      }, (error: unknown) => {
+        postNative({
+          kind: 'slotError',
+          key: `deferred:${stage}`,
+          message: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+          abdicated: false,
+        })
+      })
   }
+  setTimeout(() => { wakeDeferred('idle') }, DEFERRED_IDLE_MS)
 }
 
 /** Declarations needed only when their product owner is one of the omitted entries. */
@@ -614,13 +715,16 @@ async function boot(ctx: Context): Promise<void> {
   isolation.textContent = 'body > div:not(#root):not(#dsh-plugin-surface):not(#dsh-plugin-host):not(#dsh-plugin-titles):has([role="dialog"][aria-modal="true"]) { display: none !important; }'
   document.head.append(isolation)
   const slim = slimBootGraph(await readGraph())
-  const graph = slim.graph
+  const deferral = readDeferral()
+  const held = new Set([...deferral.inert, ...deferral.settings, ...deferral.idle])
+  const graph = withoutHeld(slim.graph, held)
   const modules = createClientModuleSystem(
     registrationQueue as unknown as ClientModuleLoaderTarget,
     { id: CLIENT_MODULES_ID, exports: modulesClient },
     { boot: graph, staticModules: getStaticModules() },
   )
-  installProvenancePatch(graph)
+  // Attribute every market half, held ones included, for when they wake.
+  installProvenancePatch(slim.graph)
   await Promise.all(modules.manifest.plugins
     .filter(row => row.immediately)
     .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {
@@ -678,6 +782,16 @@ async function boot(ctx: Context): Promise<void> {
   await mountClient(ctx, host)
   publishCatalog()
   publishThemeDirty()
+  const live = new Set(graph.entries.map(row => row.id))
+  postNative({
+    kind: 'deferral',
+    stage: 'boot',
+    activated: marketIds(graph),
+    held: [...held].filter(id => !live.has(id)).length,
+    ms: performance.now(),
+    failures: entryFailures(modules),
+  })
+  armDeferral(modules, slim.graph, deferral, held)
 }
 
 /**
@@ -777,7 +891,11 @@ const surfaces = new SurfaceHost(ctx, id => window.parent.document.querySelector
 ))
 const bridge: PluginBridge = {
   ready: boot(ctx),
-  sections: () => (ctx.get('slots') === undefined ? [] : sectionRows(ctx)),
+  sections: () => {
+    // Only the open settings page asks for sections.
+    wakeDeferred('settings')
+    return ctx.get('slots') === undefined ? [] : sectionRows(ctx)
+  },
   subscribe(listener) {
     sectionListeners.add(listener)
     return () => { sectionListeners.delete(listener) }

@@ -435,10 +435,23 @@ pub(crate) fn ensure_mounted() {
         FULL_CLIENT.store(full, Ordering::Relaxed);
         let path = if full { FULL_CLIENT_PAGE } else { RUNTIME_PAGE };
         log::info!("plugin bridge: mounting {} runtime", if full { "full Web client" } else { "slim" });
+        // The full client keeps every half: its live graph stream would
+        // re-add held rows anyway.
+        let deferral = if full {
+            Default::default()
+        } else {
+            crate::platform::plugin_index_native::client_deferral()
+        };
+        log::info!(
+            "plugin bridge: client halves held inert={} settings={} idle={}",
+            deferral.inert.len(),
+            deferral.settings.len(),
+            deferral.idle.len()
+        );
         let page = Rc::new(RefCell::new(webkit::WebKit::host_overlay(
             origin, RUNTIME_PAGE, sender, bridge, cx, &cookie,
         )));
-        page.borrow_mut().load(&host_url(&host, path));
+        page.borrow_mut().load(&format!("{}{}", host_url(&host, path), deferral.fragment()));
         MOUNT_WANTED.store(false, Ordering::Relaxed);
         RUNTIME.with_borrow_mut(|slot| {
             *slot = Some(Runtime {
@@ -511,6 +524,16 @@ pub(crate) fn ensure_mounted() {
                             }
                         }
                     }
+                    BridgePush::Deferral { stage, activated, held, ms, failures } => {
+                        log::info!(
+                            "plugin bridge: client halves {stage}: activated={} still_held={held} at={ms:.0}ms ids={activated:?}",
+                            activated.len()
+                        );
+                        // Failed entries are retried (re-applied) by every later graph sync.
+                        for failure in failures {
+                            log::warn!("plugin bridge: client half failed after {stage}: {failure}");
+                        }
+                    }
                     BridgePush::SlotError { key, message, abdicated } => {
                         log::warn!("plugin slot {key} failed{}: {message}", if abdicated { " and abdicated" } else { "" });
                     }
@@ -561,6 +584,14 @@ enum BridgePush {
     HitRegions { rects: Vec<HitRect> },
     ClientReady,
     SlotError { key: String, message: String, abdicated: bool },
+    Deferral {
+        stage: String,
+        activated: Vec<String>,
+        held: usize,
+        ms: f64,
+        #[serde(default)]
+        failures: Vec<String>,
+    },
 }
 
 fn evaluate(runtime: &Runtime, kind: EvalKind, script: String) {

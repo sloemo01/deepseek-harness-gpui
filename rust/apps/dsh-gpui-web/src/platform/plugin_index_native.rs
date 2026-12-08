@@ -141,6 +141,89 @@ pub(crate) fn package_mechanisms(name: &str) -> (bool, bool) {
     .unwrap_or_default()
 }
 
+/// Market client halves the slim runtime need not activate at boot, per the
+/// install-time scan: `inert` never, `settings` when plugin settings open,
+/// `idle` once the runtime has painted. Empty without an index, and with
+/// `DSH_CLIENT_DEFER=off`, which keeps every half eager.
+#[derive(Debug, Default)]
+pub(crate) struct ClientDeferral {
+    pub inert: Vec<String>,
+    pub settings: Vec<String>,
+    pub idle: Vec<String>,
+}
+
+impl ClientDeferral {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.inert.is_empty() && self.settings.is_empty() && self.idle.is_empty()
+    }
+
+    /// The runtime page fragment carrying the lists; empty when nothing is held.
+    pub(crate) fn fragment(&self) -> String {
+        if self.is_empty() {
+            return String::new();
+        }
+        let parts: Vec<String> = [("inert", &self.inert), ("settings", &self.settings), ("idle", &self.idle)]
+            .into_iter()
+            .filter(|(_, ids)| !ids.is_empty())
+            .map(|(key, ids)| format!("{key}={}", ids.join(",")))
+            .collect();
+        format!("#{}", parts.join("&"))
+    }
+}
+
+pub(crate) fn client_deferral() -> ClientDeferral {
+    if std::env::var("DSH_CLIENT_DEFER").is_ok_and(|value| value == "off") {
+        return ClientDeferral::default();
+    }
+    with_archived(|index| {
+        let mut deferral = ClientDeferral::default();
+        for (name, plugin) in index.plugins.iter() {
+            let name = name.as_str();
+            // Bundled rows are the slim graph's own business; npm names never
+            // carry the fragment's separators, but skip any that would.
+            if !plugin.enabled || name.starts_with("@deepseek-ai/") || name.contains([',', '&', '#', '=', '%', '+']) {
+                continue;
+            }
+            match plugin.client_load_mode {
+                tier_index::ArchivedClientLoadMode::Inert => deferral.inert.push(name.to_owned()),
+                tier_index::ArchivedClientLoadMode::DeferredCandidate => {
+                    let settings_only = !plugin.slot_routes.is_empty()
+                        && plugin.slot_routes.as_slice().iter().all(|route| {
+                            matches!(
+                                route.containment,
+                                tier_index::ArchivedContainment::Settings | tier_index::ArchivedContainment::Plugins
+                            )
+                        });
+                    if settings_only {
+                        deferral.settings.push(name.to_owned());
+                    } else {
+                        deferral.idle.push(name.to_owned());
+                    }
+                }
+                _ => {}
+            }
+        }
+        deferral
+    })
+    .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod deferral_tests {
+    use super::ClientDeferral;
+
+    #[test]
+    fn the_fragment_lists_only_held_kinds() {
+        assert_eq!(ClientDeferral::default().fragment(), "");
+        let deferral = ClientDeferral {
+            inert: vec!["a".into(), "@s/b".into()],
+            settings: Vec::new(),
+            idle: vec!["c".into()],
+        };
+        assert_eq!(deferral.fragment(), "#inert=a,@s/b&idle=c");
+    }
+}
+
 pub(crate) fn plugin_count() -> usize {
     with_archived(|index| index.plugins.len()).unwrap_or_default()
 }

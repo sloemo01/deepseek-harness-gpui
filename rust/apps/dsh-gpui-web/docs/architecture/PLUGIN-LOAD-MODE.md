@@ -309,3 +309,53 @@ Phase 1 follow-up checks:
 - Open: snapshots do not yet cover web routes, prompt sections or agent
   presets; the client half of a deferred row is still seeded from its record
   boot only.
+
+## Client-half deferral in the slim runtime (built, 2026-12-09)
+
+Scope: the GPUI slim plugin runtime (`apps/web/src/gpui-bridge.ts`) only. The
+full Web client and the browser Web client still import every half at boot:
+their live graph stream (client-hmr) re-syncs the Host graph and would re-add
+held rows.
+
+- The native shell reads `client_load_mode` from the installed tier index
+  (`plugin_index_native::client_deferral`) and passes three lists in the
+  runtime page's fragment (`#inert=…&settings=…&idle=…`), so boot never waits
+  on a round trip. Missing index, stale schema, unknown package, bundled
+  `@deepseek-ai/` rows and `DSH_CLIENT_DEFER=off` all mean eager.
+- `inert`: never activated. `deferred_candidate` whose every slot sits in the
+  settings or plugins containment: activated when settings first asks for its
+  sections. Other `deferred_candidate` (right-sidebar tabs, main pages,
+  context menus, workspace): activated 1.5 s after the runtime paints, because
+  their nav entries exist only once the half is applied.
+- The boot graph drops held rows, closed over `inject` and `external` edges: a
+  held row that a live row requests stays live. Each wake re-syncs
+  `modules.entries` to the slim graph minus what is still held, so every sync is
+  a superset of the last. Batch URLs still carry every factory: held halves are
+  not activated; they are still fetched.
+- This is a static verdict, not trace-confirmed. A boot hook the scan misses
+  would not run until its wake. Goal 8's audit measures that rate.
+- `entries.sync` is not side-effect free: it retries every entry whose fiber is
+  FAILED (re-running its `apply`). Healthy entries are untouched. The bridge
+  logs `entries.state` failures after each stage.
+
+Packaged proof (`tools/vm-harness/g7_probe.sh`, claude-lazy copy, five
+fixture halves; second launch, after boot refreshed the index):
+
+| Half | Verdict | Applied |
+|---|---|---|
+| footer (`sidebar.footer.action`, opening screen) | eager | boot, 1118 ms |
+| eager control (keydown listener + settings section) | eager | boot, 1117 ms |
+| "inert" (`apply(){}` in registration form) | eager (see below) | boot, 1116 ms |
+| right-sidebar tab | deferred_candidate | idle, 2756 ms |
+| settings section | deferred_candidate | settings opened, 9301 ms |
+
+Each half applied exactly once. The deferred section appeared in the settings
+nav after the open. `DSH_CLIENT_DEFER=off` on the same home applies all
+halves at boot, once each.
+
+Found, not fixed: the inert proof never fires on a client half in
+registration form (`window.__ModuleLoader__.load({factory})`), the form every
+market client bundle ships in. The wrapper reads as an unplaced contribution.
+That is why the v6 market rescan found only 3 inert client halves out of
+35,169 packages. Goal 8 should decide whether to unwrap the registration
+before the inert proof.
