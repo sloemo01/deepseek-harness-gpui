@@ -1,0 +1,56 @@
+{
+  "measuredCodeHead": "ece3c43b93ce54c0699ca2ba66de5ec6d20c2092",
+  "binarySha256": "2d9f4762a602b28e2b0c780ca2470c363981da79b9e718c86109113466f4797b",
+  "testHome": "/Users/devin/dsh-test/devin-cs",
+  "profileShape": "copy of the native-cs claude-style/full-client test home",
+  "sessionId": "session-b9df6de6-fae6-4d94-a611-36f5b58d1d8f",
+  "prompt": "Use the shell tool to run exactly: sleep 30 && printf checkpoint-cs-kill1. Do not run it in the background or use run_in_background. After it finishes, reply exactly with done.",
+  "bashArguments": {
+    "description": "Run sleep 30 with checkpoint print",
+    "command": "sleep 30 && printf checkpoint-cs-kill1",
+    "timeoutMs": 60000
+  },
+  "killedSessionZstdSha256": "307a1a0cb726eea67c25aa79cb11c8985e3031f37926b363b52bd0b91c849a42",
+  "preKill": {
+    "plaintextRecords": 21,
+    "plaintextSha256": "018120dceb00427ab68a870aaa71ba3405c06e237fd3ce625ee81e6ae43b8615",
+    "lastEvent": {
+      "seq": 19,
+      "type": "job/registered"
+    },
+    "toolResultForKilledCallPresent": false
+  },
+  "postResume": {
+    "plaintextRecords": 24,
+    "plaintextSha256": "a9cdad97d35dcab6faedecbc0d6d823a9136cbf7381b925676029c8810670dc8",
+    "preKillPlaintextIsExactPrefix": true,
+    "appendedEvents": [
+      {
+        "seq": 20,
+        "type": "tool/result",
+        "errorCode": "TOOL_OUTCOME_UNKNOWN",
+        "toolCallId": "call_req_azp111_01M9B9ADG4Z44FHKBS4MQ21H3J_0"
+      },
+      {
+        "seq": 21,
+        "type": "step/end"
+      },
+      {
+        "seq": 22,
+        "type": "turn/end",
+        "reason": {
+          "kind": "interrupted"
+        }
+      }
+    ]
+  },
+  "matchingUserMessageCount": 1,
+  "matchingUserMessages": [
+    {
+      "seq": 8,
+      "id": "183dd343-1730-46bb-9b8e-68c33aec9ec1"
+    }
+  ],
+  "visiblePostResumeState": "Stopped; interrupted tool result shown; prompt shown once",
+  "screenshot": "native-cs-postresume.png"
+}
