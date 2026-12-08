@@ -1333,7 +1333,24 @@ pub(super) fn render_line(
     cx: &App,
 ) -> AnyElement {
     #[cfg(not(target_arch = "wasm32"))]
-    crate::mark("content.live");
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        crate::mark("content.live");
+        static ACTIVATION_REQUESTED: AtomicBool = AtomicBool::new(false);
+        if !ACTIVATION_REQUESTED.swap(true, Ordering::AcqRel) {
+            let spawned = crate::transport::spawn_background(async {
+                if let Err(error) =
+                    crate::transport::call("desktop/activate", serde_json::json!({})).await
+                {
+                    log::debug!("desktop profile activation signal failed: {error}");
+                }
+            });
+            if !spawned {
+                ACTIVATION_REQUESTED.store(false, Ordering::Release);
+            }
+        }
+    }
     let p = cx.theme().palette;
     // Oracle content type: 14/22 bubbles and 14/24 replies, scaled by size.
     let bubble_line = font_size + 8.0;

@@ -4,7 +4,7 @@ use dsh::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
     install_anchor,
 };
-use dsh::{Signals, finish, startup_surface};
+use dsh::{Signals, finish, init_tracing, startup_surface};
 #[cfg(unix)]
 use dsh::desktop;
 use dsh_app_cli::units::u019a::{
@@ -29,7 +29,7 @@ use dsh_host::{
     shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
 };
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock_io};
-use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
+use std::{path::PathBuf, process::ExitCode, sync::Arc};
 use tokio::sync::oneshot;
 
 #[tokio::main]
@@ -405,6 +405,8 @@ async fn serve_web(
         profile_name: profile,
         composed: None,
         environment_overrides: Vec::new(),
+        agent_presets: None,
+        activation: None,
     }));
     let mut boot = boot;
     let runtime = tokio::select! {
@@ -548,7 +550,7 @@ mod tests {
     #[test]
     fn default_invocation_binds_loopback_without_warnings() {
         let listen = web_listen(None).unwrap();
-        assert_eq!(listen.options.bind, "127.0.0.1:3080".parse().unwrap());
+        assert_eq!(listen.options.bind, "127.0.0.1:3080".parse::<std::net::SocketAddr>().unwrap());
         assert!(listen.options.tls.is_none());
         assert!(listen.exposure_warning.is_none());
     }
@@ -573,7 +575,7 @@ mod tests {
         values.public_url = Some("https://app.example/ui/".into());
         values.trusted_hosts = vec!["app.example".into(), "local.example:8080".into()];
         let listen = web_listen(startup(values)).unwrap();
-        assert_eq!(listen.options.bind, "10.0.0.7:3080".parse().unwrap());
+        assert_eq!(listen.options.bind, "10.0.0.7:3080".parse::<std::net::SocketAddr>().unwrap());
         assert_eq!(
             listen.options.trusted_hosts,
             ["app.example", "local.example:8080"]
@@ -641,12 +643,5 @@ mod tests {
         values.port = Some(65536);
         assert!(web_listen(startup(values)).is_err());
     }
-}
-
-fn init_tracing() {
-    tracing_subscriber::fmt()
-        .with_writer(io::stderr)
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .init();
 }
 

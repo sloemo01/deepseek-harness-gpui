@@ -73,6 +73,7 @@ fn main() {
     if log::set_logger(&LOGGER).is_ok() {
         log::set_max_level(level);
     }
+    dsh::init_tracing();
     // Development: attach to a running Host (such as `dsh-web`) instead of
     // supervising one, so this window and a browser show the same sessions
     // and settings. The cookie file holds the Host's `name=value` auth cookie.

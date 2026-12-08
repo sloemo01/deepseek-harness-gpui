@@ -12,15 +12,15 @@ use dsh_api_gateway::unary::{
     API_PATH, RpcResult as WireRpcResult, ServerResponse, ServerResponseBody, check_unary_http,
     parse_body, parse_client_request,
 };
-use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::error::RemoteFailure as GatewayFailure;
-use dsh_api_gateway::units::u001::uplink::UplinkInbox;
+use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::stream_server::{
     RemoteStreamMuxServerOptions, RemoteStreamOpener, serve_remote_stream_mux_framed,
 };
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind, RemoteUplinkWindow,
 };
+use dsh_api_gateway::units::u001::uplink::UplinkInbox;
 use dsh_core::{PeerId, RpcId};
 use dsh_prelude::{
     async_trait,
@@ -40,6 +40,12 @@ use tokio_tungstenite::tungstenite::{self, Message as WireMessage};
 pub const REMOTE_STREAM_MUX_PATH: &str = "/api/remote.mux";
 // packages/client/connection/src/http-bridge.ts
 const MAX_REQUEST_BODY_BYTES: usize = 300 * 1024 * 1024;
+
+pub(crate) fn demand_full_surface(state: &HostState, kind: &str, endpoint: &str) {
+    if state.request_full_surface() {
+        tracing::info!(kind, endpoint, "profile activation demanded");
+    }
+}
 
 /// Admission owns transport trust and credentials. No verifier means no Peer.
 pub trait Admission: Send + Sync {
@@ -227,16 +233,29 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
     // A staged Host serves only its early endpoints before the full surface is
     // installed; every other request waits for that surface.
     if state.pending() {
-        let early = request
-            .uri()
-            .path()
-            .strip_prefix(API_PATH)
-            .and_then(|path| path.strip_prefix('/'))
-            .is_some_and(|endpoint| {
+        if request.method() == Method::POST {
+            let endpoint = request
+                .uri()
+                .path()
+                .strip_prefix(API_PATH)
+                .and_then(|path| path.strip_prefix('/'))
+                .map(str::to_owned);
+            let early = endpoint.as_deref().is_some_and(|endpoint| {
                 state.remote.early_endpoints.contains_key(endpoint)
                     || state.remote.has_endpoint(endpoint)
             });
-        if !early {
+            if !early {
+                let endpoint = endpoint.as_deref().unwrap_or("<unknown>");
+                if !state.passive_full_surface(endpoint) {
+                    demand_full_surface(&state, "unary", endpoint);
+                }
+                state.settled().await;
+            }
+        } else {
+            let endpoint = format!("webserver:{}", request.uri().path());
+            if !state.passive_full_surface(&endpoint) {
+                demand_full_surface(&state, "webserver", &endpoint);
+            }
             state.settled().await;
         }
     }
@@ -352,6 +371,9 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
         (None, Some(early)) => {
             if let Some(result) = early.try_call(&payload).await {
                 return response(id, result);
+            }
+            if !state.passive_full_surface(endpoint) {
+                demand_full_surface(&state, "unary", endpoint);
             }
             state.settled().await;
             match state.with_router(|router| router.endpoints.get(endpoint).cloned()) {
@@ -548,6 +570,9 @@ impl RemoteStreamOpener for StagedOpener {
                 .open(endpoint, payload, uplink, peer, control, window)
                 .await;
         }
+        if !self.state.passive_full_surface(&endpoint) {
+            demand_full_surface(&self.state, "stream", &endpoint);
+        }
         self.state.settled().await;
         let Some(gateway) = self
             .state
@@ -665,6 +690,19 @@ mod tests {
             .unwrap()
     }
 
+    async fn get(state: Arc<HostState>, path: &str) -> Response {
+        crate::router(state)
+            .call(
+                Request::builder()
+                    .method("GET")
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
     fn tagged(endpoints: &[(&str, &'static str)]) -> RpcRouter {
         let mut router = RpcRouter::new(Arc::new(Admit));
         for (endpoint, tag) in endpoints {
@@ -692,7 +730,10 @@ mod tests {
             tagged(&[("fixture/early", "full"), ("fixture/late", "full")]),
             None,
         );
-        assert_eq!(value_of(json_body(waiting.await.unwrap()).await), json!("full"));
+        assert_eq!(
+            value_of(json_body(waiting.await.unwrap()).await),
+            json!("full")
+        );
         // The full surface alone serves every endpoint once installed.
         assert_eq!(
             value_of(json_body(call(state.clone(), "fixture/early").await).await),
@@ -734,12 +775,68 @@ mod tests {
             tagged(&[("fixture/answers", "full"), ("fixture/defers", "full")]),
             None,
         );
-        assert_eq!(value_of(json_body(deferred.await.unwrap()).await), json!("full"));
+        assert_eq!(
+            value_of(json_body(deferred.await.unwrap()).await),
+            json!("full")
+        );
         // Early endpoints never shadow the installed surface.
         assert_eq!(
             value_of(json_body(call(state, "fixture/answers").await).await),
             json!("full")
         );
+    }
+
+    #[tokio::test]
+    async fn deferred_requests_demand_the_full_surface() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let mut early = tagged(&[]);
+        early
+            .register_early("fixture/answers", Arc::new(Deferring(Some("early"))))
+            .unwrap();
+        early
+            .register_early("fixture/defers", Arc::new(Deferring(None)))
+            .unwrap();
+        let demands = Arc::new(AtomicUsize::new(0));
+        let demanded = demands.clone();
+        let (state, installer) = HostState::staged(early);
+        let state = Arc::new(
+            state
+                .with_full_surface_demand(move || {
+                    demanded.fetch_add(1, Ordering::Relaxed);
+                })
+                .with_passive_full_surface_endpoints([
+                    "fixture/passive",
+                    "webserver:/api/present.host",
+                ]),
+        );
+        assert_eq!(
+            value_of(json_body(call(state.clone(), "fixture/answers").await).await),
+            json!("early")
+        );
+        assert_eq!(demands.load(Ordering::Relaxed), 0);
+        let passive = tokio::spawn(call(state.clone(), "fixture/passive"));
+        let passive_web = tokio::spawn(get(state.clone(), "/api/present.host"));
+        tokio::task::yield_now().await;
+        assert_eq!(demands.load(Ordering::Relaxed), 0);
+        let deferred = tokio::spawn(call(state.clone(), "fixture/defers"));
+        tokio::task::yield_now().await;
+        assert_eq!(demands.load(Ordering::Relaxed), 1);
+        installer.install(
+            tagged(&[("fixture/defers", "full"), ("fixture/passive", "full")]),
+            None,
+        );
+        assert_eq!(
+            value_of(json_body(deferred.await.unwrap()).await),
+            json!("full")
+        );
+        assert_eq!(
+            value_of(json_body(passive.await.unwrap()).await),
+            json!("full")
+        );
+        assert_eq!(passive_web.await.unwrap().status(), StatusCode::NOT_FOUND);
+        let _ = call(state, "fixture/missing").await;
+        assert_eq!(demands.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test]

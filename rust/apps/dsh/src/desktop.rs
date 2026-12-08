@@ -5,7 +5,9 @@
 //! over its owned loopback HTTP listener, authenticated by the private
 //! credential received on the inherited control socket.
 
-use crate::desktop_remote::{install_authorization_remote, install_remote_connection};
+use crate::desktop_remote::{
+    install_authorization_remote, install_desktop_activation_remote, install_remote_connection,
+};
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
@@ -142,6 +144,8 @@ fn boot_options(
         profile_name: "desktop".into(),
         composed: None,
         environment_overrides,
+        agent_presets: None,
+        activation: None,
     })
 }
 
@@ -288,6 +292,10 @@ pub async fn run_with_control(
     let mut options = boot_options(runtime_dir, project_dir, environment_overrides)?;
     let (composed, composition) = tokio::sync::watch::channel(None);
     options.composed = Some(Arc::new(composed));
+    let (agent_presets, preset_roster) = tokio::sync::watch::channel(None);
+    options.agent_presets = Some(Arc::new(agent_presets));
+    let (activation, activation_gate) = tokio::sync::watch::channel(false);
+    options.activation = Some(activation_gate);
     // DSH_WEB_STATE_DIR shares one settings and session store with a Web host
     // on the same profile; the two must not run on it at the same time.
     let backend_state_root = std::env::var_os("DSH_WEB_STATE_DIR")
@@ -334,12 +342,13 @@ pub async fn run_with_control(
         secret.clone(),
         DESKTOP_PEER.into(),
     )));
-    let early = match &stores {
+    let mut early = match &stores {
         Some(stores) => match crate::desktop_remote::install_desktop_early_remote(
             early,
             &backend_state_root,
             stores.clone(),
             composition,
+            preset_roster,
         ) {
             Ok(early) => early,
             Err(error) => {
@@ -352,8 +361,32 @@ pub async fn run_with_control(
         },
         None => early,
     };
+    install_desktop_activation_remote(&mut early, activation.clone())?;
     let (state, installer) = HostState::staged(early);
-    let state = Arc::new(state);
+    let state = Arc::new(
+        state
+            .with_full_surface_demand(move || {
+                activation.send_replace(true);
+            })
+            .with_passive_full_surface_endpoints([
+                // Cold reads of existing Sessions do not need live Cordis
+                // agents: their initial transcript comes from early
+                // `session/events`, while a real user action wakes the profile.
+                "session/follow",
+                "sessionStatus/follow",
+                "$events",
+                // Ambient chrome probes whose answers are not part of the
+                // first shell/content contract.
+                "account/getState",
+                "directoryPicker/list",
+                "session/trashList",
+                "promptSuggestion/latest",
+                "speech/follow",
+                "job/list",
+                "terminal/watch",
+                "webserver:/api/present.host",
+            ]),
+    );
     let (stop, stopped) = oneshot::channel::<()>();
     let server = tokio::spawn(serve_until(host_options, state.clone(), async move {
         let _ = stopped.await;

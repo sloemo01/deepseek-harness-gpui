@@ -85,6 +85,18 @@ fn connected() -> Option<&'static (Connection, reqwest::Client)> {
     CONNECTION.get().and_then(|outcome| outcome.as_ref().ok())
 }
 
+/// Spawn fire-and-forget Host I/O on the launcher's Tokio runtime. Returns
+/// false before the runtime exists; callers with required delivery must retry.
+pub(crate) fn spawn_background(
+    future: impl std::future::Future<Output = ()> + Send + 'static,
+) -> bool {
+    let Some(runtime) = RUNTIME.get() else {
+        return false;
+    };
+    runtime.spawn(future);
+    true
+}
+
 /// Origin of the connected Host, once connected.
 pub(crate) fn host_origin() -> Option<&'static str> {
     connected().map(|(connection, _)| origin(&connection.base_url))

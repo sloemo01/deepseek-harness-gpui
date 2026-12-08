@@ -42,7 +42,16 @@ mod server {
     };
     use dsh_prelude::serde_json::{Value, json};
     use sha1::{Digest, Sha1};
-    use std::{collections::HashMap, future::Future, io, net::SocketAddr, sync::Arc};
+    use std::{
+        collections::{HashMap, HashSet},
+        future::Future,
+        io,
+        net::SocketAddr,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+    };
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[derive(Debug, Clone)]
@@ -94,6 +103,12 @@ mod server {
         /// Present for a staged state: `remote` is then the early router and
         /// the full surface arrives through [`HostInstaller::install`].
         pub(crate) stage: Option<tokio::sync::watch::Receiver<Stage>>,
+        /// Runs the first time a request needs the full surface of a staged Host.
+        pub(crate) full_surface_demand: Option<Arc<dyn Fn() + Send + Sync>>,
+        pub(crate) full_surface_demanded: AtomicBool,
+        /// Ambient startup queries/listeners that may wait for activation but
+        /// must not themselves cause it.
+        pub(crate) passive_full_surface_endpoints: HashSet<String>,
     }
 
     /// The full Remote surface installed into a staged [`HostState`].
@@ -146,6 +161,9 @@ mod server {
                 lifecycle: Lifecycle::default(),
                 webserver: None,
                 stage: None,
+                full_surface_demand: None,
+                full_surface_demanded: AtomicBool::new(false),
+                passive_full_surface_endpoints: HashSet::new(),
             }
         }
 
@@ -159,6 +177,46 @@ mod server {
             let mut state = Self::new(early);
             state.stage = Some(receiver);
             (state, HostInstaller { stage })
+        }
+
+        /// Invoke `demand` when a request needs the full surface of a staged
+        /// Host. Staged launchers use this to start deferred composition work
+        /// exactly when a dynamic route, stream, or plugin asset requires it.
+        pub fn with_full_surface_demand(
+            mut self,
+            demand: impl Fn() + Send + Sync + 'static,
+        ) -> Self {
+            self.full_surface_demand = Some(Arc::new(demand));
+            self
+        }
+
+        /// Mark ambient endpoints whose cold-start use must not wake the
+        /// deferred profile. The desktop launcher owns this endpoint policy.
+        pub fn with_passive_full_surface_endpoints(
+            mut self,
+            endpoints: impl IntoIterator<Item = impl Into<String>>,
+        ) -> Self {
+            self.passive_full_surface_endpoints = endpoints.into_iter().map(Into::into).collect();
+            self
+        }
+
+        pub(crate) fn passive_full_surface(&self, endpoint: &str) -> bool {
+            self.passive_full_surface_endpoints.contains(endpoint)
+        }
+
+        /// Request deferred full-surface work. Returns true only for the call
+        /// that first opens that demand; concurrent waiting requests share it.
+        pub(crate) fn request_full_surface(&self) -> bool {
+            if !self.pending() || self.full_surface_demand.is_none() {
+                return false;
+            }
+            if self.full_surface_demanded.swap(true, Ordering::AcqRel) {
+                return false;
+            }
+            if let Some(demand) = &self.full_surface_demand {
+                demand();
+            }
+            true
         }
 
         /// The installed full surface of a staged state, if any yet.
@@ -508,6 +566,10 @@ mod server {
     /// longer/more specific match than the host-native unary transport.
     pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
         if state.pending() {
+            let endpoint = format!("webserver:{}", request.uri().path());
+            if !state.passive_full_surface(&endpoint) {
+                rpc::demand_full_surface(&state, "webserver", &endpoint);
+            }
             state.settled().await;
         }
         let Some(webserver) = state.current_webserver() else {

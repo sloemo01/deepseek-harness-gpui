@@ -64,6 +64,13 @@ pub struct RuntimeBootOptions {
     /// Variables an embedding shell supplies to the Host plane without
     /// mutating process-global environment shared with its UI runtime.
     pub environment_overrides: Vec<(String, String)>,
+    /// Receives the composition-derived agent preset roster before activation,
+    /// for the desktop Host's early `agentPresets/list` endpoint.
+    pub agent_presets: Option<Arc<watch::Sender<Option<serde_json::Value>>>>,
+    /// When present, activation work waits until this gate sends `true`. The
+    /// composition fingerprint is still published first so early disk-backed
+    /// desktop endpoints can serve shell content while the full profile sleeps.
+    pub activation: Option<watch::Receiver<bool>>,
 }
 
 /// Permission-preset facts committed by the composed profile before activation consumes it.
@@ -348,6 +355,98 @@ fn active_row<'a>(composition: &'a Composition, name: &str) -> Option<&'a serde_
     })
 }
 
+fn static_preset_plugins_valid(value: &serde_json::Value) -> bool {
+    let Some(rows) = value.as_array() else {
+        return false;
+    };
+    rows.iter().all(|row| {
+        row.is_object()
+            && row
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|name| !name.is_empty())
+            && (row.get("group") != Some(&serde_json::Value::Bool(true))
+                || row.get("config").is_some_and(static_preset_plugins_valid))
+    })
+}
+
+/// Composition-derived `agentPresets/list` answer used before activation. It
+/// carries declaration metadata without mounting the preset plugin graph; a
+/// malformed declaration is still marked broken so the seat does not offer it
+/// as usable. Activation may later refine that health with mount diagnostics.
+fn static_agent_preset_roster(composition: &Composition) -> serde_json::Value {
+    let registry_config = active_row(composition, "@deepseek-ai/dsh-agent-preset-registry")
+        .and_then(|row| row.get("config"))
+        .and_then(serde_json::Value::as_object);
+    let default_id = registry_config
+        .and_then(|config| {
+            config
+                .get("selectedDefault")
+                .or_else(|| config.get("default"))
+        })
+        .and_then(serde_json::Value::as_str)
+        .filter(|id| !id.is_empty());
+    let mut rows: Vec<(f64, String, serde_json::Map<String, serde_json::Value>)> = Vec::new();
+    for entry in &composition.tree.entries {
+        if entry.get("name").and_then(serde_json::Value::as_str)
+            != Some("@deepseek-ai/dsh-agent-preset")
+            || entry.get("disabled") == Some(&serde_json::Value::Bool(true))
+        {
+            continue;
+        }
+        let Some(config) = entry.get("config").and_then(serde_json::Value::as_object) else {
+            continue;
+        };
+        let Some(id) = config
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| !id.is_empty())
+        else {
+            continue;
+        };
+        let mut row = serde_json::Map::new();
+        row.insert("id".into(), serde_json::json!(id));
+        for key in ["name", "description"] {
+            if let Some(value) = config.get(key).and_then(serde_json::Value::as_str) {
+                row.insert(key.into(), serde_json::json!(value));
+            }
+        }
+        if !config
+            .get("plugins")
+            .is_some_and(static_preset_plugins_valid)
+        {
+            row.insert(
+                "broken".into(),
+                serde_json::json!("preset plugins must be a list of plugin rows"),
+            );
+        }
+        row.insert(
+            "isDefault".into(),
+            serde_json::json!(Some(id) == default_id),
+        );
+        let order = config
+            .get("order")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(f64::INFINITY);
+        if let Some(index) = rows
+            .iter()
+            .position(|(_, existing_id, _)| existing_id == id)
+        {
+            rows[index] = (order, id.to_owned(), row);
+        } else {
+            rows.push((order, id.to_owned(), row));
+        }
+    }
+    rows.sort_by(|(left_order, left_id, _), (right_order, right_id, _)| {
+        left_order
+            .total_cmp(right_order)
+            .then_with(|| left_id.cmp(right_id))
+    });
+    serde_json::json!({
+        "presets": rows.into_iter().map(|(_, _, row)| serde_json::Value::Object(row)).collect::<Vec<_>>()
+    })
+}
+
 async fn row_config_string(
     composition: &Composition,
     facade: &JsCompatFacade,
@@ -471,6 +570,23 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     }));
     if let Some(composed) = &options.composed {
         composed.send_replace(Some(composition_fingerprint.clone()));
+    }
+    if let Some(agent_presets) = &options.agent_presets {
+        agent_presets.send_replace(Some(static_agent_preset_roster(&composition)));
+    }
+    if let Some(mut activation) = options.activation.clone() {
+        tracing::info!(
+            profile = %options.profile_name,
+            "profile boot: activation waiting for demand"
+        );
+        activation
+            .wait_for(|open| *open)
+            .await
+            .map_err(|_| anyhow!("profile activation demand channel closed"))?;
+        tracing::info!(
+            profile = %options.profile_name,
+            "profile boot: activation demanded"
+        );
     }
     let scope = EvalScope {
         env: environment.values(),
@@ -1001,6 +1117,18 @@ mod tests {
         dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
         let composition = compose_directory_profile(&project, &install, &home, &[], &project)
             .expect("embedded desktop profile composes");
+        let early_roster = static_agent_preset_roster(&composition);
+        let early_ids = early_roster["presets"]
+            .as_array()
+            .expect("early preset rows")
+            .iter()
+            .map(|row| row["id"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(early_ids, vec!["standard", "ptc", "minimal", "cordis"]);
+        assert_eq!(
+            early_roster["presets"][0]["isDefault"],
+            serde_json::json!(true)
+        );
 
         let mut cordis = dsh_cordis::Runtime::new();
         let capture = CaptureContext(std::sync::Mutex::new(None));

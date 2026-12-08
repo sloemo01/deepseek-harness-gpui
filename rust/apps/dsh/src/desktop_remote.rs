@@ -695,6 +695,34 @@ fn empty_arguments(endpoint: &str, payload: &Option<Value>) -> Result<(), Remote
     })
 }
 
+struct DesktopActivateEndpoint {
+    activation: tokio::sync::watch::Sender<bool>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for DesktopActivateEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("desktop/activate", &payload)?;
+        self.activation.send_replace(true);
+        Ok(None)
+    }
+}
+
+/// Register the shell's post-first-content activation signal. This private
+/// endpoint exists only on the staged early router: it starts deferred profile
+/// composition without making ambient startup subscriptions do so.
+pub fn install_desktop_activation_remote(
+    router: &mut RpcRouter,
+    activation: tokio::sync::watch::Sender<bool>,
+) -> anyhow::Result<()> {
+    router
+        .register(
+            "desktop/activate",
+            Arc::new(DesktopActivateEndpoint { activation }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
 struct AgentPresetListEndpoint {
     registry: Arc<AgentPresetRegistry>,
 }
@@ -883,12 +911,21 @@ pub fn install_desktop_early_remote(
     state_root: &Path,
     stores: Arc<dsh_app_web::backend::BackendStores>,
     composition: tokio::sync::watch::Receiver<Option<Option<String>>>,
+    agent_presets: tokio::sync::watch::Receiver<Option<Value>>,
 ) -> anyhow::Result<RpcRouter> {
     let surface = Arc::new(dsh_app_web::backend::EarlySurface::new(state_root, stores));
     let mut router = router.with_early_streams(
         surface.workspace_gateway(),
         vec!["workspace/follow".to_owned()],
     );
+    router
+        .register_early(
+            "agentPresets/list",
+            Arc::new(EarlyAgentPresetList {
+                roster: agent_presets,
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
     router
         .register_early(
             "session/events",
@@ -907,6 +944,24 @@ pub fn install_desktop_early_remote(
         )
         .map_err(|error| anyhow::anyhow!("{error}"))?;
     Ok(router)
+}
+
+/// `agentPresets/list` before the backend opens. The roster is derived from
+/// the composed declarations; activation later replaces it with mount health.
+struct EarlyAgentPresetList {
+    roster: tokio::sync::watch::Receiver<Option<Value>>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlyAgentPresetList {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if payload.as_ref() != Some(&json!({ "args": {} })) {
+            return None;
+        }
+        let mut roster = self.roster.clone();
+        let value = roster.wait_for(Option::is_some).await.ok()?.clone()?;
+        Some(Ok(Some(value)))
+    }
 }
 
 /// `session/list` before the backend opens. It answers only the argument-free
@@ -1246,23 +1301,34 @@ mod tests {
         .await
         .expect("desktop remote composition installs");
         let (composed, composition) = tokio::sync::watch::channel(None);
+        let (preset_roster_writer, preset_roster) = tokio::sync::watch::channel(None);
         let early = install_desktop_early_remote(
             RpcRouter::new(Arc::new(Admit)),
             root.path(),
             stores,
             composition,
+            preset_roster,
         )
         .expect("early surface installs");
         let (state, installer) = HostState::staged(early);
         let state = Arc::new(state);
         composed.send_replace(Some(Some("booted".into())));
+        preset_roster_writer.send_replace(Some(json!({"presets": []})));
+        let presets = unary(state.clone(), "agentPresets/list", json!({})).await;
+        assert_eq!(
+            presets["result"],
+            json!({"ok": true, "value": {"presets": []}})
+        );
         let listed = tokio::time::timeout(
             std::time::Duration::from_secs(5),
             unary(state.clone(), "session/list", json!({})),
         )
         .await
         .expect("the early surface answers without the full surface");
-        assert_eq!(listed["result"], json!({"ok": true, "value": {"items": []}}));
+        assert_eq!(
+            listed["result"],
+            json!({"ok": true, "value": {"items": []}})
+        );
         // A composition without a record defers to the installed surface.
         composed.send_replace(Some(Some("changed".into())));
         let deferred = tokio::spawn(unary(state.clone(), "session/list", json!({})));
@@ -1318,7 +1384,8 @@ mod tests {
             .await;
             assert_eq!(renamed["result"]["ok"], json!(true), "{renamed}");
         }
-        let newest = json!({"request":{"address":{"kind":"session","sessionId":id},"maxMessages":8}});
+        let newest =
+            json!({"request":{"address":{"kind":"session","sessionId":id},"maxMessages":8}});
         let expected = unary(full.clone(), "session/events", newest.clone()).await;
         assert!(
             expected["result"]["value"]["records"]
@@ -1328,11 +1395,13 @@ mod tests {
         );
 
         let (_composed, composition) = tokio::sync::watch::channel(None);
+        let (_preset_roster_writer, preset_roster) = tokio::sync::watch::channel(None);
         let early = install_desktop_early_remote(
             RpcRouter::new(Arc::new(Admit)),
             root.path(),
             stores,
             composition,
+            preset_roster,
         )
         .expect("early surface installs");
         let (state, _installer) = HostState::staged(early);

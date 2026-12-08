@@ -10,6 +10,16 @@ pub mod startup_surface;
 use dsh_host::shutdown::Exit;
 use std::{io, process::ExitCode};
 
+/// Initialize tracing for either the CLI process or an embedding shell. In an
+/// embedding shell this makes Host lifecycle and activation diagnostics visible
+/// on the shell's stderr log; repeated initialization is harmless.
+pub fn init_tracing() {
+    let _ = tracing_subscriber::fmt()
+        .with_writer(io::stderr)
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .try_init();
+}
+
 /// A forced exit must not wait for live handles in the runtime.
 pub fn finish(exit: Exit) -> anyhow::Result<ExitCode> {
     match exit {
