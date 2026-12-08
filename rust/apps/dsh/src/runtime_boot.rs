@@ -308,6 +308,89 @@ fn compose_directory_profile(
     })
 }
 
+/// Publishes the profile's live reload for the plugin manager (oracle
+/// `Hmr.reconcileProfile`): the profile is composed again exactly as at boot
+/// and the booted loader mounts the rows the composition adds and disposes
+/// those it drops or disables, so install, enable, disable and remove take
+/// effect without a restart.
+struct DesktopLiveProfile {
+    options: RuntimeBootOptions,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for DesktopLiveProfile {
+    fn name(&self) -> &'static str {
+        "desktop-live-profile"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+        let facade: Arc<dyn dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade> =
+            Arc::new(DesktopLiveProfileReload {
+                options: self.options.clone(),
+                services: ctx.weak_services(),
+                exclusive: tokio::sync::Mutex::new(()),
+            });
+        ctx.provide(
+            dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_HMR_SERVICE_KEY,
+            Arc::new(facade),
+        )?;
+        Ok(())
+    }
+}
+
+struct DesktopLiveProfileReload {
+    options: RuntimeBootOptions,
+    services: dsh_cordis::WeakServices,
+    /// One recomposition at a time, as the oracle's `runExclusive`.
+    exclusive: tokio::sync::Mutex<()>,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for DesktopLiveProfileReload {
+    async fn reconcile_profile(
+        &self,
+        required: &[String],
+    ) -> std::result::Result<
+        (
+            Vec<String>,
+            Option<dsh_boot_plugin_manager::units::u094c::types::RestartReason>,
+        ),
+        String,
+    > {
+        let _exclusive = self.exclusive.lock().await;
+        let live = self
+            .services
+            .get::<dsh_vendor_loader::units::u101b::LiveLoader>(
+                dsh_vendor_loader::units::u101b::LIVE_LOADER_SERVICE_KEY,
+            )
+            .ok_or_else(|| "the desktop profile loader is not running".to_owned())?;
+        let entries = compose(&self.options)
+            .map_err(|error| format!("{error:#}"))?
+            .tree
+            .entries;
+        let change = live
+            .reconcile(entries)
+            .await
+            .map_err(|error| format!("{error:#}"))?;
+        tracing::info!(added = ?change.added, removed = ?change.removed, "desktop profile reloaded live");
+        if let Some(failure) = change
+            .warnings
+            .iter()
+            .find(|warning| required.contains(&warning.id))
+        {
+            return Err(format!("{}: {}", failure.id, failure.message));
+        }
+        Ok((
+            change
+                .warnings
+                .iter()
+                .map(|warning| format!("{}: {}", warning.id, warning.message))
+                .collect(),
+            None,
+        ))
+    }
+}
+
 fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
     if let Some(directory) = &options.profile_directory {
         return compose_directory_profile(
@@ -545,6 +628,9 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
     let composition = compose(&options)?;
+    let live_profile = DesktopLiveProfile {
+        options: options.clone(),
+    };
     tracing::info!(
         profile = %options.profile_name,
         entries = composition.tree.entries.len(),
@@ -735,6 +821,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             &plugin_packages,
             &launcher,
             &profile_context_provider,
+            &live_profile,
         ],
     )
     .await;
