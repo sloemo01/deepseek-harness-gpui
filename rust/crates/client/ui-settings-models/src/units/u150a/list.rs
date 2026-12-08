@@ -436,13 +436,13 @@ impl ModelListEditor {
                             view.failure = Some(message);
                             false
                         }
-                        DiscoveryOutcome::Found(found) if found.is_empty() => {
-                            view.failure = Some(ModelsCopy::current(cx).text("fetchEmpty"));
-                            false
-                        }
                         DiscoveryOutcome::Found(found) => {
                             if let Some(provider) = view.options.catalog_provider.clone() {
                                 view.inherited_catalog = Some((provider, found.clone()));
+                            }
+                            if found.is_empty() {
+                                view.failure = Some(ModelsCopy::current(cx).text("fetchEmpty"));
+                                return false;
                             }
                             let candidates = dedupe_candidates(found);
                             let focuses = (0..candidates.len())

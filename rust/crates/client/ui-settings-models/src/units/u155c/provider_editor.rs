@@ -43,7 +43,11 @@ fn object_at(value: Option<&Value>) -> Map<String, Value> {
 }
 
 fn string_at<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a str> {
-    value?.as_object()?.get(key)?.as_str()
+    value?
+        .as_object()?
+        .get(key)?
+        .as_str()
+        .filter(|value| !trim(value).is_empty())
 }
 
 fn model_drafts(value: Option<&Value>) -> Vec<ModelDraft> {
