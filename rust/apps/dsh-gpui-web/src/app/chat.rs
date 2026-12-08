@@ -116,6 +116,7 @@ pub(super) enum ChatLine {
     Compact {
         marker: CommandCompaction,
         fallback: Option<String>,
+        expanded: bool,
     },
     User {
         key: String,
@@ -1060,6 +1061,7 @@ pub(super) fn derive_lines(
             }) {
                 if let Some((marker, fallback)) = markers.next() {
                     lines.push(ChatLine::Compact {
+                        expanded: expanded.contains(&format!("compact-{}", marker.seq)),
                         marker: marker.clone(),
                         fallback: fallback.map(str::to_owned),
                     });
@@ -1082,6 +1084,7 @@ pub(super) fn derive_lines(
             });
         }
         lines.extend(markers.map(|(marker, fallback)| ChatLine::Compact {
+            expanded: expanded.contains(&format!("compact-{}", marker.seq)),
             marker: marker.clone(),
             fallback: fallback.map(str::to_owned),
         }));
@@ -1516,6 +1519,7 @@ pub(super) fn render_line(
         ChatLine::Compact {
             marker,
             fallback,
+            expanded,
         } => {
             let summary = match (marker.shadowed_item_count, marker.shadowed_token_count) {
                 (Some(items), Some(tokens)) => cx.t_with(
@@ -1533,12 +1537,14 @@ pub(super) fn render_line(
                     .unwrap_or_else(|| cx.t("chat", "message.compaction.landed")),
             };
             let key = format!("compact-{}", marker.seq);
+            let open = *expanded;
             let owner = hero.upgrade();
             let state = owner
                 .as_ref()
                 .and_then(|entity| entity.read(cx).panels.compaction_state(marker.seq));
-            let height = font_size + 10.0;
-            let glyph = font_size;
+            let typ = super::steps::Type { body: font_size };
+            let height = 24.0 + typ.delta();
+            let hot = super::steps::hot(&key);
             let mut control = div()
                 .id(SharedString::from(key.clone()))
                 .group(SharedString::from(key.clone()))
@@ -1551,21 +1557,21 @@ pub(super) fn render_line(
                 .rounded(px(radius::SM))
                 .text_size(px(font_size - 1.0))
                 .line_height(px(height))
-                .text_color(tertiary)
-                .child(
-                    div()
-                        .relative()
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(glyph + 2.0))
-                        .mr(px(6.0))
-                        .child(
-                            icon("api-outline")
-                            .size(glyph),
-                        ),
-                )
+                .text_color(if hot {
+                    p.alias_label_secondary
+                } else {
+                    tertiary
+                })
+                .on_hover(super::steps::track_hover(&key))
+                .child(super::steps::leading(
+                    &key,
+                    "api-outline",
+                    open,
+                    hot,
+                    true,
+                    tertiary.into(),
+                    typ,
+                ))
                 .child(
                     div()
                         .flex_none()
@@ -1579,7 +1585,7 @@ pub(super) fn render_line(
                         .rounded_full()
                         .bg(p.alias_label_caption),
                 )
-                .child(truncated(summary))
+                .child(truncated(summary).flex_1())
                 .child(
                     gpui::canvas(
                         |bounds, _, _| bounds,
@@ -1588,30 +1594,84 @@ pub(super) fn render_line(
                     .absolute()
                     .inset_0(),
                 );
-            if let Some(summary_seq) = marker.summary_event_seq
-                && state.is_none_or(|state| !state.opening)
-            {
-                let seq = marker.seq;
-                let action = cx.t("chat", "message.compaction.open");
-                control = control
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover).text_color(p.alias_label_secondary))
-                    .child(hint(format!("compact-hint-{seq}"), action, Side::Top).delay(200))
-                    .on_click(move |_, window, cx| {
-                        let _ = hero.update(cx, |hero, cx| {
-                            hero.open_compaction_summary(seq, summary_seq, window, cx)
-                        });
+            let action = cx.t("chat", "message.compaction.open");
+            let seq = marker.seq;
+            let summary_event_seq = marker.summary_event_seq;
+            let toggle_key = key.clone();
+            control = control
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .when_some(summary_event_seq, |control, summary_seq| {
+                    let sidebar = hero.clone();
+                    control.child(
+                        div()
+                            .id(SharedString::from(format!("compact-sidebar-{seq}")))
+                            .relative()
+                            .ml_auto()
+                            .mr(px(4.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(22.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                let _ = sidebar.update(cx, |hero, cx| {
+                                    hero.open_compaction_summary(seq, summary_seq, window, cx)
+                                });
+                            })
+                            .child(icon("panel-right-outline").size(14.0))
+                            .child(
+                                hint(format!("compact-hint-{seq}"), action, Side::Top).delay(200),
+                            ),
+                    )
+                })
+                .on_click(move |_, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.toggle_turn(toggle_key.clone(), cx);
+                        if !open && let Some(summary_seq) = summary_event_seq {
+                            hero.load_compaction_summary(seq, summary_seq, false, window, cx);
+                        }
                     });
-            }
+                });
+            let detail = open.then(|| {
+                let content = if state.is_some_and(|state| state.opening) {
+                    div()
+                        .text_color(p.alias_label_tertiary)
+                        .child(cx.t("chat", "message.compaction.running"))
+                        .into_any_element()
+                } else if let Some(text) = state.and_then(|state| state.text.as_ref()) {
+                    super::md::render_compact(text, &key, cx)
+                } else {
+                    div()
+                        .text_color(p.alias_state_error_primary)
+                        .child(
+                            state
+                                .and_then(|state| state.failure.clone())
+                                .unwrap_or_else(|| cx.t("chat", "message.compaction.notFound")),
+                        )
+                        .into_any_element()
+                };
+                div()
+                    .pl(px(22.0 + typ.delta()))
+                    .py(px(4.0))
+                    .min_w_0()
+                    .whitespace_normal()
+                    .text_size(px(typ.secondary()))
+                    .line_height(px(typ.secondary() + 7.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(content)
+                    .into_any_element()
+            });
             let body = div()
                 .flex()
                 .flex_col()
                 .py(px(2.0))
                 .child(control)
-                .when_some(
-                    state.and_then(|state| state.failure.clone()),
-                    |root, text| root.child(div().pt(px(4.0)).text_size(px(12.0)).child(text)),
-                );
+                .children(detail);
             (if first { 16.0 } else { 2.0 }, body.into_any_element())
         }
         ChatLine::User {

@@ -54,12 +54,12 @@ pub(super) struct Type {
 }
 
 impl Type {
-    fn delta(self) -> f32 {
+    pub(super) fn delta(self) -> f32 {
         self.body - 14.0
     }
 
     /// `--dsh-content-font-size-secondary`.
-    fn secondary(self) -> f32 {
+    pub(super) fn secondary(self) -> f32 {
         self.body - if self.body <= 14.0 { 1.0 } else { 2.0 }
     }
 }
@@ -149,7 +149,7 @@ fn held_title(key: &str, next: &LiveTitle) -> LiveTitle {
 
 /// Glyph seat: the glyph fades into a chevron while an expandable row is
 /// hovered, and an open row keeps its chevron.
-fn leading(
+pub(super) fn leading(
     key: &str,
     glyph: &'static str,
     open: bool,

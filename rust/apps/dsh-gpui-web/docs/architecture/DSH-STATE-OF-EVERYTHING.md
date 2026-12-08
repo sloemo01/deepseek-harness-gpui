@@ -89,7 +89,7 @@ State-of-the-art, zero-bug, extreme-performance macOS chat app that:
 | **Voice lazy-init** | feature unchanged; runtime loads on first use instead of at boot — identified, not implemented |
 | **Chrome session import** | companion extension + native messaging host design; not started |
 | **Plugin slots** | 18/131 wired; plugin-manager family runtime-verified with fixtures. Migration-critical order: plugins.tab → composer/input affordances → conversation/tool rendering → sidebar/settings expansion |
-| **In-chat compaction dropdown** | inline summaries landed; oracle-style dropdown chrome unfinished |
+| **In-chat compaction dropdown** | deliberate better-than-oracle deviation: the transcript marker expands inline like a thinking block and also offers Oracle's right-sidebar `Context summary` document as a second access path |
 | **dmg signing** | unsigned dmg pipeline works end-to-end; Apple Development signing deliberately deferred per owner until "everything is done"; signing happens on the owner's Mac |
 
 ---

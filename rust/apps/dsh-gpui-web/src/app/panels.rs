@@ -1957,6 +1957,17 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.load_compaction_summary(seq, summary_seq, true, window, cx);
+    }
+
+    pub(super) fn load_compaction_summary(
+        &mut self,
+        seq: u64,
+        summary_seq: u64,
+        open_sidebar: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
@@ -1968,12 +1979,14 @@ impl Hero {
             .get(&seq)
             .and_then(|state| state.text.clone())
         {
-            let already_open = self.panels.open;
-            self.open_right();
-            self.panels
-                .reveal(Tab::Compaction { seq, text }, true, already_open);
-            self.sync_right_width(window);
-            self.sync_composer(window, cx);
+            if open_sidebar {
+                let already_open = self.panels.open;
+                self.open_right();
+                self.panels
+                    .reveal(Tab::Compaction { seq, text }, true, already_open);
+                self.sync_right_width(window);
+                self.sync_composer(window, cx);
+            }
             cx.notify();
             return;
         }
@@ -2022,12 +2035,14 @@ impl Hero {
                     Ok(Some(text)) => {
                         let text = SharedString::from(text);
                         state.text = Some(text.clone());
-                        let already_open = hero.panels.open;
-                        hero.open_right();
-                        hero.panels
-                            .reveal(Tab::Compaction { seq, text }, true, already_open);
-                        hero.sync_right_width(window);
-                        hero.sync_composer(window, cx);
+                        if open_sidebar {
+                            let already_open = hero.panels.open;
+                            hero.open_right();
+                            hero.panels
+                                .reveal(Tab::Compaction { seq, text }, true, already_open);
+                            hero.sync_right_width(window);
+                            hero.sync_composer(window, cx);
+                        }
                     }
                     other => {
                         let key = if other.is_err() {
