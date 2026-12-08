@@ -3,7 +3,7 @@
 use dsh_client_ui_conversation::units::{u117c::workspace_title_of, u119c::InputBarVariant};
 use dsh_client_ui_core::composer::InputPhase;
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, TranscriptProjection};
-use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
+use dsh_ui_prelude::{ActiveTheme, Localize, metrics::composer as cm};
 use gpui::{
     App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString, Styled,
     Window, div, list, prelude::*, px,
@@ -89,7 +89,6 @@ pub(super) struct Turn {
     pub(super) draft: String,
     pub(super) attachments: Vec<Attachment>,
     pub(super) submitting_files: bool,
-    pub(super) error: Option<SharedString>,
     pub(super) draft_revision: u64,
     submission_generation: u64,
     startup_submitted_draft: Option<String>,
@@ -177,7 +176,6 @@ impl Turn {
             draft: String::new(),
             attachments: Vec::new(),
             submitting_files: false,
-            error: None,
             draft_revision: 0,
             submission_generation: 0,
             startup_submitted_draft: None,
@@ -840,7 +838,6 @@ impl Hero {
             return;
         }
         self.turn.follow.start();
-        self.turn.error = None;
         self.turn.submission_generation += 1;
         self.turn.queued = Some(String::new());
         self.send_prompt(window, cx);
@@ -871,7 +868,6 @@ impl Hero {
             return;
         }
         self.turn.follow.start();
-        self.turn.error = None;
         self.turn.submission_generation += 1;
         let text = draft.trim().to_owned();
         self.echo_prompt(&text);
@@ -1504,7 +1500,7 @@ impl Hero {
 
     fn turn_failed(&mut self, error: String, window: &mut Window, cx: &mut Context<Self>) {
         self.submission_failed(&error);
-        self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
+        self.show_composer_toast(error.into(), window, cx);
         self.sync_composer(window, cx);
         cx.notify();
     }
@@ -2077,10 +2073,6 @@ impl Hero {
                                 .children(self.composer_dock(window, cx))
                                 .child(self.file_target()),
                         })
-                        .when_some(self.turn.error.clone(), |composer, error| {
-                            composer
-                                .child(div().text_color(p.alias_state_error_primary).child(error))
-                        }),
                 ),
             )
             .children(scrollbar)

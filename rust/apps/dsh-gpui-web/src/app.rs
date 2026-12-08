@@ -1469,12 +1469,9 @@ impl Hero {
                             .children(self.composer_dock(window, cx))
                             .child(self.file_target()),
                     )
-                    .when_some(
-                        self.turn.error.clone().or_else(|| self.host_error.clone()),
-                        |root, error| {
-                            root.child(div().text_color(p.alias_state_error_primary).child(error))
-                        },
-                    ),
+                    .when_some(self.host_error.clone(), |root, error| {
+                        root.child(div().text_color(p.alias_state_error_primary).child(error))
+                    }),
             )
             .into_any_element()
     }
