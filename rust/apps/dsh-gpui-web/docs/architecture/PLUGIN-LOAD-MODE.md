@@ -159,3 +159,21 @@ Bundled first-party (340): host 269 eager / 56 host_inert / 15 lazy_candidate
 Client: 237 none / 99 eager / 4 deferred_candidate. All four are settings pages
 (settings-agent-loop, settings-plugin-inventory, settings-plugins,
 settings-shell).
+
+## Market rescan with v6 (29,454 repos, 35,169 packages, 31 clone failures)
+
+Host: 31,467 eager / 2,565 host_inert / 1,118 lazy_candidate / 19 client_only.
+Client: 18,737 eager / 15,464 none / 965 deferred_candidate / 3 inert.
+About 30 GB was fetched; nothing was installed or run.
+
+Hand audit of a seeded sample that was cloned again (seed 11):
+- host_inert 12/12 correct. Each is an empty `apply`, and most say so in their own comments.
+- lazy_candidate 12: 10 do their work only inside tools or routes. 1 has a
+  caveat: spire-ctl exports a `Config` schema, so a lazy loader must surface
+  the schema (and pass config) without applying the plugin. 1 could not be
+  verified by reading (qwen-image-generate, 111 KB).
+- deferred_candidate 10/10 render only on settings or config surfaces, or on
+  an on-demand tool view (dsh-imgview: the loader must mount it when a
+  `show_image` tool call is rendered, including a restored one).
+No sampled verdict hid boot-time work. The sample is small: 12/12 bounds the
+true inert rate only to about 74% or more at 95% confidence.
