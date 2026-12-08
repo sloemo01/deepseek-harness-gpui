@@ -105,6 +105,23 @@ impl WorkerProcess {
     }
 }
 
+/// Tell every host-service owner the worker is gone. Owners release what they
+/// hold for the worker idempotently, so the reaping caller and the reader's
+/// end-of-stream may both report the same exit.
+fn notify_handlers_worker_exited(
+    extra: &std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>,
+    primary: &std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>,
+) {
+    let mut handlers: Vec<Arc<dyn JsHostServiceHandler>> =
+        extra.lock().map(|handlers| handlers.clone()).unwrap_or_default();
+    if let Some(primary) = primary.lock().ok().and_then(|handler| handler.clone()) {
+        handlers.push(primary);
+    }
+    for handler in handlers {
+        handler.worker_exited();
+    }
+}
+
 fn worker_script_error(error: std::io::Error) -> JsBridgeError {
     JsBridgeError::BridgeUnavailable {
         operation: "spawn_node_worker",
@@ -277,22 +294,10 @@ impl NodeJsBridge {
 
     /// Tell every host-service owner the worker is gone.
     fn notify_worker_exited(&self) {
-        let mut handlers: Vec<Arc<dyn JsHostServiceHandler>> = self
-            .extra_host_service_handlers
-            .lock()
-            .map(|handlers| handlers.clone())
-            .unwrap_or_default();
-        if let Some(primary) = self
-            .host_service_handler
-            .lock()
-            .ok()
-            .and_then(|handler| handler.clone())
-        {
-            handlers.push(primary);
-        }
-        for handler in handlers {
-            handler.worker_exited();
-        }
+        notify_handlers_worker_exited(
+            &self.extra_host_service_handlers,
+            &self.host_service_handler,
+        );
     }
 
     /// The policy and the exact file `activate` would import for a row the
@@ -527,8 +532,14 @@ impl NodeJsBridge {
                 let (take, newline) = {
                     match lines.fill_buf().await {
                         Ok(fill) if fill.is_empty() => {
-                            // Worker exited or the pipe broke: fail every pending
-                            // request so callers never hang.
+                            // Worker exited or the pipe broke: release what the
+                            // worker held host-side (an idle worker's death is
+                            // otherwise noticed only at the next call), then
+                            // fail every pending request so callers never hang.
+                            notify_handlers_worker_exited(
+                                &extra_host_service_handlers,
+                                &host_service_handler,
+                            );
                             reader_pending.lock().await.clear();
                             return;
                         }
@@ -547,6 +558,10 @@ impl NodeJsBridge {
                             (take, newline.is_some())
                         }
                         Err(_) => {
+                            notify_handlers_worker_exited(
+                                &extra_host_service_handlers,
+                                &host_service_handler,
+                            );
                             reader_pending.lock().await.clear();
                             return;
                         }
@@ -6159,9 +6174,10 @@ function makeSessionPersistenceProjection() {
   // backend. Handles are owned host-side and addressed by handleId.
   const wrapHandle = (facts) => {
     let closed = false;
-    // The opening plugin owns the handle: its dispose closes a handle it
-    // left open, so the native writer (and its session lock) is released.
-    const owner = activationContext.getStore()?.disposers;
+    // The opening plugin owns the handle: after its own teardown (which may
+    // still flush or close it), dispose closes a handle it left open, so the
+    // native writer and its session lock are released.
+    const owner = activationContext.getStore();
     let closeOnDispose;
     const call = (op, params) => hostServiceCall(`sessionPersistence/handle/${op}`, { handleId: facts.handleId, ...params });
     const handle = {
@@ -6181,20 +6197,15 @@ function makeSessionPersistenceProjection() {
       close() {
         if (closed) return Promise.resolve();
         closed = true;
-        if (owner !== undefined) {
-          const index = owner.indexOf(closeOnDispose);
-          if (index >= 0) owner.splice(index, 1);
-        }
+        owner?.ownedResources?.delete(closeOnDispose);
         return call('close', {}).then(() => undefined);
       },
     };
     if (typeof Symbol.asyncDispose === 'symbol') {
       handle[Symbol.asyncDispose] = () => handle.close();
     }
-    if (owner !== undefined) {
-      closeOnDispose = () => handle.close().catch(() => undefined);
-      owner.push(closeOnDispose);
-    }
+    closeOnDispose = () => handle.close().catch(() => undefined);
+    ownActivationResource(owner, closeOnDispose);
     return handle;
   };
   return {
@@ -6769,6 +6780,12 @@ const activations = new Map();
 /** Disposers that only undo a registration or loader bookkeeping. */
 const bookkeepingDisposers = new WeakSet();
 
+/** Tie a host resource the row left open to its activation; released after the row's own disposers. */
+function ownActivationResource(activation, release) {
+  if (activation === undefined || activation === null) return;
+  (activation.ownedResources ??= new Set()).add(release);
+}
+
 async function runDisposers(activation) {
   const errors = [];
   let disposedEffects = 0;
@@ -6788,6 +6805,17 @@ async function runDisposers(activation) {
     try {
       await disposer();
       disposedEffects += 1;
+    } catch (error) {
+      errors.push(error?.message ?? String(error));
+    }
+  }
+  // Session handles and credential flows the row left open outlive no
+  // plugin. Swept last so the row's own teardown still finds them open.
+  const owned = activation.ownedResources ? [...activation.ownedResources] : [];
+  activation.ownedResources?.clear();
+  for (const release of owned) {
+    try {
+      await release();
     } catch (error) {
       errors.push(error?.message ?? String(error));
     }
@@ -8692,8 +8720,8 @@ function makeAuthorizationProjection() {
           .catch(() => undefined);
       };
       // A flow outlives no plugin: the registering activation withdraws it
-      // on dispose even when the row never calls the returned disposer.
-      activationContext.getStore()?.disposers.push(dispose);
+      // after its own teardown even when the row never calls the disposer.
+      ownActivationResource(activationContext.getStore(), dispose);
       return dispose;
     },
     cancel(key) {

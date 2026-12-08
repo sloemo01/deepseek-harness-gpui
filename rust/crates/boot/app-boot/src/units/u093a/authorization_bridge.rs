@@ -196,6 +196,12 @@ impl JsHostServiceHandler for AuthorizationBridgeHandler {
             .expect("authorization registrations poisoned")
             .drain()
             .collect();
+        if !registrations.is_empty() {
+            dsh_prelude::tracing::info!(
+                flows = registrations.len(),
+                "plugin worker exited: withdrawing its authorization flows"
+            );
+        }
         drop(registrations);
         self.sessions
             .lock()

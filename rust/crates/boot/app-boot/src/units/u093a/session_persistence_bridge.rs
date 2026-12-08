@@ -197,6 +197,10 @@ impl JsHostServiceHandler for SessionPersistenceBridgeHandler {
         if handles.is_empty() {
             return;
         }
+        dsh_prelude::tracing::info!(
+            handles = handles.len(),
+            "plugin worker exited: closing its session handles"
+        );
         if let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() {
             runtime.spawn(async move {
                 for handle in handles {
