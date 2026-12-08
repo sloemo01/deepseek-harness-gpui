@@ -10,7 +10,7 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, FontWeight, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, prelude::*, px,
+    PathBuilder, SharedString, Styled, Window, canvas, div, point, prelude::*, px,
 };
 
 use dsh_ui_prelude::navigation::NavigationId;
@@ -300,47 +300,69 @@ impl Hero {
             )),
             px(PILL_RADIUS),
         );
-        // Keep the opaque shell color out from beneath the translucent pill;
-        // painting it there would hide the behind-window material.
-        let margins = div()
-            .absolute()
-            .inset_0()
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(top))
-                    .bg(p.specific_sidebar_fill),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(top))
-                    .bottom(px(PILL_GUTTER))
-                    .left_0()
-                    .w(px(PILL_GUTTER))
-                    .bg(p.specific_sidebar_fill),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(top))
-                    .bottom(px(PILL_GUTTER))
-                    .right_0()
-                    .w(px(PILL_GUTTER))
-                    .bg(p.specific_sidebar_fill),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(PILL_GUTTER))
-                    .bg(p.specific_sidebar_fill),
-            );
+        // Paint the shell background everywhere except the pill's rounded
+        // rectangle; opaque pixels beneath the pill would hide vibrancy.
+        let background = p.alias_bg_base;
+        let margins = canvas(
+            move |_, _, _| (),
+            move |bounds, (), window, _| {
+                let outer_x = f32::from(bounds.origin.x);
+                let outer_y = f32::from(bounds.origin.y);
+                let outer_w = f32::from(bounds.size.width);
+                let outer_h = f32::from(bounds.size.height);
+                let inset = 0.5;
+                let inner_x = outer_x + PILL_GUTTER + inset;
+                let inner_y = outer_y + top + inset;
+                let inner_w = (width - 2.0 * inset).max(0.0);
+                let inner_h = (viewport_height - top - PILL_GUTTER - 2.0 * inset).max(0.0);
+                if outer_w <= 0.0 || outer_h <= 0.0 || inner_w <= 0.0 || inner_h <= 0.0 {
+                    return;
+                }
+                let right = outer_x + outer_w;
+                let bottom = outer_y + outer_h;
+                let inner_right = inner_x + inner_w;
+                let inner_bottom = inner_y + inner_h;
+                let radius = (PILL_RADIUS - inset).min(inner_w / 2.0).min(inner_h / 2.0);
+                let curve = radius * 0.5522847498;
+                let mut surround = PathBuilder::fill();
+                surround.move_to(point(px(outer_x), px(outer_y)));
+                surround.line_to(point(px(right), px(outer_y)));
+                surround.line_to(point(px(right), px(bottom)));
+                surround.line_to(point(px(outer_x), px(bottom)));
+                surround.close();
+                surround.move_to(point(px(inner_x + radius), px(inner_y)));
+                surround.line_to(point(px(inner_right - radius), px(inner_y)));
+                surround.cubic_bezier_to(
+                    point(px(inner_right), px(inner_y + radius)),
+                    point(px(inner_right - curve), px(inner_y)),
+                    point(px(inner_right), px(inner_y + radius - curve)),
+                );
+                surround.line_to(point(px(inner_right), px(inner_bottom - radius)));
+                surround.cubic_bezier_to(
+                    point(px(inner_right - radius), px(inner_bottom)),
+                    point(px(inner_right), px(inner_bottom - radius + curve)),
+                    point(px(inner_right - radius + curve), px(inner_bottom)),
+                );
+                surround.line_to(point(px(inner_x + radius), px(inner_bottom)));
+                surround.cubic_bezier_to(
+                    point(px(inner_x), px(inner_bottom - radius)),
+                    point(px(inner_x + radius - curve), px(inner_bottom)),
+                    point(px(inner_x), px(inner_bottom - radius + curve)),
+                );
+                surround.line_to(point(px(inner_x), px(inner_y + radius)));
+                surround.cubic_bezier_to(
+                    point(px(inner_x + radius), px(inner_y)),
+                    point(px(inner_x), px(inner_y + radius - curve)),
+                    point(px(inner_x + radius - curve), px(inner_y)),
+                );
+                surround.close();
+                if let Ok(surround) = surround.build() {
+                    window.paint_path(surround, background);
+                }
+            },
+        )
+        .absolute()
+        .inset_0();
         // On the macOS frame the sidebar floats as a rounded pill below the
         // traffic lights; the band above it moves the window.
         div()
