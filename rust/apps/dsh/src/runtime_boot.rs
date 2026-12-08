@@ -462,7 +462,9 @@ struct DesktopHmrRuntime(DesktopLiveProfileReload);
 #[dsh_prelude::async_trait]
 impl dsh_boot_hmr::units::u100a::Runtime for DesktopHmrRuntime {
     async fn loaded_modules(&self) -> Result<Option<dsh_boot_hmr::units::u100a::ModuleGraph>> {
-        Ok(None)
+        // No module roots are watched (`root: []`), so there is nothing to
+        // compare; `None` would make every profile edit demand a restart.
+        Ok(Some(dsh_boot_hmr::units::u100a::ModuleGraph::default()))
     }
 
     async fn invalidate_manifest(&self, _: &Path) -> Result<()> {
