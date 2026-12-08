@@ -617,6 +617,15 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         browser_surface_stubs,
         "profile boot: browser compatibility entries bound natively"
     );
+    // The desktop Host composes PermissionPresetService from this row's config
+    // (`permission_preset_composition`); its legacy module would duplicate the
+    // service and reject the native shell, which carries no `sandboxMode`.
+    if options.profile_name == "desktop" && permission_preset_config(&composition).is_some() {
+        dsh_app_cli::browser_surface_factories::register_host_served_factory(
+            &mut registry,
+            "@deepseek-ai/dsh-permission-presets",
+        );
+    }
     registry.register_default(
         "@deepseek-ai/dsh-plugin-manager",
         Arc::new(PluginManagerNativeFactory::default()),

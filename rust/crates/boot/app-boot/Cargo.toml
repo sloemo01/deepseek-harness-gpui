@@ -103,6 +103,7 @@ dsh-host-product-telemetry-otel = { path = "../../host/product-telemetry-otel" }
 dsh-host-directory-picker = { path = "../../host/directory-picker" }
 dsh-host-directory-picker-native = { path = "../../host/directory-picker-native" }
 dsh-host-directory-picker-browse = { path = "../../host/directory-picker-browse" }
+dsh-host-directory-picker-auto = { path = "../../host/directory-picker-auto" }
 tokio-util = "0.7"
 
 [dev-dependencies]

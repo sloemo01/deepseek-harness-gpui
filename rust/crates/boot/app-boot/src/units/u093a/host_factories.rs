@@ -388,6 +388,57 @@ impl Plugin for NativeDirectoryPickerPlugin {
 
 struct NativeDirectoryPickerFactory;
 
+/// `@deepseek-ai/dsh-host-directory-picker-auto`: sample the host facts once
+/// at boot (bind host, Connection trust, SSH launch, display), resolve the
+/// interaction, and mount the matching backend. The oracle creates the backend
+/// and its client surface as Loader entries; the native client binds its
+/// surface itself, so only the Host backend is mounted here.
+struct AutoDirectoryPickerFactory([String; 2]);
+
+impl NativeFactory for AutoDirectoryPickerFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(AutoDirectoryPickerPlugin))
+    }
+}
+
+struct AutoDirectoryPickerPlugin;
+
+#[async_trait]
+impl Plugin for AutoDirectoryPickerPlugin {
+    fn name(&self) -> &'static str {
+        "directory-picker-auto"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        use dsh_host_directory_picker_auto::units::u005b::{
+            DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
+        };
+        let bind_host = ctx
+            .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+            .ok_or_else(|| anyhow!("directory-picker-auto requires webServer"))?
+            .host()
+            .to_owned();
+        let allows_remote_authorities = ctx
+            .get::<dsh_client_connection::HostConnectionService>("connection")
+            .ok_or_else(|| anyhow!("directory-picker-auto requires connection"))?
+            .allows_remote_authorities();
+        let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let facts =
+            sample_host_facts(bind_host, allows_remote_authorities, environment, environment);
+        match resolve_directory_picker_backend(&facts) {
+            DirectoryPickerBackendKind::Native => NativeDirectoryPickerPlugin.apply(ctx).await,
+            DirectoryPickerBackendKind::Browse => {
+                let config: browse::Config = serde_json::from_value(Value::Object(Default::default()))?;
+                BrowseDirectoryPickerPlugin { config }.apply(ctx).await
+            }
+        }
+    }
+}
+
 impl NativeFactory for NativeDirectoryPickerFactory {
     fn required_services(&self) -> &[String] {
         &[]
@@ -576,6 +627,13 @@ pub fn register_host_factories(registry: &mut Registry) {
     registry.register_default(
         "@deepseek-ai/dsh-host-directory-picker-browse",
         Arc::new(BrowseDirectoryPickerFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-host-directory-picker-auto",
+        Arc::new(AutoDirectoryPickerFactory([
+            "webServer".into(),
+            "connection".into(),
+        ])),
     );
 }
 

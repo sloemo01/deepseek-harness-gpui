@@ -77,6 +77,12 @@ fn collect_names(value: &Value, names: &mut Vec<String>) {
     }
 }
 
+/// Bind a row whose behaviour the desktop Host builds natively outside the
+/// plugin runtime to a stub, so its legacy module is not run a second time.
+pub fn register_host_served_factory(registry: &mut Registry, package: &'static str) {
+    registry.register_default(package, Arc::new(BrowserSurfaceFactory { package }));
+}
+
 pub fn register_browser_surface_factories(
     composition: &Composition,
     registry: &mut Registry,
