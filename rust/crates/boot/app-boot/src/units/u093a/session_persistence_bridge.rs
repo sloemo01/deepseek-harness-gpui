@@ -184,6 +184,28 @@ impl SessionPersistenceBridgeHandler {
 
 #[dsh_prelude::async_trait]
 impl JsHostServiceHandler for SessionPersistenceBridgeHandler {
+    /// Close every handle the dead worker left open; a write handle holds the
+    /// session's writer lock until closed.
+    fn worker_exited(&self) {
+        let handles: Vec<Arc<dyn SessionHandle>> = self
+            .handles
+            .lock()
+            .expect("session handle table poisoned")
+            .drain()
+            .map(|(_, handle)| handle)
+            .collect();
+        if handles.is_empty() {
+            return;
+        }
+        if let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                for handle in handles {
+                    let _ = handle.close().await;
+                }
+            });
+        }
+    }
+
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
         if service == "sessions/flush" {
             return self.flush_live(&params).await.map(|flushed| Some(Value::Bool(flushed)));
@@ -348,6 +370,85 @@ mod tests {
             .await
             .unwrap_or_else(|error| panic!("{op} failed: {error}"))
             .unwrap_or_else(|| panic!("{op} was not claimed"))
+    }
+
+    /// A worker that dies holding a write handle must not keep the session's
+    /// writer: `worker_exited` closes every adopted handle, its id is refused
+    /// afterwards, and a new writer can open the session.
+    #[tokio::test]
+    async fn worker_exit_closes_handles_the_worker_left_open() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime
+            .mount(&JsonlSessionPersistencePlugin::new(Config {
+                root: temp.path().display().to_string(),
+                compression: None,
+                list_concurrency: None,
+            }))
+            .await
+            .expect("jsonl backend mounts");
+        let capture = Capture(Mutex::new(None));
+        runtime.mount(&capture).await.unwrap();
+        let handler =
+            SessionPersistenceBridgeHandler::new(capture.0.lock().unwrap().clone().unwrap());
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("s-exit"),
+            created_at: 1_700_000_000_000,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: Some(0),
+            agent_preset: None,
+        };
+        let created = call(
+            &handler,
+            "create",
+            json!({ "header": serde_json::to_value(&header).unwrap() }),
+        )
+        .await;
+        let leaked = created["handleId"].clone();
+        let event = json!({"type": "turn/start", "seq": 0, "time": 100, "data": {"turn": 0}});
+        call(&handler, "handle/append", json!({"handleId": leaked, "events": [event]})).await;
+        call(&handler, "handle/flush", json!({"handleId": leaked})).await;
+        let second_writer_while_leaked = handler
+            .call(
+                "sessionPersistence/open",
+                json!({"id": "s-exit", "access": "write"}),
+            )
+            .await;
+        assert!(
+            second_writer_while_leaked.is_err(),
+            "the leaked handle holds the writer: {second_writer_while_leaked:?}"
+        );
+
+        handler.worker_exited();
+        assert!(handler.handles.lock().unwrap().is_empty());
+        assert!(
+            handler
+                .call("sessionPersistence/handle/flush", json!({"handleId": leaked}))
+                .await
+                .is_err(),
+            "a released handle id is refused"
+        );
+        let mut reopened = None;
+        for _ in 0..100 {
+            if let Ok(Some(value)) = handler
+                .call(
+                    "sessionPersistence/open",
+                    json!({"id": "s-exit", "access": "write"}),
+                )
+                .await
+            {
+                reopened = Some(value);
+                break;
+            }
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let reopened = reopened.expect("a new writer opens once the leaked handle closed");
+        assert_eq!(reopened["access"], json!("write"));
+        call(&handler, "handle/close", json!({"handleId": reopened["handleId"]})).await;
     }
 
     /// The worker projection drives the real JSONL backend end to end:

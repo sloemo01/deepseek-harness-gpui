@@ -275,6 +275,26 @@ impl NodeJsBridge {
             .push(handler);
     }
 
+    /// Tell every host-service owner the worker is gone.
+    fn notify_worker_exited(&self) {
+        let mut handlers: Vec<Arc<dyn JsHostServiceHandler>> = self
+            .extra_host_service_handlers
+            .lock()
+            .map(|handlers| handlers.clone())
+            .unwrap_or_default();
+        if let Some(primary) = self
+            .host_service_handler
+            .lock()
+            .ok()
+            .and_then(|handler| handler.clone())
+        {
+            handlers.push(primary);
+        }
+        for handler in handlers {
+            handler.worker_exited();
+        }
+    }
+
     /// The policy and the exact file `activate` would import for a row the
     /// policy may defer; `None` without a policy or for an eager row.
     async fn deferrable_entry(
@@ -693,6 +713,8 @@ impl NodeJsBridge {
             let mut guard = self.worker.lock().await;
             if let Some(mut dead) = guard.take() {
                 dead.kill().await;
+                drop(guard);
+                self.notify_worker_exited();
             }
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("node worker write error during {method}: {err}"),
@@ -710,6 +732,8 @@ impl NodeJsBridge {
                 let mut guard = self.worker.lock().await;
                 if let Some(mut dead) = guard.take() {
                     dead.kill().await;
+                    drop(guard);
+                    self.notify_worker_exited();
                 }
                 return Err(JsBridgeError::RuntimeTransport {
                     message: format!("node worker exited during {method}"),
@@ -1804,6 +1828,7 @@ impl JsBridge for NodeJsBridge {
         if let Some(mut worker) = self.worker.lock().await.take() {
             let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
             worker.kill().await;
+            self.notify_worker_exited();
         }
         Ok(())
     }
@@ -6134,6 +6159,10 @@ function makeSessionPersistenceProjection() {
   // backend. Handles are owned host-side and addressed by handleId.
   const wrapHandle = (facts) => {
     let closed = false;
+    // The opening plugin owns the handle: its dispose closes a handle it
+    // left open, so the native writer (and its session lock) is released.
+    const owner = activationContext.getStore()?.disposers;
+    let closeOnDispose;
     const call = (op, params) => hostServiceCall(`sessionPersistence/handle/${op}`, { handleId: facts.handleId, ...params });
     const handle = {
       id: facts.id,
@@ -6152,11 +6181,19 @@ function makeSessionPersistenceProjection() {
       close() {
         if (closed) return Promise.resolve();
         closed = true;
+        if (owner !== undefined) {
+          const index = owner.indexOf(closeOnDispose);
+          if (index >= 0) owner.splice(index, 1);
+        }
         return call('close', {}).then(() => undefined);
       },
     };
     if (typeof Symbol.asyncDispose === 'symbol') {
       handle[Symbol.asyncDispose] = () => handle.close();
+    }
+    if (owner !== undefined) {
+      closeOnDispose = () => handle.close().catch(() => undefined);
+      owner.push(closeOnDispose);
     }
     return handle;
   };
@@ -8646,7 +8683,7 @@ function makeAuthorizationProjection() {
         process.stderr.write(`authorization.registerFlow(${flow.key}) failed: ${error?.message ?? error}\n`);
       });
       let disposed = false;
-      return () => {
+      const dispose = () => {
         if (disposed) return;
         disposed = true;
         authorizationFlows.delete(callbackId);
@@ -8654,6 +8691,10 @@ function makeAuthorizationProjection() {
           .then(() => hostServiceCall('authorization/unregisterFlow', { callbackId }))
           .catch(() => undefined);
       };
+      // A flow outlives no plugin: the registering activation withdraws it
+      // on dispose even when the row never calls the returned disposer.
+      activationContext.getStore()?.disposers.push(dispose);
+      return dispose;
     },
     cancel(key) {
       hostServiceCall('authorization/cancel', { key }).catch(() => undefined);

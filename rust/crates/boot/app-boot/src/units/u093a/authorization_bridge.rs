@@ -186,6 +186,31 @@ impl AuthorizationBridgeHandler {
 
 #[dsh_prelude::async_trait]
 impl JsHostServiceHandler for AuthorizationBridgeHandler {
+    /// The flows' runners lived in the dead worker: withdraw them (dropping a
+    /// registration cancels its running attempt), end the attempts' session
+    /// channels, and cancel worker-started `begin` calls.
+    fn worker_exited(&self) {
+        let registrations: Vec<_> = self
+            .registrations
+            .lock()
+            .expect("authorization registrations poisoned")
+            .drain()
+            .collect();
+        drop(registrations);
+        self.sessions
+            .lock()
+            .expect("authorization sessions poisoned")
+            .clear();
+        for (_, token) in self
+            .begins
+            .lock()
+            .expect("authorization begins poisoned")
+            .drain()
+        {
+            token.cancel();
+        }
+    }
+
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
         let Some(method) = service.strip_prefix(PREFIX) else {
             return Ok(None);
@@ -359,4 +384,67 @@ fn str_param<'a>(params: &'a Value, key: &str) -> Result<&'a str, String> {
 fn from_json<T: serde::de::DeserializeOwned>(value: Option<&Value>, what: &str) -> Result<T, String> {
     serde_json::from_value(value.cloned().unwrap_or(Value::Null))
         .map_err(|error| format!("invalid {what}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_cordis::{Context, Plugin};
+    use dsh_credentials_credentials_local::units::u005b::{Config, LocalCredentialProvider};
+
+    struct ProvideAuthorization(Arc<AuthorizationService>, Mutex<Option<WeakServices>>);
+
+    #[dsh_prelude::async_trait]
+    impl Plugin for ProvideAuthorization {
+        fn name(&self) -> &'static str {
+            "provide-authorization"
+        }
+
+        async fn apply(&self, ctx: &Context) -> dsh_prelude::anyhow::Result<()> {
+            ctx.provide("authorization", self.0.clone())?;
+            *self.1.lock().unwrap() = Some(ctx.weak_services());
+            Ok(())
+        }
+    }
+
+    /// A flow whose runner lived in a worker that exited is withdrawn from
+    /// the canonical service; the oracle disposer would have done the same.
+    #[tokio::test]
+    async fn worker_exit_withdraws_worker_flows() {
+        let temp = tempfile::tempdir().unwrap();
+        let credentials = LocalCredentialProvider::open(Config {
+            path: Some(temp.path().join("credentials.yaml").display().to_string()),
+            dsh_home: Some(temp.path().display().to_string()),
+            watch: Some(false),
+            debounce_ms: None,
+        })
+        .await
+        .expect("local credentials open");
+        let service = Arc::new(AuthorizationService::new(Arc::new(credentials)));
+        let mut runtime = dsh_cordis::Runtime::new();
+        let provider = ProvideAuthorization(service.clone(), Mutex::new(None));
+        runtime.mount(&provider).await.unwrap();
+        let handler = AuthorizationBridgeHandler::new(
+            provider.1.lock().unwrap().clone().unwrap(),
+            Weak::new(),
+        );
+        let key = CredentialKey::new("probe", "flow").unwrap();
+        handler
+            .call(
+                "authorization/registerFlow",
+                json!({
+                    "callbackId": "auth-flow-1",
+                    "key": serde_json::to_value(&key).unwrap(),
+                    "label": "Probe",
+                    "methods": [{"id": "token", "label": "Token"}],
+                }),
+            )
+            .await
+            .expect("registerFlow succeeds");
+        assert!(service.describe(&key).is_some(), "the worker flow is registered");
+
+        handler.worker_exited();
+        assert!(service.describe(&key).is_none(), "the dead worker's flow is withdrawn");
+        assert!(handler.registrations.lock().unwrap().is_empty());
+    }
 }

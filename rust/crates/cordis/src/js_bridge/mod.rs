@@ -280,6 +280,11 @@ pub trait JsHostServiceHandler: Send + Sync {
     /// Invoke one projection operation, or return `Ok(None)` when this handler
     /// does not own the named operation.
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
+
+    /// The worker process exited or was shut down. Every worker-side owner of
+    /// what this handler holds for the worker (session handles, credential
+    /// flows, attempts) is gone, so release it now instead of at process exit.
+    fn worker_exited(&self) {}
 }
 
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
