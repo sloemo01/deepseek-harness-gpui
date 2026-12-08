@@ -35,10 +35,85 @@ static FULL_CLIENT_READY: AtomicBool = AtomicBool::new(false);
 /// genuine client can show them. `DSH_NATIVE_PLUGIN_CLIENT=native` keeps the
 /// native shell; `=full` forces the Web client.
 fn full_client_wanted() -> bool {
-    match std::env::var("DSH_NATIVE_PLUGIN_CLIENT").as_deref() {
-        Ok("native") => false,
-        Ok("full") => true,
-        _ => crate::platform::plugin_index_native::mutated_region_count() >= FULL_CLIENT_REGIONS,
+    let regions = crate::platform::plugin_index_native::mutated_regions();
+    let env = std::env::var("DSH_NATIVE_PLUGIN_CLIENT").ok();
+    let mode = select_client_mode(env.as_deref(), &regions);
+    log::info!("plugin bridge: client mode {mode:?} (rewritten regions {regions:?})");
+    // Per-region hydration (stage c) is not built: a region selection keeps
+    // today's native shell with the overlay bridge.
+    mode == ClientMode::Full
+}
+
+/// Which client paints the window, from `DSH_NATIVE_PLUGIN_CLIENT` and the
+/// shell regions enabled plugins rewrite.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ClientMode {
+    /// The native shell (with the slim hidden runtime).
+    Native,
+    /// The genuine Web client for these regions only (stage c, designed).
+    Regions(Vec<String>),
+    /// The genuine Web client owns the whole window.
+    Full,
+}
+
+/// `native` and `full` force a mode; `regions:a,b` forces a region set (for
+/// proving region hydration without the classifier). Unset, plugins rewriting
+/// `FULL_CLIENT_REGIONS` or more regions take the whole window, fewer take
+/// those regions, none keeps the native shell.
+pub(crate) fn select_client_mode(env: Option<&str>, regions: &[String]) -> ClientMode {
+    match env.map(str::trim) {
+        Some("native") => return ClientMode::Native,
+        Some("full") => return ClientMode::Full,
+        Some(value) if value.starts_with("regions:") => {
+            let forced: Vec<String> = value["regions:".len()..]
+                .split(',')
+                .map(|region| region.trim().to_ascii_lowercase())
+                .filter(|region| !region.is_empty())
+                .collect();
+            return if forced.is_empty() { ClientMode::Native } else { ClientMode::Regions(forced) };
+        }
+        _ => {}
+    }
+    match regions.len() {
+        0 => ClientMode::Native,
+        count if count >= FULL_CLIENT_REGIONS => ClientMode::Full,
+        _ => ClientMode::Regions(regions.to_vec()),
+    }
+}
+
+#[cfg(test)]
+mod client_mode_tests {
+    use super::{ClientMode, select_client_mode};
+
+    fn regions(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn the_env_override_forces_either_client() {
+        let five = regions(&["composer", "conversation", "header", "rightbar", "sidebar"]);
+        assert_eq!(select_client_mode(Some("native"), &five), ClientMode::Native);
+        assert_eq!(select_client_mode(Some("full"), &[]), ClientMode::Full);
+        assert_eq!(
+            select_client_mode(Some("regions:Sidebar, header"), &five),
+            ClientMode::Regions(regions(&["sidebar", "header"]))
+        );
+        assert_eq!(select_client_mode(Some("regions:"), &five), ClientMode::Native);
+    }
+
+    #[test]
+    fn unset_selects_by_rewritten_region_count() {
+        assert_eq!(select_client_mode(None, &[]), ClientMode::Native);
+        assert_eq!(
+            select_client_mode(None, &regions(&["sidebar"])),
+            ClientMode::Regions(regions(&["sidebar"]))
+        );
+        assert_eq!(
+            select_client_mode(None, &regions(&["header", "sidebar", "composer"])),
+            ClientMode::Full
+        );
+        // Unknown values behave as unset.
+        assert_eq!(select_client_mode(Some("auto"), &regions(&["a", "b", "c"])), ClientMode::Full);
     }
 }
 

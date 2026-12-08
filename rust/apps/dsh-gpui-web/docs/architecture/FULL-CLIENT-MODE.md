@@ -93,3 +93,41 @@ VM; until then the stock native UI shows.
   shortcuts act on the hidden native state is unverified.
 - Per-region mode (stage c), the settings off-switch, and the tier classifier
   missing wallpaper-engine's client half.
+
+## Stage (c): per-region mode, plan and status (2026-12-08)
+
+Built:
+- Mode selection is one pure function, `select_client_mode(env, regions)` in
+  `plugin_bridge_native.rs`, returning `Native`, `Regions(set)` or `Full`, and
+  logged at mount (`plugin bridge: client mode ...`). `DSH_NATIVE_PLUGIN_CLIENT`
+  keeps working: `native` and `full` force a mode, `regions:a,b` forces a
+  region set, unset selects by rewritten-region count (0 native, 1-2 regions,
+  >=3 whole window). Unit-tested; packaged on the claude-style home: unset and
+  `=full` mount the full client and yield, `=native` and `=regions:sidebar`
+  mount the slim runtime.
+- Until a region can render, `Regions` resolves to today's native shell with the
+  overlay bridge.
+
+Not built, and why:
+- **Region yield needs GPUI shell edits.** The whole-window yield lives in
+  `app/shell.rs`, `app.rs` and `app/panels.rs` (`full_client_active`,
+  `window_drag_band`). A region yield (native stops painting and taking input in
+  one rect; the Web region is pinned to that rect) must touch the same shell
+  files, which the current work split assigns to the shell owner. Owner decision.
+- **Classifier precision.** `scan.rs` maps any `#root`/`#app`/`data-dsh-frame`
+  selector to all five regions, so claude-style, codex-ui and liang-skin report
+  five regions and select `Full`. Narrowing it must not drop those three back to
+  native (record each plugin's mode before and after), and the install-time
+  index must be rescanned or invalidated so existing homes pick it up.
+
+Plan for one region end to end, once the shell edits are cleared:
+1. Pick a region outside the composer (typing into the Web client is the open
+   P0, and `conversation.input.model` abdicates on `rankByName`) and outside
+   the sidebar unless the owner says otherwise: the right bar or the header.
+2. Native keeps painting and taking input in that rect until the Web region
+   reports ready; a failed region boot leaves native in place (the whole-window
+   safety properties).
+3. Hit regions grow for menus and modals that leave the region's rect.
+4. Geometry is owned natively: the Web region is pinned to the native rect.
+5. Proof: packaged launches unset, `=native`, `=full` and `=regions:<r>`, each
+   with the mode log line and a frame, plus the plugin switched off.
