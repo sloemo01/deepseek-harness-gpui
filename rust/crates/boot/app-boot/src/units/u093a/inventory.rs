@@ -336,10 +336,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-compaction-image-offload",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-config-editor",
         reason: "first-party product compatibility admission pending native factory implementation",
     },

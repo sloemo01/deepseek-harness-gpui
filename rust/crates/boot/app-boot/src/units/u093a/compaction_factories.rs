@@ -294,7 +294,61 @@ impl NativeFactory for CommandCompactFactory {
 }
 
 /// Register the compaction factories as native rows.
+/// Native `compaction-image-offload`, stage 1: registers the canonical
+/// `image/offload` message projection so offload decisions replay into the
+/// derived transcript exactly as the oracle's `imageOffloadProjection`.
+///
+/// Stage 2 (open, see FLEET-STATUS): the oracle row also recovers
+/// `IMAGE_OFFLOAD_REQUIRED` failures on `agent/request-error` and
+/// `compaction/summary-error`. Those hooks are composed per agent in the
+/// session controller and have no context-level seam yet; the pure recovery
+/// functions are ported in `dsh_compaction_compaction_image_offload::units::u034a::plugin`.
+struct ImageOffloadPlugin;
+
+#[async_trait]
+impl Plugin for ImageOffloadPlugin {
+    fn name(&self) -> &'static str {
+        dsh_compaction_compaction_image_offload::units::u034a::plugin::PLUGIN_NAME
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let sessions = ctx
+            .get::<dsh_core_session::units::u023a::SessionStore>("sessions")
+            .ok_or_else(|| anyhow!("compaction-image-offload: missing required service sessions"))?;
+        let registration = sessions
+            .register_message_projection(Arc::new(
+                dsh_compaction_compaction_image_offload::units::u034a::projection::ImageOffloadMessageProjection,
+            ))
+            .map_err(|error| anyhow!("compaction-image-offload: {error}"))?;
+        ctx.effect(move || async move {
+            drop(registration);
+        })?;
+        Ok(())
+    }
+}
+
+struct ImageOffloadFactory(Vec<String>);
+
+impl NativeFactory for ImageOffloadFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(ImageOffloadPlugin))
+    }
+}
+
 pub fn register_compaction_factories(registry: &mut Registry) {
+    registry.register_default(
+        "@deepseek-ai/dsh-compaction-image-offload",
+        Arc::new(ImageOffloadFactory(
+            dsh_compaction_compaction_image_offload::units::u034a::plugin::PLUGIN_INJECT
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect(),
+        )),
+    );
     registry.register_default("@deepseek-ai/dsh-compaction-basic", Arc::new(CompactionFactory));
     registry.register_default(
         "@deepseek-ai/dsh-command-compact",

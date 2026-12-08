@@ -2586,6 +2586,7 @@ dependencies = [
  "dsh-client-remote-connection",
  "dsh-compaction-command-compact",
  "dsh-compaction-compaction-basic",
+ "dsh-compaction-compaction-image-offload",
  "dsh-compaction-compaction-tool-result-pruner",
  "dsh-cordis",
  "dsh-core",

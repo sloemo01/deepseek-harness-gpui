@@ -27,6 +27,7 @@ VM unless marked otherwise.
 | ctx.sessionPersistence worker projection (create/open/flush/stat/list + handle ops), owner installed before rows boot | PASS (mount: workspace, schedule, message-feedback; JSONL round-trip test) | this change |
 | ctx.authorization.registerFlow projection (worker runner, native AuthorizationService; session commit/notify/prompt proxied; cancel aborts the runner) + pre-boot credentials/* owner | PASS (mount: deepseek-account). Flow run not yet exercised end to end in the packaged app | this change |
 | Call-time surface of newly mounting rows: authorization.begin (sign-in; interaction notify/prompt via worker functions, signal aborts), credentials.modifyRecord (worker mutator under the store lock), sessions.flush (store notify + awaited persistence flush) | PASS (compile + unit; no failures in packaged probe). Not yet driven through a real sign-in | this change |
+| compaction-image-offload native factory, stage 1 (image/offload message projection) | PASS (mount, native; admission tests 9/9). Stage 2 recovery hooks OPEN | this change |
 | Open: worker session handles are not released when the worker exits or a plugin is disposed (must land before lazy unload); image-offload recovery hooks (agent/request-error, compaction/summary-error) have no native seam and the worker never dispatches agent/request-error | OPEN | - |
 | settings mounts | PASS (mount) | a808344f4 |
 
@@ -34,7 +35,6 @@ VM unless marked otherwise.
 
 | Row | Cause | Plan |
 |---|---|---|
-| image-offload | `sessions.registerMessageProjection` | Projection, or register the native crate; decide on evidence |
 | directory-picker-auto | `loader.create`, `remove`, `store` | Loader projection; overlaps `__DSH_DIRECTORY_PICKER__` |
 | hmr | `ctx.loader.internal` absent | Run Node with `--expose-internals` and expose `internal` |
 | permission | Bash executor does not confine | Real sandbox wiring. Never a fake `sandboxMode` |

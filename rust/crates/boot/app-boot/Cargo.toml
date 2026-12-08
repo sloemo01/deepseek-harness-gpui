@@ -27,6 +27,7 @@ dsh-compaction-command-compact = { path = "../../compaction/command-compact" }
 dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
 dsh-compaction-compaction-tool-result-pruner = { path = "../../compaction/compaction-tool-result-pruner" }
 dsh-cordis = { path = "../../cordis" }
+dsh-compaction-compaction-image-offload = { path = "../../compaction/compaction-image-offload" }
 dsh-credentials-authorization = { path = "../../credentials/authorization" }
 dsh-credentials-credentials = { path = "../../credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../credentials/credentials-local" }
