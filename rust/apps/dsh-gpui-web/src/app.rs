@@ -1107,6 +1107,7 @@ impl Render for Hero {
         // The genuine Web client paints and takes input for the whole window;
         // the native shell keeps its state but draws nothing beneath it.
         if plugin_bridge::full_client_active() {
+            plugin_bridge::sync_fullscreen(window.is_fullscreen());
             // The top strip outside the client's controls falls through the
             // web view's hit test; it moves and zooms the window as a title bar.
             return div()

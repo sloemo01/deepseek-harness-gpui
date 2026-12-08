@@ -178,6 +178,32 @@ pub(crate) fn set_modal(modal: bool) {
     MODAL.set(modal);
 }
 
+thread_local! {
+    static FULLSCREEN_SENT: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// Mirror the window's fullscreen state onto `<html data-fullscreen>`, as the
+/// oracle desktop preload does, so the client's frame CSS drops the clearance
+/// kept for the hidden traffic lights. Sends only on change.
+pub(crate) fn sync_fullscreen(fullscreen: bool) {
+    if FULLSCREEN_SENT.get() == Some(fullscreen) {
+        return;
+    }
+    let sent = RUNTIME.with_borrow(|slot| {
+        let Some(runtime) = slot.as_ref() else { return false };
+        let script = if fullscreen {
+            "document.documentElement.dataset.fullscreen='true';true"
+        } else {
+            "delete document.documentElement.dataset.fullscreen;true"
+        };
+        evaluate(runtime, EvalKind::Ignore, script.to_owned());
+        true
+    });
+    if sent {
+        FULLSCREEN_SENT.set(Some(fullscreen));
+    }
+}
+
 /// A `'static` copy of `id`, leaked once per distinct value.
 pub(crate) fn intern(id: &str) -> &'static str {
     thread_local! {

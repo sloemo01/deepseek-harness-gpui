@@ -4,7 +4,7 @@ use gpui::Styled as _;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) use crate::platform::plugin_bridge_web::{
-    booting, catalog, composer_style, content_settled, ensure_mounted, full_client_active, has_slot, intern, measure,
+    booting, catalog, composer_style, content_settled, ensure_mounted, full_client_active, has_slot, sync_fullscreen, intern, measure,
     overlay,
     pending, probe_after_input, sections, set_modal, set_session, shared_overlay, surface, surface_with_callbacks,
     surfaces_report,
@@ -12,7 +12,7 @@ pub(crate) use crate::platform::plugin_bridge_web::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::platform::plugin_bridge_native::{
-    booting, catalog, composer_style, content_settled, ensure_mounted, full_client_active, has_slot, intern, measure,
+    booting, catalog, composer_style, content_settled, ensure_mounted, full_client_active, has_slot, sync_fullscreen, intern, measure,
     observe_first_frame,
     overlay, pending, probe_after_input, sections, set_modal, set_session, shared_overlay, surface,
     surface_with_callbacks, surfaces_report, sweep, unhosted_report, viewport,

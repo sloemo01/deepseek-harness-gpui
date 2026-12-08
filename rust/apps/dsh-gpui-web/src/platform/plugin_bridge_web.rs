@@ -84,6 +84,8 @@ pub(crate) fn shared_overlay() -> impl IntoElement {
 
 /// Mount the hidden runtime iframe once.
 /// The browser build always draws its own shell.
+pub(crate) fn sync_fullscreen(_fullscreen: bool) {}
+
 pub(crate) fn full_client_active() -> bool {
     false
 }
