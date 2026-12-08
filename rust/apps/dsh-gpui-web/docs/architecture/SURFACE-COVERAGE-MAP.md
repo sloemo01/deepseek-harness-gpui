@@ -297,3 +297,56 @@ Oracle defines **619** CSS custom properties across `packages/client` and `apps/
    - Add `UNDERLAY_VIEW` (behind GPUI `CAMetalLayer`) for live video/WebGL/canvas wallpapers (`wallpaper-engine`).
    - Bridge `ctx.shortcuts` and `inputTriggers` from `OVERLAY_VIEW` to GPUI's global key dispatcher and `trigger.rs`.
    - Close the remaining 8 Host service-projection gaps (`subprocess.resolveExecutable`, `compaction` engine binding, `sessions.registerMessageProjection`, etc.) and catalog the 6 uncatalogued Oracle slots in `gpui-bridge-surfaces.ts`.
+
+---
+
+## Second-Tier Extension: 15 Unexplored Oracle Surfaces
+
+Exhaustive audit of 15 additional modification territories beyond the initial 10 categories across `packages/client`, `packages/host`, `apps/web/src`, and `apps/desktop/src`. Items that do not exist in Oracle (or are desktop-shell-private and not plugin-reachable) are explicitly marked **Out of scope** so the fleet does not chase non-existent parity targets.
+
+### Summary Matrix (Categories 11–25)
+
+| # | Territory | Exists in Oracle | Plugin-Reachable | Native Verdict | Key Evidence / Scope Note |
+|---|---|---|---|---|---|
+| 11 | Backend -> UI push channels (RPC/WS/badges/tray/OS notif) | **YES** (RPC/WS/badges); **YES** (tray/OS notif, shell-private) | **YES** (RPC/WS/badges); **NO** (tray/OS notif) | **PARTIAL** | Host HTTP/WS/RPC works (minus 8 Host projections), but badge/toast slots (`sidebar.toggle.badge`, `settings.launcher.notifications`, `shell.quota-notice`, `workspace.toast`) are unhosted; tray (`apps/desktop/src/tray.ts`) and `new Notification()` (`update-attention.ts:43`) are shell-private (out of scope) |
+| 12 | Notification / Alert / Modal / Permission system | **YES** | **YES** | **NO** | `workspace.toast`, `settings.notice`, `shell.quota-notice`, `conversation.approval.card`/`.detail` all unhosted; `gpui-bridge.ts:526` hides `[role="dialog"][aria-modal="true"]` with `display: none !important` |
+| 13 | Context menus everywhere (sessions, files, links, tabs) | **YES** | **YES** | **NO** | `ctx.contextMenus.register` (`ui-open-in-app/src/client/context-menus.tsx:75-202`) and 5 menu slots (`contextMenu.content`, `.icon`, `sidebar.workspaces.session.menu.item`, `sidebar.right.tab.menu.item`, `forge.changes.file.menu`) have zero GPUI bridge |
+| 14 | Tool-result & document renderers (beyond `toolview`) | **YES** | **YES** | **NO** | `ctx.documentPreviews.register` (`ui-sidebar-documentpreview`), `ctx.actionCards`, `ctx.userQuestionPanels`, `ctx.configForms`, `conversation.chat.markdown.fence`, `tool.call.toolview` are all unbridged |
+| 15 | Editor, code viewer & diff viewer surfaces | **YES** (preview/diff); **NO** (no core Monaco/CodeMirror) | **YES** | **PARTIAL** | Custom right-sidebar tabs (`sidebar.right.pane.tab`) work, but all 5 `sidebar.right.tab.document*` slots, `documentPreviews`, and all 6 `forge.*` diff/review slots are unhosted |
+| 16 | Terminal surface (xterm, theme, prompt injection) | **YES** (xterm/theme); **NO** (no prompt-injection slot) | **PARTIAL** | **NO** | Native `terminal.rs` ignores `--dsl-terminal-*` (7 vars) and does not bridge `ctx.webTerminals`; `004434454` also omitted Better Sidebar's `New terminal` tile |
+| 17 | Browser pane surface | **YES** (`ui-sidebar-browser`) | **PARTIAL** (tab open/focus only) | **PARTIAL** | Native `browser.rs` exists, but `ctx.sidebarRight` / `ctx.sidebarRightTabs` calls from `OVERLAY_VIEW` do not control GPUI's native browser tab (no internal browser-chrome slots exist in Oracle) |
+| 18 | Drag-drop, clipboard & paste transformations | **YES** (`fileDrag`, composer file intake); **NO** (no global paste interceptor) | **PARTIAL** | **NO** | GPUI owns OS drag-drop and composer paste (`composer.rs`, `composer_files.rs`) with zero bridge to `ctx.fileDrag` |
+| 19 | Link / URL handling interception | **PARTIAL** (`ctx.fileActions`, context-menu URL actions; no global protocol hook) | **PARTIAL** | **NO** | Native GPUI opens URLs directly via OS without consulting `ctx.fileActions` or `ctx.contextMenus` |
+| 20 | Animation / motion system (`--ds-transition-*`, `@keyframes`) | **YES** | **YES** | **NO** | GPUI uses hardcoded Rust curves (`motion.rs`) and ignores `--ds-transition-*`, `data-chat-motion`, and plugin `@keyframes` |
+| 21 | Sound / haptics | **NO** | **NO** | **OUT OF SCOPE** | Zero `AudioContext`, `new Audio`, `playSound`, `haptic`, `vibrate`, or `shell.beep` calls exist in Oracle (`packages/client`, `packages/host`, `apps/desktop/src`); plugins using Web Audio inside `OVERLAY_VIEW` already work natively in `WKWebView` |
+| 22 | UI-mutating client services (16 of 84 non-test services) | **YES** | **YES** | **NO** | **0 of 16** UI-mutating client services (`layout`, `sidebarRight`, `sidebarRightTabs`, `uiConversation`, `uiSession`, `uiWorkspace`, `contextMenus`, `shortcuts`, `theme`, `locale`, `documentPreviews`, `actionCards`, `fileDrag`, `inputTriggers`, `pluginNavigation`, `accountUi`) forward mutations from `OVERLAY_VIEW` back to GPUI — **direct root cause of Better Sidebar's dead `Files` tile click (`90934c8b0`)** |
+| 23 | Multi-window / popout surfaces | **PARTIAL** (Electron shell-private windows; `window.open` external) | **NO** (no plugin window-spawn API) | **OUT OF SCOPE** | `apps/desktop/src` owns multi-window Electron chrome privately; no plugin popout-window API exists in Oracle |
+| 24 | Onboarding / first-run surfaces | **YES** (`settings.onboarding` + `DesktopOnboarding`) | **YES** (`settings.onboarding`) | **NO** | `settings.onboarding` is in `UNHOSTED_SLOTS` (`gpui-bridge-surfaces.ts:126`) |
+| 25 | Update / About / Crash surfaces | **PARTIAL** (Electron shell-private; `ErrorBoundary` in `ui-renderer`) | **NO** (app update/about/crash); **YES** (plugin-manager updates) | **OUT OF SCOPE** (app) / **PARTIAL** (plugins) | App auto-updater (`apps/desktop/src/update-coordinator.ts`) and crash reporting (`crash-report.ts`) have no plugin hooks; plugin-manager update UI is hosted for `plugins.item`/`plugins.detail.*` and unhosted for `plugins.tab`/`plugins.add.actions` |
+
+### Category 22 Detail: The 16 UI-Mutating Client Services (Root Cause of Dead State-2 Actions)
+
+Oracle exposes **84** non-test client services across `packages/client/*/src`. Sixty-eight are pure data/RPC/transport/config services (`remote.*`, `sessions`, `sessionQuery`, `credentials`, `config`, etc.) that work inside `OVERLAY_VIEW` whenever the Host serves their RPCs. The remaining **16 services directly mutate Oracle's UI state**, and **none of them currently bridge state changes back to GPUI**:
+
+| Client Service | Oracle Source | UI Mutations Plugins Trigger | Native Bridge Status |
+|---|---|---|---|
+| `layout` | `packages/client/ui-layout/src/client/index.ts` | Open/close/resize left & right sidebars, switch active main panel, toggle fullscreen/drawer | **NO** — mutates hidden React layout only |
+| `sidebarRight` | `packages/client/ui-sidebar-right/src/client/index.ts` | Open/focus/close right-sidebar tabs (`files`, `git`, `terminal`, `browser`, `document`, plugin tabs) | **NO** — clicking Better Sidebar's `Files` tile calls `sidebarRight` in hidden React, never opening GPUI's native Files panel |
+| `sidebarRightTabs` | `packages/client/ui-sidebar-right/src/client/index.ts` | Register custom right-sidebar tab definitions (`keepMounted`, icons, labels, shortcuts) | **PARTIAL** — tab list mirrored for `sidebar.right.pane.tab`, but activation/focus not bridged back to GPUI |
+| `uiConversation` | `packages/client/ui-conversation/src/client/index.ts` | Scroll transcript, focus composer, insert text/attachments, submit/stop turns, show input notices | **NO** |
+| `uiSession` | `packages/client/ui-session/src/client/index.ts` | Switch active session, create/archive/delete session, bind session scope | **NO** |
+| `uiWorkspace` | `packages/client/ui-workspace/src/client/index.ts` | Switch workspace, open directory picker, trigger workspace toasts | **NO** |
+| `contextMenus` | `packages/client/ui-context-menu/src/client/index.ts` | Register context menu items & show menu toast notifications | **NO** |
+| `shortcuts` | `packages/client/ui-shortcuts/src/client/index.ts` | Register/override global & scoped keyboard shortcuts | **NO** |
+| `theme` | `packages/client/ui-theme/src/client/index.ts` | Switch light/dark/system, register custom theme presets, change font family/size | **PARTIAL** (passive CSS polling only; imperative `ctx.theme.setTheme()` / font mutations not bridged) |
+| `locale` | `packages/client/locale/src/client/index.ts` | Register plugin dictionaries and switch active UI language | **NO** (GPUI locale does not sync with `OVERLAY_VIEW` mutations) |
+| `documentPreviews` | `packages/client/ui-sidebar-documentpreview/src/client/document/registry.ts` | Register custom file-extension viewers/editors (e.g. `dsh-marktext`, Office, Audio) | **NO** |
+| `actionCards` | `packages/client/ui-action-cards/src/client/index.ts` | Register interactive inline recommendation/action cards | **NO** |
+| `fileDrag` | `packages/client/ui-sidebar-files/src/client/index.ts` | Drag files from workspace tree into composer or tabs | **NO** |
+| `inputTriggers` | `packages/client/ui-reference/src/client/index.ts` | Register `@`/`/`-style composer autocomplete triggers | **NO** |
+| `pluginNavigation` | `packages/client/ui-plugin-manager/src/client/index.ts` | Navigate UI to Plugins list or a specific plugin bundle detail page | **NO** |
+| `accountUi` | `packages/client/ui-settings-account/src/client/account-ui.ts` | Open login/onboarding/settings overlays | **NO** |
+
+### Architectural Takeaway for the Fleet
+
+Adding slots alone is **not** enough to make State-2 plugins interactive: bridging the **top 6 imperative UI-mutating client services** (`sidebarRight`, `layout`, `uiSession`, `uiConversation`, `contextMenus`, `documentPreviews`) over `dshBridge` (WebKit -> GPUI commands) is what turns visual-only State-2 surfaces like Better Sidebar's tiles, plugin navigation buttons, and custom file viewers into real working native interactions.
