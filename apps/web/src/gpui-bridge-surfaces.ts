@@ -161,6 +161,25 @@ export const UNHOSTED_SLOTS: Readonly<Record<string, UnhostedReason>> = {
   'workspace.toast': 'pending',
 }
 
+/**
+ * Oracle Factory surfaces the bridge knows about. Factories are reusable
+ * owner-registered assemblies rather than injection slots, so they cannot be
+ * represented in `UNHOSTED_SLOTS`; this catalog records their scope and
+ * whether the bridge can render them yet. `settings.section.view` is already
+ * rendered for GPUI's settings seat.
+ */
+export const FACTORY_SLOTS = {
+  'conversation.approval.card': { scope: 'session', hosted: false },
+  'conversation.chat.user.content': { scope: 'session', hosted: false },
+  'conversation.content': { scope: 'session-maybe', hosted: false },
+  'conversation.user.text': { scope: 'session', hosted: false },
+  'settings.section.view': { scope: 'root', hosted: true },
+  'workspace.picker': { scope: 'root', hosted: false },
+} as const
+
+/** One catalogued Oracle Factory surface. */
+export type FactorySlot = keyof typeof FACTORY_SLOTS
+
 /** One mapped slot name. */
 export type MappedSlot = keyof typeof MAPPED_SLOTS
 
@@ -220,6 +239,7 @@ const SESSION_SLOTS: ReadonlySet<MappedSlot> = new Set([
 /** What one surface frame shows. */
 export type SurfaceContent =
   | { kind: 'settings.section'; id: string }
+  | { kind: 'factory'; factory: FactorySlot; props?: Record<string, unknown> }
   | { kind: 'slot'; slot: MappedSlot; key?: string; only?: string; owner?: Record<string, unknown> }
 
 /** Window-relative CSS rectangle GPUI reserved for one shared-overlay surface. */
@@ -557,6 +577,12 @@ function placeSharedSeat(container: HTMLElement, seat: SharedSeat): void {
   container.style.opacity = seat.visible === false ? '0' : '1'
 }
 
+function contentProps(content: SurfaceContent): Record<string, unknown> | undefined {
+  if (content.kind === 'slot') return content.owner
+  if (content.kind === 'factory') return content.props
+  return undefined
+}
+
 /** Runtime state for every attached surface and the mirror twins. */
 export class SurfaceHost {
   private readonly surfaces = new Map<string, Surface>()
@@ -700,7 +726,7 @@ export class SurfaceHost {
       target.body.append(container)
     }
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
-    this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: mirrorDocument(document, target, frame ?? undefined) })
+    this.surfaces.set(id, { content, owner: this.resolveOwner(id, contentProps(content)), container, dispose: mirrorDocument(document, target, frame ?? undefined) })
     this.bump()
     return true
   }
@@ -735,7 +761,7 @@ export class SurfaceHost {
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
     this.surfaces.set(id, {
       content,
-      owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined),
+      owner: this.resolveOwner(id, contentProps(content)),
       container,
       dispose: () => container.remove(),
     })
@@ -840,7 +866,7 @@ export class SurfaceHost {
       document.head.append(transparent)
     }
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
-    this.surfaces.set(id, { content, owner: this.resolveOwner(id, content.kind === 'slot' ? content.owner : undefined), container, dispose: () => {} })
+    this.surfaces.set(id, { content, owner: this.resolveOwner(id, contentProps(content)), container, dispose: () => {} })
     this.bump()
     return true
   }
@@ -887,15 +913,17 @@ export class SurfaceHost {
       const { content, owner } = surface
       const body = content.kind === 'settings.section'
         ? renderFactorySlot('settings.section.view', { id: content.id, close: () => { this.detach(id) } })
-        : content.slot === 'sidebar.right.tab.guide'
-          ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo() })
-          : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : owner, {
-            ...content.key === undefined ? {} : { entryKey: content.key },
-            ...content.only === undefined ? {} : { only: content.only },
-            ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
-              ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
-              : {},
-          })
+        : content.kind === 'factory'
+          ? renderFactorySlot(content.factory, owner)
+          : content.slot === 'sidebar.right.tab.guide'
+            ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo() })
+            : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : owner, {
+              ...content.key === undefined ? {} : { entryKey: content.key },
+              ...content.only === undefined ? {} : { only: content.only },
+              ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
+                ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
+                : {},
+            })
       // List slots lay their entries out in a row, as the original header and overlay seats do.
       // Inline roots align to the top: on the baseline, the line box's descender
       // overflows the measured frame and the frame grows scrollbars that clip it.
@@ -920,7 +948,9 @@ export class SurfaceHost {
             : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
               ? {}
               : { height: '100%' }
-      const scoped = content.kind === 'slot' && SESSION_SLOTS.has(content.slot)
+      const scoped = content.kind === 'slot'
+        ? SESSION_SLOTS.has(content.slot)
+        : content.kind === 'factory' && FACTORY_SLOTS[content.factory].scope === 'session'
       const reference = this.sessionReference
       const shown = !scoped ? body : reference === undefined ? null : createElement(SessionProvider, { session: reference, children: body })
       return createPortal(createElement('div', { className: 'dsh-plugin-surface-root', style }, shown), surface.container, id)

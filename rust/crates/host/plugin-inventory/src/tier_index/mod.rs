@@ -819,6 +819,7 @@ fn visibility_of(slot: &str, containment: Containment) -> MountVisibility {
     }
     if slot.starts_with("conversation.chat")
         || slot.starts_with("conversation.user")
+        || slot.starts_with("conversation.approval")
         || slot == "conversation.view"
     {
         return MountVisibility::ViewportVisible;

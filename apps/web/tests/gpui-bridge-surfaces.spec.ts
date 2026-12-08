@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { CLIENT_SLOT_API } from '@deepseek-ai/dsh-cordis-client-runner/src/client/slot-catalog.ts'
-import { MAPPED_SLOTS, UNHOSTED_SLOTS, isBridged, mirrorChildren, mirrorKey, resolveCallbacks } from '../src/gpui-bridge-surfaces.ts'
+import { FACTORY_SLOTS, MAPPED_SLOTS, UNHOSTED_SLOTS, isBridged, mirrorChildren, mirrorKey, resolveCallbacks } from '../src/gpui-bridge-surfaces.ts'
 
 describe('GPUI bridge mapped slots', () => {
   it('mirrors the Models footer so provider sign-in cards reach the GPUI Models section', () => {
@@ -55,6 +55,21 @@ describe('GPUI bridge mapped slots', () => {
   it('lists only slots the client catalog declares as unhosted', () => {
     const declared = new Set(CLIENT_SLOT_API.map(entry => entry.key))
     expect(Object.keys(UNHOSTED_SLOTS).filter(key => !declared.has(key))).toEqual([])
+  })
+
+  it('catalogues the six oracle surfaces the bridge previously omitted', () => {
+    expect(Object.keys(FACTORY_SLOTS).sort()).toEqual([
+      'conversation.approval.card',
+      'conversation.chat.user.content',
+      'conversation.content',
+      'conversation.user.text',
+      'settings.section.view',
+      'workspace.picker',
+    ])
+    expect(FACTORY_SLOTS['settings.section.view'].hosted).toBe(true)
+    expect(FACTORY_SLOTS['conversation.approval.card'].scope).toBe('session')
+    expect(FACTORY_SLOTS['conversation.chat.user.content'].scope).toBe('session')
+    expect(FACTORY_SLOTS['conversation.content'].scope).toBe('session-maybe')
   })
 })
 

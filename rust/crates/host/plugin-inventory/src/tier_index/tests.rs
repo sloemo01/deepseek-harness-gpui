@@ -388,6 +388,49 @@ fn an_unreadable_client_entry_is_recorded_as_a_failure() {
 }
 
 #[test]
+fn oracle_factory_surfaces_have_launch_visibility_metadata() {
+    for (slot, containment, visibility) in [
+        (
+            "conversation.approval.card",
+            Containment::Conversation,
+            MountVisibility::ViewportVisible,
+        ),
+        (
+            "conversation.chat.user.content",
+            Containment::Conversation,
+            MountVisibility::ViewportVisible,
+        ),
+        (
+            "conversation.content",
+            Containment::Conversation,
+            MountVisibility::RegionVisible,
+        ),
+        (
+            "conversation.user.text",
+            Containment::Conversation,
+            MountVisibility::ViewportVisible,
+        ),
+        (
+            "settings.section.view",
+            Containment::Settings,
+            MountVisibility::SurfaceOpen,
+        ),
+        (
+            "workspace.picker",
+            Containment::Unknown,
+            MountVisibility::OnDemand,
+        ),
+    ] {
+        let containment_of_slot = containment_of(slot);
+        assert_eq!(
+            (containment_of_slot, visibility_of(slot, containment_of_slot)),
+            (containment, visibility),
+            "{slot}"
+        );
+    }
+}
+
+#[test]
 fn zero_copy_index_validates_500_plugins() {
     let template = classify_source(COMPOSER_EXPAND);
     let plugins: BTreeMap<String, PluginTier> = (0..500)
