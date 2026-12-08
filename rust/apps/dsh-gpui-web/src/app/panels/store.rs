@@ -67,6 +67,8 @@ enum SavedTab {
     Plugin {
         key: String,
         title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tab_kind: Option<String>,
     },
     /// A subagent's chat names its parent and mode.
     Chat {
@@ -110,9 +112,10 @@ impl SavedPane {
                     id: terminal.id.clone(),
                 }),
                 Tab::Files => SavedTab::Files,
-                Tab::Plugin { key, title } => SavedTab::Plugin {
+                Tab::Plugin { key, title, kind } => SavedTab::Plugin {
                     key: key.clone(),
                     title: title.to_string(),
+                    tab_kind: kind.clone(),
                 },
                 Tab::File { path, name } => SavedTab::File {
                     path: path.clone(),
@@ -248,9 +251,10 @@ impl Hero {
                 tabs.push(match tab {
                     SavedTab::Start => Tab::Start,
                     SavedTab::Files => Tab::Files,
-                    SavedTab::Plugin { key, title } => Tab::Plugin {
+                    SavedTab::Plugin { key, title, tab_kind } => Tab::Plugin {
                         key,
                         title: title.into(),
+                        kind: tab_kind,
                     },
                     SavedTab::File { path, name } => Tab::File {
                         path,

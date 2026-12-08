@@ -221,6 +221,8 @@ pub(crate) struct Hero {
     panels: Panels,
     /// Right-sidebar state of the Sessions not on screen.
     parked_panels: std::collections::HashMap<String, Panels>,
+    /// Navigation requests queued by mirrored right-sidebar plugin surfaces.
+    plugin_sidebar_actions: Vec<panels::PluginSidebarAction>,
     panel_focus: [gpui::FocusHandle; 2],
     floating_focus: gpui::FocusHandle,
     preset: Entity<AgentPresetSeatView>,
@@ -598,6 +600,7 @@ impl Hero {
             settings: Settings::new(window, cx),
             panels: Panels::default(),
             parked_panels: Default::default(),
+            plugin_sidebar_actions: Vec::new(),
             panel_focus: [cx.focus_handle(), cx.focus_handle()],
             floating_focus: cx.focus_handle(),
             preset,
@@ -1112,6 +1115,7 @@ impl Render for Hero {
         self.store_panels(cx);
         self.open_pending_plan_review(window, cx);
         self.focus_pending_answer(window, cx);
+        self.flush_plugin_sidebar_actions(window, cx);
         let floating_left = !self.drawer() && shell::pill_frame(window).is_some();
         let sidebar_inset = if floating_left { self.sidebar_width() } else { 0.0 };
         let left = self.left_sidebar(window, cx);

@@ -79,6 +79,13 @@ function overlayHitRects(): HitRect[] {
       continue
     }
     if (INTERNAL_OVERLAY_IDS.has(child.id)) continue
+    if (child.classList.contains('dsh-plugin-shared-surface') && child.getAttribute('data-plugin-hit') === 'seat') {
+      const style = view.getComputedStyle(child)
+      const rect = child.getBoundingClientRect()
+      if (style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0'
+        && style.pointerEvents !== 'none' && rect.width >= 1 && rect.height >= 1) push(rect)
+      continue
+    }
     const name = child.nodeName.toLowerCase()
     if (name === 'script' || name === 'style' || name === 'link' || name === 'svg') continue
     walk(child, 0)
@@ -378,6 +385,11 @@ const SLIM_CORE_ENTRIES = new Set([
   '@deepseek-ai/dsh-client-ui-session-status',
   '@deepseek-ai/dsh-client-ui-chat',
   '@deepseek-ai/dsh-client-ui-sidebar',
+  // Right-sidebar capabilities are composable services, not product-only
+  // leaves: market sidebars enumerate their guide entries. Omitting these two
+  // removes the terminal and browser cards those market sidebars compose.
+  '@deepseek-ai/dsh-client-ui-sidebar-browser',
+  '@deepseek-ai/dsh-client-ui-sidebar-terminal',
 ])
 
 type SlimSlotSpec = { kind: string; scope: 'root' | 'session' }

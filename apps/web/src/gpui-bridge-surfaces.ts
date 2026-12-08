@@ -240,7 +240,7 @@ const SESSION_SLOTS: ReadonlySet<MappedSlot> = new Set([
 export type SurfaceContent =
   | { kind: 'settings.section'; id: string }
   | { kind: 'factory'; factory: FactorySlot; props?: Record<string, unknown> }
-  | { kind: 'slot'; slot: MappedSlot; key?: string; only?: string; owner?: Record<string, unknown> }
+  | { kind: 'slot'; slot: MappedSlot; key?: string; tabKind?: string; only?: string; owner?: Record<string, unknown> }
 
 /** Window-relative CSS rectangle GPUI reserved for one shared-overlay surface. */
 export interface SharedSeat { x: number; y: number; width: number; height: number; visible?: boolean }
@@ -401,17 +401,30 @@ function layoutParent(element: Element): Element | null {
   return parent
 }
 
+/** Structural face of the right-sidebar tab registry the guide navigator consults. */
+interface SidebarRightTabsFace {
+  get?(kind: string): { readonly id: string } | undefined
+  candidates?(address: string): readonly { readonly id: string; readonly kind: string }[]
+}
+
+/** Tab navigation the mirror forwards to GPUI instead of the hidden product layout. */
+interface TabNavigator {
+  openTab(kind: string, options: unknown): void
+  openResource(address: string, options: unknown): void
+  close(): void
+}
+
 /**
  * Hook context for one GPUI-hosted plugin tab: the right sidebar's tab
  * information hooks read a single-pane layout holding just this tab, expanded
- * and active. Navigation is the tab's own key; tab actions that would move or
- * open other sidebar tabs are unavailable in the GPUI dock.
+ * and active. Navigation is the tab's own key; navigation actions are forwarded
+ * to GPUI, which owns the visible sidebar layout.
  */
-function tabHookContext(key: string, title: boolean, signal: AbortSignal): Record<string, unknown> {
+function tabHookContext(key: string, title: boolean, signal: AbortSignal, navigator?: TabNavigator, kind = key): Record<string, unknown> {
   const tabId = `gpui:${key}`
   const layout = {
     nodes: { 'gpui-pane': { kind: 'pane', id: 'gpui-pane', tabs: [tabId], activeTabId: tabId, host: 'dock' } },
-    tabs: { [tabId]: { id: tabId, kind: key, contentId: key, title: key } },
+    tabs: { [tabId]: { id: tabId, kind, contentId: kind, title: kind } },
     rootId: 'gpui-pane',
     floats: [],
     activePaneId: 'gpui-pane',
@@ -419,7 +432,7 @@ function tabHookContext(key: string, title: boolean, signal: AbortSignal): Recor
     mode: 'docked',
   }
   const state = { bySession: new Proxy({}, { get: () => ({ layout }) }) }
-  const navigation = { address: key, params: undefined, revision: 0 }
+  const navigation = { address: kind, params: undefined, revision: 0 }
   const unavailable = (operation: string) => (): void => {
     console.warn(`plugin bridge: tab action ${operation} is not available in the GPUI dock`)
   }
@@ -430,7 +443,12 @@ function tabHookContext(key: string, title: boolean, signal: AbortSignal): Recor
     fullscreen: false,
     active: true,
     signal,
-    actions: { bindCommands: () => () => {}, openResource: unavailable('openResource'), openTab: unavailable('openTab'), close: unavailable('close') },
+    actions: {
+      bindCommands: () => () => {},
+      openResource: navigator?.openResource ?? unavailable('openResource'),
+      openTab: navigator?.openTab ?? unavailable('openTab'),
+      close: navigator?.close ?? unavailable('close'),
+    },
     useStore: (select: (value: typeof state) => unknown) => select(state),
     useTabNavigation: () => navigation,
   }
@@ -606,16 +624,39 @@ export class SurfaceHost {
     this.bump()
   }
 
+  private reportCallback(surface: string, name: string, args: unknown[]): void {
+    if (this.calls.length >= CALLBACK_QUEUE_LIMIT) this.calls.shift()
+    this.calls.push({ surface, name, args: jsonArgs(args) })
+  }
+
   /**
    * `owner` with every callback marker replaced by a function that queues the
    * call for GPUI. Only the names the owner itself issued become functions, so
    * GPUI receives no call it did not hand out.
    */
   private resolveOwner(id: string, owner: Record<string, unknown> | undefined): Record<string, unknown> {
-    return resolveCallbacks(owner ?? {}, (name, args) => {
-      if (this.calls.length >= CALLBACK_QUEUE_LIMIT) this.calls.shift()
-      this.calls.push({ surface: id, name, args })
-    })
+    return resolveCallbacks(owner ?? {}, (name, args) => { this.reportCallback(id, name, args) })
+  }
+
+  private sidebarTabs(): SidebarRightTabsFace | undefined {
+    return this.ctx.get('sidebarRightTabs') as SidebarRightTabsFace | undefined
+  }
+
+  /** Navigator for one surface: report the visible operation and the implementation the hidden registry selects. */
+  private tabNavigator(surface: string): TabNavigator {
+    return {
+      openTab: (kind, options) => {
+        const providerId = this.sidebarTabs()?.get?.(kind)?.id
+        this.reportCallback(surface, 'sidebar.openTab', [{ kind, providerId, options }])
+      },
+      openResource: (address, options) => {
+        const claim = typeof address === 'string' ? this.sidebarTabs()?.candidates?.(address)[0] : undefined
+        this.reportCallback(surface, 'sidebar.openResource', [{ address, kind: claim?.kind, providerId: claim?.id, options }])
+      },
+      close: () => {
+        this.reportCallback(surface, 'sidebar.close', [])
+      },
+    }
   }
 
   /** Owner callbacks called since the last take, oldest first. */
@@ -755,6 +796,7 @@ export class SurfaceHost {
     const container = document.createElement('div')
     container.className = 'dsh-plugin-shared-surface'
     container.setAttribute('data-plugin-shared-surface', id)
+    container.setAttribute('data-plugin-hit', content.kind === 'slot' && OVERLAY_SLOTS.has(content.slot) ? 'dom' : 'seat')
     document.body.append(container)
     ensureSharedSurfaceStyle()
     placeSharedSeat(container, seat)
@@ -889,9 +931,9 @@ export class SurfaceHost {
   }
 
   /** The guide chain's hook context: the tab-info hook of a lone docked Start tab. */
-  private guideTabInfo(): unknown {
+  private guideTabInfo(navigator?: TabNavigator): unknown {
     // The factory reads only `sessionId` from the standard props.
-    return tabInfoFactory({ sessionId: this.session ?? '' } as never, tabHookContext('guide', false, this.lifetime.signal) as never)
+    return tabInfoFactory({ sessionId: this.session ?? '' } as never, tabHookContext('guide', false, this.lifetime.signal, navigator) as never)
   }
 
   /** The outlet component: portals every attached surface into its frame. */
@@ -916,12 +958,12 @@ export class SurfaceHost {
         : content.kind === 'factory'
           ? renderFactorySlot(content.factory, owner)
           : content.slot === 'sidebar.right.tab.guide'
-            ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo() })
+            ? renderSlotChain(mirrorKey(content.slot), {}, { fallback: null, hookContext: this.guideTabInfo(this.tabNavigator(id)) })
             : renderSlot(mirrorKey(content.slot), content.slot === 'conversation.view' ? viewOwner() : owner, {
               ...content.key === undefined ? {} : { entryKey: content.key },
               ...content.only === undefined ? {} : { only: content.only },
               ...content.slot === 'sidebar.right.pane.tab' && content.key !== undefined
-                ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal) }
+                ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal, this.tabNavigator(id), content.tabKind) }
                 : {},
             })
       // List slots lay their entries out in a row, as the original header and overlay seats do.

@@ -186,7 +186,88 @@ pub(super) enum Tab {
     Plugin {
         key: String,
         title: SharedString,
+        /// Tab kind the opener requested; the implementation key can differ.
+        kind: Option<String>,
     },
+}
+
+/// Sidebar navigation a mirrored plugin surface asked GPUI to perform.
+#[derive(Clone, Debug)]
+pub(super) enum PluginSidebarAction {
+    OpenTab {
+        kind: String,
+        provider_id: Option<String>,
+        options: Value,
+    },
+    OpenResource {
+        address: String,
+        kind: Option<String>,
+        provider_id: Option<String>,
+        options: Value,
+    },
+    Close {
+        key: Option<String>,
+    },
+}
+
+fn plugin_sidebar_action(name: &str, args: &[Value], surface_key: Option<&str>) -> Option<PluginSidebarAction> {
+    let payload = args.first().cloned().unwrap_or(Value::Null);
+    let text = |name: &str| payload.get(name).and_then(Value::as_str).map(str::to_owned);
+    let options = payload.get("options").cloned().unwrap_or(Value::Null);
+    match name {
+        "sidebar.openTab" => Some(PluginSidebarAction::OpenTab {
+            kind: text("kind")?,
+            provider_id: text("providerId"),
+            options,
+        }),
+        "sidebar.openResource" => Some(PluginSidebarAction::OpenResource {
+            address: text("address")?,
+            kind: text("kind"),
+            provider_id: text("providerId"),
+            options,
+        }),
+        "sidebar.close" => Some(PluginSidebarAction::Close {
+            key: surface_key.map(str::to_owned),
+        }),
+        _ => None,
+    }
+}
+
+fn plugin_sidebar_handler(
+    hero: gpui::WeakEntity<Hero>,
+    surface_key: Option<String>,
+) -> super::plugin_bridge::CallbackHandler {
+    Rc::new(move |name, args, cx| {
+        let Some(action) = plugin_sidebar_action(name, args, surface_key.as_deref()) else {
+            return;
+        };
+        let _ = hero.update(cx, |hero, cx| {
+            hero.plugin_sidebar_actions.push(action);
+            cx.notify();
+        });
+    })
+}
+
+fn plugin_sidebar_content(content: Value) -> String {
+    let mut content = content;
+    if let Some(map) = content.as_object_mut() {
+        map.insert(
+            "owner".to_owned(),
+            json!({
+                "openTab": { "$callback": "sidebar.openTab" },
+                "openResource": { "$callback": "sidebar.openResource" },
+                "close": { "$callback": "sidebar.close" },
+            }),
+        );
+    }
+    content.to_string()
+}
+
+fn mirrored_tab_entry(provider_id: Option<&str>, kind: &str) -> Option<super::plugin_bridge::SlotEntry> {
+    let key = provider_id.unwrap_or(kind);
+    super::plugin_bridge::catalog().into_iter().find(|entry| {
+        entry.slot == "sidebar.right.pane.tab" && entry.key.as_deref() == Some(key)
+    })
 }
 
 /// The Start page menu that is open.
@@ -1520,6 +1601,74 @@ impl Hero {
         self.open_files_tab(window, cx);
         self.sync_right_width(window);
         self.sync_composer(window, cx);
+    }
+
+    fn open_mirrored_plugin_tab(
+        &mut self,
+        entry: super::plugin_bridge::SlotEntry,
+        kind: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(key) = entry.key else {
+            return;
+        };
+        self.open_right();
+        let title = entry.label.filter(|label| !label.is_empty()).unwrap_or_else(|| key.clone()).into();
+        let already_open = self.panels.open;
+        self.panels.reveal(Tab::Plugin { key, title, kind }, true, already_open);
+        self.panels.prune_previews();
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// Apply navigation requests queued outside the window event flow.
+    pub(super) fn flush_plugin_sidebar_actions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let actions = std::mem::take(&mut self.plugin_sidebar_actions);
+        for action in actions {
+            match action {
+                PluginSidebarAction::OpenTab { kind, provider_id, options } => {
+                    let params = options.get("params").cloned().unwrap_or(Value::Null);
+                    match kind.as_str() {
+                        "terminal" => {
+                            let shell_path = params.get("shellPath").and_then(Value::as_str).map(str::to_owned);
+                            self.open_terminal(shell_path, window, cx);
+                        }
+                        "browser" => {
+                            let url = params.get("url").and_then(Value::as_str);
+                            self.open_browser_at(url, window, cx);
+                        }
+                        _ => {
+                            if let Some(entry) = mirrored_tab_entry(provider_id.as_deref(), &kind) {
+                                self.open_mirrored_plugin_tab(entry, Some(kind.clone()), window, cx);
+                            } else if kind == "files" {
+                                self.open_files_command(window, cx);
+                            }
+                        }
+                    }
+                }
+                PluginSidebarAction::OpenResource { kind, provider_id, .. } => {
+                    if let Some(kind) = kind
+                        && let Some(entry) = mirrored_tab_entry(provider_id.as_deref(), &kind)
+                    {
+                        self.open_mirrored_plugin_tab(entry, Some(kind), window, cx);
+                    }
+                }
+                PluginSidebarAction::Close { key: Some(key) } => {
+                    let found = self.panels.panes.iter().enumerate().find_map(|(pane, tabs)| {
+                        tabs.tabs.iter().position(|tab| matches!(tab, Tab::Plugin { key: open, .. } if open == &key)).map(|index| (pane, index))
+                    });
+                    if let Some((pane, index)) = found {
+                        self.panels.select_pane(pane);
+                        self.close_tab(index, window, cx);
+                        self.sync_right_width(window);
+                        self.sync_composer(window, cx);
+                    }
+                }
+                PluginSidebarAction::Close { key: None } => {}
+            }
+        }
     }
 
     /// Open a terminal tab, replacing the active Start page.
@@ -3044,13 +3193,20 @@ impl Hero {
             Some(Tab::Terminal(pane)) => pane.into_any_element(),
             Some(Tab::Browser(pane)) => pane.into_any_element(),
             Some(Tab::Chat(chat)) => chat.into_any_element(),
-            Some(Tab::Plugin { key, .. }) => div()
+            Some(Tab::Plugin { key, kind, .. }) => div()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .child(super::plugin_bridge::surface(
+                .child(super::plugin_bridge::surface_with_callbacks(
                     format!("pane-{ix}-{key}"),
-                    serde_json::json!({ "kind": "slot", "slot": "sidebar.right.pane.tab", "key": key }).to_string(),
+                    plugin_sidebar_content({
+                        let mut content = serde_json::json!({ "kind": "slot", "slot": "sidebar.right.pane.tab", "key": key });
+                        if let Some(kind) = kind {
+                            content["tabKind"] = serde_json::json!(kind);
+                        }
+                        content
+                    }),
+                    plugin_sidebar_handler(cx.weak_entity(), Some(key.clone())),
                 ))
                 .into_any_element(),
             _ => {
@@ -3064,9 +3220,10 @@ impl Hero {
                         .flex_1()
                         .min_h_0()
                         .w_full()
-                        .child(super::plugin_bridge::surface(
+                        .child(super::plugin_bridge::surface_with_callbacks(
                             format!("guide-{ix}"),
-                            serde_json::json!({ "kind": "slot", "slot": "sidebar.right.tab.guide" }).to_string(),
+                            plugin_sidebar_content(serde_json::json!({ "kind": "slot", "slot": "sidebar.right.tab.guide" })),
+                            plugin_sidebar_handler(cx.weak_entity(), None),
                         ))
                         .into_any_element()
                 } else {
@@ -3894,7 +4051,7 @@ impl Hero {
                         .text_size(px(14.0))
                         .text_color(p.alias_label_primary)
                         .on_click(cx.listener(move |hero, _, _, cx| {
-                            let tab = Tab::Plugin { key: open_key.clone(), title: open_title.clone() };
+                            let tab = Tab::Plugin { key: open_key.clone(), title: open_title.clone(), kind: None };
                             hero.panels.reveal(tab, true, hero.panels.open);
                             cx.notify();
                         }))
