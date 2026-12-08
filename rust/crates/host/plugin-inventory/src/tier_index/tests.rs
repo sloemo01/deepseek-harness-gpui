@@ -509,7 +509,7 @@ fn hooks_timers_and_providers_keep_a_host_eager() {
         ("export function apply(c){c.provide('sync');c.tools.register({name:'x'})}", BootEvidence::ServiceProvider),
         ("export function apply(c){c.sessions.registerMessageProjection(()=>{});c.tools.register({name:'x'})}", BootEvidence::Interceptor),
         ("export function apply(c){import(c.config.path);c.tools.register({name:'x'})}", BootEvidence::Opaque),
-        ("export function apply(c){}", BootEvidence::NoEntryPoint),
+        ("export function apply(c){console.log(c.config)}", BootEvidence::NoEntryPoint),
     ] {
         let plugin = classify_host(host);
         assert_eq!(plugin.load_mode, LoadMode::Eager, "{host}");
@@ -547,4 +547,73 @@ fn overrides_force_eager_and_survive_refresh() {
     let index = refresh(root.path(), &|_| true).unwrap();
     assert!(index.plugins["subject"].promoted_eager);
     assert_eq!(index.plugins["subject"].effective_load_mode(), LoadMode::Eager);
+}
+
+#[test]
+fn an_empty_apply_with_nothing_else_is_host_inert() {
+    for host in [
+        "export function apply(ctx) {}",
+        "// settings live in the client\nexport const name = 'maze';\nexport function apply(_ctx) { /* nothing */ }\n",
+        "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.apply = void 0;\nfunction apply(ctx) { }\nexports.apply = apply;\n",
+        "export const apply = (ctx) => {};",
+    ] {
+        let plugin = classify_host(host);
+        assert_eq!(plugin.load_mode, LoadMode::HostInert, "{host}: {:?}", plugin.boot_evidence);
+    }
+}
+
+#[test]
+fn anything_beyond_an_empty_apply_is_not_inert() {
+    for host in [
+        // module-level side effects beside an empty apply
+        "setInterval(() => {}, 1000);\nexport function apply(ctx) {}",
+        "import './register.js';\nexport function apply(ctx) {}",
+        "import fs from 'node:fs';\nexport function apply(ctx) {}",
+        "const x = require('./boot');\nexports.apply = function apply() {};",
+        "globalThis.hooked = true; export function apply(ctx) {}",
+        // services, schemas and other plugin forms
+        "export const inject = ['database'];\nexport function apply(ctx) {}",
+        "export const Config = {};\nexport function apply(ctx) {}",
+        "export default class Plugin { constructor(ctx) { ctx.on('agent/pre-step', () => {}) } }",
+        "export default { apply(ctx) {} }",
+        "export function apply(ctx) { ctx.on('agent/pre-step', () => {}) }",
+        // a comment marker inside a string must not hide code
+        "export const name = 'a//b'; setInterval(() => {}, 1);\nexport function apply(ctx) {}",
+        "export const name = 'a/*'; setTimeout(go); /* */ export function apply(ctx) {}",
+        // templates and missing apply
+        "export const name = `x${go()}`;\nexport function apply(ctx) {}",
+        "export const name = 'only-a-name';",
+        "",
+    ] {
+        let plugin = classify_host(host);
+        assert_ne!(plugin.load_mode, LoadMode::HostInert, "{host}");
+    }
+}
+
+#[test]
+fn a_package_without_a_host_half_is_client_only() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("node_modules/subject");
+    fs::create_dir_all(dir.join("lib")).unwrap();
+    fs::write(dir.join("package.json"), r#"{"name":"subject","version":"1.0.0"}"#).unwrap();
+    fs::write(dir.join("lib/client.js"), "export function apply(c){}").unwrap();
+    let plugin = classify_package(&dir);
+    assert_eq!(plugin.load_mode, LoadMode::ClientOnly);
+    assert!(!plugin.needs_node_at_boot);
+}
+
+#[test]
+fn a_declared_but_unbuilt_host_entry_stays_eager() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("node_modules/subject");
+    fs::create_dir_all(dir.join("lib")).unwrap();
+    fs::write(
+        dir.join("package.json"),
+        r#"{"name":"subject","version":"1.0.0","main":"dist/index.js"}"#,
+    )
+    .unwrap();
+    fs::write(dir.join("lib/client.js"), "export function apply(c){}").unwrap();
+    let plugin = classify_package(&dir);
+    assert_eq!(plugin.load_mode, LoadMode::Eager);
+    assert_eq!(plugin.boot_evidence, [BootEvidence::MissingHostEntry]);
 }

@@ -31,9 +31,9 @@ pub const INDEX_FILE: &str = "plugin-tier-index.json";
 /// shell reads; the JSON file is the inspectable debugging projection.
 pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"4";
+const CLASSIFIER_REVISION: &[u8] = b"5";
 const MAX_SOURCE_BYTES: u64 = 8 << 20;
 const MAX_HOST_DEPTH: usize = 4;
 const TOKEN_PREFIXES: [&str; 6] = [
@@ -135,6 +135,15 @@ pub enum LoadMode {
     LazyCandidate,
     /// Confirmed lazy by a recorded activation trace; never set by the scan.
     Lazy,
+    /// No Host half: neither a declared nor a default Host entry exists, and
+    /// the package ships a Web client entry. The Node worker has nothing to
+    /// import.
+    ClientOnly,
+    /// The Host entry provably does nothing when imported and applied: its
+    /// only statements are an empty `apply`, a string `name` and module
+    /// boilerplate, and it imports nothing. Any other statement, import,
+    /// `inject`, `Config` schema, class or default-object form disqualifies it.
+    HostInert,
 }
 
 /// Why the static scan keeps a package eager.
@@ -174,6 +183,9 @@ pub enum BootEvidence {
     Opaque,
     /// No command, tool, provider or route that could wake it.
     NoEntryPoint,
+    /// `main` or `exports` names a Host file that is not in the package,
+    /// typically an uncommitted build output. Eager until it is built.
+    MissingHostEntry,
 }
 
 /// The surface a slot entry or page effect renders on.
@@ -1014,7 +1026,7 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
     };
     let mut host = HostScan::default();
     host.scan(dir, 0);
-    let (load_mode, boot_evidence) = host.load_mode(host_entry(dir, &manifest));
+    let (load_mode, boot_evidence) = host.load_mode(dir, &manifest);
     let client = manifest.get("dsh").and_then(|dsh| dsh.get("client"));
     let mut plugin = PluginTier {
         enabled: true,
@@ -1349,11 +1361,24 @@ impl HostScan {
         }
     }
 
-    /// Eager unless the scan found no boot evidence and some entry point of
-    /// the package's own could wake it.
-    fn load_mode(&mut self, host_entry: bool) -> (LoadMode, Vec<BootEvidence>) {
-        if !host_entry {
+    /// Classifies how the Node worker must activate the package. Only proofs
+    /// loosen the default: `HostInert` needs an entry that is inert statement
+    /// by statement, `ClientOnly` needs no Host entry at all, and
+    /// `LazyCandidate` needs no boot evidence anywhere in the Host code.
+    fn load_mode(&mut self, dir: &Path, manifest: &Value) -> (LoadMode, Vec<BootEvidence>) {
+        let Some(entry) = host_entry_file(dir, manifest) else {
+            if declared_host_entry(manifest).is_some() {
+                return (LoadMode::Eager, vec![BootEvidence::MissingHostEntry]);
+            }
+            if client_entry(dir, manifest).is_some() {
+                return (LoadMode::ClientOnly, Vec::new());
+            }
             return (LoadMode::Eager, Vec::new());
+        };
+        if !self.index_inject
+            && read_source(&entry).is_ok_and(|text| inert_host_entry(&text))
+        {
+            return (LoadMode::HostInert, Vec::new());
         }
         if self.index_inject {
             self.evidence.insert(BootEvidence::IndexInject);
@@ -1373,6 +1398,94 @@ impl HostScan {
         };
         (mode, evidence)
     }
+}
+
+/// The Host entry `main` or `exports` names, whether or not the file exists.
+fn declared_host_entry(manifest: &Value) -> Option<&str> {
+    manifest
+        .get("exports")
+        .and_then(|exports| exports.get(".").or(Some(exports)))
+        .and_then(export_target)
+        .or_else(|| manifest.get("main").and_then(Value::as_str))
+}
+
+/// Statements an inert Host entry may contain, after comments are removed.
+/// Each is a whole statement with no call, import or side effect.
+static INERT_STATEMENT: LazyLock<Regex> = LazyLock::new(|| {
+    let string = r#"(?:'[^'\\\n]*'|"[^"\\\n]*")"#;
+    let params = r"\([\w$\s,:?]*\)";
+    let returns = r"(?:\s*:\s*void)?";
+    Regex::new(&format!(
+        r"^\s*(?:{string}\s*;?|export\s+(?:async\s+)?function\s+apply\s*{params}{returns}\s*\{{\s*\}}|(?:async\s+)?function\s+apply\s*{params}{returns}\s*\{{\s*\}}|export\s+const\s+apply\s*=\s*(?:async\s*)?{params}\s*=>\s*\{{\s*\}}\s*;?|export\s+const\s+name\s*=\s*{string}\s*;?|export\s*\{{\s*apply\s*(?:,\s*name\s*)?\}}\s*;?|Object\.defineProperty\(\s*exports\s*,\s*{string}\s*,\s*\{{\s*value\s*:\s*(?:true|!0)\s*\}}\s*\)\s*;?|exports\.(?:apply|name)\s*=\s*(?:exports\.(?:apply|name)\s*=\s*)?(?:void 0|apply|{string})\s*;?)"
+    ))
+    .expect("valid pattern")
+});
+
+/// Whether importing and applying this Host entry provably does nothing.
+fn inert_host_entry(text: &str) -> bool {
+    let Some(mut rest) = strip_comments(text) else {
+        return false;
+    };
+    let mut applies = false;
+    loop {
+        let trimmed = rest.trim_start_matches(|c: char| c.is_whitespace() || c == ';');
+        if trimmed.is_empty() {
+            return applies;
+        }
+        let Some(found) = INERT_STATEMENT.find(trimmed) else {
+            return false;
+        };
+        applies |= found.as_str().contains("apply");
+        rest = trimmed[found.end()..].to_owned();
+    }
+}
+
+/// Removes comments outside string literals; `None` for template literals or
+/// regex-looking text the scanner will not reason about.
+fn strip_comments(text: &str) -> Option<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' | '"' => {
+                out.push(c);
+                loop {
+                    let next = chars.next()?;
+                    out.push(next);
+                    if next == '\\' {
+                        out.push(chars.next()?);
+                    } else if next == c {
+                        break;
+                    } else if next == '\n' {
+                        return None;
+                    }
+                }
+            }
+            '`' => return None,
+            '/' if chars.peek() == Some(&'/') => {
+                for next in chars.by_ref() {
+                    if next == '\n' {
+                        out.push('\n');
+                        break;
+                    }
+                }
+            }
+            '/' if chars.peek() == Some(&'*') => {
+                chars.next();
+                let mut star = false;
+                loop {
+                    let next = chars.next()?;
+                    if star && next == '/' {
+                        break;
+                    }
+                    star = next == '*';
+                }
+                out.push(' ');
+            }
+            _ => out.push(c),
+        }
+    }
+    Some(out)
 }
 
 /// `:root` custom properties of the shared token families and `@font-face` families.

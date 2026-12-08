@@ -108,3 +108,27 @@ Plan (no rule changes until the corpus can score them):
    code.
 5. A new LoadMode variant bumps SCHEMA_VERSION and CLASSIFIER_REVISION; re-pin
    ~/rescan/bin/classify_package after every classifier change.
+
+## Classifier v5 (schema 3, revision 5)
+
+New verdicts, each set only on proof:
+
+- `host_inert`: the Host entry, with comments removed, holds only an empty
+  `apply`, a string `name` and ESM/CJS boilerplate, and imports nothing.
+  `inject`, `Config`, class or default-object forms, imports, templates or any
+  other statement disqualify it. A loader may skip importing the code, but must
+  keep the plugin row: `dsh-cordis-client-runner` keeps an empty `apply` so its
+  row appears in the Loader.
+- `client_only`: no declared or default Host entry, and a Web client entry exists.
+- `missing-host-entry` evidence: `main`/`exports` names a file that is absent
+  (an uncommitted build). The package stays eager.
+
+Measured on the 340 first-party packages bundled in DSH.app: 269 eager,
+56 host_inert, 15 lazy_candidate. A manual read of the non-`client-ui` inert
+verdicts (cordis-client-runner, session-inspector, message-quotes) found that
+every one is an empty Host half, and their source comments confirm it.
+Adversarial tests cover a module-level timer, side-effect imports, `require`,
+global patches, `inject`, `Config`, class/default-object plugins, and comment
+markers inside strings that hide code.
+Not yet done: per-rule fact output for the market rescan, which needs the
+rescan download to be approved.
