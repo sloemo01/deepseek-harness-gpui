@@ -28,6 +28,18 @@
     if (owner?.tagName !== 'STYLE' || owner.dataset.plugin?.startsWith('@deepseek-ai/dsh-')) continue;
     if (!sheet.disabled) visit(sheet.cssRules);
   }
+  // The bridge pins root paint transparent (GPUI is the page). Read what the
+  // plugin intends: put back its own inline root paint for this synchronous
+  // read, so no frame ever paints it, and restore the hold in `finally`.
+  const held = [];
+  for (const element of [root, body]) {
+    const own = JSON.parse(element.dataset.gpuiRootPaint ?? '{}');
+    for (const property of ['background-color', 'background-image']) {
+      held.push([element, property, element.style.getPropertyValue(property), element.style.getPropertyPriority(property)]);
+      if (own[property]) element.style.setProperty(property, own[property][0], own[property][1]);
+      else element.style.removeProperty(property);
+    }
+  }
   const computed = getComputedStyle(body);
   const rootStyle = getComputedStyle(root);
   const probe = document.createElement('span');
@@ -70,5 +82,9 @@
     return JSON.stringify({ colors, wallpaper });
   } finally {
     probe.remove();
+    for (const [element, property, value, priority] of held) {
+      if (value) element.style.setProperty(property, value, priority);
+      else element.style.removeProperty(property);
+    }
   }
 })

@@ -65,3 +65,55 @@ activation wave (`5fbf94b84`/`c5377926c`/`7db8d26ea`); binary predates
 `4b7e6b754`. Any of the three plugins composed via the claude-style insert
 pattern in `cordis.patch.yml` reproduces it; stock control boots render
 normally, so the occlusion is plugin-triggered.
+
+## Root cause and fix (2026-12-08, VM-measured)
+
+**Cause, machine-verified.** The surface is the plugin-runtime document
+painting its own page. Both web views are native-transparent
+(`setOpaque: NO`, `drawsBackground = NO`), so the white came from content:
+an in-document probe (temporary, not committed) listed every visible element
+painting an opaque background over ≥30% of the viewport. With
+claude-style active it found exactly two: `HTML` and `BODY`, each
+`rgb(255, 255, 255)` across the full 1440×900, neither marked additive.
+claude-style paints the root through attribute-qualified selectors
+(`html[data-dsh-claude-palette…]`, `body[data-dsh-claude-style][data-dsh-claude-palette=claude]:not([data-we-wallpaper])`),
+which outrank the bridge's plain `html, html body { background: transparent }`.
+Hypothesis 1 above is the mechanism; hypothesis 2 explains why the page paints
+only background (the skin's DOM rewrites target the hidden product tree).
+
+**Fix.** `gpui-bridge.ts` pins `background-color: transparent` and
+`background-image: none` as inline `!important` on `<html>` and `<body>` —
+inline important outranks every author rule — and re-asserts the pin when a
+plugin rewrites those inline styles, stashing the plugin's own inline value in
+`data-gpui-root-paint`. GPUI is the page; the runtime document paints only
+plugin widgets. `plugin_theme.js` reads the plugin's *intended* root paint
+(wallpaper `url()` detection) by restoring the stash for its synchronous read
+and re-pinning in `finally`, so no frame ever paints it.
+
+**Verification, packaged app** (`build-dsh-app.sh`, head `7d5abc249` + fix,
+Devin VM macOS 26.6 / 1600×1200 display; counts are `#d97757` ±24):
+
+| Capture | Before | After |
+|---|---:|---:|
+| claude-style, OS-level window | 31 (dock only; window uniform `#ffffff`) | **617** |
+| claude-style, GPUI frame 1440×900 | 586 | 586 |
+| stock, OS-level | 31 | 31 |
+| oracle web client, claude-style, 1440×900 (notice dismissed) | 1,107 | — |
+
+The in-document probe after the fix reports `htmlBg`/`bodyBg` =
+`rgba(0, 0, 0, 0)` and zero full-viewport painters at 3 s and 8 s.
+Theme-reader regression check (real Chrome, bridge hold applied): plugin
+wallpaper `/wall.png` and a stashed inline wallpaper are both read; the
+unmodified reader returns `null` for both (negative control). Existing checks:
+`tsc --noEmit` (apps/web), `gpui-bridge-surfaces.spec.ts` 9/9,
+`plugin_theme_native` 2/2.
+
+**What this does not close.** The token hoist now reaches the visible window
+(brand mark, Preview chip, send button, folder icon recolor), but the Claude
+*shell* — `✳ Claude` brand mark, pixel crab, Anthropic Sans, `Accept edits`
+composer — is still absent natively: those are slot/overlay mechanisms (brand
+mark slots, body overlays anchored to the composer), queue items P0 #4 / P1.
+codex-ui and liang-skin were not re-measured in this pass.
+
+Evidence: `occlusion-fix/` — oracle, native before/after OS captures, GPUI
+frame, stock control.

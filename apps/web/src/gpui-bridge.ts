@@ -93,10 +93,48 @@ function overlayHitRects(): HitRect[] {
   return rects
 }
 
+/**
+ * Page paint the runtime document must never show: GPUI is the page, so the
+ * root elements stay transparent whatever a plugin's stylesheet says. Inline
+ * `!important` outranks every author rule (skins such as claude-style paint
+ * `body[data-…]` with more specific selectors than any plain override).
+ */
+const ROOT_PAINT = { 'background-color': 'transparent', 'background-image': 'none' } as const
+/** Dataset key holding a plugin's own inline root paint, for the theme reader. */
+const ROOT_PAINT_STASH = 'gpuiRootPaint'
+
+function holdRootPaint(element: HTMLElement): void {
+  const stash = JSON.parse(element.dataset[ROOT_PAINT_STASH] ?? '{}') as Record<string, [string, string]>
+  let changed = false
+  for (const [property, held] of Object.entries(ROOT_PAINT)) {
+    const value = element.style.getPropertyValue(property)
+    const priority = element.style.getPropertyPriority(property)
+    if (value === held && priority === 'important') continue
+    if (value === '') delete stash[property]
+    else stash[property] = [value, priority]
+    element.style.setProperty(property, held, 'important')
+    changed = true
+  }
+  if (changed) element.dataset[ROOT_PAINT_STASH] = JSON.stringify(stash)
+}
+
+function installRootPaintHold(): void {
+  const hold = (): void => {
+    holdRootPaint(document.documentElement)
+    holdRootPaint(document.body)
+  }
+  hold()
+  const observer = new MutationObserver(hold)
+  for (const root of [document.documentElement, document.body]) {
+    observer.observe(root, { attributes: true, attributeFilter: ['style'] })
+  }
+}
+
 function installOverlayHitPush(): void {
   const transparent = document.createElement('style')
-  transparent.textContent = 'html, html body { background: transparent; overflow: hidden; }'
+  transparent.textContent = 'html, html body { overflow: hidden; }'
   document.head.append(transparent)
+  installRootPaintHold()
   let scheduled = false
   let last = ''
   const publish = (): void => {
