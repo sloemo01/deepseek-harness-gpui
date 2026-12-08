@@ -2078,6 +2078,7 @@ dependencies = [
  "dsh-boot-app-boot",
  "dsh-boot-cmdline",
  "dsh-boot-config-editor",
+ "dsh-boot-hmr",
  "dsh-boot-plugin-manager",
  "dsh-bundle-web-app",
  "dsh-client-connection",

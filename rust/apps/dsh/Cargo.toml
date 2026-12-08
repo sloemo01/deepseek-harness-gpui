@@ -31,6 +31,7 @@ dsh-app-cli = { path = "../cli" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
+dsh-boot-hmr = { path = "../../crates/boot/hmr" }
 dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }

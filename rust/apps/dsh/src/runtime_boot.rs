@@ -391,6 +391,110 @@ impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for Desktop
     }
 }
 
+/// `@deepseek-ai/dsh-hmr` on the desktop: the native profile watcher
+/// (`dsh_boot_hmr`) over the same live reconcile the plugin manager uses, so
+/// editing the profile manifest or patches reloads the profile without a
+/// restart. Module roots stay opt-in (`root: []` in dsh-base), so module
+/// replacement is not offered.
+struct DesktopHmrFactory {
+    options: RuntimeBootOptions,
+    profile_dir: PathBuf,
+}
+
+impl dsh_vendor_loader::units::u101b::NativeFactory for DesktopHmrFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _config: serde_json::Value) -> Result<Arc<dyn dsh_cordis::Plugin>> {
+        Ok(Arc::new(DesktopHmrPlugin {
+            options: self.options.clone(),
+            profile_dir: self.profile_dir.clone(),
+        }))
+    }
+}
+
+struct DesktopHmrPlugin {
+    options: RuntimeBootOptions,
+    profile_dir: PathBuf,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for DesktopHmrPlugin {
+    fn name(&self) -> &'static str {
+        "hmr"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+        use dsh_boot_hmr::units::u100a::{HmrPlugin, ProfileFiles, WatchConfig};
+        let reload = DesktopLiveProfileReload {
+            options: self.options.clone(),
+            services: ctx.weak_services(),
+            exclusive: tokio::sync::Mutex::new(()),
+        };
+        let dir = &self.profile_dir;
+        let patches = ["cordis.yml", "cordis.patch.yml"]
+            .iter()
+            .map(|name| dir.join(name))
+            .collect();
+        HmrPlugin {
+            runtime: Arc::new(DesktopHmrRuntime(reload)),
+            config: WatchConfig {
+                base: dir.clone(),
+                roots: Vec::new(),
+                ignored: Vec::new(),
+                debounce: std::time::Duration::from_millis(300),
+                interval: std::time::Duration::from_secs(1),
+                profile: Some(ProfileFiles {
+                    manifest: dir.join("package.json"),
+                    patches,
+                    started_bundles: Vec::new(),
+                }),
+            },
+        }
+        .apply(ctx)
+        .await
+    }
+}
+
+struct DesktopHmrRuntime(DesktopLiveProfileReload);
+
+#[dsh_prelude::async_trait]
+impl dsh_boot_hmr::units::u100a::Runtime for DesktopHmrRuntime {
+    async fn loaded_modules(&self) -> Result<Option<dsh_boot_hmr::units::u100a::ModuleGraph>> {
+        Ok(None)
+    }
+
+    async fn invalidate_manifest(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+
+    async fn reconcile(
+        &self,
+        required: &[String],
+        _: &dsh_boot_hmr::units::u100a::Replacement,
+    ) -> Result<dsh_boot_hmr::units::u100a::Reconciliation> {
+        use dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade as _;
+        let (warnings, _) = self.0.reconcile_profile(required).await.map_err(|error| anyhow!(error))?;
+        Ok(dsh_boot_hmr::units::u100a::Reconciliation {
+            warnings,
+            ..Default::default()
+        })
+    }
+
+    async fn refresh_path(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+
+    async fn reload_modules(&self, _: &dsh_boot_hmr::units::u100a::Replacement) -> Result<()> {
+        Ok(())
+    }
+
+    async fn request_restart(&self) -> Result<()> {
+        Ok(())
+    }
+}
+
 fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
     if let Some(directory) = &options.profile_directory {
         return compose_directory_profile(
@@ -716,6 +820,15 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         "@deepseek-ai/dsh-plugin-manager",
         Arc::new(PluginManagerNativeFactory::default()),
     );
+    if options.profile_name == "desktop" {
+        registry.register_default(
+            "@deepseek-ai/dsh-hmr",
+            Arc::new(DesktopHmrFactory {
+                options: options.clone(),
+                profile_dir: composition.directory.clone(),
+            }),
+        );
+    }
     registry.register_default(
         "@deepseek-ai/dsh-plugin-manager/tools",
         Arc::new(PluginManagerToolNativeFactory::default()),
