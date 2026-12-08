@@ -189,14 +189,14 @@ fn directory_identity(dir: &Path) -> Value {
             return Value::Null;
         };
         let name = entry.file_name().to_string_lossy().into_owned();
-        // The write lease is an `flock` target whose bytes are never read; taking
-        // it (opening a Session) refreshes its times without changing the log.
-        let identity = if name == LEASE_FILENAME {
-            json!([metadata.len()])
-        } else {
-            identity(&metadata)
-        };
-        entries.push((name, identity));
+        // The write lease is an `flock` target whose bytes are never read.
+        // Its presence says whether a Session is open, not which log-derived
+        // row the log contains, so opening or closing a Session must not
+        // invalidate an otherwise verified row.
+        if name == LEASE_FILENAME {
+            continue;
+        }
+        entries.push((name, identity(&metadata)));
     }
     entries.sort_by(|left, right| left.0.cmp(&right.0));
     json!([dir.to_string_lossy(), entries])
@@ -222,12 +222,91 @@ pub fn composition_fingerprint(inputs: &Value) -> Option<String> {
     )
 }
 
+#[cfg(target_os = "macos")]
+fn parse_macho_uuid(bytes: &[u8]) -> Option<[u8; 16]> {
+    use std::convert::TryInto as _;
+
+    let magic = u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?);
+    let (header_len, command_offset) = match magic {
+        0xfeedfacf => (32usize, 16usize),
+        0xfeedface => (28usize, 16usize),
+        _ => return None,
+    };
+    let command_count = u32::from_le_bytes(
+        bytes
+            .get(command_offset..command_offset + 4)?
+            .try_into()
+            .ok()?,
+    ) as usize;
+    let commands_len = u32::from_le_bytes(
+        bytes
+            .get(command_offset + 4..command_offset + 8)?
+            .try_into()
+            .ok()?,
+    ) as usize;
+    if commands_len > 1024 * 1024 || bytes.len() < header_len + commands_len {
+        return None;
+    }
+    let mut offset = header_len;
+    for _ in 0..command_count {
+        let command = u32::from_le_bytes(bytes.get(offset..offset + 4)?.try_into().ok()?);
+        let len = u32::from_le_bytes(bytes.get(offset + 4..offset + 8)?.try_into().ok()?) as usize;
+        if len < 8 || offset + len > header_len + commands_len {
+            return None;
+        }
+        if command == 0x1b && len == 24 {
+            return bytes.get(offset + 8..offset + 24)?.try_into().ok();
+        }
+        offset += len;
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn macho_uuid(path: &Path) -> Option<String> {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut header = [0u8; 32];
+    file.read_exact(&mut header).ok()?;
+    let magic = u32::from_le_bytes(header.get(..4)?.try_into().ok()?);
+    let header_len = match magic {
+        0xfeedfacf => 32usize,
+        0xfeedface => 28usize,
+        _ => return None,
+    };
+    let commands_len = u32::from_le_bytes(header.get(20..24)?.try_into().ok()?) as usize;
+    if commands_len > 1024 * 1024 {
+        return None;
+    }
+    let mut bytes = vec![0u8; header_len + commands_len];
+    file.seek(SeekFrom::Start(0)).ok()?;
+    file.read_exact(&mut bytes).ok()?;
+    let uuid = parse_macho_uuid(&bytes)?;
+    Some(
+        uuid.iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+    )
+}
+
+fn executable_identity(path: &Path) -> Value {
+    #[cfg(target_os = "macos")]
+    if let Some(uuid) = macho_uuid(path) {
+        // `LC_UUID` is embedded in the executable, so replacing the app with
+        // a byte-identical clone does not invalidate verified rows.
+        return json!(["macho-uuid", uuid]);
+    }
+    std::fs::metadata(path)
+        .map(|metadata| json!([path.to_string_lossy(), identity(&metadata)]))
+        .unwrap_or(Value::Null)
+}
+
 fn build_identity() -> &'static Value {
     static BUILD: OnceLock<Value> = OnceLock::new();
     BUILD.get_or_init(|| {
         std::env::current_exe()
-            .and_then(|path| Ok((std::fs::metadata(&path)?, path)))
-            .map(|(metadata, path)| json!([path.to_string_lossy(), identity(&metadata)]))
+            .map(|path| executable_identity(&path))
             .unwrap_or(Value::Null)
     })
 }
@@ -253,5 +332,26 @@ mod tests {
         let changed = json!({ "permissions": "other" });
         assert!(!index.record_profile("a", &keys, &changed));
         assert_eq!(index.profile("a"), Some((keys, changed)));
+    }
+
+    #[test]
+    fn a_write_lease_does_not_change_a_row_key() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("session.v4.jsonl.zstd"), b"log").unwrap();
+        let without_lease = directory_identity(dir.path());
+        std::fs::write(dir.path().join(LEASE_FILENAME), b"").unwrap();
+        assert_eq!(without_lease, directory_identity(dir.path()));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macho_identity_survives_a_byte_identical_rename() {
+        let exe = std::env::current_exe().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let clone = dir.path().join("clone");
+        std::fs::hard_link(&exe, &clone).unwrap();
+        let identity = executable_identity(&exe);
+        assert_eq!(identity, executable_identity(&clone));
+        assert_eq!(identity[0], json!("macho-uuid"));
     }
 }
