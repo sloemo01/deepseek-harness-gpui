@@ -68,3 +68,43 @@ A market-wide split was not measured. The committed market scan data holds only
 aggregate counts plus a per-repo bucket and dependency tags, and no per-repo
 Host source or signals were kept. Producing the split needs a new scan, which
 the never-rescan rule forbids unless the user lifts it.
+
+## Corpus findings and classifier v5 plan (2026-12-08)
+
+State of the code: no app code reads `load_mode` / `effective_load_mode` /
+`needs_node_at_boot`, and nothing writes `promoted_eager`. The lazy loader,
+runtime promotion and registration-snapshot replay are designed here, not built.
+A smarter classifier changes app behaviour only once the loader consumes it.
+
+Rescan v1 (stopped at 3,250 of 29,454 repos, ~9.9 GB): 4,321 package.json
+dirs, 4,270 eager / 51 lazy-candidate. The figures are contaminated and must not
+be quoted as plugin accuracy:
+- 1,642 "eager with no evidence" are `load_mode` returning Eager whenever the host
+  entry is absent. They mix non-plugins (fixtures, vendor/, examples/,
+  node_modules.bak), plugins whose built dist/ or lib/ is not committed or was
+  over the 1 MiB filter (these must stay eager), and true client-only plugins.
+- 461 are eager on `no-entry-point` alone. Sampled false alarms: dsh-maze
+  (`export function apply(): void {}`) and dsh-chat-ux (built apply is empty;
+  its own comment says the host half only declares a settings schema). Both also
+  carry `dsh.bundle.patch`, so their real rows live in cordis.patch.yml.
+
+Plan (no rule changes until the corpus can score them):
+1. Rescan v2 records raw facts, not only the verdict: plugin markers (`dsh`
+   field, `dsh-plugin` keyword), declared host entry and whether it exists,
+   blobs dropped by the size filter, per-rule hits, commands/tools/providers/
+   routes found, `apply` shape, bundle-patch rows. Dedupe forks by digest.
+   Load mode becomes a pure function over facts, re-scored offline.
+2. Candidate classes, each gated by adversarial fixtures:
+   - ClientOnly: a genuine plugin with no host entry declared (not missing).
+   - HostInert: empty `apply`, no top-level side effects or side-effect
+     imports, no class/default-object plugin form, no inject-driven behaviour.
+     Classified per mounted bundle-patch row, not per package main. Whether the
+     settings schema needs a one-time module load (snapshot) is to be confirmed
+     against the oracle settings service and the bridge's inspect_plugin.
+3. service-provider and event-hook policy stays unchanged until the loader's
+   proxy and replay exist; record the names as facts only.
+4. "Never wrongly lazy" is scored against what first-party and installed rows
+   actually register in the worker at activation, never by running downloaded
+   code.
+5. A new LoadMode variant bumps SCHEMA_VERSION and CLASSIFIER_REVISION; re-pin
+   ~/rescan/bin/classify_package after every classifier change.
