@@ -195,12 +195,15 @@ const MIRROR_INJECT: Partial<Record<MappedSlot, object>> = {
 }
 
 /** Child declarations of the runtime outlet: one root-scoped mirror per mapped slot. */
-export function mirrorChildren(): Record<string, { kind: string; scope: 'root' | 'session'; inject?: object }> {
-  return Object.fromEntries(Object.entries(MAPPED_SLOTS).map(([slot, kind]) => {
-    const inject = MIRROR_INJECT[slot as MappedSlot]
-    const scope = SESSION_SLOTS.has(slot as MappedSlot) ? 'session' as const : 'root' as const
-    return [mirrorKey(slot as MappedSlot), { kind, scope, ...inject === undefined ? {} : { inject } }]
-  }))
+export function mirrorChildren(extra: Record<string, { kind: string; scope: 'root' | 'session' }> = {}): Record<string, { kind: string; scope: 'root' | 'session'; inject?: object }> {
+  return {
+    ...Object.fromEntries(Object.entries(MAPPED_SLOTS).map(([slot, kind]) => {
+      const inject = MIRROR_INJECT[slot as MappedSlot]
+      const scope = SESSION_SLOTS.has(slot as MappedSlot) ? 'session' as const : 'root' as const
+      return [mirrorKey(slot as MappedSlot), { kind, scope, ...inject === undefined ? {} : { inject } }]
+    })),
+    ...extra,
+  }
 }
 
 /**

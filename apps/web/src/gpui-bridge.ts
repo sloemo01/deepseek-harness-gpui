@@ -369,6 +369,133 @@ function installProvenancePatch(graph: WebBootGraph): void {
   registrationQueue.load = registration => { load(wrapRegistration(registration, marketIds)) }
 }
 
+const SLIM_CORE_ENTRIES = new Set([
+  CLIENT_MODULES_ID,
+  '@deepseek-ai/dsh-api-session-controller',
+  '@deepseek-ai/dsh-client-ui-renderer',
+  '@deepseek-ai/dsh-client-ui-layout',
+  '@deepseek-ai/dsh-client-ui-session',
+  '@deepseek-ai/dsh-client-ui-session-status',
+  '@deepseek-ai/dsh-client-ui-chat',
+  '@deepseek-ai/dsh-client-ui-sidebar',
+])
+
+type SlimSlotSpec = { kind: string; scope: 'root' | 'session' }
+
+/** Slots declared by product leaf entries Slim Anchor omits. */
+const SLIM_SLOT_DECLARERS: Readonly<Record<string, Record<string, SlimSlotSpec>>> = {
+  '@deepseek-ai/dsh-client-ui-approval': {
+    'conversation.approval.detail': { kind: 'single', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-deliverables': {
+    'deliverables.file.actions': { kind: 'list', scope: 'session' },
+    'deliverables.review.file.actions': { kind: 'list', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-model-selection': {
+    'conversation.input.model.label': { kind: 'single', scope: 'session' },
+    'conversation.input.model.options': { kind: 'list', scope: 'session' },
+    'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-plugin-manager': {
+    'plugins.add.actions': { kind: 'list', scope: 'root' },
+    'plugins.tab': { kind: 'list', scope: 'root' },
+    'plugins.item': { kind: 'list', scope: 'root' },
+    'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
+    'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
+    'plugins.row.config': { kind: 'keyed', scope: 'root' },
+    'plugins.detail.actions': { kind: 'list', scope: 'root' },
+    'plugins.detail.badge': { kind: 'list', scope: 'root' },
+    'plugins.detail.section': { kind: 'list', scope: 'root' },
+  },
+  '@deepseek-ai/dsh-client-ui-settings-account': {
+    'settings.launcher.notifications': { kind: 'single', scope: 'root' },
+  },
+  '@deepseek-ai/dsh-client-ui-settings-general': {
+    'settings.action': { kind: 'list', scope: 'root' },
+    'settings.close': { kind: 'single', scope: 'root' },
+    'settings.general.item': { kind: 'list', scope: 'root' },
+    'settings.header': { kind: 'single', scope: 'root' },
+    'settings.launcher': { kind: 'single', scope: 'root' },
+    'settings.onboarding': { kind: 'list', scope: 'root' },
+    'settings.section': { kind: 'list', scope: 'root' },
+    'settings.section.icon': { kind: 'list', scope: 'root' },
+    'settings.trigger': { kind: 'single', scope: 'root' },
+  },
+  '@deepseek-ai/dsh-client-ui-settings-models': {
+    'settings.models.footer': { kind: 'list', scope: 'root' },
+    'settings.models.provider-card': { kind: 'keyed', scope: 'root' },
+    'settings.models.sign-in': { kind: 'single', scope: 'root' },
+  },
+  '@deepseek-ai/dsh-client-ui-sidebar-documentpreview': {
+    'sidebar.right.tab.document': { kind: 'keyed', scope: 'session' },
+    'sidebar.right.tab.document.action': { kind: 'keyed', scope: 'session' },
+    'sidebar.right.tab.document.actions': { kind: 'list', scope: 'session' },
+    'sidebar.right.tab.document.office.pdf': { kind: 'keyed', scope: 'session' },
+    'sidebar.right.tab.document.unpreviewable': { kind: 'list', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-sidebar-files': {
+    'sidebar.right.tab.files.actions': { kind: 'list', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-subagent': {
+    'sidebar.chat.conversation': { kind: 'single', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-tool': {
+    'tool.call.images': { kind: 'single', scope: 'session' },
+    'tool.call.toolview': { kind: 'keyed', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-trajectory': {
+    'conversation.trajectory.images': { kind: 'single', scope: 'session' },
+  },
+  '@deepseek-ai/dsh-client-ui-user-questions': {
+    'conversation.plan-review.actions': { kind: 'list', scope: 'session' },
+  },
+}
+
+interface SlimGraph {
+  graph: WebBootGraph
+  omitted: ReadonlySet<string>
+}
+
+/**
+ * Remove product-only leaf entries from the hidden runtime while keeping the
+ * core service/slot owners and every market entry, closed over declared inject
+ * edges. Batch URLs still carry their original code; activation is what Slim
+ * Anchor avoids here, so dormant factories can be pruned without materializing.
+ */
+function slimBootGraph(graph: WebBootGraph): SlimGraph {
+  const rows = new Map(graph.entries.map(row => [row.id, row]))
+  const keep = new Set<string>()
+  for (const row of graph.entries) {
+    if (SLIM_CORE_ENTRIES.has(row.id) || !row.id.startsWith('@deepseek-ai/')) keep.add(row.id)
+  }
+  for (let changed = true; changed;) {
+    changed = false
+    for (const id of [...keep]) {
+      for (const dependency of rows.get(id)?.inject ?? []) {
+        if (rows.has(dependency) && !keep.has(dependency)) {
+          keep.add(dependency)
+          changed = true
+        }
+      }
+    }
+  }
+  const entries = graph.entries.filter(row => keep.has(row.id))
+  const batches = graph.batches
+    .map(batch => ({ ...batch, entries: batch.entries.filter(id => keep.has(id)) }))
+    .filter(batch => batch.entries.length > 0)
+  return {
+    graph: { ...graph, entries, batches },
+    omitted: new Set(graph.entries.map(row => row.id).filter(id => !keep.has(id))),
+  }
+}
+
+/** Declarations needed only when their product owner is one of the omitted entries. */
+function slimFallbackChildren(omitted: ReadonlySet<string>): Record<string, SlimSlotSpec> {
+  return Object.fromEntries(Object.entries(SLIM_SLOT_DECLARERS).flatMap(([owner, slots]) => (
+    omitted.has(owner) ? Object.entries(slots) : []
+  )))
+}
+
 /**
  * Read the Host's composed client graph. The page's `<base>` is the site root,
  * where Host routes live.
@@ -398,7 +525,8 @@ async function boot(ctx: Context): Promise<void> {
   const isolation = document.createElement('style')
   isolation.textContent = 'body > div:not(#root):not(#dsh-plugin-surface):not(#dsh-plugin-host):not(#dsh-plugin-titles):has([role="dialog"][aria-modal="true"]) { display: none !important; }'
   document.head.append(isolation)
-  const graph = await readGraph()
+  const slim = slimBootGraph(await readGraph())
+  const graph = slim.graph
   const modules = createClientModuleSystem(
     registrationQueue as unknown as ClientModuleLoaderTarget,
     { id: CLIENT_MODULES_ID, exports: modulesClient },
@@ -434,7 +562,7 @@ async function boot(ctx: Context): Promise<void> {
       name: 'gpui.bridge.outlet',
       id: 'gpui.plugin-bridge',
       registrant: BRIDGE_REGISTRANT,
-      children: { ...mirrorChildren(), [SETTINGS_MIRROR_SLOT]: { kind: 'list', scope: 'root' } },
+      children: { ...mirrorChildren(slimFallbackChildren(slim.omitted)), [SETTINGS_MIRROR_SLOT]: { kind: 'list', scope: 'root' } },
     } as never,
     BridgeOutlet as never,
   ) as never)
