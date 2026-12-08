@@ -2922,6 +2922,9 @@ impl AgentTurnComposer {
                 services.compaction.clone(),
                 services.preset_registry.clone(),
             );
+            // `/compact` may be the agent's first compaction touch: bind the
+            // resolver now instead of waiting for a model-step hook.
+            let _ = host.current();
             compaction_registrations.push(hooks.register_pre_step(
                 Some(agent.scope_key()),
                 Arc::new(super::compaction::CompactionPreStepListener(host.clone())),

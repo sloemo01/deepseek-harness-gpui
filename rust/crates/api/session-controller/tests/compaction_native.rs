@@ -182,13 +182,37 @@ fn kinds(agent: &Agent) -> Vec<String> {
         .collect()
 }
 
-fn install(agent: &Arc<Agent>, model: Arc<OverflowModel>) -> Arc<AgentTurnComposer> {
+fn install_with_compaction(
+    agent: &Arc<Agent>,
+    model: Arc<OverflowModel>,
+    settings: Arc<CompactionSettings>,
+) -> Arc<AgentTurnComposer> {
     let services =
         TurnCompositionServices::new(Arc::new(SharedModel(model)), Arc::new(ToolRegistry::new()))
-            .with_compaction(Arc::new(CompactionSettings::new(
-                BasicCompactionConfig::default(),
-            )));
+            .with_compaction(settings);
     AgentTurnComposer::install(agent.clone(), services)
+}
+
+fn install(agent: &Arc<Agent>, model: Arc<OverflowModel>) -> Arc<AgentTurnComposer> {
+    install_with_compaction(
+        agent,
+        model,
+        Arc::new(CompactionSettings::new(BasicCompactionConfig::default())),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn manual_compaction_engine_is_registered_when_the_composer_installs() {
+    let agent = seeded_agent("compaction-manual-registration");
+    let model = Arc::new(OverflowModel {
+        conversation_calls: AtomicUsize::new(0),
+        overflow_always: false,
+        overflowed: Default::default(),
+        summaries: Mutex::new(Vec::new()),
+    });
+    let settings = Arc::new(CompactionSettings::new(BasicCompactionConfig::default()));
+    let _composer = install_with_compaction(&agent, model, settings.clone());
+    assert!(settings.engine_for_agent(agent.id().as_str()).is_some());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
