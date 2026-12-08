@@ -61,6 +61,40 @@ talk-map, then the seven boot-clean idlers.
 | talk-map | Clicking footer action opens ReactFlow map; dragging nodes never drops capture; clicking a node navigates GPUI to that session/message |
 | dsh-media-desk | **Out of scope** — broken in oracle itself (unsatisfied service dependency) |
 
+## Native acceptance verification — batch 1 results (post-activation head)
+
+Measured in the packaged app rebuilt at `4f5ff84d8` + activation wave
+(`5fbf94b84`/`c5377926c`/`7db8d26ea`), one real Command Code turn per plugin
+(`deepseek/deepseek-v4.1-flash`, completed in every run), OS-level
+`screencapture` evidence machine-checked against oracle probes of the same
+plugins. Native captures: `market-top10/acceptance-native/<slug>/`; oracle
+references: `market-top10/acceptance-oracle/<slug>.png`.
+
+| Plugin | Acceptance verdict | Machine/visual evidence |
+|---|---|---|
+| claude-style | **FAIL** | Exact-`#d97757` accent pixels (quarter-sampled, tolerance 25): **5** native (noise level) vs **617** oracle. No asterisk branding, no Anthropic Sans, no crab mascot in any capture. Consistent with the tier-0 token-hoist negative control (`VISUAL-DELTA-AUDIT.md`): the hoist chain is empirically broken at this head. |
+| whale-widget | **PARTIAL PASS** | The mascot canvas **renders** bottom-right in the native OS capture at the same position oracle shows — the first overlay plugin with positive native evidence at any head. Drag-across-occlusion-holes and click-popover interaction rows remain untested (require input injection, not yet automated). |
+| codex-ui | **FAIL** | A blank white borderless surface occludes the entire app window in both mid-turn and final captures — a surface exists but renders no content. No glass gradient, no width-var effect, no input-history behavior observable. Up-arrow/IME rows untested. |
+| liang-skin | **FAIL** | Gold `#c19a49` pixels: **0** native vs **614** oracle. The capture shows a blank light-gray occlusion surface instead of the app — no imperial-gold accent, no glass cards, no settings mount observable. |
+| genui | **FAIL** | Decisive visual: the model returned a fenced `dsh-ui` JSON block and the native transcript renders it as a plain code block with raw JSON text — no GenUI stat card. `conversation.input.left` toggle not observable. Same raw-fence failure as previous heads. |
+| whale-girl | **FAIL** | App renders correctly (turn completes) but no mascot sprite anywhere in any capture; oracle shows the pet bottom-right. Settings `settings.plugin.item` config row untested. |
+
+**Cross-cutting pattern (new at this head):** the three destructive skin/theme
+plugins (claude-style, codex-ui, liang-skin) each produce a **blank opaque
+occlusion surface** covering the app window — captured at OS level, so this is
+user-visible truth, not a frame-capture artifact. The prime suspect for the
+build lanes: the plugin-runtime WKWebView surface compositing **opaque**
+instead of transparent/punch-through when a skin plugin activates. Whale-widget
+escapes this because its mascot renders inside that same surface as visible
+content — implying the surface chain (runtime boot → client entry execution →
+canvas paint) **partially works**, and what is broken is (a) the
+transparency/occlusion compositing and (b) the tier-0 token hoist that feeds
+native chrome. This narrows the fix surface considerably.
+
+**Interaction-required acceptance rows** (dragging, popovers, Up-arrow history,
+settings mounts, IME safety) are not yet covered by this harness — they need
+input injection automation, queued next.
+
 ## Executive matrix
 
 
