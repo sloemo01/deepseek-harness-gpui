@@ -1,0 +1,11 @@
+supervised / release / cold (milliseconds):
+  process.start            median=435.0 p90=929 n=10
+  frame.first.presented    median=1052.0 p90=2269 n=10
+  input.ready              median=983.5 p90=2149 n=10
+  focus.ready              median=1196.0 p90=2468 n=10
+  shell.live               median=1198.0 p90=3389 n=10
+  content.live             median=1211.0 p90=3410 n=10
+  content.followed         median=2602.0 p90=4784 n=10
+  client RSS (KiB)         median=163120.0 p90=163520 n=10
+  host_tree RSS (KiB)      median=141008.0 p90=141680 n=10
+launch-bench (supervised): warm run 8: missing required launch marks: focus.ready, shell.live, content.followed
