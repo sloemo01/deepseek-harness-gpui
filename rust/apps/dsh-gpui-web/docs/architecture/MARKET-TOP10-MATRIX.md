@@ -28,7 +28,42 @@ The oracle is the rendering reference, not a claim that every oracle behavior is
 - **Memory is a whole-tree physical footprint, not marginal plugin heap cost.** In the current embedded-Host build there is no separate `dsh` process. Every plugin case had exactly one small `com.apple.WebKit.WebContent` process at both sample points (about 15–16 MiB at end state), while the end-state sample is still taken with Settings open. Because that WebContent is the plugin runtime loading a 404 page in the default embedded Host, these numbers measure the broken-runtime state; they validate process consolidation but **cannot** validate memory cost under functioning plugin surfaces.
 - `pluginUnhosted` is not used as per-plugin evidence in the default embedded matrix: it contains many first-party pending slots and does not reliably identify the registrant there. In the child-Host control, only entries that explicitly name the market module are cited.
 
+## Behavioral acceptance criteria (from FORENSIC-DYNAMIC-TRACES.md §2)
+
+Since `4f5ff84d8` the pass/fail bar per plugin is the observable Oracle runtime
+contract below — a plugin counts as supported only when every behavior in its
+row passes in the packaged native app, screenshot-verified against oracle.
+Verification status is tracked in the acceptance-evidence column of the
+executive matrix rows and in `acceptance/` evidence artifacts as they land.
+
+Priority order (matrix-lane verification order): claude-style, whale-widget,
+codex-ui, liang-skin, genui, whale-girl, windows-mcp, modlens, ds-harness-remote,
+dsh-pocket, bili-scroll, wallpaper-engine, better-sidebar, plugin-hub, marktext,
+talk-map, then the seven boot-clean idlers.
+
+| Plugin | Behavioral acceptance spec (oracle contract) |
+|---|---|
+| claude-style | Terracotta `#d97757` brand accent, Anthropic Sans font applied globally, brand mark replaced, composer mascot visible & draggable without losing capture |
+| whale-widget | Floating bottom-right whale canvas renders above GPUI, snaps on drag across sidebar/dock occlusion holes, opens quick-edit popover on click |
+| codex-ui | Translucent glass gradient background visible, composer/chat width vars applied, Up-arrow composer history recall fires with IME composition safety |
+| liang-skin | Imperial gold `#c19a49` accent + translucent `rgba(30,27,25,0.58)` glass cards + `settings.general.item` controls + live `[data-chat-running]` canvas particles |
+| genui | `conversation.input.left` toggle mounts in composer AND interactive GenUI cards render inside `tool.call.toolview` during tool turns |
+| whale-girl | Floating pet sprite animates and drags cleanly across GPUI regions + config UI mounts in `settings.plugin.item` |
+| windows-mcp | `conversation.input.left` control mounts and full-viewport overlay (`z=2147483000`) receives clicks without being clipped |
+| modlens | Document paste events reach plugin handler + `settings.plugin.item` renders |
+| ds-harness-remote | Footer action button renders in left sidebar and opens remote-control UI |
+| dsh-pocket | Footer action button renders and tunnel-restore status displays |
+| bili-scroll | Composer left-slot control mounts and tracks document visibility |
+| wallpaper-engine | Opening Settings → General / Wallpaper Engine mounts controls; enabling video/WebGL wallpaper renders behind GPUI via `UNDERLAY_VIEW` |
+| better-sidebar | All tiles (`Files`, `New terminal`, `Browser`, `Git`) present and clicking each dispatches via `ctx.sidebarRight` to open the native GPUI panel |
+| plugin-hub | Opening Settings → Plugin Hub lists full native plugin roster (`ctx.loader.entries`) and installs/updates plugins cleanly |
+| marktext | Clicking any `.md` file in GPUI Files panel routes via `ctx.documentPreviews` / `ctx.sidebarRightTabs` into MarkText's live WYSIWYG tab |
+| talk-map | Clicking footer action opens ReactFlow map; dragging nodes never drops capture; clicking a node navigates GPUI to that session/message |
+| dsh-media-desk | **Out of scope** — broken in oracle itself (unsatisfied service dependency) |
+
 ## Executive matrix
+
+
 
 | Plugin | Market stars / tested package | Oracle reference | Packaged-native verdict | Exact missing or failing mechanism | Tier | Walls exercised |
 |---|---:|---|---|---|---|---|
