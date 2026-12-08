@@ -97,10 +97,12 @@ fn main() {
         dsh_gpui_web::run_native(url, cookie, runtime.handle().clone(), move || drop(runtime));
         return;
     }
+    dsh_gpui_web::mark("launch.claim.start");
     let mut launch = match launch::Launch::claim() {
         launch::Startup::Owner(launch) => launch,
         launch::Startup::Forwarded => return,
     };
+    dsh_gpui_web::mark("launch.claimed");
     let _ = launch.activations();
     let mut states = launch.backend_states();
     if let Some(error) = launch.backend_error() {
@@ -108,6 +110,7 @@ fn main() {
         std::process::exit(1);
     }
     launch.start_backend();
+    dsh_gpui_web::mark("backend.spawned");
     let backend = launch.backend().expect("backend exists without a launch error");
     let runtime = launch.runtime_handle();
     // The first run installs the plugin payload before the Host exists, which

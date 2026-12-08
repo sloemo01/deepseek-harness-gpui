@@ -16,9 +16,11 @@ pub fn run_native_bootstrapped(
     profile_dir: std::path::PathBuf,
     on_quit: impl FnOnce() + 'static,
 ) {
+    crate::mark("gpui.app.start");
     gpui::Application::new()
         .with_assets(dsh_ui_prelude::DshAssets::new())
         .run(move |cx: &mut App| {
+            crate::mark("gpui.callback");
             crate::diagnostics::init_logging();
             crate::platform::plugin_index_native::configure(profile_dir.clone());
             crate::platform::install(cx);
@@ -63,6 +65,7 @@ pub fn run_native_bootstrapped(
                     cx.new(|cx| Hero::new_before_host(window, cx))
                 })
                 .expect("opening the window failed");
+            crate::mark("window.opened");
             cx.spawn(async move |cx| {
                 let Ok(error) = failure.await else {
                     return;

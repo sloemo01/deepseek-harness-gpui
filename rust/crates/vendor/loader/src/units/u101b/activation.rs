@@ -11,6 +11,7 @@ use dsh_prelude::{
     async_trait,
     serde_json::{Value, json},
     tokio::sync::Mutex,
+    tracing,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -926,6 +927,7 @@ impl LiveLoader {
             let mut progress = false;
             let mut waiting = Vec::new();
             for (row, scope) in pending {
+                let resolve_started = std::time::Instant::now();
                 let resolved = match resolve(&row, &self.registry, self.bridge.as_ref()).await {
                     Ok(resolved) => resolved,
                     Err(error) => {
@@ -933,6 +935,11 @@ impl LiveLoader {
                         continue;
                     }
                 };
+                tracing::debug!(
+                    row = %row.id,
+                    elapsed_ms = resolve_started.elapsed().as_millis(),
+                    "loader row resolved"
+                );
                 if row
                     .inject
                     .iter()
@@ -943,9 +950,15 @@ impl LiveLoader {
                     continue;
                 }
                 let needs = row.needs(&resolved, &scope);
+                let mount_started = std::time::Instant::now();
                 let (mounted, _) =
                     mount_row(&row, resolved, scope, &self.context, &self.facade, &self.loader)
                         .await;
+                tracing::debug!(
+                    row = %row.id,
+                    elapsed_ms = mount_started.elapsed().as_millis(),
+                    "loader row mounted"
+                );
                 match mounted {
                     Ok(runtime) => {
                         progress = true;
