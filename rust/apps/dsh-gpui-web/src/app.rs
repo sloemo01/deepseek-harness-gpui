@@ -1149,7 +1149,7 @@ impl Render for Hero {
             .flex_1()
             .min_w_0()
             .h_full()
-            .pl(px(sidebar_inset))
+            .ml(px(sidebar_inset))
             .when(!uses_shell_background(cx), |main| {
                 main.bg(cx.theme().palette.alias_bg_base)
             })
@@ -1583,7 +1583,7 @@ fn boot(cx: &mut App, options: WindowOptions) {
 
 pub(crate) fn main_window_options(cx: &mut App) -> WindowOptions {
     let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1440.0), gpui::px(900.0)), cx);
-    WindowOptions {
+    let mut options = WindowOptions {
         window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
             title: Some("DSH".into()),
@@ -1591,5 +1591,10 @@ pub(crate) fn main_window_options(cx: &mut App) -> WindowOptions {
             traffic_light_position: Some(gpui::point(gpui::px(16.0), gpui::px(18.0))),
         }),
         ..WindowOptions::default()
+    };
+    #[cfg(target_os = "macos")]
+    if !crate::platform::reduced_motion() {
+        options.window_background = gpui::WindowBackgroundAppearance::Blurred;
     }
+    options
 }

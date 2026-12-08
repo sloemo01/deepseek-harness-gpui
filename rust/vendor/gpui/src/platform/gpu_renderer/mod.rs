@@ -46,6 +46,7 @@ pub(crate) struct GpuRenderer {
     queue: ::wgpu::Queue,
     config: ::wgpu::SurfaceConfiguration,
     adapter_info: ::wgpu::AdapterInfo,
+    premultiplied_alpha: bool,
     scene: scene_renderer::SceneRenderer,
     log_memory_stats: bool,
     last_memory_stats: Option<scene_renderer::MemoryStats>,
@@ -85,6 +86,9 @@ impl GpuRenderer {
             .copied()
             .find(|format| *format == format.remove_srgb_suffix())
             .unwrap_or(capabilities.formats[0]);
+        let premultiplied_alpha = capabilities
+            .alpha_modes
+            .contains(&::wgpu::CompositeAlphaMode::PreMultiplied);
         let config = ::wgpu::SurfaceConfiguration {
             usage: ::wgpu::TextureUsages::RENDER_ATTACHMENT | ::wgpu::TextureUsages::COPY_SRC,
             format,
@@ -105,6 +109,7 @@ impl GpuRenderer {
             queue,
             config,
             adapter_info: adapter.get_info(),
+            premultiplied_alpha,
             log_memory_stats: std::env::var_os("DSH_RENDERER_STATS")
                 .is_some_and(|value| value == "1"),
             last_memory_stats: None,
@@ -162,6 +167,20 @@ impl GpuRenderer {
         );
     }
 
+    /// Let the window compositor see through unpainted pixels. Metal output is
+    /// already premultiplied, so use the matching surface alpha mode.
+    pub(crate) fn set_transparent(&mut self, transparent: bool) {
+        let alpha_mode = if transparent && self.premultiplied_alpha {
+            ::wgpu::CompositeAlphaMode::PreMultiplied
+        } else {
+            ::wgpu::CompositeAlphaMode::Opaque
+        };
+        if self.config.alpha_mode != alpha_mode {
+            self.config.alpha_mode = alpha_mode;
+            self.surface.configure(&self.device, &self.config);
+        }
+    }
+
     /// Draw `scene` into a frame of `size` device pixels.
     pub(crate) fn draw(
         &mut self,
@@ -187,8 +206,16 @@ impl GpuRenderer {
             }
         };
         let view = frame.texture.create_view(&Default::default());
-        self.scene
-            .draw(&self.device, &self.queue, scene, atlas, size, &view, Some(&frame.texture));
+        self.scene.draw(
+            &self.device,
+            &self.queue,
+            scene,
+            atlas,
+            size,
+            &view,
+            Some(&frame.texture),
+            self.config.alpha_mode != ::wgpu::CompositeAlphaMode::Opaque,
+        );
         self.log_memory_stats(atlas);
         self.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
@@ -230,7 +257,16 @@ impl GpuRenderer {
             texture_binding_view_dimension: None,
         });
         let view = target.create_view(&Default::default());
-        self.scene.draw(&self.device, &self.queue, scene, atlas, size, &view, Some(&target));
+        self.scene.draw(
+            &self.device,
+            &self.queue,
+            scene,
+            atlas,
+            size,
+            &view,
+            Some(&target),
+            false,
+        );
 
         let row_bytes = width * 4;
         let stride = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;

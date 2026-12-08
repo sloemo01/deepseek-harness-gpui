@@ -81,7 +81,13 @@ const SIDEBAR_BLUR_SATURATION: f32 = 1.5;
 
 fn sidebar_fill(cx: &App) -> gpui::Hsla {
     let fill = cx.theme().palette.specific_sidebar_fill;
-    let alpha = if cx.theme().appearance.is_dark() { 0.74 } else { 0.78 };
+    let alpha = if super::motion::reduced() {
+        1.0
+    } else if cx.theme().appearance.is_dark() {
+        0.52
+    } else {
+        0.58
+    };
     gpui::Hsla::from(fill).alpha(alpha)
 }
 
@@ -306,7 +312,7 @@ impl Hero {
                     .overflow_hidden()
                     .rounded(px(PILL_RADIUS))
                     .occlude()
-                    .when(!sliding, |sidebar| {
+                    .when(!sliding && super::uses_shell_background(cx), |sidebar| {
                         sidebar.backdrop_filter(px(SIDEBAR_BLUR), SIDEBAR_BLUR_SATURATION)
                     })
                     .bg(fill)

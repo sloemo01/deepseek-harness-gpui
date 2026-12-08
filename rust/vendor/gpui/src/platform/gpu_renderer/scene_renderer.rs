@@ -1339,6 +1339,7 @@ impl SceneRenderer {
         size: Size<DevicePixels>,
         target: &wgpu::TextureView,
         copy_source: Option<&wgpu::Texture>,
+        transparent: bool,
     ) {
         atlas.finish_frame(
             scene
@@ -1484,6 +1485,11 @@ impl SceneRenderer {
         };
 
         let mut encoder = device.create_command_encoder(&Default::default());
+        let clear_color = if transparent {
+            wgpu::Color::TRANSPARENT
+        } else {
+            wgpu::Color::BLACK
+        };
         let frame_view = if direct {
             target.clone()
         } else {
@@ -1503,7 +1509,7 @@ impl SceneRenderer {
                             load: if resume.is_some() {
                                 wgpu::LoadOp::Load
                             } else {
-                                wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                                wgpu::LoadOp::Clear(clear_color)
                             },
                             store: wgpu::StoreOp::Store,
                         },
@@ -1539,7 +1545,7 @@ impl SceneRenderer {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        load: wgpu::LoadOp::Clear(clear_color),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
