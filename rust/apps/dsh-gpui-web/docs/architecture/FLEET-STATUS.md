@@ -121,3 +121,83 @@ From the handoff, section 9:
 6. Visual deltas are zero.
 7. The vibrancy sidebar is built.
 8. Only then, sign.
+
+## Queue reclassified for the decided full-client approach (2026-12-08)
+
+Code facts that bound every row:
+- Mode selection is binary today: whole-window genuine Web client when enabled
+  plugins together mutate >= 3 distinct shell regions (`FULL_CLIENT_REGIONS = 3`,
+  `plugin_bridge_native.rs`), else the native shell. Per-region mode is designed,
+  not built. A plugin touching 1-2 regions (for example a token-only theme) still
+  goes through the native overlay path.
+- The full client is the published npm closure, not workspace sources. Packaged
+  runs still log `shell.overlay` / `conversation.input.model` "failed and
+  abdicated" (`rankByName`). Slot rows are obsolete by design but blocked by
+  bundle skew until that is gone.
+- Evidence labels: **verified (packaged)** = checked against the oracle in the
+  packaged app; **inferred** = same oracle code path, not yet checked. The only
+  packaged parity datum is claude-style accent pixels, 1116 vs oracle 1107, with no
+  token-pipeline work. That verifies one accent for one plugin, not 619 tokens.
+
+| # | Item | Status | Evidence | Native-only stacks |
+|---|------|--------|----------|--------------------|
+| 1 | Theme token pipeline (619 tokens) | OBSOLETE for >=3-region stacks; superseded by per-region mode otherwise | verified (packaged) for the claude-style accent only; rest inferred | not needed (no plugin tokens) |
+| 2 | Opaque occlusion fix | DONE | verified earlier | n/a |
+| 3a | Bridge shims for sidebarRight/layout/uiSession/uiConversation/contextMenus/documentPreviews | OBSOLETE in full client; REDUCED to per-region boundaries | inferred | not needed |
+| 3b | Host services behind them; slim-runtime first-party leaves regression (004434454) | STILL NEEDED | - | needed (New terminal/Browser tiles) |
+| 4 | Anchor-rect + data-attr sync, modal hiding, `in_hole` drag | REDUCED: per-region boundaries only; unneeded in whole-window | inferred | not needed |
+| 5 | Workflow resolveExecutable, /compact engine | STILL NEEDED | - | needed |
+| 6 | Generic fallback slot host | OBSOLETE (oracle hosts slots) once bundle skew is fixed; per-region mode replaces it for 1-2 region plugins | inferred; blocked by bundle skew | not needed |
+| 7 | Top-12 unhosted slots, brand marks, tool.call.toolview, composer slots | OBSOLETE, same condition as 6 | inferred; blocked by bundle skew | not needed |
+| 8 | UNDERLAY_VIEW | UNKNOWN: unneeded only if wallpaper plugins escalate to whole-window | needs a native-wall packaged shot | not needed |
+| 9 | Vibrancy sidebar; traffic lights | traffic lights DONE; vibrancy STILL NEEDED | traffic lights verified earlier | needed |
+| 10 | True vibrancy, then tuned blur | STILL NEEDED; now also owns the transparent window backing from row 15 | - | needed |
+| 11 | Keyboard/IME/paste | STILL NEEDED, P0: typing into the full client is scrambled and Cmd+V is dead (TextEdit control is clean). Reshaped as key routing plus an Edit menu into the WKWebView | verified (packaged) bug | needed for the WKWebView composer |
+| 12 | Selection mirror | REDUCED: per-region boundaries only | inferred | not needed |
+| 13 | Persistent plugin storage | likely DONE: default persistent WKWebsiteDataStore, no nonPersistent store in code; bigger stakes now (the whole client lives there) | inferred; verify indexedDB survives restart | n/a |
+| 14 | Shadow DOM scan in plugin_theme.js | OBSOLETE with 1 | inferred | not needed |
+| 15 | Gradients / literal transparent tokens | rendering OBSOLETE in the full client; window transparency moves to 10 | inferred | not needed |
+| 16 | Continuous slot observation; high-z overlays | OBSOLETE in the full client; per-region mode must keep them | inferred | not needed |
+| 17a | Terminal theme vars | OBSOLETE in the full client (web terminal) | inferred | native terminal keeps its own theme |
+| 17b | Animation bridging | OBSOLETE in the full client | inferred | not needed |
+| 17c | Drag-drop | REDUCED: native file-drop into the WKWebView is still a host job | - | needed |
+| 17d | Context-menu endpoints, toasts/notifications | REDUCED: OS-level notifications and native menus stay host jobs | - | needed |
+| 17e | settings.onboarding | OBSOLETE in the full client | inferred | needed natively |
+| 18 | Cold start <=557 ms | STILL NEEDED, plus full-client start: turn_test logs about 6 s to "native shell yields" (what that line marks is unconfirmed) | measured, unqualified | needed |
+| 19 | Memory diet | STILL NEEDED, larger: full client adds a whole WebKit process | - | needed |
+| 20 | Zero-bug audit | STILL NEEDED | - | needed |
+| 21 | State-2 DOM twins | OBSOLETE (superseded by decision) | decision | not needed |
+| 22 | Market migration, 500-plugin scale, soak | STILL NEEDED | - | needed |
+| 23 | Visual parity extraction diff | REDUCED for plugin stacks; STILL NEEDED at full size for the native default | - | needed |
+| 24 | DMG signing, last | STILL NEEDED | - | needed |
+
+Backlog items not in section 5:
+- STILL NEEDED: host ctx-service gaps (partly done: sessionPersistence, authorization, credentials.modifyRecord, sessions.flush); dshDesktop bridge; coverage map; lazy load/unload and benchmarks (rescan running); Fetch-models parity; sidebar collapse parity test; settings/chat/shortcuts/theme switching/locale/profile import sweeps (native is the default mode, so full size); Command Code key end to end; security, polish, quality, CI, docs, real-Mac benchmarks; re-checks of codex-ui, liang-skin, wallpaper-engine.
+- REDUCED: `in_hole` drag (with 4).
+
+Work the approach adds (not in the original queue):
+- Per-region mode itself (detector per region, boundary sync); it replaces 1, 6, 7, 14, 16 for 1-2 region plugins.
+- Detector accuracy (region classifier on the rescan corpus), escalation transitions, the settings off-switch.
+- Bundle parity with the oracle (the `rankByName` skew).
+- Full-client startup budget and WebKit memory.
+
+### Remaining work and agent-hours (diagnosed items only)
+
+| Work | Agent-hours |
+|------|-------------|
+| Bundle skew fix (publish/rebundle closure to oracle versions) | 3-6 |
+| Remaining host ctx gaps (directory-picker loader, hmr internals, telemetry, unbundled packages, handle cleanup on worker exit) | 8-14 |
+| dshDesktop bridge | 6-10 |
+| Workflow resolveExecutable + /compact | 3-6 |
+| Coverage map + lazy classification from rescan | 4-8 |
+| Lazy load/unload + snapshot replay + benchmarks | 16-30 |
+| Per-region mode + detector accuracy + off-switch | 14-24 |
+| Vibrancy (true, both sidebars) | 6-10 |
+| Slim-runtime leaves regression | 2-4 |
+| Parity sweeps (Fetch models, sidebar collapse, settings, chat, shortcuts, theme, locale, profile import) | 14-24 |
+| Cold start + memory diet | 12-24 |
+| Zero-bug audit remainder | 10-18 |
+| Security, CI, docs, real-Mac benchmarks, packaging + signing | 8-14 |
+| **Total (diagnosed)** | **106-192** |
+
+Unbounded until diagnosed (no hours claimed): composer typing scramble and paste (P0); UNDERLAY_VIEW; image-offload stage-2 recovery seam; real permission sandbox.
