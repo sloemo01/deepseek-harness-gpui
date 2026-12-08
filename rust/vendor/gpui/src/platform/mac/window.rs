@@ -2765,7 +2765,7 @@ unsafe fn display_id_for_screen(screen: id) -> CGDirectDisplayID {
 extern "C" fn blurred_view_init_with_frame(this: &Object, _: Sel, frame: NSRect) -> id {
     unsafe {
         let view = msg_send![super(this, class!(NSVisualEffectView)), initWithFrame: frame];
-        NSVisualEffectView::setMaterial_(view, NSVisualEffectMaterial::ContentBackground);
+        NSVisualEffectView::setMaterial_(view, NSVisualEffectMaterial::Sidebar);
         NSVisualEffectView::setBlendingMode_(view, NSVisualEffectBlendingMode::BehindWindow);
         NSVisualEffectView::setState_(view, NSVisualEffectState::Active);
         view
