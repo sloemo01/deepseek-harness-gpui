@@ -9,7 +9,7 @@ codesign -f -s - "$DIR/DSH.app" 2>/dev/null
 pkill -f "dsh-native"; pkill -f "Resources/dsh desktop-host"; sleep 1
 : > "$DIR/profile/dsh-native.log"
 echo '[{"size":[1440,900]},{"wait":40000}]' > "$DIR/replay.json"
-"$HOME/bin/cua" "source $HOME/.config/commandcode/env.sh; DSH_LOG=info DSH_NATIVE_REPLAY='$DIR/replay.json' nohup '$DIR/DSH.app/Contents/MacOS/launch' > /dev/null 2>&1 &" >/dev/null
+"$HOME/bin/cua" "source $HOME/.config/commandcode/env.sh; $EXTRA_ENV DSH_LOG=info DSH_NATIVE_REPLAY='$DIR/replay.json' nohup '$DIR/DSH.app/Contents/MacOS/launch' > /dev/null 2>&1 &" >/dev/null
 sleep 20
 pkill -f "$DIR/DSH.app"; pkill -f "Resources/dsh desktop-host"
 grep -a -E "mount plugin|did not activate|requires injected|cannot resolve product plugin" "$DIR/profile/dsh-native.log" \

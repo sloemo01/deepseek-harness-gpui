@@ -251,6 +251,10 @@ impl Plugin for SessionPersistenceBridgeProvider {
                 Arc::downgrade(&self.bridge),
             ),
         ));
+        // `DSH_NATIVE_LAZY_LOAD=off` imports every row, as the oracle does.
+        if !matches!(std::env::var("DSH_NATIVE_LAZY_LOAD").as_deref(), Ok("off" | "0")) {
+            self.bridge.set_activation_policy(Arc::new(InertHostPolicy));
+        }
         Ok(())
     }
 }
@@ -410,5 +414,15 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+}
+
+/// Leaves a Loader row's module unimported when the exact file the worker
+/// would import is proven inert by the plugin classifier.
+struct InertHostPolicy;
+
+impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
+    fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>> {
+        dsh_host_plugin_inventory::tier_index::inert_host_module(entry_file)
     }
 }

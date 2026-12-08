@@ -548,7 +548,8 @@ impl Row {
 
 enum Resolved {
     Native(Arc<dyn NativeFactory>),
-    Legacy(LegacyModule, JsPluginMetadata),
+    /// The flag marks a module proven inert, mounted without importing it.
+    Legacy(LegacyModule, JsPluginMetadata, bool),
     Group,
 }
 
@@ -556,7 +557,7 @@ impl Resolved {
     fn services(&self) -> &[String] {
         match self {
             Self::Native(factory) => factory.required_services(),
-            Self::Legacy(_, metadata) => &metadata.declared_inject,
+            Self::Legacy(_, metadata, _) => &metadata.declared_inject,
             Self::Group => &[],
         }
     }
@@ -592,10 +593,17 @@ async fn resolve(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Resul
         None => None,
     }
     .ok_or_else(|| anyhow!("no native or admitted legacy plugin for {:?}", row.name))?;
+    if let Some(metadata) = bridge
+        .inert_module(&module.specifier, module.base_url.as_deref())
+        .await
+    {
+        tracing::info!(row = %row.id, specifier = %module.specifier, "row mounted without importing its module: proven inert");
+        return Ok(Resolved::Legacy(module, metadata, true));
+    }
     let metadata = bridge
         .inspect_plugin(&module.specifier, module.base_url.as_deref())
         .await?;
-    Ok(Resolved::Legacy(module, metadata))
+    Ok(Resolved::Legacy(module, metadata, false))
 }
 
 /// One row's own activation group, so the row can be disposed without its
@@ -652,7 +660,7 @@ async fn mount_row(
             };
             (result, ActivationKind::Native)
         }
-        Resolved::Legacy(module, metadata) => {
+        Resolved::Legacy(module, metadata, inert) => {
             let specifier = module.specifier.clone();
             let base_url = module.base_url.clone();
             let mut spec = JsPluginSpec::new(&row.id, module.specifier)
@@ -664,7 +672,8 @@ async fn mount_row(
                     .mount(
                         &JsBridgePlugin::new(spec)
                             .with_scope(scope)
-                            .with_metadata(metadata),
+                            .with_metadata(metadata)
+                            .with_inert(inert),
                     )
                     .await,
                 ActivationKind::Legacy {

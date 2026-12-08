@@ -1897,3 +1897,45 @@ fn client_load_mode(plugin: &PluginTier, raw: Option<&str>) -> (ClientLoadMode, 
     };
     (mode, evidence)
 }
+
+static EXPORTED_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?:export\s+const\s+name|exports\.name)\s*=\s*['"]([^'"\\\n]*)['"]"#)
+        .expect("valid pattern")
+});
+
+/// The `host_inert` proof run on the one file a Loader row would import:
+/// `Some(name)` when importing and applying it provably does nothing, with
+/// the module's exported `name` if it has one.
+pub fn inert_host_module(path: &Path) -> Option<Option<String>> {
+    let extension = path.extension().and_then(|ext| ext.to_str());
+    if !is_script(path) {
+        return None;
+    }
+    let text = read_source(path).ok()?;
+    if !inert_host_entry(&text) {
+        return None;
+    }
+    let stripped = strip_comments(&text)?;
+    // Module syntax the file's own extension cannot load stays an import, so
+    // the error it raises is still reported.
+    let esm = stripped.contains("export ");
+    let cjs = stripped.contains("exports.");
+    let module_scope = match extension {
+        Some("mjs") => true,
+        Some("cjs") => false,
+        _ => package_type_is_module(path),
+    };
+    if (module_scope && cjs) || (extension == Some("cjs") && esm) {
+        return None;
+    }
+    Some(EXPORTED_NAME.captures(&stripped).map(|capture| capture[1].to_owned()))
+}
+
+/// Whether the nearest `package.json` above `path` declares `"type": "module"`,
+/// which makes Node load a `.js` file as an ES module.
+fn package_type_is_module(path: &Path) -> bool {
+    path.ancestors()
+        .skip(1)
+        .find_map(|dir| read_json(&dir.join("package.json")).ok())
+        .is_some_and(|manifest| manifest.get("type").and_then(Value::as_str) == Some("module"))
+}

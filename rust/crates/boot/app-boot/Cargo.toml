@@ -64,6 +64,7 @@ dsh-bundle-sdk-minimal = { path = "../../bundle/sdk-minimal" }
 dsh-bundle-web-app = { path = "../../bundle/web-app" }
 dsh-experimental-plugin-market-bundle = { path = "../../experimental/plugin-market-bundle" }
 dsh-host-webserver = { path = "../../host/webserver" }
+dsh-host-plugin-inventory = { path = "../../host/plugin-inventory" }
 dsh-client-modules = { path = "../../client/modules" }
 dsh-client-connection = { path = "../../client/connection" }
 dsh-client-remote-connection = { path = "../../client/remote-connection", default-features = false }

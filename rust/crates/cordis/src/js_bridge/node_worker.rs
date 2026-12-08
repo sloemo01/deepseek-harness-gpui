@@ -193,6 +193,8 @@ pub struct NodeJsBridge {
     /// `sessionPersistence/…` projection owner). Consulted ahead of the
     /// primary handler for worker service calls only.
     extra_host_service_handlers: Arc<std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>>,
+    /// Decides which Loader rows may mount without importing their module.
+    activation_policy: Arc<std::sync::Mutex<Option<Arc<dyn super::JsActivationPolicy>>>>,
     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
 }
 
@@ -234,6 +236,7 @@ impl NodeJsBridge {
             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
             extra_host_service_handlers: Arc::new(std::sync::Mutex::new(Vec::new())),
+            activation_policy: Arc::new(std::sync::Mutex::new(None)),
             upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
@@ -267,6 +270,15 @@ impl NodeJsBridge {
             .lock()
             .expect("js extra host service handlers poisoned")
             .push(handler);
+    }
+
+    /// Install the policy [`JsBridge::inert_module`] consults; without one
+    /// every row imports its module.
+    pub fn set_activation_policy(&self, policy: Arc<dyn super::JsActivationPolicy>) {
+        *self
+            .activation_policy
+            .lock()
+            .expect("js activation policy poisoned") = Some(policy);
     }
 
     /// Invoke one worker-owned callback operation (for example
@@ -949,6 +961,32 @@ impl JsBridge for NodeJsBridge {
             EvalValue::Undefined
         } else {
             EvalValue::Value(parsed.value)
+        })
+    }
+
+    async fn inert_module(
+        &self,
+        specifier: &str,
+        base_url: Option<&str>,
+    ) -> Option<JsPluginMetadata> {
+        let policy = self.activation_policy.lock().ok()?.clone()?;
+        let response = self
+            .call_worker(
+                "resolveEntry",
+                json!({ "specifier": specifier, "baseUrl": base_url }),
+            )
+            .await
+            .ok()?;
+        if !response.ok {
+            return None;
+        }
+        let path = response.result.get("path")?.as_str()?;
+        let name = policy.inert(std::path::Path::new(path))?;
+        Some(JsPluginMetadata {
+            specifier: specifier.to_owned(),
+            resolved_name: name.unwrap_or_else(|| specifier.to_owned()),
+            declared_inject: Vec::new(),
+            has_default_export: false,
         })
     }
 
@@ -6564,6 +6602,12 @@ async function importPluginModule(specifier, baseUrl) {
   }
 }
 
+/** The file `handleActivate` would import, resolved without importing it. */
+function handleResolveEntry(params) {
+  const target = resolveSpecifier(params.specifier, params.baseUrl);
+  return { path: typeof target === 'string' && target.startsWith('file://') ? fileURLToPath(target) : null };
+}
+
 async function handleInspect(params) {
   const { specifier, baseUrl } = params;
   const ns = await importPluginModule(specifier, baseUrl);
@@ -8593,6 +8637,8 @@ rl.on('line', async (line) => {
       result = handleEval(params);
     } else if (method === 'inspect') {
       result = await handleInspect(params);
+    } else if (method === 'resolveEntry') {
+      result = handleResolveEntry(params);
     } else if (method === 'activate') {
       result = await handleActivate(params);
     } else if (method === 'dispose') {

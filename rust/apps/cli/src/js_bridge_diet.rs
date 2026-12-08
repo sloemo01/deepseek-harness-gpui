@@ -308,6 +308,14 @@ impl JsBridge for NodeJsBridgeDiet {
         self.inner.inspect_plugin(specifier, base_url).await
     }
 
+    async fn inert_module(
+        &self,
+        specifier: &str,
+        base_url: Option<&str>,
+    ) -> Option<JsPluginMetadata> {
+        self.inner.inert_module(specifier, base_url).await
+    }
+
     async fn activate_plugin(
         &self,
         spec: &JsPluginSpec,

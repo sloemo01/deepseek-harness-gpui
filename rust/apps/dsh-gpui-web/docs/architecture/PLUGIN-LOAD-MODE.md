@@ -177,3 +177,34 @@ Hand audit of a seeded sample that was cloned again (seed 11):
   `show_image` tool call is rendered, including a restored one).
 No sampled verdict hid boot-time work. The sample is small: 12/12 bounds the
 true inert rate only to about 74% or more at 95% confidence.
+
+## Loader phase 1: inert rows mount without importing (built)
+
+- In the Loader's `resolve()`, before it inspects (and so imports) a legacy row,
+  it calls `JsBridge::inert_module`. The worker resolves the row's specifier to
+  the exact file `activate` would import (`resolveEntry`, with the same
+  `resolveSpecifier`, no import), and the activation policy re-proves that file
+  with `tier_index::inert_host_module`. The stored index is not trusted, so a
+  stale index, a subpath row or a resolution difference cannot cause a skip.
+- A proven row still mounts as a `JsBridgePlugin` row with its `disabled` and
+  injection checks; only the import, apply and capture mirroring are skipped.
+- A module whose syntax its scope cannot load (CommonJS in an ES module
+  package or `.mjs`, ESM in `.cjs`) is still imported, so its import error is
+  reported as the oracle reports it.
+- Installed by `SessionPersistenceBridgeProvider`.
+  `DSH_NATIVE_LAZY_LOAD=off` (or `0`) restores importing every row.
+  `NodeJsBridgeDiet` forwards the call.
+- Packaged-app proof (native-cs, test rows that have since been removed): an
+  inert row logged "row mounted without importing its module: proven inert"
+  and counted as active (184). With the switch off, the same file was imported.
+  An eager row that writes a marker on import was imported both ways. With the
+  loader on and off, the first-party mount-failure list was identical.
+- First-party gain is zero: the desktop app already binds its 68 UI-only
+  first-party rows to native stubs by a name list (`browser_surface_package`).
+  Phase 1 generalises that list to any proven-inert package (2,565 in the
+  market scan) and to plugins an agent writes.
+- Open: `resolveEntry` starts the Node worker. A profile whose only legacy
+  rows are inert would still start it; resolving in Rust would avoid that.
+- Next phase: lazy_candidate rows need registration snapshots (tool schemas,
+  commands, routes, Config) replayed as stand-ins that activate the row on
+  first use.

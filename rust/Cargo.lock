@@ -2611,6 +2611,7 @@ dependencies = [
  "dsh-host-directory-picker",
  "dsh-host-directory-picker-browse",
  "dsh-host-directory-picker-native",
+ "dsh-host-plugin-inventory",
  "dsh-host-product-telemetry-otel",
  "dsh-host-webserver",
  "dsh-interaction-commands",

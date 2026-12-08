@@ -53,6 +53,14 @@ pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
 /// activation, exactly where the oracle's `ctx.tools.register` commits.
 pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
 
+/// Proves from source alone that importing and applying a Host module does
+/// nothing, so a Loader row can mount without importing it.
+pub trait JsActivationPolicy: Send + Sync {
+    /// `Some(name)` when `entry_file` is provably inert; `name` is the module's
+    /// exported `name`, if it has one.
+    fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>>;
+}
+
 /// Native mirror sink for captured JS tool registrations.
 ///
 /// Implemented by the canonical tool-registry owner (see
@@ -919,6 +927,16 @@ pub trait JsBridge: Send + Sync {
         base_url: Option<&str>,
     ) -> Result<JsPluginMetadata, JsBridgeError>;
 
+    /// Metadata for a module proven inert at the exact file `activate_plugin`
+    /// would import, found without importing it. `None` means import as usual.
+    async fn inert_module(
+        &self,
+        _specifier: &str,
+        _base_url: Option<&str>,
+    ) -> Option<JsPluginMetadata> {
+        None
+    }
+
     /// Load and run a JS plugin's `apply(ctx, config)` (or default service class).
     ///
     /// On failure, the implementation must roll back any JS-side effects
@@ -1525,6 +1543,7 @@ pub struct JsBridgePlugin {
     scope_overrides: EvalScope,
     explicit_facade: Option<Arc<JsCompatFacade>>,
     metadata: Option<JsPluginMetadata>,
+    inert: bool,
 }
 
 impl JsBridgePlugin {
@@ -1534,7 +1553,15 @@ impl JsBridgePlugin {
             scope_overrides: EvalScope::default(),
             explicit_facade: None,
             metadata: None,
+            inert: false,
         }
+    }
+
+    /// The module was proven inert ([`JsBridge::inert_module`]): the row
+    /// mounts after its `disabled` and injection checks without importing it.
+    pub fn with_inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
+        self
     }
 
     pub fn with_scope(mut self, scope: EvalScope) -> Self {
@@ -1621,6 +1648,11 @@ impl Plugin for JsBridgePlugin {
                 }
                 .into());
             }
+        }
+
+        // 3b. A proven-inert module has nothing to import, apply or mirror.
+        if self.inert {
+            return Ok(());
         }
 
         // 4. Interpolate `!!js` expressions inside plugin config after injections are verified.
@@ -1942,6 +1974,65 @@ mod tests {
         );
 
         bridge.shutdown().await.unwrap();
+    }
+
+    struct RecordingPolicy(std::sync::Mutex<Vec<PathBuf>>);
+
+    impl JsActivationPolicy for RecordingPolicy {
+        fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>> {
+            self.0.lock().unwrap().push(entry_file.to_owned());
+            Some(Some("proven".into()))
+        }
+    }
+
+    #[tokio::test]
+    async fn inert_module_resolves_the_imported_file_without_importing_it() {
+        let dir = temp_dir("inert-resolve");
+        let marker = dir.join("imported");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("row.mjs"),
+            format!("import {{ writeFileSync }} from 'node:fs';\nwriteFileSync({marker_text}, 'x');\nexport function apply() {{}}\n"),
+        )
+        .unwrap();
+        let base_url = dir.to_string_lossy().into_owned();
+        let bridge = NodeJsBridge::default();
+        assert!(bridge.inert_module("./row.mjs", Some(&base_url)).await.is_none());
+        let policy = Arc::new(RecordingPolicy(std::sync::Mutex::new(Vec::new())));
+        bridge.set_activation_policy(policy.clone());
+        let metadata = bridge.inert_module("./row.mjs", Some(&base_url)).await.unwrap();
+        assert_eq!(metadata.resolved_name, "proven");
+        assert!(metadata.declared_inject.is_empty());
+        assert_eq!(
+            fs::canonicalize(&policy.0.lock().unwrap()[0]).unwrap(),
+            fs::canonicalize(dir.join("row.mjs")).unwrap()
+        );
+        assert!(!marker.exists(), "resolving must not import the module");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_inert_row_mounts_without_importing_its_module() {
+        let dir = temp_dir("inert-row");
+        fs::write(dir.join("throws.mjs"), "throw new Error('imported');\n").unwrap();
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let base_url = dir.to_string_lossy().into_owned();
+        let metadata = JsPluginMetadata {
+            specifier: "./throws.mjs".into(),
+            resolved_name: "throws".into(),
+            declared_inject: Vec::new(),
+            has_default_export: false,
+        };
+        let row = || JsPluginSpec::new("throws", "./throws.mjs").with_base_url(base_url.clone());
+        runtime
+            .mount(&JsBridgePlugin::new(row()).with_metadata(metadata.clone()).with_inert(true))
+            .await
+            .unwrap();
+        assert!(runtime.mount(&JsBridgePlugin::new(row()).with_metadata(metadata)).await.is_err());
     }
 
     #[tokio::test]

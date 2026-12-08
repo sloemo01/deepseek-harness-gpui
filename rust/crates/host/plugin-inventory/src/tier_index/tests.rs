@@ -719,3 +719,26 @@ fn client_halves_get_their_own_load_mode() {
         assert!(plugin.client_evidence.contains(&evidence), "{client}: {:?}", plugin.client_evidence);
     }
 }
+
+#[test]
+fn a_single_module_is_proven_inert_with_its_name() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = root.path().join(name);
+        fs::write(&path, text).unwrap();
+        path
+    };
+    assert_eq!(
+        inert_host_module(&write("a.js", "export const name = 'maze';\nexport function apply() {}")),
+        Some(Some("maze".into()))
+    );
+    assert_eq!(inert_host_module(&write("b.mjs", "export function apply() {}")), Some(None));
+    assert_eq!(inert_host_module(&write("c.js", "setInterval(go, 1); export function apply() {}")), None);
+    assert_eq!(inert_host_module(&write("d.mjs", "exports.apply = function apply() {};")), None);
+    assert_eq!(inert_host_module(&write("e.json", "{}")), None);
+    let cjs = "exports.apply = void 0;\nfunction apply() {}\nexports.apply = apply;\n";
+    assert_eq!(inert_host_module(&write("f.js", cjs)), Some(None));
+    write("package.json", r#"{"type":"module"}"#);
+    assert_eq!(inert_host_module(&write("g.js", cjs)), None, "CommonJS in an ES module package fails to import");
+    assert_eq!(inert_host_module(&write("h.js", "export function apply() {}")), Some(None));
+}
