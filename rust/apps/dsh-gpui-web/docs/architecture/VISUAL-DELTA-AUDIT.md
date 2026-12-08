@@ -80,7 +80,48 @@ if it did, tokens alone would not reproduce the Claude shell.**
   `<style>` tag, activate it, measure whether native chrome recolors. Until
   that control passes, every tier-0 claim in the plan is unverified.
 
+## Positive control: token-only fixture plugin (decisive, negative)
+
+Built `dsh-token-fixture`: a minimal plugin whose client entry injects exactly
+one `<style>` tag writing `--dsw-alias-bg-base: #ff0000 !important` and
+`--dsw-alias-brand-primary: #ff0000 !important` on `body` — the precise input
+the tier-0 hoist scans for. Verified chain:
+
+1. **Oracle: the fixture works.** With the fixture composed into the web
+   profile, the injected sheet is present and
+   `getComputedStyle(body).getPropertyValue('--dsw-alias-bg-base')` returns
+   `#ff0000` (and brand-primary likewise) — the hoist input provably exists
+   when a plugin activates and injects tokens.
+2. **Native: the fixture activates.** Composition log shows
+   `plugin ui-skin-token-fixture (dsh-token-fixture) … running legacy module`
+   in the packaged app, and a real Command Code turn completed
+   (`completedTurns: 1`, assistant replied).
+3. **Native: zero recolor.** Exact-`#ff0000` pixel count in GPUI frame
+   captures: 0 at home, 0 after the completed turn, 0 in final frames — across
+   the entire 1440×900 surface. `alias_bg_base` paints the main window
+   background (`app.rs:1125`, `app.rs:1349`), so a working hoist would have
+   turned large regions unmistakably red. Nothing anywhere recolored.
+
+**Verdict: the tier-0 token hoist is empirically non-functional in the
+packaged native app at this head.** The break is somewhere in the chain
+client-entry execution in the hidden runtime → theme eval →
+`BridgePush::Theme`/eval reply → `theme.set_token_overrides` → paint; the
+control cannot distinguish which link is dead, but the end-to-end mechanism
+delivers nothing. Every tier-0/hoisted-theme claim in the plan should be
+treated as **broken**, not merely unverified, until a lane fixes the chain and
+this control passes. The fixture lives outside the repo at
+`dsh-lane-d-testing/token-fixture/` (package + `file:` install recipe in the
+test harness) and can be re-run against any fix in minutes.
+
+Note: `--dsh-alias-*` legacy aliasing in `plugin_theme_native.rs` is not the
+failure — the fixture wrote both canonical `--dsw-alias-*` and legacy names.
+
 ## Surface audit status
 
-Stock-surface extraction (home, transcript, composer, settings, plugins page)
-is in progress; sections land here as they are measured.
+Stock-surface oracle extraction was blocked mid-run by harness interference
+(shared `kill_runtime` in the native bench kills the oracle web server); the
+oracle spec extraction tooling (`rust/tools/extract-ui-spec.mjs`) itself works
+and produced a 24 KB home spec before the interruption. Native-side spec
+extraction requires driving the GPUI surface — `extract-ui-spec.mjs` targets
+the web client only, so native deltas must come from frame pixel analysis and
+Rust source constants, not DOM specs. Surface sections land here as measured.
