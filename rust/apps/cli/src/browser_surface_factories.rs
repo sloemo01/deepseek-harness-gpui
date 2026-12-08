@@ -13,6 +13,12 @@ impl NativeFactory for BrowserSurfaceFactory {
         &[]
     }
 
+    fn defers_config_interpolation(&self) -> bool {
+        // The compatibility stub consumes no config; evaluating `!!js` here
+        // would only pay bridge and worker startup cost for a discarded value.
+        true
+    }
+
     fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
         Ok(Arc::new(BrowserSurfacePlugin {
             package: self.package,
@@ -114,5 +120,13 @@ mod tests {
                 "@deepseek-ai/dsh-client-ui-chat"
             ]
         );
+    }
+
+    #[test]
+    fn browser_surface_stubs_do_not_evaluate_unused_config() {
+        assert!(BrowserSurfaceFactory {
+            package: "@deepseek-ai/dsh-client-ui-chat",
+        }
+        .defers_config_interpolation());
     }
 }
