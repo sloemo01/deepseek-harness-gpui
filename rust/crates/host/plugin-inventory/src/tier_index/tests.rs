@@ -617,3 +617,105 @@ fn a_declared_but_unbuilt_host_entry_stays_eager() {
     assert_eq!(plugin.load_mode, LoadMode::Eager);
     assert_eq!(plugin.boot_evidence, [BootEvidence::MissingHostEntry]);
 }
+
+fn host_package(files: &[(&str, &str)]) -> PluginTier {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("node_modules/subject");
+    for (path, text) in files {
+        let path = dir.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    fs::write(dir.join("package.json"), r#"{"name":"subject","version":"1.0.0","main":"lib/index.js"}"#).unwrap();
+    classify_package(&dir)
+}
+
+const REACTIVE: &str = "export function apply(c){c.tools.register({name:'x'})}";
+
+#[test]
+fn code_the_entry_never_loads_is_not_boot_evidence() {
+    let plugin = host_package(&[
+        ("lib/index.js", REACTIVE),
+        ("scripts/dev.js", "setInterval(() => {}, 10); process.on('exit', () => {})"),
+        ("test/fixture.js", "globalThis.x = 1"),
+    ]);
+    assert_eq!(plugin.load_mode, LoadMode::LazyCandidate, "{:?}", plugin.boot_evidence);
+}
+
+#[test]
+fn imported_code_is_followed_to_any_depth() {
+    for (entry, path) in [
+        ("import './boot.js';", "lib/boot.js"),
+        ("export * from './a/b/c/d/e';", "lib/a/b/c/d/e/index.js"),
+        ("const boot = require('../shared/boot');", "shared/boot.js"),
+        ("const load = () => import('./later.mjs');", "lib/later.mjs"),
+        ("const script = './child.js';", "lib/child.js"),
+    ] {
+        let plugin = host_package(&[
+            ("lib/index.js", &format!("{entry}\n{REACTIVE}")),
+            (path, "setInterval(() => {}, 1000)"),
+        ]);
+        assert_eq!(plugin.load_mode, LoadMode::Eager, "{entry}");
+        assert!(plugin.boot_evidence.contains(&BootEvidence::Timer), "{entry}: {:?}", plugin.boot_evidence);
+    }
+}
+
+#[test]
+fn an_import_graph_it_cannot_follow_counts_every_file() {
+    for entry in [
+        "import './missing.js';",
+        "import x from '#internal';",
+        "import { Worker } from 'node:worker_threads'; new Worker(new URL(name, import.meta.url));",
+        "import addon from './addon.node';",
+    ] {
+        let plugin = host_package(&[
+            ("lib/index.js", &format!("{entry}\n{REACTIVE}")),
+            ("lib/addon.node", "binary"),
+            ("lib/worker/run.js", "setInterval(() => {}, 1000)"),
+        ]);
+        assert_eq!(plugin.load_mode, LoadMode::Eager, "{entry}: {:?}", plugin.boot_evidence);
+    }
+}
+
+#[test]
+fn a_bare_side_effect_import_keeps_a_host_eager() {
+    let plugin = host_package(&[("lib/index.js", &format!("import 'reflect-metadata';\n{REACTIVE}"))]);
+    assert!(plugin.boot_evidence.contains(&BootEvidence::SideEffectImport), "{:?}", plugin.boot_evidence);
+    let plugin = host_package(&[("lib/index.js", &format!("import {{ z }} from 'zod';\n{REACTIVE}"))]);
+    assert_eq!(plugin.load_mode, LoadMode::LazyCandidate, "{:?}", plugin.boot_evidence);
+}
+
+#[test]
+fn client_halves_get_their_own_load_mode() {
+    assert_eq!(classify_host(REACTIVE).client_load_mode, ClientLoadMode::None);
+    let inert = classify_source("export function apply(ctx) {}");
+    assert_eq!(inert.client_load_mode, ClientLoadMode::Inert, "{:?}", inert.client_evidence);
+    let settings = classify_source(
+        r#"export function apply(ctx) {
+  ctx.slots.inject("settings.section", () => ctx.slots.register({ key: "rotator" }, Settings));
+}"#,
+    );
+    assert_eq!(settings.client_load_mode, ClientLoadMode::DeferredCandidate, "{:?}", settings.client_evidence);
+    for (client, evidence) in [
+        (
+            r#"export function apply(ctx) {
+  window.addEventListener("keydown", onKey);
+  ctx.slots.inject("settings.section", () => ctx.slots.register({ key: "r" }, Settings));
+}"#,
+            ClientEvidence::BootHook,
+        ),
+        (
+            r#"export function apply(ctx) {
+  ctx.provide("palette");
+  ctx.slots.inject("settings.section", () => ctx.slots.register({ key: "r" }, Settings));
+}"#,
+            ClientEvidence::ServiceProvider,
+        ),
+        ("export function apply(ctx) { ctx.commands.register('x.y', run) }", ClientEvidence::UnplacedContribution),
+        ("import './polyfill.js'; export function apply(ctx) {}", ClientEvidence::UnplacedContribution),
+    ] {
+        let plugin = classify_source(client);
+        assert_eq!(plugin.client_load_mode, ClientLoadMode::Eager, "{client}");
+        assert!(plugin.client_evidence.contains(&evidence), "{client}: {:?}", plugin.client_evidence);
+    }
+}

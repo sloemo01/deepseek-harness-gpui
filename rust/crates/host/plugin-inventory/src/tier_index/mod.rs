@@ -31,11 +31,13 @@ pub const INDEX_FILE: &str = "plugin-tier-index.json";
 /// shell reads; the JSON file is the inspectable debugging projection.
 pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"5";
+const CLASSIFIER_REVISION: &[u8] = b"6";
 const MAX_SOURCE_BYTES: u64 = 8 << 20;
 const MAX_HOST_DEPTH: usize = 4;
+/// Past this many reachable Host files the scan falls back to every file.
+const MAX_REACHABLE_FILES: usize = 2000;
 const TOKEN_PREFIXES: [&str; 6] = [
     "--dsh-",
     "--bg-",
@@ -105,6 +107,34 @@ static GLOBAL_PATCH: LazyLock<Regex> = LazyLock::new(|| {
 });
 static OPAQUE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\beval\s*\(|\bnew\s+Function\s*\(|\bimport\s*\(\s*[^'"`\s)]"#)
+        .expect("valid pattern")
+});
+/// Module specifiers of static, dynamic and CommonJS imports and re-exports.
+static IMPORT_SPECIFIER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"\n]+)['"]"#)
+        .expect("valid pattern")
+});
+/// Relative script paths in any string, such as a worker or child script.
+static RELATIVE_SCRIPT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"['"](\.{1,2}/[^'"\n]+\.[cm]?js)['"]"#).expect("valid pattern")
+});
+/// Code that starts other scripts; their files may be reached only by path.
+static SPAWNS_SCRIPTS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bworker_threads\b|\bchild_process\b|\bnew\s+Worker\s*\(|\bfork\s*\(")
+        .expect("valid pattern")
+});
+/// `import 'pkg'`: a dependency imported only for what it does on load.
+static SIDE_EFFECT_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?:^|[;}\s])import\s*['"]([^'"\n.][^'"\n]*)['"]"#).expect("valid pattern")
+});
+/// Client services and sub-plugins. `.effect(` is left out: in client code it
+/// wraps register-and-dispose work, and what it starts is matched on its own.
+static CLIENT_SERVICE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\.provide\s*\(\s*['"`]|\.plugin\s*\("#).expect("valid pattern")
+});
+/// Browser-side work that starts when the client module loads.
+static CLIENT_BOOT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\.addEventListener\s*\(|\bMutationObserver\b|\brequestAnimationFrame\s*\(|\bsetTimeout\s*\(|\bnew\s+(?:WebSocket|EventSource|BroadcastChannel)\s*\(|\bnavigator\s*\.\s*serviceWorker\b")
         .expect("valid pattern")
 });
 static STRING_ITEM: LazyLock<Regex> =
@@ -186,6 +216,78 @@ pub enum BootEvidence {
     /// `main` or `exports` names a Host file that is not in the package,
     /// typically an uncommitted build output. Eager until it is built.
     MissingHostEntry,
+    /// Imports a dependency only for its load-time side effects.
+    SideEffectImport,
+}
+
+/// How the Web client half loads.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ClientLoadMode {
+    /// Imported at boot, as the oracle imports every client half.
+    #[default]
+    Eager,
+    /// The package has no client half.
+    None,
+    /// The client entry provably does nothing when imported and applied.
+    Inert,
+    /// Only contributes to surfaces the user must open (settings pages,
+    /// on-demand panels) and starts no work on load. Still imported at boot:
+    /// only a recorded trace may defer it.
+    DeferredCandidate,
+}
+
+/// Why the static scan keeps a client half eager.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClientEvidence {
+    /// Renders into a slot that is visible without the user opening anything.
+    VisibleSlot,
+    /// Declares a slot other plugins render into.
+    DeclaresSlot,
+    /// Restyles or rewrites shell regions.
+    ShellMutation,
+    /// Effects outside any slot on the page itself.
+    PageEffect,
+    /// Pushes Web client index rows.
+    IndexInject,
+    /// The author marked it `dsh.client.immediately`.
+    Immediately,
+    /// Starts listeners, timers, observers, sockets or event hooks on load.
+    BootHook,
+    /// Provides services or sub-plugins other plugins may depend on.
+    ServiceProvider,
+    /// Patches prototypes or globals.
+    GlobalPatch,
+    /// Dynamic code the scan cannot follow.
+    Opaque,
+    /// Registers something the scan cannot place, such as commands.
+    UnplacedContribution,
 }
 
 /// The surface a slot entry or page effect renders on.
@@ -569,6 +671,12 @@ pub struct PluginTier {
     /// Promoted to eager after boot-dependent behaviour at runtime; kept across refreshes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub promoted_eager: bool,
+    /// How the Web client half loads.
+    #[serde(default)]
+    pub client_load_mode: ClientLoadMode,
+    /// The static evidence that keeps the client half eager.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub client_evidence: Vec<ClientEvidence>,
 }
 
 impl PluginTier {
@@ -601,6 +709,8 @@ impl PluginTier {
             failure: Some(failure),
             load_mode: LoadMode::Eager,
             boot_evidence: vec![BootEvidence::Opaque],
+            client_load_mode: ClientLoadMode::Eager,
+            client_evidence: vec![ClientEvidence::Opaque],
             always_load: false,
             promoted_eager: false,
         }
@@ -1024,7 +1134,10 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         Ok(manifest) => manifest,
         Err(error) => return PluginTier::unclassified(true, version, error.to_string()),
     };
-    let mut host = HostScan::default();
+    let mut host = HostScan {
+        reachable: host_entry_file(dir, &manifest).and_then(|entry| reachable_host_files(&entry)),
+        ..HostScan::default()
+    };
     host.scan(dir, 0);
     let (load_mode, boot_evidence) = host.load_mode(dir, &manifest);
     let client = manifest.get("dsh").and_then(|dsh| dsh.get("client"));
@@ -1058,6 +1171,8 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         boot_evidence,
         always_load: false,
         promoted_eager: false,
+        client_load_mode: ClientLoadMode::None,
+        client_evidence: Vec::new(),
         version,
         digest,
         failure: None,
@@ -1066,6 +1181,7 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
     let host_style_count = styles.len();
     let mut anchors = BTreeSet::new();
     let mut underlay_source = false;
+    let mut client_raw = None;
     if let Some(entry) = client_entry(dir, &manifest) {
         let raw = match read_source(&entry) {
             Ok(raw) => raw,
@@ -1188,6 +1304,7 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         underlay_source = all_signals()
             .any(|signal| matches!(signal, Signal::Webgl | Signal::Media))
             && NEGATIVE_Z.is_match(&raw);
+        client_raw = Some(raw.clone());
         styles.push(raw);
     }
     for style in styles.iter().take(host_style_count) {
@@ -1219,6 +1336,8 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         .filter(|route| !route.declared)
         .map(|route| (route.slot.clone(), route.tier))
         .collect();
+    (plugin.client_load_mode, plugin.client_evidence) =
+        client_load_mode(&plugin, client_raw.as_deref());
     let web = plugin.has_index_inject
         || plugin.page_route == Some(Route::Webview)
         || plugin
@@ -1265,11 +1384,28 @@ struct HostScan {
     model_providers: BTreeSet<String>,
     styles: Vec<String>,
     evidence: BTreeSet<BootEvidence>,
+    /// Every file the Host entry can load, when the import graph was fully
+    /// resolved. Boot evidence then counts only these files; otherwise every
+    /// Host file counts.
+    reachable: Option<BTreeSet<PathBuf>>,
 }
 
 impl HostScan {
     fn scan(&mut self, dir: &Path, level: usize) {
         self.scan_in(dir, level, false);
+        if let Some(files) = self.reachable.take() {
+            for file in &files {
+                if is_script(file) {
+                    match read_source(file) {
+                        Ok(text) => self.boot_evidence(&text),
+                        Err(_) => {
+                            self.evidence.insert(BootEvidence::Opaque);
+                        }
+                    }
+                }
+            }
+            self.reachable = Some(files);
+        }
     }
 
     /// `client` marks files under a `client` directory, which the Node
@@ -1297,7 +1433,7 @@ impl HostScan {
             } else {
                 continue;
             }) else {
-                if extension != "css" && !client_file {
+                if extension != "css" && !client_file && self.reachable.is_none() {
                     self.evidence.insert(BootEvidence::Opaque);
                 }
                 continue;
@@ -1307,7 +1443,7 @@ impl HostScan {
                 continue;
             }
             self.index_inject |= text.contains("webserver/index-inject");
-            if !client_file {
+            if !client_file && self.reachable.is_none() {
                 self.boot_evidence(&text);
             }
             if text.contains("webServer") {
@@ -1354,6 +1490,7 @@ impl HostScan {
             (&*SERVICE, BootEvidence::ServiceProvider),
             (&*GLOBAL_PATCH, BootEvidence::GlobalPatch),
             (&*OPAQUE, BootEvidence::Opaque),
+            (&*SIDE_EFFECT_IMPORT, BootEvidence::SideEffectImport),
         ] {
             if !self.evidence.contains(&evidence) && pattern.is_match(text) {
                 self.evidence.insert(evidence);
@@ -1629,3 +1766,134 @@ fn read_json(path: &Path) -> Result<Value, TierIndexError> {
 
 #[cfg(test)]
 mod tests;
+
+fn is_script(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|ext| ext.to_str()),
+        Some("js" | "mjs" | "cjs")
+    )
+}
+
+/// Every file the Host entry can load through relative imports, re-exports,
+/// `require` and relative script paths. `None` (scan every file instead) when
+/// any of it cannot be followed: an unresolved relative import, a `#` import
+/// map, an unreadable or native file, a spawned script, or too many files.
+fn reachable_host_files(entry: &Path) -> Option<BTreeSet<PathBuf>> {
+    let mut seen = BTreeSet::new();
+    let mut queue = vec![fs::canonicalize(entry).ok()?];
+    while let Some(file) = queue.pop() {
+        if !seen.insert(file.clone()) {
+            continue;
+        }
+        if seen.len() > MAX_REACHABLE_FILES {
+            return None;
+        }
+        match file.extension().and_then(|ext| ext.to_str()) {
+            Some("js" | "mjs" | "cjs") => {}
+            Some("json" | "css") => continue,
+            _ => return None,
+        }
+        let text = read_source(&file).ok()?;
+        if SPAWNS_SCRIPTS.is_match(&text) {
+            return None;
+        }
+        let base = file.parent()?;
+        for capture in IMPORT_SPECIFIER.captures_iter(&text) {
+            let specifier = &capture[1];
+            if specifier.starts_with('.') || specifier.starts_with('/') {
+                queue.push(resolve_relative(base, specifier)?);
+            } else if specifier.starts_with('#') {
+                return None;
+            }
+        }
+        for capture in RELATIVE_SCRIPT.captures_iter(&text) {
+            if let Some(found) = resolve_relative(base, &capture[1]) {
+                queue.push(found);
+            }
+        }
+    }
+    Some(seen)
+}
+
+/// Node's resolution of a relative specifier, without package `exports`.
+fn resolve_relative(base: &Path, specifier: &str) -> Option<PathBuf> {
+    let specifier = specifier.split(['?', '#']).next()?;
+    let path = base.join(specifier);
+    let with = |suffix: &str| {
+        let mut name = path.clone().into_os_string();
+        name.push(suffix);
+        PathBuf::from(name)
+    };
+    [
+        path.clone(),
+        with(".js"),
+        with(".mjs"),
+        with(".cjs"),
+        with(".json"),
+        path.join("index.js"),
+        path.join("index.mjs"),
+        path.join("index.cjs"),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+    .and_then(|found| fs::canonicalize(found).ok())
+}
+
+/// How the client half loads. Eager unless proven inert, or unless every
+/// contribution sits on a surface the user must open and nothing starts on load.
+fn client_load_mode(plugin: &PluginTier, raw: Option<&str>) -> (ClientLoadMode, Vec<ClientEvidence>) {
+    let Some(raw) = raw else {
+        return (ClientLoadMode::None, Vec::new());
+    };
+    let mut evidence = BTreeSet::new();
+    if plugin.client_immediately {
+        evidence.insert(ClientEvidence::Immediately);
+    }
+    if plugin.has_index_inject {
+        evidence.insert(ClientEvidence::IndexInject);
+    }
+    if !plugin.mutated_regions.is_empty() {
+        evidence.insert(ClientEvidence::ShellMutation);
+    }
+    if plugin.page_route.is_some() || !plugin.page_signals.is_empty() {
+        evidence.insert(ClientEvidence::PageEffect);
+    }
+    if evidence.is_empty() && inert_host_entry(raw) {
+        return (ClientLoadMode::Inert, Vec::new());
+    }
+    for slot in &plugin.slot_routes {
+        if slot.declared {
+            evidence.insert(ClientEvidence::DeclaresSlot);
+        } else if !matches!(
+            slot.visibility,
+            MountVisibility::SurfaceOpen | MountVisibility::OnDemand
+        ) {
+            evidence.insert(ClientEvidence::VisibleSlot);
+        }
+    }
+    for (pattern, found) in [
+        (&*EVENT_HOOK, ClientEvidence::BootHook),
+        (&*INTERCEPTOR, ClientEvidence::BootHook),
+        (&*TIMER, ClientEvidence::BootHook),
+        (&*LISTENER, ClientEvidence::BootHook),
+        (&*CLIENT_BOOT, ClientEvidence::BootHook),
+        (&*SIDE_EFFECT_IMPORT, ClientEvidence::BootHook),
+        (&*CLIENT_SERVICE, ClientEvidence::ServiceProvider),
+        (&*GLOBAL_PATCH, ClientEvidence::GlobalPatch),
+        (&*OPAQUE, ClientEvidence::Opaque),
+    ] {
+        if pattern.is_match(raw) {
+            evidence.insert(found);
+        }
+    }
+    if plugin.slot_routes.is_empty() {
+        evidence.insert(ClientEvidence::UnplacedContribution);
+    }
+    let evidence: Vec<_> = evidence.into_iter().collect();
+    let mode = if evidence.is_empty() {
+        ClientLoadMode::DeferredCandidate
+    } else {
+        ClientLoadMode::Eager
+    };
+    (mode, evidence)
+}

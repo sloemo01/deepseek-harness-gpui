@@ -132,3 +132,30 @@ global patches, `inject`, `Config`, class/default-object plugins, and comment
 markers inside strings that hide code.
 Not yet done: per-rule fact output for the market rescan, which needs the
 rescan download to be approved.
+
+## Classifier v6 (schema 4, revision 6)
+
+- Host import graph: boot evidence now counts only files that the Host entry can
+  load, followed through `import`, `export ... from`, `require`, `import()` and
+  relative script paths at any depth. Scripts, tests and fixtures that the entry
+  never loads no longer make a package eager. If any part of the graph cannot be
+  followed (an unresolved relative import, a `#` import map, a native `.node`
+  file, `worker_threads`/`child_process`/`fork`, or more than 2000 files), every
+  Host file counts as before.
+- `side-effect-import` evidence: `import 'pkg'` of a dependency keeps a Host
+  eager, because its load-time effects are not scanned.
+- Client halves get `client_load_mode`: `none`, `inert`, `deferred_candidate`
+  or `eager`, with `client_evidence`. Deferred requires that every slot be
+  `surface_open` or `on_demand`, and that there be no declared slot, shell
+  mutation, page effect, index inject, `immediately` flag, listener, timer,
+  observer, socket, event hook, service (`.provide(`/`.plugin(`), global patch
+  or dynamic code. `.effect(` is not client service evidence: in client code it
+  wraps register-and-dispose work.
+  The oracle imports every client half at boot (`boot.ts`); `immediately` only
+  marks stage-one prefetch.
+
+Bundled first-party (340): host 269 eager / 56 host_inert / 15 lazy_candidate
+(the bundles are single files, so the import graph changes nothing there).
+Client: 237 none / 99 eager / 4 deferred_candidate. All four are settings pages
+(settings-agent-loop, settings-plugin-inventory, settings-plugins,
+settings-shell).
