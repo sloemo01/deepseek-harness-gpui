@@ -25,13 +25,13 @@ VM unless marked otherwise.
 | session-checkpoint-policy mounts natively | PASS (mount) | 0ec438f5d |
 | checkpoint flush awaits durable SessionPersistenceRuntime flush; tool turn in packaged app writes tool-call events to disk (native-cs, 12 tool-call entries in session 4373df5a) | PASS (behaviour) | this change |
 | ctx.sessionPersistence worker projection (create/open/flush/stat/list + handle ops), owner installed before rows boot | PASS (mount: workspace, schedule, message-feedback; JSONL round-trip test) | this change |
+| ctx.authorization.registerFlow projection (worker runner, native AuthorizationService; session commit/notify/prompt proxied; cancel aborts the runner) + pre-boot credentials/* owner | PASS (mount: deepseek-account). Flow run not yet exercised end to end in the packaged app | this change |
 | settings mounts | PASS (mount) | a808344f4 |
 
 ## First-party Host rows failing natively that mount in the oracle desktop Host
 
 | Row | Cause | Plan |
 |---|---|---|
-| deepseek-account | `authorization.registerFlow` | JS↔Rust flow bridge over the `callbackId`/`invoke` pattern |
 | image-offload | `sessions.registerMessageProjection` | Projection, or register the native crate; decide on evidence |
 | directory-picker-auto | `loader.create`, `remove`, `store` | Loader projection; overlaps `__DSH_DIRECTORY_PICKER__` |
 | hmr | `ctx.loader.internal` absent | Run Node with `--expose-internals` and expose `internal` |

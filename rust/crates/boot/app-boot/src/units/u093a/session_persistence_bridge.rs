@@ -209,6 +209,17 @@ impl Plugin for SessionPersistenceBridgeProvider {
             .add_host_service_handler(Arc::new(SessionPersistenceBridgeHandler::new(
                 ctx.weak_services(),
             )));
+        self.bridge.add_host_service_handler(Arc::new(
+            super::agent_plane_bridge::CredentialsBridgeHandler {
+                services: ctx.weak_services(),
+            },
+        ));
+        self.bridge.add_host_service_handler(Arc::new(
+            super::authorization_bridge::AuthorizationBridgeHandler::new(
+                ctx.weak_services(),
+                Arc::downgrade(&self.bridge),
+            ),
+        ));
         Ok(())
     }
 }

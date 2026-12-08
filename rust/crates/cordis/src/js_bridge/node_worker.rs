@@ -269,6 +269,28 @@ impl NodeJsBridge {
             .push(handler);
     }
 
+    /// Invoke one worker-owned callback operation (for example
+    /// `invokeAuthorizationFlow`) and return its result or error message.
+    pub async fn invoke_worker_callback(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Result<Value, String> {
+        let response = self
+            .call_worker_with_timeout(method, params, timeout)
+            .await
+            .map_err(|error| error.to_string())?;
+        if response.ok {
+            Ok(response.result)
+        } else {
+            Err(response
+                .error
+                .map(|error| error.message)
+                .unwrap_or_else(|| format!("{method} failed")))
+        }
+    }
+
     /// Push one mirror-maintenance event into the worker outside any
     /// request/response pair. Worker projections apply these to their local
     /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
@@ -1914,7 +1936,7 @@ async fn answer_service_call(
                     json!({"serviceCall": call_id, "ok": true, "result": result})
                 }
                 Ok(None) => {
-                    json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": format!("unknown worker service call {service}")}})
                 }
                 Err(message) => {
                     json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
@@ -5893,6 +5915,8 @@ function subprocessExecutableNotFound(message) {
   return error;
 }
 
+const authorizationFlows = new Map();
+
 function makeSessionPersistenceProjection() {
   // Oracle `SessionPersistence` surface; operations cross to the native
   // backend. Handles are owned host-side and addressed by handleId.
@@ -6049,6 +6073,10 @@ function installBridgeProjections(scope, scopeServices) {
       },
     };
     serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
+  if (names.includes('authorization') && serviceRegistry.authorization === undefined) {
+    serviceRegistry.authorization = makeAuthorizationProjection();
+    serviceOwners.set('authorization', 'bridge-projection');
   }
   if (names.includes('sessionPersistence') && serviceRegistry.sessionPersistence === undefined) {
     serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
@@ -8343,6 +8371,71 @@ async function handleInvokePreStep(params) {
   }
 }
 
+async function handleInvokeAuthorizationFlow(params) {
+  const { callbackId, sessionId, invocationId, method } = params;
+  const flow = authorizationFlows.get(callbackId);
+  if (!flow) throw new Error(`unknown authorization flow ${callbackId}: the registering plugin has been disposed`);
+  const controller = new AbortController();
+  if (invocationId) activeInvocations.set(invocationId, controller);
+  const call = (op, extra) => hostServiceCall(`authorization/session/${op}`, { sessionId, ...extra });
+  const session = {
+    method,
+    signal: controller.signal,
+    commit(record) {
+      return call('commit', { record: sanitizeJson(record) }).then(() => undefined);
+    },
+    notify(notice) {
+      call('notify', { notice: sanitizeJson(notice) }).catch(() => undefined);
+    },
+    prompt(prompt) {
+      return call('prompt', { prompt: sanitizeJson(prompt) });
+    },
+  };
+  try {
+    await flow.run(session);
+    return null;
+  } finally {
+    if (invocationId) activeInvocations.delete(invocationId);
+  }
+}
+
+function makeAuthorizationProjection() {
+  // Oracle `AuthorizationService.registerFlow`: the runner stays in the
+  // worker; the native service owns the registry and attempts. Synchronous
+  // queries (`list`, `describe`) have no worker projection.
+  return {
+    registerFlow(flow) {
+      if (!flow || typeof flow.run !== 'function') {
+        throw new TypeError('authorization.registerFlow expects a flow with run()');
+      }
+      const callbackId = `auth-flow-${nextCallbackId++}`;
+      authorizationFlows.set(callbackId, flow);
+      const registered = hostServiceCall('authorization/registerFlow', {
+        callbackId,
+        key: flow.key,
+        label: flow.label,
+        methods: sanitizeJson(flow.methods),
+      });
+      registered.catch((error) => {
+        authorizationFlows.delete(callbackId);
+        process.stderr.write(`authorization.registerFlow(${flow.key}) failed: ${error?.message ?? error}\n`);
+      });
+      let disposed = false;
+      return () => {
+        if (disposed) return;
+        disposed = true;
+        authorizationFlows.delete(callbackId);
+        registered
+          .then(() => hostServiceCall('authorization/unregisterFlow', { callbackId }))
+          .catch(() => undefined);
+      };
+    },
+    cancel(key) {
+      hostServiceCall('authorization/cancel', { key }).catch(() => undefined);
+    },
+  };
+}
+
 async function handleAbortInvoke(params) {
   const { invocationId, reason } = params;
   const controller = activeInvocations.get(invocationId);
@@ -8432,6 +8525,8 @@ rl.on('line', async (line) => {
       result = await handleInvokeCordisInspect(params);
     } else if (method === 'invokeCommand') {
       result = await handleInvokeCommand(params);
+    } else if (method === 'invokeAuthorizationFlow') {
+      result = await handleInvokeAuthorizationFlow(params);
     } else if (method === 'invokeWebRoute') {
       result = await handleInvokeWebRoute(params);
     } else if (method === 'invokeWebUpgrade') {

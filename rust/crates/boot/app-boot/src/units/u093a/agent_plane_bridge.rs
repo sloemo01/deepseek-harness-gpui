@@ -308,98 +308,10 @@ impl JsAgentPlaneServiceHandler {
         service: &str,
         params: dsh_prelude::serde_json::Value,
     ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
-        use dsh_prelude::serde_json::Value;
         let Some(credentials) = self.credentials.as_ref() else {
             return Ok(None);
         };
-        let provider: &Arc<dyn CredentialProvider> = &credentials.0;
-        let credential_ref = || {
-            let raw = param_str(&params, "ref")
-                .ok_or_else(|| "credential operation requires a reference".to_owned())?;
-            CredentialRef::new(raw).map_err(|error| error.to_string())
-        };
-        let credential_key = || {
-            let raw = param_str(&params, "key")
-                .ok_or_else(|| "credential record operation requires a key".to_owned())?;
-            CredentialKey::parse(raw).map_err(|error| error.to_string())
-        };
-        let result: Value = match service.strip_prefix("credentials/").unwrap_or("") {
-            "resolve" => {
-                let reference = credential_ref()?;
-                dsh_prelude::serde_json::to_value(
-                    provider
-                        .resolve(&reference)
-                        .await
-                        .map_err(|error| error.message)?,
-                )
-                .map_err(|error| error.to_string())?
-            }
-            "describe" => {
-                let reference = credential_ref()?;
-                dsh_prelude::serde_json::to_value(
-                    provider
-                        .describe(&reference)
-                        .await
-                        .map_err(|error| error.message)?,
-                )
-                .map_err(|error| error.to_string())?
-            }
-            "set" => {
-                let reference = credential_ref()?;
-                let value = param_str(&params, "value")
-                    .ok_or_else(|| "credential set requires a value".to_owned())?;
-                provider
-                    .set(&reference, value)
-                    .await
-                    .map_err(|error| error.message)?;
-                Value::Null
-            }
-            "unset" => {
-                let reference = credential_ref()?;
-                provider
-                    .unset(&reference)
-                    .await
-                    .map_err(|error| error.message)?;
-                Value::Null
-            }
-            "readRecord" => {
-                let key = credential_key()?;
-                dsh_prelude::serde_json::to_value(
-                    provider
-                        .read_record(&key)
-                        .await
-                        .map_err(|error| error.message)?,
-                )
-                .map_err(|error| error.to_string())?
-            }
-            "describeRecord" => {
-                let key = credential_key()?;
-                dsh_prelude::serde_json::to_value(
-                    provider
-                        .describe_record(&key)
-                        .await
-                        .map_err(|error| error.message)?,
-                )
-                .map_err(|error| error.to_string())?
-            }
-            "listRecords" => dsh_prelude::serde_json::to_value(
-                provider
-                    .list_records()
-                    .await
-                    .map_err(|error| error.message)?,
-            )
-            .map_err(|error| error.to_string())?,
-            "deleteRecord" => {
-                let key = credential_key()?;
-                provider
-                    .delete_record(&key)
-                    .await
-                    .map_err(|error| error.message)?;
-                Value::Null
-            }
-            _ => return Ok(None),
-        };
-        Ok(Some(result))
+        credentials_service_call(credentials, service, params).await
     }
 
     async fn call_agents(
@@ -635,4 +547,127 @@ pub fn install_tool_event_bridge(
             }
         })
     }));
+}
+
+/// Worker `credentials/...` projection operations against the canonical
+/// credential service. Shared by the post-boot agent-plane owner and the
+/// pre-boot [`CredentialsBridgeHandler`], so rows reading records during
+/// their own mount (deepseek-account) are answered.
+pub(crate) async fn credentials_service_call(
+    credentials: &HarnessCredentialService,
+    service: &str,
+    params: dsh_prelude::serde_json::Value,
+) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        let provider: &Arc<dyn CredentialProvider> = &credentials.0;
+        let credential_ref = || {
+            let raw = param_str(&params, "ref")
+                .ok_or_else(|| "credential operation requires a reference".to_owned())?;
+            CredentialRef::new(raw).map_err(|error| error.to_string())
+        };
+        let credential_key = || {
+            let raw = param_str(&params, "key")
+                .ok_or_else(|| "credential record operation requires a key".to_owned())?;
+            CredentialKey::parse(raw).map_err(|error| error.to_string())
+        };
+        let result: Value = match service.strip_prefix("credentials/").unwrap_or("") {
+            "resolve" => {
+                let reference = credential_ref()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .resolve(&reference)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "describe" => {
+                let reference = credential_ref()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .describe(&reference)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "set" => {
+                let reference = credential_ref()?;
+                let value = param_str(&params, "value")
+                    .ok_or_else(|| "credential set requires a value".to_owned())?;
+                provider
+                    .set(&reference, value)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            "unset" => {
+                let reference = credential_ref()?;
+                provider
+                    .unset(&reference)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            "readRecord" => {
+                let key = credential_key()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .read_record(&key)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "describeRecord" => {
+                let key = credential_key()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .describe_record(&key)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "listRecords" => dsh_prelude::serde_json::to_value(
+                provider
+                    .list_records()
+                    .await
+                    .map_err(|error| error.message)?,
+            )
+            .map_err(|error| error.to_string())?,
+            "deleteRecord" => {
+                let key = credential_key()?;
+                provider
+                    .delete_record(&key)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(result))
+    }
+
+/// Pre-boot owner of worker `credentials/...` operations, resolving the
+/// credential service from a weak service view at call time.
+pub struct CredentialsBridgeHandler {
+    pub services: dsh_cordis::WeakServices,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for CredentialsBridgeHandler {
+    async fn call(
+        &self,
+        service: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        if !service.starts_with("credentials/") {
+            return Ok(None);
+        }
+        let Some(credentials) = self.services.get::<HarnessCredentialService>("credentials") else {
+            return Ok(None);
+        };
+        credentials_service_call(&credentials, service, params).await
+    }
 }
