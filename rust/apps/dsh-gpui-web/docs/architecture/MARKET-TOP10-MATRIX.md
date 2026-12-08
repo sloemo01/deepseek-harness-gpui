@@ -77,6 +77,30 @@ Build recipe correction for all lanes: after any client-touching commit,
 vite.gpui-bridge.config.ts` in `apps/web` must run before
 `build-dsh-app.sh`, or the packaged app silently embeds stale client code.
 
+## Native acceptance verification — batch 3 results (current client + bridge)
+
+Re-verified all ten plugins in the packaged app rebuilt with fresh
+`apps/web/dist` + `dist-gpui-bridge` (includes `004434454`, `97205427b`,
+`4b7e6b754`). Real Command Code turn in every run, OS-level captures.
+
+| Plugin | Batch-3 verdict | Delta vs batch 1/2 |
+|---|---|---|
+| claude-style | **FAIL** — 5 terracotta pixels (noise) vs 617 oracle | unchanged — hoist breakage is not client staleness |
+| liang-skin | **FAIL** — 0 gold pixels vs 614 oracle | unchanged |
+| codex-ui | **FAIL** — blank opaque occlusion reproduces exactly | unchanged — defect confirmed at current everything |
+| whale-widget | **PARTIAL PASS** — mascot renders bottom-right again | reproduced |
+| genui | **FAIL** — raw JSON fence, no card | unchanged |
+| whale-girl | **FAIL** — no mascot | unchanged |
+| wallpaper-engine | **FAIL/partial** — black transcript, cyan tint, floating mascot reproduce; content illegible | unchanged — stable across builds |
+| better-sidebar | tiles not visible at idle; interaction rows pending | binary now current — interaction verification follows |
+| plugin-hub | no idle-visible effect; interaction rows pending | as before |
+| marktext | no idle-visible effect (matches oracle); interaction rows pending | as before |
+
+Net effect of the client-side wave on idle-state acceptance rows: **zero
+verdict changes**. The wave's claims are interaction-surface claims
+(sidebar tabs, seats, pointer input) — they cannot be confirmed or denied
+by idle captures, which is exactly why the interaction harness matters.
+
 ## Native acceptance verification — batch 1 results (post-activation head)
 
 Measured in the packaged app rebuilt at `4f5ff84d8` + activation wave
