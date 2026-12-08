@@ -38,6 +38,7 @@ use dsh_core_agent::units::u031b::ModelSelection;
 use dsh_core_agent::{Agent, Cancellation, UserMessage};
 use dsh_core_session::SessionId;
 use dsh_core_session::units::u023a::{self, LiveSession};
+use dsh_session_session_persistence::runtime::SessionPersistenceRuntime;
 use dsh_core_tools::units::u022b::{
     self, ExecuteOutput, HarnessError, Next as ToolNext, ToolExecutionResult, ToolRunContext,
     WaterfallListener as ToolWaterfallListener,
@@ -101,11 +102,18 @@ impl CheckpointSessionsService {
     }
 }
 
-/// The core session store is the `sessions` service the native composition
-/// installs; its `flush` emits the oracle `session/flush` lifecycle event.
-impl CheckpointSessions for u023a::SessionStore {
+/// `ctx.sessions` as the native composition provides it: the core session
+/// store emits the oracle `session/flush` lifecycle event for its listeners,
+/// and the persistence runtime performs the awaited durable write the
+/// oracle's persistence listener performs.
+struct StoreCheckpointSessions {
+    store: Arc<u023a::SessionStore>,
+    persistence: Option<Arc<SessionPersistenceRuntime>>,
+}
+
+impl CheckpointSessions for StoreCheckpointSessions {
     fn get(&self, id: &SessionId) -> Option<LiveSession> {
-        u023a::SessionStore::get(self, id)
+        self.store.get(id)
     }
 
     fn flush<'a>(
@@ -113,21 +121,31 @@ impl CheckpointSessions for u023a::SessionStore {
         session: LiveSession,
     ) -> CheckpointFuture<'a, Result<bool, HarnessError>> {
         Box::pin(async move {
-            u023a::SessionStore::flush(self, &session).map_err(|error| {
+            let notified = self.store.flush(&session).map_err(|error| {
                 HarnessError::harness(error.to_string(), "SESSION_FLUSH_FAILED")
-            })
+            })?;
+            let persisted = match &self.persistence {
+                Some(runtime) => runtime.flush_session(&session).await.map_err(|error| {
+                    HarnessError::harness(error.to_string(), "SESSION_FLUSH_FAILED")
+                })?,
+                None => false,
+            };
+            Ok(notified || persisted)
         })
     }
 }
 
 /// The injected `sessions` service: the wrapper when a composition installs
-/// one, otherwise the core session store itself.
+/// one, otherwise the core session store with the persistence runtime.
 fn injected_sessions(ctx: &Context) -> Option<Arc<dyn CheckpointSessions>> {
     if let Some(service) = ctx.get::<CheckpointSessionsService>("sessions") {
         return Some(service.inner());
     }
-    ctx.get::<u023a::SessionStore>("sessions")
-        .map(|store| store as Arc<dyn CheckpointSessions>)
+    let store = ctx.get::<u023a::SessionStore>("sessions")?;
+    Some(Arc::new(StoreCheckpointSessions {
+        store,
+        persistence: ctx.get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY),
+    }))
 }
 
 /// Materialize the canonical result for a call cancelled before tool dispatch.

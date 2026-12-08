@@ -851,6 +851,63 @@ mod tests {
         );
     }
 
+    use crate::units::u022b::contracts::ToolRunContext;
+    use crate::units::u022b::pipeline::{ExecuteListener, ExecuteOutput, Next, WaterfallListener};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingExecute(AtomicUsize);
+
+    impl WaterfallListener<ToolRunContext, ExecuteOutput> for CountingExecute {
+        fn call<'a>(
+            &'a self,
+            _input: &'a ToolRunContext,
+            next: Next<'a, ExecuteOutput>,
+        ) -> crate::units::u022b::BoxFuture<'a, ExecuteOutput> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            next.run()
+        }
+    }
+
+    async fn run_echo(
+        registry: &ToolRegistry,
+        pipeline: &crate::units::u022b::ToolExecutionPipeline,
+        id: &str,
+    ) -> Value {
+        let agent = agent(id);
+        let mut input =
+            ToolExecutionInput::root(id, "echo", json!({ "text": id }), ToolSignal::new());
+        input.tool_set = Some(registry.resolve_for_agent(&agent));
+        input.agent = Some(agent);
+        let ScheduledToolPreparation::Dispatch { exec } = pipeline.prepare(input).await else {
+            panic!("expected dispatch")
+        };
+        let outcome = pipeline.dispatch(exec.clone()).await;
+        pipeline.complete(exec, outcome).await.value.expect("echo value")
+    }
+
+    /// Registry-level execute listeners wrap pipelines constructed before the
+    /// listener was added (the `tools/execute` global-listener contract the
+    /// checkpoint policy relies on), and stop wrapping once withdrawn.
+    #[dsh_prelude::tokio::test]
+    async fn registry_execute_listener_wraps_existing_pipelines_until_removed() {
+        let registry = ToolRegistry::new();
+        let _registration = registry.register(echo_definition()).expect("register");
+        let pipeline = registry.execution_pipeline();
+        let counter = Arc::new(CountingExecute(AtomicUsize::new(0)));
+        let listener: Arc<ExecuteListener> = counter.clone();
+
+        assert_eq!(run_echo(&registry, &pipeline, "before").await, json!("before"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 0);
+
+        registry.add_execute_listener(listener.clone());
+        assert_eq!(run_echo(&registry, &pipeline, "during").await, json!("during"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 1);
+
+        registry.remove_execute_listener(&listener);
+        assert_eq!(run_echo(&registry, &pipeline, "after").await, json!("after"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 1);
+    }
+
     #[dsh_prelude::tokio::test]
     async fn preset_parent_routes_schema_admission_and_execution() {
         let registry = ToolRegistry::new();
