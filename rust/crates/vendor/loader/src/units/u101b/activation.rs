@@ -549,7 +549,7 @@ impl Row {
 enum Resolved {
     Native(Arc<dyn NativeFactory>),
     /// The flag marks a module proven inert, mounted without importing it.
-    Legacy(LegacyModule, JsPluginMetadata, bool),
+    Legacy(LegacyModule, JsPluginMetadata, bool, Option<dsh_cordis::js_bridge::JsLazyModule>),
     Group,
 }
 
@@ -557,7 +557,7 @@ impl Resolved {
     fn services(&self) -> &[String] {
         match self {
             Self::Native(factory) => factory.required_services(),
-            Self::Legacy(_, metadata, _) => &metadata.declared_inject,
+            Self::Legacy(_, metadata, ..) => &metadata.declared_inject,
             Self::Group => &[],
         }
     }
@@ -598,12 +598,24 @@ async fn resolve(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Resul
         .await
     {
         tracing::info!(row = %row.id, specifier = %module.specifier, "row mounted without importing its module: proven inert");
-        return Ok(Resolved::Legacy(module, metadata, true));
+        return Ok(Resolved::Legacy(module, metadata, true, None));
+    }
+    if let Some(lazy) = bridge
+        .lazy_module(&row.id, &module.specifier, module.base_url.as_deref(), &row.config)
+        .await
+    {
+        let metadata = JsPluginMetadata {
+            specifier: module.specifier.clone(),
+            resolved_name: lazy.snapshot.resolved_name.clone(),
+            declared_inject: lazy.snapshot.declared_inject.clone(),
+            has_default_export: false,
+        };
+        return Ok(Resolved::Legacy(module, metadata, false, Some(lazy)));
     }
     let metadata = bridge
         .inspect_plugin(&module.specifier, module.base_url.as_deref())
         .await?;
-    Ok(Resolved::Legacy(module, metadata, false))
+    Ok(Resolved::Legacy(module, metadata, false, None))
 }
 
 /// One row's own activation group, so the row can be disposed without its
@@ -660,7 +672,7 @@ async fn mount_row(
             };
             (result, ActivationKind::Native)
         }
-        Resolved::Legacy(module, metadata, inert) => {
+        Resolved::Legacy(module, metadata, inert, lazy) => {
             let specifier = module.specifier.clone();
             let base_url = module.base_url.clone();
             let mut spec = JsPluginSpec::new(&row.id, module.specifier)
@@ -673,7 +685,8 @@ async fn mount_row(
                         &JsBridgePlugin::new(spec)
                             .with_scope(scope)
                             .with_metadata(metadata)
-                            .with_inert(inert),
+                            .with_inert(inert)
+                            .with_lazy(lazy),
                     )
                     .await,
                 ActivationKind::Legacy {

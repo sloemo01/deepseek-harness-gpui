@@ -316,6 +316,39 @@ impl JsBridge for NodeJsBridgeDiet {
         self.inner.inert_module(specifier, base_url).await
     }
 
+    async fn lazy_module(
+        &self,
+        row: &str,
+        specifier: &str,
+        base_url: Option<&str>,
+        config: &Value,
+    ) -> Option<dsh_cordis::js_bridge::JsLazyModule> {
+        self.inner.lazy_module(row, specifier, base_url, config).await
+    }
+
+    async fn record_lazy(
+        &self,
+        row: &str,
+        specifier: &str,
+        base_url: Option<&str>,
+        config: &Value,
+        activation: &JsActivation,
+    ) {
+        self.inner.record_lazy(row, specifier, base_url, config, activation).await
+    }
+
+    fn promote_lazy(&self, key: &str) {
+        self.inner.promote_lazy(key)
+    }
+
+    fn register_lazy_target(&self, target: &str, handler: Arc<dyn dsh_cordis::js_bridge::JsLazyTarget>) {
+        self.inner.register_lazy_target(target, handler)
+    }
+
+    fn unregister_lazy_target(&self, target: &str) {
+        self.inner.unregister_lazy_target(target)
+    }
+
     async fn activate_plugin(
         &self,
         spec: &JsPluginSpec,

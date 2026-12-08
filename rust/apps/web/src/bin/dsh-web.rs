@@ -412,6 +412,7 @@ async fn open_profile(
     let session_persistence_bridge =
         dsh_boot_app_boot::units::u093a::session_persistence_bridge::SessionPersistenceBridgeProvider {
             bridge: node_bridge.clone(),
+            profile_dir: None,
         };
     let bridge = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
         node_bridge.clone(),

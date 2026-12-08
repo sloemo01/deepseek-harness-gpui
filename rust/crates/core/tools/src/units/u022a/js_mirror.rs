@@ -1202,6 +1202,7 @@ export function apply(ctx) {
             "required": ["file_path", "content"]
         });
         let capture = JsToolCapture {
+            has_when: false,
             callback_id: "tool-cb-1".into(),
             routing_key: None,
             name: "write".into(),

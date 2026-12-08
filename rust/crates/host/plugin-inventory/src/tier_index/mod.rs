@@ -1939,3 +1939,32 @@ fn package_type_is_module(path: &Path) -> bool {
         .find_map(|dir| read_json(&dir.join("package.json")).ok())
         .is_some_and(|manifest| manifest.get("type").and_then(Value::as_str) == Some("module"))
 }
+
+/// A digest of everything a lazy candidate's Host half loads, for keying its
+/// registration snapshot. `None` unless the classifier re-proves the package a
+/// `lazy_candidate` whose Host entry is exactly `entry`, and its reachable
+/// import graph is fully known.
+pub fn lazy_candidate_digest(entry: &Path) -> Option<String> {
+    let entry = fs::canonicalize(entry).ok()?;
+    let dir = entry
+        .ancestors()
+        .skip(1)
+        .find(|dir| dir.join("package.json").is_file())?
+        .to_path_buf();
+    let manifest = read_json(&dir.join("package.json")).ok()?;
+    if fs::canonicalize(host_entry_file(&dir, &manifest)?).ok()? != entry {
+        return None;
+    }
+    if classify_package(&dir).load_mode != LoadMode::LazyCandidate {
+        return None;
+    }
+    let files = reachable_host_files(&entry)?;
+    let mut hasher = Sha256::new();
+    hasher.update(CLASSIFIER_REVISION);
+    hasher.update(fs::read(dir.join("package.json")).ok()?);
+    for file in files {
+        hasher.update(file.to_string_lossy().as_bytes());
+        hasher.update(fs::read(&file).ok()?);
+    }
+    Some(hex(&hasher.finalize()))
+}

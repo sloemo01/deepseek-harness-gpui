@@ -59,6 +59,125 @@ pub trait JsActivationPolicy: Send + Sync {
     /// `Some(name)` when `entry_file` is provably inert; `name` is the module's
     /// exported `name`, if it has one.
     fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>>;
+
+    /// Whether `specifier` may be inert or deferrable at all. `false` skips the
+    /// entry resolution round trip for rows already known to load eagerly.
+    fn may_defer(&self, _specifier: &str) -> bool {
+        true
+    }
+
+    /// The snapshot key of a row whose entry is re-proved a lazy candidate:
+    /// it covers the package's reachable Host code, the row, the specifier
+    /// and the config. `None` keeps the row eager.
+    fn lazy_key(
+        &self,
+        _entry_file: &std::path::Path,
+        _row: &str,
+        _specifier: &str,
+        _config: &Value,
+    ) -> Option<String> {
+        None
+    }
+
+    /// Whether `row` has a recorded snapshot at all: rows without one skip
+    /// the entry resolution and the key digest entirely.
+    fn has_snapshot(&self, _row: &str) -> bool {
+        true
+    }
+
+    /// The recorded snapshot for `key`, unless it was promoted to eager.
+    fn load_snapshot(&self, _key: &str) -> Option<JsLazySnapshot> {
+        None
+    }
+
+    /// Persist a snapshot; ignored for a promoted key.
+    fn store_snapshot(&self, _key: &str, _snapshot: &JsLazySnapshot) {}
+
+    /// Load this key eagerly from now on and never record it again.
+    fn promote(&self, _key: &str) {}
+}
+
+/// What a deferred row registers, recorded from an eager activation that
+/// registered nothing else, replayed as stand-ins on later boots.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JsLazySnapshot {
+    pub resolved_name: String,
+    pub declared_inject: Vec<String>,
+    pub tools: Vec<JsToolCapture>,
+    pub commands: Vec<JsCommandCapture>,
+}
+
+/// A row the Loader mounts from its snapshot instead of importing it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JsLazyModule {
+    pub key: String,
+    pub snapshot: JsLazySnapshot,
+}
+
+/// Activates a deferred row on first use and names the live callback that
+/// replaces one stand-in placeholder.
+#[async_trait]
+pub trait JsLazyTarget: Send + Sync {
+    /// `placeholder` is `tool<US>name` or `command<US>name`.
+    async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError>;
+}
+
+/// The stand-in callback id of `name` on lazy target `target`.
+pub fn lazy_callback_id(target: &str, kind: &str, name: &str) -> String {
+    format!("lazy\u{1f}{target}\u{1f}{kind}\u{1f}{name}")
+}
+
+/// `(target, "kind<US>name")` of a stand-in callback id.
+pub fn parse_lazy_callback_id(callback_id: &str) -> Option<(&str, &str)> {
+    callback_id.strip_prefix("lazy\u{1f}")?.split_once('\u{1f}')
+}
+
+/// The snapshot an eager activation can be replayed from: only tools and
+/// commands without routing scopes or availability predicates, no services,
+/// no other captures and no other effects.
+pub fn lazy_snapshot_of(activation: &JsActivation) -> Option<JsLazySnapshot> {
+    let replayable = activation.other_effects == Some(0)
+        && activation.provided_services.is_empty()
+        && activation.prompt_section_captures.is_empty()
+        && activation.web_route_captures.is_empty()
+        && activation.web_index_tap_captures.is_empty()
+        && activation.web_upgrade_captures.is_empty()
+        && activation.llm_adapter_captures.is_empty()
+        && activation.llm_directory_captures.is_empty()
+        && activation.agent_preset_captures.is_empty()
+        && !(activation.tool_captures.is_empty() && activation.command_captures.is_empty())
+        && activation
+            .tool_captures
+            .iter()
+            .all(|tool| tool.routing_key.is_none() && !tool.has_when)
+        && activation
+            .command_captures
+            .iter()
+            .all(|command| command.routing_key.is_none());
+    replayable.then(|| JsLazySnapshot {
+        resolved_name: activation.resolved_name.clone(),
+        declared_inject: activation.declared_inject.clone(),
+        tools: activation.tool_captures.clone(),
+        commands: activation.command_captures.clone(),
+    })
+}
+
+/// Whether two snapshots describe the same registrations, ignoring the
+/// callback ids each activation assigns.
+pub fn same_registrations(a: &JsLazySnapshot, b: &JsLazySnapshot) -> bool {
+    let tools = |s: &JsLazySnapshot| {
+        s.tools
+            .iter()
+            .map(|t| JsToolCapture { callback_id: String::new(), ..t.clone() })
+            .collect::<Vec<_>>()
+    };
+    let commands = |s: &JsLazySnapshot| {
+        s.commands
+            .iter()
+            .map(|c| JsCommandCapture { callback_id: String::new(), ..c.clone() })
+            .collect::<Vec<_>>()
+    };
+    a.declared_inject == b.declared_inject && tools(a) == tools(b) && commands(a) == commands(b)
 }
 
 /// Native mirror sink for captured JS tool registrations.
@@ -475,6 +594,10 @@ pub struct JsToolCapture {
     pub has_render: bool,
     #[serde(default)]
     pub has_presentation_meta: bool,
+    /// Registered with an availability predicate (`options.when`), which
+    /// lives in the worker; such tools cannot be replayed as stand-ins.
+    #[serde(default)]
+    pub has_when: bool,
 }
 
 /// One human-command registration captured from a JS plugin's
@@ -851,6 +974,11 @@ pub const JS_WEB_ROUTE_MIRROR_SERVICE_KEY: &str = "cordis.jsWebRouteMirror";
 /// Result of activating one JS plugin inside the bridge backend.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsActivation {
+    /// Disposers `apply` registered beyond tool and command registrations and
+    /// loader bookkeeping: listeners, effects, injections. `None` from a
+    /// worker that does not count them.
+    #[serde(default)]
+    pub other_effects: Option<usize>,
     pub activation_id: String,
     pub resolved_name: String,
     pub declared_inject: Vec<String>,
@@ -936,6 +1064,37 @@ pub trait JsBridge: Send + Sync {
     ) -> Option<JsPluginMetadata> {
         None
     }
+
+    /// The recorded snapshot of a deferrable row, re-proved at the exact file
+    /// `activate_plugin` would import. `None` means activate as usual.
+    async fn lazy_module(
+        &self,
+        _row: &str,
+        _specifier: &str,
+        _base_url: Option<&str>,
+        _config: &Value,
+    ) -> Option<JsLazyModule> {
+        None
+    }
+
+    /// Record a snapshot from an eager activation when it qualifies.
+    async fn record_lazy(
+        &self,
+        _row: &str,
+        _specifier: &str,
+        _base_url: Option<&str>,
+        _config: &Value,
+        _activation: &JsActivation,
+    ) {
+    }
+
+    /// Load the row behind `key` eagerly from now on.
+    fn promote_lazy(&self, _key: &str) {}
+
+    /// Route stand-in callback ids of `target` to it until unregistered.
+    fn register_lazy_target(&self, _target: &str, _handler: Arc<dyn JsLazyTarget>) {}
+
+    fn unregister_lazy_target(&self, _target: &str) {}
 
     /// Load and run a JS plugin's `apply(ctx, config)` (or default service class).
     ///
@@ -1544,6 +1703,7 @@ pub struct JsBridgePlugin {
     explicit_facade: Option<Arc<JsCompatFacade>>,
     metadata: Option<JsPluginMetadata>,
     inert: bool,
+    lazy: Option<JsLazyModule>,
 }
 
 impl JsBridgePlugin {
@@ -1554,7 +1714,14 @@ impl JsBridgePlugin {
             explicit_facade: None,
             metadata: None,
             inert: false,
+            lazy: None,
         }
+    }
+
+    /// Mount from a recorded snapshot: stand-ins now, the module on first use.
+    pub fn with_lazy(mut self, lazy: Option<JsLazyModule>) -> Self {
+        self.lazy = lazy;
+        self
     }
 
     /// The module was proven inert ([`JsBridge::inert_module`]): the row
@@ -1653,6 +1820,11 @@ impl Plugin for JsBridgePlugin {
         // 3b. A proven-inert module has nothing to import, apply or mirror.
         if self.inert {
             return Ok(());
+        }
+
+        // 3c. A deferred row mounts its recorded registrations as stand-ins.
+        if let Some(lazy) = &self.lazy {
+            return mount_lazy_row(ctx, &facade, &scope, &self.spec, lazy);
         }
 
         // 4. Interpolate `!!js` expressions inside plugin config after injections are verified.
@@ -1763,6 +1935,17 @@ impl Plugin for JsBridgePlugin {
         }
 
         // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
+        facade
+            .bridge()
+            .record_lazy(
+                &self.spec.id,
+                &self.spec.specifier,
+                self.spec.base_url.as_deref(),
+                &self.spec.config,
+                &activation,
+            )
+            .await;
+
         for (service_key, value) in activation.provided_services {
             ctx.provide_dynamic(
                 scope.service_key(&service_key).into_owned(),
@@ -1771,6 +1954,140 @@ impl Plugin for JsBridgePlugin {
         }
 
         Ok(())
+    }
+}
+
+static NEXT_LAZY_TARGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Mirror a snapshot's registrations as stand-ins routed to a [`LazyRow`].
+fn mount_lazy_row(
+    ctx: &Context,
+    facade: &Arc<JsCompatFacade>,
+    scope: &EvalScope,
+    spec: &JsPluginSpec,
+    lazy: &JsLazyModule,
+) -> anyhow::Result<()> {
+    let target = format!(
+        "{}#{}",
+        spec.id,
+        NEXT_LAZY_TARGET.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let row = Arc::new(LazyRow {
+        facade: facade.clone(),
+        scope: scope.clone(),
+        spec: spec.clone(),
+        lazy: lazy.clone(),
+        live: tokio::sync::Mutex::new(None),
+    });
+    let bridge = facade.bridge().clone();
+    bridge.register_lazy_target(&target, row.clone());
+    {
+        let bridge = bridge.clone();
+        let target = target.clone();
+        ctx.effect(move || async move {
+            bridge.unregister_lazy_target(&target);
+            let live = row.live.lock().await.take();
+            if let Some(live) = live
+                && let Err(err) = bridge.dispose_plugin(&live.activation_id).await
+            {
+                tracing::error!(%err, "failed to dispose deferred JS plugin activation");
+            }
+        })?;
+    }
+    if let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY) {
+        for tool in &lazy.snapshot.tools {
+            let stand_in = JsToolCapture {
+                callback_id: lazy_callback_id(&target, "tool", &tool.name),
+                ..tool.clone()
+            };
+            let dispose = mirror
+                .0
+                .mirror_tool(&stand_in, bridge.clone())
+                .map_err(anyhow::Error::msg)?;
+            ctx.effect(move || async move { dispose() })?;
+        }
+    }
+    if let Some(mirror) = ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY) {
+        for command in &lazy.snapshot.commands {
+            let stand_in = JsCommandCapture {
+                callback_id: lazy_callback_id(&target, "command", &command.name),
+                ..command.clone()
+            };
+            let dispose = mirror
+                .0
+                .mirror_command(&stand_in, bridge.clone())
+                .map_err(anyhow::Error::msg)?;
+            ctx.effect(move || async move { dispose() })?;
+        }
+    }
+    tracing::info!(row = %spec.id, specifier = %spec.specifier, tools = lazy.snapshot.tools.len(), commands = lazy.snapshot.commands.len(), "row deferred: stand-ins mounted from its snapshot");
+    Ok(())
+}
+
+struct LiveRow {
+    activation_id: String,
+    callbacks: std::collections::HashMap<String, String>,
+}
+
+/// A deferred row: activated once, on the first stand-in call.
+struct LazyRow {
+    facade: Arc<JsCompatFacade>,
+    scope: EvalScope,
+    spec: JsPluginSpec,
+    lazy: JsLazyModule,
+    live: tokio::sync::Mutex<Option<LiveRow>>,
+}
+
+#[async_trait]
+impl JsLazyTarget for LazyRow {
+    async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError> {
+        let mut live = self.live.lock().await;
+        if live.is_none() {
+            let bridge = self.facade.bridge().clone();
+            let mut spec = self.spec.clone();
+            let activated = match self.facade.interpolate_value(&self.spec.config, &self.scope).await {
+                Ok(config) => {
+                    spec.config = config;
+                    bridge.activate_plugin(&spec, &self.scope).await
+                }
+                Err(err) => Err(err),
+            };
+            let activation = match activated {
+                Ok(activation) => activation,
+                Err(err) => {
+                    bridge.promote_lazy(&self.lazy.key);
+                    return Err(err);
+                }
+            };
+            let matches = lazy_snapshot_of(&activation)
+                .is_some_and(|live| same_registrations(&live, &self.lazy.snapshot));
+            if !matches {
+                tracing::warn!(row = %self.spec.id, "deferred row registered differently when loaded late; promoted to eager");
+                bridge.promote_lazy(&self.lazy.key);
+            }
+            tracing::info!(row = %self.spec.id, "deferred row activated on first use");
+            let callbacks = activation
+                .tool_captures
+                .iter()
+                .map(|tool| (format!("tool\u{1f}{}", tool.name), tool.callback_id.clone()))
+                .chain(activation.command_captures.iter().map(|command| {
+                    (format!("command\u{1f}{}", command.name), command.callback_id.clone())
+                }))
+                .collect();
+            *live = Some(LiveRow {
+                activation_id: activation.activation_id,
+                callbacks,
+            });
+        }
+        live.as_ref()
+            .and_then(|live| live.callbacks.get(placeholder).cloned())
+            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+                message: format!(
+                    "deferred row {} no longer registers {}",
+                    self.spec.id,
+                    placeholder.replace('\u{1f}', " ")
+                ),
+            })
     }
 }
 
@@ -2009,6 +2326,28 @@ mod tests {
         );
         assert!(!marker.exists(), "resolving must not import the module");
         bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn only_pure_registrations_qualify_for_a_snapshot() {
+        let dir = temp_dir("lazy-qualify");
+        let tool = "ctx.tools.register({ name: 'echo_x', description: 'd', parameters: { type: 'object' }, execute: async () => 'x' });";
+        for (file, body, qualifies) in [
+            ("pure.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} }}"), true),
+            ("hook.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.on('agent/pre-step', () => {{}}); }}"), false),
+            ("effect.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.effect(() => () => {{}}); }}"), false),
+            ("when.mjs", "export const inject = ['tools'];\nexport function apply(ctx) { ctx.tools.register({ name: 'echo_w', description: 'd', parameters: {}, execute: async () => 'x' }, { when: () => true }); }".to_owned(), false),
+            ("nothing.mjs", "export const inject = ['tools'];\nexport function apply(ctx) {}".to_owned(), false),
+        ] {
+            fs::write(dir.join(file), body).unwrap();
+            let bridge = NodeJsBridge::default();
+            let spec = JsPluginSpec::new(file, format!("./{file}")).with_base_url(dir.to_string_lossy().into_owned());
+            let mut scope = EvalScope::new();
+            scope.service_names.push("tools".into());
+            let activation = bridge.activate_plugin(&spec, &scope).await.unwrap();
+            assert_eq!(lazy_snapshot_of(&activation).is_some(), qualifies, "{file}: {:?}", activation.other_effects);
+            bridge.shutdown().await.unwrap();
+        }
     }
 
     #[tokio::test]

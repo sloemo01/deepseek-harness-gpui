@@ -662,6 +662,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let session_persistence_bridge =
         app_boot::session_persistence_bridge::SessionPersistenceBridgeProvider {
             bridge: node_bridge.clone(),
+            profile_dir: Some(composition.directory.clone()),
         };
     let node_bridge_diet = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
         node_bridge.clone(),

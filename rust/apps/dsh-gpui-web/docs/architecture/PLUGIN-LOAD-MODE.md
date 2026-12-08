@@ -224,3 +224,67 @@ Phase 1 follow-up checks:
   index already marks host_inert (still re-proved) would remove that.
 - Skipped rows still log "running legacy module" and count as legacy in the
   activation diff.
+
+## Loader phase 2: lazy candidates load on first use (built)
+
+- Record. After an eager activation, `record_lazy` keeps a snapshot when the
+  row registered only tools and commands: no services, no other captures, no
+  routing scope, no `when` predicate, and zero other worker effects. The worker
+  now counts `otherEffects`: disposers that are not a tool or command
+  registration or loader bookkeeping, so `ctx.on`, `ctx.effect` and injections
+  disqualify a row.
+- Key. `<row>#sha256(store version, app version, lazy_candidate_digest, row,
+  specifier, config)`. `lazy_candidate_digest` re-runs the classifier on the
+  exact file the worker would import, requires `lazy_candidate` and a fully
+  known reachable import graph, and hashes package.json plus every reachable
+  file. Any edit changes the key and the row records afresh. The store is
+  `<profile>/plugin-lazy-snapshots.json` (version 2), written atomically, with
+  one live key per row.
+- Defer. When a row has a snapshot, the Loader mounts it from the snapshot:
+  stand-in tools and commands with identical names, descriptions, schemas and
+  flags, whose callback ids route through a per-row target. The first
+  invoke, render, presentation-meta or command call activates the real module
+  once (single flight), maps each stand-in to its live callback and forwards.
+  Disposing the row disposes the late activation.
+- Promote. If late activation fails, or registers differently from the
+  snapshot, the key is promoted: it is never recorded again and the row loads
+  eagerly from the next boot. The call that found the mismatch is still served
+  by the live module.
+- Prefilter. Bundled `@deepseek-ai/*` rows and rows the tier index marks
+  eager or client_only skip the probe. Rows with no recorded snapshot skip the
+  entry resolution and digest. `DSH_NATIVE_LAZY_LOAD=off` turns phases 1 and 2
+  off.
+- Packaged proof (claude-lazy, a copy of native-stock, with test package
+  `dsh-probe-lazy`, which writes a marker on import and on call):
+  - The record boot imported at boot and stored one snapshot.
+  - Deferred boot: "row deferred: stand-ins mounted from its snapshot"; no
+    import at boot; the model saw and called `probe_lazy_echo`; the import
+    marker matches "deferred row activated on first use" to the millisecond,
+    22 to 33 s after boot settled; the reply was `echo:hello42`.
+  - Switch off: imported at boot, no deferral line, same reply path.
+  - Mismatch control: the stored description was edited. The first call still
+    answered, the log said "registered differently when loaded late; promoted
+    to eager", and the next boot imported at boot.
+- Unit tests: a pure tool plugin qualifies; `ctx.on`, `ctx.effect`, a `when`
+  tool and a plugin that registers nothing do not (cordis). The digest tracks
+  an imported file and becomes `None` when a timer makes the package eager
+  (plugin-inventory). A new key retires the row's older snapshot and
+  promotion, and the store persists (app-boot).
+- Cost (claude-lazy, `activation started` to `activation settled`, 6 cold boots
+  each, alternating): medians on 1037 ms, off 1025.5 ms, so +11.5 ms. Before the
+  first-party prefilter and the has-snapshot check it was about +30 ms, and
+  before that about +150 ms (a classifier digest per row). This home has no
+  heavy lazy candidate, so the gain is not measured yet.
+- Found, not fixed here:
+  - The classifier calls a module with a top-level `appendFileSync` a
+    lazy_candidate, so top-level calls are not proven side-effect free. A
+    deferred row moves such work to first use. Goal 8's verdict audit must
+    sample this.
+  - Tools without `output.render` get `{content: null}` from the worker, which
+    the mirror rejects. The oracle makes `output.render` mandatory, so this
+    matches a contract violation, but the error surfaces only at call time.
+  - Warm-start stall (see FLEET-STATUS): a harness launch on an empty landing
+    page can wait forever for the backend's `ready`.
+- Open: snapshots do not yet cover web routes, prompt sections or agent
+  presets; the client half of a deferred row is still seeded from its record
+  boot only.

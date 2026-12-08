@@ -195,6 +195,8 @@ pub struct NodeJsBridge {
     extra_host_service_handlers: Arc<std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>>,
     /// Decides which Loader rows may mount without importing their module.
     activation_policy: Arc<std::sync::Mutex<Option<Arc<dyn super::JsActivationPolicy>>>>,
+    /// Deferred rows by target id; stand-in callback ids route through them.
+    lazy_targets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn super::JsLazyTarget>>>>,
     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
 }
 
@@ -237,6 +239,7 @@ impl NodeJsBridge {
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
             extra_host_service_handlers: Arc::new(std::sync::Mutex::new(Vec::new())),
             activation_policy: Arc::new(std::sync::Mutex::new(None)),
+            lazy_targets: Arc::new(std::sync::Mutex::new(HashMap::new())),
             upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
@@ -270,6 +273,48 @@ impl NodeJsBridge {
             .lock()
             .expect("js extra host service handlers poisoned")
             .push(handler);
+    }
+
+    /// The policy and the exact file `activate` would import for a row the
+    /// policy may defer; `None` without a policy or for an eager row.
+    async fn deferrable_entry(
+        &self,
+        specifier: &str,
+        base_url: Option<&str>,
+    ) -> Option<(Arc<dyn super::JsActivationPolicy>, PathBuf)> {
+        let policy = self.activation_policy.lock().ok()?.clone()?;
+        if !policy.may_defer(specifier) {
+            return None;
+        }
+        let response = self
+            .call_worker(
+                "resolveEntry",
+                json!({ "specifier": specifier, "baseUrl": base_url }),
+            )
+            .await
+            .ok()?;
+        if !response.ok {
+            return None;
+        }
+        let path = PathBuf::from(response.result.get("path")?.as_str()?);
+        Some((policy, path))
+    }
+
+    /// The live callback behind a deferred row's stand-in id, activating the
+    /// row on first use; any other id is returned unchanged.
+    async fn live_callback_id(&self, callback_id: &str) -> Result<String, JsBridgeError> {
+        let Some((target, placeholder)) = super::parse_lazy_callback_id(callback_id) else {
+            return Ok(callback_id.to_owned());
+        };
+        let handler = self
+            .lazy_targets
+            .lock()
+            .ok()
+            .and_then(|targets| targets.get(target).cloned())
+            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+                message: format!("deferred row {target} is no longer mounted"),
+            })?;
+        handler.live_callback(placeholder).await
     }
 
     /// Install the policy [`JsBridge::inert_module`] consults; without one
@@ -775,6 +820,8 @@ struct ActivateWireResult {
     #[serde(default)]
     effect_count: usize,
     #[serde(default)]
+    other_effects: Option<usize>,
+    #[serde(default)]
     logs: Vec<WireLogRecord>,
     #[serde(default)]
     tool_captures: Vec<crate::js_bridge::JsToolCapture>,
@@ -969,25 +1016,69 @@ impl JsBridge for NodeJsBridge {
         specifier: &str,
         base_url: Option<&str>,
     ) -> Option<JsPluginMetadata> {
-        let policy = self.activation_policy.lock().ok()?.clone()?;
-        let response = self
-            .call_worker(
-                "resolveEntry",
-                json!({ "specifier": specifier, "baseUrl": base_url }),
-            )
-            .await
-            .ok()?;
-        if !response.ok {
-            return None;
-        }
-        let path = response.result.get("path")?.as_str()?;
-        let name = policy.inert(std::path::Path::new(path))?;
+        let (policy, path) = self.deferrable_entry(specifier, base_url).await?;
+        let name = policy.inert(&path)?;
         Some(JsPluginMetadata {
             specifier: specifier.to_owned(),
             resolved_name: name.unwrap_or_else(|| specifier.to_owned()),
             declared_inject: Vec::new(),
             has_default_export: false,
         })
+    }
+
+    async fn lazy_module(
+        &self,
+        row: &str,
+        specifier: &str,
+        base_url: Option<&str>,
+        config: &Value,
+    ) -> Option<super::JsLazyModule> {
+        let policy = self.activation_policy.lock().ok()?.clone()?;
+        if !policy.has_snapshot(row) {
+            return None;
+        }
+        let (policy, path) = self.deferrable_entry(specifier, base_url).await?;
+        let key = policy.lazy_key(&path, row, specifier, config)?;
+        let snapshot = policy.load_snapshot(&key)?;
+        Some(super::JsLazyModule { key, snapshot })
+    }
+
+    async fn record_lazy(
+        &self,
+        row: &str,
+        specifier: &str,
+        base_url: Option<&str>,
+        config: &Value,
+        activation: &JsActivation,
+    ) {
+        let Some(snapshot) = super::lazy_snapshot_of(activation) else {
+            return;
+        };
+        let Some((policy, path)) = self.deferrable_entry(specifier, base_url).await else {
+            return;
+        };
+        if let Some(key) = policy.lazy_key(&path, row, specifier, config) {
+            policy.store_snapshot(&key, &snapshot);
+        }
+    }
+
+    fn promote_lazy(&self, key: &str) {
+        let policy = self.activation_policy.lock().ok().and_then(|policy| policy.clone());
+        if let Some(policy) = policy {
+            policy.promote(key);
+        }
+    }
+
+    fn register_lazy_target(&self, target: &str, handler: Arc<dyn super::JsLazyTarget>) {
+        if let Ok(mut targets) = self.lazy_targets.lock() {
+            targets.insert(target.to_owned(), handler);
+        }
+    }
+
+    fn unregister_lazy_target(&self, target: &str) {
+        if let Ok(mut targets) = self.lazy_targets.lock() {
+            targets.remove(target);
+        }
     }
 
     async fn inspect_plugin(
@@ -1079,6 +1170,7 @@ impl JsBridge for NodeJsBridge {
             })?;
 
         Ok(JsActivation {
+            other_effects: parsed.other_effects,
             activation_id: parsed.activation_id,
             resolved_name: parsed.resolved_name,
             declared_inject: parsed.declared_inject,
@@ -1261,6 +1353,8 @@ impl JsBridge for NodeJsBridge {
         facts: JsToolExecFacts,
         host: Option<Arc<dyn JsToolInvocationHost>>,
     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+        let live = self.live_callback_id(callback_id).await?;
+        let callback_id = live.as_str();
         let deepseek_auth = self
             .deepseek_auth_snapshot(
                 facts
@@ -1366,6 +1460,8 @@ impl JsBridge for NodeJsBridge {
         invocation_id: &str,
         facts: JsCommandInvocationFacts,
     ) -> Result<Value, JsBridgeError> {
+        let live = self.live_callback_id(callback_id).await?;
+        let callback_id = live.as_str();
         // Command handlers can invoke the external history CLI; size them like
         // tool executions rather than control-plane frames. Cancellation uses
         // the same invocation correlation id as tool execution.
@@ -1562,6 +1658,8 @@ impl JsBridge for NodeJsBridge {
         args: Value,
         value: Value,
     ) -> Result<Value, JsBridgeError> {
+        let live = self.live_callback_id(callback_id).await?;
+        let callback_id = live.as_str();
         let response = self
             .call_worker(
                 "invoke",
@@ -1599,6 +1697,8 @@ impl JsBridge for NodeJsBridge {
         args: Value,
         value: Value,
     ) -> Result<Value, JsBridgeError> {
+        let live = self.live_callback_id(callback_id).await?;
+        let callback_id = live.as_str();
         let response = self
             .call_worker(
                 "invoke",
@@ -3736,8 +3836,10 @@ function makeToolsProjection() {
           deferLoading: definition.deferLoading === true ? true : undefined,
           hasRender: typeof definition.output?.render === 'function',
           hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+          hasWhen: typeof options?.when === 'function',
         });
         activation.disposers.push(dispose);
+        bookkeepingDisposers.add(dispose);
       }
       return dispose;
     },
@@ -3886,6 +3988,7 @@ function makeCommandsProjection() {
           recordInput: definition.recordInput === false ? false : undefined,
         });
         activation.disposers.push(dispose);
+        bookkeepingDisposers.add(dispose);
       }
       return dispose;
     },
@@ -5013,6 +5116,7 @@ function makeLlmProjection() {
       if (activation) {
         activation.llmAdapterCaptures.push(record.capture);
         activation.disposers.push(dispose);
+        bookkeepingDisposers.add(dispose);
       }
       const handle = () => dispose();
       handle.replace = (next) => {
@@ -6624,6 +6728,8 @@ async function handleInspect(params) {
 }
 
 const activations = new Map();
+/** Disposers that only undo a registration or loader bookkeeping. */
+const bookkeepingDisposers = new WeakSet();
 
 async function runDisposers(activation) {
   const errors = [];
@@ -6762,6 +6868,7 @@ async function handleActivate(params) {
       if (check !== undefined && typeof check !== 'function') {
         throw new TypeError('provide check expects a function');
       }
+      bookkeepingDisposers.add(unpublishScope);
       const removeRegistration = registerDisposer(unpublishScope);
       let unpublished = false;
       const unpublish = () => {
@@ -7370,7 +7477,10 @@ async function handleActivate(params) {
   activation.loaderEntry = loaderEntry;
   attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
   const unregisterRuntime = registerRuntimeFiber(plugin, pluginCtx.fiber);
-  if (unregisterRuntime) registerDisposer(unregisterRuntime);
+  if (unregisterRuntime) {
+    bookkeepingDisposers.add(unregisterRuntime);
+    registerDisposer(unregisterRuntime);
+  }
 
   try {
     let applyCtx = proxiedCtx;
@@ -7435,6 +7545,7 @@ async function handleActivate(params) {
     declaredInject,
     providedServices,
     effectCount: activation.disposers.length,
+    otherEffects: activation.disposers.filter((disposer) => !bookkeepingDisposers.has(disposer)).length,
     logs: activation.logs.splice(0),
     toolCaptures: activation.toolCaptures,
     commandCaptures: activation.commandCaptures,

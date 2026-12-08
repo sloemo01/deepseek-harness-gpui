@@ -31,6 +31,8 @@ VM unless marked otherwise.
 | Composer input in the packaged app (P0, blocks every packaged turn check). Control: the same cliclick sequence types colon text and Cmd+V pastes correctly in TextEdit, so it is an app bug. Observed: a typed prompt arrives scrambled/truncated ('...its output.' -> 'uotput.'), Cmd+V inserts nothing. Lead: the app installs no menu bar (no set_menus), so no Edit menu sends paste:/selectAll: to the WKWebView; typing reorder still undiagnosed | OPEN | - |
 | Open: worker session handles are not released when the worker exits or a plugin is disposed (must land before lazy unload); image-offload recovery hooks (agent/request-error, compaction/summary-error) have no native seam and the worker never dispatches agent/request-error | OPEN | - |
 | settings mounts | PASS (mount) | a808344f4 |
+| Loader phase 2: lazy_candidate rows deferred behind registration snapshots, imported on first tool call, promoted to eager on mismatch | PASS (packaged: record, deferred, switch-off, mismatch boots; +11.5 ms median over 6 boots each) | this change; PLUGIN-LOAD-MODE.md |
+| Warm-start stall: when `session/list` is answered by the early surface (cache valid for the composition fingerprint), no request demands activation, so the events stream never sends `ready` and a GUI on the empty landing page waits; opening a session (row render calls `desktop/activate`) wakes it. Replay harness workaround: a unique env var per launch forces a cold boot | OPEN (GPUI shell / host staging) | - |
 
 ## First-party Host rows failing natively that mount in the oracle desktop Host
 

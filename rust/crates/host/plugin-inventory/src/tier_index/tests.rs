@@ -742,3 +742,20 @@ fn a_single_module_is_proven_inert_with_its_name() {
     assert_eq!(inert_host_module(&write("g.js", cjs)), None, "CommonJS in an ES module package fails to import");
     assert_eq!(inert_host_module(&write("h.js", "export function apply() {}")), Some(None));
 }
+
+#[test]
+fn a_lazy_candidate_digest_tracks_every_reachable_file() {
+    let tools = "import { schema } from './schema.js';\nexport const inject = ['tools'];\nexport function apply(c){c.tools.register({ name: 'only_tool', parameters: schema })}";
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("node_modules/subject");
+    fs::create_dir_all(dir.join("lib")).unwrap();
+    fs::write(dir.join("package.json"), r#"{"name":"subject","version":"1.0.0","main":"lib/index.js"}"#).unwrap();
+    fs::write(dir.join("lib/index.js"), tools).unwrap();
+    fs::write(dir.join("lib/schema.js"), "export const schema = { type: 'object' };").unwrap();
+    let entry = dir.join("lib/index.js");
+    let first = lazy_candidate_digest(&entry).expect("a lazy candidate");
+    fs::write(dir.join("lib/schema.js"), "export const schema = { type: 'object', required: [] };").unwrap();
+    assert_ne!(lazy_candidate_digest(&entry).unwrap(), first, "an imported file changed");
+    fs::write(dir.join("lib/schema.js"), "setInterval(() => {}, 5); export const schema = {};").unwrap();
+    assert_eq!(lazy_candidate_digest(&entry), None, "a timer makes it eager");
+}

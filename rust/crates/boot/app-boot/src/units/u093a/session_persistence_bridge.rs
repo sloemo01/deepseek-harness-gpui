@@ -226,6 +226,8 @@ impl SessionPersistenceBridgeHandler {
 /// worker bridge with a weak view of the root service table.
 pub struct SessionPersistenceBridgeProvider {
     pub bridge: Arc<NodeJsBridge>,
+    /// Where deferred-row snapshots persist; `None` disables deferral.
+    pub profile_dir: Option<std::path::PathBuf>,
 }
 
 #[dsh_prelude::async_trait]
@@ -253,7 +255,8 @@ impl Plugin for SessionPersistenceBridgeProvider {
         ));
         // `DSH_NATIVE_LAZY_LOAD=off` imports every row, as the oracle does.
         if !matches!(std::env::var("DSH_NATIVE_LAZY_LOAD").as_deref(), Ok("off" | "0")) {
-            self.bridge.set_activation_policy(Arc::new(InertHostPolicy));
+            self.bridge
+                .set_activation_policy(Arc::new(InertHostPolicy::new(self.profile_dir.clone())));
         }
         Ok(())
     }
@@ -289,6 +292,36 @@ fn from_json<T: serde::de::DeserializeOwned>(value: Option<&Value>, what: &str) 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_key_retires_the_rows_older_snapshot_and_promotion() {
+        let snapshot = dsh_cordis::js_bridge::JsLazySnapshot {
+            resolved_name: "p".into(),
+            declared_inject: vec![],
+            tools: vec![],
+            commands: vec![],
+        };
+        let dir = std::env::temp_dir().join(format!("dsh-lazy-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_file(dir.join(super::SNAPSHOT_FILE));
+        let policy = super::InertHostPolicy::new(Some(dir.clone()));
+        use dsh_cordis::js_bridge::JsActivationPolicy as _;
+        policy.store_snapshot("row-a#1", &snapshot);
+        policy.store_snapshot("row-b#1", &snapshot);
+        policy.promote("row-a#1");
+        assert!(policy.load_snapshot("row-a#1").is_none(), "promoted");
+        policy.store_snapshot("row-a#1", &snapshot);
+        assert!(policy.load_snapshot("row-a#1").is_none(), "a promoted key is never recorded again");
+        policy.store_snapshot("row-a#2", &snapshot);
+        assert!(policy.load_snapshot("row-a#2").is_some(), "a changed package records afresh");
+        let reread = super::InertHostPolicy::new(Some(dir.clone()));
+        let stored: super::SnapshotStore =
+            serde_json::from_slice(&std::fs::read(dir.join(super::SNAPSHOT_FILE)).unwrap()).unwrap();
+        assert_eq!(stored.snapshots.keys().collect::<Vec<_>>(), ["row-a#2", "row-b#1"]);
+        assert!(stored.promoted.is_empty(), "the old promotion retired with its key");
+        assert!(reread.load_snapshot("row-b#1").is_some(), "persisted across policies");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     use super::*;
     use dsh_core::events::SESSION_FORMAT_VERSION;
     use dsh_session_session_persistence_jsonl::units::u020b::{
@@ -418,11 +451,165 @@ mod tests {
 }
 
 /// Leaves a Loader row's module unimported when the exact file the worker
-/// would import is proven inert by the plugin classifier.
-struct InertHostPolicy;
+/// would import is proven inert by the plugin classifier, and defers a proven
+/// lazy candidate behind its recorded registration snapshot.
+struct InertHostPolicy {
+    profile_dir: Option<std::path::PathBuf>,
+    /// Package name to load mode from the profile's tier index, read once.
+    index: std::sync::OnceLock<Option<std::collections::BTreeMap<String, dsh_host_plugin_inventory::tier_index::LoadMode>>>,
+    snapshots: std::sync::Mutex<Option<SnapshotStore>>,
+}
+
+const SNAPSHOT_FILE: &str = "plugin-lazy-snapshots.json";
+const SNAPSHOT_VERSION: u32 = 2;
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct SnapshotStore {
+    version: u32,
+    snapshots: std::collections::BTreeMap<String, dsh_cordis::js_bridge::JsLazySnapshot>,
+    promoted: std::collections::BTreeSet<String>,
+}
+
+impl SnapshotStore {
+    /// Drop every entry of `key`'s row: a row has one live key at a time.
+    fn retire_row_of(&mut self, key: &str) {
+        let row = |k: &str| k.rsplit_once('#').map(|(row, _)| row.to_owned());
+        let Some(this) = row(key) else { return };
+        self.snapshots.retain(|k, _| row(k).as_ref() != Some(&this));
+        self.promoted.retain(|k| row(k).as_ref() != Some(&this));
+    }
+}
+
+impl InertHostPolicy {
+    fn new(profile_dir: Option<std::path::PathBuf>) -> Self {
+        Self {
+            profile_dir,
+            index: std::sync::OnceLock::new(),
+            snapshots: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn with_store<R>(&self, f: impl FnOnce(&mut SnapshotStore, &std::path::Path) -> R) -> Option<R> {
+        let dir = self.profile_dir.as_deref()?;
+        let mut guard = self.snapshots.lock().ok()?;
+        let store = guard.get_or_insert_with(|| {
+            std::fs::read(dir.join(SNAPSHOT_FILE))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<SnapshotStore>(&bytes).ok())
+                .filter(|store| store.version == SNAPSHOT_VERSION)
+                .unwrap_or(SnapshotStore { version: SNAPSHOT_VERSION, ..SnapshotStore::default() })
+        });
+        Some(f(store, dir))
+    }
+
+    fn save(store: &SnapshotStore, dir: &std::path::Path) {
+        let Ok(bytes) = serde_json::to_vec_pretty(store) else { return };
+        let temp = dir.join(format!("{SNAPSHOT_FILE}.tmp"));
+        if std::fs::write(&temp, bytes).is_ok() {
+            let _ = std::fs::rename(&temp, dir.join(SNAPSHOT_FILE));
+        }
+    }
+}
+
+/// The npm package a bare specifier names; `None` for paths.
+fn package_name(specifier: &str) -> Option<&str> {
+    if specifier.starts_with('.') || specifier.starts_with('/') || specifier.contains(':') {
+        return None;
+    }
+    let mut parts = specifier.splitn(3, '/');
+    let first = parts.next()?;
+    if first.starts_with('@') {
+        let second = parts.next()?;
+        Some(&specifier[..first.len() + 1 + second.len()])
+    } else {
+        Some(first)
+    }
+}
 
 impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
     fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>> {
         dsh_host_plugin_inventory::tier_index::inert_host_module(entry_file)
+    }
+
+    fn may_defer(&self, specifier: &str) -> bool {
+        use dsh_host_plugin_inventory::tier_index::{self, LoadMode};
+        // Bundled first-party rows gain nothing (the desktop binds its UI-only
+        // ones natively) and would each pay a worker round trip.
+        if specifier.starts_with("@deepseek-ai/") {
+            return false;
+        }
+        let index = self.index.get_or_init(|| {
+            let dir = self.profile_dir.as_deref()?;
+            let index = tier_index::read(dir).ok()??;
+            Some(index.plugins.into_iter().map(|(name, plugin)| (name, plugin.load_mode)).collect())
+        });
+        // Unknown means check: only a recorded eager verdict skips the probe.
+        let Some(index) = index else { return true };
+        let Some(package) = package_name(specifier) else { return true };
+        match index.get(package) {
+            Some(LoadMode::Eager | LoadMode::ClientOnly) => false,
+            _ => true,
+        }
+    }
+
+    fn lazy_key(
+        &self,
+        entry_file: &std::path::Path,
+        row: &str,
+        specifier: &str,
+        config: &serde_json::Value,
+    ) -> Option<String> {
+        use sha2::Digest as _;
+        self.profile_dir.as_ref()?;
+        let digest = dsh_host_plugin_inventory::tier_index::lazy_candidate_digest(entry_file)?;
+        let mut hasher = sha2::Sha256::new();
+        for part in [
+            &SNAPSHOT_VERSION.to_string(),
+            env!("CARGO_PKG_VERSION"),
+            &digest,
+            row,
+            specifier,
+            &serde_json::to_string(config).ok()?,
+        ] {
+            hasher.update(part.as_bytes());
+            hasher.update([0]);
+        }
+        let digest: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+        // The row prefix lets a new key retire the row's older entries.
+        Some(format!("{row}#{digest}"))
+    }
+
+    fn has_snapshot(&self, row: &str) -> bool {
+        let prefix = format!("{row}#");
+        self.with_store(|store, _| store.snapshots.keys().any(|key| key.starts_with(&prefix)))
+            .unwrap_or(false)
+    }
+
+    fn load_snapshot(&self, key: &str) -> Option<dsh_cordis::js_bridge::JsLazySnapshot> {
+        self.with_store(|store, _| {
+            (!store.promoted.contains(key)).then(|| store.snapshots.get(key).cloned()).flatten()
+        })?
+    }
+
+    fn store_snapshot(&self, key: &str, snapshot: &dsh_cordis::js_bridge::JsLazySnapshot) {
+        self.with_store(|store, dir| {
+            if store.promoted.contains(key) || store.snapshots.get(key) == Some(snapshot) {
+                return;
+            }
+            store.retire_row_of(key);
+            store.snapshots.insert(key.to_owned(), snapshot.clone());
+            Self::save(store, dir);
+        });
+    }
+
+    fn promote(&self, key: &str) {
+        self.with_store(|store, dir| {
+            if store.promoted.contains(key) {
+                return;
+            }
+            store.retire_row_of(key);
+            store.promoted.insert(key.to_owned());
+            Self::save(store, dir);
+        });
     }
 }
