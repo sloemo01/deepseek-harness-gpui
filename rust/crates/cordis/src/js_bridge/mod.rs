@@ -1519,6 +1519,7 @@ pub struct JsBridgePlugin {
     spec: JsPluginSpec,
     scope_overrides: EvalScope,
     explicit_facade: Option<Arc<JsCompatFacade>>,
+    metadata: Option<JsPluginMetadata>,
 }
 
 impl JsBridgePlugin {
@@ -1527,6 +1528,7 @@ impl JsBridgePlugin {
             spec,
             scope_overrides: EvalScope::default(),
             explicit_facade: None,
+            metadata: None,
         }
     }
 
@@ -1537,6 +1539,14 @@ impl JsBridgePlugin {
 
     pub fn with_facade(mut self, facade: Arc<JsCompatFacade>) -> Self {
         self.explicit_facade = Some(facade);
+        self
+    }
+
+    /// Reuse metadata already inspected for this exact module resolution.
+    /// Loader resolution inspects before dependency scheduling; importing the
+    /// same cached module a second time only repeats bridge traffic.
+    pub fn with_metadata(mut self, metadata: JsPluginMetadata) -> Self {
+        self.metadata = Some(metadata);
         self
     }
 
@@ -1589,10 +1599,15 @@ impl Plugin for JsBridgePlugin {
         }
 
         // 3. Inspect module metadata to verify module-declared injections before apply.
-        let metadata = facade
-            .bridge()
-            .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
-            .await?;
+        let metadata = match &self.metadata {
+            Some(metadata) => metadata.clone(),
+            None => {
+                facade
+                    .bridge()
+                    .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
+                    .await?
+            }
+        };
         for dep in &metadata.declared_inject {
             if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {

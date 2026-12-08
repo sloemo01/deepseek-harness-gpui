@@ -3,7 +3,8 @@
 use dsh_cordis::{
     Context, Plugin, Runtime,
     js_bridge::{
-        EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsCompatFacade, JsPluginSpec,
+        EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsCompatFacade, JsPluginMetadata,
+        JsPluginSpec,
     },
 };
 use dsh_prelude::{
@@ -547,7 +548,7 @@ impl Row {
 
 enum Resolved {
     Native(Arc<dyn NativeFactory>),
-    Legacy(LegacyModule, Vec<String>),
+    Legacy(LegacyModule, JsPluginMetadata),
     Group,
 }
 
@@ -555,7 +556,7 @@ impl Resolved {
     fn services(&self) -> &[String] {
         match self {
             Self::Native(factory) => factory.required_services(),
-            Self::Legacy(_, inject) => inject,
+            Self::Legacy(_, metadata) => &metadata.declared_inject,
             Self::Group => &[],
         }
     }
@@ -594,7 +595,7 @@ async fn resolve(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Resul
     let metadata = bridge
         .inspect_plugin(&module.specifier, module.base_url.as_deref())
         .await?;
-    Ok(Resolved::Legacy(module, metadata.declared_inject))
+    Ok(Resolved::Legacy(module, metadata))
 }
 
 /// One row's own activation group, so the row can be disposed without its
@@ -651,7 +652,7 @@ async fn mount_row(
             };
             (result, ActivationKind::Native)
         }
-        Resolved::Legacy(module, _) => {
+        Resolved::Legacy(module, metadata) => {
             let specifier = module.specifier.clone();
             let base_url = module.base_url.clone();
             let mut spec = JsPluginSpec::new(&row.id, module.specifier)
@@ -660,7 +661,11 @@ async fn mount_row(
             spec.base_url = module.base_url;
             (
                 runtime
-                    .mount(&JsBridgePlugin::new(spec).with_scope(scope))
+                    .mount(
+                        &JsBridgePlugin::new(spec)
+                            .with_scope(scope)
+                            .with_metadata(metadata),
+                    )
                     .await,
                 ActivationKind::Legacy {
                     specifier,
