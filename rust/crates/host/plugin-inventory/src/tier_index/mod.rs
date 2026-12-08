@@ -31,9 +31,9 @@ pub const INDEX_FILE: &str = "plugin-tier-index.json";
 /// shell reads; the JSON file is the inspectable debugging projection.
 pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"3";
+const CLASSIFIER_REVISION: &[u8] = b"4";
 const MAX_SOURCE_BYTES: u64 = 8 << 20;
 const MAX_HOST_DEPTH: usize = 4;
 const TOKEN_PREFIXES: [&str; 6] = [
@@ -73,8 +73,108 @@ static PROVIDER_ARRAY: LazyLock<Regex> = LazyLock::new(|| {
 static PROVIDER_DIRECT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"registerAdapter\s*\(\s*['"`]([A-Za-z0-9_.:/-]+)"#).expect("valid pattern")
 });
+/// Boot-time evidence in Host code. Literals, not `ctx.`, because bundlers
+/// rename the context parameter. These patterns can only veto laziness: a
+/// match keeps the package eager, the absence of one proves nothing.
+static EVENT_HOOK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\.(?:on|once)\s*\(\s*['"`][a-z][a-z0-9-]*/[A-Za-z0-9/_.:-]+['"`]"#)
+        .expect("valid pattern")
+});
+static INTERCEPTOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\.(?:intercept|registerInterceptor|registerMessageProjection)\s*\(")
+        .expect("valid pattern")
+});
+static TIMER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bsetInterval\s*\(|\bnode-cron\b|\bcron\s*\.\s*schedule\s*\(|\bCronJob\b")
+        .expect("valid pattern")
+});
+static WATCHER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bfs\s*\.\s*watch(?:File)?\s*\(|\bwatchFile\s*\(|\bchokidar\b")
+        .expect("valid pattern")
+});
+static LISTENER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bcreateServer\s*\(|\bWebSocketServer\b|\bprocess\s*\.\s*on\s*\(|\.listen\s*\(\s*\d")
+        .expect("valid pattern")
+});
+static SERVICE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\.provide\s*\(\s*['"`]|\.plugin\s*\(|\.effect\s*\("#).expect("valid pattern")
+});
+static GLOBAL_PATCH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\.prototype\s*\.\s*[A-Za-z_$][\w$]*\s*=[^=]|\bglobalThis\s*\.\s*[A-Za-z_$][\w$]*\s*=[^=]|\brequire\s*\.\s*cache\b|\bModule\s*\.\s*_load\b")
+        .expect("valid pattern")
+});
+static OPAQUE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\beval\s*\(|\bnew\s+Function\s*\(|\bimport\s*\(\s*[^'"`\s)]"#)
+        .expect("valid pattern")
+});
 static STRING_ITEM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"['"`]([A-Za-z0-9_.:/-]+)['"`]"#).expect("valid pattern"));
+
+/// How the Node worker activates a package's Host half.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadMode {
+    /// Imported and applied at startup, as the oracle does.
+    #[default]
+    Eager,
+    /// The static scan found no boot-time evidence and the package has entry
+    /// points of its own. Still loaded eagerly: only a recorded activation
+    /// trace may turn a candidate lazy.
+    LazyCandidate,
+    /// Confirmed lazy by a recorded activation trace; never set by the scan.
+    Lazy,
+}
+
+/// Why the static scan keeps a package eager.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum BootEvidence {
+    /// Subscribes to a namespaced event (`session/event`, `agent/pre-step`, ...).
+    EventHook,
+    /// Intercepts or projects messages, turns, tools or compaction.
+    Interceptor,
+    /// Recurring timers or cron schedules.
+    Timer,
+    /// File-system watchers.
+    Watcher,
+    /// Servers, sockets or process listeners.
+    Listener,
+    /// Provides services, mounts sub-plugins or runs lifecycle effects.
+    ServiceProvider,
+    /// Patches prototypes, globals or the module loader.
+    GlobalPatch,
+    /// Pushes Web client index rows at boot.
+    IndexInject,
+    /// Dynamic code or Host source the scan could not read.
+    Opaque,
+    /// No command, tool, provider or route that could wake it.
+    NoEntryPoint,
+}
 
 /// The surface a slot entry or page effect renders on.
 #[derive(
@@ -445,6 +545,18 @@ pub struct PluginTier {
     /// Why the package could not be classified: the last-resort diagnostic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
+    /// How the Host half loads; meaningful only with `needs_node_at_boot`.
+    #[serde(default)]
+    pub load_mode: LoadMode,
+    /// The static evidence that keeps the package eager.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boot_evidence: Vec<BootEvidence>,
+    /// The user asked to always load this package at startup; kept across refreshes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub always_load: bool,
+    /// Promoted to eager after boot-dependent behaviour at runtime; kept across refreshes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub promoted_eager: bool,
 }
 
 impl PluginTier {
@@ -475,6 +587,19 @@ impl PluginTier {
             version,
             digest: String::new(),
             failure: Some(failure),
+            load_mode: LoadMode::Eager,
+            boot_evidence: vec![BootEvidence::Opaque],
+            always_load: false,
+            promoted_eager: false,
+        }
+    }
+
+    /// The load mode the worker should honour once overrides apply.
+    pub fn effective_load_mode(&self) -> LoadMode {
+        if self.always_load || self.promoted_eager {
+            LoadMode::Eager
+        } else {
+            self.load_mode
         }
     }
 }
@@ -713,6 +838,8 @@ pub fn refresh(
         plugin.enabled = on;
         if let Some(known) = stored.plugins.get(name) {
             plugin.last_measured_rects = known.last_measured_rects.clone();
+            plugin.always_load = known.always_load;
+            plugin.promoted_eager = known.promoted_eager;
         }
         plugins.insert(name.to_owned(), plugin);
     }
@@ -887,6 +1014,7 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
     };
     let mut host = HostScan::default();
     host.scan(dir, 0);
+    let (load_mode, boot_evidence) = host.load_mode(host_entry(dir, &manifest));
     let client = manifest.get("dsh").and_then(|dsh| dsh.get("client"));
     let mut plugin = PluginTier {
         enabled: true,
@@ -914,6 +1042,10 @@ fn classify(dir: &Path, version: Option<String>, digest: String) -> PluginTier {
         commands: host.commands.into_iter().collect(),
         tools: host.tools.into_iter().collect(),
         model_providers: host.model_providers.into_iter().collect(),
+        load_mode,
+        boot_evidence,
+        always_load: false,
+        promoted_eager: false,
         version,
         digest,
         failure: None,
@@ -1120,10 +1252,17 @@ struct HostScan {
     tools: BTreeSet<String>,
     model_providers: BTreeSet<String>,
     styles: Vec<String>,
+    evidence: BTreeSet<BootEvidence>,
 }
 
 impl HostScan {
     fn scan(&mut self, dir: &Path, level: usize) {
+        self.scan_in(dir, level, false);
+    }
+
+    /// `client` marks files under a `client` directory, which the Node
+    /// worker never loads; they do not count as boot evidence.
+    fn scan_in(&mut self, dir: &Path, level: usize, client: bool) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
         };
@@ -1132,16 +1271,23 @@ impl HostScan {
             let name = entry.file_name();
             if path.is_dir() {
                 if level < MAX_HOST_DEPTH && name != "node_modules" && name != ".git" {
-                    self.scan(&path, level + 1);
+                    self.scan_in(&path, level + 1, client || name == "client");
                 }
                 continue;
             }
             let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
+            let client_file = client
+                || name
+                    .to_str()
+                    .is_some_and(|name| name.starts_with("client."));
             let Ok(text) = (if matches!(extension, "js" | "mjs" | "cjs" | "css") {
                 read_source(&path)
             } else {
                 continue;
             }) else {
+                if extension != "css" && !client_file {
+                    self.evidence.insert(BootEvidence::Opaque);
+                }
                 continue;
             };
             if extension == "css" {
@@ -1149,6 +1295,9 @@ impl HostScan {
                 continue;
             }
             self.index_inject |= text.contains("webserver/index-inject");
+            if !client_file {
+                self.boot_evidence(&text);
+            }
             if text.contains("webServer") {
                 self.route_prefixes.extend(
                     ROUTE_PREFIX
@@ -1179,6 +1328,50 @@ impl HostScan {
                     .map(|capture| capture[1].to_owned()),
             );
         }
+    }
+}
+
+impl HostScan {
+    fn boot_evidence(&mut self, text: &str) {
+        for (pattern, evidence) in [
+            (&*EVENT_HOOK, BootEvidence::EventHook),
+            (&*INTERCEPTOR, BootEvidence::Interceptor),
+            (&*TIMER, BootEvidence::Timer),
+            (&*WATCHER, BootEvidence::Watcher),
+            (&*LISTENER, BootEvidence::Listener),
+            (&*SERVICE, BootEvidence::ServiceProvider),
+            (&*GLOBAL_PATCH, BootEvidence::GlobalPatch),
+            (&*OPAQUE, BootEvidence::Opaque),
+        ] {
+            if !self.evidence.contains(&evidence) && pattern.is_match(text) {
+                self.evidence.insert(evidence);
+            }
+        }
+    }
+
+    /// Eager unless the scan found no boot evidence and some entry point of
+    /// the package's own could wake it.
+    fn load_mode(&mut self, host_entry: bool) -> (LoadMode, Vec<BootEvidence>) {
+        if !host_entry {
+            return (LoadMode::Eager, Vec::new());
+        }
+        if self.index_inject {
+            self.evidence.insert(BootEvidence::IndexInject);
+        }
+        if self.commands.is_empty()
+            && self.tools.is_empty()
+            && self.model_providers.is_empty()
+            && self.route_prefixes.is_empty()
+        {
+            self.evidence.insert(BootEvidence::NoEntryPoint);
+        }
+        let evidence: Vec<_> = self.evidence.iter().copied().collect();
+        let mode = if evidence.is_empty() {
+            LoadMode::LazyCandidate
+        } else {
+            LoadMode::Eager
+        };
+        (mode, evidence)
     }
 }
 
@@ -1224,6 +1417,12 @@ fn fingerprint(dir: &Path) -> Result<(Option<String>, String), TierIndexError> {
     let mut hasher = Sha256::new();
     hasher.update(CLASSIFIER_REVISION);
     hasher.update(&manifest_bytes);
+    // The Host entry decides the load mode, so its code is part of the digest.
+    if let Some(entry) = host_entry_file(dir, &manifest) {
+        if let Ok(bytes) = fs::read(&entry) {
+            hasher.update(&bytes);
+        }
+    }
     if let Some(entry) = client_entry(dir, &manifest) {
         let bytes = fs::read(&entry).map_err(|source| TierIndexError::Read {
             path: entry,
@@ -1271,6 +1470,11 @@ fn client_entry(dir: &Path, manifest: &Value) -> Option<PathBuf> {
 
 /// Whether the package has a Host entry, which the Node worker loads at boot.
 fn host_entry(dir: &Path, manifest: &Value) -> bool {
+    host_entry_file(dir, manifest).is_some()
+}
+
+/// The file the Node worker imports for the package's Host half.
+fn host_entry_file(dir: &Path, manifest: &Value) -> Option<PathBuf> {
     let exported = manifest
         .get("exports")
         .and_then(|exports| exports.get(".").or(Some(exports)))
@@ -1280,7 +1484,8 @@ fn host_entry(dir: &Path, manifest: &Value) -> bool {
         .into_iter()
         .chain(main)
         .chain(["index.js", "lib/index.js"])
-        .any(|relative| dir.join(relative.trim_start_matches("./")).is_file())
+        .map(|relative| dir.join(relative.trim_start_matches("./")))
+        .find(|path| path.is_file())
 }
 
 fn read_source(path: &Path) -> Result<String, TierIndexError> {

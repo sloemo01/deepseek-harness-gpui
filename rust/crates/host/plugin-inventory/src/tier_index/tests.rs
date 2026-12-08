@@ -485,3 +485,66 @@ fn root_tokens_and_font_faces_are_hoisted() {
     assert!(!routes.tier0_tokens.css_vars.contains_key("--unrelated"));
     assert_eq!(routes.tier0_tokens.fonts, ["Whale Sans"]);
 }
+
+fn classify_host(host: &str) -> PluginTier {
+    let root = tempfile::tempdir().unwrap();
+    package(root.path(), "subject", "1.0.0", None, host);
+    classify_package(&root.path().join("node_modules/subject"))
+}
+
+#[test]
+fn a_purely_reactive_host_is_only_a_lazy_candidate() {
+    let plugin = classify_host(
+        "export function apply(ctx) { ctx.tools.register({ name: 'gh_connect', execute: () => ({}) }) }",
+    );
+    assert_eq!(plugin.load_mode, LoadMode::LazyCandidate, "{:?}", plugin.boot_evidence);
+    assert!(plugin.boot_evidence.is_empty());
+}
+
+#[test]
+fn hooks_timers_and_providers_keep_a_host_eager() {
+    for (host, evidence) in [
+        ("export function apply(c){c.on('agent/pre-step',()=>{});c.tools.register({name:'x'})}", BootEvidence::EventHook),
+        ("export function apply(c){setInterval(()=>{},1000);c.tools.register({name:'x'})}", BootEvidence::Timer),
+        ("export function apply(c){c.provide('sync');c.tools.register({name:'x'})}", BootEvidence::ServiceProvider),
+        ("export function apply(c){c.sessions.registerMessageProjection(()=>{});c.tools.register({name:'x'})}", BootEvidence::Interceptor),
+        ("export function apply(c){import(c.config.path);c.tools.register({name:'x'})}", BootEvidence::Opaque),
+        ("export function apply(c){}", BootEvidence::NoEntryPoint),
+    ] {
+        let plugin = classify_host(host);
+        assert_eq!(plugin.load_mode, LoadMode::Eager, "{host}");
+        assert!(plugin.boot_evidence.contains(&evidence), "{host}: {:?}", plugin.boot_evidence);
+    }
+}
+
+#[test]
+fn client_code_is_not_boot_evidence() {
+    let root = tempfile::tempdir().unwrap();
+    package(
+        root.path(),
+        "subject",
+        "1.0.0",
+        Some("export function apply(c){setInterval(()=>{},16);c.on('ui/tick',()=>{})}"),
+        "export function apply(c){c.tools.register({ name: 'only_tool' })}",
+    );
+    let plugin = classify_package(&root.path().join("node_modules/subject"));
+    assert_eq!(plugin.load_mode, LoadMode::LazyCandidate, "{:?}", plugin.boot_evidence);
+}
+
+#[test]
+fn overrides_force_eager_and_survive_refresh() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("package.json"), r#"{"dependencies":{"subject":"1.0.0"}}"#).unwrap();
+    let host = "export function apply(c){c.tools.register({ name: 'only_tool' })}";
+    package(root.path(), "subject", "1.0.0", None, host);
+    let index = refresh(root.path(), &|_| true).unwrap();
+    assert_eq!(index.plugins["subject"].load_mode, LoadMode::LazyCandidate);
+    let mut stored = read(root.path()).unwrap().unwrap();
+    stored.plugins.get_mut("subject").unwrap().promoted_eager = true;
+    fs::write(root.path().join(INDEX_FILE), serde_json::to_string(&stored).unwrap()).unwrap();
+    // A new version reclassifies, yet the runtime promotion stays.
+    package(root.path(), "subject", "1.0.1", None, host);
+    let index = refresh(root.path(), &|_| true).unwrap();
+    assert!(index.plugins["subject"].promoted_eager);
+    assert_eq!(index.plugins["subject"].effective_load_mode(), LoadMode::Eager);
+}

@@ -32,7 +32,12 @@ pub(crate) fn load_configured() {
 
 /// Install or replace the launch index after validating its archived layout.
 pub(crate) fn install(bytes: rkyv::util::AlignedVec) -> Result<(), rkyv::rancor::Error> {
-    tier_index::access_archived(bytes.as_slice())?;
+    let schema = tier_index::access_archived(bytes.as_slice())?.schema_version.to_native();
+    if schema != tier_index::SCHEMA_VERSION {
+        // An index of an older layout waits for the plugin manager's refresh.
+        log::info!("plugin tier index has schema {schema}; ignored until refreshed");
+        return Ok(());
+    }
     *INDEX.write().expect("plugin tier index lock") = Some(bytes);
     Ok(())
 }
