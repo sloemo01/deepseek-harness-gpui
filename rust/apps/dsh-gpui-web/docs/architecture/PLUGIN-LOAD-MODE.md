@@ -208,3 +208,19 @@ true inert rate only to about 74% or more at 95% confidence.
 - Next phase: lazy_candidate rows need registration snapshots (tool schemas,
   commands, routes, Config) replayed as stand-ins that activate the row on
   first use.
+
+Phase 1 follow-up checks:
+- ESM syntax in a typeless package: the bundled Node v24.22.3 imports it with
+  only a MODULE_TYPELESS_PACKAGE_JSON warning, so skipping it hides no error.
+- Client half of a skipped row: the client roster is seeded from the
+  successful-activation snapshot (`activate_dynamic_client_entries`). A skipped
+  row records a successful legacy activation with the same specifier and
+  base_url, so its client half is still discovered. This was confirmed by
+  reading the code, not yet by a packaged run with a client probe.
+- Cost on the stock first-party profile (3 runs each, `activation started` to
+  `activation settled`): on 932/818/828 ms, off 818/818/819 ms. That is about
+  10 ms slower at the median, for no first-party gain: one `resolveEntry`
+  round-trip per legacy row (58). Calling `resolveEntry` only for rows the
+  index already marks host_inert (still re-proved) would remove that.
+- Skipped rows still log "running legacy module" and count as legacy in the
+  activation diff.
