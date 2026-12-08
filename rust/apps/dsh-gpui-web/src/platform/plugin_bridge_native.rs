@@ -427,6 +427,8 @@ pub(crate) fn ensure_mounted() {
                         }
                     }
                     BridgePush::ClientReady => {
+                        // A freshly loaded page starts without the marker; resend it.
+                        FULLSCREEN_SENT.set(None);
                         if FULL_CLIENT.load(Ordering::Relaxed) && !FULL_CLIENT_READY.swap(true, Ordering::Relaxed) {
                             log::info!("plugin bridge: full Web client painted; native shell yields");
                             for window in cx.windows() {
