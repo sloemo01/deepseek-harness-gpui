@@ -6,6 +6,7 @@
 //! - `shell.live`: the first presented scene with an open,
 //!   backend-reconciled sidebar containing a real session row.
 //! - `content.live`: transcript row rendering, not sidebar readiness.
+//! - `scroll.presented`: presentation after a replayed scroll event.
 
 use std::io::Write as _;
 use std::sync::OnceLock;

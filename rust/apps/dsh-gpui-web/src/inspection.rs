@@ -178,6 +178,10 @@ fn frame(window: &mut AsyncWindowContext, dir: &Path, name: &str) -> gpui::Resul
     })?
 }
 
+fn scroll_presented() {
+    crate::mark("scroll.presented");
+}
+
 fn input(step: Step, window: &mut Window, cx: &mut App) -> gpui::Result<()> {
     window.draw(cx).clear();
     let position = |x, y| point(px(x), px(y));
@@ -213,6 +217,7 @@ fn input(step: Step, window: &mut Window, cx: &mut App) -> gpui::Result<()> {
             );
         }
         Step::Scroll([x, y, lines]) => {
+            crate::mark("replay.scroll");
             window.dispatch_event(
                 PlatformInput::ScrollWheel(ScrollWheelEvent {
                     position: position(x, y),
@@ -221,6 +226,7 @@ fn input(step: Step, window: &mut Window, cx: &mut App) -> gpui::Result<()> {
                 }),
                 cx,
             );
+            window.observe_scene_presentation(scroll_presented);
         }
         Step::Drag([x, y, end_x, end_y]) => {
             window.dispatch_event(down(x, y), cx);

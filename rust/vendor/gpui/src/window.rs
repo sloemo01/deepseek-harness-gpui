@@ -1697,6 +1697,7 @@ impl Window {
     }
 
     /// Observe submission of this scene to the native GPU surface. Register during drawing.
+    /// Observers are consumed by the first presentation of the scene.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn observe_scene_presentation(&mut self, observer: fn()) {
         self.next_frame.scene.presentation_observers.push(observer);
@@ -2067,8 +2068,10 @@ impl Window {
     }
 
     #[profiling::function]
-    fn present(&self) {
+    fn present(&mut self) {
         self.platform_window.draw(&self.rendered_frame.scene);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.rendered_frame.scene.presentation_observers.clear();
         self.needs_present.set(false);
         profiling::finish_frame!();
     }
