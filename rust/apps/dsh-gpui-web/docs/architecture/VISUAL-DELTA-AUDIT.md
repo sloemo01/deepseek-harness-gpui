@@ -116,6 +116,13 @@ test harness) and can be re-run against any fix in minutes.
 Note: `--dsh-alias-*` legacy aliasing in `plugin_theme_native.rs` is not the
 failure — the fixture wrote both canonical `--dsw-alias-*` and legacy names.
 
+**Re-control at `4f5ff84d8`+ (post activation-signal/loader-metadata/browser-stub
+fixes, freshly rebuilt and re-signed packaged app): the verdict is unchanged.**
+The fixture composes and runs as a legacy module, a real turn completes
+(`completedTurns: 1`), and exact-`#ff0000` pixel counts remain **0** at home,
+post-turn, and final frames. The activation wave did not repair the hoist
+chain.
+
 ## Surface audit status
 
 Stock-surface oracle extraction was blocked mid-run by harness interference
