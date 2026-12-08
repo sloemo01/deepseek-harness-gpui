@@ -84,9 +84,9 @@ fn sidebar_fill(cx: &App) -> gpui::Hsla {
     let alpha = if super::motion::reduced() {
         1.0
     } else if cx.theme().appearance.is_dark() {
-        0.58
+        0.68
     } else {
-        0.64
+        0.74
     };
     gpui::Hsla::from(fill).alpha(alpha)
 }
