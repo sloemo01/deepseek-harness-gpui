@@ -409,6 +409,10 @@ async fn open_profile(
         bridge: node_bridge,
     } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
         .map_err(|error| error.to_string())?;
+    let session_persistence_bridge =
+        dsh_boot_app_boot::units::u093a::session_persistence_bridge::SessionPersistenceBridgeProvider {
+            bridge: node_bridge.clone(),
+        };
     let bridge = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
         node_bridge.clone(),
     ));
@@ -476,7 +480,12 @@ async fn open_profile(
         &registry,
         bridge.clone(),
         &required,
-        &[&plugin_packages, &profile_context, &live_profile],
+        &[
+            &session_persistence_bridge,
+            &plugin_packages,
+            &profile_context,
+            &live_profile,
+        ],
     )
     .await
     .map_err(|error| error.to_string())?

@@ -189,6 +189,10 @@ pub struct NodeJsBridge {
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+    /// Prefix-scoped owners installed before boot settles (for example the
+    /// `sessionPersistence/…` projection owner). Consulted ahead of the
+    /// primary handler for worker service calls only.
+    extra_host_service_handlers: Arc<std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>>,
     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
 }
 
@@ -229,6 +233,7 @@ impl NodeJsBridge {
             pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+            extra_host_service_handlers: Arc::new(std::sync::Mutex::new(Vec::new())),
             upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
@@ -251,6 +256,17 @@ impl NodeJsBridge {
             .host_service_handler
             .lock()
             .expect("js host service handler poisoned") = handler;
+    }
+
+    /// Add a prefix-scoped owner for worker service calls. Unlike
+    /// [`Self::set_host_service_handler`] it may be installed before boot
+    /// settles, so rows calling the service during activation are answered.
+    /// Owners return `Ok(None)` for operations they do not own.
+    pub fn add_host_service_handler(&self, handler: Arc<dyn JsHostServiceHandler>) {
+        self.extra_host_service_handlers
+            .lock()
+            .expect("js extra host service handlers poisoned")
+            .push(handler);
     }
 
     /// Push one mirror-maintenance event into the worker outside any
@@ -362,6 +378,7 @@ impl NodeJsBridge {
         let pending_web_routes = self.pending_web_routes.clone();
         let pending_web_disposals = self.pending_web_disposals.clone();
         let host_service_handler = self.host_service_handler.clone();
+        let extra_host_service_handlers = self.extra_host_service_handlers.clone();
         let upgrade_sockets = self.upgrade_sockets.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
@@ -451,10 +468,17 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js web route mirror poisoned")
                         .clone();
-                    let host_handler = host_service_handler
+                    let primary_host_handler = host_service_handler
                         .lock()
                         .expect("js host service handler poisoned")
                         .clone();
+                    let host_handler = chain_host_service_handlers(
+                        extra_host_service_handlers
+                            .lock()
+                            .expect("js extra host service handlers poisoned")
+                            .clone(),
+                        primary_host_handler,
+                    );
                     let stdin = reader_stdin.clone();
                     let pending_routes = pending_web_routes.clone();
                     let pending_disposals = pending_web_disposals.clone();
@@ -1647,6 +1671,33 @@ async fn answer_host_invoke(
     if stdin.write_all(line.as_bytes()).await.is_ok() {
         let _ = stdin.flush().await;
     }
+}
+
+/// Worker service-call owner consulting prefix-scoped owners first, then the
+/// primary owner; the first owner that claims the operation answers it.
+struct ChainedHostServiceHandler(Vec<Arc<dyn JsHostServiceHandler>>);
+
+#[async_trait]
+impl JsHostServiceHandler for ChainedHostServiceHandler {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        for owner in &self.0 {
+            if let Some(result) = owner.call(service, params.clone()).await? {
+                return Ok(Some(result));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn chain_host_service_handlers(
+    mut extras: Vec<Arc<dyn JsHostServiceHandler>>,
+    primary: Option<Arc<dyn JsHostServiceHandler>>,
+) -> Option<Arc<dyn JsHostServiceHandler>> {
+    if extras.is_empty() {
+        return primary;
+    }
+    extras.extend(primary);
+    Some(Arc::new(ChainedHostServiceHandler(extras)))
 }
 
 async fn answer_service_call(
@@ -5842,6 +5893,60 @@ function subprocessExecutableNotFound(message) {
   return error;
 }
 
+function makeSessionPersistenceProjection() {
+  // Oracle `SessionPersistence` surface; operations cross to the native
+  // backend. Handles are owned host-side and addressed by handleId.
+  const wrapHandle = (facts) => {
+    let closed = false;
+    const call = (op, params) => hostServiceCall(`sessionPersistence/handle/${op}`, { handleId: facts.handleId, ...params });
+    const handle = {
+      id: facts.id,
+      header: facts.header,
+      inheritedEventCount: facts.inheritedEventCount,
+      access: facts.access,
+      read(offset, length) {
+        return call('read', { offset, length });
+      },
+      append(events) {
+        return call('append', { events }).then(() => undefined);
+      },
+      flush() {
+        return call('flush', {}).then(() => undefined);
+      },
+      close() {
+        if (closed) return Promise.resolve();
+        closed = true;
+        return call('close', {}).then(() => undefined);
+      },
+    };
+    if (typeof Symbol.asyncDispose === 'symbol') {
+      handle[Symbol.asyncDispose] = () => handle.close();
+    }
+    return handle;
+  };
+  return {
+    create(header, options) {
+      return hostServiceCall('sessionPersistence/create', {
+        header,
+        inheritedEventCount: options?.inheritedEventCount,
+        parentSource: options?.parentSource,
+      }).then(wrapHandle);
+    },
+    open(id, access) {
+      return hostServiceCall('sessionPersistence/open', { id, access }).then(wrapHandle);
+    },
+    flush() {
+      return hostServiceCall('sessionPersistence/flush', {}).then(() => undefined);
+    },
+    stat(id) {
+      return hostServiceCall('sessionPersistence/stat', { id }).then((snapshot) => snapshot ?? undefined);
+    },
+    list() {
+      return hostServiceCall('sessionPersistence/list', {});
+    },
+  };
+}
+
 function makeSubprocessProjection() {
   return {
     __bridgeProjection: 'subprocess',
@@ -5944,6 +6049,10 @@ function installBridgeProjections(scope, scopeServices) {
       },
     };
     serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
+  if (names.includes('sessionPersistence') && serviceRegistry.sessionPersistence === undefined) {
+    serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
+    serviceOwners.set('sessionPersistence', 'bridge-projection');
   }
   if (names.includes('subprocess') && serviceRegistry.subprocess === undefined) {
     serviceRegistry.subprocess = makeSubprocessProjection();

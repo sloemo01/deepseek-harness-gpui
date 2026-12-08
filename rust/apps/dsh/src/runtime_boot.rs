@@ -659,6 +659,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
                 .collect(),
         }
     });
+    let session_persistence_bridge =
+        app_boot::session_persistence_bridge::SessionPersistenceBridgeProvider {
+            bridge: node_bridge.clone(),
+        };
     let node_bridge_diet = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
         node_bridge.clone(),
     ));
@@ -716,7 +720,12 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &options.cwd,
         &options.home,
         &required,
-        &[&plugin_packages, &launcher, &profile_context_provider],
+        &[
+            &session_persistence_bridge,
+            &plugin_packages,
+            &launcher,
+            &profile_context_provider,
+        ],
     )
     .await;
     let booted = match booted {
