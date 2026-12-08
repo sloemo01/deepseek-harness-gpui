@@ -142,8 +142,9 @@ pub(crate) fn package_mechanisms(name: &str) -> (bool, bool) {
 }
 
 /// Market client halves the slim runtime need not activate at boot, per the
-/// install-time scan: `inert` never, `settings` when plugin settings open,
-/// `idle` once the runtime has painted. Empty without an index, and with
+/// install-time scan: `inert` never, `settings` (every slot is
+/// `settings.section`, the only slot the settings page's section read draws)
+/// when that read first runs, `idle` once the runtime has painted. Empty without an index, and with
 /// `DSH_CLIENT_DEFER=off`, which keeps every half eager.
 #[derive(Debug, Default)]
 pub(crate) struct ClientDeferral {
@@ -171,6 +172,9 @@ impl ClientDeferral {
     }
 }
 
+/// The slot the runtime's `sections()` read serves; its first call wakes the settings stage.
+const SETTINGS_SECTION_SLOT: &str = "settings.section";
+
 pub(crate) fn client_deferral() -> ClientDeferral {
     if std::env::var("DSH_CLIENT_DEFER").is_ok_and(|value| value == "off") {
         return ClientDeferral::default();
@@ -188,12 +192,11 @@ pub(crate) fn client_deferral() -> ClientDeferral {
                 tier_index::ArchivedClientLoadMode::Inert => deferral.inert.push(name.to_owned()),
                 tier_index::ArchivedClientLoadMode::DeferredCandidate => {
                     let settings_only = !plugin.slot_routes.is_empty()
-                        && plugin.slot_routes.as_slice().iter().all(|route| {
-                            matches!(
-                                route.containment,
-                                tier_index::ArchivedContainment::Settings | tier_index::ArchivedContainment::Plugins
-                            )
-                        });
+                        && plugin
+                            .slot_routes
+                            .as_slice()
+                            .iter()
+                            .all(|route| route.slot.as_str() == SETTINGS_SECTION_SLOT);
                     if settings_only {
                         deferral.settings.push(name.to_owned());
                     } else {

@@ -596,7 +596,7 @@ function keepClosed(
 interface ClientDeferral {
   /** Provably do nothing when applied: never activated. */
   inert: ReadonlySet<string>
-  /** Contribute only to plugin settings: activated when settings first asks for sections. */
+  /** Contribute only `settings.section` rows: activated when settings first asks for sections. */
   settings: ReadonlySet<string>
   /** Contribute only to surfaces the user opens: activated once the runtime has painted. */
   idle: ReadonlySet<string>

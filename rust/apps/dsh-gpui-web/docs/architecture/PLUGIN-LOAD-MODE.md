@@ -322,11 +322,13 @@ held rows.
   runtime page's fragment (`#inert=…&settings=…&idle=…`), so boot never waits
   on a round trip. Missing index, stale schema, unknown package, bundled
   `@deepseek-ai/` rows and `DSH_CLIENT_DEFER=off` all mean eager.
-- `inert`: never activated. `deferred_candidate` whose every slot sits in the
-  settings or plugins containment: activated when settings first asks for its
-  sections. Other `deferred_candidate` (right-sidebar tabs, main pages,
-  context menus, workspace): activated 1.5 s after the runtime paints, because
-  their nav entries exist only once the half is applied.
+- `inert`: never activated. `deferred_candidate` whose every slot is
+  `settings.section`: activated when the settings page first asks for its
+  sections (the only reader of that slot). Other `deferred_candidate`
+  (plugins-page slots, other `settings.*` slots, right-sidebar tabs, main
+  pages, context menus, workspace): activated 1.5 s after the runtime paints,
+  because their entries exist only once the half is applied and no cheap
+  open signal reaches the runtime for them.
 - The boot graph drops held rows, closed over `inject` and `external` edges: a
   held row that a live row requests stays live. Each wake re-syncs
   `modules.entries` to the slim graph minus what is still held, so every sync is
@@ -338,24 +340,34 @@ held rows.
   FAILED (re-running its `apply`). Healthy entries are untouched. The bridge
   logs `entries.state` failures after each stage.
 
-Packaged proof (`tools/vm-harness/g7_probe.sh`, claude-lazy copy, five
-fixture halves; second launch, after boot refreshed the index):
+Packaged proof (`tools/vm-harness/g7_probe.sh`, claude-lazy copy, six
+fixture halves; second launch, after boot refreshed the index; Settings opened
+through the More menu at about 9 s):
 
-| Half | Verdict | Applied |
-|---|---|---|
-| footer (`sidebar.footer.action`, opening screen) | eager | boot, 1118 ms |
-| eager control (keydown listener + settings section) | eager | boot, 1117 ms |
-| "inert" (`apply(){}` in registration form) | eager (see below) | boot, 1116 ms |
-| right-sidebar tab | deferred_candidate | idle, 2756 ms |
-| settings section | deferred_candidate | settings opened, 9301 ms |
+| Half | Verdict | Deferral on | `DSH_CLIENT_DEFER=off` |
+|---|---|---|---|
+| footer (`sidebar.footer.action`, opening screen) | eager | boot, 1213 ms | boot, 1175 ms |
+| eager control (keydown listener + settings section) | eager | boot, 1213 ms | boot, 1175 ms |
+| inert (`export function apply(ctx) {}`, plain ES module) | inert | never (held after both wakes) | boot (activated, no failure) |
+| right-sidebar tab | deferred_candidate | idle, 2775 ms | boot, 1175 ms |
+| plugins-page slot (`plugins.detail.probe`) | deferred_candidate | idle, 2776 ms | boot, 1176 ms |
+| settings section | deferred_candidate | settings opened, 9151 ms | boot, 1175 ms |
 
-Each half applied exactly once. The deferred section appeared in the settings
-nav after the open. `DSH_CLIENT_DEFER=off` on the same home applies all
-halves at boot, once each.
+Each half applied exactly once in both runs, and no stage reported a failed
+entry. The deferred settings section appeared in the settings nav after the
+open (screenshot of the earlier five-fixture run). The inert half carries no
+apply marker (one would make it not inert): its proof is its absence from
+every activated list with deferral on, and its activation without failure with
+deferral off.
+
+Not proven: the `external` closure (no fixture has a live half requiring a
+held one); a stale verdict on the first launch after a package changes outside
+the manager (the client side has no digest guard; the host side has one).
 
 Found, not fixed: the inert proof never fires on a client half in
-registration form (`window.__ModuleLoader__.load({factory})`), the form every
-market client bundle ships in. The wrapper reads as an unplaced contribution.
-That is why the v6 market rescan found only 3 inert client halves out of
-35,169 packages. Goal 8 should decide whether to unwrap the registration
-before the inert proof.
+registration form (`window.__ModuleLoader__.load({factory})`); the wrapper
+reads as an unplaced contribution. The one market bundle inspected
+(dsh-claude-style) ships in that form, which is consistent with the v6 rescan
+finding only 3 inert client halves out of 35,169 packages. The same
+`apply(){}` as a plain ES module classifies inert. Goal 8 should decide
+whether to unwrap the registration before the inert proof.

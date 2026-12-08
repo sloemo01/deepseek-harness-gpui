@@ -2,8 +2,8 @@
 # g7_probe.sh <source home> <probe home>: packaged proof of client-half
 # deferral in the slim plugin runtime. Copies <source home> (a DSH.app plus
 # profile whose app already carries the build under test) to <probe home>,
-# installs five fixture client halves (footer: opening screen, eager control,
-# "inert", right-sidebar tab, settings section), launches once so boot
+# installs six fixture client halves (footer: opening screen, eager control,
+# inert, right-sidebar tab, plugins-page slot, settings section), launches once so boot
 # refreshes the tier index, then launches again, opens Settings through the
 # More menu, and prints the bridge's per-stage activation lines and each
 # fixture's apply marker. Extra env (e.g. DSH_CLIENT_DEFER=off) may follow.
@@ -11,7 +11,7 @@ set -e
 SRC=$(cd "$1" && pwd); H="$2"; shift 2
 rm -rf "$H"; cp -cR "$SRC" "$H" 2>/dev/null || true; H=$(cd "$H" && pwd)
 P="$H/profile/home/profiles/desktop"
-NAMES="dsh-probe-c-inert dsh-probe-c-settings dsh-probe-c-tab dsh-probe-c-eager dsh-probe-c-footer"
+NAMES="dsh-probe-c-inert dsh-probe-c-settings dsh-probe-c-tab dsh-probe-c-eager dsh-probe-c-footer dsh-probe-c-plugins"
 mk() { # name body
   local name="$1" body="$2" dir="$P/node_modules/$1"
   mkdir -p "$dir"
@@ -43,6 +43,14 @@ $body
 JS
 }
 mk dsh-probe-c-inert 'exports.apply = function apply(ctx) {}'
+# The same empty apply as a plain ES module: the form the inert proof accepts.
+# No marker (a marker would make it not inert); proof is its absence from
+# every activated list.
+echo "export function apply(ctx) {}" > "$P/node_modules/dsh-probe-c-inert/client.js"
+mk dsh-probe-c-plugins 'exports.inject = ["slots"]
+exports.apply = function apply(ctx) {
+  ctx.slots.inject("plugins.detail.probe", () => ctx.slots.register({ name: "plugins.detail.probe", id: "probe-plugins" }, function ProbePlugins() { return null }))
+}'
 mk dsh-probe-c-settings 'exports.inject = ["slots"]
 exports.apply = function apply(ctx) {
   ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "probe-settings", label: "Probe settings (deferred)" }, function ProbeSettings() { return null }))
