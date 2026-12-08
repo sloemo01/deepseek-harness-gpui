@@ -272,6 +272,7 @@ impl Hero {
         let sliding = self.sidebar_slide.is_some();
         let fill = sidebar_fill(cx);
         let Some(top) = pill_frame(window) else {
+            window.set_background_effect_rect(None, px(0.0));
             return div()
                 .id("left-sidebar")
                 .relative()
@@ -288,6 +289,17 @@ impl Hero {
                 .child(inner)
                 .into_any_element();
         };
+        let viewport_height = f32::from(window.viewport_size().height);
+        window.set_background_effect_rect(
+            Some(gpui::bounds(
+                gpui::point(px(PILL_GUTTER), px(top)),
+                gpui::size(
+                    px(width),
+                    px((viewport_height - top - PILL_GUTTER).max(0.0)),
+                ),
+            )),
+            px(PILL_RADIUS),
+        );
         // On the macOS frame the sidebar floats as a rounded pill below the
         // traffic lights; the band above it moves the window.
         div()
@@ -327,6 +339,7 @@ impl Hero {
     /// The sidebar over a masked main column, `shown` pixels of it on screen,
     /// and the button that opens it.
     fn drawer_sidebar(&self, shown: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        window.set_background_effect_rect(None, px(0.0));
         let p = cx.theme().palette;
         crate::diagnostics::set_sidebar_slide(shown, true, 1.0);
         if shown <= 0.0 {

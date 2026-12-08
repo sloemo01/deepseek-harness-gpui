@@ -1848,6 +1848,12 @@ impl Window {
             .set_background_appearance(background_appearance);
     }
 
+    /// Restrict the platform background effect to a rectangle in window coordinates.
+    pub fn set_background_effect_rect(&self, rect: Option<Bounds<Pixels>>, corner_radius: Pixels) {
+        self.platform_window
+            .set_background_effect_rect(rect, corner_radius);
+    }
+
     /// Mark the window as dirty at the platform level.
     pub fn set_window_edited(&mut self, edited: bool) {
         self.platform_window.set_edited(edited);

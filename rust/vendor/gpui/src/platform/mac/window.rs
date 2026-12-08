@@ -399,6 +399,7 @@ struct MacWindowState {
     native_window: id,
     native_view: NonNull<Object>,
     blurred_view: Option<id>,
+    background_effect_rect: Option<(Bounds<Pixels>, Pixels)>,
     display_link: Option<DisplayLink>,
     /// The view's backing layer, which `gpu` draws into.
     layer: metal::MetalLayer,
@@ -729,6 +730,7 @@ impl MacWindow {
                 native_window,
                 native_view: NonNull::new_unchecked(native_view),
                 blurred_view: None,
+                background_effect_rect: None,
                 display_link: None,
                 layer: new_layer(),
                 gpu: None,
@@ -1337,10 +1339,10 @@ impl PlatformWindow for MacWindow {
                     }
                 } else if this.blurred_view.is_none() {
                     let content_view = this.native_window.contentView();
-                    let frame = NSView::bounds(content_view);
+                    let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
                     let mut blur_view: id = msg_send![BLURRED_VIEW_CLASS, alloc];
                     blur_view = NSView::initWithFrame_(blur_view, frame);
-                    blur_view.setAutoresizingMask_(NSViewWidthSizable | NSViewHeightSizable);
+                    let _: () = msg_send![blur_view, setHidden: YES];
 
                     let _: () = msg_send![
                         content_view,
@@ -1349,7 +1351,48 @@ impl PlatformWindow for MacWindow {
                         relativeTo: nil
                     ];
                     this.blurred_view = Some(blur_view.autorelease());
+                    this.background_effect_rect = None;
                 }
+            }
+        }
+    }
+
+    fn set_background_effect_rect(&self, rect: Option<Bounds<Pixels>>, corner_radius: Pixels) {
+        let mut this = self.0.as_ref().lock();
+        let requested = rect.map(|rect| (rect, corner_radius));
+        if this.background_effect_rect == requested {
+            return;
+        }
+        this.background_effect_rect = requested;
+        let Some(blur_view) = this.blurred_view else {
+            return;
+        };
+        unsafe {
+            if let Some((rect, corner_radius)) = requested {
+                let content_view = this.native_window.contentView();
+                let content_height = NSView::bounds(content_view).size.height;
+                let frame = NSRect::new(
+                    NSPoint::new(
+                        f32::from(rect.origin.x) as f64,
+                        content_height
+                            - f32::from(rect.origin.y) as f64
+                            - f32::from(rect.size.height) as f64,
+                    ),
+                    NSSize::new(
+                        f32::from(rect.size.width) as f64,
+                        f32::from(rect.size.height) as f64,
+                    ),
+                );
+                let _: () = msg_send![blur_view, setFrame: frame];
+                let _: () = msg_send![blur_view, setWantsLayer: YES];
+                let layer: id = msg_send![blur_view, layer];
+                if !layer.is_null() {
+                    let _: () = msg_send![layer, setMasksToBounds: YES];
+                    let _: () = msg_send![layer, setCornerRadius: f32::from(corner_radius) as f64];
+                }
+                let _: () = msg_send![blur_view, setHidden: NO];
+            } else {
+                let _: () = msg_send![blur_view, setHidden: YES];
             }
         }
     }
