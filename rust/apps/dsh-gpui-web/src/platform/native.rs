@@ -51,6 +51,8 @@ thread_local! {
 /// Give platform services access to the app. Call once on the main thread.
 pub(crate) fn install(cx: &mut gpui::App) {
     APP.with_borrow_mut(|slot| *slot = Some(cx.to_async()));
+    #[cfg(target_os = "macos")]
+    dsh_client_ui_sidebar_browser::units::u169b::webkit::install_edit_menu();
     preload_time_zone_inventory();
     cx.on_app_quit(|_| {
         flush_storage();

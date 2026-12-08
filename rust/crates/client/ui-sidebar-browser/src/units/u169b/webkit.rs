@@ -5,6 +5,7 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::OnceLock;
 
 use block::{Block, ConcreteBlock};
+use cocoa::appkit::NSEventModifierFlags;
 use cocoa::base::{BOOL, NO, YES, id, nil};
 use cocoa::foundation::{NSPoint, NSRect, NSSize};
 use dsh_ui_prelude::gpui::{App, Bounds, Global, Pixels, Window};
@@ -70,10 +71,32 @@ fn web_view_class() -> &'static Class {
                 sel!(hitTest:),
                 hit_test as extern "C" fn(&Object, Sel, NSPoint) -> id,
             );
+            decl.add_method(
+                sel!(mouseDown:),
+                mouse_down as extern "C" fn(&Object, Sel, id),
+            );
+            decl.add_method(
+                sel!(acceptsFirstResponder),
+                accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL,
+            );
         }
         decl.register() as *const Class as usize
     });
     unsafe { &*(class as *const Class) }
+}
+
+extern "C" fn accepts_first_responder(_: &Object, _: Sel) -> BOOL {
+    YES
+}
+
+extern "C" fn mouse_down(this: &Object, _: Sel, event: id) {
+    unsafe {
+        let window: id = msg_send![this, window];
+        if window != nil {
+            let _: BOOL = msg_send![window, makeFirstResponder: this];
+        }
+        let _: () = msg_send![super(this, class!(WKWebView)), mouseDown: event];
+    }
 }
 
 extern "C" fn hit_test(this: &Object, _: Sel, point: NSPoint) -> id {
@@ -457,6 +480,56 @@ fn delegate_class() -> &'static Class {
 unsafe fn ns_string(text: &str) -> id {
     let value = CString::new(text).unwrap_or_else(|_| CString::new("").unwrap());
     unsafe { msg_send![class!(NSString), stringWithUTF8String: value.as_ptr()] }
+}
+
+/// Install the standard Edit menu whose key equivalents AppKit forwards down
+/// the responder chain. Without it a menu-less GPUI process gives WKWebView no
+/// paste/copy/select-all commands.
+pub fn install_edit_menu() {
+    static INSTALLED: OnceLock<()> = OnceLock::new();
+    INSTALLED.get_or_init(|| unsafe {
+        let application: id = msg_send![class!(NSApplication), sharedApplication];
+        if application == nil {
+            return;
+        }
+        let existing: id = msg_send![application, mainMenu];
+        if existing != nil {
+            return;
+        }
+
+        let main_menu: id = msg_send![class!(NSMenu), new];
+        let application_menu: id = msg_send![class!(NSMenu), new];
+        let application_item: id = msg_send![class!(NSMenuItem), new];
+        let _: () = msg_send![application_item, setSubmenu: application_menu];
+        let _: () = msg_send![main_menu, addItem: application_item];
+
+        let edit_title = ns_string("Edit");
+        let edit_menu: id = msg_send![class!(NSMenu), alloc];
+        let edit_menu: id = msg_send![edit_menu, initWithTitle: edit_title];
+        for (title, action, key, shift) in [
+            ("Undo", sel!(undo:), "z", false),
+            ("Redo", sel!(redo:), "z", true),
+            ("Cut", sel!(cut:), "x", false),
+            ("Copy", sel!(copy:), "c", false),
+            ("Paste", sel!(paste:), "v", false),
+            ("Select All", sel!(selectAll:), "a", false),
+        ] {
+            let item: id = msg_send![class!(NSMenuItem), alloc];
+            let item: id = msg_send![item, initWithTitle: ns_string(title) action: action keyEquivalent: ns_string(key)];
+            let mut mask = NSEventModifierFlags::NSCommandKeyMask;
+            if shift {
+                mask |= NSEventModifierFlags::NSShiftKeyMask;
+            }
+            let _: () = msg_send![item, setKeyEquivalentModifierMask: mask];
+            let _: () = msg_send![item, setAllowsAutomaticKeyEquivalentLocalization: NO];
+            let _: () = msg_send![edit_menu, addItem: item];
+            let _: () = msg_send![item, release];
+        }
+        let edit_item: id = msg_send![class!(NSMenuItem), new];
+        let _: () = msg_send![edit_item, setSubmenu: edit_menu];
+        let _: () = msg_send![main_menu, addItem: edit_item];
+        let _: () = msg_send![application, setMainMenu: main_menu];
+    });
 }
 
 /// Install a Cookie header's pairs in the web view's isolated store. The
