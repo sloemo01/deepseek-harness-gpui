@@ -103,6 +103,12 @@ fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) ->
     args
 }
 
+/// Object args matching the oracle positional projection of
+/// `pluginManager.setPluginEnabled(id, enabled)`.
+fn set_plugin_enabled_args(id: &str, enabled: bool) -> Value {
+    json!({ "id": id, "enabled": enabled })
+}
+
 /// Browser clock in milliseconds; `std::time` has no clock on wasm32.
 fn clock_ms() -> f64 {
     crate::platform::date_now()
@@ -2653,7 +2659,7 @@ impl PluginManagerSurface {
             } => {
                 let call = rpc(
                     "pluginManager/setPluginEnabled",
-                    json!({ "entryId": entry.0, "enabled": enabled }),
+                    set_plugin_enabled_args(&entry.0, enabled),
                 );
                 Self::settle(cx, call, wire::change, move |answer| {
                     Event::Changed(ticket, answer)
@@ -2937,6 +2943,19 @@ impl PluginManagerSurface {
             self.row_filter_editors.keys().cloned().collect();
         self.row_filters
             .retain(|package, _| editor_keys.contains(package));
+    }
+}
+
+#[cfg(test)]
+mod host_payload_tests {
+    use super::*;
+
+    #[test]
+    fn set_plugin_enabled_args_uses_oracle_id_key() {
+        assert_eq!(
+            set_plugin_enabled_args("include:1", false),
+            json!({ "id": "include:1", "enabled": false }),
+        );
     }
 }
 
