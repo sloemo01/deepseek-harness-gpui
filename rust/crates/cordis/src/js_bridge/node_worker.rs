@@ -5265,6 +5265,18 @@ function makeSystemPromptProjection() {
   });
   const registry = {
     __bridgeProjection: 'systemPrompt',
+    // Bridge-internal: a staticText section is pure data, so the stand-in is
+    // the oracle-identical registration itself; no wake is ever needed for
+    // reads. Dynamic sections are resident-only upstream and never arrive.
+    installStandIn(capture) {
+      if (typeof capture?.staticText !== 'string') return () => false;
+      return registerNamed(sections, 'section', {
+        name: capture.name,
+        order: capture.order,
+        text: capture.staticText,
+        retirement: capture.retirement,
+      });
+    },
     sectionForAgent(agent, spec) {
       return registerNamed(sections, 'section', spec, agent);
     },
@@ -8922,6 +8934,15 @@ function handleRegisterAsleep(params) {
   for (const capture of params.commands ?? []) {
     if (serviceRegistry.commands?.installStandIn === undefined) break;
     state.disposers.push(serviceRegistry.commands.installStandIn(capture, ownerId));
+    installed += 1;
+  }
+  if ((params.promptSections ?? []).length > 0 && serviceRegistry.systemPrompt === undefined) {
+    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+    serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  for (const capture of params.promptSections ?? []) {
+    if (serviceRegistry.systemPrompt?.installStandIn === undefined) break;
+    state.disposers.push(serviceRegistry.systemPrompt.installStandIn(capture));
     installed += 1;
   }
   // The row must look exactly as awake in the loader surface: an asleep
