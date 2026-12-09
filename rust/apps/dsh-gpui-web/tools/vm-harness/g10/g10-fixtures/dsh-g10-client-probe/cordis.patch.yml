@@ -1,0 +1,3 @@
+- insert:
+    - id: g10-client-probe
+      name: 'dsh-g10-client-probe'

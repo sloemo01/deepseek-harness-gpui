@@ -26,6 +26,8 @@ const KIND_ALIASES = new Map([
   ['timestamps', 'timestamps'],
   ['seq', 'seqs'],
   ['seqs', 'seqs'],
+  ['regex', 'regex'],
+  ['regexes', 'regex'],
   ['home-prefix', 'home-prefix'],
   ['home-prefixes', 'home-prefix'],
   ['workspace-prefix', 'workspace-prefix'],
@@ -56,6 +58,7 @@ export function normalizeNormalizationRule(rule, index = 0) {
     paths,
     pathStrings: rule.paths,
     replacement: rule.replacement,
+    pattern: rule.pattern,
     oraclePrefix: rule.oraclePrefix ?? rule.oracle ?? rule.prefixes?.oracle,
     nativePrefix: rule.nativePrefix ?? rule.native ?? rule.prefixes?.native,
   }
@@ -110,7 +113,7 @@ function applyNumericRule(root, matches, side, rule) {
   const label = rule.kind === 'seqs' ? 'seq' : 'time'
   let changed = 0
   for (const match of matches) {
-    const replacement = `<${label}:${pad(ranks.get(match.value))}>`
+    const replacement = rule.replacement ?? `<${label}:${pad(ranks.get(match.value))}>`
     const replaced = replaceAtJsonPath(root, match.segments, replacement)
     if (match.segments.length === 0) root = replaced
     changed++
@@ -139,6 +142,32 @@ function replacePrefixOccurrences(text, prefix, replacement) {
     return replacement
   })
   return { text: out, count }
+}
+
+function applyRegexRule(root, matches, side, rule) {
+  if (typeof rule.pattern !== 'string' || rule.pattern.length === 0) {
+    throw new NormalizationError('regex normalization requires a nonempty pattern')
+  }
+  let pattern
+  try {
+    pattern = new RegExp(rule.pattern, 'g')
+  } catch (error) {
+    throw new NormalizationError(`regex normalization has invalid pattern: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const replacement = rule.replacement ?? '<regex>'
+  let changed = 0
+  for (const match of matches) {
+    if (typeof match.value !== 'string') {
+      throw new NormalizationError(`${side} ${match.path} configured as regex must be a string`)
+    }
+    const text = match.value.replace(pattern, () => {
+      changed++
+      return replacement
+    })
+    const replaced = replaceAtJsonPath(root, match.segments, text)
+    if (match.segments.length === 0) root = replaced
+  }
+  return { root, changed }
 }
 
 function contextPrefix(context, kind) {
@@ -196,6 +225,8 @@ export function normalizePair(oracleValue, nativeValue, rawRules, contexts = {})
         applied = applyIdentityRule(roots[side], matches, side, rule)
       } else if (rule.kind === 'timestamps' || rule.kind === 'seqs') {
         applied = applyNumericRule(roots[side], matches, side, rule)
+      } else if (rule.kind === 'regex') {
+        applied = applyRegexRule(roots[side], matches, side, rule)
       } else {
         applied = applyPrefixRule(roots[side], matches, side, rule, contexts[side])
       }

@@ -533,6 +533,9 @@ pub(crate) fn ensure_mounted() {
                         for failure in failures {
                             log::warn!("plugin bridge: client half failed after {stage}: {failure}");
                         }
+                        for window in cx.windows() {
+                            let _ = window.update(cx, |_, window, _| window.refresh());
+                        }
                     }
                     BridgePush::SlotError { key, message, abdicated } => {
                         log::warn!("plugin slot {key} failed{}: {message}", if abdicated { " and abdicated" } else { "" });
