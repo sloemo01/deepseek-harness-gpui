@@ -48,8 +48,8 @@ use dsh_api_session_controller::units::u003::host::{
 use dsh_api_session_controller::units::u003::wire::{
     AssistantStreamOutcome, LlmAttemptId, OpenWorkspacePathAction, SESSION_SEARCH_RESULT_LIMIT,
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
-    SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
-    SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
+    SessionCancelRequest, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
+    SessionCreateValue, SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
     SessionId as WireSessionId, SessionListValue, SessionOpenWorkspacePathRequest,
     SessionPageRequest, SessionProjectionBaseline,
     SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
@@ -8153,6 +8153,13 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
         // identity crosses this transport, so `None` is the faithful value.
         self.backend
             .session_prompt(request, None)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
+        self.backend
+            .session_cancel(request.session_id.as_str().to_owned())
             .await
             .map_err(remote_failure_text)
     }

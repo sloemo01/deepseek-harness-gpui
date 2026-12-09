@@ -21,7 +21,7 @@
 use std::sync::{Arc, OnceLock};
 
 use dsh_api_session_controller::units::u003::wire::{
-    SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
+    SessionCancelRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
 };
 use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
 use dsh_cordis::{Context, Plugin};
@@ -49,6 +49,8 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String>;
 
     async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String>;
+
+    async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -96,6 +98,10 @@ impl SessionControllerBridgeService {
     pub async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
         self.backend()?.prompt(request).await
     }
+
+    pub async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
+        self.backend()?.cancel(request).await
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -123,6 +129,10 @@ impl SessionControllerBridgeHandler {
             "prompt" => {
                 let request = from_json(params, "sessionController prompt request")?;
                 self.service.prompt(request).await
+            }
+            "cancel" => {
+                let request = from_json(params, "sessionController cancel request")?;
+                self.service.cancel(request).await
             }
             other => Err(format!("unknown sessionController operation {other}")),
         }
@@ -234,6 +244,14 @@ mod tests {
                 "requestId": request.request_id.as_str(),
             }));
             Ok(self.prompt_value.clone())
+        }
+
+        async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({
+                "op": "cancel",
+                "sessionId": request.session_id.as_str(),
+            }));
+            Ok(json!({"accepted": true}))
         }
     }
 
