@@ -6964,6 +6964,17 @@ impl BrowserBackend {
             self.remember_stored_header(&header);
         }
 
+        // The oracle's create ends with the Agent live in memory — both the
+        // minted and the reused-blank paths — so a state read right after
+        // create observes active: true. Resolve through the same controller
+        // resolveAgent uses; it is a no-op when the Session is already live.
+        self.session_agents
+            .resolve_agent(id.as_str())
+            .await
+            .map_err(|error| {
+                let details = error.details.as_object().cloned().unwrap_or_default();
+                RemoteFailure::with_details(error.code, error.message, details)
+            })?;
         if let Some(workspace) = &workspace {
             workspace
                 .attach_session(WorkspaceSessionId::from(id.as_str()))

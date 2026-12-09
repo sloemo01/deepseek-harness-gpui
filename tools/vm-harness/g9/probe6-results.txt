@@ -1,183 +1,282 @@
-cp: <home>/dsh-test/g9/base/profile/instance/instance.sock is a socket (not copied).
-probe6-setup-ok
-oracle [
-  [
-    "<home>/dsh-test/g9/runs/probe-batcha-c1/oracle.batcha-probe.json",
-    {
-      "hasService": true,
-      "surface": [
-        "agents",
-        "canOpenPath",
-        "commands",
-        "controlState",
-        "ctx",
-        "fileApplications",
-        "historyController",
-        "listState",
-        "listWorkSliceMs",
-        "name",
-        "openFileApplication",
-        "openPath",
-        "promotions",
-        "revealPath",
-        "stateController",
-        "typertRemote",
-        "webController"
-      ],
-      "promptWhitespace": {
-        "error": "prompt content must include non-whitespace text or an attachment",
-        "code": "gateway/bad-request",
-        "details": {}
-      },
-      "promptMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "promptBadZone": {
-        "error": "clientTimeZone must be UTC or a valid IANA Area/Location name",
-        "code": "session/invalid-time-zone",
-        "details": {
-          "value": "Not/AZone"
-        }
-      },
-      "cancelMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found (not attached)",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "forkMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "createEmpty": {
-        "value": {
-          "sessionId": "session-414561c8-0cf3-4269-8a4a-0bf3edf2a2ac",
-          "agentPreset": "standard"
-        }
-      },
-      "searchEmpty": {
-        "error": "session search failed: SessionQueryError: session search is disabled: this deployment configures the session-query index with openAt \"never\"",
-        "code": "gateway/internal",
-        "details": {}
-      },
-      "pageMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "modelCatalog": {
-        "value": {
-          "default": {
-            "provider": "commandcode",
-            "model": "deepseek/deepseek-v4.1-flash"
-          },
-          "routableProviders": [],
-          "groups": [],
-          "failures": []
-        }
-      }
-    }
-  ]
-]
-native [
-  [
-    "<home>/dsh-test/g9/runs/probe-batcha-c1/g9-native-observe.batcha-probe.json",
-    {
-      "hasService": true,
-      "surface": [
-        "attachment",
-        "cancel",
-        "control",
-        "create",
-        "events",
-        "follow",
-        "fork",
-        "list",
-        "modelCatalog",
-        "observeEvent",
-        "observeProjections",
-        "observeState",
-        "page",
-        "projections",
-        "prompt",
-        "rename",
-        "resolveAgent",
-        "search",
-        "selectModel",
-        "updateQueue"
-      ],
-      "promptWhitespace": {
-        "error": "prompt content must include non-whitespace text or an attachment",
-        "code": "gateway/bad-request"
-      },
-      "promptMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "promptBadZone": {
-        "error": "clientTimeZone must be UTC or a valid IANA Area/Location name",
-        "code": "session/invalid-time-zone",
-        "details": {
-          "value": "Not/AZone"
-        }
-      },
-      "cancelMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found (not attached)",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "forkMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "createEmpty": {
-        "value": {
-          "sessionId": "session-49aa7e25-cac8-4b47-bdc1-c530bbb3a62d",
-          "agentPreset": "standard"
-        }
-      },
-      "searchEmpty": {
-        "value": {
-          "items": [],
-          "hasMore": false
-        }
-      },
-      "pageMissing": {
-        "error": "session \"dsh-g9-probe-missing\" not found",
-        "code": "session/not-found",
-        "details": {
-          "sessionId": "dsh-g9-probe-missing"
-        }
-      },
-      "modelCatalog": {
-        "value": {
-          "default": {
-            "provider": "commandcode",
-            "model": "deepseek/deepseek-v4.1-flash"
-          },
-          "routableProviders": [],
-          "groups": [],
-          "failures": []
-        }
-      }
-    }
-  ]
-]
+probe6 round 2 (post create-spawn + initializeDefaultModel), paths sanitized
+oracle {
+ "hasService": true,
+ "surface": [
+  "agents",
+  "canOpenPath",
+  "commands",
+  "controlState",
+  "ctx",
+  "fileApplications",
+  "historyController",
+  "listState",
+  "listWorkSliceMs",
+  "name",
+  "openFileApplication",
+  "openPath",
+  "promotions",
+  "revealPath",
+  "stateController",
+  "typertRemote",
+  "webController"
+ ],
+ "promptWhitespace": {
+  "error": "prompt content must include non-whitespace text or an attachment",
+  "code": "gateway/bad-request",
+  "details": {}
+ },
+ "promptMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "promptBadZone": {
+  "error": "clientTimeZone must be UTC or a valid IANA Area/Location name",
+  "code": "session/invalid-time-zone",
+  "details": {
+   "value": "Not/AZone"
+  }
+ },
+ "cancelMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found (not attached)",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "forkMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "createEmpty": {
+  "value": {
+   "sessionId": "session-<uuid>",
+   "agentPreset": "standard"
+  }
+ },
+ "searchEmpty": {
+  "error": "session search failed: SessionQueryError: session search is disabled: this deployment configures the session-query index with openAt \"never\"",
+  "code": "gateway/internal",
+  "details": {}
+ },
+ "pageMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "modelCatalog": {
+  "value": {
+   "default": {
+    "provider": "commandcode",
+    "model": "deepseek/deepseek-v4.1-flash"
+   },
+   "routableProviders": [],
+   "groups": [],
+   "failures": []
+  }
+ },
+ "stateMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "eventsMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "stateLive": {
+  "value": {
+   "cursor": 2,
+   "active": true,
+   "running": false,
+   "queue": [],
+   "pendingInput": []
+  }
+ },
+ "waitLive": {
+  "value": {
+   "reason": "idle",
+   "state": {
+    "cursor": 2,
+    "active": true,
+    "running": false,
+    "queue": [],
+    "pendingInput": []
+   },
+   "output": {
+    "records": [],
+    "truncated": false
+   }
+  }
+ },
+ "waitMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "initDefaultModel": {
+  "error": "provider \"deepseek-account\" has no available models",
+  "code": "session/provider-models-unavailable",
+  "details": {
+   "provider": "deepseek-account"
+  }
+ }
+}
+native {
+ "hasService": true,
+ "surface": [
+  "attachment",
+  "cancel",
+  "control",
+  "create",
+  "events",
+  "follow",
+  "fork",
+  "initializeDefaultModel",
+  "list",
+  "modelCatalog",
+  "observeEvent",
+  "observeProjections",
+  "observeState",
+  "page",
+  "projections",
+  "prompt",
+  "rename",
+  "resolveAgent",
+  "search",
+  "selectModel",
+  "state",
+  "updateQueue",
+  "wait"
+ ],
+ "promptWhitespace": {
+  "error": "prompt content must include non-whitespace text or an attachment",
+  "code": "gateway/bad-request",
+  "details": {}
+ },
+ "promptMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "promptBadZone": {
+  "error": "clientTimeZone must be UTC or a valid IANA Area/Location name",
+  "code": "session/invalid-time-zone",
+  "details": {
+   "value": "Not/AZone"
+  }
+ },
+ "cancelMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found (not attached)",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "forkMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "createEmpty": {
+  "value": {
+   "sessionId": "session-<uuid>",
+   "agentPreset": "standard"
+  }
+ },
+ "searchEmpty": {
+  "value": {
+   "items": [],
+   "hasMore": false
+  }
+ },
+ "pageMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "modelCatalog": {
+  "value": {
+   "default": {
+    "provider": "commandcode",
+    "model": "deepseek/deepseek-v4.1-flash"
+   },
+   "routableProviders": [],
+   "groups": [],
+   "failures": []
+  }
+ },
+ "stateMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "eventsMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "stateLive": {
+  "value": {
+   "cursor": 2,
+   "active": true,
+   "running": false,
+   "queue": [],
+   "pendingInput": []
+  }
+ },
+ "waitLive": {
+  "value": {
+   "reason": "idle",
+   "state": {
+    "cursor": 2,
+    "active": true,
+    "running": false,
+    "queue": [],
+    "pendingInput": []
+   },
+   "output": {
+    "records": [],
+    "truncated": false
+   }
+  }
+ },
+ "waitMissing": {
+  "error": "session \"dsh-g9-probe-missing\" not found",
+  "code": "session/not-found",
+  "details": {
+   "sessionId": "dsh-g9-probe-missing"
+  }
+ },
+ "initDefaultModel": {
+  "error": "provider \"deepseek-account\" has no available models",
+  "code": "session/provider-models-unavailable",
+  "details": {
+   "provider": "deepseek-account"
+  }
+ }
+}

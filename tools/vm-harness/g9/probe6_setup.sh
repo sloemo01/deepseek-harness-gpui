@@ -88,6 +88,10 @@ exports.apply = function (ctx) {
     // wait on a missing session, short timeout
     try { const v = await ctl.wait({ sessionId: 'dsh-g9-probe-missing', timeoutMs: 400 }, sig); record('waitMissing', null, v) }
     catch (err) { record('waitMissing', err) }
+    // initializeDefaultModel: outcome depends on configured keys + catalog,
+    // identical on both sides in the same home
+    try { const v = await ctl.initializeDefaultModel(); record('initDefaultModel', null, v === undefined ? 'returned' : v) }
+    catch (err) { record('initDefaultModel', err) }
     flush()
     const temporary = JSON.stringify(result).includes('temporarily unavailable')
     if (temporary && remaining > 0) setTimeout(() => attempt(remaining - 1), 250)
