@@ -2,7 +2,8 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
+use std::thread::JoinHandle;
 
 use gpui::{App, AssetSource, Result, SharedString};
 
@@ -198,11 +199,41 @@ fn font_for_text_system(path: &str, bytes: &'static [u8]) -> Result<Cow<'static,
         .map_err(|error| anyhow::anyhow!("embedded brand font {path} is invalid: {error}"))
 }
 
+type BrandFaces = Result<Vec<Cow<'static, [u8]>>>;
+static BRAND_CONVERSION: Mutex<Option<JoinHandle<BrandFaces>>> = Mutex::new(None);
+
+fn convert_brand_fonts() -> BrandFaces {
+    std::thread::scope(|scope| {
+        BRAND_FONTS
+            .iter()
+            .map(|(path, bytes)| scope.spawn(move || font_for_text_system(path, bytes)))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|task| {
+                task.join()
+                    .map_err(|_| anyhow::anyhow!("embedded brand font conversion panicked"))?
+            })
+            .collect()
+    })
+}
+
 fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
-    BRAND_FONTS
-        .iter()
-        .map(|(path, bytes)| font_for_text_system(path, bytes))
-        .collect()
+    let pending = BRAND_CONVERSION
+        .lock()
+        .map_err(|_| anyhow::anyhow!("brand font conversion lock poisoned"))?
+        .take();
+    pending.map_or_else(convert_brand_fonts, |task| {
+        task.join()
+            .map_err(|_| anyhow::anyhow!("embedded brand font conversion panicked"))?
+    })
+}
+
+/// Convert Montserrat while platform application startup is occupied elsewhere.
+pub fn prewarm_brand_fonts() {
+    let mut conversion = BRAND_CONVERSION.lock().expect("brand font conversion lock poisoned");
+    if conversion.is_none() {
+        *conversion = Some(std::thread::spawn(convert_brand_fonts));
+    }
 }
 
 /// Register Montserrat with the GPUI text system.

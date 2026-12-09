@@ -16,6 +16,8 @@ pub fn run_native_bootstrapped(
     profile_dir: std::path::PathBuf,
     on_quit: impl FnOnce() + 'static,
 ) {
+    crate::fonts::prewarm();
+    dsh_ui_prelude::assets::prewarm_brand_fonts();
     crate::mark("gpui.app.start");
     gpui::Application::new()
         .with_assets(dsh_ui_prelude::DshAssets::new())
