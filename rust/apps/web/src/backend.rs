@@ -8263,9 +8263,22 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
                 self.backend.forward_live_session_events(&session_id);
                 let core_id = CoreSessionId::from(session_id.as_str());
                 match self.backend.agent_host.live_registry().get(&core_id) {
-                    Some(agent) => Ok(serde_json::json!({
-                        "agent": dsh_boot_app_boot::units::u093a::agent_plane_bridge::agent_facts(&agent),
-                    })),
+                    Some(agent) => {
+                        // The oracle hands the caller the live Agent with its
+                        // complete in-memory log; the worker mirror is bare
+                        // unless the events travel with the resolution. They
+                        // serialize exactly as the pre-step invocation suffix,
+                        // which the mirror already reconciles by sequence.
+                        let events: Vec<Value> = agent
+                            .events()
+                            .iter()
+                            .filter_map(|event| serde_json::to_value(event).ok())
+                            .collect();
+                        Ok(serde_json::json!({
+                            "agent": dsh_boot_app_boot::units::u093a::agent_plane_bridge::agent_facts(&agent),
+                            "events": events,
+                        }))
+                    }
                     None => Err(serde_json::json!({
                         "code": "gateway/internal",
                         "message": "resolved agent is absent from the live registry",

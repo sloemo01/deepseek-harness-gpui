@@ -6840,6 +6840,12 @@ function makeSessionControllerProjection() {
         return { error: Object.assign(new Error('session resolution returned no agent'), { code: 'gateway/internal' }) };
       }
       applyAgentFacts(facts);
+      // The oracle's resolveAgent returns the live Agent whose session log is
+      // complete at resolution time; feed the carried events through the same
+      // sequence-reconciled mirror path pre-step invocations use.
+      if (Array.isArray(result.events) && result.events.length > 0) {
+        applySessionEventsToMirror(facts.id, { sessionEvents: result.events });
+      }
       return { agent: mirrorAgent(facts.id) };
     },
     follow: streamGenerator('follow'),
