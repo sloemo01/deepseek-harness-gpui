@@ -371,3 +371,72 @@ reads as an unplaced contribution. The one market bundle inspected
 finding only 3 inert client halves out of 35,169 packages. The same
 `apply(){}` as a plain ES module classifies inert. Goal 8 should decide
 whether to unwrap the registration before the inert proof.
+
+## False-lazy audit of the v6 classifier (measured, 2026-12-09)
+
+This audit asks how often the classifier relaxes a package that should have stayed eager. The definitions were fixed in advance in `tools/vm-harness/g8/DEFINITIONS.md`:
+
+- A **host_inert** row is false if importing or applying it has any effect, or if it exports something the host uses, such as a Config schema.
+- A **lazy_candidate** row is false if it has a top-level effect, or if its apply does work the lazy snapshot does not stand in for: listeners, timers, `ctx.on`/`provide`, routes, prompt sections, agent presets, skills, or any call that is not a registration.
+- A **deferred_candidate** client half is false if its load does anything beyond registering slots on surfaces that open later.
+- A **client_inert** row is false on any effect.
+
+**Sample.** The sample was drawn stratified with seed 8 from the v6 market rescan. 223 packages were re-cloned read-only and re-classified with the same binary, then the clones were deleted.
+
+**How each package was judged.**
+
+1. An independent TypeScript-parser auditor (`g8_audit.cjs`, 10/10 on controls) cleared only packages it could prove syntactically.
+2. Every package the auditor flagged was judged by hand, reading its apply body and grepping it for effects.
+3. 20 packages the auditor had cleared were also read blind. All 20 were genuinely empty `apply` functions.
+
+Each verdict has its own row in `tools/vm-harness/g8/adjudication.jsonl`.
+
+**Two kinds of false.** A *visible* false is a contribution that deferral would drop or delay: a prompt section, route, skill, adapter, tool restriction or theme override. A *strict* false is a side effect at apply that does not change what the user sees, such as `mkdir`, opening a database or log lines.
+
+### Results for v6 (exact Clopper-Pearson 95% intervals)
+
+| stratum (population) | n | false, visible | false, strict (visible + side effects) |
+|---|---|---|---|
+| host_inert (2,565) | 80 | 0 (0.0–4.5%) | 0 |
+| lazy_candidate (1,118) | 70 | 27 = 38.6% (27.2–51.0%) | 31 = 44.3% (32.4–56.7%) |
+| deferred_candidate (965) | 68 + 2 unverifiable | 2 = 2.9% (0.4–10.2%) | 18 = 26.5% (16.5–38.6%) |
+| client_inert (3) | 2 + 1 unverifiable | 0 | 0 |
+
+The combined rates are weighted by population across all four strata. All 31 false lazy candidates were in the lazy_candidate stratum; there were none in host_inert.
+
+- Visible: **9.9%**.
+- Visible, counting the two unverifiable deferred halves as false: **10.5%**.
+- Strict: **16.1%**.
+
+The first hand pass found 19 of the 27 visible lazy falses. The other 8 surfaced when v7 flipped them, and grep then confirmed each one. The auditor missed them because it treats class constructors as apply, does not allowlist `defineTool`, and caps evidence at 6 flags.
+
+### Fix: classifier v7 (schema 5)
+
+- The new host boot evidence `uncovered-surface` matches:
+  - `systemPrompt.section/context/append/add/register(`
+  - `webServer`, `registerRoute(`, `fetch.register(`, `route(s).register/add(`
+  - `agentPresets.add/register/define/install/provide(`
+  - `skills.register/registerProvider(`
+  - `tools.restrict(`
+  - `registerAdapter(`
+- The new client evidence `theme-override` matches `.overrideTokens(`.
+- Two tests cover these. A plugin that only registers tools stays lazy.
+
+After v7, re-classifying the same sample gives:
+
+| | v7 |
+|---|---|
+| lazy_candidate visible falses still lazy | 0 / 27 |
+| lazy_candidate strict-only falses still lazy | 3 / 4 |
+| benign lazy candidates moved to eager | 0 / 39 |
+| deferred visible falses still deferred | 0 / 2 |
+| deferred strict-only falses still deferred | 16 / 16 (styles, locale, prefs reads; deferral delays them only) |
+| benign deferred halves moved | 0 / 50 |
+
+**These numbers are in-sample, so they are optimistic.** The v7 patterns were written after reading this sample, so 0/27 is a recall check, not an estimate of the population rate. The weighted visible rate after v7 is 0.0% on this sample, and 5.9% strict. A fresh held-out sample is needed before quoting a population figure.
+
+**Not proven or not covered:**
+
+- A dynamically built surface name, such as `ctx[name].register`, still escapes the patterns.
+- Strict-only effects stay classified as lazy or deferred on purpose: deferring them delays those effects but loses nothing the user sees.
+- The three unverifiable rows: `entry not found` for two deferred halves, and one client_inert row with no entry.

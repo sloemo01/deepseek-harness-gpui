@@ -759,3 +759,36 @@ fn a_lazy_candidate_digest_tracks_every_reachable_file() {
     fs::write(dir.join("lib/schema.js"), "setInterval(() => {}, 5); export const schema = {};").unwrap();
     assert_eq!(lazy_candidate_digest(&entry), None, "a timer makes it eager");
 }
+
+#[test]
+fn contributions_the_lazy_loader_cannot_stand_in_for_keep_a_host_eager() {
+    for host in [
+        "export function apply(ctx) { ctx.systemPrompt.section({ name: 'x', text: 'y' }) }",
+        "export function apply(ctx) { ctx.inject(['connection'], (h) => h.connection?.fetch?.register({ path: '/x' })) }",
+        "export function apply(ctx) { registerRoute({ kind: 'prefix', path: '/media' }) }",
+        "export function apply(ctx) { ctx.skills.registerProvider(() => ({})) }",
+        "export function apply(ctx) { ctx.tools.restrict({ deny: ['bash'] }) }",
+        "export function apply(ctx) { ctx.llm.registerAdapter(['fake'], {}) }",
+        "export const inject = ['agentPresets']; export function apply(ctx) { ctx.agentPresets.add({}) }",
+    ] {
+        let plugin = classify_host(host);
+        assert_eq!(plugin.load_mode, LoadMode::Eager, "{host}");
+        assert!(plugin.boot_evidence.contains(&BootEvidence::UncoveredSurface), "{host}: {:?}", plugin.boot_evidence);
+    }
+    let tools_only = classify_host(
+        "export function apply(ctx) { ctx.tools.register({ name: 'gh_connect', execute: () => ({}) }) }",
+    );
+    assert_eq!(tools_only.load_mode, LoadMode::LazyCandidate, "{:?}", tools_only.boot_evidence);
+}
+
+#[test]
+fn a_client_half_that_overrides_theme_tokens_stays_eager() {
+    let plugin = classify_source(
+        r#"export function apply(ctx) {
+  ctx.get("theme").overrideTokens("preset", { accent: "#000" });
+  ctx.slots.inject("settings.general.item", () => ctx.slots.register({ id: "p" }, Row));
+}"#,
+    );
+    assert_eq!(plugin.client_load_mode, ClientLoadMode::Eager, "{:?}", plugin.client_evidence);
+    assert!(plugin.client_evidence.contains(&ClientEvidence::ThemeOverride));
+}

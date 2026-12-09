@@ -31,9 +31,9 @@ pub const INDEX_FILE: &str = "plugin-tier-index.json";
 /// shell reads; the JSON file is the inspectable debugging projection.
 pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"6";
+const CLASSIFIER_REVISION: &[u8] = b"7";
 const MAX_SOURCE_BYTES: u64 = 8 << 20;
 const MAX_HOST_DEPTH: usize = 4;
 /// Past this many reachable Host files the scan falls back to every file.
@@ -101,6 +101,19 @@ static LISTENER: LazyLock<Regex> = LazyLock::new(|| {
 static SERVICE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\.provide\s*\(\s*['"`]|\.plugin\s*\(|\.effect\s*\("#).expect("valid pattern")
 });
+/// Contributions the lazy loader's snapshots do not cover (goal 8 audit:
+/// 19 of 70 sampled lazy candidates made one at apply).
+static UNCOVERED_SURFACE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\bsystemPrompt\s*\??\.\s*(?:section|context|append|add|register)\s*\(",
+        r"|\bwebServer\b|\bregisterRoute\s*\(|\bfetch\s*\??\.\s*register\s*\(|\broutes?\s*\??\.\s*(?:register|add)\s*\(",
+        r"|\bagentPresets\s*\??\.\s*(?:add|register|define|install|provide)\s*\(|\.agent-presets\b",
+        r"|\bskills\s*\??\.\s*(?:register|registerProvider)\s*\(",
+        r"|\btools\s*\??\.\s*restrict\s*\(",
+        r"|\bregisterAdapter\s*\(",
+    ))
+    .expect("valid pattern")
+});
 static GLOBAL_PATCH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\.prototype\s*\.\s*[A-Za-z_$][\w$]*\s*=[^=]|\bglobalThis\s*\.\s*[A-Za-z_$][\w$]*\s*=[^=]|\brequire\s*\.\s*cache\b|\bModule\s*\.\s*_load\b")
         .expect("valid pattern")
@@ -131,6 +144,10 @@ static SIDE_EFFECT_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
 /// wraps register-and-dispose work, and what it starts is matched on its own.
 static CLIENT_SERVICE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\.provide\s*\(\s*['"`]|\.plugin\s*\("#).expect("valid pattern")
+});
+/// Theme token overrides a client half applies when it loads.
+static THEME_OVERRIDE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\.overrideTokens\s*\(").expect("valid pattern")
 });
 /// Browser-side work that starts when the client module loads.
 static CLIENT_BOOT: LazyLock<Regex> = LazyLock::new(|| {
@@ -218,6 +235,10 @@ pub enum BootEvidence {
     MissingHostEntry,
     /// Imports a dependency only for its load-time side effects.
     SideEffectImport,
+    /// Contributes to a surface the lazy loader does not stand in for: prompt
+    /// sections, web routes, agent presets, skills, tool restrictions, LLM
+    /// adapters. Deferring the row would drop the contribution until first use.
+    UncoveredSurface,
 }
 
 /// How the Web client half loads.
@@ -290,6 +311,9 @@ pub enum ClientEvidence {
     Opaque,
     /// Registers something the scan cannot place, such as commands.
     UnplacedContribution,
+    /// Overrides theme tokens (presets, fonts): deferring it would paint the
+    /// default theme until the half wakes.
+    ThemeOverride,
 }
 
 /// The surface a slot entry or page effect renders on.
@@ -1493,6 +1517,7 @@ impl HostScan {
             (&*GLOBAL_PATCH, BootEvidence::GlobalPatch),
             (&*OPAQUE, BootEvidence::Opaque),
             (&*SIDE_EFFECT_IMPORT, BootEvidence::SideEffectImport),
+            (&*UNCOVERED_SURFACE, BootEvidence::UncoveredSurface),
         ] {
             if !self.evidence.contains(&evidence) && pattern.is_match(text) {
                 self.evidence.insert(evidence);
@@ -1883,6 +1908,7 @@ fn client_load_mode(plugin: &PluginTier, raw: Option<&str>) -> (ClientLoadMode, 
         (&*CLIENT_SERVICE, ClientEvidence::ServiceProvider),
         (&*GLOBAL_PATCH, ClientEvidence::GlobalPatch),
         (&*OPAQUE, ClientEvidence::Opaque),
+        (&*THEME_OVERRIDE, ClientEvidence::ThemeOverride),
     ] {
         if pattern.is_match(raw) {
             evidence.insert(found);
