@@ -113,9 +113,6 @@ impl StreamSink {
     }
 }
 
-const BACKEND_STARTING: &str =
-    "sessionController backend is temporarily unavailable while the host backend is starting";
-
 /// Narrow canonical backend surface used by the worker projection.
 ///
 /// Implementations must return exactly the JSON values the corresponding
@@ -184,6 +181,7 @@ pub trait SessionControllerBackend: Send + Sync {
 #[derive(Default)]
 pub struct SessionControllerBridgeService {
     backend: OnceLock<Arc<dyn SessionControllerBackend>>,
+    backend_notify: tokio::sync::Notify,
     streams: Mutex<HashMap<String, Arc<StreamEntry>>>,
     stream_counter: AtomicU64,
 }
@@ -192,93 +190,106 @@ impl SessionControllerBridgeService {
     /// Install the backend exactly once. The boolean is false if another
     /// backend was already installed; the losing adapter is dropped.
     pub fn install_backend(&self, backend: Arc<dyn SessionControllerBackend>) -> bool {
-        self.backend.set(backend).is_ok()
+        let installed = self.backend.set(backend).is_ok();
+        if installed {
+            self.backend_notify.notify_waiters();
+        }
+        installed
     }
 
     pub fn backend_installed(&self) -> bool {
         self.backend.get().is_some()
     }
 
-    fn backend(&self) -> Result<Arc<dyn SessionControllerBackend>, String> {
-        self.backend
-            .get()
-            .cloned()
-            .ok_or_else(|| BACKEND_STARTING.to_owned())
+    /// The oracle activates plugins only after its services exist, so a
+    /// worker call can never arrive before the backend. The native boot
+    /// publishes the bridge earlier; parking the call until installation
+    /// reproduces the oracle ordering exactly instead of surfacing a window
+    /// the oracle does not have. The notify future is registered before the
+    /// second lookup so an installation between them cannot be missed.
+    async fn backend_parked(&self) -> Arc<dyn SessionControllerBackend> {
+        loop {
+            let notified = self.backend_notify.notified();
+            if let Some(backend) = self.backend.get() {
+                return backend.clone();
+            }
+            notified.await;
+        }
     }
 
     pub async fn list(&self) -> Result<Value, String> {
-        self.backend()?.list().await
+        self.backend_parked().await.list().await
     }
 
     pub async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
-        self.backend()?.projections(request).await
+        self.backend_parked().await.projections(request).await
     }
 
     pub async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
-        self.backend()?.rename(request).await
+        self.backend_parked().await.rename(request).await
     }
 
     pub async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
-        self.backend()?.prompt(request).await
+        self.backend_parked().await.prompt(request).await
     }
 
     pub async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
-        self.backend()?.cancel(request).await
+        self.backend_parked().await.cancel(request).await
     }
 
     pub async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
-        self.backend()?.fork(request).await
+        self.backend_parked().await.fork(request).await
     }
 
     pub async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
-        self.backend()?.create(request).await
+        self.backend_parked().await.create(request).await
     }
 
     pub async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
-        self.backend()?.select_model(request).await
+        self.backend_parked().await.select_model(request).await
     }
 
     pub async fn search(&self, request: SessionSearchRequest) -> Result<Value, String> {
-        self.backend()?.search(request).await
+        self.backend_parked().await.search(request).await
     }
 
     pub async fn attachment(&self, request: SessionAttachmentRequest) -> Result<Value, String> {
-        self.backend()?.attachment(request).await
+        self.backend_parked().await.attachment(request).await
     }
 
     pub async fn update_queue(&self, request: SessionUpdateQueueRequest) -> Result<Value, String> {
-        self.backend()?.update_queue(request).await
+        self.backend_parked().await.update_queue(request).await
     }
 
     pub async fn page(&self, request: SessionPageRequest) -> Result<Value, String> {
-        self.backend()?.page(request).await
+        self.backend_parked().await.page(request).await
     }
 
     pub async fn events(&self, request: SessionPageRequest) -> Result<Value, String> {
-        self.backend()?.events(request).await
+        self.backend_parked().await.events(request).await
     }
 
     pub async fn model_catalog(&self) -> Result<Value, String> {
-        self.backend()?.model_catalog().await
+        self.backend_parked().await.model_catalog().await
     }
 
     pub async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
-        self.backend()?.resolve_agent(session_id).await
+        self.backend_parked().await.resolve_agent(session_id).await
     }
 
     pub async fn state(&self, request: SessionStateRequest) -> Result<Value, String> {
-        self.backend()?.state(request).await
+        self.backend_parked().await.state(request).await
     }
 
     pub async fn wait(&self, request: SessionWaitRequest) -> Result<Value, String> {
-        self.backend()?.wait(request).await
+        self.backend_parked().await.wait(request).await
     }
 
     /// Open one streaming operation. The oracle's async generators validate
     /// on the first pull, so validation failures reject this open call and
     /// the worker's generator surfaces them from its first `next()`.
     pub async fn open_stream(&self, operation: &str, request: Value) -> Result<Value, String> {
-        let backend = self.backend()?.clone();
+        let backend = self.backend_parked().await.clone();
         let entry = Arc::new(StreamEntry::new());
         let sink = StreamSink {
             entry: Arc::clone(&entry),
@@ -734,25 +745,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn calls_before_backend_installation_return_a_temporary_error() {
+    async fn calls_before_backend_installation_park_until_install() {
         let service = Arc::new(SessionControllerBridgeService::default());
         let handler = SessionControllerBridgeHandler::new(service.clone());
         assert!(!service.backend_installed());
 
-        for operation in [
-            ("sessionController/list", json!({})),
-            ("sessionController/projections", json!({"sessionId": "s-1"})),
-            (
-                "sessionController/rename",
-                json!({"sessionId": "s-1", "title": "title"}),
-            ),
-        ] {
-            let error = handler
-                .call(operation.0, operation.1)
-                .await
-                .expect_err("uninstalled backend is a temporary failure");
-            assert_eq!(error, BACKEND_STARTING);
-        }
+        let parked = tokio::spawn({
+            let handler = SessionControllerBridgeHandler::new(service.clone());
+            async move { handler.call("sessionController/list", json!({})).await }
+        });
+        // The oracle has no temporary-unavailable window: the call must not
+        // resolve while the backend is absent.
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(!parked.is_finished());
+        let backend = Arc::new(MockBackend::new());
+        assert!(service.install_backend(backend.clone()));
+        let value = parked
+            .await
+            .expect("parked task completes")
+            .expect("call succeeds after install")
+            .expect("operation is ours");
+        assert_eq!(value, json!({"items": [{"sessionId": "s-1"}]}));
     }
 
     #[tokio::test]
