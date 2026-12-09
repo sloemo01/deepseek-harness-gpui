@@ -27,8 +27,8 @@ use dsh_boot_app_boot::units::u093a::session_controller_bridge::{
     SessionControllerBridgeProvider, SessionControllerBridgeService,
 };
 use dsh_boot_app_boot::units::u093a::{
-    Platform, Registry, register_builtin_factories, required_startup_entry_ids, resolve_home,
-    subagent_service::NativeSubagentService,
+    AuthenticationTokenCredentialAdapter, Platform, Registry, register_builtin_factories,
+    required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
 use dsh_boot_plugin_manager::units::u094b::manager::{
@@ -37,9 +37,11 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_bundle_web_app::units::u099c::parse_public_url;
 use dsh_cordis::js_bridge::{EvalScope, JsCompatFacade};
+use dsh_credentials_credentials::units::u007a::CredentialProvider;
+use dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider;
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
-    InMemoryCredentialProvider, ProcessOwner,
+    ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
 use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile;
@@ -553,7 +555,13 @@ async fn serve_profile(
     profile_dir: &std::path::Path,
     session_controller: Arc<SessionControllerBridgeService>,
 ) -> Result<(), String> {
-    let credentials = InMemoryCredentialProvider::default();
+    let credentials = profile
+        .booted
+        .runtime
+        .get::<LocalCredentialProvider>("credentials.local")
+        .ok_or_else(|| "web profile does not mount credentials.local".to_owned())?;
+    let provider: Arc<dyn CredentialProvider> = credentials;
+    let credentials = AuthenticationTokenCredentialAdapter::new(provider);
     let authentication = AuthenticationTokenRuntime::create(
         &ProcessOwner::new(),
         &credentials as &dyn CredentialProviderFacade,

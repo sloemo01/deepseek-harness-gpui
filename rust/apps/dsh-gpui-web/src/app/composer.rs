@@ -1155,7 +1155,12 @@ impl Hero {
         .detach();
     }
 
-    fn follow_session(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn follow_session(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.turn.follow_generation += 1;
         let generation = self.turn.follow_generation;
         let owner = cx.weak_entity();

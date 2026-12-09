@@ -119,6 +119,9 @@ impl Hero {
             return;
         }
         self.forward_page_event(&json!({ "event": "connection/reset" }), cx);
+        if let Some(session) = self.turn.session.clone() {
+            self.follow_session(session, window, cx);
+        }
         self.link_gen += 1;
         let generation = self.link_gen;
         let hold = (CONNECTING_MIN_MS - (crate::platform::date_now() - self.link_shown_at)).max(0.0);
