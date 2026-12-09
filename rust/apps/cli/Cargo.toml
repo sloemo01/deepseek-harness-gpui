@@ -9,6 +9,7 @@ publish = false
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-cordis = { path = "../../crates/cordis" }
+dsh-core-scope = { path = "../../crates/core/scope" }
 dsh-prelude = { path = "../../crates/prelude" }
 tempfile = "3"
 tracing = { workspace = true }

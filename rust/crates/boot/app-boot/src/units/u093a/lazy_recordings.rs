@@ -1,0 +1,875 @@
+//! Per-profile registration recordings and lazy-eligibility decisions for the
+//! on-demand loader. The store is a cache: every read validates the key and
+//! format, and damaged entries are deleted rather than surfaced as boot errors.
+
+use dsh_cordis::{
+    js_bridge::{
+        JsActivation, JsCommandCapture, JsGuardVerdict, JsLazySnapshot, JsLlmAdapterCapture,
+        JsLlmDirectoryCapture, JsPromptSectionCapture, JsToolCapture, JsWebIndexTapCapture,
+        JsWebRouteCapture, JsWebUpgradeCapture,
+    },
+    lazy_map::{self, LazyReplay},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::Digest as _;
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 1;
+pub const LAZY_RECORDING_DIRECTORY: &str = "cache/lazy-recordings";
+const PROMOTED_FILE: &str = "promoted-keys.json";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LazyRecordingKeyInputs {
+    pub row: String,
+    pub specifier: String,
+    pub routing_scope: Option<String>,
+    pub package_content_hash: String,
+    pub config_hash: String,
+    pub dsh_version: String,
+    pub recording_format_version: u32,
+}
+
+impl LazyRecordingKeyInputs {
+    pub fn new(
+        row: &str,
+        specifier: &str,
+        routing_scope: Option<String>,
+        package_content_hash: String,
+        config: &Value,
+        dsh_version: String,
+    ) -> Self {
+        Self {
+            row: row.to_owned(),
+            specifier: specifier.to_owned(),
+            routing_scope,
+            package_content_hash,
+            config_hash: hash_config(config),
+            dsh_version,
+            recording_format_version: LAZY_RECORDING_FORMAT_VERSION,
+        }
+    }
+
+    pub fn key(&self) -> String {
+        let mut hasher = sha2::Sha256::new();
+        for part in [
+            self.row.as_str(),
+            self.specifier.as_str(),
+            self.routing_scope.as_deref().unwrap_or(""),
+            self.package_content_hash.as_str(),
+            self.config_hash.as_str(),
+            self.dsh_version.as_str(),
+            &self.recording_format_version.to_string(),
+        ] {
+            hash_part(&mut hasher, part.as_bytes());
+        }
+        hex(&hasher.finalize())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LazyRegistrationOrderEntry {
+    pub kind: String,
+    pub name: String,
+    #[serde(default)]
+    pub sequence: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LazyRecordingCaptures {
+    #[serde(default)]
+    pub tools: Vec<JsToolCapture>,
+    #[serde(default)]
+    pub commands: Vec<JsCommandCapture>,
+    #[serde(default)]
+    pub prompt_sections: Vec<JsPromptSectionCapture>,
+    #[serde(default)]
+    pub web_routes: Vec<JsWebRouteCapture>,
+    #[serde(default)]
+    pub web_index_taps: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    pub llm_adapters: Vec<JsLlmAdapterCapture>,
+    #[serde(default)]
+    pub llm_directories: Vec<JsLlmDirectoryCapture>,
+    #[serde(default)]
+    pub web_upgrades: Vec<JsWebUpgradeCapture>,
+    #[serde(default)]
+    pub agent_presets: Vec<Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LazyRecording {
+    pub format_version: u32,
+    pub key: String,
+    pub key_inputs: LazyRecordingKeyInputs,
+    pub guard_verdict: JsGuardVerdict,
+    pub other_effects: Option<usize>,
+    pub provided_service_count: usize,
+    pub resolved_name: String,
+    pub declared_inject: Vec<String>,
+    pub registration_order: Vec<LazyRegistrationOrderEntry>,
+    pub captures: LazyRecordingCaptures,
+}
+
+impl LazyRecording {
+    /// The subset the transitional in-worker stand-in path can replay. This is
+    /// deliberately narrower than the host-side decision data: scoped captures,
+    /// prompt sections, routes, adapters and presets stay resident there even
+    /// when the recording itself is valid for the later host mirror path.
+    pub fn transitional_snapshot(&self) -> Option<JsLazySnapshot> {
+        if self.captures.prompt_sections.is_empty()
+            && self.captures.web_routes.is_empty()
+            && self.captures.web_index_taps.is_empty()
+            && self.captures.llm_adapters.is_empty()
+            && self.captures.llm_directories.is_empty()
+            && self.captures.web_upgrades.is_empty()
+            && self.captures.agent_presets.is_empty()
+            && self
+                .captures
+                .tools
+                .iter()
+                .all(|tool| tool.routing_key.is_none() && !tool.has_when)
+            && self
+                .captures
+                .commands
+                .iter()
+                .all(|command| command.routing_key.is_none())
+        {
+            Some(JsLazySnapshot {
+                resolved_name: self.resolved_name.clone(),
+                declared_inject: self.declared_inject.clone(),
+                tools: self.captures.tools.clone(),
+                commands: self.captures.commands.clone(),
+            })
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LazyDecision {
+    NoRecording,
+    AsleepCandidate { key: String },
+    Resident { key: String, reasons: Vec<String> },
+}
+
+fn hash_part(hasher: &mut sha2::Sha256, bytes: &[u8]) {
+    hasher.update((bytes.len() as u64).to_le_bytes());
+    hasher.update(bytes);
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn write_canonical_json(value: &Value, out: &mut String) {
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
+        Value::Number(value) => out.push_str(&value.to_string()),
+        Value::String(value) => out.push_str(&serde_json::to_string(value).expect("string json")),
+        Value::Array(values) => {
+            out.push('[');
+            for (index, value) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_canonical_json(value, out);
+            }
+            out.push(']');
+        }
+        Value::Object(values) => {
+            out.push('{');
+            let mut keys = values.keys().collect::<Vec<_>>();
+            keys.sort();
+            for (index, key) in keys.into_iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                out.push_str(&serde_json::to_string(key).expect("key json"));
+                out.push(':');
+                write_canonical_json(&values[key], out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// Hash a resolved configuration value without persisting any of its values.
+pub fn hash_config(config: &Value) -> String {
+    let mut canonical = String::new();
+    write_canonical_json(config, &mut canonical);
+    let mut hasher = sha2::Sha256::new();
+    hash_part(&mut hasher, canonical.as_bytes());
+    hex(&hasher.finalize())
+}
+
+fn package_dir_of(entry_file: &Path) -> Option<PathBuf> {
+    entry_file
+        .ancestors()
+        .skip(1)
+        .find(|dir| dir.join("package.json").is_file())
+        .map(Path::to_path_buf)
+}
+
+fn hash_file_tree(dir: &Path, base: &Path, hasher: &mut sha2::Sha256) -> Option<()> {
+    let mut entries = fs::read_dir(dir)
+        .ok()?
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let path = entry.path();
+        let name = entry.file_name();
+        if name == ".git" {
+            continue;
+        }
+        let metadata = fs::symlink_metadata(&path).ok()?;
+        let relative = path
+            .strip_prefix(base)
+            .ok()?
+            .to_string_lossy()
+            .replace('\\', "/");
+        hash_part(hasher, relative.as_bytes());
+        if metadata.file_type().is_symlink() {
+            hash_part(hasher, b"symlink");
+            hash_part(
+                hasher,
+                fs::read_link(&path).ok()?.to_string_lossy().as_bytes(),
+            );
+        } else if metadata.is_dir() {
+            hash_part(hasher, b"dir");
+            hash_file_tree(&path, base, hasher)?;
+        } else if metadata.is_file() {
+            hash_part(hasher, b"file");
+            hash_part(hasher, &fs::read(&path).ok()?);
+        }
+    }
+    Some(())
+}
+
+/// Hash the package's complete installed file set. `.git` metadata is a
+/// checkout artifact rather than package payload; local checkouts never sleep.
+pub fn package_content_hash(entry_file: &Path) -> Option<String> {
+    let entry_file = fs::canonicalize(entry_file).ok()?;
+    let package_dir = package_dir_of(&entry_file)?;
+    let mut hasher = sha2::Sha256::new();
+    hash_part(
+        &mut hasher,
+        entry_file
+            .strip_prefix(&package_dir)
+            .ok()?
+            .to_string_lossy()
+            .as_bytes(),
+    );
+    hash_file_tree(&package_dir, &package_dir, &mut hasher)?;
+    Some(hex(&hasher.finalize()))
+}
+
+/// Filesystem-linked development entries never sleep: their package identity is
+/// the mutable path itself, not an installed artifact with a stable file set.
+pub fn local_path_specifier(specifier: &str) -> bool {
+    specifier.starts_with("./")
+        || specifier.starts_with("../")
+        || specifier.starts_with("file:")
+        || Path::new(specifier).is_absolute()
+}
+
+pub fn contains_js_expr(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(contains_js_expr),
+        Value::Object(items) => {
+            items.contains_key("__jsExpr") || items.values().any(contains_js_expr)
+        }
+        _ => false,
+    }
+}
+
+pub fn entry_file_path(specifier: &str) -> Option<PathBuf> {
+    if let Ok(url) = url::Url::parse(specifier)
+        && url.scheme() == "file"
+    {
+        return url.to_file_path().ok();
+    }
+    let path = PathBuf::from(specifier);
+    path.is_absolute().then_some(path)
+}
+
+fn callback_sequence(callback_id: &str) -> Option<u64> {
+    callback_id.rsplit('-').next()?.parse().ok()
+}
+
+fn order_entry(kind: &str, name: String, callback_id: &str) -> LazyRegistrationOrderEntry {
+    LazyRegistrationOrderEntry {
+        kind: kind.to_owned(),
+        name,
+        sequence: callback_sequence(callback_id),
+    }
+}
+
+pub fn registration_order(activation: &JsActivation) -> Vec<LazyRegistrationOrderEntry> {
+    let mut rows = Vec::new();
+    rows.extend(
+        activation
+            .tool_captures
+            .iter()
+            .map(|capture| order_entry("tool", capture.name.clone(), &capture.callback_id)),
+    );
+    rows.extend(
+        activation
+            .command_captures
+            .iter()
+            .map(|capture| order_entry("command", capture.name.clone(), &capture.callback_id)),
+    );
+    rows.extend(
+        activation.prompt_section_captures.iter().map(|capture| {
+            order_entry("promptSection", capture.name.clone(), &capture.callback_id)
+        }),
+    );
+    rows.extend(
+        activation
+            .web_route_captures
+            .iter()
+            .map(|capture| order_entry("webRoute", capture.path.clone(), &capture.callback_id)),
+    );
+    rows.extend(activation.web_index_tap_captures.iter().map(|capture| {
+        order_entry(
+            "webIndexTap",
+            capture.callback_id.clone(),
+            &capture.callback_id,
+        )
+    }));
+    rows.extend(activation.llm_adapter_captures.iter().map(|capture| {
+        order_entry(
+            "llmAdapter",
+            capture.providers.join(","),
+            &capture.callback_id,
+        )
+    }));
+    rows.extend(
+        activation
+            .web_upgrade_captures
+            .iter()
+            .map(|capture| order_entry("webUpgrade", capture.path.clone(), &capture.callback_id)),
+    );
+    rows.sort_by_key(|row| row.sequence.unwrap_or(u64::MAX));
+    rows
+}
+
+pub fn captures_of(activation: &JsActivation) -> LazyRecordingCaptures {
+    LazyRecordingCaptures {
+        tools: activation.tool_captures.clone(),
+        commands: activation.command_captures.clone(),
+        prompt_sections: activation.prompt_section_captures.clone(),
+        web_routes: activation.web_route_captures.clone(),
+        web_index_taps: activation.web_index_tap_captures.clone(),
+        llm_adapters: activation.llm_adapter_captures.clone(),
+        llm_directories: activation.llm_directory_captures.clone(),
+        web_upgrades: activation.web_upgrade_captures.clone(),
+        agent_presets: activation.agent_preset_captures.clone(),
+    }
+}
+
+pub fn guard_verdict_of(activation: &JsActivation) -> JsGuardVerdict {
+    activation
+        .guard_verdict
+        .clone()
+        .unwrap_or_else(|| JsGuardVerdict {
+            resident: true,
+            violations: vec!["guardVerdict.missing".to_owned()],
+        })
+}
+
+fn push_reason(reasons: &mut Vec<String>, reason: impl Into<String>) {
+    let reason = reason.into();
+    if !reasons.contains(&reason) {
+        reasons.push(reason);
+    }
+}
+
+/// Host-side lazy eligibility from the worker verdict plus the service map.
+/// The worker verdict owns live effects; capture-shape classification stays
+/// here because only the host decides what its stand-ins can serve.
+pub fn resident_reasons(activation: &JsActivation) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let guard = guard_verdict_of(activation);
+    if guard.resident {
+        for violation in guard.violations {
+            push_reason(&mut reasons, violation);
+        }
+    }
+    if activation.other_effects.unwrap_or(1) > 0 {
+        push_reason(&mut reasons, "activation.otherEffects");
+    }
+    if !activation.provided_services.is_empty() {
+        push_reason(&mut reasons, "ctx.provide");
+    }
+    for tool in &activation.tool_captures {
+        if lazy_map::classify("tools.register", |field| {
+            field == "hasWhen" && tool.has_when
+        }) == Some(LazyReplay::ResidentOnly)
+        {
+            push_reason(
+                &mut reasons,
+                format!("tools.register:{}:hasWhen", tool.name),
+            );
+        }
+    }
+    for section in &activation.prompt_section_captures {
+        if lazy_map::classify("systemPrompt.section", |field| {
+            field == "dynamicText" && section.static_text.is_none()
+        }) == Some(LazyReplay::ResidentOnly)
+        {
+            push_reason(
+                &mut reasons,
+                format!("systemPrompt.section:{}:dynamicText", section.name),
+            );
+        }
+    }
+    if !activation.web_route_captures.is_empty() {
+        push_reason(&mut reasons, "webServer.register");
+    }
+    if !activation.web_index_tap_captures.is_empty() {
+        push_reason(&mut reasons, "webServer.tapIndex");
+    }
+    if !activation.web_upgrade_captures.is_empty() {
+        push_reason(&mut reasons, "webServer.registerUpgrade");
+    }
+    if !activation.llm_adapter_captures.is_empty() {
+        push_reason(&mut reasons, "llm.registerAdapter");
+    }
+    if !activation.llm_directory_captures.is_empty() {
+        push_reason(&mut reasons, "llm.registerConfigurableProviders");
+    }
+    if !activation.agent_preset_captures.is_empty() {
+        push_reason(&mut reasons, "agentPresets.register");
+    }
+    reasons.sort();
+    reasons
+}
+
+pub fn recording_from_activation(
+    row: &str,
+    specifier: &str,
+    base_url: Option<&str>,
+    routing_scope: Option<String>,
+    config: &Value,
+    activation: &JsActivation,
+) -> Option<LazyRecording> {
+    if base_url.is_none() && local_path_specifier(specifier) {
+        return None;
+    }
+    let entry_file = entry_file_path(specifier)?;
+    let package_content_hash = package_content_hash(&entry_file)?;
+    let inputs = LazyRecordingKeyInputs::new(
+        row,
+        specifier,
+        routing_scope,
+        package_content_hash,
+        config,
+        super::compatibility::dsh_runtime_version(),
+    );
+    let key = inputs.key();
+    Some(LazyRecording {
+        format_version: LAZY_RECORDING_FORMAT_VERSION,
+        key,
+        key_inputs: inputs,
+        guard_verdict: guard_verdict_of(activation),
+        other_effects: activation.other_effects,
+        provided_service_count: activation.provided_services.len(),
+        resolved_name: activation.resolved_name.clone(),
+        declared_inject: activation.declared_inject.clone(),
+        registration_order: registration_order(activation),
+        captures: captures_of(activation),
+    })
+}
+
+pub fn recording_resident_reasons(recording: &LazyRecording) -> Vec<String> {
+    let mut reasons = Vec::new();
+    if recording.guard_verdict.resident {
+        for violation in &recording.guard_verdict.violations {
+            push_reason(&mut reasons, violation.clone());
+        }
+    }
+    if recording.other_effects.unwrap_or(1) > 0 {
+        push_reason(&mut reasons, "activation.otherEffects");
+    }
+    if recording.provided_service_count > 0 {
+        push_reason(&mut reasons, "ctx.provide");
+    }
+    for tool in &recording.captures.tools {
+        if tool.has_when {
+            push_reason(
+                &mut reasons,
+                format!("tools.register:{}:hasWhen", tool.name),
+            );
+        }
+    }
+    for section in &recording.captures.prompt_sections {
+        if section.static_text.is_none() {
+            push_reason(
+                &mut reasons,
+                format!("systemPrompt.section:{}:dynamicText", section.name),
+            );
+        }
+    }
+    if !recording.captures.web_routes.is_empty() {
+        push_reason(&mut reasons, "webServer.register");
+    }
+    if !recording.captures.web_index_taps.is_empty() {
+        push_reason(&mut reasons, "webServer.tapIndex");
+    }
+    if !recording.captures.web_upgrades.is_empty() {
+        push_reason(&mut reasons, "webServer.registerUpgrade");
+    }
+    if !recording.captures.llm_adapters.is_empty() {
+        push_reason(&mut reasons, "llm.registerAdapter");
+    }
+    if !recording.captures.llm_directories.is_empty() {
+        push_reason(&mut reasons, "llm.registerConfigurableProviders");
+    }
+    if !recording.captures.agent_presets.is_empty() {
+        push_reason(&mut reasons, "agentPresets.register");
+    }
+    reasons.sort();
+    reasons
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct PromotedStore {
+    version: u32,
+    keys: BTreeSet<String>,
+}
+
+#[derive(Clone)]
+pub struct LazyRecordingStore {
+    root: PathBuf,
+}
+
+impl LazyRecordingStore {
+    pub fn new(profile_dir: &Path) -> Self {
+        Self {
+            root: profile_dir.join(LAZY_RECORDING_DIRECTORY),
+        }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    fn recording_path(&self, key: &str) -> Option<PathBuf> {
+        if key.len() != 64 || !key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        Some(self.root.join(format!("{key}.json")))
+    }
+
+    fn valid(recording: &LazyRecording, key: &str) -> bool {
+        recording.format_version == LAZY_RECORDING_FORMAT_VERSION
+            && recording.key == key
+            && recording.key_inputs.recording_format_version == LAZY_RECORDING_FORMAT_VERSION
+            && recording.key_inputs.key() == key
+    }
+
+    pub fn read(&self, key: &str) -> Option<LazyRecording> {
+        let path = self.recording_path(key)?;
+        let bytes = fs::read(&path).ok()?;
+        match serde_json::from_slice::<LazyRecording>(&bytes) {
+            Ok(recording) if Self::valid(&recording, key) => Some(recording),
+            _ => {
+                let _ = fs::remove_file(path);
+                None
+            }
+        }
+    }
+
+    pub fn write(&self, recording: &LazyRecording) -> std::io::Result<()> {
+        fs::create_dir_all(&self.root)?;
+        let Some(path) = self.recording_path(&recording.key) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid lazy recording key",
+            ));
+        };
+        let temp = self.root.join(format!("{}.tmp", recording.key));
+        fs::write(
+            &temp,
+            serde_json::to_vec_pretty(recording).expect("recording json"),
+        )?;
+        fs::rename(temp, path)
+    }
+
+    pub fn delete(&self, key: &str) {
+        if let Some(path) = self.recording_path(key) {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    pub fn retire_row(&self, row: &str) {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.file_name().and_then(|name| name.to_str()) == Some(PROMOTED_FILE)
+                || path.extension().and_then(|ext| ext.to_str()) != Some("json")
+            {
+                continue;
+            }
+            let remove = fs::read(&path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<LazyRecording>(&bytes).ok())
+                .is_none_or(|recording| recording.key_inputs.row == row);
+            if remove {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+
+    fn promoted_path(&self) -> PathBuf {
+        self.root.join(PROMOTED_FILE)
+    }
+
+    fn read_promoted(&self) -> BTreeSet<String> {
+        fs::read(self.promoted_path())
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<PromotedStore>(&bytes).ok())
+            .filter(|store| store.version == LAZY_RECORDING_FORMAT_VERSION)
+            .map(|store| store.keys)
+            .unwrap_or_default()
+    }
+
+    fn write_promoted(&self, keys: BTreeSet<String>) {
+        let _ = fs::create_dir_all(&self.root);
+        let store = PromotedStore {
+            version: LAZY_RECORDING_FORMAT_VERSION,
+            keys,
+        };
+        let temp = self.root.join(format!("{PROMOTED_FILE}.tmp"));
+        if fs::write(
+            &temp,
+            serde_json::to_vec_pretty(&store).expect("promoted json"),
+        )
+        .is_ok()
+        {
+            let _ = fs::rename(temp, self.promoted_path());
+        }
+    }
+
+    pub fn is_promoted(&self, key: &str) -> bool {
+        self.read_promoted().contains(key)
+    }
+
+    pub fn promote(&self, key: &str) {
+        self.delete(key);
+        let mut keys = self.read_promoted();
+        keys.insert(key.to_owned());
+        self.write_promoted(keys);
+    }
+
+    pub fn record(&self, recording: LazyRecording) -> std::io::Result<()> {
+        if self.is_promoted(&recording.key) {
+            return Ok(());
+        }
+        self.retire_row(&recording.key_inputs.row);
+        self.write(&recording)
+    }
+
+    pub fn decide(&self, key: &str) -> LazyDecision {
+        if self.is_promoted(key) {
+            return LazyDecision::Resident {
+                key: key.to_owned(),
+                reasons: vec!["registrationChange".to_owned()],
+            };
+        }
+        let Some(recording) = self.read(key) else {
+            return LazyDecision::NoRecording;
+        };
+        let reasons = recording_resident_reasons(&recording);
+        if reasons.is_empty() {
+            LazyDecision::AsleepCandidate {
+                key: key.to_owned(),
+            }
+        } else {
+            LazyDecision::Resident {
+                key: key.to_owned(),
+                reasons,
+            }
+        }
+    }
+
+    pub fn row_has_recording(&self, row: &str) -> bool {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return false;
+        };
+        entries.flatten().any(|entry| {
+            fs::read(entry.path())
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<LazyRecording>(&bytes).ok())
+                .is_some_and(|recording| recording.key_inputs.row == row)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn activation(guard: JsGuardVerdict) -> JsActivation {
+        JsActivation {
+            other_effects: Some(0),
+            activation_id: "a".into(),
+            resolved_name: "fixture".into(),
+            declared_inject: vec![],
+            provided_services: Default::default(),
+            effect_count: 0,
+            logs: vec![],
+            tool_captures: vec![],
+            command_captures: vec![],
+            prompt_section_captures: vec![],
+            web_route_captures: vec![],
+            web_index_tap_captures: vec![],
+            llm_adapter_captures: vec![],
+            llm_directory_captures: vec![],
+            web_upgrade_captures: vec![],
+            agent_preset_captures: vec![],
+            guard_verdict: Some(guard),
+        }
+    }
+
+    fn write_package(root: &Path) -> PathBuf {
+        let package = root.join("node_modules/fixture");
+        fs::create_dir_all(package.join("lib")).unwrap();
+        fs::write(
+            package.join("package.json"),
+            r#"{"name":"fixture","version":"1.0.0","main":"./lib/index.mjs"}"#,
+        )
+        .unwrap();
+        let entry = package.join("lib/index.mjs");
+        fs::write(&entry, "export function apply() {}").unwrap();
+        entry
+    }
+
+    #[test]
+    fn config_hash_is_stable_and_never_exposes_values() {
+        let secret = "secret-value-never-written";
+        let a = hash_config(&json!({"token": secret, "nested": {"b": 2, "a": 1}}));
+        let b = hash_config(&json!({"nested": {"a": 1, "b": 2}, "token": secret}));
+        assert_eq!(a, b);
+        let c = hash_config(&json!({"token": "different", "nested": {"a": 1, "b": 2}}));
+        assert_ne!(a, c);
+        assert!(!a.contains(secret));
+    }
+
+    #[test]
+    fn package_hash_tracks_the_file_set() {
+        let root = tempfile::tempdir().unwrap();
+        let entry = write_package(root.path());
+        let first = package_content_hash(&entry).unwrap();
+        fs::write(entry.parent().unwrap().join("extra.txt"), "x").unwrap();
+        let second = package_content_hash(&entry).unwrap();
+        assert_ne!(first, second);
+        fs::remove_file(entry.parent().unwrap().join("extra.txt")).unwrap();
+        assert_eq!(first, package_content_hash(&entry).unwrap());
+        let nested = entry
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("node_modules/nested/index.js");
+        fs::create_dir_all(nested.parent().unwrap()).unwrap();
+        fs::write(&nested, "module.exports = {}").unwrap();
+        assert_ne!(first, package_content_hash(&entry).unwrap());
+    }
+
+    #[test]
+    fn recording_keys_are_stable_and_input_sensitive() {
+        let root = tempfile::tempdir().unwrap();
+        let entry = write_package(root.path());
+        let content = package_content_hash(&entry).unwrap();
+        let inputs = LazyRecordingKeyInputs::new(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            None,
+            content,
+            &json!({"a": 1}),
+            "test-version".into(),
+        );
+        assert_eq!(inputs.key(), inputs.key());
+        let mut changed = inputs.clone();
+        changed.routing_scope = Some("7".into());
+        assert_ne!(inputs.key(), changed.key());
+    }
+
+    #[test]
+    fn corrupted_recordings_are_deleted_not_fatal() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        fs::create_dir_all(store.root()).unwrap();
+        let key = "a".repeat(64);
+        let path = store.root().join(format!("{key}.json"));
+        fs::write(&path, b"not json").unwrap();
+        assert!(store.read(&key).is_none());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn promote_deletes_the_recording_and_keeps_the_key_resident() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let mut activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        activation.tool_captures.push(JsToolCapture {
+            callback_id: "tool-cb-1".into(),
+            routing_key: None,
+            name: "fixture_tool".into(),
+            description: "fixture".into(),
+            parameters: Default::default(),
+            output_schema: Value::Null,
+            timeout_ms: None,
+            defer_loading: None,
+            has_render: false,
+            has_presentation_meta: false,
+            has_when: false,
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        assert_eq!(
+            recording.registration_order,
+            vec![LazyRegistrationOrderEntry {
+                kind: "tool".into(),
+                name: "fixture_tool".into(),
+                sequence: Some(1),
+            }]
+        );
+        let key = recording.key.clone();
+        store.record(recording).unwrap();
+        assert!(matches!(
+            store.decide(&key),
+            LazyDecision::AsleepCandidate { .. }
+        ));
+        store.promote(&key);
+        assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
+        assert!(!store.root().join(format!("{key}.json")).exists());
+    }
+}

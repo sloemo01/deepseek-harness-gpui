@@ -6,7 +6,11 @@ use std::{
     },
 };
 
+use dsh_boot_app_boot::units::u093a::lazy_recordings::{
+    LazyRecordingStore, recording_from_activation,
+};
 use dsh_cordis::js_bridge::*;
+use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE;
 use dsh_prelude::{
     async_trait, serde_json,
     serde_json::{Value, json},
@@ -15,6 +19,7 @@ use dsh_prelude::{
 pub struct NodeJsBridgeDiet {
     inner: Arc<NodeJsBridge>,
     legacy_active: AtomicBool,
+    lazy_recordings: Option<LazyRecordingStore>,
 }
 
 impl NodeJsBridgeDiet {
@@ -22,7 +27,13 @@ impl NodeJsBridgeDiet {
         Self {
             inner,
             legacy_active: AtomicBool::new(false),
+            lazy_recordings: None,
         }
+    }
+
+    pub fn with_lazy_recordings(mut self, profile_dir: PathBuf) -> Self {
+        self.lazy_recordings = Some(LazyRecordingStore::new(&profile_dir));
+        self
     }
 
     pub fn legacy_active(&self) -> bool {
@@ -334,7 +345,10 @@ impl JsBridge for NodeJsBridgeDiet {
         config: &Value,
         activation: &JsActivation,
     ) {
-        self.inner.record_lazy(row, specifier, base_url, config, activation).await
+        // Full recordings are written when the activation result arrives in
+        // activate_plugin. The older reduced snapshot path cannot represent
+        // guard verdicts, routing scopes or non-tool captures.
+        let _ = (row, specifier, base_url, config, activation);
     }
 
     fn promote_lazy(&self, key: &str) {
@@ -359,6 +373,32 @@ impl JsBridge for NodeJsBridgeDiet {
         scope: &EvalScope,
     ) -> Result<JsActivation, JsBridgeError> {
         let activation = self.inner.activate_plugin(spec, scope).await?;
+        if let Some(store) = &self.lazy_recordings {
+            let routing_scope = scope
+                .services
+                .get(PRESET_REGISTRATION_SCOPE_SERVICE)
+                .and_then(Value::as_u64)
+                .map(|key| key.to_string());
+            match recording_from_activation(
+                &spec.id,
+                &spec.specifier,
+                spec.base_url.as_deref(),
+                routing_scope,
+                &spec.config,
+                &activation,
+            ) {
+                Some(recording) => {
+                    let key = recording.key.clone();
+                    let row = recording.key_inputs.row.clone();
+                    if let Err(error) = store.record(recording) {
+                        tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
+                    }
+                }
+                None => {
+                    tracing::debug!(row = %spec.id, specifier = %spec.specifier, "lazy recording skipped: no stable installed package key");
+                }
+            }
+        }
         self.legacy_active.store(true, Ordering::SeqCst);
         Ok(activation)
     }

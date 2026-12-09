@@ -904,9 +904,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             bridge: node_bridge.clone(),
             profile_dir: Some(composition.directory.clone()),
         };
-    let node_bridge_diet = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
-        node_bridge.clone(),
-    ));
+    let node_bridge_diet = Arc::new(
+        dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
+            .with_lazy_recordings(composition.directory.clone()),
+    );
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;

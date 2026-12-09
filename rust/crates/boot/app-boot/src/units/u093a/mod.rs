@@ -17,6 +17,7 @@ mod factories;
 mod host_factories;
 pub mod inventory;
 pub mod jobs_factories;
+pub mod lazy_recordings;
 mod persistence;
 mod goal_factory;
 pub mod team;

@@ -2318,6 +2318,7 @@ dependencies = [
  "dsh-boot-app-boot",
  "dsh-boot-cmdline",
  "dsh-cordis",
+ "dsh-core-scope",
  "dsh-prelude",
  "tempfile",
  "tracing",

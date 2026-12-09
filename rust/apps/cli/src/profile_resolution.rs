@@ -99,12 +99,14 @@ pub fn prepare_profile_resolution(
     // of installation-scope entries.
     bridge_config.config_eval_anchor = Some(profile_eval_anchor(&composition.directory));
     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
-    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+    let legacy_resolver = Arc::new(RuntimeLegacyResolver {
         install_directory: install_directory.to_path_buf(),
         profile_directory: composition.directory.clone(),
         extra_base: npm_closure.clone(),
         packages,
-    }));
+    });
+    report_lazy_decisions(composition, legacy_resolver.as_ref());
+    registry.set_legacy_resolver(legacy_resolver);
     Ok(ProfileResolution {
         profile: resolution_profile,
         resolution,
@@ -125,6 +127,115 @@ fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
         anchor.push(std::path::MAIN_SEPARATOR_STR);
     }
     PathBuf::from(anchor)
+}
+
+fn report_lazy_decisions(composition: &Composition, resolver: &RuntimeLegacyResolver) {
+    use app_boot::lazy_recordings::{
+        LazyDecision, LazyRecordingKeyInputs, LazyRecordingStore, contains_js_expr,
+        entry_file_path, package_content_hash,
+    };
+
+    fn walk(value: &serde_json::Value, visit: &mut impl FnMut(&serde_json::Value)) {
+        match value {
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    walk(item, visit);
+                }
+            }
+            serde_json::Value::Object(object) => {
+                if object.contains_key("id") && object.contains_key("name") {
+                    visit(value);
+                    if object.get("group").and_then(serde_json::Value::as_bool) == Some(true)
+                        && let Some(children) = object.get("config").and_then(serde_json::Value::as_array)
+                    {
+                        for child in children {
+                            walk(child, visit);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let store = LazyRecordingStore::new(&composition.directory);
+    let mut visit = |row: &serde_json::Value| {
+        let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
+            return;
+        };
+        let Some(name) = row.get("name").and_then(serde_json::Value::as_str) else {
+            return;
+        };
+        let config = row.get("config").cloned().unwrap_or(serde_json::Value::Null);
+        let decision = if contains_js_expr(&config) {
+            (
+                "awake".to_owned(),
+                None,
+                vec!["unresolvedConfig".to_owned()],
+            )
+        } else {
+            match resolver.resolve(id, name) {
+                Ok(Some(module)) if module.base_url.is_some() => {
+                    let resolved = entry_file_path(&module.specifier).and_then(|entry| {
+                        package_content_hash(&entry).map(|content| (entry, content))
+                    });
+                    if let Some((_entry, content)) = resolved {
+                        let inputs = LazyRecordingKeyInputs::new(
+                            id,
+                            &module.specifier,
+                            None,
+                            content,
+                            &config,
+                            app_boot::compatibility::dsh_runtime_version(),
+                        );
+                        let key = inputs.key();
+                        match store.decide(&key) {
+                            LazyDecision::NoRecording => (
+                                "awake".to_owned(),
+                                Some(key),
+                                vec!["noRecording".to_owned()],
+                            ),
+                            LazyDecision::AsleepCandidate { .. } => (
+                                "asleep-candidate".to_owned(),
+                                Some(key),
+                                Vec::new(),
+                            ),
+                            LazyDecision::Resident { reasons, .. } => {
+                                ("resident".to_owned(), Some(key), reasons)
+                            }
+                        }
+                    } else {
+                        (
+                            "awake".to_owned(),
+                            None,
+                            vec!["unresolved".to_owned()],
+                        )
+                    }
+                }
+                Ok(Some(_)) => (
+                    "awake".to_owned(),
+                    None,
+                    vec!["localPath".to_owned()],
+                ),
+                _ => (
+                    "awake".to_owned(),
+                    None,
+                    vec!["unresolved".to_owned()],
+                ),
+            }
+        };
+        tracing::info!(
+            row = %id,
+            name = %name,
+            decision = %decision.0,
+            key = ?decision.1,
+            reasons = ?decision.2,
+            "lazy loader boot decision"
+        );
+    };
+    for row in &composition.tree.entries {
+        walk(row, &mut visit);
+    }
 }
 
 pub fn install_anchor(install_directory: &Path) -> PathBuf {
