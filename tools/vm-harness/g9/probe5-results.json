@@ -1,0 +1,731 @@
+{
+ "oracle": {
+  "hasService": true,
+  "methods": {
+   "list": "function",
+   "projections": "function",
+   "rename": "function",
+   "inspect": "undefined"
+  },
+  "list": {
+   "items": []
+  },
+  "projectionsMissing": null,
+  "renameError": "session \"dsh-g9-session-probe-missing\" not found"
+ },
+ "native": {
+  "hasService": true,
+  "methods": {
+   "list": "function",
+   "projections": "function",
+   "rename": "function",
+   "inspect": "undefined"
+  },
+  "listError": "sessionController backend is temporarily unavailable while the host backend is starting",
+  "projectionsError": "sessionController backend is temporarily unavailable while the host backend is starting",
+  "renameError": "session/unavailable: session \"dsh-g9-session-probe-missing\" not found",
+  "list": {
+   "items": [
+    {
+     "agentAvailable": true,
+     "sessionId": "session-b154797d-fe60-4c2f-9b8c-129a7715bbdd",
+     "updatedAt": 1796778774653,
+     "running": false,
+     "blank": true,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 2,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": null,
+        "next": null
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": true,
+        "lastPromptAt": null
+       },
+       "title": null,
+       "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-7e5831ff-7b00-4e80-b313-5d460b9eb214",
+     "updatedAt": 1796756673801,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 33,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796756673801
+       },
+       "title": "hello",
+       "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-1a20142b-77c8-4571-ae8b-5bc790738213",
+     "updatedAt": 1796756355341,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 33,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796756355341
+       },
+       "title": "hello",
+       "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-78366514-110d-4061-a744-ed56d4b202be",
+     "updatedAt": 1796756238828,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 33,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796756238828
+       },
+       "title": "hello",
+       "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-336ad71a-bf37-447f-9b78-551344dd1dfe",
+     "updatedAt": 1796755898981,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 33,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796755898981
+       },
+       "title": "hello",
+       "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-f0110b0c-53d8-4baa-b476-9e328d5433ef",
+     "updatedAt": 1796750426720,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796750426720
+       },
+       "title": "Call probe_lazy_echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 425,
+        "outputTokens": 50,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-e67f5ddc-77bb-41ef-a5f1-1682598d7442",
+     "updatedAt": 1796750352236,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796750352236
+       },
+       "title": "Call probe_lazy_echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 425,
+        "outputTokens": 50,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-7ecada36-5e5e-4fc9-b282-21bbf1e0db6b",
+     "updatedAt": 1796749216805,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796749216805
+       },
+       "title": "Testing probe_lazy_echo tool with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 11182,
+        "outputTokens": 68,
+        "cacheReadTokens": 10752,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-76765ec5-1b6e-4aaa-bbd2-f42cdce4e43d",
+     "updatedAt": 1796746975535,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796746975535
+       },
+       "title": "Probe lazy echo tool call",
+       "tokenUsage": {
+        "uncachedInputTokens": 425,
+        "outputTokens": 50,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-b7c33ed5-c42c-4b84-b609-c822f8ce0365",
+     "updatedAt": 1796745984579,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745984579
+       },
+       "title": "Probe lazy echo tool call",
+       "tokenUsage": {
+        "uncachedInputTokens": 432,
+        "outputTokens": 57,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-702e7d34-7cf5-41dd-bb4f-3eef1552519a",
+     "updatedAt": 1796745910170,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745910170
+       },
+       "title": "Test probe_lazy_echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 11183,
+        "outputTokens": 50,
+        "cacheReadTokens": 10752,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-1a15dfa8-3bed-45f0-9bff-68e53475ddad",
+     "updatedAt": 1796745814302,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745814302
+       },
+       "title": "Call probe_lazy_echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 425,
+        "outputTokens": 172,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-74ac1b49-108d-469b-8023-8d97b934979e",
+     "updatedAt": 1796745733203,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 24,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745733203
+       },
+       "title": "Probe lazy echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 425,
+        "outputTokens": 50,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-ab4504fa-5d5d-42ad-97fe-58c51be80111",
+     "updatedAt": 1796745508628,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 29,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745508628
+       },
+       "title": "Call probe_lazy_echo with hello42",
+       "tokenUsage": {
+        "uncachedInputTokens": 810,
+        "outputTokens": 380,
+        "cacheReadTokens": 32256,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-8b2efb61-f343-42e2-9587-4c6e8945d4cb",
+     "updatedAt": 1796745394821,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 29,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796745394821
+       },
+       "title": "Probe lazy echo tool test",
+       "tokenUsage": {
+        "uncachedInputTokens": 11562,
+        "outputTokens": 334,
+        "cacheReadTokens": 21504,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    },
+    {
+     "agentAvailable": false,
+     "sessionId": "session-41e33273-9be0-42fd-b9d3-afe2087306a1",
+     "updatedAt": 1796743506719,
+     "running": false,
+     "blank": false,
+     "cwd": "<home>/Documents/deepseek-harness/default-workspace",
+     "projections": {
+      "kind": "sequenced",
+      "asOfSeq": 29,
+      "values": {
+       "agentPreset": "standard",
+       "agentTeam": {
+        "enabled": false,
+        "tasks": []
+       },
+       "modelSelection": {
+        "lastUsed": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        },
+        "next": {
+         "provider": "commandcode",
+         "model": "deepseek/deepseek-v4.1-flash"
+        }
+       },
+       "permissions": {
+        "currentValue": "workspace-write"
+       },
+       "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1796743506719
+       },
+       "title": "Probe lazy echo tool test",
+       "tokenUsage": {
+        "uncachedInputTokens": 11050,
+        "outputTokens": 314,
+        "cacheReadTokens": 22016,
+        "cacheWriteTokens": 0
+       },
+       "workingDirectory": "<home>/Documents/deepseek-harness/default-workspace"
+      }
+     }
+    }
+   ]
+  },
+  "projectionsMissing": null
+ }
+}

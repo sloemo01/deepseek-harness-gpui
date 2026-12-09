@@ -111,6 +111,7 @@ Commits since the invalid first sweep, in order: 868ee4c13, a0942e513, 983a056ac
 Ledger `tools/vm-harness/g9/recheck-g10-r2.jsonl`; analysis `g10-r2-analysis.json` / `g10-r2-analysis.md` in the same directory. Method: `c1_recheck.py recheck-g10-r2.jsonl --valid-rows --workers 2 --native-base native-base-c4.json`, resumed with `--skip-existing` after an interrupted first pass (rows already present are complete rows; the ledger is append-only per finished row). The VM was otherwise idle during the run.
 
 - **Result: 115/115 rows valid, 111/115 compatible (96.5%)** versus the paired baseline 109/115 (94.8%), delta +1.7 pp. Zero regressions (0/109). Oracle-active subset 77/78 (98.7%) versus 75/78 (96.2%). Per stratum: eager 54/55, lazy_candidate 22/25, host_inert 15/15, deferred_candidate 15/15, client_only 5/5.
+- **Entry-state versus behavioural truth (user directive, 2026-12-09):** the 111/115 figure is *entry-state* compatibility — plugins activate and match the oracle's loader states. Behaviourally the number is at most **109/115** until proven otherwise: `acae2w3/dsh-kards-pilot` and `little-thing/claude-code-mode` activate cleanly but call `sessionController` methods native did not yet project (`prompt`, `cancel`, `resolveAgent`, `state`), so their features fail on use. (`pugyy/dxkjailbreak` feature-detects `fork`/`inspect` with `typeof` guards and degrades gracefully, so it is not a behavioural false positive; fork-tree was proven behaviourally in step 2a.) The count returns to 111/115 only when those two rows are probe-proven against the oracle.
 - **Every transition explained:**
   - `potterhe/dsh-helloworld` incompatible → compatible: the `!!js` profile-directory anchor fix (d09478994), previously proven only for the single row, now confirmed across the full baseline. No native failure lines remain.
   - `little-thing/claude-code-mode` (fork-tree) incompatible → compatible: the host-side bridge (75302efbc) publishes `sessionController` before activation, so the inject gate passes and the entry activates, matching the oracle's entry state. **This is an entry-state match, not a behavioral one**: the worker-side projection was still uncommitted at sweep time, so the plugin's `list`/`projections`/`rename` calls cannot yet work in a packaged app. Behavioral proof is probe5 (step 2); treat this row as a known false positive until then.
@@ -119,7 +120,7 @@ Ledger `tools/vm-harness/g9/recheck-g10-r2.jsonl`; analysis `g10-r2-analysis.jso
   - Diagnostics: mounted-inert rows 15 → 0 because compatibility mode is now the default and market rows import eagerly instead of mounting inert. One upstream SHA drift (`perrylink/dsh-emergency-plan`, still compatible in both).
 - **Baseline-count discrepancy resolved with evidence.** The goal 9 report says 110/115 compatible with five mismatches, but the measured baseline ledger says 109/115. Cause: the report counted rows with mismatched *entries* (5) as the incompatible set. The ledger's `compatible` flag additionally fails `potterhe/dsh-helloworld`, which has zero mismatched entries but a native-only `!!js` failure line, so the measured baseline is **109/115** and the report's 110/115 was a counting error. The measured ledger number is authoritative.
 - **hello-publisher selector discrepancy recorded.** `dsh-hello-publisher` is not in the 115 valid goal-9 rows; it is a reserve-recheck row. Its fix (322ddc252) was proven separately in `recheck-c1.jsonl`. Only helloworld was in-set to improve, and it did.
-- **Not proven here:** fork-tree behavior (probe5), the four stable mismatches, all parity scenarios beyond entry state, client halves, tool execution.
+- **Not proven here:** the four stable mismatches, all parity scenarios beyond entry state, client halves, tool execution. (fork-tree behavior was still unproven at sweep time; probe5 later proved the projection behaviorally — see step 2a.)
 
 ### Goal 10 step 2a: sessionController worker projection and behavioral proof (done 2026-12-09)
 
@@ -149,7 +150,7 @@ Goal 10 steps 1 and 2a are done: baseline measured, worker projection committed 
    - **Lifecycle:** asleep (stand-ins from a recording) → wake on use in a chat → cool (GC and trimmed caches) → kill the worker after idle. Logins persist through the credential store.
    - The static classifier stays only as a conservative pre-filter.
    - Then re-measure RAM.
-5. **Goal 12:** hardening. Covers crash recovery, worker restarts, long sessions and profile migration.
+5. **Goal 12:** hardening. Covers crash recovery, worker restarts, long sessions and profile migration. Includes the `sessionController` backend-starting window: a worker call made during host-backend composition fails with `sessionController backend is temporarily unavailable…` — decide then whether the bridge should queue calls until the backend installs (the oracle host has no such window).
 6. **Goal 13:** run Devin's DMG scripts once to verify them. The real signing and notarization happen on a credentialed Mac, and only with the user's approval.
 
 ## Decisions still open (the user's)
