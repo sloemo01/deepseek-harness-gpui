@@ -8,7 +8,7 @@ use dsh_cordis::{
         JsLlmDirectoryCapture, JsPromptSectionCapture, JsToolCapture, JsWebIndexTapCapture,
         JsWebRouteCapture, JsWebUpgradeCapture,
     },
-    lazy_map::{self, LazyReplay},
+    lazy_map::{GuardTier, tier_of_violations},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -159,6 +159,7 @@ impl LazyRecording {
 pub enum LazyDecision {
     NoRecording,
     AsleepCandidate { key: String },
+    SessionLazyCandidate { key: String, events: Vec<String> },
     Resident { key: String, reasons: Vec<String> },
 }
 
@@ -396,67 +397,6 @@ fn push_reason(reasons: &mut Vec<String>, reason: impl Into<String>) {
     }
 }
 
-/// Host-side lazy eligibility from the worker verdict plus the service map.
-/// The worker verdict owns live effects; capture-shape classification stays
-/// here because only the host decides what its stand-ins can serve.
-pub fn resident_reasons(activation: &JsActivation) -> Vec<String> {
-    let mut reasons = Vec::new();
-    let guard = guard_verdict_of(activation);
-    if guard.resident {
-        for violation in guard.violations {
-            push_reason(&mut reasons, violation);
-        }
-    }
-    if activation.other_effects.unwrap_or(1) > 0 {
-        push_reason(&mut reasons, "activation.otherEffects");
-    }
-    if !activation.provided_services.is_empty() {
-        push_reason(&mut reasons, "ctx.provide");
-    }
-    for tool in &activation.tool_captures {
-        if lazy_map::classify("tools.register", |field| {
-            field == "hasWhen" && tool.has_when
-        }) == Some(LazyReplay::ResidentOnly)
-        {
-            push_reason(
-                &mut reasons,
-                format!("tools.register:{}:hasWhen", tool.name),
-            );
-        }
-    }
-    for section in &activation.prompt_section_captures {
-        if lazy_map::classify("systemPrompt.section", |field| {
-            field == "dynamicText" && section.static_text.is_none()
-        }) == Some(LazyReplay::ResidentOnly)
-        {
-            push_reason(
-                &mut reasons,
-                format!("systemPrompt.section:{}:dynamicText", section.name),
-            );
-        }
-    }
-    if !activation.web_route_captures.is_empty() {
-        push_reason(&mut reasons, "webServer.register");
-    }
-    if !activation.web_index_tap_captures.is_empty() {
-        push_reason(&mut reasons, "webServer.tapIndex");
-    }
-    if !activation.web_upgrade_captures.is_empty() {
-        push_reason(&mut reasons, "webServer.registerUpgrade");
-    }
-    if !activation.llm_adapter_captures.is_empty() {
-        push_reason(&mut reasons, "llm.registerAdapter");
-    }
-    if !activation.llm_directory_captures.is_empty() {
-        push_reason(&mut reasons, "llm.registerConfigurableProviders");
-    }
-    if !activation.agent_preset_captures.is_empty() {
-        push_reason(&mut reasons, "agentPresets.register");
-    }
-    reasons.sort();
-    reasons
-}
-
 pub fn recording_from_activation(
     row: &str,
     specifier: &str,
@@ -493,20 +433,15 @@ pub fn recording_from_activation(
     })
 }
 
-pub fn recording_resident_reasons(recording: &LazyRecording) -> Vec<String> {
+fn capture_resident_reasons(
+    captures: &LazyRecordingCaptures,
+    provided_service_count: usize,
+) -> Vec<String> {
     let mut reasons = Vec::new();
-    if recording.guard_verdict.resident {
-        for violation in &recording.guard_verdict.violations {
-            push_reason(&mut reasons, violation.clone());
-        }
-    }
-    if recording.other_effects.unwrap_or(1) > 0 {
-        push_reason(&mut reasons, "activation.otherEffects");
-    }
-    if recording.provided_service_count > 0 {
+    if provided_service_count > 0 {
         push_reason(&mut reasons, "ctx.provide");
     }
-    for tool in &recording.captures.tools {
+    for tool in &captures.tools {
         if tool.has_when {
             push_reason(
                 &mut reasons,
@@ -514,7 +449,7 @@ pub fn recording_resident_reasons(recording: &LazyRecording) -> Vec<String> {
             );
         }
     }
-    for section in &recording.captures.prompt_sections {
+    for section in &captures.prompt_sections {
         if section.static_text.is_none() {
             push_reason(
                 &mut reasons,
@@ -522,26 +457,55 @@ pub fn recording_resident_reasons(recording: &LazyRecording) -> Vec<String> {
             );
         }
     }
-    if !recording.captures.web_routes.is_empty() {
+    if !captures.web_routes.is_empty() {
         push_reason(&mut reasons, "webServer.register");
     }
-    if !recording.captures.web_index_taps.is_empty() {
+    if !captures.web_index_taps.is_empty() {
         push_reason(&mut reasons, "webServer.tapIndex");
     }
-    if !recording.captures.web_upgrades.is_empty() {
+    if !captures.web_upgrades.is_empty() {
         push_reason(&mut reasons, "webServer.registerUpgrade");
     }
-    if !recording.captures.llm_adapters.is_empty() {
+    if !captures.llm_adapters.is_empty() {
         push_reason(&mut reasons, "llm.registerAdapter");
     }
-    if !recording.captures.llm_directories.is_empty() {
+    if !captures.llm_directories.is_empty() {
         push_reason(&mut reasons, "llm.registerConfigurableProviders");
     }
-    if !recording.captures.agent_presets.is_empty() {
+    if !captures.agent_presets.is_empty() {
         push_reason(&mut reasons, "agentPresets.register");
     }
     reasons.sort();
     reasons
+}
+
+pub enum LazyTierDecision {
+    Asleep,
+    SessionLazy { events: Vec<String> },
+    Resident { reasons: Vec<String> },
+}
+
+pub fn recording_tier(recording: &LazyRecording) -> LazyTierDecision {
+    let capture_reasons =
+        capture_resident_reasons(&recording.captures, recording.provided_service_count);
+    let guard_tier = tier_of_violations(&recording.guard_verdict.violations);
+    if !capture_reasons.is_empty() {
+        let mut reasons = capture_reasons;
+        for violation in &recording.guard_verdict.violations {
+            push_reason(&mut reasons, violation.clone());
+        }
+        reasons.sort();
+        return LazyTierDecision::Resident { reasons };
+    }
+    match guard_tier {
+        GuardTier::Asleep => LazyTierDecision::Asleep,
+        GuardTier::SessionLazy => LazyTierDecision::SessionLazy {
+            events: recording.guard_verdict.violations.clone(),
+        },
+        GuardTier::Resident => LazyTierDecision::Resident {
+            reasons: recording.guard_verdict.violations.clone(),
+        },
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -694,16 +658,18 @@ impl LazyRecordingStore {
         let Some(recording) = self.read(key) else {
             return LazyDecision::NoRecording;
         };
-        let reasons = recording_resident_reasons(&recording);
-        if reasons.is_empty() {
-            LazyDecision::AsleepCandidate {
+        match recording_tier(&recording) {
+            LazyTierDecision::Asleep => LazyDecision::AsleepCandidate {
                 key: key.to_owned(),
-            }
-        } else {
-            LazyDecision::Resident {
+            },
+            LazyTierDecision::SessionLazy { events } => LazyDecision::SessionLazyCandidate {
+                key: key.to_owned(),
+                events,
+            },
+            LazyTierDecision::Resident { reasons } => LazyDecision::Resident {
                 key: key.to_owned(),
                 reasons,
-            }
+            },
         }
     }
 
@@ -821,6 +787,57 @@ mod tests {
         fs::write(&path, b"not json").unwrap();
         assert!(store.read(&key).is_none());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn session_scoped_listener_violations_are_session_lazy_not_resident() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: true,
+            violations: vec!["ctx.on:session/created".to_owned()],
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let key = recording.key.clone();
+        store.record(recording).unwrap();
+        match store.decide(&key) {
+            LazyDecision::SessionLazyCandidate { events, .. } => {
+                assert_eq!(events, ["ctx.on:session/created"]);
+            }
+            decision => panic!("expected session-lazy candidate, got {decision:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_listener_events_stay_resident() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: true,
+            violations: vec!["ctx.on:plugin/custom".to_owned()],
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let key = recording.key.clone();
+        store.record(recording).unwrap();
+        assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
     }
 
     #[test]

@@ -105,7 +105,7 @@ pub fn prepare_profile_resolution(
         extra_base: npm_closure.clone(),
         packages,
     });
-    report_lazy_decisions(composition, legacy_resolver.as_ref());
+    report_lazy_decisions(composition, legacy_resolver.as_ref(), registry);
     registry.set_legacy_resolver(legacy_resolver);
     Ok(ProfileResolution {
         profile: resolution_profile,
@@ -129,7 +129,11 @@ fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
     PathBuf::from(anchor)
 }
 
-fn report_lazy_decisions(composition: &Composition, resolver: &RuntimeLegacyResolver) {
+fn report_lazy_decisions(
+    composition: &Composition,
+    resolver: &RuntimeLegacyResolver,
+    registry: &Registry,
+) {
     use app_boot::lazy_recordings::{
         LazyDecision, LazyRecordingKeyInputs, LazyRecordingStore, contains_js_expr,
         entry_file_path, package_content_hash,
@@ -146,7 +150,9 @@ fn report_lazy_decisions(composition: &Composition, resolver: &RuntimeLegacyReso
                 if object.contains_key("id") && object.contains_key("name") {
                     visit(value);
                     if object.get("group").and_then(serde_json::Value::as_bool) == Some(true)
-                        && let Some(children) = object.get("config").and_then(serde_json::Value::as_array)
+                        && let Some(children) = object
+                            .get("config")
+                            .and_then(serde_json::Value::as_array)
                     {
                         for child in children {
                             walk(child, visit);
@@ -167,7 +173,11 @@ fn report_lazy_decisions(composition: &Composition, resolver: &RuntimeLegacyReso
             return;
         };
         let config = row.get("config").cloned().unwrap_or(serde_json::Value::Null);
-        let decision = if contains_js_expr(&config) {
+        let decision = if row.get("group").and_then(serde_json::Value::as_bool) == Some(true) {
+            ("group".to_owned(), None, Vec::new())
+        } else if registry.has_native(name) {
+            ("native".to_owned(), None, Vec::new())
+        } else if contains_js_expr(&config) {
             (
                 "awake".to_owned(),
                 None,
@@ -200,6 +210,9 @@ fn report_lazy_decisions(composition: &Composition, resolver: &RuntimeLegacyReso
                                 Some(key),
                                 Vec::new(),
                             ),
+                            LazyDecision::SessionLazyCandidate { events, .. } => {
+                                ("session-lazy-candidate".to_owned(), Some(key), events)
+                            }
                             LazyDecision::Resident { reasons, .. } => {
                                 ("resident".to_owned(), Some(key), reasons)
                             }

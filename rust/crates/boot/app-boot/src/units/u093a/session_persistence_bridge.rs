@@ -690,6 +690,17 @@ impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
                 }
                 snapshot
             }
+            LazyDecision::SessionLazyCandidate { events, .. } => {
+                dsh_prelude::tracing::info!(
+                    row = %recording.key_inputs.row,
+                    specifier = %recording.key_inputs.specifier,
+                    key = %key,
+                    decision = "session-lazy-candidate",
+                    events = ?events,
+                    "lazy loader decision"
+                );
+                None
+            }
             LazyDecision::Resident { reasons, .. } => {
                 dsh_prelude::tracing::info!(
                     row = %recording.key_inputs.row,
