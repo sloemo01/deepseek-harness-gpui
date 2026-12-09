@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
@@ -20,6 +21,7 @@ use dsh_vendor_loader::units::u101b::{ActivationKind, Booted};
 use dsh_core_agent_default_model::units::u041a::{
     AgentDefaultModelConfig, ModelSelection as DefaultModelSelection,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub const PROFILE_MODELS_SETTINGS: &str = "settings.native-models";
@@ -45,6 +47,134 @@ const DEFAULT_MODEL_PACKAGE: &str = "@deepseek-ai/dsh-agent-default-model";
 /// Service key of the [`ProfileDefaultModelEditor`] that persists composer
 /// model picks into the profile patch.
 pub const PROFILE_DEFAULT_MODEL_EDITOR: &str = "agentDefaultModel.editor";
+
+/// Runtime service key for the [`MirroredSettingsStore`] shared with the
+/// worker config-schema mirror.
+pub const MIRRORED_SETTINGS_STORE: &str = "settings.mirroredStore";
+
+/// Environment variable pointing at a JSON array of [`MirroredSettingsRow`]
+/// values ingested at mount. Packaged verification and debugging hook: the
+/// production transport is the worker mirror wiring into the store service.
+pub const MIRRORED_SETTINGS_FILE_ENV: &str = "DSH_SETTINGS_MIRROR_FILE";
+
+/// One worker-mirrored loader-entry config-schema row.
+///
+/// This is the narrow seam between the node worker's config-schema mirroring
+/// and the host settings surface: the worker serializes each activated
+/// plugin's schemastery `Config.toJSON()` envelope and pushes rows shaped
+/// exactly like this into the [`MirroredSettingsStore`] service. Keyed by
+/// loader entry id; the settings namespace is the entry id, matching the
+/// oracle, where `ns` is the composed entry id as well.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MirroredSettingsRow {
+    /// Loader entry id (the settings namespace key).
+    pub entry_id: String,
+    /// Plugin package name as composed.
+    pub name: String,
+    /// Mirror revision, monotonic per entry; must match the activation the row describes.
+    pub revision: u64,
+    /// Resolved effective plugin configuration (post-validation, volatile references detached).
+    pub effective_config: Value,
+    /// Schemastery `Config.toJSON()` envelope (`type`/`meta`/`dict`/`inner`/`list`).
+    pub schema: Value,
+}
+
+/// Live store of worker-mirrored config-schema rows.
+///
+/// Reads are per-call so rows pushed after boot still surface in
+/// `settings/describe`; the revision-aware catalog fingerprinting republishes
+/// forms when a row's schema or effective config changes.
+#[derive(Debug, Default)]
+pub struct MirroredSettingsStore {
+    rows: RwLock<HashMap<String, MirroredSettingsRow>>,
+}
+
+impl MirroredSettingsStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Insert or replace the row for its entry id.
+    pub fn upsert(&self, row: MirroredSettingsRow) {
+        self.rows
+            .write()
+            .expect("mirrored settings store poisoned")
+            .insert(row.entry_id.clone(), row);
+    }
+
+    /// Drop the row for one entry id, e.g. when its activation unloads.
+    pub fn remove(&self, entry_id: &str) {
+        self.rows
+            .write()
+            .expect("mirrored settings store poisoned")
+            .remove(entry_id);
+    }
+
+    /// Current row for one entry id.
+    pub fn row(&self, entry_id: &str) -> Option<MirroredSettingsRow> {
+        self.rows
+            .read()
+            .expect("mirrored settings store poisoned")
+            .get(entry_id)
+            .cloned()
+    }
+
+    /// All current rows in stable entry-id order.
+    pub fn rows(&self) -> Vec<MirroredSettingsRow> {
+        let mut rows: Vec<_> = self
+            .rows
+            .read()
+            .expect("mirrored settings store poisoned")
+            .values()
+            .cloned()
+            .collect();
+        rows.sort_by(|left, right| left.entry_id.cmp(&right.entry_id));
+        rows
+    }
+}
+
+/// Create the mirror store, seeding it from the row array file
+/// `DSH_SETTINGS_MIRROR_FILE` points to when set. The file hook stands in for
+/// the worker config-schema mirror until it lands: plugging the mirror in is
+/// upserting rows into this same store at the runtime service key.
+pub fn mirrored_store_from_env() -> Arc<MirroredSettingsStore> {
+    let mirrored = Arc::new(MirroredSettingsStore::new());
+    if let Ok(path) = std::env::var(MIRRORED_SETTINGS_FILE_ENV) {
+        match std::fs::read_to_string(&path) {
+            Ok(text) => match serde_json::from_str::<Vec<MirroredSettingsRow>>(&text) {
+                Ok(rows) => {
+                    for row in rows {
+                        mirrored.upsert(row);
+                    }
+                }
+                Err(error) => {
+                    dsh_prelude::tracing::warn!("mirrored settings file {path} is not a row array: {error}")
+                }
+            },
+            Err(error) => {
+                dsh_prelude::tracing::warn!("mirrored settings file {path} is unreadable: {error}")
+            }
+        }
+    }
+    mirrored
+}
+
+pub struct MirroredSettingsStorePlugin {
+    pub store: Arc<MirroredSettingsStore>,
+}
+
+#[async_trait]
+impl dsh_cordis::Plugin for MirroredSettingsStorePlugin {
+    fn name(&self) -> &'static str {
+        MIRRORED_SETTINGS_STORE
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+        ctx.provide(MIRRORED_SETTINGS_STORE, self.store.clone())?;
+        Ok(())
+    }
+}
 
 pub(crate) struct ProfileModelsSettings {
     pub namespaces: Vec<String>,
@@ -146,7 +276,16 @@ impl ProfileModelsSource {
             };
             booted.runtime.mount(&DefaultModelEditorPlugin(Arc::new(editor))).await?;
         }
-        if entries.is_empty() {
+        // Bridge (Legacy) activations are the ingestion scope for worker-
+        // mirrored config-schema rows: a mirror row surfaces only when its
+        // entry id and plugin name match an activation that actually booted.
+        let bridge_activations: HashMap<String, String> = booted
+            .activations
+            .iter()
+            .filter(|row| matches!(row.kind, ActivationKind::Legacy { .. }))
+            .map(|row| (row.id.clone(), row.name.clone()))
+            .collect();
+        if entries.is_empty() && bridge_activations.is_empty() {
             return Ok(());
         }
         let namespaces = entries
@@ -159,8 +298,11 @@ impl ProfileModelsSource {
                 }
             })
             .collect();
+        let mirrored = mirrored_store_from_env();
         let profile = Arc::new(NativeModelsProfile {
             entries,
+            mirrored: mirrored.clone(),
+            bridge_activations,
             bundle_patches: self.bundle_patches,
             home_patch: self.profile.home.join(PATCH_FILENAME),
             overlay_paths: self.profile.overlay_paths,
@@ -180,6 +322,10 @@ impl ProfileModelsSource {
             Arc::new(NullSettingsEventSink),
             Arc::new(TracingSettingsLogger),
         );
+        booted
+            .runtime
+            .mount(&MirroredSettingsStorePlugin { store: mirrored })
+            .await?;
         booted
             .runtime
             .mount(&ModelsSettingsPlugin { namespaces, forms })
@@ -213,6 +359,14 @@ impl dsh_cordis::Plugin for ModelsSettingsPlugin {
 
 struct NativeModelsProfile {
     entries: Vec<NativeSettingsEntry>,
+    /// Worker-mirrored market config-schema rows. Read live so pushes after
+    /// boot surface without re-mounting.
+    mirrored: Arc<MirroredSettingsStore>,
+    /// Bridge activation rows keyed by entry id, valued by plugin name.
+    /// Mirror rows outside this scope never surface: a row for an entry that
+    /// did not activate — or under a replaced name — is not this profile's
+    /// configuration.
+    bridge_activations: HashMap<String, String>,
     bundle_patches: Vec<Value>,
     home_patch: PathBuf,
     overlay_paths: Vec<PathBuf>,
@@ -317,6 +471,15 @@ fn row_config(rows: &[Value], entry: &Entry) -> Result<Config> {
 }
 
 impl NativeModelsProfile {
+    /// The mirror row for one editor entry, or none when the entry is not a
+    /// mirrored bridge activation or the row is stale. Revision and name must
+    /// both match; entries() additionally scopes rows to activations that
+    /// actually booted, so rows for absent or renamed entries never surface.
+    fn mirrored_row(&self, entry: &Entry) -> Option<MirroredSettingsRow> {
+        let row = self.mirrored.row(&entry.id)?;
+        (row.revision == entry.revision && row.name == entry.name).then_some(row)
+    }
+
     fn live_entry(&self, entry: &Entry) -> Result<&NativeSettingsEntry> {
         self.entries
             .iter()
@@ -352,7 +515,8 @@ impl LiveProfile for NativeModelsProfile {
     }
 
     fn entries(&self) -> Vec<Entry> {
-        self.entries
+        let mut entries: Vec<Entry> = self
+            .entries
             .iter()
             .filter_map(|entry| {
                 Some(Entry {
@@ -361,10 +525,31 @@ impl LiveProfile for NativeModelsProfile {
                     revision: entry.config()?.revision,
                 })
             })
-            .collect()
+            .collect();
+        for row in self.mirrored.rows() {
+            if entries.iter().any(|entry| entry.id == row.entry_id) {
+                continue;
+            }
+            if self.bridge_activations.get(&row.entry_id) != Some(&row.name) {
+                continue;
+            }
+            entries.push(Entry {
+                id: row.entry_id.clone(),
+                name: row.name.clone(),
+                revision: row.revision,
+            });
+        }
+        entries
     }
 
     fn current_config(&self, entry: &Entry) -> Result<Config> {
+        if let Some(row) = self.mirrored_row(entry) {
+            return Ok(row
+                .effective_config
+                .as_object()
+                .cloned()
+                .unwrap_or_default());
+        }
         Ok(self
             .config(entry)?
             .raw
@@ -374,6 +559,11 @@ impl LiveProfile for NativeModelsProfile {
     }
 
     async fn validate(&self, entry: &Entry, config: &Config) -> Result<()> {
+        if self.mirrored_row(entry).is_some() {
+            return Err(anyhow!(
+                "editing bridge-hosted plugin configuration is not yet wired:                  validation and live reload belong to the worker config-schema mirror"
+            ));
+        }
         let current = self.config(entry)?;
         match &self.live_entry(entry)?.owner {
             NativeSettingsOwner::Models(provider) => {
@@ -394,6 +584,9 @@ impl LiveProfile for NativeModelsProfile {
             "unsupported configuration entry"
         );
         for entry in self.entries() {
+            if self.mirrored_row(&entry).is_some() {
+                continue;
+            }
             let raw = row_config(&tree.entries, &entry)?;
             let current = self.config(&entry)?;
             if current.raw.as_object() == Some(&raw) || (current.raw.is_null() && raw.is_empty()) {
@@ -429,6 +622,25 @@ impl LiveProfile for NativeModelsProfile {
 #[async_trait]
 impl SettingsRuntimeCatalog for NativeModelsProfile {
     fn entry(&self, entry: &Entry) -> Option<SettingsRuntimeEntry> {
+        if let Some(row) = self.mirrored_row(entry) {
+            let schema = SchemaNode::from_json_value(row.schema.clone()).ok()?;
+            // The mirror carries the resolved effective configuration, which
+            // already has schema defaults applied by worker-side validation.
+            // It doubles as the raw fingerprint input: raw-layer fidelity lives
+            // in the composition rows the editor reads directly.
+            let raw = row
+                .effective_config
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            return Some(SettingsRuntimeEntry::active(
+                row.revision,
+                SettingsSchema::Serialized(schema),
+                raw,
+                row.effective_config.clone().into(),
+                PresentationOwner::new(&entry.id),
+            ));
+        }
         let config = self.config(entry).ok()?;
         let schema = match provider_namespace(&entry.name) {
             Some(namespace) => provider_schema(namespace),
@@ -570,5 +782,166 @@ impl LiveProfile for DefaultModelProfile {
             effective: Value::Object(raw),
         };
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_settings_settings::units::u041a::SettingsDescribeOptions;
+
+    fn test_profile(dir: &std::path::Path) -> (Arc<NativeModelsProfile>, Arc<MirroredSettingsStore>) {
+        let mirrored = Arc::new(MirroredSettingsStore::new());
+        let profile = Arc::new(NativeModelsProfile {
+            entries: Vec::new(),
+            mirrored: mirrored.clone(),
+            bridge_activations: HashMap::from([("sound-notify".to_owned(), "dsh-sound-notify".to_owned())]),
+            bundle_patches: Vec::new(),
+            home_patch: dir.join(PATCH_FILENAME),
+            overlay_paths: Vec::new(),
+        });
+        (profile, mirrored)
+    }
+
+    fn sound_notify_row(revision: u64) -> MirroredSettingsRow {
+        MirroredSettingsRow {
+            entry_id: "sound-notify".into(),
+            name: "dsh-sound-notify".into(),
+            revision,
+            effective_config: json!({"enabled": true, "volume": 0.5}),
+            schema: json!({
+                "type": "object",
+                "dict": {
+                    "enabled": {"type": "boolean", "meta": {"default": true, "volatile": true}},
+                    "volume": {"type": "number", "meta": {"default": 1, "volatile": true}}
+                }
+            }),
+        }
+    }
+
+    fn forms_for(
+        dir: &std::path::Path,
+        profile: Arc<NativeModelsProfile>,
+    ) -> Arc<SettingsForms> {
+        let editor = Editor::new(
+            dir.join(PATCH_FILENAME),
+            profile.clone(),
+            Arc::new(tokio::sync::Mutex::new(())),
+        );
+        SettingsForms::new(
+            Arc::new(editor),
+            profile,
+            SettingsProfileContext {
+                name: "desktop".into(),
+                home: dir.to_path_buf(),
+            },
+            Arc::new(NullSettingsEventSink),
+            Arc::new(TracingSettingsLogger),
+        )
+    }
+
+    #[test]
+    fn mirrored_rows_surface_in_describe_with_schema_and_value() {
+        let dir = std::env::temp_dir().join(format!("g10-mirror-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (profile, mirrored) = test_profile(&dir);
+        mirrored.upsert(sound_notify_row(3));
+        let forms = forms_for(&dir, profile);
+        let rows = forms.describe(SettingsDescribeOptions::default()).unwrap();
+        let row = rows.iter().find(|row| row.ns == "sound-notify").unwrap_or_else(|| {
+            panic!("mirrored namespace must be served, got {:?}", rows.iter().map(|row| row.ns.clone()).collect::<Vec<_>>())
+        });
+        assert_eq!(row.revision, 0);
+        assert!(row.schema.to_string().contains("enabled"));
+        assert_eq!(row.value["enabled"], json!(true));
+        assert_eq!(row.value["volume"], json!(0.5));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_updates_surface_without_remount() {
+        let dir = std::env::temp_dir().join(format!("g10-mirror-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (profile, mirrored) = test_profile(&dir);
+        let forms = forms_for(&dir, profile);
+        assert!(forms.describe(SettingsDescribeOptions::default()).unwrap().is_empty());
+        mirrored.upsert(sound_notify_row(1));
+        let rows = forms.describe(SettingsDescribeOptions::default()).unwrap();
+        assert!(rows.iter().any(|row| row.ns == "sound-notify"));
+        mirrored.remove("sound-notify");
+        assert!(forms.describe(SettingsDescribeOptions::default()).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rows_outside_booted_activations_never_surface() {
+        let dir = std::env::temp_dir().join(format!("g10-mirror-scope-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (profile, mirrored) = test_profile(&dir);
+        let mut foreign = sound_notify_row(1);
+        foreign.entry_id = "not-activated".into();
+        mirrored.upsert(foreign);
+        let mut renamed = sound_notify_row(1);
+        renamed.name = "some-other-package".into();
+        mirrored.upsert(renamed);
+        let forms = forms_for(&dir, profile);
+        let rows = forms.describe(SettingsDescribeOptions::default()).unwrap();
+        assert!(rows.is_empty(), "rows outside activations must not surface: {rows:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn entries_report_mirrored_revision() {
+        let dir = std::env::temp_dir().join(format!("g10-mirror-entries-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (profile, mirrored) = test_profile(&dir);
+        mirrored.upsert(sound_notify_row(7));
+        let entries = LiveProfile::entries(&*profile);
+        let entry = entries.iter().find(|entry| entry.id == "sound-notify").expect("mirrored entry");
+        assert_eq!(entry.revision, 7);
+        assert_eq!(entry.name, "dsh-sound-notify");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn mirrored_rows_reject_writes() {
+        let dir = std::env::temp_dir().join(format!("g10-mirror-write-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (profile, mirrored) = test_profile(&dir);
+        mirrored.upsert(sound_notify_row(1));
+        let entry = Entry {
+            id: "sound-notify".into(),
+            name: "dsh-sound-notify".into(),
+            revision: 1,
+        };
+        let error = profile.validate(&entry, &Config::new()).await.unwrap_err();
+        assert!(error.to_string().contains("bridge-hosted"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mirrored_row_deserializes_the_worker_envelope() {
+        let row: MirroredSettingsRow = serde_json::from_value(json!({
+            "entryId": "sound-notify",
+            "name": "dsh-sound-notify",
+            "revision": 2,
+            "effectiveConfig": {"enabled": false},
+            "schema": {"type": "object", "dict": {}}
+        }))
+        .expect("worker row shape");
+        assert_eq!(row.entry_id, "sound-notify");
+        assert_eq!(row.revision, 2);
+        let node = SchemaNode::from_json_value(row.schema).expect("schema envelope");
+        assert_eq!(node.node_type, "object");
+    }
+
+    #[test]
+    fn schemastery_envelope_with_refs_inlines() {
+        // schemastery serializes shared nodes through refs/uid envelopes; the
+        // settings crate's deserializer must inline them for mirrored schemas.
+        let row = sound_notify_row(1);
+        let node = SchemaNode::from_json_value(row.schema).expect("envelope");
+        assert!(node.dict.get("enabled").is_some());
+        assert_eq!(node.dict.get("enabled").unwrap().meta.default, Some(json!(true)));
     }
 }

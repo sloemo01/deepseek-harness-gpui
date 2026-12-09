@@ -971,7 +971,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         ],
     )
     .await;
-    let booted = match booted {
+    let mut booted = match booted {
         Ok(booted) => {
             tracing::info!(
                 active = booted.active.len(),
@@ -1046,7 +1046,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             .map(|warning| format!("{}: {}", warning.id, warning.message)),
     );
     let provider_settings = match provider_settings_profile {
-        Some(source) => match source.forms(&booted.runtime, &facade, &scope).await {
+        Some(source) => match source.forms(&mut booted.runtime, &facade, &scope, &booted.activations).await {
             Ok(forms) => Some(forms),
             Err(error) => {
                 booted.runtime.shutdown().await;
