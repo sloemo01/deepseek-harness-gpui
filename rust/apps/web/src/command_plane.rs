@@ -943,7 +943,7 @@ impl SessionProjection for ContinuationProjectionUnit {
     }
 
     fn wire_summary(&self) -> bool {
-        false
+        true
     }
 }
 

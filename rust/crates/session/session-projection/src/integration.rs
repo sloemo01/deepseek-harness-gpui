@@ -133,7 +133,7 @@ where
                     .map(|state| view(&state))
                     .unwrap_or(Value::Null)
             }),
-            summary: false,
+            summary: true,
         }),
         state_version,
     }
@@ -332,7 +332,7 @@ impl SessionProjectionRuntime {
     /// `userQuestions` (user-questions `u006c`), `inbox` (agent-loop `u029a`),
     /// `todos` (tool-todo `u026c`), `turnOutline`
     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
-    /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+    /// token-meter's measurement/usage/pressure/
     /// breakdown units, `sessionListMetadata` (session-query), and
     /// `modelSelection` (core-agent `u031b`), and the subagent `subagent`,
     /// `subagentTiming` and `subagentCatalog` units (`u021a`). Returns the registered keys in
@@ -347,7 +347,6 @@ impl SessionProjectionRuntime {
             todos_definition(),
             turn_outline_definition(),
             session_stats_definition(),
-            timeline_definition(),
             token_measurement_definition(),
             token_usage_definition(),
             context_pressure_definition(),
@@ -1217,7 +1216,6 @@ mod tests {
                 "todos",
                 "turnOutline",
                 "sessionStats",
-                "timeline",
                 "tokenMeasurement",
                 "tokenUsage",
                 "contextPressure",
@@ -1269,8 +1267,6 @@ mod tests {
         assert_eq!(todos[0]["content"], json!("wire it"));
         let stats = &snapshot.values["sessionStats"];
         assert_eq!(stats["steps"], json!(0));
-        let timeline = &snapshot.values["timeline"];
-        assert!(timeline.is_object());
     }
 
     #[test]
