@@ -129,7 +129,8 @@ use dsh_interaction_commands::units::u007c::{
     CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
 };
 use dsh_llm_llm::units::u085b::types::{LlmCallConfig, LlmModelDiscoveryRequest};
-use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+use dsh_attachment_attachment::units::u009a::{AttachmentStore, FileAttachmentRef};
+use dsh_llm_llm::units::u085c::runtime::{FileReadPathResolver, LlmRuntime};
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -163,6 +164,17 @@ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 use crate::workspace_files::{
     ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
 };
+
+struct LocalFileReadPathResolver {
+    attachments: Arc<dyn AttachmentStore>,
+}
+
+impl FileReadPathResolver for LocalFileReadPathResolver {
+    fn file_read_path(&self, reference: &FileAttachmentRef) -> Option<String> {
+        let host_path = self.attachments.file_host_path(reference)?;
+        Path::new(&host_path).is_absolute().then_some(host_path)
+    }
+}
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -4564,6 +4576,11 @@ impl BrowserBackend {
                 .as_ref()
                 .and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"))
         });
+        if let Some(runtime) = &profile_llm {
+            runtime.set_file_read_path_resolver(Arc::new(LocalFileReadPathResolver {
+                attachments: attachments.clone(),
+            }));
+        }
         let profile_default_model = options.profile_default_model.or_else(|| {
             profile
                 .as_ref()
