@@ -12,7 +12,7 @@ const __cfOut = require('node:path').join(process.env.DSH_HOME || '.', '..', 'cf
 const __cfLog = (k, v) => { let d = {}; try { d = JSON.parse(require('node:fs').readFileSync(__cfOut, 'utf8')) } catch {} d[k] = v; require('node:fs').writeFileSync(__cfOut, JSON.stringify(d, null, 1)) }
 __cfLog('exec', process.execPath)
 JS
-sed -e "s/^} catch (_) { \/\* 可选依赖，缺了也能工作 \*\/ }/} catch (_) { __cfLog('requireError', String(_ \&\& _.message).split('\\\\n')[0]) }\n__cfLog('defineToolIsIdentity', defineTool.toString().length < 60)/" \
+sed -e "s/^} catch (_) { \/\* 可选依赖，缺了也能工作 \*\/ }/} catch (_) { __cfLog('requireError', String(_ \&\& _.message)); __cfLog('requireCode', _ \&\& _.code); __cfLog('requireStack', String(_ \&\& _.stack).split('\\\\n').slice(0, 14)) }\n__cfLog('defineToolIsIdentity', defineTool.toString().length < 60)/" \
     -e "s/^const name = 'dsh-ctxfold'/const name = 'dsh-g9-cf'/" "$SRC"
 } > "$D/index.js"
 ln -sfn ".pnpm/dsh-g9-cf@1.0.0/node_modules/dsh-g9-cf" "$P/node_modules/dsh-g9-cf"

@@ -29,9 +29,12 @@
   defineTool and registers 7 tools. Native loads plugins in a worker after dsh-tools has finished loading,
   so the require succeeds and the strict check throws during apply. A `require` made later, inside
   apply, succeeds in both apps.
-  Decision: not emulated. The oracle desktop pins Electron ^44.11.5, whose Node supports require() of ES
-  modules, so the fallback depends on load order in the oracle-host harness (system Node v24.23.0), not on a
-  resolution rule. Copying it would mean copying a race; reported as a harness limit.
+  Full error (probe3, 4 of 4 oracle runs): ERR_REQUIRE_ESM_RACE_CONDITION, "not yet fully loaded. This may be
+  caused by a race condition if the module is simultaneously dynamically import()-ed via Promise.all()". The
+  oracle-host harness forks the oracle's own `dsh-desktop-host` entry, so the real desktop host very likely hits
+  the same race: ctxfold works in the original at startup (through its own fallback) and fails in native.
+  Decision: not emulated (it is a race in the oracle's concurrent plugin import, not a rule). Reported as a
+  native incompatibility with a known cause.
 - dsh-helloworld fix: probe (fromProfileProduct/fromProfileSelf) showed that native's resolution loader serves
   both product packages and the profile plugin's own package when the anchor is the profile directory, so the
   `!!js` anchor under a profile is now the profile directory (rust/apps/cli/src/profile_resolution.rs).
@@ -44,3 +47,16 @@
   and after, none changed, no `!!js` failures; the real potterhe/dsh-helloworld row re-run with
   `c1_recheck.py` is compatible with no failure lines and no "agent preset activation failed"
   (ledger `recheck-c1.jsonl`).
+- helloworld fix, not proven: the change also drops the materialized-payload and npm-closure anchors; only
+  the packaged desktop profile was tested. Closure-less binary distributions and the web profile are untested.
+- dsh-ultracode (TRACED): the plugin finds its base preset through `ctx.loader.entries()`, matching
+  `options.name` and `options.config.id`, then reads `entry.ctx.baseUrl`. Native's worker loader view
+  (node_worker.rs hydrateBridgeLoaderEntries, fed by the activation.rs `loader` JSON) carries no
+  `options.config` and `ctx` is null, so it finds 0 declarations and mounts its `ultracode-unavailable`
+  fallback, which fails. Probe4 (types and sizes only): oracle 52 entries carry config, 68,673 bytes in total,
+  `!!js` nodes appear as `__jsExpr` keys; native 34 entries, 466 bytes, preset rows have none. Shipping configs
+  in the current per-row `loader` JSON would cost about 8.6 MB (Rust, ~125 row scopes) plus 4.6 MB (worker,
+  67 legacy mounts) per boot, so it is deferred to the on-demand loader, which redesigns what each worker
+  receives (send once).
+- dsh-plugin-auto-update: native is the permissive side (allows `root` without inject); no plugin breaks for
+  the user, so it is recorded and not tightened.

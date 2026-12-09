@@ -4,7 +4,7 @@ import g9_sweep as g
 home = os.path.join(g.RUNS, "probe-c1")
 if os.path.exists(home): shutil.rmtree(home)
 subprocess.run(["cp", "-cR", os.path.join(os.path.expanduser("~/dsh-test/g9"), "base"), home], check=True)
-for s in ("probe_setup.sh", "probe2_setup.sh", "probe3_setup.sh"): print(subprocess.run(["bash", os.path.expanduser("~/dsh-test/g9/" + s), home], capture_output=True, text=True).stdout.strip())
+for s in ("probe_setup.sh", "probe3_setup.sh"): print(subprocess.run(["bash", os.path.expanduser("~/dsh-test/g9/" + s), home], capture_output=True, text=True).stdout.strip())
 od, olog = g.oracle_run(home, os.path.join(home, "oracle.json"))
 nd, nlog = g.native_run(home, os.path.join(home, "native.json"))
 import glob
