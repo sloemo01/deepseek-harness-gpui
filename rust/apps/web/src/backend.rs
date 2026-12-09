@@ -5760,7 +5760,13 @@ impl BrowserBackend {
         request: SessionProjectionsRequest,
     ) -> Result<Value, RemoteFailure> {
         let session_id = request.session_id.as_str().to_owned();
-        let (header, events) = self.read_session(&session_id).await?;
+        let (header, events) = match self.read_session(&session_id).await {
+            Ok(session) => session,
+            Err(error) if error.code == "session/not-found" => {
+                return encode(None::<SessionProjectionsValue>);
+            }
+            Err(error) => return Err(error),
+        };
         let baseline = self.projection_baseline_for_session(&session_id, &header, Arc::new(events));
         encode(Some(SessionProjectionsValue::Sequenced {
             as_of_seq: baseline.as_of_seq,
@@ -13073,6 +13079,35 @@ mod tests {
         assert_ne!(replacement["sessionId"], json!(session_id));
         let (_header, events) = backend.read_session(&session_id).await.expect("original");
         assert_eq!(events.len(), 1);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn projections_read_returns_null_for_missing_session() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let value = backend
+            .session_projections(SessionProjectionsRequest {
+                session_id: "session-does-not-exist".into(),
+            })
+            .await
+            .expect("missing sessions produce the oracle null result");
+        assert_eq!(value, Value::Null);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_projections_carrier_returns_null_for_missing_session() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend),
+            "session/projections",
+            json!({ "request": { "sessionId": "session-does-not-exist" } }),
+        )
+        .await
+        .expect("missing sessions produce the oracle null result");
+        assert_eq!(value, Value::Null);
         let _ = std::fs::remove_dir_all(root);
     }
 
