@@ -1,6 +1,7 @@
-"""c1_recheck.py <ledger> (--repos a/b,c/d | --reserve N) [--workers N]
+"""c1_recheck.py <ledger> (--repos a/b,c/d | --reserve N | --valid-rows) [--workers N]
 Re-run goal-9 rows with the current base app into a separate ledger (the goal-9 ledger is not touched).
---repos re-runs named rows from sample.jsonl; --reserve takes up to N untried rows per stratum (out of sample)."""
+--repos re-runs named rows from sample.jsonl; --reserve takes up to N untried rows per stratum (out of sample);
+--valid-rows re-runs exactly the rows marked valid in the goal-9 ledger."""
 import os, sys, json
 sys.path.insert(0, os.path.expanduser("~/dsh-test/g9"))
 import g9_sweep as g
@@ -11,6 +12,9 @@ rows = [json.loads(l) for l in open(os.path.join(g.G9, "sample.jsonl"))]
 if "--repos" in sys.argv:
     want = set(sys.argv[sys.argv.index("--repos") + 1].split(","))
     todo = [r for r in rows if r["repo"] in want]
+elif "--valid-rows" in sys.argv:
+    valid = {(j["repo"], j["dir"]) for j in map(json.loads, open(os.path.join(g.G9, "ledger.jsonl"))) if j.get("valid")}
+    todo = [r for r in rows if (r["repo"], r["dir"]) in valid]
 else:
     n = int(sys.argv[sys.argv.index("--reserve") + 1])
     tried = {(j["repo"], j["dir"]) for j in map(json.loads, open(os.path.join(g.G9, "ledger.jsonl")))}
