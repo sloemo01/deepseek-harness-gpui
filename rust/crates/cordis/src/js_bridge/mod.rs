@@ -1099,6 +1099,11 @@ pub trait JsBridge: Send + Sync {
     /// Route stand-in callback ids of `target` to it until unregistered.
     fn register_lazy_target(&self, _target: &str, _handler: Arc<dyn JsLazyTarget>) {}
 
+    /// Add a prefix-scoped owner for worker service calls, answered ahead of
+    /// the primary handler. Backends without worker service mediation do not
+    /// host owner projections at all.
+    fn add_host_service_handler(&self, _handler: Arc<dyn JsHostServiceHandler>) {}
+
     fn unregister_lazy_target(&self, _target: &str) {}
 
     /// Load and run a JS plugin's `apply(ctx, config)` (or default service class).

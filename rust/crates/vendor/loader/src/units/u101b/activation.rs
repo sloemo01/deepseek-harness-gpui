@@ -497,6 +497,49 @@ impl Plugin for LoaderServiceProvider {
     }
 }
 
+/// Raw entry configs keyed by patch id, collected once per boot so the
+/// per-row loader scope can ship each config exactly once instead of
+/// repeating it in every row's visible-entry list. Only entries that
+/// declared a config key appear; the oracle keeps `options.config` absent
+/// otherwise. `!!js` subtrees stay as `{__jsExpr}` objects for worker-side
+/// evaluation, exactly as the oracle evaluates them against the fiber.
+fn collect_loader_configs(rows: &[Row]) -> HashMap<String, Value> {
+    fn visit(row: &Row, out: &mut HashMap<String, Value>) {
+        if row.has_config {
+            out.insert(row.id.clone(), row.config.clone());
+        }
+        if let Some(children) = &row.children {
+            for child in children {
+                visit(child, out);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for row in rows {
+        visit(row, &mut out);
+    }
+    out
+}
+
+/// Host-service owner answering the worker's one-shot pull for every
+/// entry's raw composed config. Shipping the map once per worker avoids
+/// repeating it in each row's activation scope — the per-row entries list
+/// stays facts-only exactly as before.
+struct LoaderEntryConfigsHandler {
+    configs: HashMap<String, Value>,
+}
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for LoaderEntryConfigsHandler {
+    async fn call(&self, service: &str, _params: Value) -> Result<Option<Value>, String> {
+        if service != "loader/entryConfigs" {
+            return Ok(None);
+        }
+        let map = json!(self.configs);
+        Ok(Some(map))
+    }
+}
+
 fn flatten_loader_entries(rows: &[Row]) -> Vec<LoaderEntrySnapshot> {
     fn visit(row: &Row, parent: Option<&str>, entries: &mut Vec<LoaderEntrySnapshot>) {
         let id = parent.map_or_else(|| row.id.clone(), |parent| format!("{parent}:{}", row.id));
@@ -543,6 +586,10 @@ struct Row {
     name: String,
     disabled: Option<Value>,
     config: Value,
+    /// Whether the composed entry declared a config key at all; the oracle
+    /// keeps `options.config` absent for undeclared entries rather than
+    /// shipping an empty object.
+    has_config: bool,
     inject: Vec<String>,
     realms: BTreeMap<String, String>,
     children: Option<Vec<Row>>,
@@ -601,6 +648,7 @@ impl Row {
             name,
             disabled: value.get("disabled").cloned(),
             config: value.get("config").cloned().unwrap_or_else(|| json!({})),
+            has_config: value.get("config").is_some(),
             inject,
             realms,
             children,
@@ -1253,6 +1301,10 @@ async fn activate_with_bridge_provider(
     }
     let context = reader.0.get().expect("mounted loader scope");
     let facade = provider.facade();
+    let entry_configs = collect_loader_configs(&rows);
+    bridge.add_host_service_handler(Arc::new(LoaderEntryConfigsHandler {
+        configs: entry_configs,
+    }));
     let mut pending: Vec<Pending> = rows.into_iter().map(Into::into).collect();
     let mut active = Vec::new();
     let mut activations = Vec::new();

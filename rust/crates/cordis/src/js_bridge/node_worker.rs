@@ -917,6 +917,10 @@ fn convert_logs(logs: Vec<WireLogRecord>) -> Vec<JsLogRecord> {
 
 #[async_trait]
 impl JsBridge for NodeJsBridge {
+    fn add_host_service_handler(&self, handler: Arc<dyn JsHostServiceHandler>) {
+        NodeJsBridge::add_host_service_handler(self, handler);
+    }
+
     fn backend_name(&self) -> &'static str {
         "node-subprocess-v1"
     }
@@ -3036,27 +3040,67 @@ function scheduleInjectCallback(pending) {
   // scoped service-boundary shadows are own properties of that child and must
   // not race with sibling injections.
   queueMicrotask(() => {
-    if (pending.activation && !pending.activation.active) return;
+    if (pending.activation && !pending.activation.active) {
+      pending.settle?.(null, new Error('injection owner disposed before dependencies resolved'));
+      return;
+    }
     // AsyncLocalStorage carries the owning activation across every await and
     // timer spawned inside the body, so deferred captures attribute to the
     // same fiber instead of depending on synchronous global-restore timing.
     activationContext.run(pending.activation ?? null, () => {
+      const finish = (error) => {
+        if (error) {
+          if (pending.fiber) pending.fiber.state = FIBER_STATE.FAILED;
+          pending.settle?.(null, error);
+          writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+        } else {
+          if (pending.fiber) pending.fiber.state = FIBER_STATE.ACTIVE;
+          pending.settle?.(pending.fiber, null);
+        }
+      };
       try {
+        if (pending.fiber) pending.fiber.state = FIBER_STATE.LOADING;
         const result = pending.callback(Object.create(pending.ctx));
         if (result && typeof result.then === 'function') {
           // Oracle inject bodies may be async fibers. Their eventual rejection is
           // a plugin activation diagnostic, never a worker-process fatal
           // unhandled rejection: one plugin must not take every other plugin's
           // live callbacks down with it.
-          Promise.resolve(result).catch((error) => {
-            writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
-          });
+          Promise.resolve(result).then(() => finish(null), finish);
+        } else {
+          finish(null);
         }
       } catch (error) {
-        writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+        finish(error);
       }
     });
   });
+}
+
+// Oracle `ctx.inject` is `ctx.plugin({ inject, apply })`: it returns a fiber
+// whose promise settles when the injection body finishes, not a bare disposer.
+function makeInjectionFiber(pending) {
+  let settle;
+  const settled = new Promise((resolve, reject) => {
+    settle = (fiber, error) => (error ? reject(error) : resolve(fiber));
+  });
+  // The returned thenable must stay observable without crashing the worker
+  // when nobody awaits it; oracle fiber failures surface as diagnostics.
+  settled.catch(() => {});
+  pending.settle = settle;
+  const fiber = {
+    uid: nextLoaderFiberUid++,
+    state: FIBER_STATE.PENDING,
+    parent: pending.ctx?.fiber,
+    inject: Object.create(null),
+    async await() { return settled; },
+  };
+  pending.fiber = fiber;
+  const wrapped = Object.create(fiber);
+  wrapped.then = (onFulfilled, onRejected) => settled.then(onFulfilled, onRejected);
+  wrapped.catch = (onRejected) => settled.catch(onRejected);
+  wrapped.finally = (onFinally) => settled.finally(onFinally);
+  return wrapped;
 }
 
 function firePendingInjects() {
@@ -6330,6 +6374,25 @@ function registerBridgeLoaderEntry(activationId, id, name, config) {
   return entry;
 }
 
+// Raw composed entry configs, pulled once per worker from the host the first
+// time any activation needs them. Repeating the map inside every row's scope
+// would serialize the full set once per row per boot for no reader.
+let loaderEntryConfigs = null;
+let loaderEntryConfigsPromise = null;
+async function ensureLoaderEntryConfigs() {
+  if (loaderEntryConfigs !== null) return;
+  if (!loaderEntryConfigsPromise) {
+    loaderEntryConfigsPromise = hostServiceCall('loader/entryConfigs', {})
+      .then((map) => {
+        loaderEntryConfigs = map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+      })
+      .catch(() => {
+        loaderEntryConfigs = {};
+      });
+  }
+  await loaderEntryConfigsPromise;
+}
+
 function hydrateBridgeLoaderEntries(scope) {
   const rows = scope?.services?.loader?.entries;
   if (!Array.isArray(rows)) return;
@@ -6344,6 +6407,23 @@ function hydrateBridgeLoaderEntries(scope) {
       name,
       disabled: row.disabled === true,
     };
+    // The oracle exposes the raw composed entry config on options, with
+    // `!!js` subtrees still as `__jsExpr` objects; entries that declared no
+    // config key keep it absent rather than empty.
+    const pulledConfig = loaderEntryConfigs !== null ? loaderEntryConfigs[patchId] : undefined;
+    if (pulledConfig !== undefined) {
+      options.config = pulledConfig;
+    }
+    // Rows that never activate in the worker (native entries) still carry a
+    // fiber context in the oracle, and derivation consumers read its baseUrl
+    // to resolve relative plugin paths. The stand-in binds the loader base
+    // lazily because hydration precedes base-url configuration; a real fiber
+    // context replaces it wholesale if the entry activates here.
+    const ctxStandIn = Object.create(null);
+    Object.defineProperty(ctxStandIn, 'baseUrl', {
+      get: () => bridgeLoaderBaseUrl,
+      enumerable: true,
+    });
     const entry = {
       id,
       name,
@@ -6353,7 +6433,7 @@ function hydrateBridgeLoaderEntries(scope) {
       subtree: undefined,
       disabled: row.disabled === true,
       fiber: undefined,
-      ctx: null,
+      ctx: ctxStandIn,
       _initTask: Promise.resolve(),
     };
     bridgeIncludeParent.data.push(options);
@@ -7175,11 +7255,16 @@ function makeContextView(scope, effectiveEnv) {
 
 const rawEval = new Function('__scope', '__expr', 'with (__scope) { return eval(__expr); }');
 
-function handleEval(params) {
+async function handleEval(params) {
   const { expr, scope } = params;
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   const scopedProcess = makeScopedProcess(scope, effectiveEnv);
   installBridgeProjections(scope);
+  // Enablement expressions observe the same entries activation does; hydrate
+  // too early without configs and the dedupe would freeze configless entries.
+  if (Array.isArray(scope?.services?.loader?.entries) && scope.services.loader.entries.length > 0) {
+    await ensureLoaderEntryConfigs();
+  }
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
@@ -7501,6 +7586,12 @@ async function handleActivate(params) {
 
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   installBridgeProjections(scope);
+  // Pull only when this scope actually carries entries to hydrate: a scope
+  // without rows hydrates nothing, and hand-driven protocol peers never
+  // answer the pull at all.
+  if (Array.isArray(scope?.services?.loader?.entries) && scope.services.loader.entries.length > 0) {
+    await ensureLoaderEntryConfigs();
+  }
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope, baseUrl);
   const { ctxObj, services, serviceNames, lookup } = makeContextView(scope, effectiveEnv);
@@ -7679,6 +7770,7 @@ async function handleActivate(params) {
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
       const hostCtx = serviceHostCtx ?? pluginCtx;
       const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
+      const fiber = makeInjectionFiber(pending);
       if (list.every((dep) => servicePresent(dep, services, serviceNames, hostCtx))) {
         scheduleInjectCallback(pending);
       } else {
@@ -7689,7 +7781,7 @@ async function handleActivate(params) {
         // callback closure, and context for the worker lifetime.
         registerDisposer(() => forgetPendingInject(pending));
       }
-      return () => {};
+      return fiber;
     },
     plugin(nestedPlugin, config) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
@@ -7867,13 +7959,14 @@ async function handleActivate(params) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
         const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: childProxy, scopeServices: services, serviceNames };
+        const fiber = makeInjectionFiber(pending);
         if (list.every((dep) => servicePresent(dep, services, serviceNames, childProxy))) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
           childDisposerRegister(() => forgetPendingInject(pending));
         }
-        return () => {};
+        return fiber;
       };
       const childFiber = {
         uid: nextLoaderFiberUid++,
@@ -9530,7 +9623,7 @@ rl.on('line', async (line) => {
   try {
     let result;
     if (method === 'eval') {
-      result = handleEval(params);
+      result = await handleEval(params);
     } else if (method === 'inspect') {
       result = await handleInspect(params);
     } else if (method === 'resolveEntry') {

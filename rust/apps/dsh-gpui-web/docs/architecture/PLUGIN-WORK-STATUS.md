@@ -160,7 +160,7 @@ Goal 10 steps 1 and 2a are done: baseline measured, worker projection committed 
    - **Lifecycle:** asleep (stand-ins from a recording) → wake on use in a chat → cool (GC and trimmed caches) → kill the worker after idle. Logins persist through the credential store.
    - The static classifier stays only as a conservative pre-filter.
    - Then re-measure RAM.
-5. **Goal 12:** hardening. Covers crash recovery, worker restarts, long sessions and profile migration. Includes the `sessionController` backend-starting window: a worker call made during host-backend composition fails with `sessionController backend is temporarily unavailable…` — decide then whether the bridge should queue calls until the backend installs (the oracle host has no such window).
+5. **Goal 12:** hardening. Covers crash recovery, worker restarts, long sessions and profile migration. ~~The `sessionController` backend-starting window~~ — closed: worker calls now park until backend installation, matching the oracle host which has no such window (commit `9a8228aac` parents it; packaged probe7 ran the full lifecycle through the window without a failure). Orphaned workers: done — stdin-close teardown plus a two-second parent-liveness backstop; packaged proof SIGKILLs the host and no `runtime/bin/node` survives 1.5 s.
 6. **Goal 13:** run Devin's DMG scripts once to verify them. The real signing and notarization happen on a credentialed Mac, and only with the user's approval.
 
 ## Decisions still open (the user's)

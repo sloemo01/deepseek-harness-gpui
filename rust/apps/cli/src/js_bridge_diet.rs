@@ -345,6 +345,10 @@ impl JsBridge for NodeJsBridgeDiet {
         self.inner.register_lazy_target(target, handler)
     }
 
+    fn add_host_service_handler(&self, handler: Arc<dyn dsh_cordis::js_bridge::JsHostServiceHandler>) {
+        self.inner.add_host_service_handler(handler)
+    }
+
     fn unregister_lazy_target(&self, target: &str) {
         self.inner.unregister_lazy_target(target)
     }
