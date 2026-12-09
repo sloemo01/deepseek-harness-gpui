@@ -1886,7 +1886,7 @@ impl PluginManagerSurface {
             } => {
                 let call = self.host_bridge.rpc_local_object(
                     "pluginManager/setPluginEnabled",
-                    json!({ "entryId": entry.0, "enabled": enabled }),
+                    json!({ "id": entry.0, "enabled": enabled }),
                 );
                 Self::settle(cx, call, wire::change, move |answer| {
                     Event::Changed(ticket, answer)
