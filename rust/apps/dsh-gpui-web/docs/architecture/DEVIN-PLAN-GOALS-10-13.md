@@ -337,11 +337,11 @@ with parent pid 1, about 2.2 GB of RSS in total, some 6 hours old. Two causes:
    `rl.on('line', …)` (~8809); nothing handles `'close'` (stdin EOF), and there is no `disconnect` or
    signal handler. The Rust side spawns it with `kill_on_drop(true)` (~line 469),
    which helps only when the host exits cleanly, not on SIGKILL or a crash.
-2. **The g9 harness's cleanup misses them.** `native_run.sh` runs
-   `pkill -f "$H/DSH.app/Contents/Resources/runtime/bin/node"`, but the worker's command line is
-   `…/DSH.app/Contents/MacOS/../Resources/runtime/bin/node`, so the pattern never matches.
+2. **The g9 harness's cleanup used to miss them** — fixed in ef3b8c179 (2026-12-09), which added the
+   `MacOS/../Resources/runtime/bin/node` pattern actually present in the worker's command line. Verified
+   identical in the repo copy and the harness mirror, and zero ppid-1 orphans survive the 115-row r2 sweep.
 
-Goal 12 fixes the first; fix the second the first time you use the harness (§6.3). **Before any goal 11
+Goal 12 fixes the first. **Before any goal 11
 measurement, make sure no orphans are running** (§8).
 
 ---
@@ -795,7 +795,7 @@ All scripts are in `rust/apps/dsh-gpui-web/tools/`; read `PACKAGING.md` first.
 | Port `assertSupportedJsonSchema` | 10.2 |
 | Gate reason printed twice | 10.3 |
 | Tool-execution and client-half parity | 10.4, 10.5 |
-| Fix `native_run.sh` `pkill` pattern | first use of the harness |
+| ~~Fix `native_run.sh` `pkill` pattern~~ done in ef3b8c179 | — |
 | Orphans cleared before RAM measurement | 11 |
 | Ultracode: send-once config channel | loader |
 | `!!js` anchor untested on materialized-payload, npm-closure and web profile | 10 (web) and 13 (assembled app) |

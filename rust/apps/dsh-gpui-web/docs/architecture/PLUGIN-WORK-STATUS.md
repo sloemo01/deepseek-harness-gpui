@@ -106,9 +106,24 @@ Commits since the invalid first sweep, in order: 868ee4c13, a0942e513, 983a056ac
 - Packaged smoke proof: `lazy_turn.sh ~/dsh-test/devin-cs ... --no-build` using the copied base app at the same `dsh-native` hash. The live turn completed in 10 s; the screenshot shows one To-dos item pending and the assistant confirming exactly one item, `g10 baseline smoke`.
 - Not proven here: the stashed settings/sessionController worker projection work; fork-tree; ultracode; ctxfold; the full 115-row baseline; all later parity scenarios.
 
+### Goal 10 step 1: the baseline re-run (done 2026-12-09)
+
+Ledger `tools/vm-harness/g9/recheck-g10-r2.jsonl`; analysis `g10-r2-analysis.json` / `g10-r2-analysis.md` in the same directory. Method: `c1_recheck.py recheck-g10-r2.jsonl --valid-rows --workers 2 --native-base native-base-c4.json`, resumed with `--skip-existing` after an interrupted first pass (rows already present are complete rows; the ledger is append-only per finished row). The VM was otherwise idle during the run.
+
+- **Result: 115/115 rows valid, 111/115 compatible (96.5%)** versus the paired baseline 109/115 (94.8%), delta +1.7 pp. Zero regressions (0/109). Oracle-active subset 77/78 (98.7%) versus 75/78 (96.2%). Per stratum: eager 54/55, lazy_candidate 22/25, host_inert 15/15, deferred_candidate 15/15, client_only 5/5.
+- **Every transition explained:**
+  - `potterhe/dsh-helloworld` incompatible → compatible: the `!!js` profile-directory anchor fix (d09478994), previously proven only for the single row, now confirmed across the full baseline. No native failure lines remain.
+  - `little-thing/claude-code-mode` (fork-tree) incompatible → compatible: the host-side bridge (75302efbc) publishes `sessionController` before activation, so the inject gate passes and the entry activates, matching the oracle's entry state. **This is an entry-state match, not a behavioral one**: the worker-side projection was still uncommitted at sweep time, so the plugin's `list`/`projections`/`rename` calls cannot yet work in a packaged app. Behavioral proof is probe5 (step 2); treat this row as a known false positive until then.
+  - No regressed rows.
+  - Stable incompatibles (4): `dsh-ctxfold` (oracle `ERR_REQUIRE_ESM_RACE_CONDITION` fallback; user decision pending), `dsh-ultracode` (send-once config channel; loader work), `dsh-plugin-auto-update` (native permissive on `root`; recorded, user confirmation pending), `dsh-clawshell` (`clawshell-client` client-half mismatch; goal 10.5 client-half parity work).
+  - Diagnostics: mounted-inert rows 15 → 0 because compatibility mode is now the default and market rows import eagerly instead of mounting inert. One upstream SHA drift (`perrylink/dsh-emergency-plan`, still compatible in both).
+- **Baseline-count discrepancy resolved with evidence.** The goal 9 report says 110/115 compatible with five mismatches, but the measured baseline ledger says 109/115. Cause: the report counted rows with mismatched *entries* (5) as the incompatible set. The ledger's `compatible` flag additionally fails `potterhe/dsh-helloworld`, which has zero mismatched entries but a native-only `!!js` failure line, so the measured baseline is **109/115** and the report's 110/115 was a counting error. The measured ledger number is authoritative.
+- **hello-publisher selector discrepancy recorded.** `dsh-hello-publisher` is not in the 115 valid goal-9 rows; it is a reserve-recheck row. Its fix (322ddc252) was proven separately in `recheck-c1.jsonl`. Only helloworld was in-set to improve, and it did.
+- **Not proven here:** fork-tree behavior (probe5), the four stable mismatches, all parity scenarios beyond entry state, client halves, tool execution.
+
 ## Resume here
 
-Goal 10 step 0 is done: the tree is clean at a pushed commit, the release binaries are rebuilt, the g9 base app carries the new `dsh-native`, and a packaged live chat turn succeeded. Next is step 1: run `c1_recheck.py recheck-g10-r2.jsonl --valid-rows --workers 2 --native-base native-base-c4.json` into a new ledger with the VM otherwise idle, then analyze every validity and compatibility transition before continuing goal 10.
+Goal 10 step 1 is done: the baseline re-run is measured at 111/115 compatible with zero regressions and every transition explained. Next is step 2: validate and commit the prepared `wt-next` work — first the `sessionController` worker projection (`node_worker.rs`) with its focused worker tests as its own commit, then the probe5 harness fixes (the output-path glob and the backend-starting retry matcher were both broken and are fixed in the worktree) and the oracle-vs-native behavioral probe, then `settings.rs` navigation as a separate commit. Never mix the worker projection with the settings commit.
 
 ## To do, in order
 
