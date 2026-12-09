@@ -4764,6 +4764,39 @@ function makeCommandsProjection() {
     // Execution enters through the native mirrored registry in production.
     // The worker projection exposes registration/discovery during activation;
     // it is never a second execution authority.
+    // Bridge-internal: data-only stand-in for an asleep owner's captured
+    // command. Listing/description/input schema read as data; the handler
+    // wakes the owner and re-dispatches to the live registration.
+    installStandIn(capture, ownerKey) {
+      const routingKey = capture.routingKey ?? undefined;
+      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+      if (registrations.has(capture.name)) return () => false;
+      const callbackId = `command-standin-${nextCallbackId++}`;
+      const definition = {
+        ...(capture.definitionId === undefined ? {} : { definitionId: capture.definitionId }),
+        name: capture.name,
+        description: capture.description,
+        ...(capture.input === undefined ? {} : { input: capture.input }),
+        handler: async (...args) => {
+          await wakeAsleepOwner(ownerKey);
+          const real = registrations.get(capture.name);
+          if (!real || real.callbackId === callbackId) {
+            throw new Error(`command "${capture.name}" did not become live after waking its plugin`);
+          }
+          return real.definition.handler(...args);
+        },
+      };
+      registrations.set(capture.name, { definition, callbackId });
+      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+      commandCallbacks.set(callbackId, { definition, activation: undefined });
+      return () => {
+        if (registrations.get(capture.name)?.callbackId !== callbackId) return false;
+        registrations.delete(capture.name);
+        commandCallbacks.delete(callbackId);
+        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+        return true;
+      };
+    },
     async execute() {
       throw new Error('commands.execute is owned by the native mirrored command registry');
     },
@@ -8878,6 +8911,30 @@ function handleRegisterAsleep(params) {
     if (serviceRegistry.tools?.installStandIn === undefined) break;
     state.disposers.push(serviceRegistry.tools.installStandIn(capture, ownerId));
     installed += 1;
+  }
+  if ((params.commands ?? []).length > 0 && serviceRegistry.commands === undefined) {
+    serviceRegistry.commands = makeCommandsProjection();
+    serviceOwners.set('commands', 'bridge-projection');
+  }
+  for (const capture of params.commands ?? []) {
+    if (serviceRegistry.commands?.installStandIn === undefined) break;
+    state.disposers.push(serviceRegistry.commands.installStandIn(capture, ownerId));
+    installed += 1;
+  }
+  // The row must look exactly as awake in the loader surface: an asleep
+  // plugin is oracle-invisibly absent only in memory, never in entries.
+  if (typeof params.entryId === 'string') {
+    const entry = loaderEntries.get(params.entryId);
+    if (entry && !entry.fiber) {
+      entry.fiber = {
+        state: FIBER_STATE.ACTIVE,
+        uid: null,
+        entry,
+        asleep: true,
+        listeners: { clear() {} },
+      };
+      entry._initTask = entry._initTask ?? Promise.resolve();
+    }
   }
   asleepOwners.set(ownerId, state);
   return { ownerId, installed };
