@@ -448,3 +448,51 @@ These are in-sample re-checks of the same 223 packages:
 - A dynamically built surface name, such as `ctx[name].register`, still escapes the patterns.
 - Strict-only effects stay classified as lazy or deferred on purpose: deferring them delays those effects but loses nothing the user sees.
 - The three unverifiable rows: `entry not found` for two deferred halves, and one client_inert row with no entry.
+
+## Market plugin compatibility sweep (goal 9, measured 2026-12-09)
+
+**Method.** The definitions in `tools/vm-harness/g9/DEFINITIONS.md` were committed in 988296e6d before any sampled row ran. They were amended twice, each amendment recorded in the file with its reason.
+
+- **Sample:** seeded with 9 and stratified on the v7 rescan, which covers 35,098 packages in 29,416 repos.
+- **Install:** each plugin was installed with sandboxed `pnpm add --ignore-scripts` into a clonefile copy of the test home. All 115 installs recorded the commit pnpm resolved.
+- **Runs:** each plugin ran in the oracle desktop host and in the packaged `DSH.app`, with an observer dumping loader entry states on both sides.
+- **Attempts:** 134 rows were tried, giving 115 valid. 19 were invalid:
+  - 14 declare no `dsh.bundle`;
+  - 4 failed `pnpm add`;
+  - 1 oracle run produced no observer dump.
+
+**Result.** Exact Clopper-Pearson 95% intervals. Client halves are not compared, because the oracle harness is host-only.
+
+| stratum (v7 frame) | compatible | neither app loads it | compatible where the oracle activates every host entry |
+|---|---|---|---|
+| eager (30,924) | 53/55 = 96.4% (87.5–99.6%) | 16 | 31/32 = 96.9% (83.8–99.9%) |
+| lazy_candidate (654) | 23/25 = 92.0% (74.0–99.0%) | 4 | 19/20 = 95.0% (75.1–99.9%) |
+| host_inert (2,541) | 15/15 = 100% (78.2–100%) | 1 | 14/14 = 100% (76.8–100%) |
+| deferred_candidate (961) | 14/15 = 93.3% (68.1–99.8%) | 2 | 12/13 = 92.3% (64.0–99.8%) |
+| client_only (18) | 5/5 = 100% (47.8–100%) | 1 | n/a |
+| **pooled** | **110/115 = 95.7% (90.1–98.6%)** | 24 | **76/79 = 96.2% (89.3–99.2%)** |
+
+Weighted by v7 stratum population, 96.5% are compatible, and 96.9% of the rows where the oracle activates every host entry.
+
+- 15 host-inert entries mounted without import on native and counted as active, as the definitions allow.
+- "Neither loads" rows are broken or version-gated plugins that both apps refuse.
+
+**The five incompatible rows, with causes.** In every case `DSH_NATIVE_LAZY_LOAD=off` gives the same result, so none is caused by the loader.
+
+1. **dsh-ctxfold** (lazy) fails only in native with "unsupported JSON schema".
+   - The plugin's `require("@deepseek-ai/dsh-tools")` reaches the real `defineTool` through native's resolution loader, and that `defineTool` rejects the plugin's output schema.
+   - In the oracle the require falls back to the plugin's identity function. *Cause: module resolution.*
+2. **dsh-helloworld** (deferred) activates, but its skills directory expression fails in native: the plugin cannot resolve its own package name. *Cause: module resolution.*
+3. **fork-tree** (eager; claude-code-mode `reference/dsh-session-fork-tree`) is active in the oracle. Native has no fiber and logs nothing. *Cause: not yet traced.*
+4. **dsh-ultracode**'s `unavailable` fallback entry is skipped by the oracle. Native applies it, and it fails because the "standard" preset is not declared. *Cause: a disabled-condition or preset-declaration difference.*
+5. **dsh-plugin-auto-update** fails in the oracle ("cannot get property root without inject") but runs in native. *Cause: native does not enforce inject for `root`; it is more permissive.*
+
+A sixth flagged row, dsh-clawshell, differs only in its client half, which is excluded by definition.
+
+**Message bug, no outcome change.** For version-gated bundles, native prints "package is not installed and no native embedded bundle exists" (`rust/apps/dsh/src/runtime_boot.rs:259`), where the oracle names the version gate.
+
+**Not covered:**
+- Client-half parity: the oracle harness runs no web client.
+- Tool parity: native's JS tool view omits natively registered tools.
+- Tool execution: no tools were invoked.
+- Reserve rows are kept back for the out-of-sample re-check after fixes.

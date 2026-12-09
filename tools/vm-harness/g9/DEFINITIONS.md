@@ -52,6 +52,7 @@ For a seeded sample of market plugins installed the way the desktop app installs
    - `absent`: no entry, or `no-fiber` while not disabled.
    - Exception, fixed after the base runs and before any market row ran: native `no-fiber` on a row the native tier index marks `host_inert` counts as `mounted-inert`, which is equivalent to `active`. Native mounts proven-inert rows without importing them, by design. Those rows are also counted separately.
 3. **Compatible** means every plugin entry has the same state class on both sides, matched by entry id, and native logs no mount or apply failure for the package that the oracle lacks.
+   - Amended after the first sampled row: a plugin with no entries on either side ("neither loaded") matches on outcome. These rows are reported separately, with each side's stated reason, and they are outside the "oracle activates" denominator. Log lines count as the package's only when they name the package as a word, after the run's home path is replaced. The home folder is named after the repo, so every path matched before. The first row is recomputed from its saved dumps.
 4. **Primary metric:** the share of valid rows that are compatible.
    - It is reported per stratum with exact Clopper-Pearson 95% intervals.
    - It is also reported weighted by the v7 stratum populations.

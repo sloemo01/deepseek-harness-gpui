@@ -1,0 +1,10 @@
+{
+ "frame": 35098,
+ "populations": {
+  "eager": 30924,
+  "lazy_candidate": 654,
+  "deferred_candidate": 961,
+  "host_inert": 2541,
+  "client_only": 18
+ }
+}

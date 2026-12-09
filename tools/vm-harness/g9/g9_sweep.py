@@ -7,6 +7,7 @@ Resumable: rows already in ledger.jsonl are skipped. Native runs are serialized 
 """
 import json, os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
+from collections import defaultdict
 
 G9 = os.path.expanduser("~/dsh-test/g9")
 SB = os.path.join(G9, "g9.sb")
@@ -135,22 +136,29 @@ def compare(row, inst, odump, ndump, obase, nbase, olog, nlog):
                   "name": (oe.get(i) or ne.get(i) or {}).get("name")}
     mounted_inert = per.pop("_mounted_inert", [])
     pk = inst["packages"]
+    home = row["_home"]
+    def clean(l):
+        l = re.sub(r"\x1b\[[0-9;]*m", "", l).replace(home, "<home>")
+        return re.sub(r"^\S*Z\s+", "", l)
+    def names_pkg(l):
+        return any(re.search(r"(?<![\w@/.-])" + re.escape(p) + r"(?![\w.-])", l) for p in pk)
     def lines(log, pats):
         out = []
         for l in log.splitlines():
-            l2 = re.sub(r"\x1b\[[0-9;]*m", "", l)
-            if any(p in l2 for p in pk) and re.search(pats, l2):
+            l2 = clean(l)
+            if names_pkg(l2) and re.search(pats, l2):
                 out.append(l2[-300:])
         return out[:6]
-    nfail = lines(nlog, r"mount plugin|failed during apply|did not activate|client half failed|cannot resolve|requires injected")
-    ofail = lines(olog, r"Error|failed|pending|did not activate")
+    nfail = lines(nlog, r"mount plugin|failed during apply|did not activate|client half failed|cannot resolve|requires injected|skipping profile bundle")
+    ofail = lines(olog, r"Error|failed|pending|did not activate|skipping profile bundle|compatible")
     mismatched = [i for i, v in per.items() if v["oracle"] != v["native"]]
     rec_extra = {"mounted_inert": mounted_inert}
-    compatible = bool(ids) and not mismatched and not (nfail and not ofail)
+    neither_loaded = not ids
+    compatible = (not mismatched and not (nfail and not ofail)) if ids else True
     otools = sorted(set(odump.get("tools", [])) - set(obase.get("tools", [])))
     return {"entries": per, "mismatched": mismatched, "compatible": compatible,
             "oracle_all_active": bool(ids) and all(v["oracle"] == "active" for v in per.values()),
-            "no_plugin_entries": not ids, **rec_extra, "oracle_tools_added": otools, "native_fail_lines": nfail, "oracle_fail_lines": ofail}
+            "no_plugin_entries": not ids, "neither_loaded": neither_loaded, **rec_extra, "oracle_tools_added": otools, "native_fail_lines": nfail, "oracle_fail_lines": ofail}
 
 def done_keys():
     if not os.path.exists(LEDGER):
@@ -169,6 +177,7 @@ def run_row(row, obase, nbase):
         if not inst["ok"]:
             rec["valid"] = False; rec["invalid_reason"] = inst["reason"]; return rec
         odump, olog = oracle_run(home, os.path.join(home, "oracle.json"))
+        open(os.path.join(home, "oracle.log"), "w").write(olog)
         ndump, nlog = native_run(home, os.path.join(home, "native.json"))
         if odump is None or ndump is None:
             rec["valid"] = False; rec["invalid_reason"] = "observer output missing (%s)" % ("oracle" if odump is None else "native")
@@ -189,7 +198,7 @@ def run_row(row, obase, nbase):
             open(LEDGER, "a").write(json.dumps(rec) + "\n")
         dumps = os.path.join(G9, "dumps", os.path.basename(home))
         os.makedirs(dumps, exist_ok=True)
-        for f in ("oracle.json", "native.json", "native-off.json"):
+        for f in ("oracle.json", "native.json", "native-off.json", "oracle.log"):
             if os.path.exists(os.path.join(home, f)):
                 shutil.copy(os.path.join(home, f), dumps)
         nl = os.path.join(home, "profile", "dsh-native.log")
@@ -197,12 +206,50 @@ def run_row(row, obase, nbase):
             shutil.copy(nl, os.path.join(dumps, "dsh-native.log"))
         shutil.rmtree(home, ignore_errors=True)
 
+TARGETS = {"eager": 55, "lazy_candidate": 25, "host_inert": 15, "deferred_candidate": 15, "client_only": 5}
+
+def targeted(rows, workers, obase, nbase):
+    """Try rows per stratum in rank order until each stratum has TARGETS valid rows (reserve replaces invalid)."""
+    led = [json.loads(l) for l in open(LEDGER)] if os.path.exists(LEDGER) else []
+    done = {(j["repo"], j["dir"]) for j in led}
+    valid = defaultdict(int)
+    for j in led:
+        if j.get("valid"):
+            valid[j["stratum"]] += 1
+    queues = {s: [r for r in sorted(rows, key=lambda r: r["rank"]) if r["stratum"] == s and (r["repo"], r["dir"]) not in done] for s in TARGETS}
+    inflight = defaultdict(int)
+    lock = threading.Lock()
+    def next_row():
+        with lock:
+            for s in sorted(TARGETS, key=lambda s: valid[s] - TARGETS[s]):
+                if valid[s] + inflight[s] < TARGETS[s] and queues[s]:
+                    inflight[s] += 1
+                    return queues[s].pop(0)
+        return None
+    def worker():
+        while True:
+            r = next_row()
+            if r is None:
+                return
+            rec = run_row(r, obase, nbase)
+            with lock:
+                inflight[r["stratum"]] -= 1
+                if rec.get("valid"):
+                    valid[r["stratum"]] += 1
+            print(json.dumps({k: rec.get(k) for k in ("repo", "stratum", "rank", "valid", "invalid_reason", "compatible", "mismatched", "secs")}), flush=True)
+    ts = [threading.Thread(target=worker) for _ in range(workers)]
+    for t in ts: t.start()
+    for t in ts: t.join()
+    print("valid per stratum", dict(valid), flush=True)
+
 def main():
     rows = [json.loads(l) for l in open(sys.argv[1])]
     workers = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 3
     os.makedirs(RUNS, exist_ok=True)
     obase = json.load(open(os.path.join(G9, "oracle-base.json")))
     nbase = json.load(open(os.path.join(G9, "native-base.json")))
+    if "--targeted" in sys.argv:
+        return targeted(rows, workers, obase, nbase)
     done = done_keys()
     todo = [r for r in rows if (r["repo"], r["dir"]) not in done]
     print("rows", len(rows), "todo", len(todo), flush=True)
