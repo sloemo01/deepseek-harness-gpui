@@ -94,9 +94,21 @@ Commits, in order: d000ec222, d09478994, 9d94c46f0, 21320f799, f92c26aee, 322ddc
 - **Found on the way:** orphaned node workers outlive a killed host (11 found, about 2.2 GB). Goal 12 item.
 - Ledger and causes: `tools/vm-harness/g9/recheck-c1.jsonl` and `causes.md`.
 
+### Goal 10 step 0: known state for the baseline rerun (2026-12-09)
+
+Commits since the invalid first sweep, in order: 868ee4c13, a0942e513, 983a056ac, c8d219a1e, 5a5dd7898.
+
+- The two previously dirty edits were committed separately: the worker stdin-close/host-death exit (a0942e513) and the plugin-manager `id` wire key (983a056ac). Two further tested fixes were committed separately: the oracle initial history window (c8d219a1e) and missing-session projections returning `null` in the web backend (5a5dd7898).
+- Incomplete concurrent settings and worker-projection edits were stashed, not deleted: `wip-subagents-before-g10-baseline-2026-12-09` and `wip-incomplete-settings-and-worker-projection-before-g10`.
+- Disk cleanup before the rebuild: old `~/dsh-test/g9/runs` homes (15 GiB logical, mostly APFS-shared), the mistaken nested `build-g10/rust/~` target (1.7 GiB logical), and the unused debug target `~/repos/dsh-wk/.env/target` (18 GiB) after checking no cargo process was active. Free space rose from 13 GiB to 31 GiB. No sweep input, `~/dsh-status`, `~/.config/commandcode`, or the caffeinate keepalive was touched.
+- Release build: commit `5a5dd7898999b505fa2362c0d66208bb40d809aa`, `CARGO_BUILD_JOBS=4 cargo build --release --locked -p dsh -p dsh-gpui-web --features dsh-gpui-web/agentation --bin dsh --bin dsh-native`, completed in 9m24s. SHA-256: `dsh` afb8efc08e0f066b290bf6e84a73f2e0d4983278254d79aa18501fec1ab1d508; `dsh-native` 95b18b5af7bff43e83996665663111e1627967b3e34ca3038169d7020406e6e4.
+- Packaged base proof: `bash c1_base.sh native-base-c4.json c5`; default entries 249/249, classifier entries 249/249, tools diff empty in both modes. The five probe-c rows changed active to no-fiber only in classifier mode, as expected. Base app binary SHA-256 matches the release `dsh-native` hash.
+- Packaged smoke proof: `lazy_turn.sh ~/dsh-test/devin-cs ... --no-build` using the copied base app at the same `dsh-native` hash. The live turn completed in 10 s; the screenshot shows one To-dos item pending and the assistant confirming exactly one item, `g10 baseline smoke`.
+- Not proven here: the stashed settings/sessionController worker projection work; fork-tree; ultracode; ctxfold; the full 115-row baseline; all later parity scenarios.
+
 ## Resume here
 
-Item 1 is done. Goals 10, 11, the on-demand loader, 12 and 13 are proposed for Devin (pending the user's confirmation), with the full plan in `DEVIN-PLAN-GOALS-10-13.md` (workspace) and `rust/apps/dsh-gpui-web/docs/architecture/DEVIN-PLAN-GOALS-10-13.md` (committed). A Claude session picking this up should read that plan, check `git log` for Devin's progress, and continue from the first goal whose definition of done is not met.
+Goal 10 step 0 is done: the tree is clean at a pushed commit, the release binaries are rebuilt, the g9 base app carries the new `dsh-native`, and a packaged live chat turn succeeded. Next is step 1: run `c1_recheck.py recheck-g10-r2.jsonl --valid-rows --workers 2 --native-base native-base-c4.json` into a new ledger with the VM otherwise idle, then analyze every validity and compatibility transition before continuing goal 10.
 
 ## To do, in order
 
