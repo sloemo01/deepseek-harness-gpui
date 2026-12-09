@@ -7962,12 +7962,12 @@ async function handleActivate(params) {
         }, options);
         return dispose;
       };
-      childBase.inject = (deps, injectCallback) => {
+      childBase.inject = function (deps, injectCallback) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
-        const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: childProxy, scopeServices: services, serviceNames };
+        const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: this ?? childProxy, scopeServices: services, serviceNames };
         const fiber = makeInjectionFiber(pending);
-        if (list.every((dep) => servicePresent(dep, services, serviceNames, childProxy))) {
+        if (list.every((dep) => servicePresent(dep, services, serviceNames, this ?? childProxy))) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
