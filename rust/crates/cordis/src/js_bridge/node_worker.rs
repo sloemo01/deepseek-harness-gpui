@@ -4311,6 +4311,7 @@ function makeToolsProjection() {
   const scoped = new Map();
   const executors = new Map();
   const guards = new Map();
+  const restrictions = new Map();
   const readyTools = new WeakMap();
   const currentChecks = new WeakMap();
   const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
@@ -4323,6 +4324,20 @@ function makeToolsProjection() {
     const readiness = readyTools.get(scope);
     for (const [name, record] of entries) {
       if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
+    }
+    const key = scopeOf(scope);
+    const active = restrictions.get(key);
+    if (active?.length) {
+      const own = scoped.get(key);
+      for (const name of [...entries.keys()]) {
+        if (own?.has(name)) continue;
+        let visible = true;
+        for (const rule of active) {
+          if (rule.allow !== undefined && !rule.allow.includes(name)) visible = false;
+          if (rule.deny !== undefined && rule.deny.includes(name)) visible = false;
+        }
+        if (!visible) entries.delete(name);
+      }
     }
     return entries;
   };
@@ -4463,6 +4478,26 @@ function makeToolsProjection() {
     selectExecutor,
     async execute(input) {
       return selectExecutor(input.agent).execute(input);
+    },
+    restrict(filter) {
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      const rule = {
+        allow: Array.isArray(filter?.allow) ? [...filter.allow] : undefined,
+        deny: Array.isArray(filter?.deny) ? [...filter.deny] : undefined,
+      };
+      const list = restrictions.get(key) ?? [];
+      list.push(rule);
+      restrictions.set(key, list);
+      let active = true;
+      return () => {
+        if (!active) return false;
+        active = false;
+        const index = list.indexOf(rule);
+        if (index >= 0) list.splice(index, 1);
+        if (!list.length) restrictions.delete(key);
+        return true;
+      };
     },
     guard(guard) {
       if (typeof guard !== 'function') throw new TypeError('tools.guard expects a function');
@@ -5201,6 +5236,226 @@ function makeSystemPromptProjection() {
     },
   };
   return registry;
+}
+
+// Process-local port of @deepseek-ai/dsh-jobs-local: in-memory job registry
+// with owner fencing, a chunk-boundary output ring, kill/wait lifecycle, and
+// settlement driven by the producer's done promise. Ring retention is
+// unbounded rather than byte-trimmed, so lossy is always false within a job's
+// lifetime; behavior is oracle-identical for jobs below the oracle's 256KiB
+// retention cap.
+function makeJobsProjection() {
+  const jobs = new Map();
+  const listeners = new Set();
+  const MAX_CONCURRENT_PER_OWNER = 10;
+  const TERMINAL = new Set(['completed', 'killed', 'failed']);
+  const isTerminal = (status) => TERMINAL.has(status);
+  const byteLen = (text) => Buffer.byteLength(text, 'utf8');
+  const shortId = () => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID().slice(0, 8);
+    return Math.random().toString(16).slice(2, 10);
+  };
+  const emit = (event) => {
+    for (const listener of [...listeners]) {
+      try { listener(event); } catch (listenerError) { void listenerError; }
+    }
+  };
+  const viewOf = (rec) => {
+    const view = {
+      id: rec.id,
+      kind: rec.kind,
+      label: rec.label,
+      status: rec.status,
+      startedAt: rec.startedAt,
+      output: { total: rec.total, earliest: rec.earliest },
+    };
+    if (rec.owner !== undefined) view.owner = rec.owner;
+    if (rec.outputLimitBytes !== undefined) view.outputLimitBytes = rec.outputLimitBytes;
+    if (rec.progress !== undefined) view.progress = rec.progress;
+    if (rec.detail !== undefined) view.detail = rec.detail;
+    if (rec.exitCode !== undefined) view.exitCode = rec.exitCode;
+    if (rec.finishedAt !== undefined) view.finishedAt = rec.finishedAt;
+    return view;
+  };
+  const expectJob = (id, caller) => {
+    const rec = jobs.get(id);
+    if (rec === undefined || (rec.owner !== undefined && caller !== rec.owner)) {
+      throw new Error(`unknown or foreign job: ${String(id)}`);
+    }
+    return rec;
+  };
+  const settle = (rec, outcome) => {
+    if (isTerminal(rec.status)) return;
+    const status = typeof outcome?.status === 'string' ? outcome.status : 'failed';
+    rec.status = TERMINAL.has(status) ? status : 'failed';
+    rec.finishedAt = Date.now();
+    let detail = typeof outcome?.detail === 'string' ? outcome.detail : undefined;
+    if (rec.status === 'killed' && rec.killReason !== undefined) {
+      detail = detail === undefined ? rec.killReason : `${rec.killReason}: ${detail}`;
+    }
+    if (detail !== undefined) rec.detail = detail;
+    if (typeof outcome?.exitCode === 'number') rec.exitCode = outcome.exitCode;
+    if (typeof outcome?.result === 'string') rec.result = outcome.result;
+    rec.progress = undefined;
+    for (const waiter of [...rec.waiters]) waiter();
+    rec.waiters.clear();
+    emit({ type: 'settled', job: viewOf(rec) });
+  };
+  return {
+    __bridgeProjection: 'jobs',
+    events: {
+      on(listener) {
+        listeners.add(listener);
+        let active = true;
+        return () => {
+          if (!active) return false;
+          active = false;
+          return listeners.delete(listener);
+        };
+      },
+    },
+    start(spec) {
+      if (spec === null || typeof spec !== 'object') throw new TypeError('jobs.start spec must be an object');
+      const kind = spec.kind;
+      if (typeof kind !== 'string' || kind.length === 0) throw new TypeError('jobs.start spec.kind must be a non-empty string');
+      if (typeof spec.label !== 'string' || spec.label.length === 0) throw new TypeError('jobs.start spec.label must be a non-empty string');
+      if (typeof spec.run !== 'function') throw new TypeError('jobs.start spec.run must be a function');
+      const owner = spec.owner === undefined ? undefined : String(spec.owner);
+      let running = 0;
+      for (const rec of jobs.values()) {
+        if (rec.owner === owner && !isTerminal(rec.status)) running += 1;
+      }
+      if (running >= MAX_CONCURRENT_PER_OWNER) {
+        throw new Error(`too many concurrent jobs for owner ${owner ?? '(unowned)'}: ${running}`);
+      }
+      const id = `${kind}-${shortId()}`;
+      const rec = {
+        id,
+        kind,
+        label: spec.label,
+        owner,
+        outputLimitBytes: typeof spec.outputLimitBytes === 'number' ? spec.outputLimitBytes : undefined,
+        status: 'running',
+        progress: undefined,
+        detail: undefined,
+        exitCode: undefined,
+        result: undefined,
+        startedAt: Date.now(),
+        finishedAt: undefined,
+        killReason: undefined,
+        settleCause: undefined,
+        chunks: [],
+        total: 0,
+        earliest: 0,
+        modelCursor: 0,
+        resultDelivered: false,
+        waiters: new Set(),
+        hooks: undefined,
+      };
+      const handle = {
+        id,
+        append(text, options) {
+          if (typeof text !== 'string' || text.length === 0) return;
+          rec.chunks.push({ at: rec.total, channel: options?.channel ?? 'stdout', text });
+          rec.total += byteLen(text);
+          emit({ type: 'output', id, total: rec.total });
+        },
+        updateProgress(line) {
+          rec.progress = typeof line === 'string' ? line : undefined;
+        },
+      };
+      const hooks = spec.run(handle);
+      if (hooks === null || typeof hooks !== 'object' || typeof hooks.cancel !== 'function' || typeof hooks.done?.then !== 'function') {
+        throw new TypeError('jobs.start spec.run must return hooks with cancel() and a done promise');
+      }
+      rec.hooks = hooks;
+      jobs.set(id, rec);
+      emit({ type: 'registered', job: viewOf(rec) });
+      hooks.done.then(
+        (outcome) => settle(rec, outcome ?? {}),
+        (error) => settle(rec, { status: 'failed', detail: error instanceof Error ? error.message : String(error) }),
+      );
+      return id;
+    },
+    get(id, caller) {
+      return viewOf(expectJob(id, caller));
+    },
+    list(caller) {
+      const out = [];
+      for (const rec of jobs.values()) {
+        if (rec.owner === undefined || rec.owner === caller) out.push(viewOf(rec));
+      }
+      return out;
+    },
+    read(id, caller) {
+      const rec = expectJob(id, caller);
+      const chunks = [];
+      for (const chunk of rec.chunks) {
+        if (chunk.at + byteLen(chunk.text) > rec.modelCursor) chunks.push({ ...chunk });
+      }
+      rec.modelCursor = rec.total;
+      const out = { chunks, lossy: rec.modelCursor < rec.earliest, job: viewOf(rec) };
+      if (isTerminal(rec.status) && !rec.resultDelivered && rec.result !== undefined) {
+        out.result = rec.result;
+        rec.resultDelivered = true;
+      }
+      return out;
+    },
+    readAt(id, from, caller) {
+      const rec = expectJob(id, caller);
+      if (!Number.isInteger(from) || from < 0) throw new TypeError('jobs.readAt offset must be a non-negative integer');
+      const chunks = [];
+      for (const chunk of rec.chunks) {
+        if (chunk.at + byteLen(chunk.text) > from) chunks.push({ ...chunk });
+      }
+      return { chunks, next: rec.total, lossy: from < rec.earliest };
+    },
+    kill(id, caller, reason) {
+      const rec = expectJob(id, caller);
+      if (isTerminal(rec.status)) return 'already-finished';
+      rec.hooks.cancel(reason);
+      rec.killReason = typeof reason === 'string' ? reason : undefined;
+      rec.settleCause = 'kill';
+      if (rec.status === 'running') rec.status = 'stopping';
+      return 'requested';
+    },
+    async wait(id, timeoutMs, caller, signal) {
+      const rec = expectJob(id, caller);
+      if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError('jobs.wait timeoutMs must be a positive finite number');
+      if (isTerminal(rec.status)) return viewOf(rec);
+      if (signal?.aborted) throw new Error('jobs.wait aborted');
+      return await new Promise((resolve, reject) => {
+        let finished = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          rec.waiters.delete(onSettle);
+          signal?.removeEventListener?.('abort', onAbort);
+        };
+        const finish = (fn, value) => {
+          if (finished) return;
+          finished = true;
+          cleanup();
+          fn(value);
+        };
+        const onSettle = () => finish(resolve, viewOf(rec));
+        const timer = setTimeout(() => {
+          const error = new Error(`job ${id} did not settle within ${timeoutMs}ms`);
+          error.code = 'TASK_WAIT_TIMEOUT';
+          finish(reject, error);
+        }, timeoutMs);
+        const onAbort = () => finish(reject, new Error('jobs.wait aborted'));
+        rec.waiters.add(onSettle);
+        signal?.addEventListener?.('abort', onAbort, { once: true });
+      });
+    },
+    remove(id, caller) {
+      const rec = expectJob(id, caller);
+      if (!isTerminal(rec.status)) {
+        throw new Error(`job ${id} is still ${rec.status}; kill it and wait for settlement before removing it`);
+      }
+      jobs.delete(id);
+    },
+  };
 }
 
 function makeWorkingDirectoryProjection(scope) {
@@ -7106,6 +7361,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
     serviceOwners.set('sessionProjections', 'bridge-projection');
+  }
+  if (names.includes('jobs') && serviceRegistry.jobs === undefined) {
+    serviceRegistry.jobs = makeJobsProjection();
+    serviceOwners.set('jobs', 'bridge-projection');
   }
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
