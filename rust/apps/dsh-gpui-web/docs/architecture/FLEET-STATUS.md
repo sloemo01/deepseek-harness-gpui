@@ -45,16 +45,16 @@ VM unless marked otherwise.
 | Loader phase 2: lazy_candidate rows deferred behind registration snapshots, imported on first tool call, promoted to eager on mismatch | PASS (packaged: record, deferred, switch-off, mismatch boots; +11.5 ms median over 6 boots each) | this change; PLUGIN-LOAD-MODE.md |
 | Warm-start stall: when `session/list` is answered by the early surface (cache valid for the composition fingerprint), no request demands activation, so the events stream never sends `ready` and a GUI on the empty landing page waits; opening a session (row render calls `desktop/activate`) wakes it. Replay harness workaround: a unique env var per launch forces a cold boot | OPEN (GPUI shell / host staging). Pre-existing: the Dec 7 binary stalls on its 2nd and 3rd warm launches | - |
 
-## Packaged performance measurement (2026-12-08)
+## Packaged performance measurement (2026-12-09)
 
 Measured in the packaged `DSH.app` on this VM (macOS 26.6.2, arm64, Apple
 M4 Pro Virtual, 16 GiB RAM). The measured `dsh-native` SHA-256 was
-`3a542f07bce8d842effd1a58ef35ff802c9db972045a4b67caf011a9da8829ac`, built
-from branch head `9709c877` plus the launch/scroll trace instrumentation in
-this change. The app home was restored from the same stock template before
-every launch; `sudo -n /usr/sbin/purge` ran before each measured launch.
-There was one unmeasured preflight and five measured runs. Timing zero is
-the spawn of `DSH.app/Contents/MacOS/launch`.
+`7f743fc7336f74245bbea2feda1ce98f86035c0f36751131ee2546b703264d4e`, built
+from branch head `39563d8357730ee4463ef12bd6e4f766132b8273`. The app home
+was restored from the same stock template before every launch; `sudo -n
+/usr/sbin/purge` ran before each measured launch. There was one unmeasured
+preflight and five measured runs. Timing zero is the spawn of
+`DSH.app/Contents/MacOS/launch`.
 
 The workload reopened `session-976d9bd5-ad0c-4eac-8da6-e2273c302d77`: two
 turns, with a final assistant response of 160 Markdown bullet lines; the
@@ -66,12 +66,12 @@ showed the transcript moving from lines 140-160 before the scroll to lines
 
 | measurement | definition | median ms | p90 ms | samples ms |
 |---|---|---:|---:|---|
-| cold start to first paint | launch spawn -> `frame.first.presented` | 1167 | 1416 | 1132, 1163, 1167, 1184, 1416 |
-| composer construction | launch spawn -> `input.ready` | 1115 | 1367 | 1078, 1110, 1115, 1125, 1367 |
-| time to interactive (composer focus) | launch spawn -> `focus.ready` | 1247 | 1519 | 1206, 1237, 1247, 1269, 1519 |
-| shell live | launch spawn -> `shell.live` | 2837 | 3003 | 2780, 2816, 2837, 2870, 3003 |
-| transcript live | launch spawn -> `content.live` | 2826 | 3019 | 2772, 2808, 2826, 2880, 3019 |
-| long-session scroll | `replay.scroll` -> next `scroll.presented` | 14 | 19 | 6, 9, 14, 14, 19 |
+| cold start to first paint | launch spawn -> `frame.first.presented` | 1116 | 1310 | 1093, 1115, 1116, 1117, 1310 |
+| composer construction | launch spawn -> `input.ready` | 1070 | 1249 | 1047, 1069, 1070, 1071, 1249 |
+| time to interactive (composer focus) | launch spawn -> `focus.ready` | 1173 | 1374 | 1152, 1173, 1173, 1193, 1374 |
+| shell live | launch spawn -> `shell.live` | 2771 | 3028 | 2756, 2764, 2771, 2805, 3028 |
+| transcript live | launch spawn -> `content.live` | 2782 | 3016 | 2745, 2760, 2782, 2794, 3016 |
+| long-session scroll | `replay.scroll` -> next `scroll.presented` | 17 | 22 | 15, 17, 17, 18, 22 |
 
 `focus.ready` is the first composer focus-in event, not proof that a
 keystroke round-tripped; composer input correctness is verified separately.
@@ -79,7 +79,7 @@ keystroke round-tripped; composer input correctness is verified separately.
 time-to-interactive mark. These are packaged-VM numbers, not real-Mac
 numbers. The <=557 ms cold-start target remains unmet. Raw harness output
 and the scroll frames are under
-`docs/architecture/packaged-performance-2026-12-08/`.
+`docs/architecture/packaged-performance-2026-12-09/`.
 
 ## First-party Host rows failing natively that mount in the oracle desktop Host
 
@@ -212,7 +212,7 @@ Code facts that bound every row:
 | 17c | Drag-drop | REDUCED: native file-drop into the WKWebView is still a host job | - | needed |
 | 17d | Context-menu endpoints, toasts/notifications | REDUCED: OS-level notifications and native menus stay host jobs | - | needed |
 | 17e | settings.onboarding | OBSOLETE in the full client | inferred | needed natively |
-| 18 | Cold start <=557 ms | TARGET MISSED / MEASURED in the packaged app: first paint 1167 ms, composer focus 1247 ms, composer construction 1115 ms median; full shell live 2837 ms median. Long-session scroll presentation 14 ms median | packaged-performance-2026-12-08 | needed |
+| 18 | Cold start <=557 ms | TARGET MISSED / MEASURED in the packaged app: first paint 1116 ms, composer focus 1173 ms, composer construction 1070 ms median; full shell live 2771 ms median. Long-session scroll presentation 17 ms median | packaged-performance-2026-12-09 | needed |
 | 19 | Memory diet | STILL NEEDED, larger: full client adds a whole WebKit process | - | needed |
 | 20 | Zero-bug audit | STILL NEEDED | - | needed |
 | 21 | State-2 DOM twins | OBSOLETE (superseded by decision) | decision | not needed |
