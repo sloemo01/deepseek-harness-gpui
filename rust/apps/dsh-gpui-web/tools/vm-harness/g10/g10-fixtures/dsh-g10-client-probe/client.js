@@ -5,6 +5,22 @@ window.__ModuleLoader__.load({
     var exports = module.exports
     exports.inject = ["slots"]
     exports.apply = function apply(ctx) {
+      var applyTime = { localeVisible: null, registerThrew: null, registerError: null }
+      try {
+        var loc = ctx.get && ctx.get("locale")
+        applyTime.localeVisible = !!loc
+        if (loc && typeof loc.register === "function") {
+          try {
+            loc.register("g10-applytime-probe", { "settings.label": "probe" })
+            applyTime.registerThrew = false
+          } catch (registerError) {
+            applyTime.registerThrew = true
+            applyTime.registerError = String(registerError && registerError.message || registerError)
+          }
+        }
+      } catch (getError) {
+        applyTime.localeVisible = "error:" + String(getError && getError.message || getError)
+      }
       var captureSeq = 0
       var runtimeId = Math.random().toString(36).slice(2, 10)
       var registrations = []
@@ -122,6 +138,20 @@ window.__ModuleLoader__.load({
         } catch (error) {
           snapshotError = String(error && error.stack || error)
         }
+        var configForms = { available: false }
+        try {
+          var cf = ctx.get && ctx.get("configForms")
+          if (cf && typeof cf.describe === "function") {
+            var mirrorSnap = cf.describe().getSnapshot()
+            configForms = {
+              available: true,
+              status: mirrorSnap && mirrorSnap.status,
+              namespaces: mirrorSnap && mirrorSnap.view && mirrorSnap.view.namespaces ? mirrorSnap.view.namespaces.map(function(n){return n.ns}) : []
+            }
+          }
+        } catch (error) {
+          configForms = { available: false, error: String(error && error.message || error) }
+        }
         var payload = JSON.stringify({
           schema: "dsh.client-half.probe/v1",
           captureSeq: captureSeq,
@@ -132,7 +162,9 @@ window.__ModuleLoader__.load({
           snapshotError: snapshotError,
           registrations: registrations,
           environment: collectEnvironment(),
-          dom: collectDom()
+          dom: collectDom(),
+          configForms: configForms,
+          applyTime: applyTime
         })
         var pre = document.getElementById("g10-client-probe")
         if (!pre) {
