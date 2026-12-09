@@ -646,6 +646,7 @@ impl WebKit {
         bridge: Option<ScriptBridge>,
     ) -> Self {
         ensure_framework();
+        install_edit_menu();
         unsafe {
             let has_script_bridge = bridge.is_some();
             let store = if has_script_bridge {

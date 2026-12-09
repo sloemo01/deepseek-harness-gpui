@@ -17,13 +17,8 @@ mod scene_renderer;
 
 
 #[cfg(not(target_arch = "wasm32"))]
-fn mark_first_frame_presented() {
+pub(crate) fn mark_launch_event(event: &str) {
     use std::io::Write as _;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    static PRESENTED: AtomicBool = AtomicBool::new(false);
-    if PRESENTED.swap(true, Ordering::Relaxed) {
-        return;
-    }
     let Ok(path) = std::env::var("DSH_LAUNCH_TRACE") else {
         return;
     };
@@ -35,8 +30,18 @@ fn mark_first_frame_presented() {
         .map(|duration| duration.as_millis())
         .unwrap_or_default();
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{{\"event\":\"frame.first.presented\",\"time\":{millis}}}");
+        let _ = writeln!(file, "{{\"event\":\"{event}\",\"time\":{millis}}}");
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn mark_first_frame_presented() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static PRESENTED: AtomicBool = AtomicBool::new(false);
+    if PRESENTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    mark_launch_event("frame.first.presented");
 }
 
 /// A `wgpu` device drawing into one window's surface.

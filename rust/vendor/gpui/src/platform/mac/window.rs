@@ -1,6 +1,6 @@
 use super::{BoolExt, MacDisplay, NSRange, NSStringExt, ns_string};
 use crate::DevicePixels;
-use crate::platform::gpu_renderer::{GpuRenderer, atlas::WebAtlas};
+use crate::platform::gpu_renderer::{GpuRenderer, atlas::WebAtlas, mark_launch_event};
 use foreign_types::ForeignType as _;
 use crate::{
     AnyWindowHandle, Bounds, Capslock, DisplayLink, ExternalPaths, FileDropEvent,
@@ -403,8 +403,10 @@ struct MacWindowState {
     display_link: Option<DisplayLink>,
     /// The view's backing layer, which `gpu` draws into.
     layer: metal::MetalLayer,
-    /// `wgpu` on Metal; `None` only if it could not start.
+    /// `wgpu` on Metal; `None` until startup finishes or if it could not start.
     gpu: Option<GpuRenderer>,
+    /// Whether the window background needs a transparent renderer surface.
+    renderer_transparent: bool,
     /// The atlas `gpu` draws from.
     atlas: Arc<WebAtlas>,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
@@ -734,6 +736,7 @@ impl MacWindow {
                 display_link: None,
                 layer: new_layer(),
                 gpu: None,
+                renderer_transparent: false,
                 atlas: Arc::new(WebAtlas::new()),
                 request_frame_callback: None,
                 frame_stats: None,
@@ -1312,6 +1315,7 @@ impl PlatformWindow for MacWindow {
                 NSColor::colorWithSRGBRed_green_blue_alpha_(nil, 0f64, 0f64, 0f64, 0.0001)
             };
             this.native_window.setBackgroundColor_(background_color);
+            this.renderer_transparent = !opaque;
             if let Some(gpu) = this.gpu.as_mut() {
                 gpu.set_transparent(!opaque);
             }
@@ -2300,32 +2304,66 @@ fn new_layer() -> metal::MetalLayer {
 
 /// Create the `wgpu` device on the window's layer. Without one the window
 /// draws nothing, so the error is logged loudly.
-fn start_gpu_renderer(window: &MacWindow) {
-    let mut state = window.0.lock();
-    let size = state.content_size().to_device_pixels(state.scale_factor());
+#[derive(Clone, Copy)]
+struct SendLayer(*mut c_void);
+unsafe impl Send for SendLayer {}
+
+fn build_gpu_renderer(size: Size<DevicePixels>, layer: *mut c_void) -> anyhow::Result<GpuRenderer> {
     let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
         backends: ::wgpu::Backends::METAL,
         ..::wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    let layer = state.layer.as_ptr() as *mut c_void;
     // SAFETY: the layer is the window's backing layer, held by the window
     // state, which also holds the surface.
     let surface = unsafe {
         instance.create_surface_unsafe(::wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
-    };
-    let result = surface.map_err(anyhow::Error::from).and_then(|surface| {
-        futures::executor::block_on(GpuRenderer::new(&instance, surface, size))
-    });
+    }?;
+    futures::executor::block_on(GpuRenderer::new(&instance, surface, size))
+}
+
+fn install_gpu_renderer(
+    window_state: &Arc<Mutex<MacWindowState>>,
+    result: anyhow::Result<GpuRenderer>,
+) {
+    let mut state = window_state.lock();
     match result {
-        Ok(gpu) => {
+        Ok(mut gpu) => {
             log::info!("gpui renderer: wgpu {}", gpu.describe());
             eprintln!("gpui renderer: wgpu {}", gpu.describe());
+            gpu.set_transparent(state.renderer_transparent);
             state.gpu = Some(gpu);
         }
         Err(error) => {
             log::error!("gpui renderer: wgpu failed: {error:#}");
             eprintln!("gpui renderer: wgpu failed: {error:#}");
         }
+    }
+}
+
+fn start_gpu_renderer(window: &MacWindow) {
+    mark_launch_event("gpu.init.start");
+    let (size, layer) = {
+        let state = window.0.lock();
+        (
+            state.content_size().to_device_pixels(state.scale_factor()),
+            SendLayer(state.layer.as_ptr() as *mut c_void),
+        )
+    };
+    let window_state = window.0.clone();
+    let init = move || {
+        let layer = layer;
+        let result = build_gpu_renderer(size, layer.0);
+        mark_launch_event("gpu.init.ready");
+        install_gpu_renderer(&window_state, result);
+        mark_launch_event("gpu.init.installed");
+    };
+    if let Err(error) = std::thread::Builder::new()
+        .name("gpui-renderer-init".to_owned())
+        .spawn(init)
+    {
+        log::error!("gpui renderer: initialization thread failed: {error}");
+        let result = build_gpu_renderer(size, layer.0);
+        install_gpu_renderer(&window.0, result);
     }
 }
 
