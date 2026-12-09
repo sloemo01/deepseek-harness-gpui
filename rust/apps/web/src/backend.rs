@@ -8146,6 +8146,16 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .await
             .map_err(remote_failure_text)
     }
+
+    async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
+        // Worker calls carry no gateway invocation; the oracle records the
+        // caller principal only when it differs from the owner, and no worker
+        // identity crosses this transport, so `None` is the faithful value.
+        self.backend
+            .session_prompt(request, None)
+            .await
+            .map_err(remote_failure_text)
+    }
 }
 
 fn remote_failure_text(error: RemoteFailure) -> String {

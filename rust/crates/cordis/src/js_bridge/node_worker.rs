@@ -6764,6 +6764,9 @@ function makeSessionControllerProjection() {
     rename(request) {
       return hostServiceCall('sessionController/rename', request);
     },
+    prompt(request, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/prompt', request), signal);
+    },
   };
 }
 
@@ -9867,12 +9870,13 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['list', 'projections', 'rename'])
+  if (!sameJson(Object.keys(controller).sort(), ['list', 'projections', 'prompt', 'rename'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'
+      || typeof controller.prompt !== 'function'
       || 'inspect' in controller) {
-    throw new Error('sessionController must expose exactly list, projections, and rename, without inspect');
+    throw new Error('sessionController must expose exactly list, projections, rename, and prompt, without inspect');
   }
 
   const calls = [];
@@ -9884,20 +9888,28 @@ try {
     if (service === 'sessionController/list') return { items: [{ sessionId: 's-1', title: 'one' }] };
     if (service === 'sessionController/projections') return { kind: 'sequenced', asOfSeq: 7, values: {} };
     if (service === 'sessionController/rename') return { title: 'renamed', seq: 8 };
+    if (service === 'sessionController/prompt') return { accepted: true };
     throw new Error('unexpected host service operation ' + service);
   };
   const listed = await controller.list(undefined, new AbortController().signal);
   const projected = await controller.projections({ sessionId: 's-1' }, new AbortController().signal);
   const renamed = await controller.rename({ sessionId: 's-1', title: 'renamed' });
+  const prompted = await controller.prompt(
+    { requestId: 'r-1', sessionId: 's-1', mode: 'queue', content: [{ type: 'text', text: 'hello' }] },
+    new AbortController().signal,
+  );
   if (!sameJson(listed, { items: [{ sessionId: 's-1', title: 'one' }] })
       || !sameJson(projected, { kind: 'sequenced', asOfSeq: 7, values: {} })
-      || !sameJson(renamed, { title: 'renamed', seq: 8 })) {
+      || !sameJson(renamed, { title: 'renamed', seq: 8 })
+      || !sameJson(prompted, { accepted: true })) {
     throw new Error('sessionController projection changed a host result');
   }
-  if (calls.length !== 3
+  if (calls.length !== 4
       || calls[0].service !== 'sessionController/list' || !sameJson(calls[0].params, {})
       || calls[1].service !== 'sessionController/projections' || !sameJson(calls[1].params, { sessionId: 's-1' })
-      || calls[2].service !== 'sessionController/rename' || !sameJson(calls[2].params, { sessionId: 's-1', title: 'renamed' })) {
+      || calls[2].service !== 'sessionController/rename' || !sameJson(calls[2].params, { sessionId: 's-1', title: 'renamed' })
+      || calls[3].service !== 'sessionController/prompt'
+      || !sameJson(calls[3].params, { requestId: 'r-1', sessionId: 's-1', mode: 'queue', content: [{ type: 'text', text: 'hello' }] })) {
     throw new Error('sessionController projection did not send direct operation params: ' + JSON.stringify(calls));
   }
 

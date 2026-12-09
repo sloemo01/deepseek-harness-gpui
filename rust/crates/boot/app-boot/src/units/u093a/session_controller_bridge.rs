@@ -21,7 +21,7 @@
 use std::sync::{Arc, OnceLock};
 
 use dsh_api_session_controller::units::u003::wire::{
-    SessionProjectionsRequest, SessionRenameRequest,
+    SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
 };
 use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
 use dsh_cordis::{Context, Plugin};
@@ -47,6 +47,8 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String>;
 
     async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String>;
+
+    async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -90,6 +92,10 @@ impl SessionControllerBridgeService {
     pub async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
         self.backend()?.rename(request).await
     }
+
+    pub async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
+        self.backend()?.prompt(request).await
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -113,6 +119,10 @@ impl SessionControllerBridgeHandler {
             "rename" => {
                 let request = from_json(params, "sessionController rename request")?;
                 self.service.rename(request).await
+            }
+            "prompt" => {
+                let request = from_json(params, "sessionController prompt request")?;
+                self.service.prompt(request).await
             }
             other => Err(format!("unknown sessionController operation {other}")),
         }
@@ -178,6 +188,7 @@ mod tests {
         list_value: Value,
         projections_value: Value,
         rename_value: Value,
+        prompt_value: Value,
     }
 
     impl MockBackend {
@@ -187,6 +198,7 @@ mod tests {
                 list_value: json!({"items": [{"sessionId": "s-1"}]}),
                 projections_value: json!({"kind": "sequenced", "asOfSeq": 7, "values": {}}),
                 rename_value: json!({"title": "renamed", "seq": 8}),
+                prompt_value: json!({"accepted": true}),
             }
         }
     }
@@ -214,6 +226,15 @@ mod tests {
             }));
             Ok(self.rename_value.clone())
         }
+
+        async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({
+                "op": "prompt",
+                "sessionId": request.session_id.as_str(),
+                "requestId": request.request_id.as_str(),
+            }));
+            Ok(self.prompt_value.clone())
+        }
     }
 
     fn harness() -> (
@@ -229,7 +250,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn handler_delegates_the_three_fork_tree_operations() {
+    async fn handler_delegates_fork_tree_and_prompt_operations() {
         let (_service, handler, backend) = harness();
 
         let list = handler
@@ -256,12 +277,28 @@ mod tests {
             .expect("rename is claimed");
         assert_eq!(renamed, backend.rename_value);
 
+        let prompted = handler
+            .call(
+                "sessionController/prompt",
+                json!({
+                    "requestId": "r-1",
+                    "sessionId": "s-1",
+                    "mode": "queue",
+                    "content": [{"type": "text", "text": "hello"}],
+                }),
+            )
+            .await
+            .expect("prompt succeeds")
+            .expect("prompt is claimed");
+        assert_eq!(prompted, backend.prompt_value);
+
         assert_eq!(
             backend.calls.lock().unwrap().as_slice(),
             &[
                 json!({"op": "list"}),
                 json!({"op": "projections", "sessionId": "s-1"}),
                 json!({"op": "rename", "sessionId": "s-1", "title": "renamed"}),
+                json!({"op": "prompt", "sessionId": "s-1", "requestId": "r-1"}),
             ]
         );
     }
