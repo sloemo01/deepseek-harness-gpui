@@ -9,6 +9,7 @@ Status as of 2026-12-09.
 | Worktree on the VM | `~/repos/dsh-wk/.env/wt` |
 | Release build output | `~/repos/dsh-wk/.env/target-release` |
 | Weekly usage budget | cap 34% (raised from 27% by the user); 20% used at the end of goal 9 |
+| Full plan for goals 10–13 | `DEVIN-PLAN-GOALS-10-13.md` (handed to Devin) |
 
 ## Done
 
@@ -56,12 +57,13 @@ Commits 988296e6d (pre-registration) and b5f701e91 (results).
   - 76/79 = 96.2% where the oracle activates every host entry.
   - 24 plugins load in neither app.
 - **The five mismatches.** None is caused by the loader: `DSH_NATIVE_LAZY_LOAD=off` gives the same result.
-  1. `dsh-ctxfold`: native's resolution loader hands the plugin the real `defineTool`, which rejects an output schema without `additionalProperties`. *Module resolution.*
-  2. `dsh-helloworld`: the plugin cannot resolve its own package name for its skills directory. *Module resolution.*
-  3. `fork-tree` (claude-code-mode `reference/dsh-session-fork-tree`): native silently never creates a fiber. *Not yet traced.*
-  4. `dsh-ultracode`: native applies the `unavailable` fallback entry that the oracle skips, and it fails on a missing "standard" preset.
-  5. `dsh-plugin-auto-update`: the oracle rejects `root` without inject, while native allows it. *Native is more permissive.*
-- **Message bug:** for version-gated bundles, native says "package is not installed" (`rust/apps/dsh/src/runtime_boot.rs:259`).
+  Causes as traced in item 1 (the first-pass guesses for ctxfold and fork-tree were wrong):
+  1. `dsh-ctxfold`: its top-level `require` hits `ERR_REQUIRE_ESM_RACE_CONDITION` in the oracle (4/4 runs) and the plugin falls back; native fails. Works in the original through its fallback, fails in native; the race is not emulated.
+  2. `dsh-helloworld`: `!!js` config expressions were anchored at the wrong base. **Fixed** in d09478994.
+  3. `fork-tree`: native provides no JS-visible `sessionController`. Goal 10 work.
+  4. `dsh-ultracode`: native's worker loader view has no `options.config` and no `ctx.baseUrl`. Deferred to the on-demand loader's send-once config channel.
+  5. `dsh-plugin-auto-update`: native is the permissive side. Recorded, not tightened.
+- **Version-gate message:** **fixed** in f92c26aee.
 - **Not compared:** client-half parity, tool results, and tool execution.
 - **Files:**
   - Report: the end of `rust/apps/dsh-gpui-web/docs/architecture/PLUGIN-LOAD-MODE.md`.
@@ -77,12 +79,28 @@ Commits 988296e6d (pre-registration) and b5f701e91 (results).
 - performance benchmarks (e942c15d, 31a7d86c): cold start 1,116 ms median against a ≤557 ms target
 - DMG pipeline (9c7238a3)
 
+### Item 1: compatibility mode default and mismatch fixes (done 2026-12-09)
+
+Commits, in order: d000ec222, d09478994, 9d94c46f0, 21320f799, f92c26aee, 322ddc252, 9f8f21cc0.
+
+- **Compatibility mode is the default** (21320f799). Market rows import eagerly as in the oracle; `DSH_PLUGIN_LOAD_MODE=classifier` restores the tier-index policy. Product rows are never deferred in either mode.
+  - Packaged proof: the 5 probe-c market fixtures went no-fiber → active; every fixture matches the oracle base; classifier mode reproduces the previous states exactly.
+- **`!!js` anchor at the profile directory** (d09478994). helloworld is fixed: base home 249/249 unchanged, the real row is compatible.
+- **Version-gate message** (f92c26aee): native now prints the loader's reason. It prints it twice (two boot paths).
+- **Tool registration checks** (322ddc252): the worker refuses tools without `output { schema, render }`, bad `timeoutMs` and the reserved `run_code` name, as the oracle does.
+  - Packaged proof (binary built from 9f8f21cc0): base home 249/249 unchanged and tools diff empty in the default mode; dsh-hello-publisher is now `failed` in both apps with the same message.
+- **Reserve recheck** (out of sample, 30 rows, previous binary): 19 of 20 valid rows matched (eager 5/5, lazy_candidate 4/5, host_inert 6/6, deferred_candidate 4/4); 10 invalid. The one mismatch, hello-publisher, was fixed and re-run on the new binary. The other 19 rows were not re-run on it.
+- **Not proven:** the anchor change for materialized-payload and npm-closure distributions and the web profile; the original 115 sweep rows on the final binary; the oracle's `assertSupportedJsonSchema` check (not ported).
+- **Found on the way:** orphaned node workers outlive a killed host (11 found, about 2.2 GB). Goal 12 item.
+- Ledger and causes: `tools/vm-harness/g9/recheck-c1.jsonl` and `causes.md`.
+
+## Resume here
+
+Item 1 is done. Goals 10, 11, the on-demand loader, 12 and 13 are handed to Devin with the full plan in `DEVIN-PLAN-GOALS-10-13.md` (workspace) and `rust/apps/dsh-gpui-web/docs/architecture/DEVIN-PLAN-GOALS-10-13.md` (committed). A Claude session picking this up should read that plan, check `git log` for Devin's progress, and continue from the first goal whose definition of done is not met.
+
 ## To do, in order
 
-1. **Make compatibility mode the default for market plugins.**
-   - Load eagerly in the Node host, with module resolution matching the oracle.
-   - Fix the mismatch causes: module resolution first, then fork-tree, ultracode, the auto-update inject leniency, and the version-gate message.
-   - Re-check on the held-back reserve rows of `~/dsh-test/g9/sample.jsonl`, which are out of sample.
+1. ~~Make compatibility mode the default for market plugins.~~ Done (item 1 above).
 2. **Goal 10:** parity pass against the oracle for chat, tools, sessions, settings, plugin manager and web client. Include client-half and tool-execution parity.
 3. **Goal 11:** startup and **RAM** with 0, 50 and 500 plugins, median of at least 5 runs, against opencode-rune.
    - Measure host RSS, per-plugin deltas and worker baseline.

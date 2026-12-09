@@ -496,3 +496,20 @@ A sixth flagged row, dsh-clawshell, differs only in its client half, which is ex
 - Tool parity: native's JS tool view omits natively registered tools.
 - Tool execution: no tools were invoked.
 - Reserve rows are kept back for the out-of-sample re-check after fixes.
+
+## Item 1: compatibility mode is the default (2026-12-09)
+
+- **Default.** Market plugins now load eagerly in the Node host, as the oracle loads them
+  (21320f799). Set `DSH_PLUGIN_LOAD_MODE=classifier` to restore the tier-index policy that skips
+  proven-inert rows and defers lazy candidates; `DSH_PLUGIN_LOAD_MODE=compat` forces the default.
+  The older `DSH_NATIVE_LAZY_LOAD=on` still selects classifier mode when `DSH_PLUGIN_LOAD_MODE` is
+  unset. Product (`@deepseek-ai/`) rows are never deferred in either mode.
+- **Fixes from the goal 9 mismatches.** `!!js` config expressions are anchored at the profile
+  directory (d09478994, fixes dsh-helloworld); a bundle refused by the version gate prints the
+  loader's reason (f92c26aee); the worker's `tools.register` refuses tools without
+  `output { schema, render }`, as the oracle does (322ddc252, fixes dsh-hello-publisher).
+- **Out-of-sample recheck.** 30 reserve rows: 19 of 20 valid rows matched the oracle; the one
+  mismatch (hello-publisher) is fixed and re-run on the packaged app.
+- **Open causes.** ctxfold (oracle-side require race, not emulated), fork-tree (no JS
+  `sessionController`, goal 10), ultracode (worker loader view lacks config, on-demand loader).
+  Details: `tools/vm-harness/g9/causes.md`.

@@ -72,3 +72,5 @@
 - Orphaned workers (found while checking the VM): 11 `runtime/bin/node` workers from killed g9 runs were
   still alive with parent pid 1, about 2.2 GB in total, some 6 hours old. The worker does not exit when its
   host dies. Goal 12 hardening item; goal 11 must clear these before measuring RAM.
+- hello-publisher packaged proof (binary built from 9f8f21cc0): the row is `failed` in both apps with the
+  same "must declare output" message; base home 249/249 unchanged and tools diff empty in the default mode.
