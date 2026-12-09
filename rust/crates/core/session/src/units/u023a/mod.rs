@@ -992,6 +992,7 @@ pub struct SessionStore {
     sessions: Arc<RwLock<HashMap<SessionId, LiveSession>>>,
     projections: SharedMessageProjectionRegistry,
     event_plane: Arc<RwLock<Option<Arc<EventPlane>>>>,
+    lifecycle_observers: Arc<RwLock<Vec<Box<dyn Fn(&LiveSession) + Send + Sync + 'static>>>>,
 }
 
 impl Default for SessionStore {
@@ -1000,6 +1001,7 @@ impl Default for SessionStore {
             sessions: Arc::new(RwLock::new(HashMap::new())),
             projections: shared_message_projections(Vec::new()),
             event_plane: Arc::new(RwLock::new(None)),
+            lifecycle_observers: Arc::new(RwLock::new(Vec::new())),
         }
     }
 }
@@ -1060,6 +1062,26 @@ impl SessionStore {
         Ok(session)
     }
 
+    /// Observe every live Session registration before activation consumers run.
+    /// Persistence uses this ordering to attach host forwarding before it commits
+    /// constructor-boundary repair events.
+    pub fn observe_lifecycle(&self, observer: impl Fn(&LiveSession) + Send + Sync + 'static) {
+        self.lifecycle_observers
+            .write()
+            .expect("session lifecycle observer lock poisoned")
+            .push(Box::new(observer));
+    }
+
+    fn publish_created(&self, session: &LiveSession) {
+        let observers = self
+            .lifecycle_observers
+            .read()
+            .expect("session lifecycle observer lock poisoned");
+        for observer in observers.iter() {
+            observer(session);
+        }
+    }
+
     /// Install the profile-owned native event plane before the store is published.
     pub fn set_event_plane(&self, plane: Arc<EventPlane>) {
         *self
@@ -1084,6 +1106,7 @@ impl SessionStore {
         guard.insert(id, session.clone());
         drop(guard);
         let Some(plane) = self.event_plane() else {
+            self.publish_created(&session);
             return Ok(());
         };
         let event_plane = plane.clone();
@@ -1103,7 +1126,9 @@ impl SessionStore {
         plane
             .event::<LiveSession>("session/created")
             .emit(&session)
-            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))
+            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))?;
+        self.publish_created(&session);
+        Ok(())
     }
 
     pub fn get(&self, id: &SessionId) -> Option<LiveSession> {

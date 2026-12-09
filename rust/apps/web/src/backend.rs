@@ -880,8 +880,8 @@ struct DecodedListRow {
     projections: Option<SessionProjectionHints>,
 }
 
-/// What a Session list reads besides its stores: live Sessions, and the log
-/// decode a row falls back to when the verified index misses it.
+/// What a Session list reads besides its stores: live Sessions, and rows a
+/// live Session can fold when the verified index misses it.
 #[async_trait]
 trait ListRowSource: Send + Sync {
     /// Whether the Session folds from a live attachment; the index never
@@ -891,8 +891,8 @@ trait ListRowSource: Send + Sync {
     fn agent_available(&self, header: &CoreSessionHeader) -> bool;
     /// Whether the Session's agent is running.
     fn running(&self, header: &CoreSessionHeader) -> bool;
-    /// Decode a row the index missed. `None` refuses the whole list;
-    /// `Some(None)` is a log that cannot be read, listed from its header.
+    /// Decode a live row the index missed. `None` refuses the whole list;
+    /// `Some(None)` is a cold or unreadable row, listed from its header.
     async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>>;
 }
 
@@ -913,9 +913,11 @@ impl ListRowSource for BrowserBackend {
     }
 
     async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
-        let Ok((header, events)) = self.read_session(id).await else {
+        let Some(session) = self.runtime.materialized_session(&CoreSessionId::from(id)) else {
             return Some(None);
         };
+        let header = session.header();
+        let events = session.events();
         Some(Some(DecodedListRow {
             updated_at: list_updated_at(header.created_at as i64, &events),
             blank: !events.iter().any(|event| event.kind == "turn/start"),
@@ -993,7 +995,7 @@ async fn list_rows(
             continue;
         }
         let mut updated_at = header.created_at as i64;
-        let mut blank = snapshot.event_count.unwrap_or(0) == 0;
+        let mut blank = false;
         let mut projections = None;
         // Live Sessions fold from their attachment; only cold rows use the index.
         let index_key = (!source.live(header))
@@ -1039,7 +1041,14 @@ async fn list_rows(
         // successfully, which is the native proof of a current format.
         items.push(SessionSummary {
             agent_available: source.agent_available(header),
-            format_status: Some(dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current),
+            format_status: snapshot.format_status.map(|status| match status {
+                dsh_session_session_persistence::SessionFormatStatus::Current => {
+                    dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current
+                }
+                dsh_session_session_persistence::SessionFormatStatus::MigrationRequired => {
+                    dsh_api_session_controller::units::u003::wire::SessionFormatStatus::MigrationRequired
+                }
+            }),
             session_id: id.into(),
             updated_at,
             running: source.running(header),
@@ -4879,6 +4888,15 @@ impl BrowserBackend {
                 }
             });
         }
+        let session_weak = weak.clone();
+        backend
+            .runtime
+            .sessions()
+            .observe_lifecycle(move |session| {
+                if let Some(backend) = session_weak.upgrade() {
+                    backend.observe_live_session(session.clone());
+                }
+            });
         backend
             .agent_host
             .live_registry()
@@ -5681,14 +5699,14 @@ impl BrowserBackend {
             return Ok(Vec::new());
         }
         let id = CoreSessionId::from(session_id);
-        let session = match self.runtime.materialized_session(&id) {
-            Some(session) => session,
-            None => self
-                .runtime
-                .resume_session(&id)
-                .await
-                .map_err(|error| failure("session/unavailable", error.to_string()))?,
-        };
+        self.agent_host
+            .resolve_agent(session_id)
+            .await
+            .map_err(|error| failure("session/unavailable", error.to_string()))?;
+        let session = self
+            .runtime
+            .materialized_session(&id)
+            .ok_or_else(|| internal("activated agent has no materialized session"))?;
         self.forward_live_session_events(session_id);
         let inputs = events
             .iter()
@@ -6559,7 +6577,9 @@ impl BrowserBackend {
         let events = session.events();
         let summary = SessionSummary {
             agent_available: true,
-            format_status: None,
+            format_status: Some(
+                dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current,
+            ),
             session_id: id.as_str().into(),
             updated_at: list_updated_at(header.created_at as i64, &events),
             running: CommandAgentResolver::live_agent(&self.agent_host, id.as_str())
@@ -6938,22 +6958,13 @@ impl BrowserBackend {
             header
                 .validate(Some(&id))
                 .map_err(|error| bad_request(error.to_string()))?;
-            let permission_seed = self
-                .permissions
-                .lock()
-                .expect("permission plane poisoned")
-                .as_ref()
-                .map(|plane| plane.seed(&id))
-                .transpose()
-                .map_err(|error| failure("session/create-failed", error))?
-                .unwrap_or_default()
-                .into_iter()
-                .enumerate()
-                .map(|(seq, item)| event(&item.kind, seq as u64, item.data))
-                .collect::<Result<Vec<_>, _>>()?;
             let session = self
                 .runtime
-                .create_session_with_seed(header.clone(), permission_seed, None, None)
+                .create_session_with_seed(header.clone(), Vec::new(), None, None)
+                .await
+                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.agent_host
+                .resolve_agent(id.as_str())
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
             self.runtime
@@ -11679,7 +11690,10 @@ mod tests {
             Some(session_id.as_str())
         );
         let (_header, events) = backend.read_session(&session_id).await.expect("read log");
-        assert!(events.is_empty(), "invalid rename must not append");
+        assert!(
+            !events.iter().any(|event| event.kind == "session/title"),
+            "invalid rename must not append a title event"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -13601,7 +13615,6 @@ mod tests {
             "todos",
             "turnOutline",
             "sessionStats",
-            "timeline",
             "modelSelection",
         ] {
             assert!(values.contains_key(key), "missing projection key {key}");
@@ -13639,7 +13652,6 @@ mod tests {
             "todos",
             "turnOutline",
             "sessionStats",
-            "timeline",
             "modelSelection",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");

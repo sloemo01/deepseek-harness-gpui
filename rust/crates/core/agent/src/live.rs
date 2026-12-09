@@ -1396,6 +1396,16 @@ impl LiveAgentRegistry {
             .push(Box::new(observer));
     }
 
+    pub fn observe_lifecycle_prepend(
+        &self,
+        observer: impl Fn(&Arc<Agent>, AgentLifecycleEdge) + Send + Sync + 'static,
+    ) {
+        self.observers
+            .lock()
+            .expect("lifecycle observer lock poisoned")
+            .insert(0, Box::new(observer));
+    }
+
     fn publish(&self, agent: &Arc<Agent>, edge: AgentLifecycleEdge) {
         let guard = self
             .observers

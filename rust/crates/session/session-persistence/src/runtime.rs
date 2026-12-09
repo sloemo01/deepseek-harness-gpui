@@ -17,8 +17,8 @@ use dsh_core::session_header::SessionHeader;
 use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{Agent, AgentError, AgentLifecycleEdge, LiveAgentRegistry};
 use dsh_core_session::units::u023a::{
-    LiveSession, OpenTurnCloseCause, SessionEventPublication, SessionRuntimeError, SessionStore,
-    open_turn_closers,
+    LiveSession, OpenTurnCloseCause, SessionEventInput, SessionEventPublication,
+    SessionRuntimeError, SessionStore, open_turn_closers,
 };
 use dsh_prelude::tokio::sync::{mpsc, oneshot};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
@@ -490,6 +490,56 @@ impl SessionPersistenceRuntime {
             .remove(&attachment.session.id());
     }
 
+    fn append_end_seed(
+        session: &LiveSession,
+        data: serde_json::Value,
+    ) -> Result<(), SessionRuntimeError> {
+        session
+            .append(SessionEventInput {
+                kind: "session/end-seed".into(),
+                data,
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .map(|_| ())
+    }
+
+    fn append_create_end_seed_if_needed(session: &LiveSession) -> Result<(), SessionRuntimeError> {
+        let events = session.events();
+        if session.header().is_seeded {
+            let cut = session.inherited_event_count().get() as usize;
+            let inherited_marker = events.get(cut).is_some_and(|event| {
+                event.kind == "session/end-seed"
+                    && event.data.get("inherited") == Some(&serde_json::json!(true))
+            });
+            return if inherited_marker {
+                Ok(())
+            } else {
+                Self::append_end_seed(session, serde_json::json!({ "inherited": true }))
+            };
+        }
+        if events
+            .last()
+            .is_some_and(|event| event.kind == "session/end-seed")
+        {
+            return Ok(());
+        }
+        Self::append_end_seed(session, serde_json::json!({}))
+    }
+
+    fn append_resume_end_seed_if_needed(session: &LiveSession) -> Result<(), SessionRuntimeError> {
+        if session
+            .events()
+            .last()
+            .is_some_and(|event| event.kind == "session/end-seed")
+        {
+            return Ok(());
+        }
+        Self::append_end_seed(session, serde_json::json!({}))
+    }
+
     /// Create and publish a fresh empty Session with write ownership.
     pub async fn create_session(&self, header: SessionHeader) -> IoResult<LiveSession> {
         self.create_session_with_seed(header, Vec::new(), None, None)
@@ -534,6 +584,12 @@ impl SessionPersistenceRuntime {
         self.attach_projections(&session);
         let attachment = self.attach(session.clone(), handle);
         if let Err(error) = self.inner.sessions.register(session.clone()) {
+            self.detach_projections(&session.id());
+            self.detach_without_close(&attachment);
+            return Err(error.into());
+        }
+        if let Err(error) = Self::append_create_end_seed_if_needed(&session) {
+            let _ = self.inner.sessions.remove(&session.id());
             self.detach_projections(&session.id());
             self.detach_without_close(&attachment);
             return Err(error.into());
@@ -619,6 +675,12 @@ impl SessionPersistenceRuntime {
         self.attach_projections(&session);
         let attachment = self.attach(session.clone(), handle);
         if let Err(error) = self.inner.sessions.register(session.clone()) {
+            self.detach_projections(&session.id());
+            self.detach_without_close(&attachment);
+            return Err(error.into());
+        }
+        if let Err(error) = Self::append_resume_end_seed_if_needed(&session) {
+            let _ = self.inner.sessions.remove(&session.id());
             self.detach_projections(&session.id());
             self.detach_without_close(&attachment);
             return Err(error.into());

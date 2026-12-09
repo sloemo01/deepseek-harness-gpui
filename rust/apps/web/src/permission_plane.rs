@@ -12,7 +12,7 @@ use dsh_interaction_permission_presets::units::u006b::types::{
     PERMISSIONS_STATE_VERSION,
 };
 use dsh_interaction_permission_presets::units::u006b::{
-    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+    ApprovalPolicy, CommandOutcome, LiveSessions, PermissionPresetService,
     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
     wire_view,
 };
@@ -171,7 +171,6 @@ impl CommandHandler for PermissionCommand {
 }
 
 pub(crate) struct PermissionPlane {
-    service: Arc<PermissionPresetService>,
     _command: CommandRegistration,
 }
 
@@ -197,6 +196,17 @@ impl PermissionPlane {
         service
             .activate(&existing)
             .map_err(|error| error.to_string())?;
+        let pin_service = service.clone();
+        let pin_projections = projections.clone();
+        agents.observe_lifecycle_prepend(move |agent, edge| {
+            if edge != dsh_core_agent::AgentLifecycleEdge::Created {
+                return;
+            }
+            let session = LivePermissionSession::new(agent.session(), pin_projections.clone());
+            if let Err(error) = pin_service.pin_initial_permission(&session) {
+                tracing::warn!("initial permission pinning failed: {error}");
+            }
+        });
         let command = commands
             .register(
                 CommandDefinition {
@@ -219,17 +229,6 @@ impl PermissionPlane {
                 None,
             )
             .map_err(|error| error.to_string())?;
-        Ok(Self {
-            service,
-            _command: command,
-        })
-    }
-
-    pub(crate) fn seed(&self, id: &SessionId) -> Result<Vec<SessionEventView>, String> {
-        let session = MemorySession::new(id.clone());
-        self.service
-            .pin_initial_permission(&session)
-            .map_err(|error| error.to_string())?;
-        Ok(session.events())
+        Ok(Self { _command: command })
     }
 }
