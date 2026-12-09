@@ -4090,6 +4090,7 @@ pub struct BrowserBackend {
     /// every Remote call, never cached into a second growing authority.
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
+    session_agents: Arc<dsh_api_session_controller::units::u002::agent::ApiSessionAgentController>,
     agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
     profile_llm: Option<Arc<LlmRuntime>>,
     default_model: AgentModelSelection,
@@ -4686,6 +4687,7 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let default_model_service = shared.default_model.clone();
         let agent_host = composition.host.clone();
+        let session_agents = composition.agents.clone();
         let command_port = composition.command_port.clone();
         let schedule_host = Arc::new(crate::schedule::WebScheduleHostFacade::new(
             agent_host.clone(),
@@ -4797,6 +4799,7 @@ impl BrowserBackend {
                 .unwrap_or_default(),
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
+            session_agents,
             agent_presets: live_presets,
             profile_llm,
             default_model,
@@ -8226,6 +8229,27 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .map_err(remote_failure_text)
     }
 
+    async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
+        match self.backend.session_agents.resolve_agent(&session_id).await {
+            Ok(_facade) => {
+                self.backend.forward_live_session_events(&session_id);
+                let core_id = CoreSessionId::from(session_id.as_str());
+                match self.backend.agent_host.live_registry().get(&core_id) {
+                    Some(agent) => Ok(serde_json::json!({
+                        "agent": dsh_boot_app_boot::units::u093a::agent_plane_bridge::agent_facts(&agent),
+                    })),
+                    None => Err(serde_json::json!({
+                        "code": "gateway/internal",
+                        "message": "resolved agent is absent from the live registry",
+                        "data": {},
+                    })
+                    .to_string()),
+                }
+            }
+            Err(error) => Ok(serde_json::json!({ "error": error })),
+        }
+    }
+
     async fn open_stream(
         &self,
         operation: &str,
@@ -8246,6 +8270,41 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
                 .session_control_stream()
                 .await
                 .map_err(remote_failure_text)?,
+            "observeEvent" => {
+                let request: dsh_api_session_controller::units::u003::wire::SessionObserveEventRequest =
+                    serde_json::from_value(request)
+                        .map_err(|error| format!("invalid observeEvent request: {error}"))?;
+                let session_id = match &request.address {
+                    SessionAddress::Session { session_id } => session_id.as_str().to_owned(),
+                    SessionAddress::Subagent { child_session_id, .. } => {
+                        child_session_id.as_str().to_owned()
+                    }
+                };
+                self.backend.forward_live_session_events(&session_id);
+                let mut receiver = self.backend.session_events.subscribe();
+                stream! {
+                    yield Ok(Some(serde_json::to_value(
+                        dsh_api_session_controller::units::u003::wire::SessionEventFrame::Ready,
+                    ).unwrap_or(Value::Null)));
+                    loop {
+                        match receiver.recv().await {
+                            Ok((id, event)) => {
+                                if id == session_id {
+                                    yield Ok(Some(serde_json::to_value(
+                                        dsh_api_session_controller::units::u003::wire::SessionEventFrame::Event { event },
+                                    ).unwrap_or(Value::Null)));
+                                }
+                            }
+                            Err(broadcast::error::RecvError::Lagged(_)) => {
+                                yield Err(failure("gateway/internal", "session event stream lagged"));
+                                break;
+                            }
+                            Err(broadcast::error::RecvError::Closed) => break,
+                        }
+                    }
+                }
+                .boxed()
+            }
             other => {
                 return Err(format!(
                     "sessionController stream operation {other} is not yet composed"

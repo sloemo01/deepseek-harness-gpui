@@ -151,6 +151,11 @@ pub trait SessionControllerBackend: Send + Sync {
 
     async fn model_catalog(&self) -> Result<Value, String>;
 
+    /// Resolve or resume one ordinary Session. The oracle returns a tagged
+    /// result rather than throwing, so the success value is either
+    /// `{"agent": facts}` or `{"error": {code, message, details}}`.
+    async fn resolve_agent(&self, session_id: String) -> Result<Value, String>;
+
     /// Open one streaming operation, pumping frames into `sink` until the
     /// stream ends, errors, or the sink's close token cancels. Validation
     /// failures surface as the returned error so they reject the worker's
@@ -250,6 +255,10 @@ impl SessionControllerBridgeService {
 
     pub async fn model_catalog(&self) -> Result<Value, String> {
         self.backend()?.model_catalog().await
+    }
+
+    pub async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
+        self.backend()?.resolve_agent(session_id).await
     }
 
     /// Open one streaming operation. The oracle's async generators validate
@@ -416,6 +425,13 @@ impl SessionControllerBridgeHandler {
                 self.service.events(request).await
             }
             "modelCatalog" => self.service.model_catalog().await,
+            "resolveAgent" => {
+                let session_id = params
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "sessionController resolveAgent requires sessionId".to_owned())?;
+                self.service.resolve_agent(session_id.to_owned()).await
+            }
             "follow" | "control" | "observeEvent" | "observeProjections" | "observeState" => {
                 self.service.open_stream(method, params).await
             }
@@ -439,6 +455,10 @@ impl SessionControllerBridgeHandler {
 
 #[dsh_prelude::async_trait]
 impl JsHostServiceHandler for SessionControllerBridgeHandler {
+    fn worker_exited(&self) {
+        self.service.sweep_streams();
+    }
+
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
         let Some(method) = service.strip_prefix(PREFIX) else {
             return Ok(None);
@@ -592,6 +612,14 @@ mod tests {
 
         async fn model_catalog(&self) -> Result<Value, String> {
             Ok(json!({"groups": []}))
+        }
+
+        async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(json!({"op": "resolveAgent", "sessionId": session_id}));
+            Ok(json!({"agent": {"id": session_id, "scopeKey": "scope-1"}}))
         }
 
         async fn open_stream(

@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
 /// session-header facts plugin code reads synchronously in the oracle.
-fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+pub fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
     let header = agent.header();
     dsh_prelude::serde_json::json!({
         "id": agent.id().to_string(),

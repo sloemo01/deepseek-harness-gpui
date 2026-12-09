@@ -3117,8 +3117,9 @@ function nativeServiceError(text) {
   if (!coded) return new Error(text);
   const error = new Error(coded.message);
   error.code = coded.code;
+  // The oracle's RemoteError carries `details`, never `data`.
   if (coded.data && typeof coded.data === 'object' && Object.keys(coded.data).length > 0) {
-    error.data = coded.data;
+    error.details = coded.data;
   }
   return error;
 }
@@ -6818,6 +6819,22 @@ function makeSessionControllerProjection() {
     modelCatalog() {
       return hostServiceCall('sessionController/modelCatalog', {});
     },
+    async resolveAgent(sessionId) {
+      const result = await hostServiceCall('sessionController/resolveAgent', { sessionId });
+      if (result && result.error) {
+        const failure = new Error(result.error.message ?? 'session resolution failed');
+        if (typeof result.error.code === 'string') failure.code = result.error.code;
+        const details = result.error.details ?? result.error.data;
+        if (details && typeof details === 'object' && Object.keys(details).length > 0) failure.details = details;
+        return { error: failure };
+      }
+      const facts = result && result.agent;
+      if (!facts || typeof facts.id !== 'string') {
+        return { error: Object.assign(new Error('session resolution returned no agent'), { code: 'gateway/internal' }) };
+      }
+      applyAgentFacts(facts);
+      return { agent: mirrorAgent(facts.id) };
+    },
     follow: streamGenerator('follow'),
     control: streamGenerator('control'),
     observeEvent: streamGenerator('observeEvent'),
@@ -9955,7 +9972,7 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'search', 'selectModel', 'updateQueue'])
+  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'resolveAgent', 'search', 'selectModel', 'updateQueue'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'
