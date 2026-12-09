@@ -784,10 +784,10 @@ fn contributions_the_lazy_loader_cannot_stand_in_for_keep_a_host_eager() {
 #[test]
 fn a_client_half_that_overrides_theme_tokens_stays_eager() {
     let plugin = classify_source(
-        r#"export function apply(ctx) {
+        r##"export function apply(ctx) {
   ctx.get("theme").overrideTokens("preset", { accent: "#000" });
   ctx.slots.inject("settings.general.item", () => ctx.slots.register({ id: "p" }, Row));
-}"#,
+}"##,
     );
     assert_eq!(plugin.client_load_mode, ClientLoadMode::Eager, "{:?}", plugin.client_evidence);
     assert!(plugin.client_evidence.contains(&ClientEvidence::ThemeOverride));

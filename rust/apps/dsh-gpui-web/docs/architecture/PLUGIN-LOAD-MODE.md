@@ -391,24 +391,26 @@ This audit asks how often the classifier relaxes a package that should have stay
 
 Each verdict has its own row in `tools/vm-harness/g8/adjudication.jsonl`.
 
-**Two kinds of false.** A *visible* false is a contribution that deferral would drop or delay: a prompt section, route, skill, adapter, tool restriction or theme override. A *strict* false is a side effect at apply that does not change what the user sees, such as `mkdir`, opening a database or log lines.
+**Headline (the pre-registered definition, which is the strict one).** v6 relaxes at least **16.1%** of all relaxed rows when weighted by population. The visible/strict split below was added after the definitions were fixed. A *visible* false is a contribution that deferral would drop or delay: a prompt section, route, skill, adapter, tool restriction or theme override. A *strict-only* false is a side effect at apply that the user does not see, such as `mkdir`, opening a database or log lines.
+
+**Every rate here is a lower bound.** The first hand pass found 19 of the 27 visible lazy falses; the other 8 surfaced only when v7 flipped them. That puts hand-pass recall at about 70%. The deferred pass was lighter still. D13 (an `inject(['commandUi','sessions'])` body at apply) and D23, D31, D34 and D62 (top-level or no-apply bundles) were not read in full before the clones were deleted. The ledger marks each of these rows `examined: partial`.
 
 ### Results for v6 (exact Clopper-Pearson 95% intervals)
 
-| stratum (population) | n | false, visible | false, strict (visible + side effects) |
+| stratum (population) | n | false (strict, pre-registered) | of which visible |
 |---|---|---|---|
 | host_inert (2,565) | 80 | 0 (0.0–4.5%) | 0 |
-| lazy_candidate (1,118) | 70 | 27 = 38.6% (27.2–51.0%) | 31 = 44.3% (32.4–56.7%) |
-| deferred_candidate (965) | 68 + 2 unverifiable | 2 = 2.9% (0.4–10.2%) | 18 = 26.5% (16.5–38.6%) |
+| lazy_candidate (1,118) | 70 | ≥31 = 44.3% (32.4–56.7%) | ≥27 = 38.6% (27.2–51.0%) |
+| deferred_candidate (965) | 68 + 2 unverifiable | ≥18 = 26.5% (16.5–38.6%) | ≥2 = 2.9% (0.4–10.2%) |
 | client_inert (3) | 2 + 1 unverifiable | 0 | 0 |
 
-The combined rates are weighted by population across all four strata. All 31 false lazy candidates were in the lazy_candidate stratum; there were none in host_inert.
+The combined rates are weighted by population across all four strata:
 
-- Visible: **9.9%**.
-- Visible, counting the two unverifiable deferred halves as false: **10.5%**.
-- Strict: **16.1%**.
+- Strict: **≥16.1%**.
+- Visible: **≥9.9%**.
+- Visible, counting the two unverifiable deferred halves as false: **≥10.5%**.
 
-The first hand pass found 19 of the 27 visible lazy falses. The other 8 surfaced when v7 flipped them, and grep then confirmed each one. The auditor missed them because it treats class constructors as apply, does not allowlist `defineTool`, and caps evidence at 6 flags.
+The auditor missed 8 of the 27 visible lazy falses. It treats class constructors as apply, does not allowlist `defineTool`, and caps evidence at 6 flags. Each false row in the ledger has its reason recorded.
 
 ### Fix: classifier v7 (schema 5)
 
@@ -421,21 +423,27 @@ The first hand pass found 19 of the 27 visible lazy falses. The other 8 surfaced
   - `registerAdapter(`
 - The new client evidence `theme-override` matches `.overrideTokens(`.
 - Two tests cover these. A plugin that only registers tools stays lazy.
+- All 31 crate tests pass, and `dsh-native` builds.
 
-After v7, re-classifying the same sample gives:
+These are in-sample re-checks of the same 223 packages:
 
 | | v7 |
 |---|---|
-| lazy_candidate visible falses still lazy | 0 / 27 |
-| lazy_candidate strict-only falses still lazy | 3 / 4 |
-| benign lazy candidates moved to eager | 0 / 39 |
+| visible lazy falses found by hand (independent check) still lazy | 0 / 19 |
+| the 8 found by v7 itself | circular, so not counted as evidence |
+| strict-only lazy falses still lazy | 3 / 4 (L30, L52, L57 stay lazy) |
 | deferred visible falses still deferred | 0 / 2 |
-| deferred strict-only falses still deferred | 16 / 16 (styles, locale, prefs reads; deferral delays them only) |
-| benign deferred halves moved | 0 / 50 |
+| deferred strict-only falses still deferred | 16 / 16 (styles, locale, prefs reads; deferral only delays them) |
+| benign rows moved | 0 (lazy 39, deferred 50). Partly circular: benign was judged with v6 evidence. |
 
-**These numbers are in-sample, so they are optimistic.** The v7 patterns were written after reading this sample, so 0/27 is a recall check, not an estimate of the population rate. The weighted visible rate after v7 is 0.0% on this sample, and 5.9% strict. A fresh held-out sample is needed before quoting a population figure.
+**This is not a population estimate.** The v7 patterns were written after reading this sample, so the numbers above are optimistic.
 
 **Not proven or not covered:**
+
+- No packaged-app proof for v7: no index was regenerated at schema 5 in `DSH.app`, and no `systemPrompt.section` fixture was shown loading eagerly.
+- No v7 market rescan: the populations 2,565 / 1,118 / 965 are v6 counts. Goals 9 and 11 must run on a v7 index.
+- A held-out sample is still needed to measure v7's real false-lazy rate.
+- L52 (`installCli` at apply) and L57 (throws on bad config at apply) are labelled strict-only; either could reasonably be called visible.
 
 - A dynamically built surface name, such as `ctx[name].register`, still escapes the patterns.
 - Strict-only effects stay classified as lazy or deferred on purpose: deferring them delays those effects but loses nothing the user sees.
