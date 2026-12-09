@@ -3849,6 +3849,22 @@ function makeToolsProjection() {
       if (typeof definition.name !== 'string' || definition.name.length === 0) {
         throw new TypeError('tools.register definition requires a name');
       }
+      // Oracle rule (packages/core/tools ToolRegistry.register): a tool must
+      // declare output { schema, render, presentationMeta? }, a positive finite
+      // timeoutMs when present, and may not take the reserved run_code name.
+      const output = definition.output;
+      if (output === undefined || output === null || typeof output !== 'object'
+        || typeof output.render !== 'function'
+        || (output.presentationMeta !== undefined && typeof output.presentationMeta !== 'function')) {
+        throw new TypeError(`tool "${definition.name}" must declare output { schema, render, presentationMeta? }`);
+      }
+      if (definition.timeoutMs !== undefined
+        && (typeof definition.timeoutMs !== 'number' || !Number.isFinite(definition.timeoutMs) || definition.timeoutMs <= 0)) {
+        throw new TypeError(`tool "${definition.name}" timeoutMs must be a positive finite number`);
+      }
+      if (definition.name === 'run_code') {
+        throw new Error('tool name "run_code" is reserved for the PTC mode presentation transport and cannot be registered or shadowed');
+      }
       const activation = activationContext.getStore();
       const key = activation?.commandScope;
       const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
@@ -9428,14 +9444,21 @@ try {
   if ((await sectionsFor(announced))[0]?.text !== '' || (await sectionsFor(2)).length !== 0) {
     throw new Error('file-reference prompts must be local and require read');
   }
-  const removeRead = serviceRegistry.tools.register({ name: 'read' });
+  const removeRead = serviceRegistry.tools.register({ name: 'read', output: { schema: {}, render: () => [] } });
+  let bareRejected = false;
+  try { serviceRegistry.tools.register({ name: 'bare_tool' }); } catch (error) {
+    bareRejected = String(error?.message).includes('must declare output');
+  }
+  if (!bareRejected || serviceRegistry.tools.has('bare_tool')) {
+    throw new Error('a tool without output { render } must be refused as the oracle refuses it');
+  }
   const section = (await sectionsFor(announced))[0];
   if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
     throw new Error('file-reference prompt did not follow read availability');
   }
   removeRead();
   const agents = makeAgentsProjection();
-  const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
+  const removeSearch = serviceRegistry.tools.register({ name: 'web_search', output: { schema: {}, render: () => [] } }, {
     when: async ({ agent, modelSelection }) => {
       await Promise.resolve();
       const initiator = agents.currentInitiator();
@@ -9477,7 +9500,7 @@ try {
   if (tools.checkGuards({ name: 'denied' }) !== undefined) throw new Error('tools.guard disposer must remove the guard');
   installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
   const auth = serviceRegistry.deepseekAuth;
-  const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe' }, {
+  const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe', output: { schema: {}, render: () => [] } }, {
     when: ({ modelSelection }) => {
       const request = { consumer: 'test', route: modelSelection.provider,
         billing: 'auto', accepts: ['api-key', 'account'], destination: { path: '/search' } };

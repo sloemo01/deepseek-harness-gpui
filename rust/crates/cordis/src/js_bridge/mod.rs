@@ -2336,12 +2336,12 @@ mod tests {
     #[tokio::test]
     async fn only_pure_registrations_qualify_for_a_snapshot() {
         let dir = temp_dir("lazy-qualify");
-        let tool = "ctx.tools.register({ name: 'echo_x', description: 'd', parameters: { type: 'object' }, execute: async () => 'x' });";
+        let tool = "ctx.tools.register({ name: 'echo_x', description: 'd', parameters: { type: 'object' }, output: { schema: {}, render: () => [] }, execute: async () => 'x' });";
         for (file, body, qualifies) in [
             ("pure.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} }}"), true),
             ("hook.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.on('agent/pre-step', () => {{}}); }}"), false),
             ("effect.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.effect(() => () => {{}}); }}"), false),
-            ("when.mjs", "export const inject = ['tools'];\nexport function apply(ctx) { ctx.tools.register({ name: 'echo_w', description: 'd', parameters: {}, execute: async () => 'x' }, { when: () => true }); }".to_owned(), false),
+            ("when.mjs", "export const inject = ['tools'];\nexport function apply(ctx) { ctx.tools.register({ name: 'echo_w', description: 'd', parameters: {}, output: { schema: {}, render: () => [] }, execute: async () => 'x' }, { when: () => true }); }".to_owned(), false),
             ("nothing.mjs", "export const inject = ['tools'];\nexport function apply(ctx) {}".to_owned(), false),
         ] {
             fs::write(dir.join(file), body).unwrap();
