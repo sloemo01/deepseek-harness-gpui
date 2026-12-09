@@ -148,6 +148,13 @@ fn oracle_error_text(message: &str) -> String {
     format!("Error: {message}")
 }
 
+fn inventory_failure_diagnostic(message: &str) -> String {
+    oracle_error_text(message)
+        .strip_prefix("Error: ")
+        .expect("oracle error text prefix")
+        .to_owned()
+}
+
 /// Render one inactive row as the oracle's reload diagnostic renders it: no
 /// stack frames, pending services distinct from activation failures.
 pub fn inactive_diagnostic_line(diagnostic: &Diagnostic) -> String {
@@ -248,6 +255,7 @@ pub struct LoaderEntrySnapshot {
     pub is_tree: bool,
     pub fiber_live: bool,
     pub disabled: bool,
+    pub failure_diagnostic: Option<String>,
 }
 
 /// Live loader service published under the oracle `loader` key.
@@ -297,11 +305,24 @@ impl LoaderService {
     }
 
     pub fn mark_fiber_live(&self, id: &str) {
-        self.update(id, |entry| entry.fiber_live = true);
+        self.update(id, |entry| {
+            entry.fiber_live = true;
+            entry.failure_diagnostic = None;
+        });
+    }
+
+    pub fn mark_failure(&self, id: &str, message: &str) {
+        self.update(id, |entry| {
+            entry.fiber_live = false;
+            entry.failure_diagnostic = Some(inventory_failure_diagnostic(message));
+        });
     }
 
     pub fn mark_disabled(&self, id: &str) {
-        self.update(id, |entry| entry.disabled = true);
+        self.update(id, |entry| {
+            entry.disabled = true;
+            entry.failure_diagnostic = None;
+        });
     }
 
     fn remove(&self, id: &str) {
@@ -486,6 +507,7 @@ fn flatten_loader_entries(rows: &[Row]) -> Vec<LoaderEntrySnapshot> {
             is_tree: row.children.is_some(),
             fiber_live: false,
             disabled: false,
+            failure_diagnostic: None,
         });
         if let Some(children) = &row.children {
             for child in children {
@@ -988,6 +1010,7 @@ impl LiveLoader {
                     self.loader.update(&id, |entry| {
                         entry.fiber_live = false;
                         entry.disabled = false;
+                        entry.failure_diagnostic = None;
                     });
                     change.reloaded.push(id);
                 }
@@ -1002,7 +1025,10 @@ impl LiveLoader {
             }
             for id in orphaned {
                 if self.rows.dispose(&id).await {
-                    self.loader.update(&id, |entry| entry.fiber_live = false);
+                    self.loader.update(&id, |entry| {
+                        entry.fiber_live = false;
+                        entry.failure_diagnostic = None;
+                    });
                     change.stopped.push(id);
                 }
             }
@@ -1028,6 +1054,9 @@ impl LiveLoader {
                             is_tree: false,
                             fiber_live: false,
                             disabled: false,
+                            failure_diagnostic: Some(inventory_failure_diagnostic(&format!(
+                                "{error:#}"
+                            ))),
                         });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                         continue;
@@ -1068,6 +1097,7 @@ impl LiveLoader {
                             is_tree: false,
                             fiber_live: true,
                             disabled: false,
+                            failure_diagnostic: None,
                         });
                         change.added.push(row.id);
                     }
@@ -1080,6 +1110,9 @@ impl LiveLoader {
                             is_tree: false,
                             fiber_live: false,
                             disabled: false,
+                            failure_diagnostic: Some(inventory_failure_diagnostic(&format!(
+                                "{error:#}"
+                            ))),
                         });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                     }
@@ -1288,7 +1321,9 @@ async fn activate_with_bridge_provider(
                 None => match resolve(&row, registry, bridge.as_ref()).await {
                     Ok(resolved) => resolved,
                     Err(error) => {
-                        warnings.push(row.diagnostic(format!("{error:#}")));
+                        let message = format!("{error:#}");
+                        loader_service.mark_failure(&row.id, &message);
+                        warnings.push(row.diagnostic(message));
                         continue;
                     }
                 },
@@ -1347,7 +1382,9 @@ async fn activate_with_bridge_provider(
                 }
                 Err(error) => {
                     live_rows.note_failure(&row, true);
-                    warnings.push(row.diagnostic(format!("{error:#}")));
+                    let message = format!("{error:#}");
+                    loader_service.mark_failure(&row.id, &message);
+                    warnings.push(row.diagnostic(message));
                 }
             }
         }
@@ -1456,6 +1493,29 @@ mod tests {
             inactive_diagnostic_line(&pending),
             "consumer (consumer): pending (waiting for services: alpha, beta)"
         );
+    }
+
+    #[test]
+    fn inventory_failure_keeps_the_oracle_apply_error() {
+        let loader = LoaderService::install(vec![LoaderEntrySnapshot {
+            id: "pm-fixture-throw".into(),
+            patch_id: "pm-fixture-throw".into(),
+            name: "pm-fixture-throw".into(),
+            is_tree: false,
+            fiber_live: false,
+            disabled: false,
+            failure_diagnostic: None,
+        }]);
+        loader.mark_failure(
+            "pm-fixture-throw",
+            "mount plugin pm-fixture-throw (pm-fixture-throw): plugin `pm-fixture-throw` (pm-fixture-throw) failed during apply: fixture apply exploded",
+        );
+        assert_eq!(
+            loader.entries()[0].failure_diagnostic.as_deref(),
+            Some("fixture apply exploded")
+        );
+        loader.mark_fiber_live("pm-fixture-throw");
+        assert_eq!(loader.entries()[0].failure_diagnostic, None);
     }
 
     struct Provider;

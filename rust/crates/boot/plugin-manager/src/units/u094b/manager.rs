@@ -2913,13 +2913,21 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
                 } else {
                     format!("include:{local_id}")
                 };
+                let fiber_phase = if entry.fiber_live {
+                    Some(PluginFiberPhase::Active)
+                } else {
+                    entry
+                        .failure_diagnostic
+                        .as_ref()
+                        .map(|_| PluginFiberPhase::Failed)
+                };
                 PluginInfo {
                     entry_id,
                     module_name: entry.name,
                     meta,
                     enabled: !entry.disabled && !group_disabled,
-                    fiber_phase: entry.fiber_live.then_some(PluginFiberPhase::Active),
-                    diagnostic: None,
+                    fiber_phase,
+                    diagnostic: entry.failure_diagnostic,
                     patch_id: None,
                     read_only_reason: None,
                 }
