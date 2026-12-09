@@ -21,11 +21,26 @@
   Native: one global anchor, `DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh/package.json`
   (`config_eval_anchor`, rust/apps/cli/src/profile_resolution.rs:98; applied in node_worker.rs handleEval),
   so the same expression fails with MODULE_NOT_FOUND.
-- dsh-ctxfold (CONFIRMED, hypothesis in item 2 was wrong): both apps resolve `@deepseek-ai/dsh-tools`
+- dsh-ctxfold (symptom measured, mechanism inferred; hypothesis in item 2 was wrong): both apps resolve `@deepseek-ai/dsh-tools`
   to the real module, and both builds of defineTool reject the schema. The difference is timing: in the
   oracle, ctxfold's top-level CommonJS `require('@deepseek-ai/dsh-tools')` throws
-  "Cannot require() ES Module …/dsh-tools/lib/index.js because it is not yet fully loaded" (the host is
-  still evaluating that module when profile plugins load), so the plugin falls back to its identity
+  "Cannot require() ES Module …/dsh-tools/lib/index.js because it is not yet fully loaded" (measured; that
+  the host is still evaluating the module at that moment is inferred from Node's message, not traced), so the plugin falls back to its identity
   defineTool and registers 7 tools. Native loads plugins in a worker after dsh-tools has finished loading,
   so the require succeeds and the strict check throws during apply. A `require` made later, inside
   apply, succeeds in both apps.
+  Decision: not emulated. The oracle desktop pins Electron ^44.11.5, whose Node supports require() of ES
+  modules, so the fallback depends on load order in the oracle-host harness (system Node v24.23.0), not on a
+  resolution rule. Copying it would mean copying a race; reported as a harness limit.
+- dsh-helloworld fix: probe (fromProfileProduct/fromProfileSelf) showed that native's resolution loader serves
+  both product packages and the profile plugin's own package when the anchor is the profile directory, so the
+  `!!js` anchor under a profile is now the profile directory (rust/apps/cli/src/profile_resolution.rs).
+- fork-tree (TRACED, item 3 was not silent): native logs `fork-tree: missing required services: sessionController`
+  (the line names the entry id, which the goal-9 matcher did not look for). Native never provides a
+  JS-visible `sessionController`; `SessionControllerHandle` is defined but provided nowhere outside tests.
+  The plugin calls `list`, `inspect`, `projections` and `rename`. Bridging the Rust session controller to
+  the JS worker is session parity work (goal 10); 1 of 115 sampled plugins needs it.
+- helloworld packaged proof (after the anchor fix): `c1_base.sh` diff of the base home, 249 entries before
+  and after, none changed, no `!!js` failures; the real potterhe/dsh-helloworld row re-run with
+  `c1_recheck.py` is compatible with no failure lines and no "agent preset activation failed"
+  (ledger `recheck-c1.jsonl`).

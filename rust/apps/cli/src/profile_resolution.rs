@@ -87,23 +87,16 @@ pub fn prepare_profile_resolution(
         .collect();
     let resolution_loader = write_resolution_loader(home, &resolution)?;
     let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
-    // Oracle rule: a `!!js` config expression resolves packages through
-    // `createRequire` anchored in the tree that declared the entry. Product
-    // plugins are declared by the installation tree, so absent a materialized
-    // payload root the correct anchor is the installation anchor itself —
-    // resolution from `node_modules/@deepseek-ai/dsh/package.json` walks
-    // directly into the installation's `node_modules`. Anchoring at the
-    // profile directory (the previous fallback) cannot resolve installation
-    // packages because Node never descends into a sibling installation tree.
-    bridge_config.config_eval_anchor = materialized
-        .as_ref()
-        .map(|payload| payload.root.join("package.json"))
-        .or_else(|| {
-            npm_closure
-                .as_ref()
-                .map(|root| root.join("node_modules/@deepseek-ai/dsh/package.json"))
-        })
-        .or_else(|| Some(install_anchor.clone()));
+    // Oracle rule: a `!!js` config expression sees `baseUrl`, the resolution
+    // base of the tree that declared it. Under a profile the oracle mounts one
+    // root tree whose base is the profile directory
+    // (`ctx.baseUrl = dirname(absoluteConfigPath) + '/'`), and every bundle and
+    // user patch is inserted into that tree. Expressions such as
+    // `createRequire(baseUrl).resolve('<profile plugin>/package.json')` must
+    // therefore start from the profile directory; product packages still
+    // resolve from there through the runtime resolution loader's interception
+    // of installation-scope entries.
+    bridge_config.config_eval_anchor = Some(profile_eval_anchor(&composition.directory));
     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
         install_directory: install_directory.to_path_buf(),
@@ -116,6 +109,21 @@ pub fn prepare_profile_resolution(
         resolution,
         bridge,
     })
+}
+
+/// The `baseUrl` a profile tree's `!!js` expressions see: the profile
+/// directory as a directory URL, with its trailing separator, as the oracle
+/// sets it.
+fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
+    let mut anchor = profile_directory.as_os_str().to_owned();
+    if !profile_directory
+        .as_os_str()
+        .to_string_lossy()
+        .ends_with(std::path::MAIN_SEPARATOR)
+    {
+        anchor.push(std::path::MAIN_SEPARATOR_STR);
+    }
+    PathBuf::from(anchor)
 }
 
 pub fn install_anchor(install_directory: &Path) -> PathBuf {
@@ -1127,5 +1135,16 @@ mod tests {
             Some("plain".to_owned())
         );
         assert!(valid_package_root("../escape").is_none());
+    }
+
+    #[test]
+    fn profile_expressions_anchor_at_the_profile_directory() {
+        let anchor = profile_eval_anchor(Path::new("/h/profiles/desktop"));
+        assert_eq!(anchor, PathBuf::from("/h/profiles/desktop/"));
+        assert!(anchor.to_string_lossy().ends_with('/'));
+        assert_eq!(
+            profile_eval_anchor(Path::new("/h/profiles/desktop/")),
+            PathBuf::from("/h/profiles/desktop/")
+        );
     }
 }

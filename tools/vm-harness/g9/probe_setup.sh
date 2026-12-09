@@ -17,6 +17,8 @@ cat > "$F/cordis.patch.yml" <<'Y'
       config:
         anchor: !!js "String(baseUrl)"
         selfFromAnchor: !!js "(() => { try { return process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-g9-probe/package.json') } catch (e) { return 'ERR ' + (e.code || e.message) } })()"
+        fromProfileProduct: !!js "(() => { try { return process.getBuiltinModule('node:module').createRequire(process.env.DSH_HOME + '/profiles/desktop/').resolve('@deepseek-ai/dsh-agent-preset/package.json') } catch (e) { return 'ERR ' + (e.code || e.message) } })()"
+        fromProfileSelf: !!js "(() => { try { return process.getBuiltinModule('node:module').createRequire(process.env.DSH_HOME + '/profiles/desktop/').resolve('dsh-g9-probe/package.json') } catch (e) { return 'ERR ' + (e.code || e.message) } })()"
 Y
 cat > "$F/index.js" <<'JS'
 const { writeFileSync } = require('node:fs')
