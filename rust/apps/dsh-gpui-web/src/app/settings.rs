@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use dsh_client_ui_settings_general::units::u158a::nav_icon_glyph;
 use dsh_client_ui_settings_general::units::u158b::general_controls::{
     BusyEnterBehavior, CollapseTiming, FULL_ACCESS_PRESET, FoldedReplies, FontRole,
     GeneralControlAvailability, GeneralControlIntent, GeneralControlKind, GeneralControlRow,
@@ -29,7 +30,7 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use super::{Hero, press};
+use super::{Hero, plugin_bridge::PluginSection, press};
 use crate::transport;
 
 const THEME_NAMESPACE: &str = "ui-theme";
@@ -68,10 +69,115 @@ mod tests {
         let frame = settings_frame(size(px(32.0), px(32.0)), 68.0);
         assert_eq!(frame.size, size(px(0.0), px(0.0)));
     }
+
+    fn plugin_section(id: &str) -> PluginSection {
+        PluginSection {
+            id: id.to_owned(),
+            label: format!("{id} label"),
+        }
+    }
+
+    fn nav_ids(rows: &[SettingsNavRow]) -> Vec<&str> {
+        rows.iter().map(|row| row.target.id()).collect()
+    }
+
+    #[test]
+    fn fixed_sections_carry_the_oracle_orders() {
+        let rows: Vec<_> = Section::ALL
+            .iter()
+            .map(|section| (section.id(), section.order()))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("account", -10),
+                ("general", 0),
+                ("models", 10),
+                ("plugins", 15),
+                ("agent-presets", 20),
+                ("remote-connection", 25),
+            ]
+        );
+    }
+
+    #[test]
+    fn navigation_places_default_order_plugin_rows_after_general() {
+        let plugins = vec![plugin_section("zeta"), plugin_section("alpha")];
+        let rows = project_settings_nav_rows(false, &plugins);
+        assert_eq!(
+            nav_ids(&rows),
+            vec![
+                "general",
+                "zeta",
+                "alpha",
+                "models",
+                "plugins",
+                "agent-presets",
+                "remote-connection",
+            ]
+        );
+    }
+
+    #[test]
+    fn navigation_shows_account_first_only_while_signed_in() {
+        assert_eq!(
+            nav_ids(&project_settings_nav_rows(true, &[])),
+            vec![
+                "account",
+                "general",
+                "models",
+                "plugins",
+                "agent-presets",
+                "remote-connection",
+            ]
+        );
+        assert_eq!(
+            nav_ids(&project_settings_nav_rows(false, &[])),
+            vec![
+                "general",
+                "models",
+                "plugins",
+                "agent-presets",
+                "remote-connection",
+            ]
+        );
+    }
+
+    #[test]
+    fn navigation_glyphs_follow_the_oracle_fallback_map() {
+        assert_eq!(
+            SettingsNavTarget::Native(Section::Account).glyph(),
+            "user-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Native(Section::Models).glyph(),
+            "data-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Native(Section::Plugins).glyph(),
+            "personalization-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Native(Section::AgentPresets).glyph(),
+            "agent-preset-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Native(Section::RemoteConnection).glyph(),
+            "remote-connection-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Plugin(plugin_section("archived-sessions")).glyph(),
+            "archive-outline"
+        );
+        assert_eq!(
+            SettingsNavTarget::Plugin(plugin_section("community-section")).glyph(),
+            "settings-outline"
+        );
+    }
 }
 
 /// Settings navigation sections in oracle order.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Section {
     General,
     Models,
@@ -92,15 +198,31 @@ impl Section {
         Self::RemoteConnection,
     ];
 
-    fn glyph(self) -> &'static str {
+    fn id(self) -> &'static str {
         match self {
-            Self::Account => "user-outline",
-            Self::General => "settings-outline",
-            Self::Models => "data-outline",
-            Self::Plugins => "personalization-outline",
-            Self::AgentPresets => "agent-preset-outline",
-            Self::RemoteConnection => "remote-connection-outline",
+            Self::Account => "account",
+            Self::General => "general",
+            Self::Models => "models",
+            Self::Plugins => "plugins",
+            Self::AgentPresets => "agent-presets",
+            Self::RemoteConnection => "remote-connection",
         }
+    }
+
+    /// The oracle `settings.section` registration order value.
+    fn order(self) -> i32 {
+        match self {
+            Self::Account => -10,
+            Self::General => 0,
+            Self::Models => 10,
+            Self::Plugins => 15,
+            Self::AgentPresets => 20,
+            Self::RemoteConnection => 25,
+        }
+    }
+
+    fn glyph(self) -> &'static str {
+        nav_icon_glyph(self.id())
     }
 
     fn label(self, cx: &App) -> SharedString {
@@ -113,6 +235,100 @@ impl Section {
             Self::RemoteConnection => cx.t("remoteConnection", "title"),
         }
     }
+}
+
+/// One row target in Settings navigation: a natively rendered product section
+/// or a plugin-registered `settings.section` surface.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SettingsNavTarget {
+    Native(Section),
+    Plugin(PluginSection),
+}
+
+impl SettingsNavTarget {
+    fn id(&self) -> &str {
+        match self {
+            Self::Native(section) => section.id(),
+            Self::Plugin(section) => &section.id,
+        }
+    }
+
+    fn active(&self, settings: &Settings) -> bool {
+        match self {
+            Self::Native(section) => settings.plugin.is_none() && settings.section == *section,
+            Self::Plugin(section) => settings.plugin.as_deref() == Some(section.id.as_str()),
+        }
+    }
+
+    fn element_id(&self) -> String {
+        match self {
+            Self::Native(section) => format!("settings-nav-{}", *section as u8),
+            Self::Plugin(section) => format!("settings-nav-plugin-{}", section.id),
+        }
+    }
+
+    /// The oracle first renders a matching `settings.section.icon` contribution.
+    /// That slot is still unhosted by the GPUI bridge, so native reproduces the
+    /// shell's documented fallback: the known-id glyph map, then the settings gear.
+    fn glyph(&self) -> &'static str {
+        match self {
+            Self::Native(section) => section.glyph(),
+            Self::Plugin(section) => nav_icon_glyph(&section.id),
+        }
+    }
+
+    fn label(&self, cx: &App) -> SharedString {
+        match self {
+            Self::Native(section) => section.label(cx),
+            Self::Plugin(section) => SharedString::from(section.label.clone()),
+        }
+    }
+}
+
+/// A navigation row before label localization. `sequence` preserves the
+/// oracle's stable tie order inside the registration classes the native shell
+/// can observe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SettingsNavRow {
+    target: SettingsNavTarget,
+    order: i32,
+    sequence: usize,
+}
+
+/// Merge native and plugin sections into the oracle's ascending-order nav.
+///
+/// The runtime answers plugin sections already sorted by their real `order`,
+/// but the existing bridge row type drops that number. Until the surface carries
+/// it, applying the slot contract's default (`0`) is the only non-invented
+/// absolute position: exact for registrations that omit `order`, and stable in
+/// the runtime's relative order for registrations that set one.
+fn project_settings_nav_rows(
+    signed_in: bool,
+    plugin_sections: &[PluginSection],
+) -> Vec<SettingsNavRow> {
+    let mut rows: Vec<_> = Section::ALL
+        .into_iter()
+        .enumerate()
+        .filter_map(|(sequence, section)| {
+            (section != Section::Account || signed_in).then_some(SettingsNavRow {
+                target: SettingsNavTarget::Native(section),
+                order: section.order(),
+                sequence,
+            })
+        })
+        .collect();
+    rows.extend(
+        plugin_sections
+            .iter()
+            .enumerate()
+            .map(|(index, section)| SettingsNavRow {
+                target: SettingsNavTarget::Plugin(section.clone()),
+                order: 0,
+                sequence: Section::ALL.len() + index,
+            }),
+    );
+    rows.sort_by_key(|row| (row.order, row.sequence));
+    rows
 }
 
 pub(super) struct Settings {
@@ -815,6 +1031,9 @@ impl Hero {
 
     fn settings_nav(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        let plugin_sections = super::plugin_bridge::sections();
+        let rows =
+            project_settings_nav_rows(self.account.ui.read(cx).signed_in(), &plugin_sections);
         div()
             .flex()
             .flex_col()
@@ -823,15 +1042,14 @@ impl Hero {
             .w(px(212.0))
             .pt(px(10.0))
             .px(px(12.0))
-            .children(Section::ALL.into_iter().filter(|section| {
-                *section != Section::Account || self.account.ui.read(cx).signed_in()
-            }).map(|section| {
-                let active = self.settings.plugin.is_none() && self.settings.section == section;
+            .children(rows.into_iter().map(|row| {
+                let target = row.target;
+                let active = target.active(&self.settings);
+                let element_id = target.element_id();
+                let glyph = target.glyph();
+                let label = target.label(cx);
                 div()
-                    .id(SharedString::from(format!(
-                        "settings-nav-{}",
-                        section as u8
-                    )))
+                    .id(SharedString::from(element_id))
                     .flex()
                     .items_center()
                     .gap(px(8.0))
@@ -845,69 +1063,41 @@ impl Hero {
                     .when(!active, |row| {
                         row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     })
-                    .on_click(cx.listener(move |hero, _, window, cx| {
-                        // The oracle's Plugins entry is a link to the Plugins page.
-                        if section == Section::Plugins {
-                            hero.close_settings(window, cx);
-                            hero.open_panel(super::pages::Panel::Plugins, window, cx);
-                            return;
+                    .on_click(cx.listener(move |hero, _, window, cx| match &target {
+                        SettingsNavTarget::Native(section) => {
+                            let section = *section;
+                            // The oracle's Plugins entry is a link to the Plugins page.
+                            if section == Section::Plugins {
+                                hero.close_settings(window, cx);
+                                hero.open_panel(super::pages::Panel::Plugins, window, cx);
+                                return;
+                            }
+                            let changed = hero.settings.plugin.take().is_some()
+                                || hero.settings.section != section;
+                            if changed {
+                                hero.settings.remote.stop_pairing_poll();
+                            }
+                            hero.settings.section = section;
+                            hero.settings.menu = None;
+                            if section == Section::Models {
+                                hero.settings
+                                    .models
+                                    .update(cx, |models, cx| models.refresh_if_loaded(cx));
+                            }
+                            if changed && section == Section::RemoteConnection {
+                                hero.load_remote(window, cx);
+                            }
+                            cx.notify();
                         }
-                        let changed = hero.settings.plugin.take().is_some()
-                            || hero.settings.section != section;
-                        if changed {
+                        SettingsNavTarget::Plugin(section) => {
                             hero.settings.remote.stop_pairing_poll();
+                            hero.settings.plugin = Some(section.id.clone());
+                            hero.settings.menu = None;
+                            cx.notify();
                         }
-                        hero.settings.section = section;
-                        hero.settings.menu = None;
-                        if section == Section::Models {
-                            hero.settings
-                                .models
-                                .update(cx, |models, cx| models.refresh_if_loaded(cx));
-                        }
-                        if changed && section == Section::RemoteConnection {
-                            hero.load_remote(window, cx);
-                        }
-                        cx.notify();
                     }))
-                    .child(
-                        icon(section.glyph())
-                            .medium()
-                            .size(16.0)
-                            .color(p.alias_label_primary),
-                    )
-                    .child(section.label(cx))
-            }))
-            .children(super::plugin_bridge::sections().into_iter().map(|section| {
-                let active = self.settings.plugin.as_deref() == Some(section.id.as_str());
-                let id = section.id.clone();
-                div()
-                    .id(SharedString::from(format!("settings-nav-plugin-{}", section.id)))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .h(px(40.0))
-                    .pl(px(12.0))
-                    .rounded(px(10.0))
-                    .cursor_pointer()
-                    .text_size(px(14.0))
-                    .line_height(px(22.0))
-                    .when(active, |row| row.bg(p.specific_sidebar_nav_item_active))
-                    .when(!active, |row| {
-                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    })
-                    .on_click(cx.listener(move |hero, _, _, cx| {
-                        hero.settings.remote.stop_pairing_poll();
-                        hero.settings.plugin = Some(id.clone());
-                        hero.settings.menu = None;
-                        cx.notify();
-                    }))
-                    .child(
-                        icon("personalization-outline")
-                            .medium()
-                            .size(16.0)
-                            .color(p.alias_label_primary),
-                    )
-                    .child(SharedString::from(section.label))
+                    .child(icon(glyph).medium().size(16.0).color(p.alias_label_primary))
+                    .child(label)
             }))
     }
 
