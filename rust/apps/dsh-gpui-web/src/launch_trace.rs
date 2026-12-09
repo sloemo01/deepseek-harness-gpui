@@ -48,6 +48,7 @@ pub fn mark(event: &str) {
         .map(|duration| duration.as_millis())
         .unwrap_or_default();
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{{\"event\":\"{event}\",\"time\":{millis}}}");
+        let row = format!("{{\"event\":\"{event}\",\"time\":{millis}}}\n");
+        let _ = file.write_all(row.as_bytes());
     }
 }

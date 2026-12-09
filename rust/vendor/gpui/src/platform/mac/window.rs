@@ -2281,12 +2281,9 @@ extern "C" fn close_window(this: &Object, _: Sel) {
     }
 }
 
-/// The view's backing layer, set up as gpui's Metal renderer set it up.
+/// The view's backing layer. The renderer assigns its Metal device before first use.
 fn new_layer() -> metal::MetalLayer {
     let layer = metal::MetalLayer::new();
-    if let Some(device) = metal::Device::system_default() {
-        layer.set_device(&device);
-    }
     layer.set_pixel_format(metal::MTLPixelFormat::BGRA8Unorm);
     layer.set_opaque(false);
     layer.set_maximum_drawable_count(3);
@@ -2304,19 +2301,20 @@ fn new_layer() -> metal::MetalLayer {
 
 /// Create the `wgpu` device on the window's layer. Without one the window
 /// draws nothing, so the error is logged loudly.
-#[derive(Clone, Copy)]
-struct SendLayer(*mut c_void);
-unsafe impl Send for SendLayer {}
-
-fn build_gpu_renderer(size: Size<DevicePixels>, layer: *mut c_void) -> anyhow::Result<GpuRenderer> {
+fn build_gpu_renderer(
+    size: Size<DevicePixels>,
+    layer: metal::MetalLayer,
+) -> anyhow::Result<GpuRenderer> {
     let instance = ::wgpu::Instance::new(::wgpu::InstanceDescriptor {
         backends: ::wgpu::Backends::METAL,
         ..::wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    // SAFETY: the layer is the window's backing layer, held by the window
-    // state, which also holds the surface.
+    // SAFETY: the layer is the window's backing layer. This strong reference
+    // keeps it alive until the surface retains it here.
     let surface = unsafe {
-        instance.create_surface_unsafe(::wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
+        instance.create_surface_unsafe(::wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(
+            layer.as_ptr() as *mut std::ffi::c_void,
+        ))
     }?;
     futures::executor::block_on(GpuRenderer::new(&instance, surface, size))
 }
@@ -2346,13 +2344,13 @@ fn start_gpu_renderer(window: &MacWindow) {
         let state = window.0.lock();
         (
             state.content_size().to_device_pixels(state.scale_factor()),
-            SendLayer(state.layer.as_ptr() as *mut c_void),
+            state.layer.clone(),
         )
     };
     let window_state = window.0.clone();
+    let thread_layer = layer.clone();
     let init = move || {
-        let layer = layer;
-        let result = build_gpu_renderer(size, layer.0);
+        let result = build_gpu_renderer(size, thread_layer);
         mark_launch_event("gpu.init.ready");
         install_gpu_renderer(&window_state, result);
         mark_launch_event("gpu.init.installed");
@@ -2362,7 +2360,7 @@ fn start_gpu_renderer(window: &MacWindow) {
         .spawn(init)
     {
         log::error!("gpui renderer: initialization thread failed: {error}");
-        let result = build_gpu_renderer(size, layer.0);
+        let result = build_gpu_renderer(size, layer);
         install_gpu_renderer(&window.0, result);
     }
 }
