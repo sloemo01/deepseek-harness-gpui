@@ -1,0 +1,24 @@
+{
+  "artifacts": [
+    {
+      "hook": "session-jsonl",
+      "id": "alpha-store",
+      "identityBindings": {
+        "session.alpha": "session-11111111-1111-4111-8111-111111111111"
+      },
+      "path": "$DURABLE",
+      "pathMap": {
+        "$HOME": "/Users/devin/dsh-test/session-parity/oracle/home",
+        "$SESSIONS_ROOT": "/Users/devin/dsh-test/session-parity/oracle/home/sessions",
+        "$WORKSPACE": "/Users/devin/dsh-test/session-parity/oracle/home/workspace"
+      },
+      "required": true
+    }
+  ],
+  "proofPlanFormat": "dsh.session-proof-plan/v1",
+  "roots": {
+    "DURABLE": "durable/oracle"
+  },
+  "scenarioId": "sessions.open.cold",
+  "side": "oracle"
+}

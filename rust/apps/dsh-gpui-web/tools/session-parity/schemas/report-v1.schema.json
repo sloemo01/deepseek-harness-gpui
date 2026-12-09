@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh.local/schemas/session-parity-report-v1.json",
+  "title": "DSH Session parity report v1",
+  "type": "object",
+  "required": ["reportFormat", "scenarioId", "verdict", "operations", "captureDiagnostics"],
+  "properties": {
+    "reportFormat": { "const": "dsh.session-parity.report/v1" },
+    "scenarioId": { "type": "string" },
+    "verdict": { "enum": ["match", "mismatch", "not-comparable", "missing-capture", "harness-error"] },
+    "writtenCause": { "type": "object" },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "verdict", "diffs"],
+        "properties": {
+          "operation": { "type": "string" },
+          "verdict": { "enum": ["match", "mismatch"] },
+          "diffs": { "type": "array", "items": { "$ref": "#/$defs/diff" } }
+        },
+        "additionalProperties": true
+      }
+    },
+    "captureDiagnostics": { "type": "array", "items": { "$ref": "#/$defs/diff" } }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "diff": {
+      "type": "object",
+      "required": ["path", "message", "oracle", "native"],
+      "properties": {
+        "path": { "type": "string" },
+        "message": { "type": "string" },
+        "oracle": { "type": "string" },
+        "native": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

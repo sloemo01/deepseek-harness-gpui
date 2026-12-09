@@ -1,0 +1,42 @@
+{
+  "artifacts": [
+    {
+      "bytes": 2796,
+      "hook": "session-jsonl",
+      "id": "alpha-store",
+      "path": "$DURABLE",
+      "required": true,
+      "sha256Raw": "a63e64f56a1db85e8ef54e17a36bc00bb7299927f3ec6e26875251b1bfd79b27",
+      "status": "ok",
+      "summary": {
+        "canonicalSha256": "43277d0f388ba838e1a4567b31608c5854dee195b65e81c39d27ca5ebaf8df61",
+        "container": "jsonl",
+        "eventCount": 12,
+        "firstSeq": 0,
+        "header": {
+          "hasCwd": true,
+          "hasParentSession": false,
+          "isSeeded": false,
+          "origin": null,
+          "version": 4
+        },
+        "lastSeq": 11,
+        "lineCount": 13,
+        "normalizationDiagnostics": [],
+        "seqsStrictlyIncreasing": true,
+        "typeCounts": {
+          "assistant/message": 2,
+          "step/end": 2,
+          "step/start": 2,
+          "turn/end": 2,
+          "turn/start": 2,
+          "user/message": 2
+        }
+      }
+    }
+  ],
+  "proofManifestFormat": "dsh.session-proof-manifest/v1",
+  "scenarioId": "sessions.open.cold",
+  "side": "oracle",
+  "status": "ok"
+}
