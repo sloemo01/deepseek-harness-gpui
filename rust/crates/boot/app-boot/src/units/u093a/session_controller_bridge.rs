@@ -21,7 +21,7 @@
 use std::sync::{Arc, OnceLock};
 
 use dsh_api_session_controller::units::u003::wire::{
-    SessionCancelRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
+    SessionCancelRequest, SessionForkRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
 };
 use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
 use dsh_cordis::{Context, Plugin};
@@ -51,6 +51,8 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String>;
 
     async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String>;
+
+    async fn fork(&self, request: SessionForkRequest) -> Result<Value, String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -102,6 +104,10 @@ impl SessionControllerBridgeService {
     pub async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
         self.backend()?.cancel(request).await
     }
+
+    pub async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
+        self.backend()?.fork(request).await
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -133,6 +139,10 @@ impl SessionControllerBridgeHandler {
             "cancel" => {
                 let request = from_json(params, "sessionController cancel request")?;
                 self.service.cancel(request).await
+            }
+            "fork" => {
+                let request = from_json(params, "sessionController fork request")?;
+                self.service.fork(request).await
             }
             other => Err(format!("unknown sessionController operation {other}")),
         }
@@ -252,6 +262,15 @@ mod tests {
                 "sessionId": request.session_id.as_str(),
             }));
             Ok(json!({"accepted": true}))
+        }
+
+        async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({
+                "op": "fork",
+                "sessionId": request.session_id.as_str(),
+                "atSeq": request.at_seq,
+            }));
+            Ok(json!({"sessionId": "s-1-fork"}))
         }
     }
 

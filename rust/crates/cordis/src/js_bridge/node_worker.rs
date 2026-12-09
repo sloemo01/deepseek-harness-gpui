@@ -6770,6 +6770,9 @@ function makeSessionControllerProjection() {
     cancel(request) {
       return hostServiceCall('sessionController/cancel', request);
     },
+    fork(request) {
+      return hostServiceCall('sessionController/fork', request);
+    },
   };
 }
 
@@ -9873,14 +9876,15 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['cancel', 'list', 'projections', 'prompt', 'rename'])
+  if (!sameJson(Object.keys(controller).sort(), ['cancel', 'fork', 'list', 'projections', 'prompt', 'rename'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'
       || typeof controller.prompt !== 'function'
       || typeof controller.cancel !== 'function'
+      || typeof controller.fork !== 'function'
       || 'inspect' in controller) {
-    throw new Error('sessionController must expose exactly list, projections, rename, prompt, and cancel, without inspect');
+    throw new Error('sessionController must expose exactly the projected request operations, without inspect');
   }
 
   const calls = [];

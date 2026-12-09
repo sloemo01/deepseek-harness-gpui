@@ -8163,6 +8163,13 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .await
             .map_err(remote_failure_text)
     }
+
+    async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
+        self.backend
+            .session_fork(request)
+            .await
+            .map_err(remote_failure_text)
+    }
 }
 
 fn remote_failure_text(error: RemoteFailure) -> String {
