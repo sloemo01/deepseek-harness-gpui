@@ -3710,6 +3710,436 @@ function makeAgentTeamsProjection() {
 }
 
 // ---------------------------------------------------------------------------
+// Registration-time JSON Schema subset validation.
+//
+// Worker plugins execute in JavaScript, so the bridge cannot delegate this
+// author-error check to serde_json without losing the oracle's realm rules.
+// This is a worker-local transliteration of packages/core/tools/src/json-schema.ts:
+// it validates only the schema subset accepted at tools.register time, collects
+// violations iteratively (deep schemas must not depend on the JS call stack),
+// and rejects lossy/exotic data rather than accepting keywords the runtime will
+// not enforce.
+// ---------------------------------------------------------------------------
+
+class HarnessError extends Error {
+  constructor(message, code, options) {
+    super(message, options);
+    this.code = code;
+    this.name = new.target.name;
+  }
+}
+
+class JsonSchemaError extends HarnessError {
+  constructor(violations) {
+    super(`unsupported JSON schema: ${violations.join('; ')}`, 'UNSUPPORTED_SCHEMA');
+    this.name = 'JsonSchemaError';
+    this.violations = violations;
+  }
+}
+
+const CONSTRAINT_KEYWORDS = new Set([
+  'type',
+  'oneOf',
+  'properties',
+  'required',
+  'additionalProperties',
+  'items',
+  'enum',
+  'const',
+]);
+const ANNOTATION_KEYWORDS = new Set(['description', 'title', 'default', 'examples']);
+const SCHEMA_TYPES = ['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'];
+const ONE_OF_SIBLING_KEYWORDS = ['properties', 'required', 'additionalProperties', 'items', 'enum', 'const'];
+
+function assertNever(value, context) {
+  const rendered = JSON.stringify(value) ?? String(value);
+  throw new Error(`unreachable variant${context ? ` in ${context}` : ''}: ${rendered}`);
+}
+
+// The schema-record check mirrors the oracle exactly. In particular it accepts
+// intrinsics from another vm realm but rejects forged prototypes, class
+// instances, arrays, hidden keys, and symbol-keyed records.
+function hasSchemaIntrinsicConstructor(prototype, name) {
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
+  const constructor = descriptor?.value;
+  if (typeof constructor !== 'function') return false;
+  try {
+    return constructor.name === name
+      && constructor.prototype === prototype
+      && Function.prototype.toString.call(constructor) === `function ${name}() { [native code] }`;
+  } catch {
+    return false;
+  }
+}
+
+function isSchemaIntrinsicObjectPrototype(value) {
+  return Object.getPrototypeOf(value) === null && hasSchemaIntrinsicConstructor(value, 'Object');
+}
+
+function isPlainJsonRecord(value) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === null
+      || typeof prototype === 'object' && isSchemaIntrinsicObjectPrototype(prototype);
+  } catch {
+    return false;
+  }
+}
+
+function hasPlainSchemaArrayPrototype(value) {
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(prototype) || !hasSchemaIntrinsicConstructor(prototype, 'Array')) return false;
+  const objectPrototype = Object.getPrototypeOf(prototype);
+  return typeof objectPrototype === 'object'
+    && objectPrototype !== null
+    && isSchemaIntrinsicObjectPrototype(objectPrototype);
+}
+
+function hasOnlyEnumerableStringKeys(value) {
+  try {
+    return Reflect.ownKeys(value)
+      .every(key => typeof key === 'string' && Object.prototype.propertyIsEnumerable.call(value, key));
+  } catch {
+    return false;
+  }
+}
+
+function isJsonSchemaRecord(value) {
+  return isPlainJsonRecord(value) && hasOnlyEnumerableStringKeys(value);
+}
+
+function isPlainJsonArray(value) {
+  if (!Array.isArray(value)) return false;
+  try {
+    if (!hasPlainSchemaArrayPrototype(value) || Reflect.ownKeys(value).length !== value.length + 1) return false;
+    for (let index = 0; index < value.length; index++) {
+      if (!Object.hasOwn(value, index)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Lossless JSON annotation validation is the realm-agnostic iterative walker
+// from packages/util/values/src/index.ts. Its constructor identity comparison
+// intentionally follows the host engine representation; the schema subset
+// checker above intentionally follows the oracle's fixed native-source string.
+function hasJsonIntrinsicConstructor(prototype, name) {
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
+  const constructor = descriptor?.value;
+  if (typeof constructor !== 'function') return false;
+  try {
+    return constructor.name === name
+      && constructor.prototype === prototype
+      && Function.prototype.toString.call(constructor) === Function.prototype.toString.call(name === 'Array' ? Array : Object);
+  } catch {
+    return false;
+  }
+}
+
+function isJsonIntrinsicObjectPrototype(value) {
+  return Object.getPrototypeOf(value) === null && hasJsonIntrinsicConstructor(value, 'Object');
+}
+
+function hasPlainJsonArrayPrototype(value) {
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(prototype) || !hasJsonIntrinsicConstructor(prototype, 'Array')) return false;
+  const objectPrototype = Object.getPrototypeOf(prototype);
+  return typeof objectPrototype === 'object'
+    && objectPrototype !== null
+    && isJsonIntrinsicObjectPrototype(objectPrototype);
+}
+
+function hasPlainJsonObjectPrototype(value) {
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null
+    || typeof prototype === 'object' && isJsonIntrinsicObjectPrototype(prototype);
+}
+
+function enumerableJsonStringKeys(value) {
+  const keys = Reflect.ownKeys(value);
+  if (keys.some(key => typeof key !== 'string' || !Object.prototype.propertyIsEnumerable.call(value, key))) return undefined;
+  return keys;
+}
+
+function walkJsonValue(value, detach) {
+  const ancestors = new Set();
+  let root;
+  let parent;
+  const assign = (item) => {
+    if (parent === undefined) {
+      if (detach) root = item;
+    } else if (parent.kind === 'array') {
+      if (parent.target !== undefined) parent.target[parent.key] = item;
+    } else if (parent.target !== undefined) {
+      Object.defineProperty(parent.target, parent.key, {
+        value: item,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+  };
+
+  const frames = [];
+  let current = value;
+  for (;;) {
+    if (current === null) {
+      assign(null);
+    } else if (typeof current === 'boolean' || typeof current === 'string') {
+      assign(current);
+    } else if (typeof current === 'number') {
+      if (!Number.isFinite(current) || Object.is(current, -0)) return undefined;
+      assign(current);
+    } else {
+      if (typeof current !== 'object') return undefined;
+      if (ancestors.has(current)) return undefined;
+      if (Array.isArray(current)) {
+        if (!hasPlainJsonArrayPrototype(current)) return undefined;
+        const length = current.length;
+        if (Reflect.ownKeys(current).length !== length + 1) return undefined;
+        const target = detach ? [] : undefined;
+        if (target !== undefined) assign(target);
+        let indices;
+        if (!Number.isInteger(length)) {
+          indices = [];
+          for (let index = length - 1; index >= 0; index--) indices.push(index);
+        }
+        frames.push({ kind: 'array', source: current, length: indices?.length ?? length, index: 0, key: 0, indices, target });
+      } else {
+        if (!hasPlainJsonObjectPrototype(current)) return undefined;
+        const keys = enumerableJsonStringKeys(current);
+        if (keys === undefined) return undefined;
+        const target = detach ? {} : undefined;
+        if (target !== undefined) assign(target);
+        frames.push({ kind: 'object', source: current, keys, index: 0, key: '', target });
+      }
+      ancestors.add(current);
+    }
+
+    for (;;) {
+      const frame = frames.at(-1);
+      if (frame === undefined) return detach ? root : true;
+      const length = frame.kind === 'array' ? frame.length : frame.keys.length;
+      if (frame.index >= length) {
+        ancestors.delete(frame.source);
+        frames.pop();
+        continue;
+      }
+      const index = frame.index++;
+      parent = frame;
+      if (frame.kind === 'array') {
+        const key = frame.indices === undefined ? index : frame.indices[frame.indices.length - index - 1];
+        if (key === undefined) return undefined;
+        if (!Object.prototype.hasOwnProperty.call(frame.source, key)) return undefined;
+        frame.key = key;
+        current = frame.source[key];
+      } else {
+        const key = frame.keys[index];
+        if (key === undefined) return undefined;
+        frame.key = key;
+        current = frame.source[key];
+      }
+      break;
+    }
+  }
+}
+
+function isJsonValue(value) {
+  return walkJsonValue(value, false) === true;
+}
+
+function isJsonNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0);
+}
+
+function scalarMatches(type, value) {
+  switch (type) {
+    case 'string': return typeof value === 'string';
+    case 'number': return isJsonNumber(value);
+    case 'integer': return isJsonNumber(value) && Number.isInteger(value);
+    case 'boolean': return typeof value === 'boolean';
+    case 'null': return value === null;
+    default: return assertNever(type, 'JsonSchemaType');
+  }
+}
+
+function checkObjectSchemaTail(node, path, properties, violations) {
+  const hasRequired = Object.hasOwn(node, 'required');
+  const required = hasRequired ? node.required : undefined;
+  if (hasRequired) {
+    if (!isPlainJsonArray(required) || required.some(entry => typeof entry !== 'string')) {
+      violations.push(`${path}.required must be an array of strings`);
+    } else {
+      const declared = isJsonSchemaRecord(properties) ? properties : {};
+      for (const key of required) {
+        if (!Object.hasOwn(declared, key)) violations.push(`${path}.required names "${key}" which is not in properties`);
+      }
+    }
+  }
+  if (Object.hasOwn(node, 'additionalProperties') && typeof node.additionalProperties !== 'boolean') {
+    violations.push(`${path}.additionalProperties must be a boolean`);
+  }
+}
+
+function checkSchemaNode(root, rootPath, violations, seen) {
+  const tasks = [{ kind: 'enter', node: root, path: rootPath }];
+  for (let task = tasks.pop(); task !== undefined; task = tasks.pop()) {
+    if (task.kind === 'leave') {
+      seen.delete(task.node);
+      continue;
+    }
+    if (task.kind === 'one-of-tail') {
+      for (const key of ONE_OF_SIBLING_KEYWORDS) {
+        if (Object.hasOwn(task.node, key)) violations.push(`${task.path}.${key} is not supported beside oneOf`);
+      }
+      continue;
+    }
+    if (task.kind === 'object-tail') {
+      checkObjectSchemaTail(task.node, task.path, task.properties, violations);
+      continue;
+    }
+
+    const { node, path } = task;
+    if (!isJsonSchemaRecord(node)) {
+      violations.push(`${path} must be a schema object`);
+      continue;
+    }
+    if (seen.has(node)) {
+      violations.push(`${path} is circular`);
+      continue;
+    }
+    seen.add(node);
+    tasks.push({ kind: 'leave', node });
+
+    for (const key of Object.keys(node)) {
+      if (CONSTRAINT_KEYWORDS.has(key)) continue;
+      if (ANNOTATION_KEYWORDS.has(key)) {
+        try {
+          if (!isJsonValue(node[key])) violations.push(`${path}.${key} annotation must be lossless JSON data`);
+        } catch {
+          violations.push(`${path}.${key} annotation must be lossless JSON data`);
+        }
+        continue;
+      }
+      violations.push(`${path}.${key} is not a supported keyword (subset: type/oneOf/properties/required/additionalProperties/items/enum/const + annotations)`);
+    }
+    if (Object.hasOwn(node, 'description') && typeof node.description !== 'string') {
+      violations.push(`${path}.description must be a string`);
+    }
+    if (Object.hasOwn(node, 'title') && typeof node.title !== 'string') {
+      violations.push(`${path}.title must be a string`);
+    }
+
+    const hasType = Object.hasOwn(node, 'type');
+    const hasOneOf = Object.hasOwn(node, 'oneOf');
+    if (hasType && hasOneOf) {
+      violations.push(`${path} cannot declare both type and oneOf`);
+      continue;
+    }
+    if (!hasType && !hasOneOf) {
+      for (const key of ONE_OF_SIBLING_KEYWORDS) {
+        if (Object.hasOwn(node, key)) violations.push(`${path}.${key} requires type or oneOf`);
+      }
+      continue;
+    }
+
+    if (hasOneOf) {
+      const oneOf = node.oneOf;
+      tasks.push({ kind: 'one-of-tail', node, path });
+      if (!isPlainJsonArray(oneOf) || oneOf.length < 2) {
+        violations.push(`${path}.oneOf must be an array of at least two schemas`);
+      } else {
+        for (let index = oneOf.length - 1; index >= 0; index--) {
+          tasks.push({ kind: 'enter', node: oneOf[index], path: `${path}.oneOf[${index}]` });
+        }
+      }
+      continue;
+    }
+
+    const type = node.type;
+    if (typeof type !== 'string' || !SCHEMA_TYPES.includes(type)) {
+      violations.push(Array.isArray(type)
+        ? `${path}.type must be a single type string (type arrays are not supported)`
+        : `${path}.type must be one of ${SCHEMA_TYPES.join('/')}`);
+      continue;
+    }
+    const schemaType = type;
+    const allowedFor = {
+      properties: ['object'],
+      required: ['object'],
+      additionalProperties: ['object'],
+      items: ['array'],
+      enum: ['string', 'number', 'integer', 'boolean', 'null'],
+      const: ['string', 'number', 'integer', 'boolean', 'null'],
+    };
+    for (const [key, types] of Object.entries(allowedFor)) {
+      if (Object.hasOwn(node, key) && !types.includes(schemaType)) {
+        violations.push(`${path}.${key} is not supported on type "${schemaType}"`);
+      }
+    }
+
+    switch (schemaType) {
+      case 'object': {
+        const properties = Object.hasOwn(node, 'properties') ? node.properties : undefined;
+        tasks.push({ kind: 'object-tail', node, path, properties });
+        if (Object.hasOwn(node, 'properties')) {
+          if (!isJsonSchemaRecord(properties)) {
+            violations.push(`${path}.properties must be an object of schemas`);
+          } else {
+            const entries = Object.entries(properties);
+            for (let index = entries.length - 1; index >= 0; index--) {
+              const entry = entries[index];
+              if (entry === undefined) continue;
+              tasks.push({ kind: 'enter', node: entry[1], path: `${path}.properties.${entry[0]}` });
+            }
+          }
+        }
+        break;
+      }
+      case 'array': {
+        if (Object.hasOwn(node, 'items')) tasks.push({ kind: 'enter', node: node.items, path: `${path}.items` });
+        break;
+      }
+      case 'string':
+      case 'number':
+      case 'integer':
+      case 'boolean':
+      case 'null': {
+        const hasEnum = Object.hasOwn(node, 'enum');
+        const allowed = hasEnum ? node.enum : undefined;
+        const enumValid = isPlainJsonArray(allowed)
+          && allowed.length > 0
+          && allowed.every(entry => scalarMatches(schemaType, entry));
+        if (hasEnum && !enumValid) {
+          violations.push(`${path}.enum must be a non-empty array of ${schemaType} values`);
+        }
+        const hasConst = Object.hasOwn(node, 'const');
+        const declaredConst = hasConst ? node.const : undefined;
+        const constValid = scalarMatches(schemaType, declaredConst);
+        if (hasConst) {
+          if (!constValid) {
+            violations.push(`${path}.const must be a ${schemaType} value`);
+          } else if (enumValid && !allowed.includes(declaredConst)) {
+            violations.push(`${path}.const must be one of ${path}.enum when both are declared`);
+          }
+        }
+        break;
+      }
+      default: assertNever(schemaType, 'JsonSchemaType');
+    }
+  }
+}
+
+function assertSupportedJsonSchema(schema) {
+  const violations = [];
+  checkSchemaNode(schema, 'schema', violations, new Set());
+  if (violations.length > 0) throw new JsonSchemaError(violations);
+}
+
+// ---------------------------------------------------------------------------
 // Bridge projections of native services.
 //
 // `tools` and `systemPrompt` are owned natively in the Rust runtime. Inside
@@ -3850,14 +4280,17 @@ function makeToolsProjection() {
         throw new TypeError('tools.register definition requires a name');
       }
       // Oracle rule (packages/core/tools ToolRegistry.register): a tool must
-      // declare output { schema, render, presentationMeta? }, a positive finite
-      // timeoutMs when present, and may not take the reserved run_code name.
+      // declare output { schema, render, presentationMeta? }, its schema must
+      // stay inside the enforced subset, timeoutMs must be positive finite
+      // when present, and it may not take the reserved run_code name.
       const output = definition.output;
       if (output === undefined || output === null || typeof output !== 'object'
         || typeof output.render !== 'function'
         || (output.presentationMeta !== undefined && typeof output.presentationMeta !== 'function')) {
         throw new TypeError(`tool "${definition.name}" must declare output { schema, render, presentationMeta? }`);
       }
+      const outputSchema = output.schema;
+      assertSupportedJsonSchema(outputSchema);
       if (definition.timeoutMs !== undefined
         && (typeof definition.timeoutMs !== 'number' || !Number.isFinite(definition.timeoutMs) || definition.timeoutMs <= 0)) {
         throw new TypeError(`tool "${definition.name}" timeoutMs must be a positive finite number`);
@@ -3888,7 +4321,7 @@ function makeToolsProjection() {
           name: definition.name,
           description: typeof definition.description === 'string' ? definition.description : '',
           parameters: sanitizeJson(definition.parameters ?? {}),
-          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+          outputSchema: sanitizeJson(outputSchema),
           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
           deferLoading: definition.deferLoading === true ? true : undefined,
           hasRender: typeof definition.output?.render === 'function',
@@ -9452,6 +9885,149 @@ try {
   if (!bareRejected || serviceRegistry.tools.has('bare_tool')) {
     throw new Error('a tool without output { render } must be refused as the oracle refuses it');
   }
+
+  const validOutputSchema = {
+    type: 'object',
+    title: 'Valid output',
+    description: 'exercises every supported node kind',
+    default: { mode: 'a', values: [1, true, null] },
+    examples: [{ mode: 'b', payload: 2 }],
+    properties: {
+      mode: { type: 'string', enum: ['a', 'b'], const: 'a' },
+      count: { type: 'integer' },
+      payload: { oneOf: [{ type: 'number' }, { type: 'null' }], description: 'optional scalar union' },
+      flags: { type: 'array', items: { type: 'boolean' } },
+    },
+    required: ['mode'],
+    additionalProperties: false,
+  };
+  assertSupportedJsonSchema(validOutputSchema);
+
+  const schemaViolations = (schema) => {
+    try {
+      assertSupportedJsonSchema(schema);
+    } catch (error) {
+      if (error instanceof JsonSchemaError) return error.violations;
+      throw error;
+    }
+    throw new Error('expected schema rejection');
+  };
+  const unsupportedKeyword = 'is not a supported keyword (subset: type/oneOf/properties/required/additionalProperties/items/enum/const + annotations)';
+  const orderedInvalidObject = {
+    type: 'object',
+    properties: {
+      invalid: { type: 'array', properties: {} },
+      scalar: { type: 'string', enum: [] },
+    },
+    required: ['missing'],
+    additionalProperties: 'no',
+  };
+  const schemaCases = [
+    [{ type: 'string', $ref: '#/definitions/x' }, [`schema.$ref ${unsupportedKeyword}`]],
+    [{ type: ['string', 'null'] }, ['schema.type must be a single type string (type arrays are not supported)']],
+    [{ type: 'json' }, ['schema.type must be one of object/array/string/number/integer/boolean/null']],
+    [{ oneOf: [{ type: 'string' }] }, ['schema.oneOf must be an array of at least two schemas']],
+    [{ type: 'string', oneOf: [{ type: 'string' }, { type: 'null' }] }, ['schema cannot declare both type and oneOf']],
+    [{ oneOf: [{ type: 'string' }, { type: 'null' }], items: { type: 'string' } }, ['schema.items is not supported beside oneOf']],
+    [{ required: ['x'] }, ['schema.required requires type or oneOf']],
+    [{ type: 'object', properties: { present: { type: 'string' } }, required: ['missing'] }, ['schema.required names "missing" which is not in properties']],
+    [{ type: 'object', additionalProperties: 'yes' }, ['schema.additionalProperties must be a boolean']],
+    [{ type: 'number', enum: [Number.NaN] }, ['schema.enum must be a non-empty array of number values']],
+    [{ type: 'number', const: -0 }, ['schema.const must be a number value']],
+    [{ type: 'string', enum: ['a'], const: 'b' }, ['schema.const must be one of schema.enum when both are declared']],
+    [{ default: Number.POSITIVE_INFINITY }, ['schema.default annotation must be lossless JSON data']],
+    [orderedInvalidObject, [
+      'schema.properties.invalid.properties is not supported on type "array"',
+      'schema.properties.scalar.enum must be a non-empty array of string values',
+      'schema.required names "missing" which is not in properties',
+      'schema.additionalProperties must be a boolean',
+    ]],
+  ];
+  for (const [schema, expected] of schemaCases) {
+    const violations = schemaViolations(schema);
+    if (!sameJson(violations, expected)) {
+      throw new Error(`schema violations differ:\nactual ${JSON.stringify(violations)}\nexpected ${JSON.stringify(expected)}`);
+    }
+  }
+
+  const circularSchema = { type: 'object' };
+  circularSchema.properties = { self: circularSchema };
+  if (!sameJson(schemaViolations(circularSchema), ['schema.properties.self is circular'])) {
+    throw new Error('an active-path schema cycle must be rejected at its exact path');
+  }
+  const reusedLeaf = { type: 'string' };
+  assertSupportedJsonSchema({ type: 'object', properties: { first: reusedLeaf, second: reusedLeaf } });
+
+  const { runInNewContext } = await import('node:vm');
+  const crossRealmSchema = runInNewContext(`({
+    type: 'object',
+    properties: { value: { type: 'string', enum: ['x'] } },
+    required: ['value'],
+    default: { value: 'x' },
+    examples: [[{ value: 'x' }]],
+  })`);
+  assertSupportedJsonSchema(crossRealmSchema);
+
+  let deepSchema = { type: 'string' };
+  for (let index = 0; index < 5000; index++) deepSchema = { oneOf: [deepSchema, { type: 'null' }] };
+  assertSupportedJsonSchema(deepSchema);
+
+  const registrationViolations = ['schema.required names "missing" which is not in properties'];
+  let registrationError;
+  try {
+    serviceRegistry.tools.register({
+      name: 'bad-schema-tool',
+      output: {
+        schema: { type: 'object', properties: { present: { type: 'string' } }, required: ['missing'] },
+        render: () => [],
+      },
+    });
+  } catch (error) {
+    registrationError = error;
+  }
+  if (!(registrationError instanceof JsonSchemaError)
+      || registrationError.name !== 'JsonSchemaError'
+      || registrationError.code !== 'UNSUPPORTED_SCHEMA'
+      || registrationError.message !== `unsupported JSON schema: ${registrationViolations.join('; ')}`
+      || !sameJson(registrationError.violations, registrationViolations)
+      || !sameJson(harnessIdentity(registrationError), ['JsonSchemaError', 'UNSUPPORTED_SCHEMA'])
+      || serviceRegistry.tools.has('bad-schema-tool')) {
+    throw new Error('tools.register must surface JsonSchemaError facts without a partial registration');
+  }
+  let orderingError;
+  try {
+    serviceRegistry.tools.register({
+      name: 'schema-ordering-probe',
+      timeoutMs: 0,
+      output: { schema: { type: 'json' }, render: () => [] },
+    });
+  } catch (error) {
+    orderingError = error;
+  }
+  if (!(orderingError instanceof JsonSchemaError) || serviceRegistry.tools.has('schema-ordering-probe')) {
+    throw new Error('schema subset validation must run before timeout validation');
+  }
+
+  let schemaReads = 0;
+  const captureActivation = { commandScope: undefined, toolCaptures: [], disposers: [] };
+  const disposeCaptureProbe = activationContext.run(captureActivation, () => serviceRegistry.tools.register({
+    name: 'schema-capture-probe',
+    output: {
+      get schema() {
+        schemaReads += 1;
+        return { type: 'string' };
+      },
+      render: () => [],
+    },
+  }));
+  disposeCaptureProbe();
+  bookkeepingDisposers.delete(disposeCaptureProbe);
+  if (schemaReads !== 1
+      || captureActivation.toolCaptures[0]?.outputSchema?.type !== 'string'
+      || serviceRegistry.tools.has('schema-capture-probe')) {
+    throw new Error('tool output schemas must be read once and carried into the activation capture');
+  }
+
   const section = (await sectionsFor(announced))[0];
   if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
     throw new Error('file-reference prompt did not follow read availability');
