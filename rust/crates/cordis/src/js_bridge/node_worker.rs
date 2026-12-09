@@ -3075,8 +3075,14 @@ function notifyHost(event, args) {
 
 const pendingServiceCalls = new Map();
 let nextServiceCallId = 1;
+let workerInputClosed = false;
+
+function workerInputClosedError() {
+  return new Error('worker stdin closed before the host response');
+}
 
 function hostServiceCall(service, params) {
+  if (workerInputClosed) return Promise.reject(workerInputClosedError());
   const serviceCall = `svc-${nextServiceCallId++}`;
   return new Promise((resolve, reject) => {
     pendingServiceCalls.set(serviceCall, { resolve, reject });
@@ -4163,11 +4169,20 @@ const invocationContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
 
+function rejectPendingHostInteractions() {
+  const error = workerInputClosedError();
+  for (const pending of pendingServiceCalls.values()) pending.reject(error);
+  pendingServiceCalls.clear();
+  for (const pending of pendingHostInvocations.values()) pending.reject(error);
+  pendingHostInvocations.clear();
+}
+
 function hostInvoke(service, method, args) {
   const store = invocationContext.getStore();
   if (!store?.invocationId) {
     return Promise.reject(new Error(`cannot invoke native ${service}.${method} outside a mirrored tool execution`));
   }
+  if (workerInputClosed) return Promise.reject(workerInputClosedError());
   const requestId = nextHostInvocationId++;
   return new Promise((resolve, reject) => {
     pendingHostInvocations.set(requestId, { resolve, reject });
@@ -9213,21 +9228,58 @@ async function handleAbortInvoke(params) {
   return {};
 }
 
-async function handleShutdown() {
-  const ids = Array.from(activations.keys()).reverse();
-  for (const id of ids) {
-    const activation = activations.get(id);
-    activations.delete(id);
-    if (activation) {
-      activation.active = false;
-      await runDisposers(activation);
-    }
-    activationLoaderEntries.delete(id);
+const STDIN_CLOSE_SHUTDOWN_GRACE_MS = 5000;
+let workerShutdownPromise;
+
+function handleShutdown() {
+  if (!workerShutdownPromise) {
+    workerShutdownPromise = (async () => {
+      const ids = Array.from(activations.keys()).reverse();
+      for (const id of ids) {
+        const activation = activations.get(id);
+        activations.delete(id);
+        if (activation) {
+          activation.active = false;
+          await runDisposers(activation);
+        }
+        activationLoaderEntries.delete(id);
+      }
+      return {};
+    })();
   }
-  return {};
+  return workerShutdownPromise;
+}
+
+function shutdownAfterStdinClose() {
+  // Protocol and diagnostic output also belong to the closed host pipes.
+  // Swallow asynchronous EPIPEs here so a disposal-time log cannot preempt
+  // the rest of teardown by crashing the worker.
+  process.stdout.on('error', () => {});
+  process.stderr.on('error', () => {});
+  // EOF means no host response can ever arrive, even for a call already in
+  // flight. Unblock those callers before disposal so one dead host dependency
+  // cannot starve every later disposer behind the force-exit watchdog.
+  workerInputClosed = true;
+  rejectPendingHostInteractions();
+  // A suspended promise cannot make progress after the last active handle is
+  // gone, so the worker may exit naturally then. Keep only plugin-owned handles
+  // from extending this orphan past a bounded grace period.
+  const forceExit = setTimeout(() => process.exit(0), STDIN_CLOSE_SHUTDOWN_GRACE_MS);
+  forceExit.unref();
+  handleShutdown().catch((error) => {
+    writeErr('dsh: worker shutdown after stdin close failed:', error?.message ?? error);
+  }).finally(() => {
+    clearTimeout(forceExit);
+    process.exit(0);
+  });
 }
 
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+// stdin is the host-owned control pipe. The kernel closes it when the host
+// dies; plugin-owned timers, servers, or subprocesses otherwise keep Node
+// alive after that EOF. Reuse the explicit shutdown path so teardown remains
+// reverse-ordered even when the close races an in-flight shutdown request.
+rl.once('close', shutdownAfterStdinClose);
 
 // Each plugin can carry its own copy of the class, so the base class is
 // recognized by name.
@@ -9340,6 +9392,7 @@ rl.on('line', async (line) => {
 mod tests {
     use super::*;
     use std::fs;
+    use std::io::{BufRead, BufReader, Write};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -9509,6 +9562,209 @@ export function apply(ctx) {
         let dir = std::env::temp_dir().join(format!("dsh-electron-compat-{label}-{ts}-{nonce}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn write_worker_script(directory: &std::path::Path) -> PathBuf {
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+        let script = WORKER_SCRIPT
+            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
+            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", "null");
+        let path = directory.join("worker-under-test.mjs");
+        fs::write(&path, script).unwrap();
+        path
+    }
+
+    fn write_worker_frame(stdin: &mut std::process::ChildStdin, frame: Value) {
+        let mut line = serde_json::to_string(&frame).unwrap();
+        line.push('\n');
+        stdin.write_all(line.as_bytes()).unwrap();
+        stdin.flush().unwrap();
+    }
+
+    fn activation_frame(id: u64, activation_id: &str, specifier: &std::path::Path) -> Value {
+        json!({
+            "id": id,
+            "method": "activate",
+            "params": {
+                "activationId": activation_id,
+                "id": activation_id,
+                "specifier": specifier.to_string_lossy(),
+                "config": {},
+                "scope": { "services": { "sessions": {} }, "serviceNames": [], "env": {} },
+            },
+        })
+    }
+
+    fn worker_line_reader(
+        stdout: std::process::ChildStdout,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                if sender
+                    .send(line.map_err(|error| error.to_string()))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        receiver
+    }
+
+    fn read_activation_response(
+        receiver: &std::sync::mpsc::Receiver<Result<String, String>>,
+        id: u64,
+    ) {
+        loop {
+            let line = receiver
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .expect("timed out waiting for worker activation response")
+                .expect("worker stdout reader failed");
+            let frame: Value = serde_json::from_str(&line).unwrap();
+            if frame.get("id").and_then(Value::as_u64) == Some(id) {
+                assert_eq!(
+                    frame.get("ok").and_then(Value::as_bool),
+                    Some(true),
+                    "worker activation {id} failed: {frame}"
+                );
+                return;
+            }
+        }
+    }
+
+    struct TestWorkerChild(std::process::Child);
+
+    impl Drop for TestWorkerChild {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    fn wait_for_worker_exit(
+        child: &mut std::process::Child,
+        timeout: std::time::Duration,
+    ) -> Option<std::process::ExitStatus> {
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                return Some(status);
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    /// EOF on the host-owned control pipe is the host-death signal. This test
+    /// intentionally leaves a Node timer registered: before the close handler
+    /// existed, that ordinary plugin-owned handle kept the worker alive
+    /// forever after its Rust parent disappeared.
+    #[test]
+    fn worker_exits_after_stdin_eof_and_disposes_in_reverse_activation_order() {
+        let directory = probe_dir("stdin-close-order");
+        let script = write_worker_script(&directory);
+        let order_path = directory.join("dispose-order.txt");
+        let write_plugin = |name: &str| {
+            let path = directory.join(format!("{name}.mjs"));
+            fs::write(
+                &path,
+                r#"
+import fs from 'node:fs';
+export const name = '__NAME__';
+export function apply(ctx) {
+  const timer = setInterval(() => {}, 1000);
+  ctx.on('dispose', async () => {
+    clearInterval(timer);
+    try { await ctx.sessions.flush({ id: '__NAME__' }); } catch {}
+    fs.appendFileSync(process.env.DSH_WORKER_CLOSE_ORDER_FILE, '__NAME__\n');
+  });
+}
+"#
+                .replace("__NAME__", name),
+            )
+            .unwrap();
+            path
+        };
+        let first = write_plugin("first");
+        let second = write_plugin("second");
+
+        let mut child = TestWorkerChild(
+            std::process::Command::new("node")
+                .arg(&script)
+                .env("DSH_WORKER_CLOSE_ORDER_FILE", &order_path)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let mut stdin = child.0.stdin.take().unwrap();
+        let receiver = worker_line_reader(child.0.stdout.take().unwrap());
+        for (id, activation_id, specifier) in [(1, "first", &first), (2, "second", &second)] {
+            write_worker_frame(&mut stdin, activation_frame(id, activation_id, specifier));
+            read_activation_response(&receiver, id);
+        }
+        drop(stdin);
+
+        let Some(status) = wait_for_worker_exit(&mut child.0, std::time::Duration::from_secs(3))
+        else {
+            panic!("worker survived stdin EOF while a plugin owned an active handle");
+        };
+        assert!(status.success(), "worker exited unsuccessfully: {status}");
+        assert_eq!(
+            fs::read_to_string(&order_path).unwrap(),
+            "second\nfirst\n",
+            "stdin EOF must reuse reverse-order plugin disposal"
+        );
+        let _ = fs::remove_dir_all(&directory);
+    }
+
+    /// A disposer can be suspended on work that will never settle once the
+    /// host is gone (most often a host-service call). Cleanup still gets first
+    /// chance, but the orphaned worker must remain bounded rather than trading
+    /// one indefinite leak for another.
+    #[test]
+    fn worker_stdin_eof_bounds_hung_plugin_disposal() {
+        let directory = probe_dir("stdin-close-hung-disposer");
+        let script = write_worker_script(&directory);
+        let plugin = directory.join("hanging.mjs");
+        fs::write(
+            &plugin,
+            r#"
+export function apply(ctx) {
+  setInterval(() => {}, 1000);
+  ctx.on('dispose', () => new Promise(() => {}));
+}
+"#,
+        )
+        .unwrap();
+        let mut child = TestWorkerChild(
+            std::process::Command::new("node")
+                .arg(&script)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let mut stdin = child.0.stdin.take().unwrap();
+        let receiver = worker_line_reader(child.0.stdout.take().unwrap());
+        write_worker_frame(&mut stdin, activation_frame(1, "hanging", &plugin));
+        read_activation_response(&receiver, 1);
+        drop(stdin);
+
+        let Some(status) = wait_for_worker_exit(&mut child.0, std::time::Duration::from_secs(8))
+        else {
+            panic!("a hanging disposer kept the orphaned worker alive past its bounded grace");
+        };
+        assert!(status.success(), "worker exited unsuccessfully: {status}");
+        let _ = fs::remove_dir_all(&directory);
     }
 
     /// The worker intercepts the bare `electron` specifier in both the CJS and
@@ -10467,10 +10723,24 @@ try {
         let script_dir = tempfile::tempdir().expect("worker harness directory");
         let script_path = script_dir.path().join("worker-memory-harness.mjs");
         std::fs::write(&script_path, &script).expect("write worker memory harness");
-        let output = std::process::Command::new("node")
+        let mut harness_child = std::process::Command::new("node")
             .arg(&script_path)
-            .output()
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
             .expect("spawn node worker memory harness");
+        // `wait_with_output` closes any stdin still owned by the child. Hold
+        // the pipe here instead: worker stdin EOF now means host death, while
+        // this direct module harness drives no stdin protocol at all.
+        let harness_stdin = harness_child
+            .stdin
+            .take()
+            .expect("worker harness stdin pipe");
+        let output = harness_child
+            .wait_with_output()
+            .expect("wait for node worker memory harness");
+        drop(harness_stdin);
         assert!(
             output.status.success(),
             "worker memory harness failed\nstdout:\n{}\nstderr:\n{}",
