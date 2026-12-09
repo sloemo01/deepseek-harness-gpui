@@ -1009,6 +1009,19 @@ pub struct JsActivation {
     /// Preset definitions passed to `ctx.agentPresets.register` during apply.
     #[serde(default)]
     pub agent_preset_captures: Vec<Value>,
+    /// Runtime-guard verdict for the on-demand loader: resident plugins must
+    /// never start asleep; violations name the apply-time effects that
+    /// pinned the plugin resident.
+    #[serde(default)]
+    pub guard_verdict: Option<JsGuardVerdict>,
+}
+
+/// Worker runtime-guard verdict for one activation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JsGuardVerdict {
+    pub resident: bool,
+    #[serde(default)]
+    pub violations: Vec<String>,
 }
 
 /// Outcome of disposing one JS plugin activation.

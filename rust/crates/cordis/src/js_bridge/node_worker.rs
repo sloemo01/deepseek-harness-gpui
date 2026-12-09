@@ -881,6 +881,8 @@ struct ActivateWireResult {
     web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
     #[serde(default)]
     agent_preset_captures: Vec<Value>,
+    #[serde(default)]
+    guard_verdict: Option<crate::js_bridge::JsGuardVerdict>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1230,6 +1232,7 @@ impl JsBridge for NodeJsBridge {
             llm_directory_captures: parsed.llm_directory_captures,
             web_upgrade_captures: parsed.web_upgrade_captures,
             agent_preset_captures: parsed.agent_preset_captures,
+            guard_verdict: parsed.guard_verdict,
         })
     }
 
