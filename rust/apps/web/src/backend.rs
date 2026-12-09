@@ -8383,6 +8383,52 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
                 }
                 .boxed()
             }
+            "observeState" => {
+                let request: SessionStateRequest = serde_json::from_value(request)
+                    .map_err(|error| format!("invalid observeState request: {error}"))?;
+                let backend = self.backend.clone();
+                stream! {
+                    let session_id = request.session_id.as_str().to_owned();
+                    let mut receiver = backend.state_invalidation_hub().subscribe();
+                    // The oracle yields the current state first, then one complete
+                    // replacement per invalidation of this Session.
+                    loop {
+                        let runtime = crate::session_state::BackendStateRuntime::new(
+                            &backend,
+                            backend.state_invalidation_hub().subscribe(),
+                        );
+                        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+                        match dsh_api_session_controller::units::u002::state::SessionStateRuntime::read_state(&runtime, session_id.as_str(), &cancel).await {
+                            Ok(state) => yield Ok(Some(serde_json::to_value(state).unwrap_or(Value::Null))),
+                            Err(error) => {
+                                yield Err(RemoteFailure {
+                                    code: error.code.clone(),
+                                    message: error.message.clone(),
+                                    details: match &error.details {
+                                        Value::Object(entries) => entries.clone(),
+                                        _ => Default::default(),
+                                    },
+                                });
+                                break;
+                            }
+                        }
+                        loop {
+                            match receiver.recv().await {
+                                Ok(id) => {
+                                    if id == session_id { break; }
+                                }
+                                Err(broadcast::error::RecvError::Lagged(_)) => {
+                                    // A lagged observer lost invalidations; re-read
+                                    // immediately so no replacement is skipped.
+                                    break;
+                                }
+                                Err(broadcast::error::RecvError::Closed) => return,
+                            }
+                        }
+                    }
+                }
+                .boxed()
+            }
             other => {
                 return Err(format!(
                     "sessionController stream operation {other} is not yet composed"
