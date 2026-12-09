@@ -822,18 +822,21 @@ impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for LivePro
             .await
             .map_err(|error| format!("{error:#}"))?;
         tracing::info!(added = ?change.added, removed = ?change.removed, "web profile reloaded live");
-        if let Some(failure) = change
+        if change
             .warnings
             .iter()
-            .find(|warning| required.contains(&warning.id))
+            .any(|warning| required.contains(&warning.id))
         {
-            return Err(format!("{}: {}", failure.id, failure.message));
+            return Err(dsh_vendor_loader::units::u101b::activation_diagnostic(
+                "dsh",
+                &change.warnings,
+            ));
         }
         Ok((
             change
                 .warnings
                 .iter()
-                .map(|warning| format!("{}: {}", warning.id, warning.message))
+                .map(dsh_vendor_loader::units::u101b::inactive_diagnostic_line)
                 .collect(),
             None,
         ))

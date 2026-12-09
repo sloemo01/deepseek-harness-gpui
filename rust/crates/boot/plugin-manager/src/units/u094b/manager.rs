@@ -7,6 +7,7 @@
 //! required/static inventory behavior.
 
 use crate::units::u094a::{approve_builds, record_pending_builds};
+use crate::units::u094b::install_failure::{InstallFailureFacts, classify_install_failure};
 use crate::units::u094b::install_spec::{
     ParsedInstallSpec, dependency_spec, parse_install_spec, ssh_git_spec,
 };
@@ -536,7 +537,17 @@ impl PluginManager {
                 events.emit(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
             }
         }));
-        let result = run_plugin_command(&self.operation_context(), args, options).await;
+        let mut result = run_plugin_command(&self.operation_context(), args, options).await;
+        if let Ok(package) = &mut result
+            && (package.exit_code != 0 || package.timed_out == Some(true))
+            && package.kind.is_none()
+        {
+            package.kind = Some(classify_install_failure(&InstallFailureFacts {
+                log: package.output.clone(),
+                spawn_enoent: false,
+                timed_out: package.timed_out == Some(true),
+            }));
+        }
         options.on_output = None;
         let cancelled = options
             .cancellation
@@ -712,9 +723,7 @@ impl PluginManager {
         if let Some(hmr) = &self.hmr {
             match hmr.reconcile_profile(required_ids).await {
                 Ok((warnings, restart)) => {
-                    if !warnings.is_empty() {
-                        result.warnings = Some(warnings);
-                    }
+                    result.warnings = Some(warnings);
                     if let Some(reason) = restart {
                         result.application = ChangeApplication::RestartRequired;
                         result.restart_reason = Some(reason);
@@ -1259,10 +1268,13 @@ impl PluginManager {
                 )
             });
             let update = source.as_ref().and_then(|source| {
-                parse_install_spec(source).ok().map(|parsed| match parsed {
-                    ParsedInstallSpec::Git { .. } => BundleUpdateKind::Git,
-                    _ => BundleUpdateKind::Registry,
-                })
+                parse_install_spec(source)
+                    .ok()
+                    .and_then(|parsed| match parsed {
+                        ParsedInstallSpec::Git { .. } => Some(BundleUpdateKind::Git),
+                        ParsedInstallSpec::Registry { .. } => Some(BundleUpdateKind::Registry),
+                        ParsedInstallSpec::Path { .. } | ParsedInstallSpec::Tarball { .. } => None,
+                    })
             });
             bundles.push(BundleInfo {
                 name,
@@ -1636,12 +1648,15 @@ impl PluginManager {
         options: Option<InstallBundleOptions>,
     ) -> Result<ChangeResult, String> {
         let options = options.unwrap_or_default();
+        let requested_enabled = options.enabled != Some(false);
         if spec.trim().is_empty() || spec.starts_with('-') || parse_install_spec(spec).is_err() {
-            return Ok(self.failed_result(
+            let mut result = self.failed_result(
                 ChangeStage::Install,
                 spec,
                 ManagementError::new(ManagementErrorCode::InvalidSpec),
-            ));
+            );
+            result.enabled = Some(requested_enabled);
+            return Ok(result);
         }
         let request_id = options.request_id.clone();
         let cancellation = OperationCancellation::default();
@@ -1660,7 +1675,7 @@ impl PluginManager {
         }
         let cleanup = request_id.clone();
         let this = self;
-        let outcome = async move {
+        let mut outcome = async move {
             let before_disk = this.disk_state().unwrap_or_default();
             // A stop that landed before the operation starts no run with a dead signal.
             if cancellation.is_cancelled() {
@@ -1794,7 +1809,8 @@ impl PluginManager {
             Ok(result)
         }
         .await;
-        if let Ok(result) = &outcome {
+        if let Ok(result) = &mut outcome {
+            result.enabled = Some(requested_enabled);
             if let Ok(mut slot) = result_slot.lock() {
                 *slot = Some(result.clone());
             }

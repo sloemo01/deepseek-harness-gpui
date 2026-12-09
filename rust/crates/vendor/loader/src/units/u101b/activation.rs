@@ -138,6 +138,58 @@ pub struct Diagnostic {
     pub message: String,
 }
 
+fn oracle_error_text(message: &str) -> String {
+    if let Some((_, detail)) = message.rsplit_once("failed during apply: ") {
+        return format!("Error: {detail}");
+    }
+    if message.starts_with("Error: ") {
+        return message.to_owned();
+    }
+    format!("Error: {message}")
+}
+
+/// Render one inactive row as the oracle's reload diagnostic renders it: no
+/// stack frames, pending services distinct from activation failures.
+pub fn inactive_diagnostic_line(diagnostic: &Diagnostic) -> String {
+    let detail = if let Some(missing) = diagnostic.message.strip_prefix("missing required services")
+    {
+        let missing = missing.strip_prefix(':').unwrap_or(missing).trim();
+        let count = if missing.is_empty() {
+            0
+        } else {
+            missing.split(',').count()
+        };
+        let noun = if count == 1 { "service" } else { "services" };
+        let missing = if missing.is_empty() {
+            "unknown"
+        } else {
+            missing
+        };
+        format!("pending (waiting for {noun}: {missing})")
+    } else {
+        oracle_error_text(&diagnostic.message)
+    };
+    format!("{} ({}): {detail}", diagnostic.id, diagnostic.name)
+}
+
+/// Render the oracle app-boot activation warning thrown for newly inactive rows.
+pub fn activation_diagnostic(bin_name: &str, failures: &[Diagnostic]) -> String {
+    let noun = if failures.len() == 1 {
+        "entry"
+    } else {
+        "entries"
+    };
+    let lines = failures
+        .iter()
+        .map(inactive_diagnostic_line)
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "{bin_name}: warning: {} {noun} did not activate\n{lines}",
+        failures.len()
+    )
+}
+
 #[derive(Debug)]
 pub struct StartupError(pub Vec<Diagnostic>);
 
@@ -252,9 +304,19 @@ impl LoaderService {
         self.update(id, |entry| entry.disabled = true);
     }
 
+    fn remove(&self, id: &str) {
+        self.entries
+            .write()
+            .expect("loader entries poisoned")
+            .retain(|entry| entry.patch_id != id);
+    }
+
     fn upsert(&self, snapshot: LoaderEntrySnapshot) {
         let mut entries = self.entries.write().expect("loader entries poisoned");
-        match entries.iter_mut().find(|entry| entry.patch_id == snapshot.patch_id) {
+        match entries
+            .iter_mut()
+            .find(|entry| entry.patch_id == snapshot.patch_id)
+        {
             Some(entry) => *entry = snapshot,
             None => entries.push(snapshot),
         }
@@ -919,13 +981,14 @@ impl LiveLoader {
         for id in self.rows.ids().into_iter().rev() {
             let dropped = !wanted_ids.contains(&id);
             if (dropped || changed.contains(&id)) && self.rows.dispose(&id).await {
-                self.loader.update(&id, |entry| {
-                    entry.fiber_live = false;
-                    entry.disabled = dropped;
-                });
                 if dropped {
+                    self.loader.remove(&id);
                     change.removed.push(id);
                 } else {
+                    self.loader.update(&id, |entry| {
+                        entry.fiber_live = false;
+                        entry.disabled = false;
+                    });
                     change.reloaded.push(id);
                 }
             }
@@ -958,6 +1021,14 @@ impl LiveLoader {
                 let resolved = match resolve(&row, &self.registry, self.bridge.as_ref()).await {
                     Ok(resolved) => resolved,
                     Err(error) => {
+                        self.loader.upsert(LoaderEntrySnapshot {
+                            id: row.id.clone(),
+                            patch_id: row.id.clone(),
+                            name: row.name.clone(),
+                            is_tree: false,
+                            fiber_live: false,
+                            disabled: false,
+                        });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                         continue;
                     }
@@ -1002,6 +1073,14 @@ impl LiveLoader {
                     }
                     Err(error) => {
                         self.rows.note_failure(&row, true);
+                        self.loader.upsert(LoaderEntrySnapshot {
+                            id: row.id.clone(),
+                            patch_id: row.id.clone(),
+                            name: row.name.clone(),
+                            is_tree: false,
+                            fiber_live: false,
+                            disabled: false,
+                        });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                     }
                 }
@@ -1352,6 +1431,32 @@ mod tests {
     use super::*;
     use dsh_cordis::js_bridge::DisabledJsBridge;
     use dsh_prelude::tokio::{self};
+
+    #[test]
+    fn inactive_diagnostics_match_oracle_reload_text() {
+        let apply = Diagnostic {
+            id: "pm-fixture-throw".into(),
+            name: "pm-fixture-throw".into(),
+            message: "mount plugin pm-fixture-throw (pm-fixture-throw): plugin `pm-fixture-throw` (pm-fixture-throw) failed during apply: fixture apply exploded".into(),
+        };
+        assert_eq!(
+            inactive_diagnostic_line(&apply),
+            "pm-fixture-throw (pm-fixture-throw): Error: fixture apply exploded"
+        );
+        assert_eq!(
+            activation_diagnostic("dsh", &[apply]),
+            "dsh: warning: 1 entry did not activate\npm-fixture-throw (pm-fixture-throw): Error: fixture apply exploded"
+        );
+        let pending = Diagnostic {
+            id: "consumer".into(),
+            name: "consumer".into(),
+            message: "missing required services: alpha, beta".into(),
+        };
+        assert_eq!(
+            inactive_diagnostic_line(&pending),
+            "consumer (consumer): pending (waiting for services: alpha, beta)"
+        );
+    }
 
     struct Provider;
 

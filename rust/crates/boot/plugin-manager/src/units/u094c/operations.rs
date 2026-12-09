@@ -18,8 +18,8 @@ use dsh_boot_app_boot::units::u093a::compose_entries;
 use dsh_boot_app_boot::units::u093a::env::is_bootstrap_only;
 use dsh_boot_app_boot::units::u093a::{
     ProfileManifest, assert_bundle_platform, bundle_patch_paths, evaluate_plugin_compatibility,
-    init_profile, load_overlay_patches, read_profile_manifest, read_profile_version_exemptions,
-    resolve_bundle_dir, resolve_profile_dir, template,
+    init_profile, load_overlay_patches, plugin_compatibility_warning, read_profile_manifest,
+    read_profile_version_exemptions, resolve_bundle_dir, resolve_profile_dir, template,
 };
 use dsh_prelude::tokio::{
     self,
@@ -612,8 +612,14 @@ async fn run_captured_process(
     ))
 }
 
-fn warning_for_issue(issue: &dsh_boot_app_boot::units::u093a::PluginCompatibility) -> String {
-    dsh_boot_app_boot::units::u093a::plugin_compatibility_warning(issue)
+fn warning_for_issue(issue: &IncompatiblePlugin) -> String {
+    plugin_compatibility_warning(&dsh_boot_app_boot::units::u093a::PluginCompatibility {
+        name: issue.name.clone(),
+        version: issue.version.clone(),
+        runtime_version: issue.runtime_version.clone(),
+        requirements: issue.requirements.clone(),
+        exempted: false,
+    })
 }
 
 fn compatibility_issue(
@@ -853,13 +859,7 @@ pub async fn run_profile_pnpm(
             if let Some(issue) =
                 compatibility_issue(&manifest, &exemptions, &options.runtime_version)?
             {
-                preflight.push(format!(
-                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
-                    issue.name,
-                    issue.version,
-                    issue.runtime_version,
-                    serde_json::to_string(&issue.requirements).unwrap_or_else(|_| "{}".into())
-                ));
+                preflight.push(warning_for_issue(&issue));
                 incompatible.push(issue);
             }
         }
@@ -1006,14 +1006,7 @@ pub async fn run_profile_pnpm(
                             &options.runtime_version,
                         ) {
                             Ok(Some(issue)) => {
-                                found.push(format!(
-                                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
-                                    issue.name,
-                                    issue.version,
-                                    issue.runtime_version,
-                                    serde_json::to_string(&issue.requirements)
-                                        .unwrap_or_else(|_| "{}".into())
-                                ));
+                                found.push(warning_for_issue(&issue));
                                 issues.push(issue);
                             }
                             Ok(None) => {}
