@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
+#[cfg(not(target_arch = "wasm32"))]
 use std::thread::JoinHandle;
 
 use gpui::{App, AssetSource, Result, SharedString};
@@ -200,8 +201,18 @@ fn font_for_text_system(path: &str, bytes: &'static [u8]) -> Result<Cow<'static,
 }
 
 type BrandFaces = Result<Vec<Cow<'static, [u8]>>>;
+#[cfg(not(target_arch = "wasm32"))]
 static BRAND_CONVERSION: Mutex<Option<JoinHandle<BrandFaces>>> = Mutex::new(None);
 
+#[cfg(target_arch = "wasm32")]
+fn convert_brand_fonts() -> BrandFaces {
+    BRAND_FONTS
+        .iter()
+        .map(|(path, bytes)| font_for_text_system(path, bytes))
+        .collect()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn convert_brand_fonts() -> BrandFaces {
     std::thread::scope(|scope| {
         BRAND_FONTS
@@ -217,6 +228,12 @@ fn convert_brand_fonts() -> BrandFaces {
     })
 }
 
+#[cfg(target_arch = "wasm32")]
+fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
+    convert_brand_fonts()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
     let pending = BRAND_CONVERSION
         .lock()
@@ -229,12 +246,19 @@ fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
 }
 
 /// Convert Montserrat while platform application startup is occupied elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prewarm_brand_fonts() {
-    let mut conversion = BRAND_CONVERSION.lock().expect("brand font conversion lock poisoned");
+    let mut conversion = BRAND_CONVERSION
+        .lock()
+        .expect("brand font conversion lock poisoned");
     if conversion.is_none() {
         *conversion = Some(std::thread::spawn(convert_brand_fonts));
     }
 }
+
+/// Brand font conversion runs synchronously during registration on wasm.
+#[cfg(target_arch = "wasm32")]
+pub fn prewarm_brand_fonts() {}
 
 /// Register Montserrat with the GPUI text system.
 pub fn register_brand_fonts(cx: &mut App) -> Result<()> {
