@@ -16,6 +16,7 @@ use std::{
 
 pub mod events;
 pub mod js_bridge;
+pub mod lazy_map;
 mod waterfall;
 pub use events::{
     EVENT_PLANE_SERVICE_KEY, Event, EventDisposer, EventError, EventListener, EventPlane,
