@@ -74,11 +74,11 @@ Install:
 
 ```bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
-unzip -o devinvm-ssh-access.zip -d /tmp/devinvm-access
-cp /tmp/devinvm-access/devin_bridge ~/.ssh/devin_bridge && chmod 600 ~/.ssh/devin_bridge
-cat /tmp/devinvm-access/config.devinvm >> ~/.ssh/config
-cat /tmp/devinvm-access/known_hosts.devinvm >> ~/.ssh/known_hosts
-rm -rf /tmp/devinvm-access
+unzip -o devinvm-ssh-access.zip -d /tmp          # unpacks to /tmp/devinvm-ssh-access/
+cp /tmp/devinvm-ssh-access/devin_bridge ~/.ssh/devin_bridge && chmod 600 ~/.ssh/devin_bridge
+grep -q '^Host devinvm' ~/.ssh/config 2>/dev/null || cat /tmp/devinvm-ssh-access/config.devinvm >> ~/.ssh/config
+cat /tmp/devinvm-ssh-access/known_hosts.devinvm >> ~/.ssh/known_hosts
+rm -rf /tmp/devinvm-ssh-access
 ssh devinvm 'echo ok'
 ```
 
