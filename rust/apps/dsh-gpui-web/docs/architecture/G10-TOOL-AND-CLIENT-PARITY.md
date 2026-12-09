@@ -143,3 +143,47 @@ A race fix was implemented in `rust/apps/dsh-gpui-web/src/platform/plugin_bridge
 - OS-level `screencapture` can capture the wrong one of several concurrent DSH app windows during the concurrent sweep; GPUI frame captures are precise but can be black/occluded under concurrency.
 - `plugins.bundle.config` and `plugins.row.config` rows may require plugin-manager-surface activation that was added during the sweep but not yet applied to all rows.
 - 19 `no_client_effect_detected` rows were not individually verified to confirm they are genuinely inert vs activation-gated.
+
+## Final dispositions of the 9 mismatches (follow-on pass)
+
+Each of the 9 rows was re-investigated with packaged-app evidence. Verdicts: 3 probe artifacts (no user-visible mismatch), 5 orchestrator-owned (one shared root cause), 1 unfixable market-plugin bug exposed by design-intent activation timing.
+
+### zptalk0221-cpu/dsh-remote-desktop — not a mismatch (probe artifact), visually verified
+
+OS-level `screencapture` of a solo packaged native instance with the plugin installed shows the shell.overlay floating buttons `输入法` / `收起列表` / `横屏遥控` rendering bottom-right exactly as in the oracle client (capture: solo run, no concurrency). The black GPUI frame recorded by `DSH_NATIVE_FRAME_DIR` is a frame-readback artifact of overlay surface compositing, not what the user sees; the empty probe content is because overlay occupants render in surface seats the DOM probe does not capture. No fix needed.
+
+### srelka/dsh-ultracode — not a confirmed mismatch (probe artifact)
+
+Slots match in both runtimes; the only delta was an anonymous `<style>` element (len 2309) absent from the native probe capture. The plugin renders its CSS as an inline `h("style", …)` child of the composer-glow component, which mounts inside the `conversation.input.overlay` surface seat — the same surface-document class the zptalk row proved invisible to the probe. OS-level capture of the solo packaged instance shows the composer rendering normally. No user-visible divergence evidenced.
+
+### wanx609/dsh-codex-model-effort-selector — not a confirmed mismatch (probe artifact)
+
+Same class as ultracode: slots match, content is `native_not_dom_probeable`, and the large style element (len 22956) lives inside the model-pane surface content the probe cannot capture.
+
+### configForms cluster (5 rows) — orchestrator-owned, one shared root cause
+
+Rows: `hifengzy/dsh-sound-notify`, `hjnvv00v/dsh-web-search-tavily-relay`, `yturjzw/dsh-icon-switch`, `lloydzhou/dsh-feishu-oauth`, `somarkai/dsh-tool-somark`.
+
+Empirically confirmed mechanism: the plugins gate their slot registrations behind `configForms.whileServed([ns], …)`, which fires only when the settings describe mirror serves the plugin's namespace. In the oracle the settings service reads `entry.fiber.runtime.Config` directly from in-process loader fibers; probe evidence shows the oracle mirror serving 29 namespaces including market ones (`sound-notify` etc.), while the native mirror serves only the 22 product namespaces compiled into `provider_settings_schemas()`.
+
+Root cause chain, with ownership:
+
+1. **Orchestrator-owned** (`rust/crates/cordis/src/js_bridge/node_worker.rs`): market host halves activate inside the node worker; `attachBridgeFiber` retains the live schemastery object at `fiber.runtime.Config`, but nothing serializes it across the bridge. The worker's existing bridge projections (approval/credentials/agents/sessions/llm/loader) carry no settings/config-schema channel.
+2. **Host ingestion missing** (`rust/apps/web/src/profile_settings.rs`, not orchestrator-owned): `ProfileModelsSource::mount` filters `booted.activations` to `ActivationKind::Native`, so JS-bridge market entries are never mounted into settings even if schemas were available. The settings crate already has the ingestion seam designed for this — `SettingsSchema::Serialized(SchemaNode)` deserializes schemastery's `toJSON()` envelope (type/meta/dict/inner/list, incl. refs/uid inline expansion), and `MapSettingsRuntimeCatalog`/`SettingsRuntimeCatalog` is the catalog trait — but only test implementations populate it today.
+
+Exact needed change (for the orchestrator):
+
+- In `node_worker.rs`, when a bridge activation with a `Config` schema materializes (`attachBridgeFiber` / `registerBridgeLoaderEntry` path), serialize the schema with schemastery's JSON envelope (`configSchema.toJSON()`), and mirror it to the host together with the entry id, plugin name (the settings namespace key), revision, and the resolved effective config. The natural channel is a new bridge projection parallel to the existing loader projection, or an added field on the loader-entry projection rows.
+- Host side (can be done outside orchestrator files once the transport exists): ingest the mirrored rows into a `SettingsRuntimeCatalog` implementation keyed by plugin namespace so `settings/describe` serves them; extend `profile_settings.rs` mounting to include JS-bridge activations carrying mirrored schemas.
+
+Verification gate once implemented: oracle mirror namespace set minus product-only namespaces should equal native market namespace set; the 5 rows should register `plugins.bundle.config`/`plugins.row.config`/`plugins.bundle.activation`/`settings.section` identically.
+
+### full626/dsh-session-trash-90d — unfixable in-scope: latent plugin bug exposed by deliberate activation timing
+
+Direct evidence from the packaged native run log: `plugin bridge: client half failed after settings: dsh-session-trash-90d: Error: locale id "settings.label" is not a BCP 47-style tag`.
+
+Full mechanism: the plugin reads `ctx.get('locale')` once at apply time and its first effect calls `locale.register(NS, { 'settings.label': '会话管理' })`, which throws because `settings.label` is not a BCP-47 tag. The throw propagates synchronously through `apply`, so the second effect (the `settings.section` registration) never executes. In the oracle the bug is masked accidentally: client halves activate at boot in dependency order, and at that point the locale provider fiber is not yet active, so strict `ctx.get('locale')` returns `undefined` and the registration is skipped (probe-confirmed: `localeVisible: false` at apply time in *both* runtimes at boot). In native, `settings`-stage deferral activates the half when the settings page first opens — by then locale is active, the register call throws, and the fiber dies.
+
+No in-scope fix exists: the plugin is a read-only market package; making `locale` invisible at late activation time is incoherent; removing the deferral would sacrifice the startup-time win that is a mission goal. The correct upstream fix is in the plugin (`locale.register(NS, { zh: { 'settings.label': '会话管理' } })` or declared `inject`).
+
+Note: the deferral machinery itself works — the wake fired on settings open and the half activated, as designed. The earlier deferral-refresh race fix remains valid but unproven end-to-end because this plugin cannot survive its own bug.
