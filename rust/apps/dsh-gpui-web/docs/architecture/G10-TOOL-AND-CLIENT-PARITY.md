@@ -46,20 +46,22 @@ Product tools (bash) do prompt correctly in native because they go through the c
 
 68 ledger rows with `client_load_mode` not `none`. Each row installs the market plugin into a clean copy of a known home, then captures oracle (web client) and native (packaged `DSH.app`) probe snapshots. Comparison covers slot registrations, slot occupants, environment mutations (CSS, DOM), and visible plugin text content.
 
-### Summary (initial full sweep)
+### Summary (after targeted re-run with corrected activation and scanner)
 
 | Verdict | Count |
 |---------|-------|
-| pass | 24 |
-| pass_with_registration_divergence | 18 |
-| no_client_effect_detected | 19 |
-| mismatch | 7 |
+| pass | 20 |
+| pass_with_registration_divergence | 20 |
+| no_client_effect_detected | 16 |
+| mismatch | 9 |
+
+Counts reflect 65 rows with comparable data (3 rows lacked matching records across sweep iterations).
 
 `pass_with_registration_divergence` typically means the oracle probe captured register+inject while native captured only register, but owned topology matches. This is a declaration/mirroring artifact, not a user-visible mismatch.
 
 `no_client_effect_detected` means neither side produced detectable slot registrations, environment mutations, or owned topology. Some of these may be genuinely inert plugins; others may have client effects that require specific surface activation not yet automated.
 
-### Known mismatches (7 rows)
+### Known mismatches (9 rows)
 
 #### 1. `full626/dsh-session-trash-90d` — settings.section missing in native
 
@@ -101,7 +103,19 @@ Oracle registers and occupies `settings.section` and injects plugin CSS. Native 
 
 Slot registrations and occupants match. Environment matches. Oracle probe captures plugin text (`收起列表`, `横屏遥控`, `输入法`). Native probe content is empty. The concurrent sweep capture showed a black/occluded GPUI frame for this row, making visual verification unreliable.
 
-**Cause:** unresolved. Requires serial visual re-run to determine whether native actually renders the overlay content. May be `native_not_dom_probeable` (GPUI draws outside DOM probe) or a genuine rendering gap.
+**Cause:** confirmed by serial re-run — oracle renders shell.overlay content; native does not. May be `native_not_dom_probeable` (GPUI draws outside DOM probe) or a genuine rendering gap. Requires visual verification of the packaged GPUI frame.
+
+#### 8. `lloydzhou/dsh-feishu-oauth` — plugins.bundle.config missing in native
+
+Oracle registers and occupies `plugins.bundle.config`. Native has neither registrations nor occupants. Discovered by targeted re-run with corrected `plugins` activation mode — the initial sweep incorrectly passed this row because the home activation mode did not surface the plugin manager slots.
+
+**Cause:** configForms mirror gap (same pattern as sound-notify and tavily).
+
+#### 9. `somarkai/dsh-tool-somark` — plugins.bundle.activation + plugins.bundle.config missing in native
+
+Oracle registers 4 slots including `plugins.bundle.activation` and `plugins.bundle.config`. Native has no registrations or occupants for these slots. Also discovered by targeted re-run with corrected activation.
+
+**Cause:** configForms mirror gap, extending to the `plugins.bundle.activation` slot which is also gated by `configForms.whileServed`.
 
 ### `clawshell-client` — the known client-half mismatch from the plan
 
