@@ -9,6 +9,7 @@ use std::{
 use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Composition, LegacyModule, LegacyResolver, Registry,
 };
+use dsh_boot_app_boot::units::u093c::collect::file_url;
 use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
 use dsh_prelude::{
     anyhow::{Context as _, Result, anyhow, ensure},
@@ -665,11 +666,119 @@ pub fn overlay_materialized_payload(
     resolution.entries = entries.into_values().collect();
 }
 
+const DSH_TOOLS_LENIENT_SHIM: &str = r##"// Compatibility shim for legacy market plugins: strict defineTool stays the
+// default; only schemas object nodes that omit additionalProperties are retried
+// as explicit open objects.
+import * as real from __REAL_DSH_TOOLS_URL_JSON__;
+export * from __REAL_DSH_TOOLS_URL_JSON__;
+
+const strictDefineTool = real.defineTool;
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function scanValueSchema(node, seen) {
+  if (!isRecord(node) || seen.has(node)) return false;
+  seen.add(node);
+  if (Object.hasOwn(node, 'additionalProperties') && typeof node.additionalProperties !== 'boolean') return true;
+  if (isRecord(node.properties) && scanParameters(node.properties, seen)) return true;
+  if (scanValueSchema(node.items, seen)) return true;
+  return Array.isArray(node.oneOf) && node.oneOf.some((branch) => scanValueSchema(branch, seen));
+}
+
+function scanParameters(parameters, seen = new Set()) {
+  if (!isRecord(parameters)) return false;
+  return Object.values(parameters).some((property) => scanValueSchema(property, seen));
+}
+
+function hasExplicitNonBooleanAdditionalProperties(options) {
+  return scanParameters(options?.parameters) || scanValueSchema(options?.output?.schema, new Set());
+}
+
+function patchValueSchema(node, cache) {
+  if (!isRecord(node)) return node;
+  if (cache.has(node)) return cache.get(node);
+  const copy = { ...node };
+  cache.set(node, copy);
+  if (copy.type === 'object' && !Object.hasOwn(copy, 'additionalProperties')) {
+    copy.additionalProperties = true;
+  }
+  if (isRecord(copy.properties)) copy.properties = patchParameters(copy.properties, cache);
+  if (isRecord(copy.items)) copy.items = patchValueSchema(copy.items, cache);
+  if (Array.isArray(copy.oneOf)) copy.oneOf = copy.oneOf.map((branch) => patchValueSchema(branch, cache));
+  return copy;
+}
+
+function patchParameters(parameters, cache = new Map()) {
+  if (!isRecord(parameters)) return parameters;
+  const copy = { ...parameters };
+  for (const [key, property] of Object.entries(copy)) {
+    copy[key] = patchValueSchema(property, cache);
+  }
+  return copy;
+}
+
+function omittedAdditionalPropertiesFailure(error) {
+  return typeof error?.message === 'string'
+    && error.message.startsWith('unsupported JSON schema:')
+    && error.message.includes('.additionalProperties must be explicitly true or false');
+}
+
+export function defineTool(options) {
+  try {
+    return strictDefineTool(options);
+  } catch (error) {
+    if (!omittedAdditionalPropertiesFailure(error) || hasExplicitNonBooleanAdditionalProperties(options)) {
+      throw error;
+    }
+    const cache = new Map();
+    const relaxed = {
+      ...options,
+      parameters: patchParameters(options?.parameters, cache),
+      output: isRecord(options?.output)
+        ? { ...options.output, schema: patchValueSchema(options.output.schema, cache) }
+        : options?.output,
+    };
+    return strictDefineTool(relaxed);
+  }
+}
+"##;
+
+fn write_dsh_tools_lenient_shim(
+    home: &Path,
+    resolution: &app_boot::RuntimeResolution,
+) -> Result<Option<PathBuf>> {
+    let Some(entry) = resolution
+        .entries
+        .iter()
+        .find(|entry| entry.name == "@deepseek-ai/dsh-tools")
+    else {
+        return Ok(None);
+    };
+    let target = package_entrypoint(
+        &entry.package_dir,
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-tools",
+    )?;
+    let real_url = serde_json::to_string(&file_url(&target))?;
+    let source = DSH_TOOLS_LENIENT_SHIM.replace("__REAL_DSH_TOOLS_URL_JSON__", &real_url);
+    let path = home.join("legacy-dsh-tools-lenient.mjs");
+    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+    Ok(Some(path))
+}
+
 #[doc(hidden)]
 pub fn write_resolution_loader(
     home: &Path,
     resolution: &app_boot::RuntimeResolution,
 ) -> Result<PathBuf> {
+    let tools_shim = write_dsh_tools_lenient_shim(home, resolution)?;
+    let tools_shim_url = tools_shim
+        .as_ref()
+        .map(|path| file_url(path))
+        .unwrap_or_default();
+    let tools_shim_url_json = serde_json::to_string(&tools_shim_url)?;
     let entries = resolution
         .entries
         .iter()
@@ -700,6 +809,7 @@ import { dirname, join, sep } from 'node:path';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 
 const runtimeResolution = __RUNTIME_RESOLUTION_JSON__;
+const dshToolsLenientUrl = __DSH_TOOLS_LENIENT_URL_JSON__;
 const packages = new Map(Object.entries(runtimeResolution.entries));
 const localPackageNames = new Set(runtimeResolution.localPackageNames);
 const requires = new Map();
@@ -932,6 +1042,9 @@ function resolve(specifier, context, nextResolve) {
     if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
     const entry = packages.get(name);
     if (entry && (entry.scope === 'installation' || layer.active)) {
+      if (specifier === '@deepseek-ai/dsh-tools' && entry.scope === 'installation' && dshToolsLenientUrl) {
+        return { url: dshToolsLenientUrl, shortCircuit: true };
+      }
       const resolved = interceptionResolution(specifier, entry, commonJs);
       if (resolved) return resolved;
     }
@@ -942,7 +1055,8 @@ function resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context);
 }
 registerHooks({ resolve });
-"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
+"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json)
+        .replace("__DSH_TOOLS_LENIENT_URL_JSON__", &tools_shim_url_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
@@ -1081,6 +1195,41 @@ mod tests {
             names.into_iter().collect::<Vec<_>>(),
             vec!["@deepseek-ai/dsh-client-ui-plugin-manager".to_owned()]
         );
+    }
+
+    #[test]
+    fn resolution_loader_writes_the_lenient_tools_shim() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("dsh-tools");
+        std::fs::create_dir_all(package.join("lib")).unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            r#"{"name":"@deepseek-ai/dsh-tools","exports":{".":"./lib/index.js"}}"#,
+        )
+        .unwrap();
+        std::fs::write(package.join("lib/index.js"), "export {}").unwrap();
+        let resolution = app_boot::RuntimeResolution {
+            profiles_dir: root.path().join("profiles"),
+            profile_dir: Some(root.path().join("profiles/desktop")),
+            local_package_names: Vec::new(),
+            entries: vec![app_boot::RuntimeResolutionEntry {
+                name: "@deepseek-ai/dsh-tools".to_owned(),
+                package_dir: package,
+                version: None,
+                declarer: root.path().join("package.json"),
+                scope: app_boot::profile::RuntimeResolutionScope::Installation,
+            }],
+            linked_roots: Vec::new(),
+        };
+        let loader = write_resolution_loader(root.path(), &resolution).unwrap();
+        let shim = root.path().join("legacy-dsh-tools-lenient.mjs");
+        let shim_source = std::fs::read_to_string(&shim).unwrap();
+        assert!(shim_source.contains("strictDefineTool"));
+        assert!(shim_source.contains("copy.additionalProperties = true"));
+        assert!(shim_source.contains("lib/index.js"));
+        let loader_source = std::fs::read_to_string(loader).unwrap();
+        assert!(loader_source.contains("specifier === '@deepseek-ai/dsh-tools'"));
+        assert!(!loader_source.contains("__DSH_TOOLS_LENIENT_URL_JSON__"));
     }
 
     #[test]

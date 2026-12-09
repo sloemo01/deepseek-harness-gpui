@@ -33,8 +33,11 @@
   caused by a race condition if the module is simultaneously dynamically import()-ed via Promise.all()". The
   oracle-host harness forks the oracle's own `dsh-desktop-host` entry, so the real desktop host very likely hits
   the same race: ctxfold works in the original at startup (through its own fallback) and fails in native.
-  Decision: not emulated (it is a race in the oracle's concurrent plugin import, not a rule). Reported as a
-  native incompatibility with a known cause.
+  Decision: the race itself is not emulated. The user-approved resolution is a deterministic lenient
+  `@deepseek-ai/dsh-tools` shim in the native resolution loader: strict validation still runs first; only
+  object nodes that omit `additionalProperties` are retried as explicit open objects. Packaged proof is
+  `ctxfold-lenient-proof.json`; the documented difference is that native normalized schemas carry
+  `additionalProperties: true` where the oracle fallback leaves the key omitted.
 - dsh-helloworld fix: probe (fromProfileProduct/fromProfileSelf) showed that native's resolution loader serves
   both product packages and the profile plugin's own package when the anchor is the profile directory, so the
   `!!js` anchor under a profile is now the profile directory (rust/apps/cli/src/profile_resolution.rs).
