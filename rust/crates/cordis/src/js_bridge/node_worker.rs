@@ -9447,7 +9447,12 @@ function handleShutdown() {
   return workerShutdownPromise;
 }
 
+let stdinCloseShutdownStarted = false;
 function shutdownAfterStdinClose() {
+  // Both the stdin-close hook and the parent-liveness backstop can fire for
+  // one host death; only the first runs the teardown.
+  if (stdinCloseShutdownStarted) return;
+  stdinCloseShutdownStarted = true;
   // Protocol and diagnostic output also belong to the closed host pipes.
   // Swallow asynchronous EPIPEs here so a disposal-time log cannot preempt
   // the rest of teardown by crashing the worker.
@@ -9477,6 +9482,18 @@ const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 // alive after that EOF. Reuse the explicit shutdown path so teardown remains
 // reverse-ordered even when the close races an in-flight shutdown request.
 rl.once('close', shutdownAfterStdinClose);
+
+// Backstop for the cases where stdin EOF never arrives — for example a host
+// crash that leaves a descendant of the pipe chain alive. When the worker is
+// reparented to launchd (ppid 1) its original host is gone, so the same
+// shutdown path runs.
+const parentLivenessWatch = setInterval(() => {
+  if (process.ppid === 1) {
+    clearInterval(parentLivenessWatch);
+    if (!workerInputClosed) shutdownAfterStdinClose();
+  }
+}, 2000);
+parentLivenessWatch.unref();
 
 // Each plugin can carry its own copy of the class, so the base class is
 // recognized by name.
