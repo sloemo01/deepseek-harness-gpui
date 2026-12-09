@@ -8227,17 +8227,16 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
     }
 }
 
+/// Coded failures cross the worker bridge as a JSON envelope so the worker
+/// can rebuild an `Error` carrying the oracle's `code` and `data`, exactly as
+/// a `RemoteError` behaves in the oracle's in-process service calls.
 fn remote_failure_text(error: RemoteFailure) -> String {
-    if error.details.is_empty() {
-        format!("{}: {}", error.code, error.message)
-    } else {
-        format!(
-            "{}: {} ({})",
-            error.code,
-            error.message,
-            Value::Object(error.details)
-        )
-    }
+    serde_json::json!({
+        "code": error.code,
+        "message": error.message,
+        "data": Value::Object(error.details),
+    })
+    .to_string()
 }
 
 /// Running work and client events the account service reaches through the backend.

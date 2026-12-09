@@ -3097,9 +3097,30 @@ function resolveServiceCall(frame) {
   if (frame.ok) {
     pending.resolve(frame.result);
   } else {
-    pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
+    pending.reject(nativeServiceError(frame.error?.message ?? 'native service call failed'));
   }
   return true;
+}
+
+// Rebuild the oracle's coded RemoteError shape: host wire failures cross as a
+// JSON envelope carrying the exact code and data; plain strings stay plain.
+function nativeServiceError(text) {
+  let coded;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && typeof parsed.code === 'string' && typeof parsed.message === 'string') {
+      coded = parsed;
+    }
+  } catch {
+    coded = undefined;
+  }
+  if (!coded) return new Error(text);
+  const error = new Error(coded.message);
+  error.code = coded.code;
+  if (coded.data && typeof coded.data === 'object' && Object.keys(coded.data).length > 0) {
+    error.data = coded.data;
+  }
+  return error;
 }
 
 // ---------------------------------------------------------------------------
