@@ -8170,6 +8170,55 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .await
             .map_err(remote_failure_text)
     }
+
+    async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
+        self.backend
+            .session_create(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
+        self.backend
+            .session_select_model(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn search(&self, request: SessionSearchRequest) -> Result<Value, String> {
+        self.backend
+            .session_search(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn attachment(&self, request: SessionAttachmentRequest) -> Result<Value, String> {
+        self.backend
+            .session_attachment(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn update_queue(&self, request: SessionUpdateQueueRequest) -> Result<Value, String> {
+        self.backend
+            .session_update_queue(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn page(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend
+            .session_events(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn events(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend
+            .session_events(request)
+            .await
+            .map_err(remote_failure_text)
+    }
 }
 
 fn remote_failure_text(error: RemoteFailure) -> String {

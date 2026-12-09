@@ -21,7 +21,9 @@
 use std::sync::{Arc, OnceLock};
 
 use dsh_api_session_controller::units::u003::wire::{
-    SessionCancelRequest, SessionForkRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
+    SessionAttachmentRequest, SessionCancelRequest, SessionCreateRequest, SessionForkRequest,
+    SessionPageRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
+    SessionSearchRequest, SessionSelectModelRequest, SessionUpdateQueueRequest,
 };
 use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
 use dsh_cordis::{Context, Plugin};
@@ -53,6 +55,20 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String>;
 
     async fn fork(&self, request: SessionForkRequest) -> Result<Value, String>;
+
+    async fn create(&self, request: SessionCreateRequest) -> Result<Value, String>;
+
+    async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String>;
+
+    async fn search(&self, request: SessionSearchRequest) -> Result<Value, String>;
+
+    async fn attachment(&self, request: SessionAttachmentRequest) -> Result<Value, String>;
+
+    async fn update_queue(&self, request: SessionUpdateQueueRequest) -> Result<Value, String>;
+
+    async fn page(&self, request: SessionPageRequest) -> Result<Value, String>;
+
+    async fn events(&self, request: SessionPageRequest) -> Result<Value, String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -108,6 +124,34 @@ impl SessionControllerBridgeService {
     pub async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
         self.backend()?.fork(request).await
     }
+
+    pub async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
+        self.backend()?.create(request).await
+    }
+
+    pub async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
+        self.backend()?.select_model(request).await
+    }
+
+    pub async fn search(&self, request: SessionSearchRequest) -> Result<Value, String> {
+        self.backend()?.search(request).await
+    }
+
+    pub async fn attachment(&self, request: SessionAttachmentRequest) -> Result<Value, String> {
+        self.backend()?.attachment(request).await
+    }
+
+    pub async fn update_queue(&self, request: SessionUpdateQueueRequest) -> Result<Value, String> {
+        self.backend()?.update_queue(request).await
+    }
+
+    pub async fn page(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend()?.page(request).await
+    }
+
+    pub async fn events(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend()?.events(request).await
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -143,6 +187,34 @@ impl SessionControllerBridgeHandler {
             "fork" => {
                 let request = from_json(params, "sessionController fork request")?;
                 self.service.fork(request).await
+            }
+            "create" => {
+                let request = from_json(params, "sessionController create request")?;
+                self.service.create(request).await
+            }
+            "selectModel" => {
+                let request = from_json(params, "sessionController selectModel request")?;
+                self.service.select_model(request).await
+            }
+            "search" => {
+                let request = from_json(params, "sessionController search request")?;
+                self.service.search(request).await
+            }
+            "attachment" => {
+                let request = from_json(params, "sessionController attachment request")?;
+                self.service.attachment(request).await
+            }
+            "updateQueue" => {
+                let request = from_json(params, "sessionController updateQueue request")?;
+                self.service.update_queue(request).await
+            }
+            "page" => {
+                let request = from_json(params, "sessionController page request")?;
+                self.service.page(request).await
+            }
+            "events" => {
+                let request = from_json(params, "sessionController events request")?;
+                self.service.events(request).await
             }
             other => Err(format!("unknown sessionController operation {other}")),
         }
@@ -272,6 +344,35 @@ mod tests {
             }));
             Ok(json!({"sessionId": "s-1-fork"}))
         }
+
+        async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({"op": "create"}));
+            Ok(json!({"sessionId": "s-new"}))
+        }
+
+        async fn select_model(&self, _request: SessionSelectModelRequest) -> Result<Value, String> {
+            Ok(json!({}))
+        }
+
+        async fn search(&self, _request: SessionSearchRequest) -> Result<Value, String> {
+            Ok(json!({"items": []}))
+        }
+
+        async fn attachment(&self, _request: SessionAttachmentRequest) -> Result<Value, String> {
+            Ok(json!({}))
+        }
+
+        async fn update_queue(&self, _request: SessionUpdateQueueRequest) -> Result<Value, String> {
+            Ok(json!({}))
+        }
+
+        async fn page(&self, _request: SessionPageRequest) -> Result<Value, String> {
+            Ok(json!({"events": []}))
+        }
+
+        async fn events(&self, _request: SessionPageRequest) -> Result<Value, String> {
+            Ok(json!({"events": []}))
+        }
     }
 
     fn harness() -> (
@@ -373,7 +474,7 @@ mod tests {
             None
         );
 
-        for operation in ["sessionController/inspect", "sessionController/fork"] {
+        for operation in ["sessionController/inspect", "sessionController/notAMethod"] {
             let error = handler
                 .call(operation, json!({}))
                 .await

@@ -6773,6 +6773,27 @@ function makeSessionControllerProjection() {
     fork(request) {
       return hostServiceCall('sessionController/fork', request);
     },
+    create(request) {
+      return hostServiceCall('sessionController/create', request);
+    },
+    selectModel(request) {
+      return hostServiceCall('sessionController/selectModel', request);
+    },
+    search(request, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/search', request), signal);
+    },
+    attachment(request) {
+      return hostServiceCall('sessionController/attachment', request);
+    },
+    updateQueue(request) {
+      return hostServiceCall('sessionController/updateQueue', request);
+    },
+    page(request, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/page', request), signal);
+    },
+    events(request, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/events', request), signal);
+    },
   };
 }
 
@@ -9876,7 +9897,7 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['cancel', 'fork', 'list', 'projections', 'prompt', 'rename'])
+  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'create', 'events', 'fork', 'list', 'page', 'projections', 'prompt', 'rename', 'search', 'selectModel', 'updateQueue'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'
