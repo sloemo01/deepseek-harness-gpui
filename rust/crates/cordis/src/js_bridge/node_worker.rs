@@ -7768,7 +7768,7 @@ async function handleActivate(params) {
     inject(deps, callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
-      const hostCtx = serviceHostCtx ?? pluginCtx;
+      const hostCtx = this ?? serviceHostCtx ?? pluginCtx;
       const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
       const fiber = makeInjectionFiber(pending);
       if (list.every((dep) => servicePresent(dep, services, serviceNames, hostCtx))) {
@@ -7785,6 +7785,10 @@ async function handleActivate(params) {
     },
     plugin(nestedPlugin, config) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      // Oracle Fiber nesting derives the child context from the object plugin()
+      // was invoked on: an isolated or extended receiver confines the child's
+      // provides and lookups to its own boundary instead of the activation root.
+      const invokingCtx = this;
       const callback = typeof nestedPlugin === 'function'
         ? nestedPlugin
         : nestedPlugin && typeof nestedPlugin.apply === 'function'
@@ -7871,9 +7875,9 @@ async function handleActivate(params) {
           for await (const item of resolved) if (typeof item === 'function') collect(item);
         }
       };
-      const childBase = Object.create(proxiedCtx);
+      const childBase = Object.create(invokingCtx);
       childBase.logger = childLogger;
-      childBase.provide = (key, value, check) => {
+      childBase.provide = function (key, value, check) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
         if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
@@ -7881,8 +7885,11 @@ async function handleActivate(params) {
           throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
         }
         contextProps[key] = { type: 'service' };
-        const unpublishScope = publishScopedService(childProxy, key, value, activationId);
-        const capture = shouldCaptureService(childProxy, key, unpublishScope.scoped);
+        // Isolated or extended receivers publish through their own chain, so
+        // child.isolate(name).provide(name) confines exactly like the oracle.
+        const receiver = this !== undefined && this !== childBase ? this : childProxy;
+        const unpublishScope = publishScopedService(receiver, key, value, activationId);
+        const capture = shouldCaptureService(receiver, key, unpublishScope.scoped);
         if (capture) providedServices[key] = sanitizeJson(value);
         let unpublished = false;
         const unpublish = () => {
@@ -7978,7 +7985,7 @@ async function handleActivate(params) {
         },
         config,
         rawConfig: config,
-        parent: { fiber: pluginCtx.fiber },
+        parent: { fiber: invokingCtx?.fiber ?? pluginCtx.fiber },
         entry: pluginCtx.fiber?.entry,
         inject: Object.create(null),
         assertActive: assertBridgeFiberActive,
@@ -7989,6 +7996,7 @@ async function handleActivate(params) {
       const unregisterChildRuntime = registerRuntimeFiber(nestedPlugin, childFiber);
       const childProxy = new Proxy(childBase, {
         get(target, prop, receiver) {
+          if (prop === 'reflect') return makeBoundReflectFacade(receiver);
           if (typeof prop === 'string' && Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
           if (typeof prop === 'string') {
             const def = contextProps[prop];
@@ -8019,7 +8027,6 @@ async function handleActivate(params) {
         },
       });
       childFiber.ctx = childProxy;
-      childBase.plugin = (pluginValue, pluginConfig) => pluginCtx.plugin(pluginValue, pluginConfig);
       let childDisposed = false;
       var disposeChild = async () => {
         if (childDisposed) return;
@@ -8212,6 +8219,34 @@ async function handleActivate(params) {
     [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
+  // Oracle binds one ReflectService per Context (context.ts:80), so a service
+  // constructor's ctx.reflect.provide publishes through the fiber's own
+  // isolation chain. The bridge keeps one shared reflect object on the
+  // activation root; the facade rebinds the scope-sensitive verbs to the
+  // accessing receiver instead.
+  const makeBoundReflectFacade = (receiver) => {
+    const facade = Object.create(pluginCtx.reflect);
+    facade.provide = (key, instance, check) => receiver.provide(key, instance, check);
+    facade.get = (name, strict = true) => {
+      const value = receiver.get(name);
+      if (!strict || value === undefined) return value;
+      const owner = serviceOwnerInScope(receiver, name);
+      if (owner === 'cordis-core' || owner === 'bridge-projection') return value;
+      const ownerActivation = typeof owner === 'string' ? activations.get(owner) : undefined;
+      return ownerActivation && !ownerActivation.active ? undefined : value;
+    };
+    facade.set = (name, value) => writeServiceValue(receiver, name, value, activationId);
+    facade.notify = (names, filter) => {
+      firePendingInjects();
+      for (const name of names) {
+        const value = pluginCtx.get.call(receiver, name);
+        if (typeof filter === 'function' && !filter(receiver, name)) continue;
+        workerEvents.emit(receiver, 'internal/service', name, value);
+      }
+    };
+    return facade;
+  };
+
   // Service property access (ctx.tools, ctx.fs, ...) follows the oracle proxy
   // order: own context properties (including a scoped service boundary's
   // deliberate shadow) win first, then the live worker registry, then the
@@ -8222,6 +8257,7 @@ async function handleActivate(params) {
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {
     get(target, prop, receiver) {
+      if (prop === 'reflect') return makeBoundReflectFacade(receiver);
       if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
         if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
         const def = contextProps[prop];
