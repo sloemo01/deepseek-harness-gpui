@@ -1,0 +1,340 @@
+//! Worker projection owner for the oracle `ctx.sessionController` service.
+//!
+//! The browser/desktop backend owns the canonical cold Session operations,
+//! but it opens only after profile boot. This module therefore publishes a
+//! small native service object before activation (enough for Cordis injection
+//! and for the worker bridge to know that the service exists), answers worker
+//! projection calls through a late-bound backend facade, and reports a clear
+//! temporary failure while the backend is still being composed.
+//!
+//! Only the fork-tree operations needed by host-side plugins are projected
+//! here: `list`, `projections`, and `rename`. In particular `inspect` is not
+//! part of the oracle `sessionController` API and must remain an unknown
+//! operation.
+//!
+//! Bridge transport contract: the worker sends the operation request object
+//! directly as `params` (`{"sessionId","title"}` for rename, `{"sessionId"}`
+//! for projections, and the reserved list request object for list). The
+//! oracle cancellation signal cannot cross the JSON transport; cancellation
+//! remains worker-local, as it is for the other host-service projections.
+
+use std::sync::{Arc, OnceLock};
+
+use dsh_api_session_controller::units::u003::wire::{
+    SessionProjectionsRequest, SessionRenameRequest,
+};
+use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
+use dsh_cordis::{Context, Plugin};
+use dsh_prelude::serde_json::{self, Value};
+
+/// Cordis service key consumed by oracle plugins as `ctx.sessionController`.
+pub const SESSION_CONTROLLER_SERVICE_KEY: &str = "sessionController";
+
+const PREFIX: &str = "sessionController/";
+const BACKEND_STARTING: &str =
+    "sessionController backend is temporarily unavailable while the host backend is starting";
+
+/// Narrow canonical backend surface used by the worker projection.
+///
+/// Implementations must return exactly the JSON values the corresponding
+/// BrowserBackend Remote methods produce. Inputs are decoded once at the
+/// bridge boundary so implementors share the canonical wire types rather
+/// than a parallel argument vocabulary.
+#[dsh_prelude::async_trait]
+pub trait SessionControllerBackend: Send + Sync {
+    async fn list(&self) -> Result<Value, String>;
+
+    async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String>;
+
+    async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String>;
+}
+
+/// Native `sessionController` service object published before activation.
+///
+/// This is deliberately a Rust marker/bridge object rather than a serialized
+/// `JsServiceValue`: only its presence crosses into worker evaluation scopes,
+/// so worker code cannot mistake it for a methodless plain-object service.
+/// The backend slot is nonblocking and late-bound; installing it is a single
+/// atomic publication and calls never hold a lock across `.await`.
+#[derive(Default)]
+pub struct SessionControllerBridgeService {
+    backend: OnceLock<Arc<dyn SessionControllerBackend>>,
+}
+
+impl SessionControllerBridgeService {
+    /// Install the backend exactly once. The boolean is false if another
+    /// backend was already installed; the losing adapter is dropped.
+    pub fn install_backend(&self, backend: Arc<dyn SessionControllerBackend>) -> bool {
+        self.backend.set(backend).is_ok()
+    }
+
+    pub fn backend_installed(&self) -> bool {
+        self.backend.get().is_some()
+    }
+
+    fn backend(&self) -> Result<Arc<dyn SessionControllerBackend>, String> {
+        self.backend
+            .get()
+            .cloned()
+            .ok_or_else(|| BACKEND_STARTING.to_owned())
+    }
+
+    pub async fn list(&self) -> Result<Value, String> {
+        self.backend()?.list().await
+    }
+
+    pub async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
+        self.backend()?.projections(request).await
+    }
+
+    pub async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
+        self.backend()?.rename(request).await
+    }
+}
+
+/// Host-side owner of worker `sessionController` projection operations.
+pub struct SessionControllerBridgeHandler {
+    service: Arc<SessionControllerBridgeService>,
+}
+
+impl SessionControllerBridgeHandler {
+    pub fn new(service: Arc<SessionControllerBridgeService>) -> Self {
+        Self { service }
+    }
+
+    async fn dispatch(&self, method: &str, params: Value) -> Result<Value, String> {
+        match method {
+            // The oracle list request is reserved and intentionally unused.
+            "list" => self.service.list().await,
+            "projections" => {
+                let request = from_json(params, "sessionController projections request")?;
+                self.service.projections(request).await
+            }
+            "rename" => {
+                let request = from_json(params, "sessionController rename request")?;
+                self.service.rename(request).await
+            }
+            other => Err(format!("unknown sessionController operation {other}")),
+        }
+    }
+}
+
+#[dsh_prelude::async_trait]
+impl JsHostServiceHandler for SessionControllerBridgeHandler {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        let Some(method) = service.strip_prefix(PREFIX) else {
+            return Ok(None);
+        };
+        self.dispatch(method, params).await.map(Some)
+    }
+}
+
+/// Activation provider installing the service object and its worker-call
+/// handler before any profile row can activate.
+pub struct SessionControllerBridgeProvider {
+    pub bridge: Arc<NodeJsBridge>,
+    pub service: Arc<SessionControllerBridgeService>,
+}
+
+impl SessionControllerBridgeProvider {
+    pub fn new(bridge: Arc<NodeJsBridge>, service: Arc<SessionControllerBridgeService>) -> Self {
+        Self { bridge, service }
+    }
+}
+
+#[dsh_prelude::async_trait]
+impl Plugin for SessionControllerBridgeProvider {
+    fn name(&self) -> &'static str {
+        "session-controller-bridge"
+    }
+
+    async fn apply(&self, ctx: &Context) -> dsh_prelude::anyhow::Result<()> {
+        // The concrete Rust object records native-service presence without
+        // serializing a fake methodless object into worker scopes. Publish
+        // before registering the handler so a collision cannot leave a
+        // partially installed projection owner behind.
+        ctx.provide(SESSION_CONTROLLER_SERVICE_KEY, self.service.clone())?;
+        self.bridge
+            .add_host_service_handler(Arc::new(SessionControllerBridgeHandler::new(
+                self.service.clone(),
+            )));
+        Ok(())
+    }
+}
+
+fn from_json<T: serde::de::DeserializeOwned>(value: Value, what: &str) -> Result<T, String> {
+    serde_json::from_value(value).map_err(|error| format!("invalid {what}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_cordis::Runtime;
+    use dsh_prelude::serde_json::json;
+    use std::sync::Mutex;
+
+    struct MockBackend {
+        calls: Mutex<Vec<Value>>,
+        list_value: Value,
+        projections_value: Value,
+        rename_value: Value,
+    }
+
+    impl MockBackend {
+        fn new() -> Self {
+            Self {
+                calls: Mutex::new(Vec::new()),
+                list_value: json!({"items": [{"sessionId": "s-1"}]}),
+                projections_value: json!({"kind": "sequenced", "asOfSeq": 7, "values": {}}),
+                rename_value: json!({"title": "renamed", "seq": 8}),
+            }
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl SessionControllerBackend for MockBackend {
+        async fn list(&self) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({"op": "list"}));
+            Ok(self.list_value.clone())
+        }
+
+        async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({
+                "op": "projections",
+                "sessionId": request.session_id.as_str(),
+            }));
+            Ok(self.projections_value.clone())
+        }
+
+        async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
+            self.calls.lock().unwrap().push(json!({
+                "op": "rename",
+                "sessionId": request.session_id.as_str(),
+                "title": request.title,
+            }));
+            Ok(self.rename_value.clone())
+        }
+    }
+
+    fn harness() -> (
+        Arc<SessionControllerBridgeService>,
+        SessionControllerBridgeHandler,
+        Arc<MockBackend>,
+    ) {
+        let service = Arc::new(SessionControllerBridgeService::default());
+        let backend = Arc::new(MockBackend::new());
+        assert!(service.install_backend(backend.clone()));
+        let handler = SessionControllerBridgeHandler::new(service.clone());
+        (service, handler, backend)
+    }
+
+    #[tokio::test]
+    async fn handler_delegates_the_three_fork_tree_operations() {
+        let (_service, handler, backend) = harness();
+
+        let list = handler
+            .call("sessionController/list", json!({}))
+            .await
+            .expect("list succeeds")
+            .expect("list is claimed");
+        assert_eq!(list, backend.list_value);
+
+        let projections = handler
+            .call("sessionController/projections", json!({"sessionId": "s-1"}))
+            .await
+            .expect("projections succeeds")
+            .expect("projections is claimed");
+        assert_eq!(projections, backend.projections_value);
+
+        let renamed = handler
+            .call(
+                "sessionController/rename",
+                json!({"sessionId": "s-1", "title": "renamed"}),
+            )
+            .await
+            .expect("rename succeeds")
+            .expect("rename is claimed");
+        assert_eq!(renamed, backend.rename_value);
+
+        assert_eq!(
+            backend.calls.lock().unwrap().as_slice(),
+            &[
+                json!({"op": "list"}),
+                json!({"op": "projections", "sessionId": "s-1"}),
+                json!({"op": "rename", "sessionId": "s-1", "title": "renamed"}),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn calls_before_backend_installation_return_a_temporary_error() {
+        let service = Arc::new(SessionControllerBridgeService::default());
+        let handler = SessionControllerBridgeHandler::new(service.clone());
+        assert!(!service.backend_installed());
+
+        for operation in [
+            ("sessionController/list", json!({})),
+            ("sessionController/projections", json!({"sessionId": "s-1"})),
+            (
+                "sessionController/rename",
+                json!({"sessionId": "s-1", "title": "title"}),
+            ),
+        ] {
+            let error = handler
+                .call(operation.0, operation.1)
+                .await
+                .expect_err("uninstalled backend is a temporary failure");
+            assert_eq!(error, BACKEND_STARTING);
+        }
+    }
+
+    #[tokio::test]
+    async fn foreign_and_unknown_operations_are_not_session_controller_methods() {
+        let (_service, handler, _backend) = harness();
+        assert_eq!(
+            handler
+                .call("sessionPersistence/list", json!({}))
+                .await
+                .expect("foreign operation is not an error"),
+            None
+        );
+
+        for operation in ["sessionController/inspect", "sessionController/fork"] {
+            let error = handler
+                .call(operation, json!({}))
+                .await
+                .expect_err("unknown operations are rejected");
+            assert!(
+                error.starts_with("unknown sessionController operation "),
+                "{operation}: {error}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn provider_publishes_the_native_service_before_activation() {
+        let service = Arc::new(SessionControllerBridgeService::default());
+        let provider = SessionControllerBridgeProvider::new(
+            Arc::new(NodeJsBridge::default()),
+            service.clone(),
+        );
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&provider)
+            .await
+            .expect("sessionController bridge provider mounts");
+
+        let provided = runtime
+            .get::<SessionControllerBridgeService>(SESSION_CONTROLLER_SERVICE_KEY)
+            .expect("sessionController service is provided");
+        assert!(Arc::ptr_eq(&provided, &service));
+        assert!(
+            runtime
+                .service_names()
+                .iter()
+                .any(|name| name == SESSION_CONTROLLER_SERVICE_KEY),
+            "the worker activation scope must observe the native service name"
+        );
+        runtime.shutdown().await;
+    }
+}

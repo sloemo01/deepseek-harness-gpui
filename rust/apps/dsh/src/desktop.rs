@@ -509,6 +509,7 @@ pub async fn run_with_control(
                 stores: stores.clone(),
                 composition_fingerprint: runtime.composition_fingerprint.clone(),
                 backend: Some(list_backend.clone()),
+                session_controller: Some(runtime.session_controller.clone()),
             },
         )
         .await

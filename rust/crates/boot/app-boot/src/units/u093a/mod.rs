@@ -28,6 +28,7 @@ mod model_images;
 mod ptc_factories;
 mod sandbox_factories;
 mod session_log_factory;
+pub mod session_controller_bridge;
 pub mod session_persistence_bridge;
 pub mod authorization_bridge;
 #[path = "boot.rs"]

@@ -81,10 +81,11 @@ use dsh_api_workspace_controller::units::u005a::{
 };
 use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
 use dsh_api_session_controller::units::u010b::remotes::SubagentPromptRequest;
-use dsh_boot_app_boot::units::u093a::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
+use dsh_boot_app_boot::units::u093a::session_controller_bridge::SessionControllerBackend;
 use dsh_boot_app_boot::units::u093a::subagent_service::{
     NativeSubagentService, SubagentPromptError,
 };
+use dsh_boot_app_boot::units::u093a::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
 use dsh_boot_plugin_manager::units::u094b::manager::{
     OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
     RustOfficialCatalog,
@@ -8096,6 +8097,61 @@ impl BrowserBackend {
                 }
             }
         }.boxed())
+    }
+
+    /// Expose the cold Session list/projections/rename surface as the
+    /// late-bound backend consumed by the `sessionController` worker bridge.
+    ///
+    /// The adapter is intentionally a trait object: `dsh-boot-app-boot` owns
+    /// the bridge abstraction and cannot depend back on this concrete backend.
+    /// Call this on a cloned `Arc`; the underlying backend remains shared by
+    /// the gateway and every other host surface.
+    pub fn session_controller_backend(self: Arc<Self>) -> Arc<dyn SessionControllerBackend> {
+        Arc::new(BrowserSessionControllerBackend { backend: self })
+    }
+}
+
+/// [`BrowserBackend`] adapter behind the boot crate's narrow
+/// `sessionController` bridge trait. Keeping this glue in `dsh-app-web` is
+/// what avoids a circular dependency back into the boot crate.
+struct BrowserSessionControllerBackend {
+    backend: Arc<BrowserBackend>,
+}
+
+#[async_trait]
+impl SessionControllerBackend for BrowserSessionControllerBackend {
+    async fn list(&self) -> Result<Value, String> {
+        self.backend
+            .session_list()
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
+        self.backend
+            .session_projections(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
+        self.backend
+            .session_rename(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+}
+
+fn remote_failure_text(error: RemoteFailure) -> String {
+    if error.details.is_empty() {
+        format!("{}: {}", error.code, error.message)
+    } else {
+        format!(
+            "{}: {} ({})",
+            error.code,
+            error.message,
+            Value::Object(error.details)
+        )
     }
 }
 

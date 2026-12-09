@@ -1034,6 +1034,13 @@ pub struct DesktopEarlyState {
     /// Receives the opened backend, which the Host keeps to refresh the
     /// Session-list index at shutdown.
     pub backend: Option<Arc<std::sync::OnceLock<Arc<dsh_app_web::backend::BrowserBackend>>>>,
+    /// Late-bound facade published before worker activation; the opened
+    /// backend is installed into it as soon as it exists.
+    pub session_controller: Option<
+        Arc<
+            dsh_boot_app_boot::units::u093a::session_controller_bridge::SessionControllerBridgeService,
+        >,
+    >,
 }
 
 /// [`install_desktop_remote`] over stores and a composition fingerprint the
@@ -1050,6 +1057,7 @@ pub async fn install_desktop_remote_with(
     profile: Option<DesktopProfileRuntime>,
     early: DesktopEarlyState,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    let session_controller = early.session_controller.clone();
     let profile_tooling = profile
         .as_ref()
         .map(|profile| {
@@ -1092,6 +1100,11 @@ pub async fn install_desktop_remote_with(
     )
     .await
     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+    if let Some(service) = session_controller {
+        if !service.install_backend(backend.clone().session_controller_backend()) {
+            tracing::warn!("sessionController backend was already installed");
+        }
+    }
     if let Some(manager) = plugin_manager {
         backend.install_plugin_manager(manager);
     }
@@ -1324,6 +1337,7 @@ mod tests {
                 stores: Some(stores.clone()),
                 composition_fingerprint: Some("booted".into()),
                 backend: None,
+                session_controller: None,
             },
         )
         .await

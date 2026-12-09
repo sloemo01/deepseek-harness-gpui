@@ -92,6 +92,10 @@ pub struct RuntimeBoot {
     /// Digest of the executable and every composition input; `None` when the
     /// executable's identity is unknown.
     pub composition_fingerprint: Option<String>,
+    /// Late-bound facade backing worker `sessionController` projection calls.
+    /// The desktop Host installs its BrowserBackend adapter here after boot.
+    pub session_controller:
+        Arc<app_boot::session_controller_bridge::SessionControllerBridgeService>,
     ready: Arc<AppReady>,
     exit_requests: watch::Receiver<Option<u8>>,
 }
@@ -254,24 +258,10 @@ fn compose_directory_profile(
             }
         } else if let Some(values) = layers.remove(&bundle) {
             push(bundle, None, values);
-        } else if let Some(skipped) = profile
-            .skipped_bundles
-            .iter()
-            .find(|skipped| skipped.package_name == bundle)
-        {
-            // An installed bundle the profile loader refused (version gate,
-            // platform, compatibility) keeps the oracle's own reason.
-            eprintln!(
-                "dsh: skipping profile bundle {}: {}",
-                dsh_prelude::serde_json::to_string(&bundle).unwrap_or_default(),
-                skipped.reason
-            );
-        } else {
-            eprintln!(
-                "dsh: skipping profile bundle {}: package is not installed and no native embedded bundle exists",
-                dsh_prelude::serde_json::to_string(&bundle).unwrap_or_default()
-            );
         }
+        // Missing, platform-refused, and compatibility-refused bundles are
+        // already facts in `profile.skipped_bundles`. As in the oracle, loading
+        // stays silent here; the launcher reports those facts once at startup.
     }
     push(
         profile.patch_path.display().to_string(),
@@ -539,14 +529,31 @@ fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
             composition.directory.join("cordis.yml").display()
         )
     })?;
-    for skipped in &composition.skipped_bundles {
-        eprintln!(
-            "dsh: skipping profile bundle {}: {}",
-            serde_json::to_string(&skipped.package_name).unwrap_or_default(),
-            skipped.reason
-        );
-    }
     Ok(composition)
+}
+
+/// The oracle's `reportSkippedBundles` line for one composition fact. Bundle
+/// loading and live recomposition only record skipped bundles; the launcher
+/// owns this stderr report and emits it once per startup. The oracle's
+/// row-level compatibility denial is a separate activation-preflight diagnostic.
+fn skipped_bundle_lines(composition: &Composition) -> Vec<String> {
+    composition
+        .skipped_bundles
+        .iter()
+        .map(|skipped| {
+            format!(
+                "dsh: skipping profile bundle {}: {}",
+                serde_json::to_string(&skipped.package_name).unwrap_or_default(),
+                skipped.reason
+            )
+        })
+        .collect()
+}
+
+fn report_skipped_bundles(composition: &Composition) {
+    for line in skipped_bundle_lines(composition) {
+        eprintln!("{line}");
+    }
 }
 
 fn active_row<'a>(composition: &'a Composition, name: &str) -> Option<&'a serde_json::Value> {
@@ -746,6 +753,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
     let composition = compose(&options)?;
+    report_skipped_bundles(&composition);
     let live_profile = DesktopLiveProfile {
         options: options.clone(),
     };
@@ -881,6 +889,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
                 .collect(),
         }
     });
+    let session_controller =
+        Arc::new(app_boot::session_controller_bridge::SessionControllerBridgeService::default());
+    let session_controller_bridge =
+        app_boot::session_controller_bridge::SessionControllerBridgeProvider::new(
+            node_bridge.clone(),
+            session_controller.clone(),
+        );
     let session_persistence_bridge =
         app_boot::session_persistence_bridge::SessionPersistenceBridgeProvider {
             bridge: node_bridge.clone(),
@@ -944,6 +959,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &options.home,
         &required,
         &[
+            &session_controller_bridge,
             &session_persistence_bridge,
             &plugin_packages,
             &launcher,
@@ -1045,6 +1061,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         permission_presets,
         provider_settings,
         composition_fingerprint,
+        session_controller,
         ready,
         exit_requests,
     })
@@ -1280,6 +1297,53 @@ mod tests {
                 .iter()
                 .map(|skipped| skipped.package_name.as_str())
                 .collect::<Vec<_>>()
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn skipped_bundle_report_lines_cover_a_version_gate_once() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-runtime-skipped-test-{}", uuid::Uuid::new_v4()));
+        let install = root.join("install");
+        let home = root.join("home");
+        let project = root.join("project");
+        let gated = project.join("node_modules/gated");
+        std::fs::create_dir_all(&gated).unwrap();
+        std::fs::write(
+            project.join("package.json"),
+            r#"{"name":"dsh-profile-test","private":true,"dsh":{"profile":{"bundles":["gated"]}}}
+"#,
+        )
+        .unwrap();
+        std::fs::write(project.join("cordis.patch.yml"), "[]\n").unwrap();
+        std::fs::write(
+            gated.join("package.json"),
+            r#"{"name":"gated","version":"1.0.0","engines":{"dsh":"<0.0.1"},"dsh":{"bundle":{"patch":"cordis.patch.yml"}}}
+"#,
+        )
+        .unwrap();
+        std::fs::write(gated.join("cordis.patch.yml"), "[]\n").unwrap();
+
+        let composition = compose_directory_profile(&project, &install, &home, &[], &project)
+            .expect("a version-gated bundle still composes the remaining profile");
+        assert_eq!(composition.skipped_bundles.len(), 1);
+        let skipped = &composition.skipped_bundles[0];
+        assert_eq!(skipped.package_name, "gated");
+        assert!(
+            skipped
+                .reason
+                .contains("Plugin gated@1.0.0 is incompatible with dsh"),
+            "the loader's version-gate reason is retained: {}",
+            skipped.reason
+        );
+        assert_eq!(
+            skipped_bundle_lines(&composition),
+            vec![format!(
+                "dsh: skipping profile bundle \"gated\": {}",
+                skipped.reason
+            )],
+            "the launcher report has exactly one line for the one skipped bundle"
         );
         let _ = std::fs::remove_dir_all(root);
     }

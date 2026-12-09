@@ -23,9 +23,12 @@ use dsh_app_web::webhost::{
 use dsh_boot_app_boot::units::u093a::agent_plane_bridge::{
     install_agent_plane_bridge, install_tool_event_bridge, install_tool_result_bridge,
 };
+use dsh_boot_app_boot::units::u093a::session_controller_bridge::{
+    SessionControllerBridgeProvider, SessionControllerBridgeService,
+};
 use dsh_boot_app_boot::units::u093a::{
-    Platform, Registry, register_builtin_factories,
-    required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
+    Platform, Registry, register_builtin_factories, required_startup_entry_ids, resolve_home,
+    subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
 use dsh_boot_plugin_manager::units::u094b::manager::{
@@ -325,13 +328,14 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
-    let (profile, permissions, profile_dir) = open_profile(&config).await?;
+    let (profile, permissions, profile_dir, session_controller) = open_profile(&config).await?;
     let result = serve_profile(
         config,
         options.public_url,
         &profile,
         permissions,
         &profile_dir,
+        session_controller,
     )
     .await;
     profile.shutdown().await;
@@ -340,7 +344,15 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
 
 async fn open_profile(
     config: &WebHostConfig,
-) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>, PathBuf), String> {
+) -> Result<
+    (
+        ProfileRuntime,
+        Option<PermissionPresetsConfigFile>,
+        PathBuf,
+        Arc<SessionControllerBridgeService>,
+    ),
+    String,
+> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let user_home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
@@ -409,6 +421,9 @@ async fn open_profile(
         bridge: node_bridge,
     } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
         .map_err(|error| error.to_string())?;
+    let session_controller = Arc::new(SessionControllerBridgeService::default());
+    let session_controller_bridge =
+        SessionControllerBridgeProvider::new(node_bridge.clone(), session_controller.clone());
     let session_persistence_bridge =
         dsh_boot_app_boot::units::u093a::session_persistence_bridge::SessionPersistenceBridgeProvider {
             bridge: node_bridge.clone(),
@@ -482,6 +497,7 @@ async fn open_profile(
         bridge.clone(),
         &required,
         &[
+            &session_controller_bridge,
             &session_persistence_bridge,
             &plugin_packages,
             &profile_context,
@@ -521,7 +537,7 @@ async fn open_profile(
                 );
             }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
-            Ok((profile, permissions, profile_dir))
+            Ok((profile, permissions, profile_dir, session_controller))
         }
         BootOutcome::Exited(code) => Err(format!(
             "web profile exited before the server started ({code})"
@@ -535,6 +551,7 @@ async fn serve_profile(
     profile: &ProfileRuntime,
     permissions: Option<PermissionPresetsConfigFile>,
     profile_dir: &std::path::Path,
+    session_controller: Arc<SessionControllerBridgeService>,
 ) -> Result<(), String> {
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
@@ -566,6 +583,9 @@ async fn serve_profile(
         Some(profile_dir),
     )
     .await?;
+    if !session_controller.install_backend(backend.clone().session_controller_backend()) {
+        tracing::warn!("sessionController backend was already installed");
+    }
     let events = profile
         .booted
         .runtime
