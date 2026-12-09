@@ -6584,6 +6584,20 @@ function assertBridgeFiberActive() {
 
 const loaderEntries = new Map();
 const activationLoaderEntries = new Map();
+// Preset-mounted rows are real loader entries held in a per-mount private
+// store, mirroring the oracle's PresetTree (agent-preset-registry/mount.ts):
+// they never appear in the composition loader's entries() surface, and each
+// mount's ids are independent of every other mount's.
+const presetEntryStores = new Map();
+function presetEntryStoreFor(key) {
+  if (key === undefined || key === null) return null;
+  let store = presetEntryStores.get(key);
+  if (!store) {
+    store = new Map();
+    presetEntryStores.set(key, store);
+  }
+  return store;
+}
 let nextLoaderFiberUid = 1;
 let bridgeLoaderBaseUrl;
 
@@ -6594,20 +6608,24 @@ const bridgeIncludeParent = {
   data: [],
 };
 
-function registerBridgeLoaderEntry(activationId, id, name, config) {
+function registerBridgeLoaderEntry(activationId, id, name, config, scopeKey) {
+  const presetStore = presetEntryStoreFor(scopeKey);
+  const store = presetStore ?? loaderEntries;
   const options = {
     id: typeof id === 'string' && id.length > 0 ? id : activationId,
     name,
     config: config === undefined ? {} : config,
   };
-  const prior = loaderEntries.get(options.id);
+  const prior = store.get(options.id);
   if (prior) {
     const previousOptions = prior.options;
     prior.options = options;
     prior.name = name;
-    const index = bridgeIncludeParent.data.indexOf(previousOptions);
-    if (index < 0) bridgeIncludeParent.data.push(options);
-    else bridgeIncludeParent.data[index] = options;
+    if (!presetStore) {
+      const index = bridgeIncludeParent.data.indexOf(previousOptions);
+      if (index < 0) bridgeIncludeParent.data.push(options);
+      else bridgeIncludeParent.data[index] = options;
+    }
     activationLoaderEntries.set(activationId, prior);
     return prior;
   }
@@ -6623,8 +6641,8 @@ function registerBridgeLoaderEntry(activationId, id, name, config) {
     ctx: null,
     _initTask: Promise.resolve(),
   };
-  bridgeIncludeParent.data.push(options);
-  loaderEntries.set(options.id, entry);
+  if (!presetStore) bridgeIncludeParent.data.push(options);
+  store.set(options.id, entry);
   activationLoaderEntries.set(activationId, entry);
   return entry;
 }
@@ -6651,10 +6669,12 @@ async function ensureLoaderEntryConfigs() {
 function hydrateBridgeLoaderEntries(scope) {
   const rows = scope?.services?.loader?.entries;
   if (!Array.isArray(rows)) return;
+  const presetStore = presetEntryStoreFor(scope?.services?.agentPresetRoutingScope);
+  const store = presetStore ?? loaderEntries;
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
     const id = typeof row.id === 'string' && row.id.length > 0 ? row.id : undefined;
-    if (id === undefined || loaderEntries.has(id)) continue;
+    if (id === undefined || store.has(id)) continue;
     const patchId = typeof row.patchId === 'string' && row.patchId.length > 0 ? row.patchId : id;
     const name = typeof row.name === 'string' ? row.name : '';
     const options = {
@@ -6691,8 +6711,8 @@ function hydrateBridgeLoaderEntries(scope) {
       ctx: ctxStandIn,
       _initTask: Promise.resolve(),
     };
-    bridgeIncludeParent.data.push(options);
-    loaderEntries.set(id, entry);
+    if (!presetStore) bridgeIncludeParent.data.push(options);
+    store.set(id, entry);
   }
 }
 
@@ -8588,7 +8608,7 @@ async function handleActivate(params) {
 
   const presetScope = retainPresetScope(activation.commandScope, activation);
   pluginCtx[presetScopeContext] = presetScope;
-  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {}, activation.commandScope);
   activation.loaderEntry = loaderEntry;
   attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
   const unregisterRuntime = registerRuntimeFiber(plugin, pluginCtx.fiber);
