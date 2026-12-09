@@ -2,6 +2,8 @@
 
 **For:** Devin, running locally on the user's Mac and working on the shared VM.
 **Written:** 2026-12-09, at the end of item 1, by the Claude session that did goals 7–9 and item 1.
+**Status:** a proposed handoff. The user decides whether you take these goals; until they confirm,
+treat the ownership change in §4.1 as pending.
 **Read this whole file before you start.** It assumes you have seen nothing of the Claude session's
 transcript or memory. Everything you need is here or in a file this plan names.
 
@@ -118,7 +120,7 @@ Main pieces of the native app:
 | Node worker | `rust/crates/cordis/src/js_bridge/node_worker.rs` (JS source embedded in a Rust string) | runs plugin JavaScript; one `runtime/bin/node` process |
 | Plugin loader | `rust/crates/vendor/loader`, `rust/crates/boot/app-boot/src/units/u093a/` | decides which plugin rows mount and how |
 | Plugin inventory / classifier | `rust/crates/host/plugin-inventory/` (tier index) | static classification of market plugins (inert, lazy, eager) |
-| Web client | `rust/apps/web` | the browser client served by the host |
+| Web app (`dsh-app-web`, bin `dsh-web`) | `rust/apps/web` | the browser product: a Rust/Leptos client compiled to WebAssembly plus a Rust/Axum host (no handwritten JS); read its README |
 
 **Plugins.** DSH is built from plugins: product plugins (`@deepseek-ai/…`, bundled) and **market
 plugins** (third-party, about 35,000 packages from roughly 29,000 GitHub repos). A plugin package
@@ -207,7 +209,7 @@ binary as `~/dsh-test/g9/dsh-native.pre-c1`. A full app build is `build-dsh-app.
 
 | Home | Owner / purpose |
 |---|---|
-| `~/dsh-test/devin-cs` | yours (Devin) |
+| `~/dsh-test/devin-cs` | intended as yours, but **it does not exist** on 2026-12-09; create it as an APFS copy (`cp -cR`) of `native-cs` or of `g9/base` |
 | `~/dsh-test/native-cs` | the Claude session's packaged-app home |
 | `~/dsh-test/native-stock`, `native-codex`, `native-liang`, `native-wall` | variants used for earlier checks |
 | `~/dsh-test/g9/base` | the g9 base: `DSH.app` plus a desktop profile at `profile/home/profiles/desktop`, with fixture plugins |
@@ -259,7 +261,7 @@ These come from the user and are not negotiable.
 
 Before item 1, the work was split: Devin owned the GPUI shell and composer, vibrancy sidebar,
 provider/settings model fetch, checkpoint proof, the perf benchmarks and the DMG scripts; Claude
-sessions owned the plugin side. **With this plan you own the plugin side as well**:
+sessions owned the plugin side. **If the user confirms this handoff, you own the plugin side as well**:
 
 - `rust/crates/cordis/src/js_bridge/*`
 - `rust/crates/vendor/loader/*`
@@ -286,6 +288,7 @@ to see where you are. Keep both current (§14).
 | f92c26aee | `rust/apps/dsh/src/runtime_boot.rs`: a bundle refused by the version gate prints the loader's reason (`skipped_bundles`) instead of "package is not installed" |
 | 322ddc252 | worker `tools.register` refuses a tool without `output { schema, render, presentationMeta? }`, a bad `timeoutMs`, and the reserved name `run_code`, as the oracle's `ToolRegistry.register` does (`packages/core/tools/src/index.ts` ~line 128) |
 | 9f8f21cc0 | vm-harness: the reserve recheck ledger and causes |
+| a5bb0d18f | the `js_mirror` preset fixture gets `output.render` (it broke under 322ddc252; a scan of every `tools.register` call in `rust/` found no other executed fixture without one) |
 | 51e982495 | docs: item 1 recorded in PLUGIN-WORK-STATUS.md, PLUGIN-LOAD-MODE.md, FLEET-STATUS.md |
 
 ### 5.2 Measured results
@@ -311,6 +314,8 @@ to see where you are. Keep both current (§14).
 - The oracle's `assertSupportedJsonSchema` check on `output.schema` (about 400 lines in
   `packages/core/tools/src/json-schema.ts`) is **not ported**; native still accepts schemas outside that
   subset.
+- **No packaged chat turn has run on the item 1 binary.** The tool-output check is proven at boot (base
+  dump, tools diff) only. A plugin tool that registers lazily, inside a turn, is not covered.
 - The version-gate reason prints **twice** in native (two boot paths: `runtime_boot.rs` ~265 and ~544).
 
 ### 5.4 Open mismatch causes (from `tools/vm-harness/g9/causes.md`; read it)
@@ -328,8 +333,9 @@ While checking the VM, 11 `runtime/bin/node` worker processes from killed test r
 with parent pid 1, about 2.2 GB of RSS in total, some 6 hours old. Two causes:
 
 1. **The worker does not exit when its host dies.** In `node_worker.rs` the worker reads requests with
-   `const rl = createInterface({ input: process.stdin, … })` (~line 8797) and handles `'line'`, but
-   nothing handles `'close'` (stdin EOF). The Rust side spawns it with `kill_on_drop(true)` (~line 469),
+   `const rl = createInterface({ input: process.stdin, … })` (~line 8797). Its only `rl` handler is
+   `rl.on('line', …)` (~8809); nothing handles `'close'` (stdin EOF), and there is no `disconnect` or
+   signal handler. The Rust side spawns it with `kill_on_drop(true)` (~line 469),
    which helps only when the host exits cleanly, not on SIGKILL or a crash.
 2. **The g9 harness's cleanup misses them.** `native_run.sh` runs
    `pkill -f "$H/DSH.app/Contents/Resources/runtime/bin/node"`, but the worker's command line is
@@ -435,7 +441,14 @@ gap with its cause. Surfaces:
 
 ### 7.2 First concrete step: the baseline re-run
 
-Re-run the **original 115 valid goal 9 rows** on the current binary, so goal 10 starts from a measured
+Two things, in this order.
+
+**(a) One packaged chat turn** on the current binary (a5bb0d18f or later): open the packaged app in your
+own home with a live model (`source ~/.config/commandcode/env.sh` in that shell only; never in g9 runs),
+send a prompt that calls a product tool, and check that the tool runs and renders. Item 1 never ran a
+turn on its binary.
+
+**(b) Re-run the original 115 valid goal 9 rows** on the current binary, so goal 10 starts from a measured
 baseline that includes item 1:
 
 ```bash
@@ -457,12 +470,24 @@ ultracode to still mismatch. Anything else that changed is a regression: trace i
 
 **10.1 `sessionController` JS bridge (fixes fork-tree).**
 
-- Oracle interface: `packages/api/session-controller/src/index.ts` and its README. The service is
-  `ctx.sessionController`.
+- Oracle interface: `packages/api/session-controller/src/index.ts` (`export class SessionController
+  extends TypertRemoteService`, ~line 108) and its README. The service is `ctx.sessionController`.
+  Its methods (line numbers on 2026-12-09):
+  `resolveAgent(sessionId)` 244 · `list(request, signal)` 255 · `search(request, signal)` 269 ·
+  `create(request)` 280 · `selectModel(request)` 290 · `modelCatalog()` 318 · `rename(request)` 411 ·
+  `fork(request)` 423 · `prompt(request, signal)` 442 · `attachment(request)` 474 ·
+  `updateQueue(request)` 484 · `cancel(request)` 494 · `page(request, signal)` 506 ·
+  `events(request, signal)` 517 · `observeEvent` 528 · `observeProjections` 539 · `state` 550 ·
+  `observeState` 561 · `wait` 572 · `follow` 584 · `projections(request, signal)` 595.
+  Request and value types are imported at the top of that file; port them exactly.
+- **Discrepancy to settle first:** `causes.md` says fork-tree calls `list`, `inspect`, `projections` and
+  `rename`, but the controller has **no `inspect` method**. fork-tree's source is no longer on the VM;
+  re-clone `little-thing/claude-code-mode` (it is in the approved goal 9 sample) into a g9 run home and
+  read `reference/dsh-session-fork-tree` to see what `inspect` is called on.
 - Native: the Rust controller is `rust/crates/api/session-controller/`; `SessionControllerHandle` is
   referenced in `rust/crates/session/tool-session-control/src/units/u023c/mod.rs`. Find who provides it:
   `git grep -n "SessionControllerHandle" -- rust`.
-- Pattern to copy: item 1's FLEET-STATUS rows describe how `ctx.sessionPersistence` and
+- Pattern to copy: the FLEET-STATUS rows (earlier work, not item 1) describe how `ctx.sessionPersistence` and
   `ctx.authorization` were projected into the worker (a worker-side projection, calls proxied to Rust,
   handles owned by the opening activation and swept on dispose). Read those rows and the code they
   name.
@@ -499,8 +524,25 @@ can reuse: `oracle-drive.mjs`, `read-session.mjs`, `mass-sessions.mjs`, `repro-c
 **10.7 Settings and plugin manager.** Install, remove, enable, disable, and the version gate, through
 the UI in both apps. The plugin manager's native code is `rust/crates/boot/plugin-manager/`.
 
-**10.8 Web client.** Run `rust/apps/web` and the oracle web client against the same home and compare
-the same scenario list.
+**10.8 Web client.** Run `rust/apps/web` (`dsh-web`) and the oracle web client against the same home and
+compare the same scenario list. `HANDOVER-measurement.md` shows how `dsh-web` and the WASM dist are built
+(`cargo build --locked -p dsh-app-web --bin dsh-web`; `cargo run --locked -p dsh-gpui-web --bin
+dsh-gpui-web-build -- --profile dev --dist <dir>`; wasm-bindgen must match `rust/Cargo.lock`).
+
+### 7.3a Scenario tables (minimum; add rows as you find behaviour)
+
+Pass rule for every row: the same visible result and the same persisted state in both apps, or a
+written cause.
+
+| Surface | Scenarios |
+|---|---|
+| Chat | plain prompt and streamed answer; markdown (code block, table, list); thinking block; model error (bad key) and retry; interrupt mid-stream; queue a second prompt while one runs; attachment |
+| Tools | product tool success (read, bash, todo); tool error; timeout (`timeoutMs`); permission prompt allow and deny; market plugin tool (g9 `g9_good_echo`); `presentationMeta`; deferred-loading tool |
+| Sessions | list with 0, 1 and 1,000 sessions (`mass-sessions.mjs`); open cold; rename; delete; fork at a turn (`atSeq`); history paging; follow while streaming; search |
+| Settings | every section opens; a plugin `settings.section` slot renders; change a setting, restart, still set |
+| Plugin manager | install from market; remove; disable and enable; version-gated plugin shows the reason; a plugin that throws in `apply` shows failed |
+| Client halves | for every ledger row with `client_load_mode` not `none`: slots used and content (tab, footer, settings section, theme) |
+| Web client | the Chat, Sessions and Settings rows above, in `dsh-web` against the oracle web client |
 
 ### 7.4 Traps
 
@@ -544,7 +586,35 @@ All in `rust/apps/dsh-gpui-web/tools/`:
 The earlier packaged measurement (2026-12-09) is in `FLEET-STATUS.md`, section "Packaged performance
 measurement", and its raw files are in `docs/architecture/packaged-performance-2026-12-09/`.
 
-### 8.3 Method
+### 8.3 Commands (from `HANDOVER-measurement.md`; read it in full first)
+
+```bash
+# from rust/ on the VM
+tools=apps/dsh-gpui-web/tools
+store="$HOME/repos/dsh-wk/.env/reference/store"      # the frozen store (exists on 2026-12-09)
+session=session-fa18a59c-0c5b-4145-9d05-ad4944e64a7f # the canonical fixture session
+CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 cargo build --release --locked -p dsh -p dsh-gpui-web \
+  --features dsh-gpui-web/agentation --bin dsh --bin dsh-native
+# cohorts: each --output must be a NEW path
+python3 $tools/setup-plugin-count.py --fixture-store "$store" --output ~/g11-count-50  --plugin-count 50
+python3 $tools/setup-plugin-count.py --fixture-store "$store" --output ~/g11-count-500 --plugin-count 500
+python3 $tools/setup-plugin-cohort.py --host target/release/dsh --fixture-store "$store" --output ~/g11-cohort
+# measurements: every --jsonl must be a NEW file; run them one after another, never in parallel
+python3 $tools/launch-bench.py --release --host supervised --runs 10 --rss \
+  --fixture-store "$store" --fixture-session "$session" --jsonl ~/g11-0-compat.jsonl
+python3 $tools/launch-bench.py --release --host supervised --runs 10 --rss \
+  --plugin-cohort ~/g11-count-500 --fixture-session "$session" --jsonl ~/g11-500-compat.jsonl
+python3 $tools/launch-bench.py --release --cold --plugin-cohort ~/g11-count-500 \
+  --fixture-session "$session" --jsonl ~/g11-500-compat-cold.jsonl
+# classifier mode: the same commands with DSH_PLUGIN_LOAD_MODE=classifier in the environment
+# packaged cold/scroll: packaged-perf-bench.py --app-home <home> --template-home <tpl> --session <id> --output <new.jsonl> --runs 5
+# memory over a scenario: native-memory-benchmark.py --store "$store" --web-dist <dist> --repeat 2 [--vmmap-dir <dir>]
+```
+
+Check first whether `launch-bench.py` passes the caller's environment to the app (so the mode variable
+reaches it). If it does not, **ask the user before editing it**.
+
+### 8.4 Method
 
 1. **Clean machine first.** No other app runs (`pgrep -lf dsh-native`), **no orphaned workers**:
    ```bash
@@ -565,8 +635,10 @@ measurement", and its raw files are in `docs/architecture/packaged-performance-2
    `~/repos` on 2026-12-09). Compare against these recorded bars and say so; re-measuring it would be a
    download, so ask.
 
-### 8.4 Traps
+### 8.5 Traps
 
+- `setup-plugin-count.py` stages *synthetic*, UI-invisible bundles: they measure per-bundle loader cost,
+  not real plugin code. Report synthetic and real cohorts separately.
 - Cold runs need `sudo -n /usr/sbin/purge`; if passwordless sudo is missing, stop and tell the user.
   Never ask for a password.
 - The 2026-12-09 cold medians missed the targets by a wide margin (`input.ready` 1,116 ms against a
@@ -580,6 +652,18 @@ measurement", and its raw files are in `docs/architecture/packaged-performance-2
 **Call this out to the user before you build it:** the design below is the direction the user chose,
 not a finished design. Size it with goal 11's numbers, write a one-page design note first
 (`docs/architecture/ON-DEMAND-LOADER.md`), and get the user's go-ahead on that note.
+
+### 9.0 First step and build order
+
+1. Read goal 11's numbers: worker baseline RSS and per-plugin delta decide whether killing workers is
+   worth it at all. Write them at the top of the design note.
+2. Write `docs/architecture/ON-DEMAND-LOADER.md` (one page plus the service map as a table); get the
+   user's go-ahead.
+3. Build in this order, one pushed commit each, each with a test and a packaged check:
+   (a) the **send-once config channel** (it is independent and fixes ultracode: proof is the ultracode
+   row turning compatible); (b) the **service map** as data; (c) the **runtime guard** that promotes on
+   any non-lazy-safe use; (d) **asleep + wake** using the existing registration snapshots;
+   (e) **cool**; (f) **kill after idle** and re-wake; (g) RAM re-measurement.
 
 ### 9.1 Definition of done
 
@@ -635,21 +719,32 @@ not a finished design. Size it with goal 11's numbers, write a one-page design n
 
 ## 10. Goal 12: hardening
 
+### 10.0 First step
+
+Fix the orphaned worker (item 1 below): it is small, its proof is one command, and every later item and
+measurement is cleaner without orphans.
+
 ### 10.1 Definition of done
 
-Each item below fixed with packaged proof or written up with its cause:
+Each item below fixed with packaged proof or written up with its cause. The proof for each is given in
+the item.
 
 1. **Orphaned workers.** The worker exits when its host dies: handle `rl.on('close', …)` (stdin EOF)
    with a short graceful shutdown, and add a parent-liveness check (for example, poll `process.ppid`
    for a change to 1) as a backstop. Proof: SIGKILL the host of a packaged app, and no
    `runtime/bin/node` survives after a few seconds.
 2. **Crash recovery and worker restarts.** Kill the worker mid-session; the host restarts it, sessions
-   and credentials survive, and in-flight tool calls fail cleanly. Earlier packaged proof exists for
+   and credentials survive, and in-flight tool calls fail cleanly. Proof: `kill -9` the worker during a
+   tool call in a packaged turn; the turn shows an error, the next turn works, `ps` shows one new worker. Earlier packaged proof exists for
    handle release (`tools/vm-harness/g5_probe.sh` under `rust/apps/dsh-gpui-web/tools/vm-harness/`).
-3. **Long sessions.** Soak with `native-memory-benchmark.py --soak` and `soak2.mjs`; report memory
-   growth per turn (the oracle leaks about 5.5 MB per turn; record native's).
+3. **Long sessions.** Soak with `native-memory-benchmark.py --soak` (several hundred turns, a 30-minute
+   idle tail) and `soak2.mjs`; report memory growth per turn (the oracle leaks about 5.5 MB per turn;
+   record native's).
 4. **Profile migration.** Open homes made by older builds and by the oracle; nothing lost, nothing
-   duplicated.
+   duplicated. Proof: session count, settings and installed plugins equal before and after.
+
+**Traps:** the VM's `caffeinate` keepalive is also a long-lived process; never kill it while cleaning
+up workers. A soak occupies the VM for hours: tell the user before starting one.
 5. **On-demand loader under failure:** a plugin that crashes while waking; a worker killed while cool;
    a recording that is stale.
 6. **ctxfold:** decide with the user whether to emulate the oracle's fallback path (§5.4).
@@ -666,7 +761,14 @@ report what worked. **No real signing, notarization or publishing without the us
 approval, and only on a Mac that holds the Developer ID certificate.** Never build or publish the final
 DMG without asking.
 
-### 11.2 Steps
+### 11.2 First step and traps
+
+First step: `sh package-dmg.sh --dry-run` on an app you already assembled, to see what it checks without
+downloading anything. Traps: `build-dsh-app.sh`'s first run downloads Node and the npm plugin closure
+(ask first); `package-dmg.sh` without `--dry-run` needs `DSH_SIGN_IDENTITY` and
+`DSH_NOTARY_KEYCHAIN_PROFILE` and would submit to Apple: never run it on the VM.
+
+### 11.3 Steps
 
 All scripts are in `rust/apps/dsh-gpui-web/tools/`; read `PACKAGING.md` first.
 
@@ -733,6 +835,21 @@ Ask; do not decide these.
 - **Report to the user** in plain words, with measured numbers only, and say what was not covered.
 
 ---
+
+## 14a. Reading list (in `rust/apps/dsh-gpui-web/docs/architecture/` unless noted)
+
+| Read | For |
+|---|---|
+| `PLUGIN-WORK-STATUS.md` | where things stand; keep it current |
+| `PLUGIN-LOAD-MODE.md` | classifier history, compat default, goal 9 report |
+| `FLEET-STATUS.md` | every verified item, with evidence |
+| `DSH-STATE-OF-EVERYTHING.md` | the product goals and the opencode-rune bars |
+| `MASTER-PLAN.md` | the overall plan the goals come from |
+| `HOST-MEMORY-DISSECTION.md` | where host memory goes (goal 11, loader) |
+| `COLD-START-LAZY-PLUGIN-BRIDGE.md` | the lazy bridge that loader phase 2 built |
+| `MARKET-REQUIREMENTS-MATRIX.md`, `MARKET-PLUGIN-REALITY-TEST.md` | what market plugins use |
+| `tools/vm-harness/g9/causes.md`, `DEFINITIONS.md` (repo root) | mismatch causes; sweep definitions |
+| `rust/apps/dsh-gpui-web/tools/HANDOVER-measurement.md`, `PACKAGING.md` | measurement and packaging recipes |
 
 ## 15. Glossary
 

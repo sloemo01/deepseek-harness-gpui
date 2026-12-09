@@ -8,7 +8,7 @@ Status as of 2026-12-09.
 | Branch | `claude/inspiring-dirac-t3bb9n` |
 | Worktree on the VM | `~/repos/dsh-wk/.env/wt` |
 | Release build output | `~/repos/dsh-wk/.env/target-release` |
-| Weekly usage budget | cap 34% (raised from 27% by the user); 20% used at the end of goal 9 |
+| Weekly usage budget | cap 34% (raised from 27% by the user); 21% used at the end of item 1 |
 | Full plan for goals 10–13 | `DEVIN-PLAN-GOALS-10-13.md` (handed to Devin) |
 
 ## Done
@@ -81,7 +81,7 @@ Commits 988296e6d (pre-registration) and b5f701e91 (results).
 
 ### Item 1: compatibility mode default and mismatch fixes (done 2026-12-09)
 
-Commits, in order: d000ec222, d09478994, 9d94c46f0, 21320f799, f92c26aee, 322ddc252, 9f8f21cc0.
+Commits, in order: d000ec222, d09478994, 9d94c46f0, 21320f799, f92c26aee, 322ddc252, 9f8f21cc0, 51e982495, a5bb0d18f (a test fixture that lacked `output.render`).
 
 - **Compatibility mode is the default** (21320f799). Market rows import eagerly as in the oracle; `DSH_PLUGIN_LOAD_MODE=classifier` restores the tier-index policy. Product rows are never deferred in either mode.
   - Packaged proof: the 5 probe-c market fixtures went no-fiber → active; every fixture matches the oracle base; classifier mode reproduces the previous states exactly.
@@ -90,13 +90,13 @@ Commits, in order: d000ec222, d09478994, 9d94c46f0, 21320f799, f92c26aee, 322ddc
 - **Tool registration checks** (322ddc252): the worker refuses tools without `output { schema, render }`, bad `timeoutMs` and the reserved `run_code` name, as the oracle does.
   - Packaged proof (binary built from 9f8f21cc0): base home 249/249 unchanged and tools diff empty in the default mode; dsh-hello-publisher is now `failed` in both apps with the same message.
 - **Reserve recheck** (out of sample, 30 rows, previous binary): 19 of 20 valid rows matched (eager 5/5, lazy_candidate 4/5, host_inert 6/6, deferred_candidate 4/4); 10 invalid. The one mismatch, hello-publisher, was fixed and re-run on the new binary. The other 19 rows were not re-run on it.
-- **Not proven:** the anchor change for materialized-payload and npm-closure distributions and the web profile; the original 115 sweep rows on the final binary; the oracle's `assertSupportedJsonSchema` check (not ported).
+- **Not proven:** no packaged chat turn ran on the item 1 binary (the tool-output check is proven at boot only); the anchor change for materialized-payload and npm-closure distributions and the web profile; the original 115 sweep rows on the final binary; the oracle's `assertSupportedJsonSchema` check (not ported).
 - **Found on the way:** orphaned node workers outlive a killed host (11 found, about 2.2 GB). Goal 12 item.
 - Ledger and causes: `tools/vm-harness/g9/recheck-c1.jsonl` and `causes.md`.
 
 ## Resume here
 
-Item 1 is done. Goals 10, 11, the on-demand loader, 12 and 13 are handed to Devin with the full plan in `DEVIN-PLAN-GOALS-10-13.md` (workspace) and `rust/apps/dsh-gpui-web/docs/architecture/DEVIN-PLAN-GOALS-10-13.md` (committed). A Claude session picking this up should read that plan, check `git log` for Devin's progress, and continue from the first goal whose definition of done is not met.
+Item 1 is done. Goals 10, 11, the on-demand loader, 12 and 13 are proposed for Devin (pending the user's confirmation), with the full plan in `DEVIN-PLAN-GOALS-10-13.md` (workspace) and `rust/apps/dsh-gpui-web/docs/architecture/DEVIN-PLAN-GOALS-10-13.md` (committed). A Claude session picking this up should read that plan, check `git log` for Devin's progress, and continue from the first goal whose definition of done is not met.
 
 ## To do, in order
 
