@@ -254,6 +254,18 @@ fn compose_directory_profile(
             }
         } else if let Some(values) = layers.remove(&bundle) {
             push(bundle, None, values);
+        } else if let Some(skipped) = profile
+            .skipped_bundles
+            .iter()
+            .find(|skipped| skipped.package_name == bundle)
+        {
+            // An installed bundle the profile loader refused (version gate,
+            // platform, compatibility) keeps the oracle's own reason.
+            eprintln!(
+                "dsh: skipping profile bundle {}: {}",
+                dsh_prelude::serde_json::to_string(&bundle).unwrap_or_default(),
+                skipped.reason
+            );
         } else {
             eprintln!(
                 "dsh: skipping profile bundle {}: package is not installed and no native embedded bundle exists",
