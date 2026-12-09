@@ -102,6 +102,90 @@ pub const RESIDENT_EFFECTS: &[&str] = &[
     "globalThis.write",
 ];
 
+/// The three-tier asleep classification of one plugin, decided from the
+/// runtime guard's violation list. Oracle-verified event families: a plugin
+/// whose whole footprint beyond registrations is listeners on session-scoped
+/// events may wake just before the first session event instead of at boot,
+/// with its listener slots reserved at its boot position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GuardTier {
+    /// Registrations only: no listeners or resources during apply. Wakes on
+    /// first use.
+    Asleep,
+    /// Only session-scoped listeners during apply. Wakes before the first
+    /// session event; boot reserves its listener slots.
+    SessionLazy,
+    /// Anything else: resources, provides, non-session listeners, unknown
+    /// custom events. Boots awake — allow-list semantics keep unknowns here.
+    Resident,
+}
+
+/// Session-scoped event families, matched as prefixes so sub-events
+/// (`session/created`, `agent/terminated`) classify with their family.
+const SESSION_SCOPED_PREFIXES: &[&str] = &[
+    "session/",
+    "agent/",
+    "subagent/",
+    "workflow/",
+    "compaction/",
+    // Tool execution only happens inside sessions, so the execute family —
+    // including its pre/post hook spellings — is session-scoped.
+    "tools/execute",
+    // LLM streams exist only inside sessions.
+    "llm/stream",
+];
+
+/// Exact session-scoped event names outside the prefix families.
+const SESSION_SCOPED_EXACT: &[&str] = &[
+    "system-prompt/assemble",
+    "approval/request",
+    "command/executed",
+];
+
+/// Whether one event name is session-scoped per the oracle-verified list.
+fn session_scoped_event(event: &str) -> bool {
+    if SESSION_SCOPED_PREFIXES
+        .iter()
+        .any(|prefix| event.starts_with(prefix))
+        || SESSION_SCOPED_EXACT.contains(&event)
+    {
+        return true;
+    }
+    // fs/*-intent events are the filesystem-mutating intents, always raised
+    // inside sessions.
+    event.starts_with("fs/") && event.ends_with("-intent")
+}
+
+/// Classify one plugin from its guard violations. Empty violations mean the
+/// footprint was registrations only. Listener violations carry their event
+/// name (`ctx.on:session/created`); every listener must be session-scoped
+/// for the session-lazy tier, and anything that is not a listener violation
+/// at all is resident outright.
+pub fn tier_of_violations(violations: &[String]) -> GuardTier {
+    if violations.is_empty() {
+        return GuardTier::Asleep;
+    }
+    let mut session_lazy = true;
+    for violation in violations {
+        let event = violation
+            .strip_prefix("ctx.on:")
+            .or_else(|| violation.strip_prefix("ctx.once:"));
+        match event {
+            Some(event) if session_scoped_event(event) => {}
+            _ => {
+                session_lazy = false;
+                break;
+            }
+        }
+    }
+    if session_lazy {
+        GuardTier::SessionLazy
+    } else {
+        GuardTier::Resident
+    }
+}
+
 /// The lazy-safety class of one capture, given its surface and payload.
 pub fn classify(surface: &str, capture_has: impl Fn(&str) -> bool) -> Option<LazyReplay> {
     let row = SERVICE_MAP.iter().find(|row| row.surface == surface)?;
@@ -154,6 +238,52 @@ mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted.len(), RESIDENT_EFFECTS.len());
+    }
+
+    #[test]
+    fn tiers_classify_per_advisor_table() {
+        let none: Vec<String> = vec![];
+        assert_eq!(tier_of_violations(&none), GuardTier::Asleep);
+        assert_eq!(
+            tier_of_violations(&["ctx.on:session/created".to_owned()]),
+            GuardTier::SessionLazy
+        );
+        assert_eq!(
+            tier_of_violations(&[
+                "ctx.on:session/created".to_owned(),
+                "ctx.once:agent/terminated".to_owned(),
+                "ctx.on:tools/execute".to_owned(),
+                "ctx.on:fs/write-intent".to_owned(),
+            ]),
+            GuardTier::SessionLazy
+        );
+        // One non-session listener pins resident.
+        assert_eq!(
+            tier_of_violations(&[
+                "ctx.on:session/created".to_owned(),
+                "ctx.on:settings/document-updated".to_owned(),
+            ]),
+            GuardTier::Resident
+        );
+        // Resources and provides are resident outright.
+        assert_eq!(
+            tier_of_violations(&["node.timer".to_owned()]),
+            GuardTier::Resident
+        );
+        assert_eq!(
+            tier_of_violations(&["ctx.provide".to_owned()]),
+            GuardTier::Resident
+        );
+        // Unknown custom events stay resident (allow-list semantics).
+        assert_eq!(
+            tier_of_violations(&["ctx.on:my-plugin/custom".to_owned()]),
+            GuardTier::Resident
+        );
+        // Bare legacy violations without an event name are resident.
+        assert_eq!(
+            tier_of_violations(&["ctx.on".to_owned()]),
+            GuardTier::Resident
+        );
     }
 
     #[test]

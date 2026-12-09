@@ -1861,6 +1861,15 @@ impl Plugin for JsBridgePlugin {
             .activate_plugin(&resolved_spec, &scope)
             .await?;
 
+        if let Some(verdict) = &activation.guard_verdict {
+            tracing::info!(
+                row = %self.spec.id,
+                resident = verdict.resident,
+                violations = ?verdict.violations,
+                "guard verdict for activation"
+            );
+        }
+
         // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
         //    service publication, so collisions or later errors roll back the JS activation LIFO.
         let dispose_bridge = facade.bridge().clone();
