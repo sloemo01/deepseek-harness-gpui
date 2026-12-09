@@ -69,6 +69,8 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn page(&self, request: SessionPageRequest) -> Result<Value, String>;
 
     async fn events(&self, request: SessionPageRequest) -> Result<Value, String>;
+
+    async fn model_catalog(&self) -> Result<Value, String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -152,6 +154,10 @@ impl SessionControllerBridgeService {
     pub async fn events(&self, request: SessionPageRequest) -> Result<Value, String> {
         self.backend()?.events(request).await
     }
+
+    pub async fn model_catalog(&self) -> Result<Value, String> {
+        self.backend()?.model_catalog().await
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -216,6 +222,7 @@ impl SessionControllerBridgeHandler {
                 let request = from_json(params, "sessionController events request")?;
                 self.service.events(request).await
             }
+            "modelCatalog" => self.service.model_catalog().await,
             other => Err(format!("unknown sessionController operation {other}")),
         }
     }
@@ -372,6 +379,10 @@ mod tests {
 
         async fn events(&self, _request: SessionPageRequest) -> Result<Value, String> {
             Ok(json!({"events": []}))
+        }
+
+        async fn model_catalog(&self) -> Result<Value, String> {
+            Ok(json!({"groups": []}))
         }
     }
 

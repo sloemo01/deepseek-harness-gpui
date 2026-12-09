@@ -8219,6 +8219,12 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .await
             .map_err(remote_failure_text)
     }
+
+    async fn model_catalog(&self) -> Result<Value, String> {
+        let default = self.backend.default_model_service.current_model();
+        encode(build_model_catalog(self.backend.model_registry.as_ref(), &default).await)
+            .map_err(remote_failure_text)
+    }
 }
 
 fn remote_failure_text(error: RemoteFailure) -> String {
