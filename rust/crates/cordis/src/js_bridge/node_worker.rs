@@ -8429,12 +8429,12 @@ async function handleActivate(params) {
         return dispose;
       };
       childBase.on = (event, listener, options) => {
-        noteGuardViolation('ctx.on');
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         if (event === 'dispose' && typeof listener === 'function') {
           childDisposerRegister(listener);
           return () => false;
         }
+        noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
         const normalized = normalizeListenerOptions(options);
         const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
         if (replacement) return replacement;
@@ -8443,7 +8443,7 @@ async function handleActivate(params) {
         return unsubscribe;
       };
       childBase.once = (event, listener, options) => {
-        noteGuardViolation('ctx.once');
+        noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
         let dispose = () => false;
         dispose = childBase.on(event, function (...args) {
           dispose();
@@ -8571,12 +8571,12 @@ async function handleActivate(params) {
       return wrapped;
     },
     on(event, listener, options) {
-      noteGuardViolation('ctx.on');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       if (event === 'dispose' && typeof listener === 'function') {
         registerDisposer(listener);
         return () => false;
       }
+      noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
       const normalized = normalizeListenerOptions(options);
       const receiver = serviceHostCtx ?? pluginCtx;
       const replacement = workerEvents.bail(receiver, 'internal/listener', event, listener, normalized);
@@ -8586,7 +8586,7 @@ async function handleActivate(params) {
       return unsubscribe;
     },
     once(event, listener, options) {
-      noteGuardViolation('ctx.once');
+      noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       let dispose = () => false;
       dispose = pluginCtx.on(event, function (...args) {
