@@ -507,7 +507,7 @@ export async function apply(ctx, config) {
     name: 'echo',
     description: config.label,
     parameters: { type: 'object' },
-    output: { schema: {} },
+    output: { schema: {}, render: () => [] },
     execute: () => config.label,
   });
   if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
