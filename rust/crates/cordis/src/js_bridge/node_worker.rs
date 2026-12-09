@@ -6695,6 +6695,78 @@ function makeSessionPersistenceProjection() {
   };
 }
 
+function makeSessionControllerProjection() {
+  // Only the cold fork-tree operations needed by worker plugins cross here.
+  // In particular `inspect` is not an oracle SessionController method and is
+  // deliberately absent. AbortSignal cannot cross the JSON transport: once a
+  // request is sent the host operation continues, so cancellation can only
+  // settle this worker caller locally.
+  const abortReason = (signal) => signal?.reason ?? new Error('This operation was aborted');
+  const throwIfAborted = (signal) => {
+    if (!signal) return;
+    if (typeof signal.throwIfAborted === 'function') {
+      signal.throwIfAborted();
+      return;
+    }
+    if (signal.aborted) throw abortReason(signal);
+  };
+  const withLocalCancellation = (start, signal) => {
+    let operation;
+    try {
+      throwIfAborted(signal);
+      operation = start();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    if (!signal || typeof signal.addEventListener !== 'function') {
+      return operation.then((value) => {
+        throwIfAborted(signal);
+        return value;
+      });
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener?.('abort', onAbort);
+        reject(abortReason(signal));
+      };
+      const settle = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener?.('abort', onAbort);
+        callback(value);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      operation.then(
+        (value) => {
+          if (settled) return;
+          try {
+            throwIfAborted(signal);
+          } catch (error) {
+            settle(reject, error);
+            return;
+          }
+          settle(resolve, value);
+        },
+        (error) => settle(reject, error),
+      );
+    });
+  };
+  return {
+    list(request = {}, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/list', request), signal);
+    },
+    projections(request, signal) {
+      return withLocalCancellation(() => hostServiceCall('sessionController/projections', request), signal);
+    },
+    rename(request) {
+      return hostServiceCall('sessionController/rename', request);
+    },
+  };
+}
+
 function makeSubprocessProjection() {
   return {
     __bridgeProjection: 'subprocess',
@@ -6805,6 +6877,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('sessionPersistence') && serviceRegistry.sessionPersistence === undefined) {
     serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
     serviceOwners.set('sessionPersistence', 'bridge-projection');
+  }
+  if (names.includes('sessionController') && serviceRegistry.sessionController === undefined) {
+    serviceRegistry.sessionController = makeSessionControllerProjection();
+    serviceOwners.set('sessionController', 'bridge-projection');
   }
   if (names.includes('subprocess') && serviceRegistry.subprocess === undefined) {
     serviceRegistry.subprocess = makeSubprocessProjection();
@@ -9764,6 +9840,147 @@ export function apply(ctx) {
             panic!("a hanging disposer kept the orphaned worker alive past its bounded grace");
         };
         assert!(status.success(), "worker exited unsuccessfully: {status}");
+        let _ = fs::remove_dir_all(&directory);
+    }
+
+
+    /// Exercise the exact shipped worker module realm. The service projection
+    /// itself is module-local, and the direct host-operation contract cannot be
+    /// observed faithfully once the production transport serializes it.
+    #[test]
+    fn session_controller_projection_uses_direct_host_operations() {
+        let directory = probe_dir("session-controller-projection");
+        let script = write_worker_script(&directory);
+        let driver = r#"
+try {
+  installBridgeProjections({ services: {}, serviceNames: [], env: {} });
+  if (serviceRegistry.sessionController !== undefined) {
+    throw new Error('sessionController installed without its native service name');
+  }
+  const view = makeContextView({ services: {}, serviceNames: ['sessionController'], env: {} }, {});
+  if (serviceRegistry.sessionController !== undefined) {
+    throw new Error('sessionController installed before its first lazy lookup');
+  }
+  const controller = view.ctxObj.get('sessionController');
+  if (controller === undefined || serviceRegistry.sessionController !== controller
+      || view.ctxObj.get('sessionController') !== controller
+      || serviceOwners.get('sessionController') !== 'bridge-projection') {
+    throw new Error('serviceNames did not lazily install one shared sessionController projection');
+  }
+  if (!sameJson(Object.keys(controller).sort(), ['list', 'projections', 'rename'])
+      || typeof controller.list !== 'function'
+      || typeof controller.projections !== 'function'
+      || typeof controller.rename !== 'function'
+      || 'inspect' in controller) {
+    throw new Error('sessionController must expose exactly list, projections, and rename, without inspect');
+  }
+
+  const calls = [];
+  const capture = (service, params) => {
+    calls.push({ service, params: JSON.parse(JSON.stringify(params)) });
+  };
+  hostServiceCall = async (service, params) => {
+    capture(service, params);
+    if (service === 'sessionController/list') return { items: [{ sessionId: 's-1', title: 'one' }] };
+    if (service === 'sessionController/projections') return { kind: 'sequenced', asOfSeq: 7, values: {} };
+    if (service === 'sessionController/rename') return { title: 'renamed', seq: 8 };
+    throw new Error('unexpected host service operation ' + service);
+  };
+  const listed = await controller.list(undefined, new AbortController().signal);
+  const projected = await controller.projections({ sessionId: 's-1' }, new AbortController().signal);
+  const renamed = await controller.rename({ sessionId: 's-1', title: 'renamed' });
+  if (!sameJson(listed, { items: [{ sessionId: 's-1', title: 'one' }] })
+      || !sameJson(projected, { kind: 'sequenced', asOfSeq: 7, values: {} })
+      || !sameJson(renamed, { title: 'renamed', seq: 8 })) {
+    throw new Error('sessionController projection changed a host result');
+  }
+  if (calls.length !== 3
+      || calls[0].service !== 'sessionController/list' || !sameJson(calls[0].params, {})
+      || calls[1].service !== 'sessionController/projections' || !sameJson(calls[1].params, { sessionId: 's-1' })
+      || calls[2].service !== 'sessionController/rename' || !sameJson(calls[2].params, { sessionId: 's-1', title: 'renamed' })) {
+    throw new Error('sessionController projection did not send direct operation params: ' + JSON.stringify(calls));
+  }
+
+  let finishHostOperation;
+  let hostOperationContinued = false;
+  hostServiceCall = (service, params) => {
+    capture(service, params);
+    return new Promise((resolve) => { finishHostOperation = resolve; })
+      .then((value) => {
+        hostOperationContinued = true;
+        return value;
+      });
+  };
+  const abort = new AbortController();
+  const pending = controller.list({}, abort.signal);
+  const observed = pending.then(
+    () => 'resolved',
+    (error) => error === abort.signal.reason ? 'aborted' : 'wrong rejection',
+  );
+  if (typeof finishHostOperation !== 'function') {
+    throw new Error('list did not start its host operation');
+  }
+  abort.abort();
+  if ((await observed) !== 'aborted') {
+    throw new Error('AbortSignal did not settle the worker caller locally');
+  }
+  finishHostOperation({ items: [] });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  if (!hostOperationContinued) {
+    throw new Error('worker-local cancellation stopped the underlying host operation promise');
+  }
+
+  const callsBeforePreabort = calls.length;
+  const preaborted = new AbortController();
+  preaborted.abort();
+  let preabortError;
+  try {
+    await controller.projections({ sessionId: 'preaborted' }, preaborted.signal);
+  } catch (error) {
+    preabortError = error;
+  }
+  if (preabortError !== preaborted.signal.reason || calls.length !== callsBeforePreabort) {
+    throw new Error('a pre-aborted signal must reject before starting the host operation');
+  }
+
+  console.log('session-controller-projection-assertions-passed');
+  process.exit(0);
+} catch (error) {
+  console.error(error?.stack ?? error);
+  process.exit(1);
+}
+"#;
+        let mut harness = fs::read_to_string(&script).unwrap();
+        harness.push('\n');
+        harness.push_str(driver);
+        fs::write(&script, harness).unwrap();
+        let mut harness_child = std::process::Command::new("node")
+            .arg(&script)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn sessionController worker harness");
+        // Keep the host control pipe open; stdin EOF is intentionally a
+        // worker-shutdown signal in the exact shipped module.
+        let harness_stdin = harness_child
+            .stdin
+            .take()
+            .expect("sessionController harness stdin pipe");
+        let output = harness_child
+            .wait_with_output()
+            .expect("wait for sessionController worker harness");
+        drop(harness_stdin);
+        assert!(
+            output.status.success(),
+            "sessionController worker harness failed\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stderr)
+                .contains("session-controller-projection-assertions-passed")
+        );
         let _ = fs::remove_dir_all(&directory);
     }
 
