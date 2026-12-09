@@ -2219,7 +2219,7 @@ import { createInterface } from 'node:readline';
 import { EventEmitter } from 'node:events';
 import * as NodeModuleApi from 'node:module';
 import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { AsyncLocalStorage, createHook } from 'node:async_hooks';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -4232,6 +4232,84 @@ const webUpgradeCallbacks = new Map();
 let nextCallbackId = 1;
 let nextLlmStreamId = 1;
 const activationContext = new AsyncLocalStorage();
+
+// On-demand loader runtime guard (design: ON-DEMAND-LOADER.md step c). Two
+// interception points: ctx methods note violations directly on the activation
+// record, and an async_hooks hook attributes live Node resources to the
+// activating plugin. Anything live at settle promotes the plugin to resident.
+const GUARD_RESOURCE_EFFECTS = {
+  Timeout: 'node.timer',
+  Immediate: 'node.timer',
+  TCPSOCKETWRAP: 'node.socket',
+  TCPWRAP: 'node.socket',
+  TCPSERVERWRAP: 'node.server',
+  UDPWRAP: 'node.socket',
+  PIPEWRAP: 'node.childProcess',
+  FSEVENTWRAP: 'node.fsWatch',
+  FSWATCHER: 'node.fsWatch',
+  STATWATCHER: 'node.fsWatch',
+  CHILDPROCESS: 'node.childProcess',
+  PROCESSWRAP: 'node.childProcess',
+  WORKER: 'node.worker',
+};
+const guardResourceOwners = new Map();
+const guardHook = createHook({
+  init(asyncId, type) {
+    if (type === 'PROMISE') return;
+    const store = activationContext.getStore();
+    if (store?.guardLive) {
+      store.guardResources.set(asyncId, type);
+      guardResourceOwners.set(asyncId, store);
+    }
+  },
+  destroy(asyncId) {
+    const owner = guardResourceOwners.get(asyncId);
+    if (owner) {
+      owner.guardResources.delete(asyncId);
+      guardResourceOwners.delete(asyncId);
+    }
+  },
+});
+let guardHookRefcount = 0;
+function guardHookAcquire() {
+  if (guardHookRefcount++ === 0) guardHook.enable();
+}
+function guardHookRelease() {
+  if (guardHookRefcount > 0 && --guardHookRefcount === 0) guardHook.disable();
+}
+function noteGuardViolation(name) {
+  const store = activationContext.getStore();
+  if (store?.guardLive && !store.guardViolations.includes(name)) store.guardViolations.push(name);
+}
+function guardSnapshotProcess() {
+  const listeners = Object.create(null);
+  for (const name of process.eventNames()) listeners[name] = process.listenerCount(name);
+  return { listeners, globals: Object.getOwnPropertyNames(globalThis).length };
+}
+function finishGuard(activation) {
+  if (!activation.guardLive) return;
+  activation.guardLive = false;
+  guardHookRelease();
+  const violations = new Set(activation.guardViolations);
+  for (const type of activation.guardResources.values()) {
+    const effect = GUARD_RESOURCE_EFFECTS[type];
+    if (effect) violations.add(effect);
+  }
+  const before = activation.guardBefore;
+  if (before) {
+    for (const name of process.eventNames()) {
+      if (process.listenerCount(name) > (before.listeners[name] ?? 0)) {
+        violations.add('process.listener');
+        break;
+      }
+    }
+    if (Object.getOwnPropertyNames(globalThis).length > before.globals) violations.add('globalThis.write');
+  }
+  activation.guardVerdict = {
+    resident: violations.size > 0,
+    violations: [...violations].sort(),
+  };
+}
 const invocationContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
@@ -4306,6 +4384,27 @@ function annotateWebPeer(req, peer) {
   return req;
 }
 
+// On-demand loader asleep-owner machinery (step d). An asleep plugin's
+// registrations are served by data-only stand-ins; executing one wakes the
+// owner through the host, the real activation replaces the stand-ins, and
+// the invoking call re-dispatches to the live registration.
+const asleepOwners = new Map();
+async function wakeAsleepOwner(ownerKey) {
+  const state = asleepOwners.get(ownerKey);
+  if (!state) return;
+  if (!state.promise) {
+    state.promise = (async () => {
+      // Stand-ins must be gone before the real activation registers, or the
+      // registry collides on the name. A failed wake therefore leaves the
+      // owner's surface empty; the error reaches every invoking caller.
+      for (const dispose of state.disposers.splice(0)) dispose();
+      await hostServiceCall('loader/wakePlugin', { ownerId: ownerKey });
+      asleepOwners.delete(ownerKey);
+    })();
+  }
+  await state.promise;
+}
+
 function makeToolsProjection() {
   const global = new Map();
   const scoped = new Map();
@@ -4349,6 +4448,47 @@ function makeToolsProjection() {
   };
   return {
     __bridgeProjection: 'tools',
+    // Bridge-internal: installs a data-only stand-in for an asleep owner's
+    // captured tool. Reads (list/schema/description) are served as data;
+    // execute and render wake the owner and re-dispatch to the live tool.
+    installStandIn(capture, ownerKey) {
+      const key = capture.routingKey ?? undefined;
+      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+      if (registrations.has(capture.name)) return () => false;
+      const callbackId = `tool-standin-${nextCallbackId++}`;
+      const wakeThenReal = async (member, args) => {
+        await wakeAsleepOwner(ownerKey);
+        const real = registrations.get(capture.name);
+        if (!real || real.callbackId === callbackId) {
+          throw new Error(`tool "${capture.name}" did not become live after waking its plugin`);
+        }
+        return member === 'execute'
+          ? real.definition.execute(...args)
+          : real.definition.output.render(...args);
+      };
+      const definition = {
+        name: capture.name,
+        description: capture.description,
+        parameters: capture.parameters,
+        output: {
+          schema: capture.outputSchema ?? {},
+          render: (...args) => wakeThenReal('render', args),
+        },
+        execute: (...args) => wakeThenReal('execute', args),
+      };
+      if (typeof capture.timeoutMs === 'number') definition.timeoutMs = capture.timeoutMs;
+      if (capture.deferLoading === true) definition.deferLoading = true;
+      registrations.set(capture.name, { definition, callbackId, when: undefined });
+      if (key !== undefined) scoped.set(key, registrations);
+      toolCallbacks.set(callbackId, definition);
+      return () => {
+        if (registrations.get(capture.name)?.callbackId !== callbackId) return false;
+        registrations.delete(capture.name);
+        toolCallbacks.delete(callbackId);
+        if (key !== undefined && !registrations.size) scoped.delete(key);
+        return true;
+      };
+    },
     async resolveRoute(agent, modelSelection, deepseekAuth) {
       const readiness = new Map();
       currentChecks.set(agent, readiness);
@@ -7856,7 +7996,37 @@ function isClassConstructor(fn) {
 
 async function handleActivate(params) {
   const { activationId, specifier, baseUrl, config, scope } = params;
-  const ns = await importPluginModule(specifier, baseUrl);
+  const activation = {
+    disposers: [],
+    commandScope: scope?.services?.agentPresetRoutingScope,
+    logs: [],
+    active: true,
+    toolCaptures: [],
+    commandCaptures: [],
+    promptSectionCaptures: [],
+    webRouteCaptures: [],
+    committed: false,
+    webIndexTapCaptures: [],
+    llmAdapterCaptures: [],
+    llmDirectoryCaptures: [],
+    webUpgradeCaptures: [],
+    agentPresetCaptures: [],
+    guardViolations: [],
+    guardResources: new Map(),
+    guardLive: true,
+    guardBefore: guardSnapshotProcess(),
+  };
+  guardHookAcquire();
+  // The import runs inside the activation context so module top-level side
+  // effects attribute to this plugin; outside it they would belong to nobody.
+  let ns;
+  try {
+    ns = await activationContext.run(activation, () => importPluginModule(specifier, baseUrl));
+  } catch (error) {
+    activation.guardLive = false;
+    guardHookRelease();
+    throw error;
+  }
   const plugin = unwrapExports(ns);
   const resolvedName = (typeof plugin?.name === 'string' && plugin.name)
     || (typeof ns?.name === 'string' && ns.name)
@@ -7879,22 +8049,6 @@ async function handleActivate(params) {
   const shouldCaptureService = (ctx, key, scoped) =>
     !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])
     || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));
-  const activation = {
-    disposers: [],
-    commandScope: scope?.services?.agentPresetRoutingScope,
-    logs: [],
-    active: true,
-    toolCaptures: [],
-    commandCaptures: [],
-    promptSectionCaptures: [],
-    webRouteCaptures: [],
-    committed: false,
-    webIndexTapCaptures: [],
-    llmAdapterCaptures: [],
-    llmDirectoryCaptures: [],
-    webUpgradeCaptures: [],
-    agentPresetCaptures: [],
-  };
   const pendingEffects = [];
 
   const registerDisposer = (fn) => {
@@ -7949,6 +8103,7 @@ async function handleActivate(params) {
   let serviceHostCtx = null;
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value, check) {
+      noteGuardViolation('ctx.provide');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
       if (contextProps[key] && contextProps[key].type !== 'service') {
@@ -7992,9 +8147,11 @@ async function handleActivate(params) {
       return writeServiceValue(this, name, value, activationId);
     },
     accessor(name, options) {
+      noteGuardViolation('ctx.accessor');
       return pluginCtx.reflect.accessor(name, options);
     },
     mixin(source, mixins) {
+      noteGuardViolation('ctx.mixin');
       return pluginCtx.reflect.mixin(source, mixins);
     },
     extend(meta) {
@@ -8045,6 +8202,7 @@ async function handleActivate(params) {
       return dispose;
     },
     inject(deps, callback) {
+      noteGuardViolation('ctx.inject');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
       const hostCtx = this ?? serviceHostCtx ?? pluginCtx;
@@ -8063,6 +8221,7 @@ async function handleActivate(params) {
       return fiber;
     },
     plugin(nestedPlugin, config) {
+      noteGuardViolation('ctx.plugin');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       // Oracle Fiber nesting derives the child context from the object plugin()
       // was invoked on: an isolated or extended receiver confines the child's
@@ -8157,6 +8316,7 @@ async function handleActivate(params) {
       const childBase = Object.create(invokingCtx);
       childBase.logger = childLogger;
       childBase.provide = function (key, value, check) {
+        noteGuardViolation('ctx.provide');
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
         if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
@@ -8221,6 +8381,7 @@ async function handleActivate(params) {
         return dispose;
       };
       childBase.on = (event, listener, options) => {
+        noteGuardViolation('ctx.on');
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         if (event === 'dispose' && typeof listener === 'function') {
           childDisposerRegister(listener);
@@ -8234,6 +8395,7 @@ async function handleActivate(params) {
         return unsubscribe;
       };
       childBase.once = (event, listener, options) => {
+        noteGuardViolation('ctx.once');
         let dispose = () => false;
         dispose = childBase.on(event, function (...args) {
           dispose();
@@ -8242,6 +8404,7 @@ async function handleActivate(params) {
         return dispose;
       };
       childBase.inject = function (deps, injectCallback) {
+        noteGuardViolation('ctx.inject');
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
         const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: this ?? childProxy, scopeServices: services, serviceNames };
@@ -8360,6 +8523,7 @@ async function handleActivate(params) {
       return wrapped;
     },
     on(event, listener, options) {
+      noteGuardViolation('ctx.on');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       if (event === 'dispose' && typeof listener === 'function') {
         registerDisposer(listener);
@@ -8374,6 +8538,7 @@ async function handleActivate(params) {
       return unsubscribe;
     },
     once(event, listener, options) {
+      noteGuardViolation('ctx.once');
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       let dispose = () => false;
       dispose = pluginCtx.on(event, function (...args) {
@@ -8658,7 +8823,9 @@ async function handleActivate(params) {
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);
     }
+    finishGuard(activation);
   } catch (error) {
+    finishGuard(activation);
     activation.active = false;
     if (loaderEntry.fiber) {
       loaderEntry.fiber.state = FIBER_STATE.FAILED;
@@ -8691,7 +8858,29 @@ async function handleActivate(params) {
     llmDirectoryCaptures: activation.llmDirectoryCaptures,
     webUpgradeCaptures: activation.webUpgradeCaptures,
     agentPresetCaptures: activation.agentPresetCaptures,
+    guardVerdict: activation.guardVerdict,
   };
+}
+
+function handleRegisterAsleep(params) {
+  const { ownerId } = params;
+  if (typeof ownerId !== 'string' || ownerId.length === 0) throw new TypeError('registerAsleep requires an ownerId');
+  if (asleepOwners.has(ownerId)) throw new Error(`owner ${ownerId} is already registered asleep`);
+  const state = { disposers: [], promise: null };
+  let installed = 0;
+  // The projection is shared across activations and created lazily on first
+  // use; an asleep registration can arrive before any activation needed it.
+  if ((params.tools ?? []).length > 0 && serviceRegistry.tools === undefined) {
+    serviceRegistry.tools = makeToolsProjection();
+    serviceOwners.set('tools', 'bridge-projection');
+  }
+  for (const capture of params.tools ?? []) {
+    if (serviceRegistry.tools?.installStandIn === undefined) break;
+    state.disposers.push(serviceRegistry.tools.installStandIn(capture, ownerId));
+    installed += 1;
+  }
+  asleepOwners.set(ownerId, state);
+  return { ownerId, installed };
 }
 
 async function handleDispose(params) {
@@ -9945,6 +10134,8 @@ rl.on('line', async (line) => {
       result = handleResolveEntry(params);
     } else if (method === 'activate') {
       result = await handleActivate(params);
+    } else if (method === 'registerAsleep') {
+      result = handleRegisterAsleep(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
     } else if (method === 'resolveAgentTools') {
