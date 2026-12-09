@@ -60,3 +60,15 @@
   receives (send once).
 - dsh-plugin-auto-update: native is the permissive side (allows `root` without inject); no plugin breaks for
   the user, so it is recorded and not tightened.
+- Reserve recheck (out of sample, 30 rows not used to find the fixes, `c1_recheck.py --reserve 6`, compat
+  default): 19 of 20 valid rows compatible (eager 5/5, lazy_candidate 4/5, host_inert 6/6,
+  deferred_candidate 4/4). 10 invalid: 6 no dsh.bundle, 2 pnpm exit 1, 2 observer output missing.
+- dsh-hello-publisher (TRACED, reserve): the oracle's `ToolRegistry.register` refuses a tool without
+  `output { schema, render, presentationMeta? }` and the row fails; native's worker `tools.register` had no
+  such check and the row went active. Fixed by porting the output, `timeoutMs` and reserved `run_code`
+  checks into the worker. Not ported: the oracle's `assertSupportedJsonSchema` subset check on
+  `output.schema` (about 400 lines in packages/core/tools/src/json-schema.ts); native still accepts schemas
+  outside that subset.
+- Orphaned workers (found while checking the VM): 11 `runtime/bin/node` workers from killed g9 runs were
+  still alive with parent pid 1, about 2.2 GB in total, some 6 hours old. The worker does not exit when its
+  host dies. Goal 12 hardening item; goal 11 must clear these before measuring RAM.
