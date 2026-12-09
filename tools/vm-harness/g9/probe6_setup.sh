@@ -66,6 +66,28 @@ exports.apply = function (ctx) {
     catch (err) { record('pageMissing', err) }
     try { const v = await ctl.modelCatalog(); record('modelCatalog', null, v) }
     catch (err) { record('modelCatalog', err) }
+    // state on a missing session
+    try { const v = await ctl.state({ sessionId: 'dsh-g9-probe-missing' }, sig); record('stateMissing', null, v) }
+    catch (err) { record('stateMissing', err) }
+    // events on a missing session
+    try { const v = await ctl.events({ address: { kind: 'session', sessionId: 'dsh-g9-probe-missing' } }, sig); record('eventsMissing', null, v) }
+    catch (err) { record('eventsMissing', err) }
+    // state + wait on a freshly created session
+    try {
+      const created = result.createEmpty && result.createEmpty.value
+      const sid = created && created.sessionId
+      if (sid) {
+        const st = await ctl.state({ sessionId: sid }, sig)
+        record('stateLive', null, st)
+        try { const w = await ctl.wait({ sessionId: sid, timeoutMs: 1200 }, sig); record('waitLive', null, w) }
+        catch (err) { record('waitLive', err) }
+      } else {
+        result.stateLive = { skipped: 'no created session' }
+      }
+    } catch (err) { record('stateLive', err) }
+    // wait on a missing session, short timeout
+    try { const v = await ctl.wait({ sessionId: 'dsh-g9-probe-missing', timeoutMs: 400 }, sig); record('waitMissing', null, v) }
+    catch (err) { record('waitMissing', err) }
     flush()
     const temporary = JSON.stringify(result).includes('temporarily unavailable')
     if (temporary && remaining > 0) setTimeout(() => attempt(remaining - 1), 250)

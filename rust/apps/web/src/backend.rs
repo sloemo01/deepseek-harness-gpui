@@ -1033,9 +1033,12 @@ async fn list_rows(
                 }
             }
         }
+        // The oracle reports `current` for live Sessions and for cold rows
+        // whose stored format matches; a row that reaches this point decoded
+        // successfully, which is the native proof of a current format.
         items.push(SessionSummary {
             agent_available: source.agent_available(header),
-            format_status: None,
+            format_status: Some(dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current),
             session_id: id.into(),
             updated_at,
             running: source.running(header),

@@ -3117,8 +3117,9 @@ function nativeServiceError(text) {
   if (!coded) return new Error(text);
   const error = new Error(coded.message);
   error.code = coded.code;
-  // The oracle's RemoteError carries `details`, never `data`.
-  if (coded.data && typeof coded.data === 'object' && Object.keys(coded.data).length > 0) {
+  // The oracle's RemoteError carries `details`, never `data` — including an
+  // empty object when the throwing site passed one.
+  if (coded.data && typeof coded.data === 'object') {
     error.details = coded.data;
   }
   return error;
