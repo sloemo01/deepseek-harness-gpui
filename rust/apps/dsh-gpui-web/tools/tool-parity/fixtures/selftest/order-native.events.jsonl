@@ -1,0 +1,2 @@
+{"schema":"dsh.tool-parity.session-event/v1","event":{"type":"tool/result","seq":21,"time":2001,"surfaceOp":"append","sourceEventSeqs":[20],"data":{"turn":1,"step":1,"message":{"id":"native-message","role":"tool","source":{"kind":"tool","callId":"call-fixed-1"},"toolCallId":"call-fixed-1","content":[{"type":"text","text":"hello"}],"isError":false},"meta":{"card":"echo"}}}}
+{"schema":"dsh.tool-parity.session-event/v1","event":{"type":"tool/call","seq":20,"time":2000,"data":{"turn":1,"step":1,"callId":"call-fixed-1","name":"parity_echo","arguments":"{\"text\":\"hello\"}"}}}

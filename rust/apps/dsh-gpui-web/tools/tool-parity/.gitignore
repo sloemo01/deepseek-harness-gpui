@@ -1,0 +1,3 @@
+# The parent tools/.gitignore ignores package*.json for ad-hoc harness installs;
+# keep this intentionally small fixture plugin manifest visible.
+!fixtures/**/package.json

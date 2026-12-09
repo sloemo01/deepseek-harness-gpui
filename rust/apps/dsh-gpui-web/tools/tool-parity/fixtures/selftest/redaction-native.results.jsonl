@@ -1,0 +1,3 @@
+{"schema":"dsh.tool-parity.capture/v1","runtime":"native","capturedAt":"2026-01-01T00:00:00.000Z","home":"/home/native","workspace":"/home/native/worktree"}
+{"schema":"dsh.tool-parity.result/v1","callId":"call-fixed-1","result":{"isError":false,"value":{"url":"https://example.test/callback?token=synthetic-native-secret&visible=1","headers":{"authorization":"Bearer synthetic-native-secret","cookie":"session=synthetic-native-secret","x-api-key":"synthetic-native-key"},"visible":"same"},"content":[{"type":"text","text":"secret probe"}]}}
+{"schema":"dsh.tool-parity.batch/v1","additionalContexts":[],"concluded":false}

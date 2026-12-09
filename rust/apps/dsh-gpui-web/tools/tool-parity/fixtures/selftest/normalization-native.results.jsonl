@@ -1,0 +1,3 @@
+{"schema":"dsh.tool-parity.capture/v1","runtime":"native","capturedAt":"2026-01-01T00:00:00.000Z","home":"/home/native","workspace":"/home/native/worktree"}
+{"schema":"dsh.tool-parity.result/v1","callId":"call-fixed-1","result":{"isError":false,"value":{"echoed":"hello","executionId":"exec-native","jobId":"job-native-9","cwd":"/home/native/worktree","homeArtifact":"/home/native/artifacts/report.txt","output":"wrote /home/native/worktree/out.txt"},"content":[{"type":"text","text":"hello"}],"meta":{"card":"echo"}}}
+{"schema":"dsh.tool-parity.batch/v1","additionalContexts":[],"concluded":false}

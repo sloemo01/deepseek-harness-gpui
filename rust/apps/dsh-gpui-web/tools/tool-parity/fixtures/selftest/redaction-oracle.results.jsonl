@@ -1,0 +1,3 @@
+{"schema":"dsh.tool-parity.capture/v1","runtime":"oracle","capturedAt":"2026-01-01T00:00:00.000Z","home":"/home/oracle","workspace":"/home/oracle/worktree"}
+{"schema":"dsh.tool-parity.result/v1","callId":"call-fixed-1","result":{"isError":false,"value":{"url":"https://example.test/callback?token=synthetic-oracle-secret&visible=1","headers":{"authorization":"Bearer synthetic-oracle-secret","cookie":"session=synthetic-oracle-secret","x-api-key":"synthetic-oracle-key"},"visible":"same"},"content":[{"type":"text","text":"secret probe"}]}}
+{"schema":"dsh.tool-parity.batch/v1","additionalContexts":[],"concluded":false}

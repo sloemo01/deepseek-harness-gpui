@@ -1,0 +1,1 @@
+{"schema":"dsh.tool-parity.scenario/v1","id":"selftest.redaction","setup":{"purpose":"selftest"},"batch":{"log":{"turn":1,"step":1},"calls":[{"callId":"call-fixed-1","name":"parity_echo","arguments":"{\"text\":\"hello\"}"}]},"compare":{"results":true,"batch":true,"durableEvents":{"enabled":false,"types":["tool/call","tool/result"],"strictOrder":true,"onlyScenarioCallIds":true}}}
