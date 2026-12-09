@@ -279,12 +279,30 @@ impl Plugin for SessionPersistenceBridgeProvider {
                 Arc::downgrade(&self.bridge),
             ),
         ));
-        // `DSH_NATIVE_LAZY_LOAD=off` imports every row, as the oracle does.
-        if !matches!(std::env::var("DSH_NATIVE_LAZY_LOAD").as_deref(), Ok("off" | "0")) {
+        // Compatibility mode, the default, imports every market row eagerly as
+        // the oracle does. Classifier mode installs the tier-index policy that
+        // skips proven-inert market rows and defers lazy candidates; product
+        // rows are never deferred in either mode.
+        if classifier_load_mode(
+            std::env::var("DSH_PLUGIN_LOAD_MODE").ok().as_deref(),
+            std::env::var("DSH_NATIVE_LAZY_LOAD").ok().as_deref(),
+        ) {
             self.bridge
                 .set_activation_policy(Arc::new(InertHostPolicy::new(self.profile_dir.clone())));
         }
         Ok(())
+    }
+}
+
+/// Whether market plugins load in classifier mode (inert rows skipped, lazy
+/// candidates deferred) rather than the default compatibility mode.
+/// `DSH_PLUGIN_LOAD_MODE=classifier` selects it, `compat` forces the default;
+/// otherwise the older `DSH_NATIVE_LAZY_LOAD=on` (or `1`) still selects it.
+fn classifier_load_mode(load_mode: Option<&str>, legacy_lazy: Option<&str>) -> bool {
+    match load_mode {
+        Some("classifier") => true,
+        Some("compat" | "compatibility") => false,
+        _ => matches!(legacy_lazy, Some("on" | "1")),
     }
 }
 
@@ -318,6 +336,18 @@ fn from_json<T: serde::de::DeserializeOwned>(value: Option<&Value>, what: &str) 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn market_plugins_load_in_compatibility_mode_unless_classifier_mode_is_chosen() {
+        use super::classifier_load_mode as mode;
+        assert!(!mode(None, None));
+        assert!(!mode(None, Some("off")));
+        assert!(!mode(Some("compat"), Some("on")));
+        assert!(mode(Some("classifier"), None));
+        assert!(mode(None, Some("on")));
+        assert!(mode(None, Some("1")));
+        assert!(!mode(Some("other"), None));
+    }
+
     #[test]
     fn a_new_key_retires_the_rows_older_snapshot_and_promotion() {
         let snapshot = dsh_cordis::js_bridge::JsLazySnapshot {

@@ -21,7 +21,7 @@ else:
         todo += [r for r in sorted(rows, key=lambda r: r["rank"]) if r["stratum"] == s and (r["repo"], r["dir"]) not in tried][:n]
 workers = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 2
 obase = json.load(open(os.path.join(g.G9, "oracle-base.json")))
-nbase = json.load(open(os.path.join(g.G9, "native-base-c1.json")))
+nbase = json.load(open(os.path.join(g.G9, "native-base-c2.json")))
 print("rows", len(todo), flush=True)
 with ThreadPoolExecutor(workers) as pool:
     for rec in pool.map(lambda r: g.run_row(r, obase, nbase), todo):
