@@ -1,0 +1,2393 @@
+{
+  "schemaVersion": 1,
+  "id": "dsh.lazy-service-map",
+  "status": "proposal",
+  "revision": "2026-12-09.initial",
+  "title": "Initial lazy-service method map (proposal only)",
+  "description": "Machine-readable first-pass method rules for a future on-demand legacy-plugin loader. It is intentionally conservative, is not wired to runtime behavior, and requires later user approval before activation.",
+  "activation": {
+    "mode": "proposal-only",
+    "runtimeIntegration": false,
+    "doNotUseForRuntimeDecisions": true
+  },
+  "sourceAudit": {
+    "auditedAt": "2026-12-09",
+    "primarySource": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "snapshotOracle": "rust/crates/cordis/src/js_bridge/mod.rs::lazy_snapshot_of",
+    "note": "Read-only audit. node_worker.rs is intentionally unchanged; this map only records proposed semantics."
+  },
+  "semantics": {
+    "replayable": "The call is registration-shaped and may be captured for a dormant stand-in only when every replay constraint is true. Any violated constraint makes the activation resident under v1.",
+    "resident": "The call installs live behavior, callbacks, services, listeners, processes, or other non-registration state. Observed activation use permanently disqualifies the initial lazy snapshot for that recording key.",
+    "residentOnUse": "The call does not itself create a replayable registration, but requires a live worker/native service, object identity, or invocation context when invoked. It cannot be served by a sleeping stand-in; after wake a resident plugin may use it.",
+    "unavailable": "No worker projection or method authority exists, so the call cannot be answered in any lifecycle state."
+  },
+  "defaults": {
+    "unknownService": "unavailable",
+    "unknownMethod": "resident",
+    "observedActivationEscape": "promote-to-resident",
+    "recordingInvalidation": [
+      "plugin-version",
+      "plugin-config",
+      "loader-row",
+      "dsh-version",
+      "map-schema-version"
+    ]
+  },
+  "services": [
+    {
+      "service": "ctx",
+      "projection": "core-context",
+      "methods": [
+        {
+          "method": "provide",
+          "disposition": "resident",
+          "rationale": "Publishes or mutates a live service binding that other plugins may consume; service ownership and object identity cannot be replayed as data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "inject",
+          "disposition": "resident",
+          "rationale": "Creates a dependency-driven live callback/fiber; whether and when it runs depends on live service availability, not on replayable registration data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "effect",
+          "disposition": "resident",
+          "rationale": "Installs plugin-owned lifecycle state or a disposer; the initial replay format covers only registration-shaped tool/command captures.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "plugin",
+          "disposition": "resident",
+          "rationale": "Mounts a nested plugin whose apply can perform arbitrary live effects, so the outer activation cannot remain a pure registration recording.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "on",
+          "disposition": "resident",
+          "rationale": "Installs a live event listener or callback; replaying registration JSON cannot reconstruct the listener closure or its future delivery.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "once",
+          "disposition": "resident",
+          "rationale": "Installs a live event listener or callback; replaying registration JSON cannot reconstruct the listener closure or its future delivery.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "set",
+          "disposition": "resident",
+          "rationale": "Publishes or mutates a live service binding that other plugins may consume; service ownership and object identity cannot be replayed as data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "accessor",
+          "disposition": "resident",
+          "rationale": "Mutates the live context property surface; replay data cannot reproduce later accessor closures or ownership.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "mixin",
+          "disposition": "resident",
+          "rationale": "Mutates the live context surface through accessor closures; this is context mutation rather than registration capture.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "extend",
+          "disposition": "resident",
+          "rationale": "Creates a live derived context whose shadow values and service resolution behavior are not registration data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "isolate",
+          "disposition": "resident",
+          "rationale": "Creates a live service-isolation boundary; the boundary affects later dependency resolution and cannot be replayed as a registration.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "intercept",
+          "disposition": "resident",
+          "rationale": "Installs service interception configuration for live resolution; interception is excluded from the initial pure replay subset.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.provide",
+          "disposition": "resident",
+          "rationale": "Publishes or mutates a live service binding that other plugins may consume; service ownership and object identity cannot be replayed as data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "reflect.set",
+          "disposition": "resident",
+          "rationale": "Publishes or mutates a live service binding that other plugins may consume; service ownership and object identity cannot be replayed as data.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.accessor",
+          "disposition": "resident",
+          "rationale": "Mutates the live context property surface through the reflection seam.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.mixin",
+          "disposition": "resident",
+          "rationale": "Mutates the live context surface through the reflection seam.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.notify",
+          "disposition": "resident",
+          "rationale": "Fires live service-availability notifications and can release pending injection callbacks.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "emit",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "waterfall",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "parallel",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "serial",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "bail",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.trace",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "reflect.bind",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "dshHomePath",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        },
+        {
+          "method": "dshPath",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:handleActivate pluginCtx"
+          ]
+        }
+      ],
+      "notes": [
+        "The ctx row covers context mechanics rather than an injectable service. Property getters and symbol-keyed roots are outside this method-level v1 inventory."
+      ]
+    },
+    {
+      "service": "events",
+      "projection": "core-context",
+      "methods": [
+        {
+          "method": "on",
+          "disposition": "resident",
+          "rationale": "Installs a live event listener or callback; replaying registration JSON cannot reconstruct the listener closure or its future delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "once",
+          "disposition": "resident",
+          "rationale": "Installs a live event listener or callback; replaying registration JSON cannot reconstruct the listener closure or its future delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "dispatch",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "parallel",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "emit",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "serial",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "bail",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        },
+        {
+          "method": "waterfall",
+          "disposition": "resident-on-use",
+          "rationale": "Dispatches event work to live listeners at call time; no dormant registration payload can perform that delivery.",
+          "evidence": [
+            "node_worker.rs:workerEvents"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "registry",
+      "projection": "core-context",
+      "methods": [
+        {
+          "method": "inject",
+          "disposition": "resident",
+          "rationale": "Delegates to context injection or nested-plugin mounting, both of which create live fibers/effects rather than pure registrations.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "plugin",
+          "disposition": "resident",
+          "rationale": "Delegates to context injection or nested-plugin mounting, both of which create live fibers/effects rather than pure registrations.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "resolve",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "has",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "delete",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "keys",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "values",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "entries",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        },
+        {
+          "method": "forEach",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeRegistryService"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "logger",
+      "projection": "core-context",
+      "methods": [
+        {
+          "method": "exporter",
+          "disposition": "resident",
+          "rationale": "Registers a live exporter sink whose closure receives future log messages; this is persistent callback state.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        },
+        {
+          "method": "call",
+          "disposition": "resident-on-use",
+          "rationale": "Produces diagnostic output or a live facade at call time. Diagnostics are not registration replay data; the conservative initial policy treats observed use as live use.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        },
+        {
+          "method": "error",
+          "disposition": "resident-on-use",
+          "rationale": "Produces diagnostic output or a live facade at call time. Diagnostics are not registration replay data; the conservative initial policy treats observed use as live use.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        },
+        {
+          "method": "warn",
+          "disposition": "resident-on-use",
+          "rationale": "Produces diagnostic output or a live facade at call time. Diagnostics are not registration replay data; the conservative initial policy treats observed use as live use.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        },
+        {
+          "method": "info",
+          "disposition": "resident-on-use",
+          "rationale": "Produces diagnostic output or a live facade at call time. Diagnostics are not registration replay data; the conservative initial policy treats observed use as live use.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        },
+        {
+          "method": "debug",
+          "disposition": "resident-on-use",
+          "rationale": "Produces diagnostic output or a live facade at call time. Diagnostics are not registration replay data; the conservative initial policy treats observed use as live use.",
+          "evidence": [
+            "node_worker.rs:createLoggerService"
+          ]
+        }
+      ],
+      "notes": [
+        "call denotes invoking the callable logger service to obtain a named facade."
+      ]
+    },
+    {
+      "service": "tools",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "replayable",
+          "replay": {
+            "capture": "registration",
+            "requires": [
+              "global",
+              "unconditional",
+              "no-when",
+              "no-routing-key"
+            ],
+            "onConstraintViolation": "resident"
+          },
+          "rationale": "Only a global, unconditional tool registration without an availability predicate or routing key can be faithfully replayed as a native stand-in; scoped or conditional visibility requires live plugin evaluation.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "setExecutor",
+          "disposition": "resident",
+          "rationale": "Registers the live executor and prompt sections used to execute later tools; this persistent callback arrangement is outside pure registration replay.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "guard",
+          "disposition": "resident",
+          "rationale": "Registers a live guard callback consulted by later executions; callbacks cannot be reconstructed from registration JSON.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "resolveRoute",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "has",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "getAll",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "entries",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "execute",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        },
+        {
+          "method": "checkGuards",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeToolsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "commands",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "replayable",
+          "replay": {
+            "capture": "registration",
+            "requires": [
+              "global",
+              "unconditional",
+              "no-when",
+              "no-routing-key"
+            ],
+            "onConstraintViolation": "resident"
+          },
+          "rationale": "Only a global, unconditional command registration without an availability predicate or routing key can be faithfully replayed as a native stand-in. The command surface has no when option, so unconditional is a required vacuous constraint; scoped captures are still rejected.",
+          "evidence": [
+            "node_worker.rs:makeCommandsProjection",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        },
+        {
+          "method": "registerFileReceiptResolver",
+          "disposition": "resident",
+          "rationale": "Registers one live resolver callback for later file receipts; this is not a declarative command registration.",
+          "evidence": [
+            "node_worker.rs:makeCommandsProjection"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeCommandsProjection"
+          ]
+        },
+        {
+          "method": "find",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeCommandsProjection"
+          ]
+        },
+        {
+          "method": "execute",
+          "disposition": "unavailable",
+          "rationale": "The worker projection deliberately does not give this method execution authority, so calling it is unavailable even though adjacent methods exist.",
+          "evidence": [
+            "node_worker.rs:makeCommandsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "systemPrompt",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "section",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "sectionForAgent",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "context",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "contextForAgent",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "variable",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "tools",
+          "disposition": "resident",
+          "rationale": "Registers prompt content or callbacks whose live composition semantics are outside the deliberately narrow v1 tool/command replay subset.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "suppressRuntimeContext",
+          "disposition": "resident",
+          "rationale": "Mutates live prompt-registry state or installs a change listener; the initial replay format does not reconstruct prompt-registry effects.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "refreshContext",
+          "disposition": "resident",
+          "rationale": "Mutates live prompt-registry state or installs a change listener; the initial replay format does not reconstruct prompt-registry effects.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "onChanged",
+          "disposition": "resident",
+          "rationale": "Mutates live prompt-registry state or installs a change listener; the initial replay format does not reconstruct prompt-registry effects.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "getSectionOrder",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "getContextOrder",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        },
+        {
+          "method": "assemble",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSystemPromptProjection"
+          ]
+        }
+      ],
+      "notes": [
+        "Static prompt sections are plausible future replay candidates, but v1 intentionally limits replay to pure tool/command registrations until a separate design approval."
+      ]
+    },
+    {
+      "service": "sessionProjections",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "resident",
+          "rationale": "Registers live projection reducers or change listeners. Message/session projections need resident closures and event delivery.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "onChanged",
+          "disposition": "resident",
+          "rationale": "Registers live projection reducers or change listeners. Message/session projections need resident closures and event delivery.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "onEventChanged",
+          "disposition": "resident",
+          "rationale": "Registers live projection reducers or change listeners. Message/session projections need resident closures and event delivery.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "stateOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "snapshot",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "cachedSnapshot",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "summaryKeys",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "checkpoint",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "restoreFloor",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "viewCheckpoint",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "restore",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "hydrate",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "handle.stateOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        },
+        {
+          "method": "handle.readerFor",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeSessionProjectionsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "workingDirectory",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeWorkingDirectoryProjection"
+          ]
+        },
+        {
+          "method": "ensure",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeWorkingDirectoryProjection"
+          ]
+        },
+        {
+          "method": "set",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeWorkingDirectoryProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "llm",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "registerAdapter",
+          "disposition": "resident",
+          "rationale": "Registers live model adapters, catalog entries, or discovery callbacks; the capture/replay path does not reconstruct adapter closures or streaming state.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "registerConfigurableProviders",
+          "disposition": "resident",
+          "rationale": "Registers live model adapters, catalog entries, or discovery callbacks; the capture/replay path does not reconstruct adapter closures or streaming state.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "registerModelDiscovery",
+          "disposition": "resident",
+          "rationale": "Registers live model adapters, catalog entries, or discovery callbacks; the capture/replay path does not reconstruct adapter closures or streaming state.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "registration",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "listProviders",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "listConfigurableProviders",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "discoverModels",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "providerRetryPolicy",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "imageRequestPricing",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "imageRequestTarget",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "fileRequestText",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "listModels",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "resolveModelInfo",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "resolveCallConfig",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "prepareCall",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        },
+        {
+          "method": "stream",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeLlmProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "connection",
+      "projection": "partially-projected",
+      "methods": [
+        {
+          "method": "admit",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeConnectionProjection"
+          ]
+        },
+        {
+          "method": "fetch.register",
+          "disposition": "resident",
+          "rationale": "Registers an exact HTTP route backed by a live Fetch closure; route serving requires resident callback state.",
+          "evidence": [
+            "node_worker.rs:makeConnectionProjection/fetch.register"
+          ]
+        },
+        {
+          "method": "rpc.handle",
+          "disposition": "resident",
+          "rationale": "Registers an RPC channel backed by a live handler closure; route serving requires resident callback state.",
+          "evidence": [
+            "node_worker.rs:makeConnectionProjection/rpc.handle"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "webServer",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "resident",
+          "rationale": "Registers a live HTTP/WebSocket/index-transform callback. Web routes and index injection require resident behavior and are outside pure registration replay.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        },
+        {
+          "method": "registerFallback",
+          "disposition": "resident",
+          "rationale": "Registers a live HTTP/WebSocket/index-transform callback. Web routes and index injection require resident behavior and are outside pure registration replay.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        },
+        {
+          "method": "registerUpgrade",
+          "disposition": "resident",
+          "rationale": "Registers a live HTTP/WebSocket/index-transform callback. Web routes and index injection require resident behavior and are outside pure registration replay.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        },
+        {
+          "method": "tapIndex",
+          "disposition": "resident",
+          "rationale": "Registers a live HTTP/WebSocket/index-transform callback. Web routes and index injection require resident behavior and are outside pure registration replay.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        },
+        {
+          "method": "getOrigin",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        },
+        {
+          "method": "applyIndexTaps",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeWebServerProjection"
+          ]
+        }
+      ],
+      "notes": [
+        "port, host, protocol, and origin are properties rather than methods; v1 classifies method use only."
+      ]
+    },
+    {
+      "service": "webApp",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "getAdvertisedUrl",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:installBridgeProjections webApp"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "deepseekAuth",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "routeKind",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeDeepSeekAuthProjection"
+          ]
+        },
+        {
+          "method": "candidates",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeDeepSeekAuthProjection"
+          ]
+        },
+        {
+          "method": "authorize",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeDeepSeekAuthProjection"
+          ]
+        },
+        {
+          "method": "candidate.configured",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeDeepSeekAuthProjection"
+          ]
+        },
+        {
+          "method": "candidate.resolve",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeDeepSeekAuthProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "credentials",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "resolve",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "describe",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "set",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "unset",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "readRecord",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "describeRecord",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "listRecords",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "deleteRecord",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        },
+        {
+          "method": "modifyRecord",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native credential store and can read or mutate live secrets/records at call time. It defines no dormant registration, but a sleeping stand-in cannot perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeCredentialsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "approval",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "request",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeApprovalProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "loader",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "import",
+          "disposition": "resident",
+          "rationale": "Imports and potentially activates arbitrary plugin code; resulting live effects cannot be represented by the caller's registration snapshot.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "entries",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "await",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "resolve",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "resolveGroup",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "locate",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "unwrapExports",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "getTasks",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        },
+        {
+          "method": "getLocation",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeBridgeLoaderProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "agents",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "turnBoundaryOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "currentInitiator",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.followup",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.steer",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.inject",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.whenIdle",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.session.append",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.ctx.tools.get",
+          "disposition": "resident-on-use",
+          "rationale": "Uses mirrored live Agent identity or forwards an operation to the native owner. The call has no meaning in a sleeping stand-in and is valid only once the owning plugin is resident.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.ctx.effect",
+          "disposition": "resident",
+          "rationale": "Installs plugin-owned lifecycle state or a disposer; the initial replay format covers only registration-shaped tool/command captures.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.ctx.on",
+          "disposition": "resident",
+          "rationale": "Installs a live event listener or callback; replaying registration JSON cannot reconstruct the listener closure or its future delivery.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.ctx.tools.restrict",
+          "disposition": "resident",
+          "rationale": "Installs a live per-agent tool restriction and revocation path; this persistent agent-scoped behavior is not a global unconditional tool registration.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        },
+        {
+          "method": "agent.ctx.inject",
+          "disposition": "resident",
+          "rationale": "Creates a live agent-scoped dependency injection fiber; it cannot be replayed as global registration data.",
+          "evidence": [
+            "node_worker.rs:makeAgentsProjection/mirrorAgent"
+          ]
+        }
+      ],
+      "notes": [
+        "Nested agent.* rows document methods on mirrored live objects returned by the service. Direct service methods remain uniformly resident-on-use."
+      ]
+    },
+    {
+      "service": "sessions",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "flush",
+          "disposition": "resident-on-use",
+          "rationale": "Reads or flushes live native Session identity/state through the mirror; a sleeping stand-in cannot answer or perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeSessionsProjection"
+          ]
+        },
+        {
+          "method": "get",
+          "disposition": "resident-on-use",
+          "rationale": "Reads or flushes live native Session identity/state through the mirror; a sleeping stand-in cannot answer or perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeSessionsProjection"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "Reads or flushes live native Session identity/state through the mirror; a sleeping stand-in cannot answer or perform the operation.",
+          "evidence": [
+            "node_worker.rs:makeSessionsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "subagents",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "manager.deliverToMember",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "manager.dispose",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "rootOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "capacityOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "prompt",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "startActivation",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "sendMessage",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "interrupt",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "drainDescendants",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "drainChildren",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "waitForTreeWork",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "resolveName",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "namesOf",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "listDescendants",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "getProvider",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "maxActiveSubagents",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        },
+        {
+          "method": "resolveMaxDepth",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live subagent-tree identity, capacity, provider facts, or native operations at call time; none of these operations is a replayable registration.",
+          "evidence": [
+            "node_worker.rs:makeSubagentsProjection"
+          ]
+        }
+      ],
+      "notes": [
+        "manager.resident is a live Map property rather than a method and is therefore outside the method-level rows."
+      ]
+    },
+    {
+      "service": "agentTeams",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "isEnabled",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeAgentTeamsProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "agentPresets",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "resident",
+          "rationale": "Registers an agent preset contribution outside the initial pure tool/command replay subset; preset captures currently disqualify a lazy snapshot.",
+          "evidence": [
+            "node_worker.rs:makeAgentPresetsProjection",
+            "js_bridge/mod.rs:lazy_snapshot_of"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "authorization",
+      "projection": "partially-projected",
+      "methods": [
+        {
+          "method": "registerFlow",
+          "disposition": "resident",
+          "rationale": "Registers a live interactive authorization flow closure in the native registry; the flow must remain resident to run later.",
+          "evidence": [
+            "node_worker.rs:makeAuthorizationProjection"
+          ]
+        },
+        {
+          "method": "cancel",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeAuthorizationProjection"
+          ]
+        },
+        {
+          "method": "begin",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:makeAuthorizationProjection"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "unavailable",
+          "rationale": "The worker projection explicitly does not implement these synchronous oracle queries.",
+          "evidence": [
+            "node_worker.rs:makeAuthorizationProjection"
+          ]
+        },
+        {
+          "method": "describe",
+          "disposition": "unavailable",
+          "rationale": "The worker projection explicitly does not implement these synchronous oracle queries.",
+          "evidence": [
+            "node_worker.rs:makeAuthorizationProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "sessionPersistence",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "create",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "open",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "flush",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "stat",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "handle.read",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "handle.append",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "handle.flush",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        },
+        {
+          "method": "handle.close",
+          "disposition": "resident-on-use",
+          "rationale": "Crosses to the native persistence backend or a host-owned handle at call time. Durable state survives sleep, but the operation itself requires the plugin to be awake.",
+          "evidence": [
+            "node_worker.rs:makeSessionPersistenceProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "subprocess",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "resolveExecutable",
+          "disposition": "resident",
+          "rationale": "Observes or creates operating-system process state; process side effects cannot be replayed as dormant registrations.",
+          "evidence": [
+            "node_worker.rs:makeSubprocessProjection"
+          ]
+        },
+        {
+          "method": "spawn",
+          "disposition": "resident",
+          "rationale": "Observes or creates operating-system process state; process side effects cannot be replayed as dormant registrations.",
+          "evidence": [
+            "node_worker.rs:makeSubprocessProjection"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "sandboxPolicy",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "resolve",
+          "disposition": "resident-on-use",
+          "rationale": "Uses live worker/native state, object identity, or invocation context at call time; a sleeping stand-in cannot answer it, while a resident plugin may use it after wake.",
+          "evidence": [
+            "node_worker.rs:installBridgeProjections sandboxPolicy"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "sessionController",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "resolveAgent",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "list",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "search",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "create",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "selectModel",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "initializeDefaultModel",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "modelCatalog",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "canOpenWorkspacePath",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "workspaceDesktop",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "openWorkspacePath",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "workspacePathApplications",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "rename",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "fork",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "prompt",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "attachment",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "updateQueue",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "cancel",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "page",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "events",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "observeEvent",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "observeProjections",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "state",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "observeState",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "wait",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "follow",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "projections",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        },
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/api/session-controller/src/index.ts:SessionController"
+          ]
+        }
+      ],
+      "notes": [
+        "Documented as a native compatibility gap in the architecture notes. Explicit method rows are oracle-contract documentation; '*' is the operative catch-all."
+      ]
+    },
+    {
+      "service": "fs",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "watch",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "resolve",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "processPath",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "processPathFromHostPath",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "fileUrl",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "contains",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "stat",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "lstat",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "readText",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "streamText",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "readBytes",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "readByteRange",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "listDir",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "writeText",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "editText",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "patchText",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "deleteFile",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "moveFile",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        },
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects",
+            "packages/fs/fs/src/index.ts:FileSystem"
+          ]
+        }
+      ],
+      "notes": [
+        "The worker can use node:fs internally, but that is not a projection of the oracle ctx.fs service contract."
+      ]
+    },
+    {
+      "service": "sessionQuery",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "attachments",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "workspaceRegistry",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "storageDomain",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "pluginManager",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "typert",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    },
+    {
+      "service": "connection.authentication",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "The oracle service has no worker projection, so the method cannot be answered by the Node worker in any lifecycle state.",
+          "evidence": [
+            "node_worker.rs:makeContextView lookup: unprojected service names become empty objects"
+          ]
+        }
+      ],
+      "notes": [
+        "Representative unprojected native/oracle service. The wildcard keeps every present and future method unavailable until an explicit projection and map revision are approved."
+      ]
+    }
+  ]
+}
