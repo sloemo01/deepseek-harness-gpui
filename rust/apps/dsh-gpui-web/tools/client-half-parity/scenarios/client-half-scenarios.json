@@ -1,0 +1,234 @@
+{
+  "capture_caveat": "GPUI frame capture records only the GPUI-composited frame and excludes WKWebView plugin surfaces; OS-level screencapture is authoritative for user-visible native plugin UI.",
+  "catalog_status": "scaffold_planned_not_run",
+  "generated_at": "2026-12-09T00:00:00Z",
+  "goal": "10.5",
+  "row_selection": {
+    "filter": "valid == true && client_load_mode != 'none'",
+    "materialized_rows": 0,
+    "note": "No market row is materialized here. Scaffolding must not be mistaken for a run, much less a pass.",
+    "source": "goal-9 ledger and its goal-10 baseline reruns, normally ~/dsh-test/g9/ledger.jsonl or a successor JSONL on the VM"
+  },
+  "scenarios": [
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.catalog",
+      "notes": [
+        "This is the baseline row for every client half before surface-specific content review.",
+        "Registration parity alone is not rendering parity and is never a pass."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle bridge catalog or complete DOM slot probe",
+        "native bridge catalog probe or complete native diagnostic probe",
+        "collection.slotsComplete=true on both sides"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "all third-party registrations in slots GPUI maps"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "slot",
+        "key",
+        "module_or_entry",
+        "order",
+        "registration state",
+        "hosting state"
+      ],
+      "title": "Mapped slot catalog and registration identity",
+      "visual_evidence_required": false
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.settings-section",
+      "notes": [
+        "Goal 7 applies settings-only deferred halves on first settings read; the driver must record whether the half applied.",
+        "A blank GPUI frame here is expected to be non-authoritative because the section body is a WKWebView surface."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle DOM probe of the settings navigation row and open section body",
+        "native diagnostic surface/body probe",
+        "native OS-level screencapture of the open settings section",
+        "oracle OS-level or browser viewport capture of the same section"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "settings.section",
+        "settings.section.icon",
+        "settings.section.view"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "slot",
+        "key/section id",
+        "label",
+        "order",
+        "body text hash",
+        "visibility",
+        "bounds"
+      ],
+      "title": "Plugin settings.section row and body",
+      "visual_evidence_required": true
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.sidebar-right-tabs",
+      "notes": [
+        "Keyed entries must not be ordinal-paired unless no module/entry identity exists."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle keyed slot probe with tab kind/key, title, and body text",
+        "native keyed catalog/surface probe",
+        "OS-level native capture with the tab open",
+        "oracle visual reference with the same tab open"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "sidebar.right.pane.tab",
+        "sidebar.right.pane.tab.title",
+        "sidebar.right.tab.guide"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "slot",
+        "key",
+        "tab kind",
+        "title label",
+        "body text hash",
+        "ordering",
+        "visibility"
+      ],
+      "title": "Right-sidebar keyed tabs and titles",
+      "visual_evidence_required": true
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.footer-actions",
+      "notes": [
+        "List order is user-visible structure and must be compared, not just set membership."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle DOM probe of footer action order, labels, and content",
+        "native catalog/surface probe of the same actions",
+        "OS-level native capture",
+        "oracle visual reference"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "sidebar.footer.action"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "slot",
+        "module_or_entry",
+        "label",
+        "order",
+        "relative ordering",
+        "text hash",
+        "bounds"
+      ],
+      "title": "Sidebar footer action list",
+      "visual_evidence_required": true
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.theme-tokens",
+      "notes": [
+        "Token comparison is structural evidence for theme application; it does not replace visual review.",
+        "Drivers must record token extraction completeness because current extraction has known cascade/link-stylesheet blind spots."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle computed-style/token probe after plugin application",
+        "native plugin theme snapshot or computed native token probe",
+        "OS-level native capture",
+        "oracle visual reference"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "theme overrides",
+        "wallpaper/background descriptors",
+        "brand and surface tokens"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "token key",
+        "normalized token value",
+        "wallpaper descriptor",
+        "theme mode"
+      ],
+      "title": "Plugin theme/token application",
+      "visual_evidence_required": true
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.unhosted-inventory",
+      "notes": [
+        "An oracle-rendered entry reported unhosted by native is a structural mismatch, not a pass or a skipped row.",
+        "This inventory explains visible absences; it does not by itself prove what the user sees."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "oracle complete registration probe",
+        "native pluginUnhosted diagnostic",
+        "written hosting reason for each row"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "all oracle third-party registrations whose native bridge catalog marks pending/wrapper/unhosted"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "slot",
+        "module_or_entry",
+        "key",
+        "hosting state",
+        "unhosted reason"
+      ],
+      "title": "Declared client slots registered in oracle but unhosted in native",
+      "visual_evidence_required": false
+    },
+    {
+      "driver_status": "not_implemented",
+      "goal": "10.5",
+      "id": "client-half.deferral-application",
+      "notes": [
+        "This scenario checks that the client half being compared is the same half on both sides.",
+        "It does not replace slot/content scenarios."
+      ],
+      "pass_rule": "Same visible result and same persisted state in both apps, or a written cause. This scaffold never emits pass; a later human verdict must review structural evidence, authoritative visual evidence, and persisted-state evidence.",
+      "required_evidence": [
+        "driver-recorded client_load_mode from the ledger row",
+        "oracle/native application state and trigger evidence",
+        "timing or event evidence for deferred application"
+      ],
+      "rows": [],
+      "slots_or_surfaces": [
+        "client_half.load_mode",
+        "client_half.applied",
+        "settings-triggered halves",
+        "post-paint deferred halves"
+      ],
+      "status": "planned",
+      "structural_compare": [
+        "load mode",
+        "applied state",
+        "trigger",
+        "application ordering"
+      ],
+      "title": "Client-half deferral trigger and application state",
+      "visual_evidence_required": false
+    }
+  ],
+  "schema": "dsh.client-half-scenarios/v1"
+}

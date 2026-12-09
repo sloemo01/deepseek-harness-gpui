@@ -1,0 +1,18 @@
+{
+  "access_token": "fixture-access-token",
+  "authorizationHeader": "Bearer fixture-secret-token",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "env": "DEEPSEEK_API_KEY=sk-fixture1234567890\nAuthorization: Bearer fixture-secret-token",
+  "home": "/Users/devin/private/client-half.json",
+  "linuxHome": "/home/devin/private/client-half.json",
+  "nested": {
+    "Authorization": "Bearer fixture-secret-token",
+    "api_key": "sk-fixture1234567890",
+    "cookie": "session=fixture-secret",
+    "turnUsageTokens": 123
+  },
+  "themeTokens": {
+    "--dsw-alias-brand-primary": "rgb(1, 2, 3)"
+  },
+  "url": "https://example.test/callback?access_token=fixture-token&ok=1"
+}

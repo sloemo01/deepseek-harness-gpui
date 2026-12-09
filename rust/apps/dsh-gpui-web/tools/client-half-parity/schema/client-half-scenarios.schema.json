@@ -1,0 +1,131 @@
+{
+  "$id": "https://dsh.local/schemas/client-half-scenarios.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "capture_caveat": {
+      "const": "GPUI frame capture records only the GPUI-composited frame and excludes WKWebView plugin surfaces; OS-level screencapture is authoritative for user-visible native plugin UI."
+    },
+    "catalog_status": {
+      "const": "scaffold_planned_not_run"
+    },
+    "goal": {
+      "const": "10.5"
+    },
+    "row_selection": {
+      "additionalProperties": true,
+      "properties": {
+        "filter": {
+          "type": "string"
+        },
+        "materialized_rows": {
+          "const": 0
+        }
+      },
+      "required": [
+        "filter",
+        "materialized_rows"
+      ],
+      "type": "object"
+    },
+    "scenarios": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "driver_status": {
+            "const": "not_implemented"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pass_rule": {
+            "type": "string"
+          },
+          "required_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "notes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "row_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "planned_not_run",
+                    "not_comparable",
+                    "mismatch",
+                    "manual_review_required",
+                    "blocked"
+                  ]
+                }
+              },
+              "required": [
+                "row_id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "not_run",
+              "blocked"
+            ]
+          },
+          "structural_compare": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "visual_evidence_required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "driver_status",
+          "required_evidence",
+          "structural_compare",
+          "visual_evidence_required",
+          "pass_rule",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schema": {
+      "const": "dsh.client-half-scenarios/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "catalog_status",
+    "goal",
+    "capture_caveat",
+    "row_selection",
+    "scenarios"
+  ],
+  "title": "DSH goal 10.5 client-half scenario catalog",
+  "type": "object"
+}

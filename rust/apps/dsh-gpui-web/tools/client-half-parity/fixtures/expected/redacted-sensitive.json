@@ -1,0 +1,18 @@
+{
+  "access_token": "<redacted>",
+  "authorizationHeader": "Bearer <redacted>",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "env": "DEEPSEEK_API_KEY=<redacted>\nAuthorization: Bearer <redacted>",
+  "home": "/Users/<user>/private/client-half.json",
+  "linuxHome": "/home/<user>/private/client-half.json",
+  "nested": {
+    "Authorization": "<redacted>",
+    "api_key": "<redacted>",
+    "cookie": "<redacted>",
+    "turnUsageTokens": 123
+  },
+  "themeTokens": {
+    "--dsw-alias-brand-primary": "rgb(1, 2, 3)"
+  },
+  "url": "https://example.test/callback?access_token=<redacted>&ok=1"
+}

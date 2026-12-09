@@ -1,0 +1,181 @@
+{
+  "$id": "https://dsh.local/schemas/client-half-report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "not": {
+    "required": [
+      "pass"
+    ]
+  },
+  "properties": {
+    "blocking_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "overall_verdict": {
+      "enum": [
+        "mismatch",
+        "manual_review_required",
+        "not_comparable"
+      ]
+    },
+    "pass_policy": {
+      "type": "string"
+    },
+    "provenance_warnings": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "evidence_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "match",
+              "match_limited",
+              "content_mismatch",
+              "state_mismatch",
+              "order_mismatch",
+              "missing_in_native",
+              "missing_in_oracle",
+              "not_comparable"
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "status"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "scenario": {
+      "type": "object"
+    },
+    "schema": {
+      "const": "dsh.client-half-report/v1"
+    },
+    "structural_verdict": {
+      "enum": [
+        "match",
+        "match_limited",
+        "mismatch",
+        "not_comparable"
+      ]
+    },
+    "summary": {
+      "additionalProperties": true,
+      "properties": {
+        "compared_entry_pairs": {
+          "type": "integer"
+        },
+        "comparison_rows": {
+          "type": "integer"
+        },
+        "native_slot_entries": {
+          "type": "integer"
+        },
+        "oracle_slot_entries": {
+          "type": "integer"
+        },
+        "status_counts": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "oracle_slot_entries",
+        "native_slot_entries",
+        "compared_entry_pairs",
+        "comparison_rows",
+        "status_counts"
+      ],
+      "type": "object"
+    },
+    "tool": {
+      "type": "object"
+    },
+    "visual_provenance": {
+      "additionalProperties": true,
+      "properties": {
+        "native": {
+          "additionalProperties": true,
+          "properties": {
+            "capture_plane_caveat": {
+              "const": "GPUI frame capture records only the GPUI-composited frame and excludes WKWebView plugin surfaces; OS-level screencapture is authoritative for user-visible native plugin UI."
+            }
+          },
+          "required": [
+            "capture_plane_caveat"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "native"
+      ],
+      "type": "object"
+    },
+    "visual_verdict": {
+      "enum": [
+        "manual_review_required",
+        "not_comparable"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "generated_at",
+    "tool",
+    "scenario",
+    "structural_verdict",
+    "visual_verdict",
+    "overall_verdict",
+    "pass_policy",
+    "summary",
+    "provenance_warnings",
+    "blocking_reasons",
+    "visual_provenance",
+    "rows"
+  ],
+  "title": "DSH goal 10.5 client-half structural comparison report",
+  "type": "object"
+}

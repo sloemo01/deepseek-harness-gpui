@@ -1,0 +1,423 @@
+{
+  "$defs": {
+    "provenance": {
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "gpui_frame_capture"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "capture_plane_caveat": {
+                "const": "GPUI frame capture records only the GPUI-composited frame and excludes WKWebView plugin surfaces; OS-level screencapture is authoritative for user-visible native plugin UI."
+              },
+              "excludes_wkwebview_plugin_surfaces": {
+                "const": true
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "authoritative_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "capture_plane_caveat": {
+          "type": "string"
+        },
+        "captured_at": {
+          "type": "string"
+        },
+        "excludes_wkwebview_plugin_surfaces": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "os_screencapture",
+            "gpui_frame_capture",
+            "browser_viewport_capture",
+            "diagnostic_capture",
+            "dom_probe",
+            "native_diagnostic",
+            "bridge_catalog_probe",
+            "manual_observation",
+            "artifact_reference"
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "window": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "authoritative_for",
+        "excludes_wkwebview_plugin_surfaces"
+      ],
+      "type": "object"
+    },
+    "provenanceOrNull": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/provenance"
+        }
+      ]
+    },
+    "slot": {
+      "additionalProperties": true,
+      "properties": {
+        "content": {
+          "additionalProperties": true,
+          "properties": {
+            "bounds": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            "conflicts": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "descriptor": {
+              "type": "object"
+            },
+            "html": {
+              "type": "string"
+            },
+            "html_sha256": {
+              "type": "string"
+            },
+            "measured": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "surface_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "text_length": {
+              "type": "integer"
+            },
+            "text_sha256": {
+              "type": "string"
+            },
+            "visible": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "dispatch": {
+          "type": "string"
+        },
+        "entry_id": {
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "hosting": {
+          "enum": [
+            "hosted",
+            "unhosted",
+            "unknown"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "slot": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "registered",
+            "rendered",
+            "hidden",
+            "failed",
+            "unhosted",
+            "mounting",
+            "unknown"
+          ]
+        },
+        "surface_id": {
+          "type": "string"
+        },
+        "unhosted": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "state",
+        "hosting",
+        "content"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://dsh.local/schemas/client-half-evidence.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "app": {
+      "additionalProperties": true,
+      "properties": {
+        "product": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "product"
+      ],
+      "type": "object"
+    },
+    "capture_provenance": {
+      "items": {
+        "$ref": "#/$defs/provenance"
+      },
+      "type": "array"
+    },
+    "captured_at": {
+      "type": "string"
+    },
+    "client_half": {
+      "additionalProperties": true,
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        },
+        "applied_at": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "deferral_reason": {
+          "type": "string"
+        },
+        "load_mode": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "load_mode"
+      ],
+      "type": "object"
+    },
+    "collection": {
+      "additionalProperties": true,
+      "properties": {
+        "probe_complete": {
+          "type": "boolean"
+        },
+        "slots_complete": {
+          "type": "boolean"
+        },
+        "theme_complete": {
+          "type": "boolean"
+        },
+        "visual_complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slots_complete",
+        "theme_complete",
+        "visual_complete",
+        "probe_complete"
+      ],
+      "type": "object"
+    },
+    "errors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "redaction": {
+      "additionalProperties": true,
+      "properties": {
+        "applied": {
+          "const": true
+        },
+        "policy": {
+          "type": "string"
+        },
+        "screenshot_pixels_redacted": {
+          "const": false
+        },
+        "screenshot_review": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "applied",
+        "policy",
+        "screenshot_pixels_redacted"
+      ],
+      "type": "object"
+    },
+    "scenario": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "plugin": {
+          "type": "object"
+        },
+        "row_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "row_id"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "dsh.client-half-evidence/v1"
+    },
+    "side": {
+      "enum": [
+        "oracle",
+        "native"
+      ]
+    },
+    "slots": {
+      "items": {
+        "$ref": "#/$defs/slot"
+      },
+      "type": "array"
+    },
+    "theme": {
+      "additionalProperties": true,
+      "properties": {
+        "tokens": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "unhosted_slots": {
+      "items": {
+        "$ref": "#/$defs/slot"
+      },
+      "type": "array"
+    },
+    "visual_evidence": {
+      "additionalProperties": true,
+      "properties": {
+        "authoritative_capture": {
+          "$ref": "#/$defs/provenanceOrNull"
+        },
+        "capture_plane_caveat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpui_frame_capture_present": {
+          "type": "boolean"
+        },
+        "reference_captures": {
+          "items": {
+            "$ref": "#/$defs/provenance"
+          },
+          "type": "array"
+        },
+        "visual_authority_policy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "authoritative_capture",
+        "reference_captures",
+        "capture_plane_caveat",
+        "visual_authority_policy"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "side",
+    "captured_at",
+    "scenario",
+    "app",
+    "client_half",
+    "collection",
+    "capture_provenance",
+    "visual_evidence",
+    "slots",
+    "unhosted_slots",
+    "theme",
+    "redaction"
+  ],
+  "title": "DSH goal 10.5 client-half evidence",
+  "type": "object"
+}

@@ -1,0 +1,9 @@
+{
+  "not_a_pass": true,
+  "overall_verdict": "not_comparable",
+  "status_counts": {
+    "match": 3
+  },
+  "structural_verdict": "match",
+  "visual_verdict": "not_comparable"
+}
