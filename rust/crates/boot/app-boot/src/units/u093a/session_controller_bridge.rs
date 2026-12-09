@@ -26,7 +26,8 @@ use dsh_api_session_controller::units::u003::remote::CancelToken;
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionCancelRequest, SessionCreateRequest, SessionForkRequest,
     SessionPageRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
-    SessionSearchRequest, SessionSelectModelRequest, SessionUpdateQueueRequest,
+    SessionSearchRequest, SessionSelectModelRequest, SessionStateRequest, SessionUpdateQueueRequest,
+    SessionWaitRequest,
 };
 use dsh_cordis::js_bridge::{JsHostServiceHandler, NodeJsBridge};
 use dsh_cordis::{Context, Plugin};
@@ -156,6 +157,10 @@ pub trait SessionControllerBackend: Send + Sync {
     /// `{"agent": facts}` or `{"error": {code, message, details}}`.
     async fn resolve_agent(&self, session_id: String) -> Result<Value, String>;
 
+    async fn state(&self, request: SessionStateRequest) -> Result<Value, String>;
+
+    async fn wait(&self, request: SessionWaitRequest) -> Result<Value, String>;
+
     /// Open one streaming operation, pumping frames into `sink` until the
     /// stream ends, errors, or the sink's close token cancels. Validation
     /// failures surface as the returned error so they reject the worker's
@@ -259,6 +264,14 @@ impl SessionControllerBridgeService {
 
     pub async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
         self.backend()?.resolve_agent(session_id).await
+    }
+
+    pub async fn state(&self, request: SessionStateRequest) -> Result<Value, String> {
+        self.backend()?.state(request).await
+    }
+
+    pub async fn wait(&self, request: SessionWaitRequest) -> Result<Value, String> {
+        self.backend()?.wait(request).await
     }
 
     /// Open one streaming operation. The oracle's async generators validate
@@ -431,6 +444,14 @@ impl SessionControllerBridgeHandler {
                     .and_then(Value::as_str)
                     .ok_or_else(|| "sessionController resolveAgent requires sessionId".to_owned())?;
                 self.service.resolve_agent(session_id.to_owned()).await
+            }
+            "state" => {
+                let request = from_json(params, "sessionController state request")?;
+                self.service.state(request).await
+            }
+            "wait" => {
+                let request = from_json(params, "sessionController wait request")?;
+                self.service.wait(request).await
             }
             "follow" | "control" | "observeEvent" | "observeProjections" | "observeState" => {
                 self.service.open_stream(method, params).await
@@ -620,6 +641,14 @@ mod tests {
                 .unwrap()
                 .push(json!({"op": "resolveAgent", "sessionId": session_id}));
             Ok(json!({"agent": {"id": session_id, "scopeKey": "scope-1"}}))
+        }
+
+        async fn state(&self, _request: SessionStateRequest) -> Result<Value, String> {
+            Ok(json!({"cursor": -1, "active": false, "running": false, "pendingInput": []}))
+        }
+
+        async fn wait(&self, _request: SessionWaitRequest) -> Result<Value, String> {
+            Ok(json!({"reason": "idle"}))
         }
 
         async fn open_stream(

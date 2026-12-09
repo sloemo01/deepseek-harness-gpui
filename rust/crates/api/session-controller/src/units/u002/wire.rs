@@ -787,7 +787,7 @@ pub struct SessionControlBaseline {
 
 /// One pending live-Agent inbox item, preserving placement and content order.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(crate = "::dsh_prelude::serde")]
+#[serde(crate = "::dsh_prelude::serde", rename_all = "camelCase")]
 pub struct SessionQueuedItem {
     pub id: MessageId,
     pub placement: QueuePlacement,

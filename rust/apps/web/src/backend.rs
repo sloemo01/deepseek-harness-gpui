@@ -55,7 +55,8 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
     SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
     SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
-    SessionSelectModelRequest, SessionSummary, SessionTurnWindow, SessionWireEvent,
+    SessionSelectModelRequest, SessionStateRequest, SessionSummary, SessionTurnWindow,
+    SessionWaitRequest, SessionWireEvent,
     SessionWireHeader, SubagentMode,
 };
 use dsh_api_session_controller::units::u003::wire::{
@@ -4091,6 +4092,8 @@ pub struct BrowserBackend {
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     session_agents: Arc<dsh_api_session_controller::units::u002::agent::ApiSessionAgentController>,
+    state_invalidation_hub: crate::session_state::SessionStateInvalidationHub,
+    state_broker: SyncMutex<Option<RemoteEventBroker>>,
     agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
     profile_llm: Option<Arc<LlmRuntime>>,
     default_model: AgentModelSelection,
@@ -4687,6 +4690,9 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let default_model_service = shared.default_model.clone();
         let agent_host = composition.host.clone();
+        let state_invalidation_hub = crate::session_state::SessionStateInvalidationHub::install(
+            agent_host.live_registry(),
+        );
         let session_agents = composition.agents.clone();
         let command_port = composition.command_port.clone();
         let schedule_host = Arc::new(crate::schedule::WebScheduleHostFacade::new(
@@ -4800,6 +4806,8 @@ impl BrowserBackend {
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             session_agents,
+            state_invalidation_hub,
+            state_broker: SyncMutex::new(None),
             agent_presets: live_presets,
             profile_llm,
             default_model,
@@ -4976,7 +4984,24 @@ impl BrowserBackend {
     /// the store events observed by their serialized write generation.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
         self.settings.set_event_broker(broker.clone());
-        self.credentials.set_event_broker(broker);
+        self.credentials.set_event_broker(broker.clone());
+        *self.state_broker.lock().expect("poisoned") = Some(broker);
+    }
+
+    /// The gateway broker carrying pending Remote input, when the host has
+    /// installed it. Before installation there is no pending input to report.
+    pub fn state_event_broker(&self) -> Option<RemoteEventBroker> {
+        self.state_broker.lock().expect("poisoned").clone()
+    }
+
+    /// The invalidation hub feeding passive-state waits.
+    pub fn state_invalidation_hub(&self) -> &crate::session_state::SessionStateInvalidationHub {
+        &self.state_invalidation_hub
+    }
+
+    /// The live-agent host, exposed crate-internally for passive state reads.
+    pub(crate) fn live_agent_host(&self) -> &LiveAgentHost {
+        &self.agent_host
     }
 
     /// Install the production host event bus carrying this application's
@@ -5553,7 +5578,7 @@ impl BrowserBackend {
         Ok(json!({"ok": true, "value": value}))
     }
 
-    async fn read_session(
+    pub(crate) async fn read_session(
         &self,
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
@@ -8248,6 +8273,56 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             }
             Err(error) => Ok(serde_json::json!({ "error": error })),
         }
+    }
+
+    async fn state(&self, request: SessionStateRequest) -> Result<Value, String> {
+        let invalidations = self.backend.state_invalidation_hub().subscribe();
+        let runtime = crate::session_state::BackendStateRuntime::new(&self.backend, invalidations);
+        let controller =
+            dsh_api_session_controller::units::u002::state::StateController::new(runtime);
+        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+        controller
+            .state(request.session_id.as_str(), &cancel)
+            .await
+            .map_err(|error| {
+                serde_json::json!({
+                    "code": error.code,
+                    "message": error.message,
+                    "data": error.details,
+                })
+                .to_string()
+            })
+            .and_then(|state| {
+                serde_json::to_value(state).map_err(|error| error.to_string())
+            })
+    }
+
+    async fn wait(&self, request: SessionWaitRequest) -> Result<Value, String> {
+        let invalidations = self.backend.state_invalidation_hub().subscribe();
+        let runtime = crate::session_state::BackendStateRuntime::new(&self.backend, invalidations);
+        let controller =
+            dsh_api_session_controller::units::u002::state::StateController::new(runtime);
+        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+        controller
+            .wait(
+                request.session_id.as_str(),
+                request.timeout_ms,
+                request.after_seq,
+                request.max_messages,
+                &cancel,
+            )
+            .await
+            .map_err(|error| {
+                serde_json::json!({
+                    "code": error.code,
+                    "message": error.message,
+                    "data": error.details,
+                })
+                .to_string()
+            })
+            .and_then(|value| {
+                serde_json::to_value(value).map_err(|error| error.to_string())
+            })
     }
 
     async fn open_stream(

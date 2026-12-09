@@ -6,6 +6,7 @@
 
 pub mod account_backend;
 pub mod backend;
+pub mod session_state;
 mod background_jobs;
 pub mod command_plane;
 mod office_fonts;
