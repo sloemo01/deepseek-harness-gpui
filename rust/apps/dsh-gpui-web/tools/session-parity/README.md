@@ -1,25 +1,19 @@
 # Goal 10.6 Session wire-parity harness scaffold
 
-This is the offline-first scaffold for the first goal-10.6 Session wire-parity harness. It validates capture/scenario contracts, normalizes volatile values, compares normalized oracle/native wire behavior exactly, extracts durable-session proof summaries, redacts secrets, and ships deterministic self-test fixtures for all required Session rows.
+This is the goal-10.6 Session wire-parity harness. It validates capture/scenario contracts, normalizes volatile values, compares normalized oracle/native wire behavior exactly, extracts durable-session proof summaries, redacts secrets, ships deterministic self-test fixtures for all required Session rows, and includes a live capture driver for the oracle web host and native `dsh-web`.
 
 The harness covers list, open, rename, delete, fork, history, follow, search, and projection.
 
 ## Boundaries
 
-This scaffold deliberately does **not**:
+The comparator and offline fixtures deliberately do **not** launch apps, download dependencies, control host processes, mutate live sessions, or change production application code. `capture-live.mjs` is the explicit live-driver exception: it creates isolated temporary homes, seeds only those homes, starts and stops one host per capture, and downloads nothing.
 
-- launch apps or start oracle/native hosts;
-- download dependencies;
-- kill or control host processes;
-- mutate live sessions;
-- change production application code.
-
-Host lifecycle and live capture adapters are future work. Adapters should be handed an already-running endpoint and should emit the capture JSONL format defined here. The Python implementation uses only the standard library. The optional zstd proof hook uses `bin/decompress-zstd-jsonl.mjs` and requires `node` only for compressed durable logs.
+The Python comparator uses only the standard library. `capture-live.mjs` is the live host driver: it seeds synthetic v4 Session logs, launches the exact alpha.2 oracle web runtime or release `dsh-web`, performs the scenario over the real unary and remote-stream wire, and emits the capture JSONL format defined here. The optional zstd proof hook uses `bin/decompress-zstd-jsonl.mjs` and requires `node` only for compressed durable logs.
 
 ## Layout
 
 - `session_parity/` — validation, normalization, exact comparison, redaction, written causes, proof extraction, CLI.
-- `scenarios/session-surfaces.jsonl` — 11 goal-10.6 scenario rows across all required surfaces.
+- `scenarios/session-surfaces.jsonl` — 12 goal-10.6 scenario rows across all required surfaces, including durable subagent lineage fields.
 - `schemas/` — JSON Schema documentation for capture, scenario, and report records.
 - `fixtures/` — deterministic self-test scenarios, paired captures, plaintext/zstd durable logs, proof plans/manifests, and builder.
 - `tests/` — Python unit tests.
@@ -66,10 +60,18 @@ Proof manifests are evidence for durable parity; they do not replace wire compar
 
 ## Commands
 
-Run from this directory:
+Run from this directory. Live capture requires the exact oracle runtime at `/Users/devin/repos/dsh-oracle-node` and a release `target/release/dsh-web` in the Rust workspace; pass a web distribution directory with `--dist`.
 
 ```bash
 # Validate catalogs and captures.
+
+# Capture one live scenario on each side and compare it.
+node capture-live.mjs --scenario sessions.rename.title --side oracle --dist /tmp/dsh-web-real-dist
+node capture-live.mjs --scenario sessions.rename.title --side native --dist /tmp/dsh-web-real-dist
+python3 -m session_parity compare --scenarios scenarios/session-surfaces.jsonl \
+  --scenario-id sessions.rename.title \
+  --oracle /tmp/dsh-live-captures/sessions.rename.title/oracle.capture.jsonl \
+  --native /tmp/dsh-live-captures/sessions.rename.title/native.capture.jsonl
 python3 -m session_parity validate-scenarios scenarios/session-surfaces.jsonl
 python3 -m session_parity validate-capture fixtures/captures/sessions.open.cold/oracle.capture.jsonl
 python3 -m session_parity validate-all --scenarios fixtures/scenarios.selftest.jsonl \
