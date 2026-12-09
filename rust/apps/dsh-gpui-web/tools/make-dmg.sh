@@ -27,7 +27,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-ditto "$APP" "$STAGE/DSH.app"
+if ! cp -c -R "$APP" "$STAGE/DSH.app" 2>/dev/null; then
+  rm -rf "$STAGE/DSH.app"
+  ditto "$APP" "$STAGE/DSH.app"
+fi
 ln -s /Applications "$STAGE/Applications"
 
 hdiutil create \

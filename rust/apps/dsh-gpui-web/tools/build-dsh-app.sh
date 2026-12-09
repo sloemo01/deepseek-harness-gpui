@@ -15,12 +15,12 @@ TARGET="${1:?target dir}"
 PROFILE="${DSH_CARGO_PROFILE:-dist}"
 OUT="${2:?output dir}"
 NODE_VERSION="${DSH_NODE_VERSION:-v24.22.3-darwin-arm64}"
-CLOSURE_VERSION="${DSH_NPM_CLOSURE_VERSION:-latest}"
 CACHE="$(cd "$(dirname "$0")" && pwd)/.cache"
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 APP="$OUT/DSH.app"
 BUNDLE_ID="${DSH_BUNDLE_ID:-com.deepseek.dsh}"
 APP_VERSION="${DSH_APP_VERSION:-0.2.3-alpha.2}"
+CLOSURE_VERSION="${DSH_NPM_CLOSURE_VERSION:-$APP_VERSION}"
 
 case "$BUNDLE_ID" in
   *[!A-Za-z0-9.-]*|*..*|.*|*.)
@@ -42,7 +42,9 @@ case "$APP_VERSION" in
     ;;
 esac
 
+rm -rf "$APP"
 mkdir -p "$CACHE" "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cc -O2 -Wall -Werror -o "$APP/Contents/MacOS/launch-trampoline" "$(dirname "$0")/dsh-launcher.c"
 
 # Node runtime: the official tarball, cached across builds.
 node_dir="$CACHE/node-$NODE_VERSION"
@@ -82,10 +84,13 @@ if [ -f "$web_dist/index.html" ]; then
   cp -c -R "$web_dist/." "$APP/Contents/Resources/web-dist"
 fi
 bridge_dist="$(dirname "$web_dist")/dist-gpui-bridge"
-if [ -f "$bridge_dist/plugin-runtime.html" ]; then
-  mkdir -p "$APP/Contents/Resources/web-dist/gpui"
-  cp -c -R "$bridge_dist/." "$APP/Contents/Resources/web-dist/gpui"
+if [ ! -f "$bridge_dist/plugin-runtime.html" ]; then
+  echo "missing plugin runtime: $bridge_dist/plugin-runtime.html" >&2
+  echo "build it with: (cd $REPO/apps/web && pnpm exec vite build -c vite.gpui-bridge.config.ts)" >&2
+  exit 1
 fi
+mkdir -p "$APP/Contents/Resources/web-dist/gpui"
+cp -c -R "$bridge_dist/." "$APP/Contents/Resources/web-dist/gpui"
 
 icon_source="${DSH_APP_ICON:-$REPO/apps/desktop/resources/icon-macos.png}"
 if [ -f "$icon_source" ]; then
@@ -118,7 +123,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>CFBundleIdentifier</key>
 	<string>$BUNDLE_ID</string>
 	<key>CFBundleExecutable</key>
-	<string>launch</string>
+	<string>launch-trampoline</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleName</key>
@@ -145,7 +150,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
+	<string>13.5</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
@@ -154,32 +159,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cat > "$APP/Contents/MacOS/launch" <<'LAUNCH'
+cat > "$APP/Contents/Resources/launch.sh" <<'LAUNCH'
 #!/bin/sh
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(cd "$here/../../.." && pwd)"
-profile="$root/profile"
-mkdir -p "$profile"
-export DSH_DESKTOP_HOST="$here/../Resources/dsh"
-export DSH_RUNTIME_DIR="$here/../Resources"
-export DSH_NODE_EXECUTABLE="$here/../Resources/runtime/bin/node"
-export DSH_HOME="$profile/home"
-export DSH_DESKTOP_INSTANCE_DIR="$profile/instance"
-export DSH_DESKTOP_USER_DATA_DIR="$profile/user-data"
-export DSH_WEB_STATE_DIR="$root/profile-web/web-backend"
-if nc -z 127.0.0.1 3080 2>/dev/null; then
-  if [ ! -f "$profile/attach-3080" ]; then
-    echo "dsh-web serves this store on :3080 but profile/attach-3080 is missing; not starting a second Host" >>"$profile/dsh-native.log"
-    exit 1
-  fi
-  export DSH_NATIVE_ATTACH_URL=http://127.0.0.1:3080
-  export DSH_NATIVE_ATTACH_COOKIE_FILE="$(cat "$profile/attach-3080")"
+export DSH_DESKTOP_HOST="$here/dsh"
+export DSH_DESKTOP_RUNTIME_DIR="$here"
+export DSH_RUNTIME_DIR="$here"
+export DSH_NODE_EXECUTABLE="$here/runtime/bin/node"
+if [ -n "${HOME:-}" ]; then
+  log_dir="$HOME/Library/Logs/DeepSeek Harness"
+else
+  log_dir="${TMPDIR:-/tmp}"
 fi
-i=0
-while pgrep -f "DSH.app/Contents/.*Resources/dsh desktop-host" >/dev/null && [ $i -lt 20 ]; do
-  sleep 0.5; i=$((i + 1))
-done
-exec "$here/dsh-native" >>"$profile/dsh-native.log" 2>&1
+mkdir -p "$log_dir" 2>/dev/null || log_dir="${TMPDIR:-/tmp}"
+exec "$here/../MacOS/dsh-native" "$@" >>"$log_dir/dsh-native.log" 2>&1
 LAUNCH
-chmod +x "$APP/Contents/MacOS/launch"
+chmod +x "$APP/Contents/Resources/launch.sh"
 echo "assembled $APP"

@@ -6,11 +6,14 @@ plugin payload — no source checkout, no first-run download).
 
 ## Build and assemble
 
-1. Build the release binaries:
+1. Build the web assets and release binaries:
 
    ```sh
-   cargo build --profile dist --manifest-path rust/Cargo.toml \
-     -p dsh-gpui-web -p dsh-app-web \
+   pnpm run build:artifacts
+   (cd apps/web && pnpm exec vite build)
+   (cd apps/web && pnpm exec vite build -c vite.gpui-bridge.config.ts)
+   cargo build --profile dist --locked --manifest-path rust/Cargo.toml \
+     -p dsh -p dsh-gpui-web -p dsh-app-web \
      --features dsh-gpui-web/composer-e2e,dsh-gpui-web/agentation \
      --target-dir <target-dir>
    ```
@@ -23,12 +26,15 @@ plugin payload — no source checkout, no first-run download).
 
    The `dist` profile (fat LTO, one codegen unit, stripped symbols) shortens
    the first launch after an install or update; `DSH_CARGO_PROFILE=release`
-   packages a release build instead. The result is `<out-dir>/DSH.app`.
+   packages a release build instead. Assembly also compiles the small
+   `dsh-launcher.c` trampoline with the macOS C toolchain. The result is
+   `<out-dir>/DSH.app`.
 
 ## One-time signing and notarization setup
 
 Run the final pipeline on a Mac whose keychain contains a **Developer ID
-Application** certificate. Apple does not notarize apps signed with Apple
+Application** certificate for the same team as the preserved Computer Use
+helpers (team `NAN929V4UM`). Apple does not notarize apps signed with Apple
 Development, ad hoc, self-signed, or Mac App Distribution certificates. The
 pipeline enables the hardened runtime and uses Apple's secure timestamp
 authority, as required by
@@ -69,8 +75,10 @@ The command:
    desktop package;
 3. signs `dsh-native` and the outer app with the hardened runtime,
    microphone/JIT/library entitlements and secure timestamp, then verifies
-   the signed code with `codesign` (`launch` is a shell wrapper; after it
-   execs, `dsh-native` is the process macOS evaluates);
+   the signed code with `codesign`. `launch-trampoline` is the Mach-O bundle
+   executable required by LaunchServices; it re-enters `Resources/launch.sh`
+   as shell input, so AppleSystemPolicy does not reject the bundle executable
+   as an unsigned script before `dsh-native` execs;
 4. creates a compressed drag-install disk image with `DSH.app` beside an
    `/Applications` symlink in a deterministic Finder icon layout;
 5. signs the disk image;
@@ -110,6 +118,9 @@ sh rust/apps/dsh-gpui-web/tools/package-dmg.sh --dry-run <out-dir>/DSH.app DSH.d
   description, developer-tools category) and generates `AppIcon.icns` from
   the oracle desktop artwork. Override `DSH_BUNDLE_ID`, `DSH_APP_VERSION` or
   `DSH_APP_ICON` only for a deliberate non-production variant.
+- The npm closure defaults to `DSH_APP_VERSION` because the mutable npm
+  `latest` tag can resolve to an older stable release than the bundle. Set
+  `DSH_NPM_CLOSURE_VERSION` only for a deliberate non-production variant.
 - Node receives the same JIT entitlement as the oracle desktop runtime
   (`node-x64-entitlements.plist` additionally allows unsigned executable
   memory on x64); LibreOffice's `dsoffice` receives the JIT entitlement.
