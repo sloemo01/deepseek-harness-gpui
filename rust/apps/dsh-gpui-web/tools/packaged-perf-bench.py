@@ -5,6 +5,13 @@ The app home must contain DSH.app. The template home must contain pristine
 `profile` and `profile-web` directories; they are copied over the app home's
 mutable profile before every launch. Cold runs use `sudo -n purge`, so run this
 only on an idle machine where passwordless sudo is available.
+
+Every sample row carries a process_tree of the launched app: per-process rows
+with roles (client / host / worker / other), explicit parent/child topology,
+and per-role RSS totals, unless --no-memory is given. --footprint adds
+per-process phys_footprint bytes where footprint(1) can collect them.
+--block LABEL records a block label and per-launch position in every sample
+row for blocked A/B analyses.
 """
 
 import argparse
@@ -19,6 +26,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench_common  # noqa: E402
+
 MARKS = (
     "process.start",
     "frame.first.presented",
@@ -31,13 +41,17 @@ MARKS = (
 NEEDED = MARKS + ("replay.scroll", "scroll.presented")
 
 
-def copytree(source: Path, target: Path) -> None:
-    shutil.copytree(
-        source,
-        target,
-        symlinks=True,
-        ignore=shutil.ignore_patterns("instance.sock", "instance.lock", "dsh-native.log"),
-    )
+def restore_profiles(template_profile: Path, template_web: Path,
+                     profile: Path, web: Path, app_home: Path) -> None:
+    """Copy the pristine template profile and profile-web over the app home's.
+
+    safe_restore_tree refuses symlinked targets instead of copying into
+    wherever they point, and surfaces deletion failures rather than leaving a
+    half-restored profile for the next measured launch.
+    """
+    ignore = shutil.ignore_patterns("instance.sock", "instance.lock", "dsh-native.log")
+    bench_common.safe_restore_tree(template_profile, profile, app_home, ignore=ignore)
+    bench_common.safe_restore_tree(template_web, web, app_home, ignore=ignore)
 
 
 def read_marks(path: Path) -> dict[str, int]:
@@ -74,11 +88,20 @@ def main() -> int:
     parser.add_argument("--session", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--footprint", action="store_true",
+                        help="collect per-process macOS phys_footprint bytes where available")
+    parser.add_argument("--no-memory", action="store_true",
+                        help="skip the per-process memory tree sampling after the marks settle")
+    parser.add_argument("--block", help="block label recorded in every sample row, for blocked A/B designs")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     if args.output.exists():
         parser.error(f"output exists: {args.output}")
+    if args.footprint and args.no_memory:
+        parser.error("--footprint contradicts --no-memory")
+    if args.block is not None and not args.block.strip():
+        parser.error("--block must not be empty")
 
     app_home = args.app_home.resolve()
     template_home = args.template_home.resolve()
@@ -92,10 +115,7 @@ def main() -> int:
             parser.error(f"missing {path}")
 
     def reset_profile() -> None:
-        shutil.rmtree(profile, ignore_errors=True)
-        shutil.rmtree(web, ignore_errors=True)
-        copytree(template_profile, profile)
-        copytree(template_web, web)
+        restore_profiles(template_profile, template_web, profile, web, app_home)
 
     def cleanup(process: subprocess.Popen) -> None:
         if process.poll() is None:
@@ -112,6 +132,10 @@ def main() -> int:
         )
 
     def one(index: int, trace_dir: Path, measured: bool) -> dict:
+        memory_enabled = not args.no_memory
+        footprint = args.footprint
+        tree = None
+        tree_error = None
         reset_profile()
         if measured:
             subprocess.run(
@@ -158,18 +182,32 @@ def main() -> int:
                 raise RuntimeError(f"missing marks at timeout: {missing}")
             time.sleep(0.1)
             marks = read_marks(trace)
+            if memory_enabled:
+                try:
+                    tree = bench_common.sample_tree(
+                        process.pid, bench_common.capture_ps_table(),
+                        root_role="client", footprint=footprint,
+                    )
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    tree_error = str(error)
         finally:
             cleanup(process)
         missing = [mark for mark in NEEDED if mark not in marks]
         if missing:
             raise RuntimeError("missing marks: " + ",".join(missing))
-        return {
+        row = {
             "run": index,
+            "position": index,
             "launch_epoch_ms": started,
             "elapsed_ms": {mark: marks[mark] - started for mark in MARKS},
             "scroll_presented_latency_ms": marks["scroll.presented"] - marks["replay.scroll"],
             "marks": marks,
         }
+        if tree is not None:
+            row["process_tree"] = tree
+        elif tree_error is not None:
+            row["process_tree_error"] = tree_error
+        return row
 
     with tempfile.TemporaryDirectory(prefix="packaged-perf-") as temporary:
         trace_dir = Path(temporary)
@@ -184,7 +222,7 @@ def main() -> int:
             }) + "\n")
             for index in range(1, args.runs + 1):
                 row = one(index, trace_dir, measured=True)
-                row.update(kind="sample", session=args.session, app=str(app_home))
+                row.update(kind="sample", session=args.session, app=str(app_home), block=args.block)
                 rows.append(row)
                 output.write(json.dumps(row) + "\n")
                 output.flush()
@@ -196,6 +234,8 @@ def main() -> int:
                 "marks": {mark: summarize(rows, mark) for mark in MARKS},
                 "scroll": summarize(rows, "scroll_presented_latency_ms"),
             }
+            if not args.no_memory:
+                report["role_memory"] = bench_common.summarize_role_memory(rows)
             output.write(json.dumps(report) + "\n")
             print(json.dumps(report, indent=2), flush=True)
     return 0

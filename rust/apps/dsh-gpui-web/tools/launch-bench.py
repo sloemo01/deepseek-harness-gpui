@@ -31,6 +31,16 @@ and content.followed (the session's follow snapshot, from the activated agent)
 are required when a fixture session is requested.
 Otherwise missing values are null and omitted from the median and nearest-rank
 p90. Use --cold with --release and --plugin-cohort to run the cold gate.
+
+With --rss each sample also carries a process_tree: per-process rows with
+roles (client / host / worker / other), explicit parent/child topology, and
+per-role totals, next to the legacy rss_kib client and host_tree keys.
+--footprint adds per-process phys_footprint bytes where footprint(1) can
+collect them. --strict-restore re-copies the fixture home/ and web-backend
+before every measured run, refusing symlinked or escaping targets.
+--block LABEL records a block label and per-mode position in every sample row
+for blocked A/B analyses. Plugin-cohort runs state the honest cohort
+composition (synthetic vs real market vs fixture) in the run metadata.
 """
 
 from __future__ import annotations
@@ -46,6 +56,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench_common  # noqa: E402
 
 
 MARKS = ("process.start", "frame.first.presented", "input.ready", "focus.ready", "shell.live", "content.live",
@@ -87,8 +100,7 @@ def launch_environment(
         for directory, key in (("home", "DSH_HOME"), ("web-backend", "DSH_WEB_STATE_DIR")):
             target = work / directory
             if store is not None:
-                shutil.copytree(store / directory, target, symlinks=True,
-                                ignore=shutil.ignore_patterns(".credentials.yaml"))
+                copy_fixture_directory(store, work, directory)
             env[key] = str(target)
     else:
         for key in ATTACH_KEYS:
@@ -97,6 +109,25 @@ def launch_environment(
         if not Path(env[ATTACH_KEYS[1]]).is_file():
             raise ValueError("DSH_NATIVE_ATTACH_COOKIE_FILE must point to the Host cookie file")
     return env
+
+
+def copy_fixture_directory(store: Path, work: Path, directory: str) -> None:
+    shutil.copytree(store / directory, work / directory, symlinks=True,
+                    ignore=shutil.ignore_patterns(".credentials.yaml"))
+
+
+def restore_fixture(store: Path, work: Path) -> None:
+    """Restore the fixture home/ and web-backend/ over the work copies.
+
+    Used by --strict-restore before every measured run so no state leaks
+    between launches. safe_restore_tree refuses symlinked or escaping
+    targets instead of following them.
+    """
+    for directory in ("home", "web-backend"):
+        bench_common.safe_restore_tree(
+            store / directory, work / directory, work,
+            ignore=shutil.ignore_patterns(".credentials.yaml"),
+        )
 
 
 def replace_binary(source: Path, binary: Path) -> os.stat_result:
@@ -147,6 +178,26 @@ def rss_snapshot(pid: int, ps_rows: str) -> dict[str, int]:
     return {"client": processes[pid], "host_tree": host_tree}
 
 
+def memory_snapshot(pid: int, ps_rows: str, footprint: bool = False) -> tuple[dict, dict]:
+    """Legacy rss_kib keys plus the full per-process tree for one sample.
+
+    The legacy keys keep their exact meanings: client is the root process RSS
+    and host_tree the sum over every descendant (which can double-count shared
+    pages). The tree adds per-process rows with roles, explicit topology, and
+    optional phys_footprint collection.
+    """
+    table = bench_common.parse_ps_table(ps_rows)
+    try:
+        tree = bench_common.sample_tree(pid, table, root_role="client", footprint=footprint)
+    except ValueError as error:
+        raise RuntimeError("client exited before RSS sampling") from error
+    descendants_rss = sum(
+        process["rss_kib"] for process in tree["processes"] if process["pid"] != pid
+    )
+    root_rss = tree["processes"][0]["rss_kib"]
+    return {"client": root_rss, "host_tree": descendants_rss}, tree
+
+
 def descendant_pids(pid: int) -> list[int]:
     rows = subprocess.run(
         ["/bin/ps", "-axo", "pid=,ppid="], check=True, capture_output=True, text=True,
@@ -183,10 +234,11 @@ def stop_process(pid: int) -> None:
         pass
 
 def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: float,
-            *, preflight: bool = False, rss: bool = False) -> dict:
+            *, preflight: bool = False, rss: bool = False, footprint: bool = False) -> dict:
     required = MARKS if env.get("DSH_NATIVE_OPEN_SESSION") else MARKS[:-2]
     launch_ms = time.time_ns() // 1_000_000
     memory = {}
+    tree = {}
     with subprocess.Popen(
         [str(binary), "--launch-trace", str(trace)],
         env=env,
@@ -210,9 +262,9 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
         except subprocess.TimeoutExpired:
             if rss:
                 rows = subprocess.run(
-                    ["/bin/ps", "-axo", "pid=,ppid=,rss="], check=True, capture_output=True, text=True,
+                    ["/bin/ps", "-axo", "pid=,ppid=,rss=,command="], check=True, capture_output=True, text=True,
                 ).stdout
-                memory = rss_snapshot(child.pid, rows)
+                memory, tree = memory_snapshot(child.pid, rows, footprint=footprint)
         finally:
             if child.poll() is None:
                 hosts = [] if env.get(ATTACH_KEYS[0]) else descendant_pids(child.pid)
@@ -244,6 +296,8 @@ def measure(binary: Path, trace: Path, env: dict[str, str], observe_seconds: flo
     row = {"launch_epoch_ms": launch_ms, "mark_epoch_ms": marks, "elapsed_ms": elapsed}
     if memory:
         row["rss_kib"] = memory
+    if tree:
+        row["process_tree"] = tree
     return row
 
 
@@ -296,6 +350,11 @@ def main() -> int:
     parser.add_argument("--plugin-count", type=int, help="require this many entries in the cohort manifest")
     parser.add_argument("--fixture-session", help="session ID to open through DSH_NATIVE_OPEN_SESSION")
     parser.add_argument("--rss", action="store_true", help="sample supervised client and Host-tree RSS after observation")
+    parser.add_argument("--footprint", action="store_true",
+                        help="also collect per-process macOS phys_footprint where available (needs --rss)")
+    parser.add_argument("--strict-restore", action="store_true",
+                        help="restore fixture home/ and web-backend before every measured run (needs a fixture store)")
+    parser.add_argument("--block", help="block label recorded in every sample row, for blocked A/B designs")
     parser.add_argument("--cold", action="store_true",
                         help="run only the cold acceptance gate (requires --release and --plugin-cohort)")
     parser.add_argument("--jsonl", type=Path, required=True, help="new file for samples and summaries")
@@ -326,6 +385,12 @@ def main() -> int:
         parser.error("--fixture-session in supervised mode needs a fixture store")
     if args.rss and args.host != "supervised":
         parser.error("--rss needs supervised mode")
+    if args.footprint and not args.rss:
+        parser.error("--footprint needs --rss")
+    if args.strict_restore and store is None:
+        parser.error("--strict-restore needs --fixture-store or --plugin-cohort")
+    if args.block is not None and not args.block.strip():
+        parser.error("--block must not be empty")
     if args.cold and (not args.release or not args.plugin_cohort):
         parser.error("--cold needs --release and --plugin-cohort")
     if args.plugin_count is not None and (args.plugin_count < 0 or not args.plugin_cohort):
@@ -341,6 +406,8 @@ def main() -> int:
             if not isinstance(cohort, dict) or len(cohort) != args.plugin_count:
                 parser.error(f"plugin cohort manifest must contain {args.plugin_count} entries")
             metadata["plugin_count"] = args.plugin_count
+        if isinstance(metadata["plugin_cohort"], dict):
+            metadata["plugin_composition"] = bench_common.cohort_composition(metadata["plugin_cohort"])
     workload = metadata["workload"]
 
     try:
@@ -363,10 +430,16 @@ def run_benchmark(source, work, env, args, metadata, output):
         measure(binary, work / "preflight.jsonl", env, args.preflight_seconds, preflight=True)
     except (OSError, RuntimeError, ValueError) as error:
         raise RuntimeError(f"preflight launch: {error}") from error
+    store = args.fixture_store or args.plugin_cohort
     for mode in ("cold",) if args.cold else MODES:
         rows = []
         for index in range(1, args.runs + 1):
             trace = work / f"{mode}-{index}.jsonl"
+            if args.strict_restore:
+                try:
+                    restore_fixture(store, work)
+                except (OSError, ValueError) as error:
+                    raise RuntimeError(f"{mode} run {index} strict restore: {error}") from error
             if mode == "first-after-update":
                 updated = replace_binary(source, binary)
                 if updated.st_ino == identity.st_ino or updated.st_mtime_ns == identity.st_mtime_ns:
@@ -375,12 +448,14 @@ def run_benchmark(source, work, env, args, metadata, output):
             if mode == "cold":
                 subprocess.run(["sudo", "-n", "/usr/sbin/purge"], check=True, timeout=60)
             try:
-                row = measure(binary, trace, env, args.observe_seconds, rss=args.rss)
+                row = measure(binary, trace, env, args.observe_seconds,
+                              rss=args.rss, footprint=args.footprint)
             except (OSError, RuntimeError, ValueError) as error:
                 raise RuntimeError(f"{mode} run {index}: {error}") from error
             row.update(
                 metadata, kind="sample", mode=mode, run=index, binary_inode=identity.st_ino,
                 binary_mtime_ns=identity.st_mtime_ns, observe_seconds=args.observe_seconds,
+                block=args.block, position=index,
             )
             rows.append(row)
             print(json.dumps(row), file=output, flush=True)
@@ -388,6 +463,7 @@ def run_benchmark(source, work, env, args, metadata, output):
         report = dict(metadata, kind="summary", mode=mode, marks=summary)
         if args.rss:
             report["rss_kib"] = summarize_rss(rows)
+            report["role_memory"] = bench_common.summarize_role_memory(rows)
         if args.cold:
             report["gate"] = cold_gate(summary, args.runs)
         print(json.dumps(report), file=output, flush=True)

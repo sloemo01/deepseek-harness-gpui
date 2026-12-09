@@ -23,6 +23,12 @@ for the 5% reproducibility check. Logs and the attach cookie stay in the
 private run directory and are never printed. If a sibling
 payload-cache/legacy-plugin-payload exists, it is copied with APFS copy-on-write
 to avoid materializing the same public npm payload in every repeat run.
+
+`--jsonl PATH` writes machine-readable rows alongside the printed table: one
+memory-sample row per step carrying the native UI sample, the Host tree's
+per-process rows with roles (host / worker / other), explicit topology and
+per-role totals, plus run-summary and repeat-comparison rows. Repeat runs are
+the blocks; each step's position is its order within the scenario.
 """
 
 from __future__ import annotations
@@ -44,6 +50,9 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench_common  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -71,26 +80,28 @@ def memory(pid: int) -> tuple[int, int]:
     return (int(m.group(1)) if m else 0, int(rss or 0) * 1024)
 
 
+def memory_tree_detail(pid: int, table: dict | None = None) -> dict:
+    """Per-process memory tree of the Host: rows with roles, topology, totals.
+
+    Roles distinguish the Host itself from runtime/bin/node workers and any
+    other descendants. phys_footprint is collected per process; processes that
+    exit mid-sample contribute null instead of failing the benchmark.
+    """
+    if table is None:
+        table = bench_common.capture_ps_table()
+    try:
+        return bench_common.sample_tree(pid, table, root_role="host", footprint=True)
+    except ValueError as error:
+        raise RuntimeError(f"Host pid {pid} exited before memory sampling") from error
+
+
+def tree_totals_bytes(detail: dict) -> tuple[int, int]:
+    totals = detail["totals"]
+    return (totals["footprint_bytes"], totals["rss_kib"] * 1024)
+
+
 def memory_tree(pid: int) -> tuple[int, int]:
-    rows = sh(["ps", "-eo", "pid=,ppid="]).stdout.splitlines()
-    children: dict[int, list[int]] = {}
-    for row in rows:
-        parts = row.split()
-        if len(parts) == 2:
-            children.setdefault(int(parts[1]), []).append(int(parts[0]))
-    todo = [pid]
-    seen = set()
-    foot = rss = 0
-    while todo:
-        current = todo.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        one = memory(current)
-        foot += one[0]
-        rss += one[1]
-        todo.extend(children.get(current, []))
-    return (foot, rss)
+    return tree_totals_bytes(memory_tree_detail(pid))
 
 
 def mib(value: int) -> str:
@@ -511,7 +522,7 @@ def patch_real_model_profile(run_dir: Path):
         }
         settings.write_text(json.dumps(document, indent=2))
 
-def run_once(options, run_dir: Path) -> dict:
+def run_once(options, run_dir: Path, emit=None, repeat: int | None = None) -> dict:
     target = Path(options.target)
     mock_bin = target / "release/dsh-gpui-web-llm-mock"
     web_bin = target / "release/dsh-web"
@@ -635,11 +646,31 @@ def run_once(options, run_dir: Path) -> dict:
 
         samples: dict[str, tuple[int, int]] = {}
         host_samples: dict[str, tuple[int, int]] = {}
+        host_details: dict[str, dict] = {}
         frames: dict[str, tuple[float, float]] = {}
 
         def sample(name: str):
             samples[name] = memory(native.pid)
-            host_samples[name] = memory_tree(web.pid)
+            detail = memory_tree_detail(web.pid)
+            host_samples[name] = tree_totals_bytes(detail)
+            host_details[name] = detail
+            position = len(samples)
+            if emit is not None:
+                frame = frames.get(name)
+                emit({
+                    "kind": "memory-sample",
+                    "repeat": repeat,
+                    "block": repeat,
+                    "position": position,
+                    "step": name,
+                    "native": {
+                        "pid": native.pid,
+                        "footprint_bytes": samples[name][0],
+                        "rss_bytes": samples[name][1],
+                    },
+                    "host_tree": detail,
+                    "frames": {"p50_ms": frame[0], "p95_ms": frame[1]} if frame else None,
+                })
             if getattr(options, "vmmap_dir", None):
                 directory = Path(options.vmmap_dir)
                 directory.mkdir(parents=True, exist_ok=True)
@@ -699,6 +730,7 @@ def run_once(options, run_dir: Path) -> dict:
             "cold_start_ms": cold_ms,
             "memory": samples,
             "host_memory": host_samples,
+            "host_processes": host_details,
             "frames": frames,
             "session_id": session_id,
             "run_dir": str(run_dir),
@@ -723,6 +755,7 @@ def main() -> int:
     parser.add_argument("--soak", action="store_true", help="use several hundred turns, three long sessions, five streaming rounds, and a 30 minute idle tail")
     parser.add_argument("--vmmap-dir", help="write vmmap summaries for each sampled state to this directory")
     parser.add_argument("--real-model", action="store_true", help="use Command Code deepseek-v4.1-flash at medium reasoning instead of the deterministic mock")
+    parser.add_argument("--jsonl", help="new file for machine-readable memory-sample, run-summary and repeat-comparison rows")
     parser.add_argument("--seed-answer", default="Benchmark seed answer.")
     parser.add_argument("--answer", default="".join(
         f"1. Benchmark answer row {index:04d}: fixed deterministic streaming text.\n"
@@ -738,10 +771,27 @@ def main() -> int:
 
     results = []
     parent = Path(tempfile.mkdtemp(prefix="dsh-native-benchmark-"))
+    writer = None
     try:
+        if options.jsonl:
+            writer = Path(options.jsonl).open("x")
+
+        def emit(row):
+            writer.write(json.dumps(row) + "\n")
+            writer.flush()
+
         for index in range(options.repeat):
-            result = run_once(options, parent / f"run-{index + 1}")
+            result = run_once(options, parent / f"run-{index + 1}",
+                              emit=emit if writer is not None else None, repeat=index + 1)
             results.append(result)
+            if writer is not None:
+                emit({
+                    "kind": "run-summary",
+                    "repeat": index + 1,
+                    "block": index + 1,
+                    "cold_start_ms": result["cold_start_ms"],
+                    "steps": list(result["memory"]),
+                })
             print(f"run {index + 1}: cold_start_ms={result['cold_start_ms']:.0f}")
             print("  step                 native_foot_MiB  native_rss_MiB  host_foot_MiB  host_rss_MiB  frame_p50_ms  frame_p95_ms")
             for name, (foot, rss) in result["memory"].items():
@@ -773,9 +823,17 @@ def main() -> int:
                             results[1]["frames"].get(name, (0.0, 0.0))[index],
                         )
             compared("cold start", results[0]["cold_start_ms"], results[1]["cold_start_ms"])
+            if writer is not None:
+                emit({
+                    "kind": "repeat-comparison",
+                    "worst_delta_percent": worst,
+                    "pass": worst <= 5.0,
+                })
             if worst > 5.0:
                 raise RuntimeError(f"repeat runs differ by {worst:.1f}%, above the 5% reproducibility gate")
     finally:
+        if writer is not None:
+            writer.close()
         if options.keep:
             print(f"private run directory: {parent}")
         else:

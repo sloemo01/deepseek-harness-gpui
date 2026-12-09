@@ -1,5 +1,6 @@
 import json
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -128,7 +129,8 @@ class LaunchBenchTests(unittest.TestCase):
             {"elapsed_ms": {"process.start": i, "frame.first.presented": i, "input.ready": i,
                             "focus.ready": i,
                             "shell.live": i if i % 2 == 0 else None,
-                            "content.live": i if i % 2 else None}}
+                            "content.live": i if i % 2 else None,
+                            "content.followed": i}}
             for i in range(10, 20)
         ]
         stats = BENCH["summarize"](rows)
@@ -156,3 +158,101 @@ class LaunchBenchTests(unittest.TestCase):
         ])
         self.assertEqual(summary["client"], {"n": 2, "median_kib": 1000, "p90_kib": 1100})
         self.assertEqual(summary["host_tree"], {"n": 2, "median_kib": 750, "p90_kib": 800})
+
+    PS_TREE = (
+        "  19     1  300 /usr/libexec/unrelated\n"
+        "  11     1  900 /x/dsh-native --launch-trace /t\n"
+        "  12    11  500 /x/dsh desktop-host /repo /profile\n"
+        "  13    12  200 /x/Contents/MacOS/../Resources/runtime/bin/node\n"
+    )
+
+    def test_memory_snapshot_keeps_the_legacy_rss_keys_identical(self):
+        legacy = BENCH["rss_snapshot"](11, "12 11 500\n11 1 900\n19 1 300\n13 12 200\n")
+        memory, tree = BENCH["memory_snapshot"](11, self.PS_TREE)
+        self.assertEqual(memory, legacy)
+        self.assertEqual(memory, {"client": 900, "host_tree": 700})
+
+    def test_memory_snapshot_tree_rows_distinguish_host_and_worker(self):
+        memory, tree = BENCH["memory_snapshot"](11, self.PS_TREE)
+        by_pid = {row["pid"]: row for row in tree["processes"]}
+        self.assertEqual(by_pid[11]["role"], "client")
+        self.assertEqual(by_pid[12]["role"], "host")
+        self.assertEqual(by_pid[13]["role"], "worker")
+        self.assertEqual(tree["edges"], [[11, 12], [12, 13]])
+        self.assertEqual(tree["role_totals"]["host"]["rss_kib"], 500)
+        self.assertEqual(tree["role_totals"]["worker"]["rss_kib"], 200)
+        self.assertNotIn(19, by_pid)
+        self.assertFalse(tree["footprint_collected"])
+        for row in tree["processes"]:
+            self.assertIsNone(row["footprint_bytes"])
+
+    def test_memory_snapshot_missing_client_is_a_runtime_error(self):
+        with self.assertRaises(RuntimeError):
+            BENCH["memory_snapshot"](99, self.PS_TREE)
+
+    def test_restore_fixture_replaces_state_and_refuses_symlinks(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            store = root / "store"
+            for directory in ("home", "web-backend"):
+                (store / directory).mkdir(parents=True)
+            (store / "home/state").write_text("pristine")
+            (store / "home/.credentials.yaml").touch()
+            work = root / "work"
+            work.mkdir()
+            for directory in ("home", "web-backend"):
+                (work / directory).mkdir()
+            (work / "home/state").write_text("mutated")
+            (work / "home/leftover").write_text("leaked")
+            BENCH["restore_fixture"](store, work)
+            self.assertEqual((work / "home/state").read_text(), "pristine")
+            self.assertFalse((work / "home/leftover").exists())
+            self.assertFalse((work / "home/.credentials.yaml").exists())
+            # restore again, mutating between runs: strict per-run restore must reset
+            (work / "home/state").write_text("mutated again")
+            BENCH["restore_fixture"](store, work)
+            self.assertEqual((work / "home/state").read_text(), "pristine")
+            # a symlinked target is refused, never followed
+            outside = root / "outside"
+            outside.mkdir()
+            shutil.rmtree(work / "home")
+            (work / "home").symlink_to(outside)
+            with self.assertRaises(ValueError):
+                BENCH["restore_fixture"](store, work)
+            self.assertEqual(list(outside.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "darwin", "launch-bench CLI is macOS-only")
+    def test_bench_refuses_footprint_without_rss_before_launching(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "samples.jsonl"
+            result = subprocess.run([
+                sys.executable, str(Path(__file__).with_name("launch-bench.py")),
+                "--binary", sys.executable, "--footprint", "--jsonl", str(output),
+            ], text=True, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--footprint needs --rss", result.stderr)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "launch-bench CLI is macOS-only")
+    def test_bench_refuses_strict_restore_without_a_store_before_launching(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "samples.jsonl"
+            result = subprocess.run([
+                sys.executable, str(Path(__file__).with_name("launch-bench.py")),
+                "--binary", sys.executable, "--strict-restore", "--jsonl", str(output),
+            ], text=True, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--strict-restore needs", result.stderr)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "launch-bench CLI is macOS-only")
+    def test_bench_refuses_an_empty_block_label_before_launching(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "samples.jsonl"
+            result = subprocess.run([
+                sys.executable, str(Path(__file__).with_name("launch-bench.py")),
+                "--binary", sys.executable, "--block", "  ", "--jsonl", str(output),
+            ], text=True, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--block must not be empty", result.stderr)
+            self.assertFalse(output.exists())
