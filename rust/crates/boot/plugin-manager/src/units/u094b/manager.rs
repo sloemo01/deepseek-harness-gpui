@@ -7,7 +7,9 @@
 //! required/static inventory behavior.
 
 use crate::units::u094a::{approve_builds, record_pending_builds};
-use crate::units::u094b::install_spec::{ParsedInstallSpec, dependency_spec, parse_install_spec};
+use crate::units::u094b::install_spec::{
+    ParsedInstallSpec, dependency_spec, parse_install_spec, ssh_git_spec,
+};
 use crate::units::u094b::official_install_target::official_bundle_install_target;
 use crate::units::u094c::operations::{
     OperationCancellation, PackageOperationContext, PackageOperationOptions, PackageViewOptions,
@@ -22,9 +24,10 @@ use crate::units::u094c::types::*;
 use crate::units::u094c::versions::{
     VERSION_FIELDS, VERSION_LIST_FIELDS, newer_versions, version_facts,
 };
+use dsh_boot_app_boot::units::u093a::env::is_bootstrap_only;
 use dsh_boot_app_boot::units::u093a::{
     PATCH_FILENAME, PROFILE_COMPATIBILITY_FILENAME, assert_bundle_platform, bundle_patch_paths,
-    compose_entries, evaluate_plugin_compatibility, load_optional_patches,
+    compose_entries, evaluate_plugin_compatibility, load_optional_patches, load_overlay_patches,
     read_profile_compatibility, read_profile_manifest, read_profile_version_exemptions,
     resolve_bundle_dir, set_profile_version_exemption, write_profile_bundles,
 };
@@ -33,10 +36,12 @@ use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
 use dsh_prelude::async_trait;
-use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
+use dsh_util_atomic_write::{
+    FileLockOptions, WriteFileAtomicOptions, with_file_lock, write_file_atomic,
+};
 use dsh_util_plugin_detail::units::u072b::{
-    DetailFailure, DetailImageResponse, DocumentOrigin, language_chain, read_package_document_local,
-    read_package_image_local,
+    DetailFailure, DetailImageResponse, DocumentOrigin, language_chain,
+    read_package_document_local, read_package_image_local,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -69,6 +74,9 @@ pub struct PluginManagerConfig {
     pub lock_wait_ms: u64,
     pub inspect_timeout_ms: u64,
     pub idle_timeout_ms: u64,
+    /// Maximum duration of each HTTP(S) and SSH access probe of a self-hosted
+    /// Git repository before installation, in milliseconds.
+    pub git_transport_timeout_ms: u64,
     pub fallback_registries: Vec<String>,
     pub registry: RegistryValue,
     pub version_list_limit: usize,
@@ -97,6 +105,7 @@ impl PluginManagerConfig {
             lock_wait_ms: 120_000,
             inspect_timeout_ms: 20_000,
             idle_timeout_ms: 600_000,
+            git_transport_timeout_ms: 5_000,
             fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
             registry: None,
             version_list_limit: 20,
@@ -164,6 +173,174 @@ fn leaf_rows(rows: &[Value]) -> Vec<Value> {
     out
 }
 
+/// The profile files an installation writes and a failed or cancelled one restores.
+const RESTORED_FILES: [&str; 2] = ["package.json", "pnpm-lock.yaml"];
+
+/// The profile files an installation may rewrite, as they are now; absent files read as `None`.
+fn read_restored_files(profile_dir: &Path) -> Result<Vec<(PathBuf, Option<String>)>, String> {
+    let mut files = Vec::new();
+    for name in RESTORED_FILES {
+        let path = profile_dir.join(name);
+        match fs::read_to_string(&path) {
+            Ok(text) => files.push((path, Some(text))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => files.push((path, None)),
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(files)
+}
+
+/// Put the profile files back; pnpm has exited by the time this runs.
+async fn restore_profile_files(files: &[(PathBuf, Option<String>)]) -> Result<(), String> {
+    for (path, content) in files {
+        match content {
+            Some(content) => {
+                write_file_atomic(
+                    path.clone(),
+                    content.clone(),
+                    WriteFileAtomicOptions {
+                        mode: 0o600,
+                        dir_mode: None,
+                    },
+                )
+                .await
+                .map_err(|error| error.to_string())?;
+            }
+            None => {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The package name a local directory declares, or `None` without a readable manifest.
+fn package_name_at_path(dir: &Path) -> Option<String> {
+    let text = fs::read_to_string(dir.join("package.json")).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value.get("name").and_then(Value::as_str).map(str::to_owned)
+}
+
+/// The package an installation spec names before pnpm runs: a registry name, a
+/// local directory's manifest name, or the dependency saved with this git or
+/// tarball spec or the SSH form of its Git URL, compared as the plugin list
+/// shows saved specs. Oracle `specPackageName`.
+fn spec_package_name(
+    spec: &str,
+    dependencies: &[(String, String)],
+    profile_dir: &Path,
+) -> Option<String> {
+    let parsed = parse_install_spec(spec).unwrap_or(ParsedInstallSpec::Registry {
+        spec: spec.into(),
+        name: spec.into(),
+        range: None,
+    });
+    match parsed {
+        ParsedInstallSpec::Registry { name, .. } => Some(name),
+        ParsedInstallSpec::Path { path, .. } => package_name_at_path(Path::new(&path)),
+        ref parsed => {
+            let alternative = match parsed {
+                ParsedInstallSpec::Tarball {
+                    path: Some(path), ..
+                } => Some(format!("file:{path}")),
+                _ => ssh_git_spec(parsed),
+            };
+            let specs: Vec<String> = match alternative {
+                Some(alternative) => vec![spec.to_owned(), alternative],
+                None => vec![spec.to_owned()],
+            };
+            dependencies
+                .iter()
+                .find(|(dependency, saved)| {
+                    specs.iter().any(|candidate| {
+                        candidate == &dependency_spec(dependency, saved, profile_dir, None)
+                    })
+                })
+                .map(|(dependency, _)| dependency.clone())
+        }
+    }
+}
+
+/// Probe whether Git can read a repository with the installer's Git
+/// configuration and credential helpers, prompting never being possible.
+/// Oracle `readable` in git-transport.ts: timeouts and cancellation fail closed.
+async fn probe_git_readable(
+    repository: &str,
+    dir: &Path,
+    timeout_ms: u64,
+    cancellation: &OperationCancellation,
+) -> bool {
+    let mut environment = BTreeMap::new();
+    for (key, value) in std::env::vars() {
+        if is_bootstrap_only(&key) {
+            environment.insert(key, value);
+        }
+    }
+    for (key, value) in [
+        ("LC_ALL", "C"),
+        ("GIT_TERMINAL_PROMPT", "0"),
+        ("GCM_INTERACTIVE", "never"),
+        ("GIT_ASKPASS", ""),
+        ("SSH_ASKPASS", ""),
+        ("SSH_ASKPASS_REQUIRE", "never"),
+    ] {
+        environment.insert(key.to_owned(), value.to_owned());
+    }
+    let mut process = dsh_prelude::tokio::process::Command::new("git");
+    process
+        .args([
+            "-c",
+            "core.askPass=",
+            "ls-remote",
+            "--exit-code",
+            "--",
+            repository,
+            "HEAD",
+        ])
+        .current_dir(dir)
+        .env_clear()
+        .envs(&environment)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let mut child = match process.spawn() {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+    let token = cancellation.clone();
+    let cancelled = async move {
+        while !token.is_cancelled() {
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    };
+    let wait = child.wait();
+    dsh_prelude::tokio::pin!(wait);
+    dsh_prelude::tokio::pin!(cancelled);
+    dsh_prelude::tokio::select! {
+        status = &mut wait => status.map(|status| status.success()).unwrap_or(false),
+        _ = dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(timeout_ms)) => false,
+        _ = &mut cancelled => false,
+    }
+}
+
+/// What the attempts and validation of one installation established: the
+/// package the run installed, at its version, from the registry that answered.
+struct InstallValidation {
+    name: String,
+    version: Option<String>,
+    package: PackageResult,
+    registries: Vec<RegistryValue>,
+}
+
+/// Read-only Git repository access probe seam. The production implementation
+/// is `git ls-remote`; tests and embedders supply the exact answer they own,
+/// as the oracle's module mocks do.
+#[async_trait]
+pub trait GitTransportProbe: Send + Sync {
+    async fn readable(&self, repository: &str) -> bool;
+}
+
 /// Native profile plugin manager.
 pub struct PluginManager {
     config: PluginManagerConfig,
@@ -173,6 +350,7 @@ pub struct PluginManager {
     inventory: Arc<Mutex<Vec<PluginInfo>>>,
     inventory_facade: Option<Arc<dyn PluginInventoryFacade>>,
     hmr: Option<Arc<dyn PluginHmrFacade>>,
+    git_probe: Option<Arc<dyn GitTransportProbe>>,
 }
 
 impl PluginManager {
@@ -185,6 +363,7 @@ impl PluginManager {
             inventory: Arc::new(Mutex::new(Vec::new())),
             inventory_facade: None,
             hmr: None,
+            git_probe: None,
         }
     }
 
@@ -212,6 +391,60 @@ impl PluginManager {
         self
     }
 
+    /// Replace the Git access probe used to choose a self-hosted repository's
+    /// transport before installation. Production uses `git ls-remote`.
+    pub fn with_git_transport_probe(mut self, probe: Arc<dyn GitTransportProbe>) -> Self {
+        self.git_probe = Some(probe);
+        self
+    }
+
+    /// Probe one repository through the injected seam or the real Git child.
+    async fn git_readable(&self, repository: &str, cancellation: &OperationCancellation) -> bool {
+        if let Some(probe) = &self.git_probe {
+            return probe.readable(repository).await;
+        }
+        probe_git_readable(
+            repository,
+            &self.config.profile_dir,
+            self.config.git_transport_timeout_ms,
+            cancellation,
+        )
+        .await
+    }
+
+    /// Choose how pnpm clones an HTTP(S) Git repository that has an SSH form:
+    /// probe the spec's URL, and when HTTP(S) cannot read it, probe the SSH
+    /// form. Oracle `chooseGitTransport`.
+    async fn choose_git_install_spec(
+        &self,
+        spec: &str,
+        parsed: &ParsedInstallSpec,
+        cancellation: &OperationCancellation,
+    ) -> String {
+        let Some(ssh) = ssh_git_spec(parsed) else {
+            return spec.to_owned();
+        };
+        let strip = |value: &str| {
+            let stripped = value
+                .strip_prefix("git+")
+                .unwrap_or(value)
+                .split('#')
+                .next()
+                .unwrap_or("");
+            stripped.to_owned()
+        };
+        if self.git_readable(&strip(spec), cancellation).await {
+            return spec.to_owned();
+        }
+        if cancellation.is_cancelled() {
+            return spec.to_owned();
+        }
+        if self.git_readable(&strip(&ssh), cancellation).await {
+            return ssh;
+        }
+        spec.to_owned()
+    }
+
     pub fn emit_event(&self, event: &'static str, payload: Value) {
         self.events.emit(event, payload);
     }
@@ -222,14 +455,21 @@ impl PluginManager {
         &self,
     ) -> Result<dsh_host_plugin_inventory::tier_index::TierIndex, String> {
         let bundles = self.list_bundles()?;
-        let enabled = |name: &str| bundles.iter().any(|bundle| bundle.name == name && bundle.enabled);
+        let enabled = |name: &str| {
+            bundles
+                .iter()
+                .any(|bundle| bundle.name == name && bundle.enabled)
+        };
         dsh_host_plugin_inventory::tier_index::refresh(&self.config.profile_dir, &enabled)
             .map_err(|error| error.to_string())
     }
 
     fn refresh_tier_index_after_change(&self) {
         if let Err(error) = self.refresh_tier_index() {
-            eprintln!("plugin tier index of {}: {error}", self.config.profile_dir.display());
+            eprintln!(
+                "plugin tier index of {}: {error}",
+                self.config.profile_dir.display()
+            );
         }
     }
 
@@ -1355,6 +1595,22 @@ impl PluginManager {
                         &[]
                     };
                     self.apply_reload(&mut result, required).await;
+                    // A higher-priority overlay can keep the row in its previous
+                    // state after the reload; the saved change is then reported
+                    // as overridden rather than applied, as the oracle does.
+                    if result.application != ChangeApplication::Failed
+                        && self.hmr.is_some()
+                        && self
+                            .list_plugins()
+                            .unwrap_or_default()
+                            .iter()
+                            .find(|entry| entry.entry_id == entry_id)
+                            .map(|entry| entry.enabled)
+                            != Some(enabled)
+                    {
+                        result.application = ChangeApplication::Overridden;
+                        result.restart_reason = None;
+                    }
                     self.emit_changed(&result, PluginChangeReason::Plugin);
                     Ok(result)
                 }
@@ -1369,6 +1625,11 @@ impl PluginManager {
     }
 
     /// Install a bundle through pnpm, including cancellation bookkeeping and result classification.
+    ///
+    /// Oracle `installBundle` shape: a run that fails, is cancelled, or adds a
+    /// package that fails validation restores `package.json` and `pnpm-lock.yaml`
+    /// as they were, and the same files go back between one registry's attempt
+    /// and the next. Downloaded module files can stay.
     pub async fn install_bundle(
         &self,
         spec: &str,
@@ -1386,10 +1647,6 @@ impl PluginManager {
         let cancellation = OperationCancellation::default();
         let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
         if let Some(id) = &request_id {
-            self.emit_event(
-                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
-                serde_json::json!({"requestId": id, "phase": "installing"}),
-            );
             if let Ok(mut installs) = self.installs.lock() {
                 installs.insert(
                     id.clone(),
@@ -1404,6 +1661,30 @@ impl PluginManager {
         let cleanup = request_id.clone();
         let this = self;
         let outcome = async move {
+            let before_disk = this.disk_state().unwrap_or_default();
+            // A stop that landed before the operation starts no run with a dead signal.
+            if cancellation.is_cancelled() {
+                let mut result = ChangeResult::initial(ChangeStage::Install, spec, this.config.hmr);
+                result.application = ChangeApplication::Cancelled;
+                result.restart_reason = None;
+                return Ok(result);
+            }
+            let before_dependencies =
+                ordered_dependencies(&this.config.profile_dir).unwrap_or_default();
+            // With HMR an installed package would be removed before another
+            // version is installed, so its plugins stop first; a repeated
+            // installation is refused instead, before approvals write anything.
+            if this.config.hmr
+                && let Some(known) =
+                    spec_package_name(spec, &before_dependencies, &this.config.profile_dir)
+                && before_dependencies.iter().any(|(name, _)| name == &known)
+            {
+                return Ok(this.failed_result(
+                    ChangeStage::Install,
+                    spec,
+                    ManagementError::new(ManagementErrorCode::AlreadyInstalled),
+                ));
+            }
             if let Some(approved) = options.approved_builds.clone() {
                 if let Err(error) = approve_builds(&this.config.profile_dir, &approved) {
                     return Ok(this.failed_result(
@@ -1413,171 +1694,104 @@ impl PluginManager {
                     ));
                 }
             }
-            let mut package_options = this.operation_options();
-            package_options.cancellation = Some(cancellation.clone());
-            package_options.expected = options.expected.clone();
-            let configured = PluginRegistries {
-                registry: this.config.registry.clone(),
-                fallback_registries: this.config.fallback_registries.clone(),
-                resolved: None,
+            let files = match read_restored_files(&this.config.profile_dir) {
+                Ok(files) => files,
+                Err(error) => {
+                    return Ok(this.failed_result(
+                        ChangeStage::Install,
+                        spec,
+                        ManagementError::operation(error),
+                    ));
+                }
             };
-            let plan = registry_plan(options.registry.as_ref(), &configured)
-                .unwrap_or_else(|_| vec![this.config.registry.clone()]);
-            let parsed_for_failure = parse_install_spec(spec).ok();
-            let mut registries_asked = Vec::new();
-            let mut used_registry = None;
-            let mut failed_at = None;
-            let mut run = None;
-            for registry in plan {
-                if cancellation.is_cancelled() {
-                    break;
-                }
-                let mut args = vec!["add".into(), anchor_path_spec(spec, &this.config.cwd)];
-                if options.save_exact == Some(true) {
-                    args.push("--save-exact".into());
-                }
-                args.extend(registry_arguments(&registry));
-                registries_asked.push(registry.clone());
-                let attempt = this
-                    .run_logged(&args, &mut package_options, request_id.as_ref())
-                    .await;
-                let attribution = attempt.as_ref().ok().and_then(|package| {
-                    package.kind.and_then(|kind| {
-                        parsed_for_failure
-                            .as_ref()
-                            .map(|parsed| attribute_failure(kind, &package.output, parsed))
-                    })
-                });
-                let registry_failed = attribution == Some(RegistryFailureAttribution::Registry);
-                let finished = attempt.as_ref().ok().is_some_and(|package| {
-                    package.exit_code == 0 && package.timed_out != Some(true)
-                        || package.incompatible.is_some()
-                        || package.unmet.is_some()
-                }) || cancellation.is_cancelled();
-                used_registry = Some(registry);
-                if !finished {
-                    failed_at = match attribution {
-                        Some(RegistryFailureAttribution::Registry) => {
-                            Some(FailureLocation::Registry)
-                        }
-                        Some(RegistryFailureAttribution::SpecHost) => {
-                            Some(FailureLocation::SpecHost)
-                        }
-                        _ => None,
-                    };
-                }
-                run = Some(attempt);
-                if finished || !registry_failed {
-                    break;
-                }
-            }
-            let run = run.unwrap_or_else(|| Err("no registry was asked".into()));
-            match run {
-                Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
-                    let manifest = read_profile_manifest("dsh", &this.config.profile_dir)?;
-                    let dependencies = direct_dependencies(&manifest);
-                    let parsed_name =
-                        parse_install_spec(spec)
-                            .ok()
-                            .and_then(|parsed| match parsed {
-                                ParsedInstallSpec::Registry { name, .. } => Some(name),
-                                ParsedInstallSpec::Path { path, .. } => {
-                                    fs::read_to_string(PathBuf::from(path).join("package.json"))
-                                        .ok()
-                                        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-                                        .and_then(|value| {
-                                            value
-                                                .get("name")
-                                                .and_then(Value::as_str)
-                                                .map(str::to_owned)
-                                        })
-                                }
-                                _ => None,
-                            });
-                    let name = options
-                        .expected
-                        .as_ref()
-                        .map(|expected| expected.name.clone())
-                        .or(parsed_name)
-                        .or_else(|| dependencies.keys().last().cloned());
-                    let Some(name) = name else {
-                        return Ok(this.failed_result(
-                            ChangeStage::Install,
-                            spec,
-                            ManagementError::new(ManagementErrorCode::AmbiguousInstall),
-                        ));
-                    };
-                    if options.enabled != Some(false) {
-                        let selected = this.set_bundle_enabled(&name, true).await?;
-                        if selected.application == ChangeApplication::Failed {
-                            return Ok(selected);
-                        }
-                    }
-                    let mut result = this.success_result(
-                        ChangeStage::Enable,
-                        name.clone(),
-                        Some(options.enabled != Some(false)),
-                    );
-                    result.registries = Some(registries_asked.clone());
-                    result.package_result = Some(package);
-                    result.bundle = Some(name.clone());
-                    if let Some(package_dir) = resolve_bundle_dir(
-                        "dsh",
-                        &name,
-                        &this.config.install_anchor,
-                        &this.config.profile_dir,
-                    )
-                    .ok()
-                    {
-                        if let Ok(manifest) = read_profile_manifest("dsh", &package_dir) {
-                            result.version = manifest.version;
-                        }
-                    }
-                    if let Ok(mut installed) = this.installed_from.lock() {
-                        installed.insert(name, used_registry.clone().unwrap_or(None));
-                    }
-                    Ok(result)
-                }
-                Ok(package) => {
-                    let cancelled = cancellation.is_cancelled();
-                    let mut result = if cancelled {
-                        let mut result =
-                            ChangeResult::initial(ChangeStage::Install, spec, this.config.hmr);
-                        result.application = ChangeApplication::Cancelled;
-                        result.restart_reason = None;
-                        result
-                    } else {
-                        let code = match package.unmet {
-                            Some(PackageUnmet::NotBundle) => ManagementErrorCode::NotBundle,
-                            Some(PackageUnmet::UnexpectedPackage) => {
-                                ManagementErrorCode::UnexpectedPackage
-                            }
-                            None if package.incompatible.is_some() => {
-                                ManagementErrorCode::IncompatibleVersion
-                            }
-                            None => ManagementErrorCode::OperationError,
-                        };
-                        let mut error = ManagementError::new(code);
-                        error.diagnostic = Some(package.output.clone());
-                        error.incompatible = package.incompatible.clone();
-                        this.failed_result(ChangeStage::Install, spec, error)
-                    };
-                    result.pending_builds =
-                        record_pending_builds(&this.config.profile_dir, &package.output)
-                            .ok()
-                            .filter(|builds| !builds.is_empty());
-                    result.approved_builds = options.approved_builds.clone();
-                    result.registries = Some(registries_asked.clone());
-                    result.failed_at = failed_at;
-                    result.package_result = Some(package);
-                    Ok(result)
-                }
-                Err(error) => Ok(this.failed_result(
-                    ChangeStage::Install,
+            // Everything the attempts and the post-install validation leave
+            // behind is undone as the oracle's catch undoes it: the profile
+            // files go back as they were before the outcome is reported.
+            let validated = match this
+                .attempt_and_validate(
                     spec,
-                    ManagementError::operation(error),
-                )),
+                    &options,
+                    &cancellation,
+                    &before_dependencies,
+                    &files,
+                    request_id.as_ref(),
+                )
+                .await
+            {
+                Ok(validated) => validated,
+                Err(mut result) => {
+                    let _ = restore_profile_files(&files).await;
+                    result.changed = this
+                        .disk_state()
+                        .map(|after| after != before_disk)
+                        .unwrap_or(false);
+                    return Ok(result);
+                }
+            };
+            // Once pnpm has exited and the bundle is being applied, the run
+            // cannot be stopped any more.
+            if let Some(id) = &request_id {
+                if let Ok(mut installs) = this.installs.lock()
+                    && let Some(control) = installs.get_mut(id)
+                {
+                    control.applying = true;
+                }
+                this.emit_event(
+                    PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+                    serde_json::json!({"requestId": id, "phase": "applying"}),
+                );
             }
+            let InstallValidation {
+                name,
+                version,
+                package,
+                registries,
+            } = validated;
+            let mut result =
+                ChangeResult::initial(ChangeStage::Enable, name.clone(), this.config.hmr);
+            result.enabled = Some(options.enabled != Some(false));
+            result.registries = Some(registries);
+            result.package_result = Some(package);
+            result.bundle = Some(name.clone());
+            result.version = version;
+            result.approved_builds = options.approved_builds.clone();
+            // Failures of the selection or the application itself keep the
+            // installed dependency: nothing is restored once validation passed.
+            if options.enabled != Some(false)
+                && let Err(error) = this.persist_bundle_selection(&name, true)
+            {
+                result.application = ChangeApplication::Failed;
+                result.restart_reason = None;
+                result.error = Some(error);
+                result.changed = this
+                    .disk_state()
+                    .map(|after| after != before_disk)
+                    .unwrap_or(false);
+                return Ok(result);
+            }
+            // Without HMR the replaced package's plugins keep running until the
+            // restart the result already reports, so nothing is reconciled.
+            let reinstall_without_hmr =
+                before_dependencies.iter().any(|(dep, _)| dep == &name) && !this.config.hmr;
+            if !reinstall_without_hmr {
+                let selected = read_profile_manifest("dsh", &this.config.profile_dir)
+                    .map(|manifest| manifest.bundles().iter().any(|bundle| bundle == &name))
+                    .unwrap_or(false);
+                let required = if selected {
+                    this.bundle_row_ids(&name)
+                } else {
+                    Vec::new()
+                };
+                this.apply_reload(&mut result, &required).await;
+            }
+            result.changed = this
+                .disk_state()
+                .map(|after| after != before_disk)
+                .unwrap_or(false);
+            if result.application != ChangeApplication::RestartRequired {
+                result.restart_reason = None;
+            }
+            Ok(result)
         }
         .await;
         if let Ok(result) = &outcome {
@@ -1594,6 +1808,279 @@ impl PluginManager {
             self.emit_changed(result, PluginChangeReason::Install);
         }
         outcome
+    }
+
+    /// The registry attempts and the post-install validation of one
+    /// installation, ending before the bundle is applied. Every failure answer
+    /// is the oracle catch's: the caller restores the profile files for it.
+    async fn attempt_and_validate(
+        &self,
+        spec: &str,
+        options: &InstallBundleOptions,
+        cancellation: &OperationCancellation,
+        before_dependencies: &[(String, String)],
+        files: &[(PathBuf, Option<String>)],
+        request_id: Option<&PluginInstallRequestId>,
+    ) -> Result<InstallValidation, ChangeResult> {
+        let failure = |error: ManagementError,
+                       registries: &[RegistryValue],
+                       package: Option<PackageResult>,
+                       failed_at: Option<FailureLocation>| {
+            let mut result = self.failed_result(ChangeStage::Install, spec, error);
+            result.registries = Some(registries.to_vec());
+            result.package_result = package;
+            result.failed_at = failed_at;
+            result.approved_builds = options.approved_builds.clone();
+            result
+        };
+        let cancelled = |registries: &[RegistryValue], package: Option<PackageResult>| {
+            let mut result = ChangeResult::initial(ChangeStage::Install, spec, self.config.hmr);
+            result.application = ChangeApplication::Cancelled;
+            result.restart_reason = None;
+            result.registries = Some(registries.to_vec());
+            result.package_result = package;
+            result.approved_builds = options.approved_builds.clone();
+            result
+        };
+        let parsed = parse_install_spec(spec).unwrap_or(ParsedInstallSpec::Registry {
+            spec: spec.into(),
+            name: spec.into(),
+            range: None,
+        });
+        let install_spec = self
+            .choose_git_install_spec(spec, &parsed, cancellation)
+            .await;
+        if cancellation.is_cancelled() {
+            return Err(cancelled(&[], None));
+        }
+        let parsed_for_failure =
+            parse_install_spec(&install_spec).unwrap_or_else(|_| parsed.clone());
+        let configured = PluginRegistries {
+            registry: self.config.registry.clone(),
+            fallback_registries: self.config.fallback_registries.clone(),
+            resolved: None,
+        };
+        let plan = registry_plan(options.registry.as_ref(), &configured)
+            .unwrap_or_else(|_| vec![self.config.registry.clone()]);
+        let total = plan.len();
+        let mut package_options = self.operation_options();
+        package_options.cancellation = Some(cancellation.clone());
+        package_options.expected = options.expected.clone();
+        package_options.activate_new_bundles = Some(false);
+        let mut registries_asked: Vec<RegistryValue> = Vec::new();
+        let mut used: RegistryValue = None;
+        let mut failed_at: Option<FailureLocation> = None;
+        let mut last: Option<PackageResult> = None;
+        for (index, registry) in plan.into_iter().enumerate() {
+            if index > 0 {
+                // One registry's attempt must not leave its half-written files
+                // for the next one to install over.
+                if let Err(error) = restore_profile_files(files).await {
+                    return Err(failure(
+                        ManagementError::operation(error),
+                        &registries_asked,
+                        last,
+                        None,
+                    ));
+                }
+            }
+            if cancellation.is_cancelled() {
+                return Err(cancelled(&registries_asked, last));
+            }
+            registries_asked.push(registry.clone());
+            used = registry.clone();
+            if let Some(id) = request_id {
+                self.emit_event(
+                    PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+                    serde_json::json!({
+                        "requestId": id,
+                        "phase": "installing",
+                        "attempt": {"registry": registry, "index": index + 1, "total": total},
+                    }),
+                );
+            }
+            let mut args = vec![
+                "add".into(),
+                anchor_path_spec(&install_spec, &self.config.cwd),
+            ];
+            if options.save_exact == Some(true) {
+                args.push("--save-exact".into());
+            }
+            args.extend(registry_arguments(&registry));
+            let package = match self
+                .run_logged(&args, &mut package_options, request_id)
+                .await
+            {
+                Ok(package) => package,
+                Err(error) => {
+                    return Err(failure(
+                        ManagementError::operation(error),
+                        &registries_asked,
+                        None,
+                        None,
+                    ));
+                }
+            };
+            if cancellation.is_cancelled() {
+                return Err(cancelled(&registries_asked, Some(package)));
+            }
+            // A compatibility refusal is the package's own answer, so no other
+            // registry is asked; neither is one for a run that installed
+            // another package, version, or no bundle where one was expected.
+            if package.incompatible.is_some() {
+                let mut error = ManagementError::new(ManagementErrorCode::IncompatibleVersion);
+                error.incompatible = package.incompatible.clone();
+                return Err(failure(error, &registries_asked, Some(package), None));
+            }
+            if let Some(unmet) = package.unmet {
+                let code = match unmet {
+                    PackageUnmet::NotBundle => ManagementErrorCode::NotBundle,
+                    PackageUnmet::UnexpectedPackage => ManagementErrorCode::UnexpectedPackage,
+                };
+                return Err(failure(
+                    ManagementError::new(code),
+                    &registries_asked,
+                    Some(package),
+                    None,
+                ));
+            }
+            if package.exit_code == 0 && package.timed_out != Some(true) {
+                last = Some(package);
+                break;
+            }
+            let kind = package.kind;
+            let timed_out = package.timed_out == Some(true);
+            let output = package.output.clone();
+            last = Some(package);
+            let Some(kind) = kind else { break };
+            // What the last failed run could not reach; a later run that
+            // succeeds leaves nothing to say.
+            failed_at = None;
+            // A run this manager terminated got no answer from the registry at
+            // all, so no registry explains it.
+            if timed_out {
+                break;
+            }
+            let attribution = attribute_failure(kind, &output, &parsed_for_failure);
+            if attribution != RegistryFailureAttribution::Other {
+                failed_at = Some(match attribution {
+                    RegistryFailureAttribution::Registry => FailureLocation::Registry,
+                    _ => FailureLocation::SpecHost,
+                });
+            }
+            if attribution != RegistryFailureAttribution::Registry || index == total - 1 {
+                break;
+            }
+        }
+        let Some(package) = last else {
+            return Err(failure(
+                ManagementError::operation("no registry was asked"),
+                &registries_asked,
+                None,
+                None,
+            ));
+        };
+        if package.exit_code != 0 || package.timed_out == Some(true) {
+            let mut error = ManagementError::new(ManagementErrorCode::OperationError);
+            error.diagnostic = Some(package.output.clone());
+            let mut result = failure(error, &registries_asked, Some(package.clone()), failed_at);
+            // pnpm-workspace.yaml is not restored, so the names it left
+            // undecided, or reported as blocked, are offered for approval.
+            result.pending_builds =
+                record_pending_builds(&self.config.profile_dir, &package.output)
+                    .ok()
+                    .filter(|builds| !builds.is_empty());
+            return Err(result);
+        }
+        // The installed direct dependencies are the ones this run added or
+        // changed; anything else is an ambiguous answer the caller cannot act on.
+        let after_dependencies = ordered_dependencies(&self.config.profile_dir).unwrap_or_default();
+        let before: BTreeMap<&str, &str> = before_dependencies
+            .iter()
+            .map(|(name, spec)| (name.as_str(), spec.as_str()))
+            .collect();
+        let mut installed: Vec<String> = after_dependencies
+            .iter()
+            .filter(|(name, spec)| before.get(name.as_str()) != Some(&spec.as_str()))
+            .map(|(name, _)| name.clone())
+            .collect();
+        // Without HMR a repeated installation can leave the saved dependency as
+        // it was; the spec itself still names the package it reinstalls.
+        if installed.is_empty()
+            && let Some(local) =
+                spec_package_name(spec, &after_dependencies, &self.config.profile_dir)
+            && after_dependencies.iter().any(|(name, _)| name == &local)
+        {
+            installed.push(local);
+        }
+        if installed.len() != 1 {
+            return Err(failure(
+                ManagementError::new(ManagementErrorCode::AmbiguousInstall),
+                &registries_asked,
+                Some(package),
+                None,
+            ));
+        }
+        let name = installed.remove(0);
+        let validated = (|| {
+            let package_dir = resolve_bundle_dir(
+                "dsh",
+                &name,
+                &self.config.install_anchor,
+                &self.config.profile_dir,
+            )
+            .map_err(ManagementError::operation)?;
+            let manifest = crate::units::u094c::operations::bundle_manifest(
+                &name,
+                &self.config.profile_dir,
+                &self.config.install_anchor,
+            )
+            .map_err(ManagementError::operation)?;
+            let Some(manifest) = manifest else {
+                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+            };
+            let compatibility = evaluate_plugin_compatibility(
+                &serde_json::to_value(&manifest).unwrap_or(Value::Null),
+                &read_profile_version_exemptions(&self.config.profile_dir),
+                &self.config.runtime_version,
+            )
+            .map_err(ManagementError::operation)?;
+            if let Some(issue) = compatibility.filter(|issue| !issue.exempted) {
+                let mut error = ManagementError::new(ManagementErrorCode::IncompatibleVersion);
+                error.incompatible = Some(vec![IncompatiblePlugin {
+                    name: issue.name,
+                    version: issue.version,
+                    runtime_version: issue.runtime_version,
+                    requirements: issue.requirements,
+                }]);
+                return Err(error);
+            }
+            // The caller loads these patches next; one that cannot load is
+            // refused here, while its modules can go back.
+            if let Some(bundle) = manifest.bundle().cloned() {
+                for file in
+                    bundle_patch_paths(&package_dir, &bundle).map_err(ManagementError::operation)?
+                {
+                    load_overlay_patches("dsh", &file).map_err(ManagementError::operation)?;
+                }
+            }
+            Ok(manifest.version.clone())
+        })();
+        let version = match validated {
+            Ok(version) => version,
+            Err(error) => {
+                return Err(failure(error, &registries_asked, Some(package), None));
+            }
+        };
+        if let Ok(mut installed_from) = self.installed_from.lock() {
+            installed_from.insert(name.clone(), used);
+        }
+        Ok(InstallValidation {
+            name,
+            version,
+            package,
+            registries: registries_asked,
+        })
     }
 
     /// Wait for an active installation this process owns. Completed results are
@@ -1985,7 +2472,9 @@ impl PluginManager {
                 restore: None,
             }
         };
-        let announced = options.as_ref().and_then(|options| options.request_id.clone());
+        let announced = options
+            .as_ref()
+            .and_then(|options| options.request_id.clone());
         let announce = |step: &str| {
             if let Some(request_id) = &announced {
                 self.emit_event(
@@ -2271,14 +2760,16 @@ impl PluginManager {
         };
         let document = read_package_document_local(root, "", &languages, 1024 * 1024)
             .map_err(|error| error.to_string())?;
-        Ok(document.map_or(BundleDetail::None, |document| BundleDetail::Found {
-            origin: match document.origin {
-                DocumentOrigin::Locale => BundleDetailOrigin::Locale,
-                DocumentOrigin::Readme => BundleDetailOrigin::Readme,
-            },
-            path: document.path,
-            markdown: document.markdown,
-        }))
+        Ok(
+            document.map_or(BundleDetail::None, |document| BundleDetail::Found {
+                origin: match document.origin {
+                    DocumentOrigin::Locale => BundleDetailOrigin::Locale,
+                    DocumentOrigin::Readme => BundleDetailOrigin::Readme,
+                },
+                path: document.path,
+                markdown: document.markdown,
+            }),
+        )
     }
 
     pub fn read_bundle_detail_image(
@@ -2526,6 +3017,7 @@ pub struct PluginManagerServiceConfig {
     pub lock_wait_ms: u64,
     pub inspect_timeout_ms: u64,
     pub idle_timeout_ms: u64,
+    pub git_transport_timeout_ms: u64,
     pub registry: RegistryValue,
     pub fallback_registries: Vec<String>,
     pub version_list_limit: usize,
@@ -2540,6 +3032,7 @@ impl Default for PluginManagerServiceConfig {
             lock_wait_ms: 120_000,
             inspect_timeout_ms: 20_000,
             idle_timeout_ms: 600_000,
+            git_transport_timeout_ms: 5_000,
             registry: None,
             fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
             version_list_limit: 20,
@@ -2589,6 +3082,12 @@ impl PluginManagerServiceConfig {
             1_000,
         )?;
         integer(object, "idleTimeoutMs", &mut config.idle_timeout_ms, 1_000)?;
+        integer(
+            object,
+            "gitTransportTimeoutMs",
+            &mut config.git_transport_timeout_ms,
+            1_000,
+        )?;
         let mut output = config.output_bytes as u64;
         integer(object, "outputBytes", &mut output, 1)?;
         config.output_bytes = usize::try_from(output)
@@ -2647,6 +3146,7 @@ impl PluginManagerServiceConfig {
         config.lock_wait_ms = self.lock_wait_ms;
         config.inspect_timeout_ms = self.inspect_timeout_ms;
         config.idle_timeout_ms = self.idle_timeout_ms;
+        config.git_transport_timeout_ms = self.git_transport_timeout_ms;
         config.registry = self.registry.clone();
         config.fallback_registries = self.fallback_registries.clone();
         config.version_list_limit = self.version_list_limit;
@@ -3087,19 +3587,34 @@ mod tests {
         let package = root.path().join("node_modules").join(name);
         fs::create_dir(package.join("locale")).unwrap();
         fs::create_dir(package.join("docs")).unwrap();
-        fs::write(package.join("locale/en.json"), r#"{"meta":{"detail":"docs/DETAIL.md"}}"#).unwrap();
+        fs::write(
+            package.join("locale/en.json"),
+            r#"{"meta":{"detail":"docs/DETAIL.md"}}"#,
+        )
+        .unwrap();
         fs::write(package.join("docs/DETAIL.md"), "![Preview](preview.svg)").unwrap();
         fs::write(package.join("docs/preview.svg"), "<svg/>").unwrap();
         let manager = PluginManager::new(config).with_inventory_facade(Arc::new(NoInventory));
-        assert_eq!(manager.read_bundle_detail(name, "en-US").unwrap(), BundleDetail::Found {
-            origin: BundleDetailOrigin::Locale,
-            path: "docs/DETAIL.md".into(),
-            markdown: "![Preview](preview.svg)".into(),
-        });
-        let image = manager.read_bundle_detail_image(name, "docs/DETAIL.md", "preview.svg").unwrap().unwrap();
+        assert_eq!(
+            manager.read_bundle_detail(name, "en-US").unwrap(),
+            BundleDetail::Found {
+                origin: BundleDetailOrigin::Locale,
+                path: "docs/DETAIL.md".into(),
+                markdown: "![Preview](preview.svg)".into(),
+            }
+        );
+        let image = manager
+            .read_bundle_detail_image(name, "docs/DETAIL.md", "preview.svg")
+            .unwrap()
+            .unwrap();
         assert_eq!(image.media_type, "image/svg+xml");
         assert_eq!(image.body, b"<svg/>");
-        assert!(manager.read_bundle_detail_image(name, "docs/DETAIL.md", "../../preview.svg").unwrap().is_none());
+        assert!(
+            manager
+                .read_bundle_detail_image(name, "docs/DETAIL.md", "../../preview.svg")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -3327,8 +3842,15 @@ print("added dsh-plugin-bad")
             .expect("install result");
 
         assert_eq!(result.application, ChangeApplication::Failed);
-        let output = &result.package_result.as_ref().expect("package result").output;
-        assert!(output.contains("Cannot validate installed package dsh-plugin-bad: Error:"), "{output}");
+        let output = &result
+            .package_result
+            .as_ref()
+            .expect("package result")
+            .output;
+        assert!(
+            output.contains("Cannot validate installed package dsh-plugin-bad: Error:"),
+            "{output}"
+        );
         assert_eq!(
             fs::read_to_string(profile.join("package.json")).expect("manifest"),
             before
@@ -3342,10 +3864,17 @@ print("added dsh-plugin-bad")
             .map(|(_, payload)| payload.clone())
             .collect();
         assert!(logs.iter().all(|chunk| chunk["requestId"] == "request"));
-        assert!(logs.iter().any(|chunk| chunk["text"]
-            .as_str()
-            .is_some_and(|text| text.contains("added dsh-plugin-bad"))));
-        assert!(logs.last().expect("closing chunk").get("exitCode").is_some());
+        assert!(logs.iter().any(|chunk| {
+            chunk["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("added dsh-plugin-bad"))
+        }));
+        assert!(
+            logs.last()
+                .expect("closing chunk")
+                .get("exitCode")
+                .is_some()
+        );
     }
 
     #[test]
@@ -3362,10 +3891,7 @@ print("added dsh-plugin-bad")
             manager.registry_for("pkg", None),
             Some(Some("http://local/".into()))
         );
-        assert_eq!(
-            manager.registry_for("pkg", Some(None)),
-            Some(None)
-        );
+        assert_eq!(manager.registry_for("pkg", Some(None)), Some(None));
     }
 
     fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
@@ -3446,23 +3972,516 @@ print("added dsh-plugin-bad")
         }
 
         let (root, config) = fixture();
-        fs::write(&config.install_anchor, r#"{"dependencies":{"first":"1","second":"1","third":"1"}}"#)
-            .unwrap();
+        fs::write(
+            &config.install_anchor,
+            r#"{"dependencies":{"first":"1","second":"1","third":"1"}}"#,
+        )
+        .unwrap();
         for name in ["first", "second", "third"] {
             write_bundle(&root, name);
         }
         let inventory = Arc::new(CountingInventory(Mutex::new(0)));
         let manager = PluginManager::new(config).with_inventory_facade(inventory.clone());
         let bundles = manager.list_bundles().expect("bundles");
-        assert_eq!(bundles.iter().filter(|bundle| !bundle.rows.is_empty()).count(), 3);
+        assert_eq!(
+            bundles
+                .iter()
+                .filter(|bundle| !bundle.rows.is_empty())
+                .count(),
+            3
+        );
         assert_eq!(*inventory.0.lock().expect("count"), 1);
+    }
+
+    // ---- Oracle-parity tests: install lifecycle (items 1-3) ----
+
+    fn write_executable(root: &tempfile::TempDir, name: &str, body: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let script = root.path().join(name);
+        fs::write(&script, body).expect("script");
+        let mut permissions = fs::metadata(&script).expect("metadata").permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&script, permissions).expect("executable");
+        script
+    }
+
+    const NOOP_PNPM: &str = "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n";
+
+    #[dsh_prelude::tokio::test]
+    async fn hmr_reinstall_is_refused_before_pnpm_runs() {
+        let (root, mut config) = fixture();
+        config.hmr = true;
+        let script = write_executable(
+            &root,
+            "pnpm-refused",
+            "#!/usr/bin/env python3\nimport sys\nsys.exit(3)\n",
+        );
+        config.pnpm_command = script.display().to_string();
+        let profile = config.profile_dir.clone();
+        fs::write(
+            profile.join("package.json"),
+            r#"{"name":"test-profile","dependencies":{"extra":"1.0.0"},"dsh":{"profile":{"bundles":[]}}}"#,
+        )
+        .unwrap();
+        let manager = PluginManager::new(config);
+        for spec in ["extra", "extra@2", "extra@^1.0.0"] {
+            let result = manager.install_bundle(spec, None).await.expect("result");
+            assert_eq!(result.application, ChangeApplication::Failed, "{spec}");
+            assert_eq!(
+                result.error.as_ref().expect("error").code,
+                ManagementErrorCode::AlreadyInstalled,
+                "{spec}"
+            );
+            assert!(!result.changed, "{spec}");
+        }
+        // A local directory whose manifest names the installed package is the same install.
+        let local = root.path().join("local-extra");
+        fs::create_dir_all(&local).unwrap();
+        fs::write(
+            local.join("package.json"),
+            r#"{"name":"extra","version":"2.0.0"}"#,
+        )
+        .unwrap();
+        let result = manager
+            .install_bundle(&format!("link:{}", local.display()), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            result.error.expect("error").code,
+            ManagementErrorCode::AlreadyInstalled
+        );
+        // The SSH form of a saved git dependency matches its HTTP(S) spec.
+        fs::write(
+            profile.join("package.json"),
+            r#"{"name":"test-profile","dependencies":{"saved":"git+ssh://git@git.example/team/sub/plugin.git#v1"},"dsh":{"profile":{"bundles":[]}}}"#,
+        )
+        .unwrap();
+        let result = manager
+            .install_bundle("git+https://git.example/team/sub/plugin.git#v1", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            result.error.expect("error").code,
+            ManagementErrorCode::AlreadyInstalled
+        );
+        // The refusal happens before approvals or pnpm write anything.
+        assert!(!profile.join("pnpm-workspace.yaml").exists());
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn successful_run_without_dependency_change_is_ambiguous_and_restored() {
+        let (root, mut config) = fixture();
+        let profile = config.profile_dir.clone();
+        let original = r#"{"name":"test-profile","dependencies":{"extra":"1.0.0"},"dsh":{"profile":{"bundles":[]}}}"#;
+        fs::write(profile.join("package.json"), original).unwrap();
+        let script = write_executable(&root, "pnpm-noop", NOOP_PNPM);
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let result = manager
+            .install_bundle("extra-long@1", None)
+            .await
+            .expect("result");
+        assert_eq!(result.application, ChangeApplication::Failed);
+        assert_eq!(
+            result.error.as_ref().expect("error").code,
+            ManagementErrorCode::AmbiguousInstall
+        );
+        assert!(!result.changed);
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            original
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn run_that_drops_dependencies_is_ambiguous_and_restores_them() {
+        let (root, mut config) = fixture();
+        let profile = config.profile_dir.clone();
+        let original = r#"{"name":"test-profile","dependencies":{"extra":"1.0.0"},"dsh":{"profile":{"bundles":[]}}}"#;
+        fs::write(profile.join("package.json"), original).unwrap();
+        let script = write_executable(
+            &root,
+            "pnpm-destructive",
+            "#!/usr/bin/env python3\nwith open('package.json', 'w') as target:\n    target.write('{}')\n",
+        );
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let result = manager
+            .install_bundle("unknown", None)
+            .await
+            .expect("result");
+        assert_eq!(
+            result.error.as_ref().expect("error").code,
+            ManagementErrorCode::AmbiguousInstall
+        );
+        // The original dependencies are restored after the ambiguous answer.
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            original
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn repeated_installation_without_hmr_uses_the_saved_dependency() {
+        let (root, mut config) = fixture();
+        config.hmr = false;
+        let profile = config.profile_dir.clone();
+        // The saved dependency names the local directory's package.
+        let local = root.path().join("plugins").join("extra");
+        fs::create_dir_all(&local).unwrap();
+        fs::write(
+            local.join("package.json"),
+            r#"{"name":"extra","version":"1.0.0"}"#,
+        )
+        .unwrap();
+        let recorded = format!("link:{}", local.display());
+        fs::write(
+            profile.join("package.json"),
+            format!(
+                r#"{{"name":"test-profile","dependencies":{{"extra":"{recorded}"}},"dsh":{{"profile":{{"bundles":[]}}}}}}"#
+            ),
+        )
+        .unwrap();
+        // The installed payload is a valid bundle.
+        write_bundle(&root, "extra");
+        write_profile_payload(&root, "extra");
+        let script = write_executable(&root, "pnpm-noop", NOOP_PNPM);
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let result = manager
+            .install_bundle(
+                &format!("link:{}", local.display()),
+                Some(InstallBundleOptions {
+                    enabled: Some(false),
+                    ..InstallBundleOptions::default()
+                }),
+            )
+            .await
+            .expect("result");
+        assert_eq!(
+            result.application,
+            ChangeApplication::RestartRequired,
+            "{result:?}"
+        );
+        assert_eq!(result.bundle.as_deref(), Some("extra"));
+        assert!(!result.changed);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn failed_run_restores_manifest_and_lockfile_across_registry_attempts() {
+        let (root, mut config) = fixture();
+        // Two public registries answer in order, so the run happens twice.
+        config.registry = Some("https://registry.npmjs.org/".into());
+        config.fallback_registries = vec!["https://registry.npmmirror.com".into()];
+        let profile = config.profile_dir.clone();
+        let original = r#"{"name":"test-profile","dependencies":{"extra":"1.0.0"},"dsh":{"profile":{"bundles":[]}}}"#;
+        fs::write(profile.join("package.json"), original).unwrap();
+        let script = write_executable(
+            &root,
+            "pnpm-network",
+            "#!/usr/bin/env python3\nimport json, os, sys\nmanifest = {}\nif os.path.exists('package.json'):\n    with open('package.json') as source: manifest = json.load(source)\nmanifest.setdefault('dependencies', {})['network-gone'] = '1.0.0'\nwith open('package.json', 'w') as target: json.dump(manifest, target)\nwith open('pnpm-lock.yaml', 'w') as target: target.write('lockfileVersion: 99\\n')\nprint('pnpm ERR_PNPM_META_FETCH_FAIL ENOTFOUND registry.npmjs.org')\nsys.exit(42)\n",
+        );
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let result = manager
+            .install_bundle("network-gone@1", None)
+            .await
+            .expect("result");
+        assert_eq!(result.application, ChangeApplication::Failed);
+        assert_eq!(
+            result.error.as_ref().expect("error").code,
+            ManagementErrorCode::OperationError
+        );
+        assert!(
+            result
+                .error
+                .as_ref()
+                .unwrap()
+                .diagnostic
+                .as_deref()
+                .unwrap_or("")
+                .contains("ENOTFOUND"),
+            "{:?}",
+            result.error
+        );
+        let package = result.package_result.as_ref().expect("package result");
+        assert_eq!(package.kind, Some(PluginInstallFailureKind::Network));
+        assert_eq!(
+            result.registries.as_deref(),
+            Some(
+                &[
+                    Some("https://registry.npmjs.org/".into()),
+                    Some("https://registry.npmmirror.com/".into())
+                ][..]
+            ),
+            "{:?}",
+            result.registries
+        );
+        assert_eq!(result.failed_at, Some(FailureLocation::Registry));
+        // Both the pre-existing manifest and the absent lockfile are as they were.
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            original
+        );
+        assert!(
+            !profile.join("pnpm-lock.yaml").exists(),
+            "lockfile created by the failed run must be removed"
+        );
+        assert!(!result.changed);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn preexisting_lockfile_bytes_survive_a_failed_run() {
+        let (root, mut config) = fixture();
+        let profile = config.profile_dir.clone();
+        fs::write(
+            profile.join("package.json"),
+            r#"{"name":"test-profile","dependencies":{},"dsh":{"profile":{"bundles":[]}}}"#,
+        )
+        .unwrap();
+        let lockfile = "lockfileVersion: '6.0'\noriginal: true\n";
+        fs::write(profile.join("pnpm-lock.yaml"), lockfile).unwrap();
+        let script = write_executable(
+            &root,
+            "pnpm-network",
+            "#!/usr/bin/env python3\nimport sys\nwith open('pnpm-lock.yaml', 'w') as target: target.write('clobbered\\n')\nprint('ENOTFOUND')\nsys.exit(42)\n",
+        );
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let result = manager
+            .install_bundle("anything@1", None)
+            .await
+            .expect("result");
+        assert_eq!(result.application, ChangeApplication::Failed);
+        assert_eq!(
+            fs::read_to_string(profile.join("pnpm-lock.yaml")).expect("lockfile"),
+            lockfile
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn cancelling_a_run_restores_the_profile_files() {
+        let (root, mut config) = fixture();
+        let profile = config.profile_dir.clone();
+        let original =
+            r#"{"name":"test-profile","dependencies":{},"dsh":{"profile":{"bundles":[]}}}"#;
+        fs::write(profile.join("package.json"), original).unwrap();
+        let script = write_executable(
+            &root,
+            "pnpm-slow",
+            "#!/usr/bin/env python3\nimport json, time\nwith open('package.json') as source: manifest = json.load(source)\nmanifest.setdefault('dependencies', {})['slow-one'] = '1.0.0'\nwith open('package.json', 'w') as target: json.dump(manifest, target)\ntime.sleep(60)\n",
+        );
+        config.pnpm_command = script.display().to_string();
+        let manager = PluginManager::new(config);
+        let install = {
+            let manager = &manager;
+            async move {
+                manager
+                    .install_bundle(
+                        "slow-one@1",
+                        Some(InstallBundleOptions {
+                            request_id: Some("cancel-me".into()),
+                            ..InstallBundleOptions::default()
+                        }),
+                    )
+                    .await
+            }
+        };
+        dsh_prelude::tokio::pin!(install);
+        // Cancel once the run has written the dependency into the manifest.
+        let mut saw_write = false;
+        for _ in 0..500 {
+            dsh_prelude::tokio::select! {
+                outcome = &mut install => {
+                    panic!("install finished before cancellation: {outcome:?}");
+                }
+                _ = dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+            }
+            if fs::read_to_string(profile.join("package.json"))
+                .unwrap_or_default()
+                .contains("slow-one")
+            {
+                saw_write = true;
+                break;
+            }
+        }
+        assert!(saw_write, "the fake run never wrote the dependency");
+        assert_eq!(
+            manager.cancel_install("cancel-me"),
+            PluginInstallCancellation::Cancelled
+        );
+        let result = install.await.expect("result");
+        assert_eq!(result.application, ChangeApplication::Cancelled);
+        assert!(result.error.is_none(), "{:?}", result.error);
+        assert_eq!(
+            fs::read_to_string(profile.join("package.json")).expect("manifest"),
+            original
+        );
+        assert!(!result.changed);
+    }
+
+    // ---- Oracle-parity test: overridden enablement (item 4) ----
+
+    #[dsh_prelude::tokio::test]
+    async fn overlay_forced_state_reports_the_toggle_as_overridden() {
+        let (root, mut config) = fixture();
+        config.hmr = true;
+        // The live inventory keeps reporting the row as disabled even after the
+        // patch write, as a higher-priority overlay would make it.
+        let mut info = plugin_info();
+        info.enabled = false;
+        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![info])));
+        let manager = PluginManager::new(config)
+            .with_inventory_facade(inventory)
+            .with_hmr(recording_hmr(false));
+        // The row starts out disabled; the forced inventory agrees, so the
+        // saved disable is simply applied.
+        let disabled = manager
+            .set_plugin_enabled("row", false)
+            .await
+            .expect("disable");
+        assert_ne!(disabled.application, ChangeApplication::Overridden);
+        // Enabling is written to the patch but the overlay keeps the row off.
+        let result = manager
+            .set_plugin_enabled("row", true)
+            .await
+            .expect("result");
+        assert_eq!(
+            result.application,
+            ChangeApplication::Overridden,
+            "{result:?}"
+        );
+        assert!(result.changed);
+        let again = manager
+            .set_plugin_enabled("row", true)
+            .await
+            .expect("result");
+        assert_eq!(again.application, ChangeApplication::Overridden);
+        assert!(!again.changed);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn startup_toggle_is_not_overridden_without_hmr() {
+        let (root, mut config) = fixture();
+        config.hmr = false;
+        let mut info = plugin_info();
+        info.enabled = false;
+        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![info])));
+        let manager = PluginManager::new(config).with_inventory_facade(inventory);
+        let result = manager
+            .set_plugin_enabled("row", true)
+            .await
+            .expect("result");
+        assert_ne!(
+            result.application,
+            ChangeApplication::Overridden,
+            "{result:?}"
+        );
+    }
+
+    // ---- Oracle-parity tests: git transport choice (item 5) ----
+
+    struct MappingProbe {
+        ssh_readable: bool,
+        https_readable: bool,
+        seen: Mutex<Vec<String>>,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl GitTransportProbe for MappingProbe {
+        async fn readable(&self, repository: &str) -> bool {
+            self.seen.lock().expect("seen").push(repository.to_owned());
+            if repository.starts_with("ssh://") {
+                self.ssh_readable
+            } else {
+                self.https_readable
+            }
+        }
+    }
+
+    fn git_probe_fixture() -> (tempfile::TempDir, PluginManagerConfig, std::path::PathBuf) {
+        let (root, mut config) = fixture();
+        let log = root.path().join("argv.json");
+        let body = format!(
+            "#!/usr/bin/env python3\nimport json, sys\nwith open(r'{}', 'w') as target: json.dump(sys.argv[1:], target)\nsys.exit(42)\n",
+            log.display()
+        );
+        let script = write_executable(&root, "pnpm-record", &body);
+        config.pnpm_command = script.display().to_string();
+        (root, config, log)
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn self_hosted_git_installs_over_ssh_when_only_ssh_reads() {
+        let (_root, config, log) = git_probe_fixture();
+        let probe = Arc::new(MappingProbe {
+            ssh_readable: true,
+            https_readable: false,
+            seen: Mutex::new(Vec::new()),
+        });
+        let manager = PluginManager::new(config).with_git_transport_probe(probe.clone());
+        manager
+            .install_bundle("git+https://git.example/team/sub/plugin.git#main", None)
+            .await
+            .expect("result");
+        let argv: Vec<String> =
+            serde_json::from_str(&fs::read_to_string(&log).expect("argv log")).expect("argv json");
+        assert_eq!(argv[0], "add");
+        assert_eq!(
+            argv[1],
+            "git+ssh://git@git.example/team/sub/plugin.git#main"
+        );
+        assert_eq!(
+            probe.seen.lock().expect("seen").clone(),
+            vec![
+                "https://git.example/team/sub/plugin.git".to_owned(),
+                "ssh://git@git.example/team/sub/plugin.git".to_owned(),
+            ]
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn self_hosted_git_keeps_https_when_https_reads() {
+        let (_root, config, log) = git_probe_fixture();
+        let probe = Arc::new(MappingProbe {
+            ssh_readable: false,
+            https_readable: true,
+            seen: Mutex::new(Vec::new()),
+        });
+        let manager = PluginManager::new(config).with_git_transport_probe(probe.clone());
+        manager
+            .install_bundle("git+https://git.example/team/sub/plugin.git#main", None)
+            .await
+            .expect("result");
+        let argv: Vec<String> =
+            serde_json::from_str(&fs::read_to_string(&log).expect("argv log")).expect("argv json");
+        assert_eq!(argv[1], "git+https://git.example/team/sub/plugin.git#main");
+        // HTTPS answered, so SSH is never probed.
+        assert_eq!(probe.seen.lock().expect("seen").len(), 1);
+    }
+
+    /// Inventory facade that reports the row as the saved patch wrote it, as
+    /// the live composition would once the reconcile applies the profile.
+    struct PatchReflectingInventory(std::path::PathBuf);
+
+    impl PluginInventoryFacade for PatchReflectingInventory {
+        fn plugin_inventory(&self) -> Vec<PluginInfo> {
+            let text = fs::read_to_string(&self.0).unwrap_or_default();
+            let mut info = plugin_info();
+            if let Some(index) = text.rfind("disabled:") {
+                info.enabled = !text[index..].starts_with("disabled: true");
+            }
+            vec![info]
+        }
     }
 
     #[dsh_prelude::tokio::test]
     async fn plugin_enablement_reconciles_the_saved_profile_lifecycle() {
         let (_root, mut config) = fixture();
         config.hmr = true;
-        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![plugin_info()])));
+        let inventory = Arc::new(PatchReflectingInventory(
+            config.profile_dir.join(PATCH_FILENAME),
+        ));
         let hmr = Arc::new(RecordingHmr {
             calls: Mutex::new(Vec::new()),
             restart: false,

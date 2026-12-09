@@ -55,7 +55,8 @@ fn split_entry(line: &str) -> Option<(String, String)> {
             }
             let end = end?;
             let key = if quote == '"' {
-                serde_json::from_str::<String>(&line[..=end]).unwrap_or_else(|_| line[1..end].to_owned())
+                serde_json::from_str::<String>(&line[..=end])
+                    .unwrap_or_else(|_| line[1..end].to_owned())
             } else {
                 line[1..end].to_owned()
             };
@@ -63,8 +64,9 @@ fn split_entry(line: &str) -> Option<(String, String)> {
         }
         _ => {
             let bytes = line.as_bytes();
-            let at = (0..bytes.len())
-                .find(|&i| bytes[i] == b':' && bytes.get(i + 1).is_none_or(|b| b.is_ascii_whitespace()))?;
+            let at = (0..bytes.len()).find(|&i| {
+                bytes[i] == b':' && bytes.get(i + 1).is_none_or(|b| b.is_ascii_whitespace())
+            })?;
             (line[..at].to_owned(), &line[at..])
         }
     };
@@ -181,13 +183,19 @@ pub fn record_pending_builds(dir: &Path, output: &str) -> Result<Vec<String>, St
     let mut entries = current_entries(dir);
     let known: Vec<String> = entries.iter().map(|(key, _)| key.clone()).collect();
     let mut pending = parse_policy(&fs::read_to_string(policy_path(dir)).unwrap_or_default()).1;
+    let mut added = false;
     for name in blocked_build_names(output) {
         if !known.contains(&name) {
             entries.push((name.clone(), format!("'{UNDECIDED_BUILD}'")));
             pending.push(name);
+            added = true;
         }
     }
-    write_policy(dir, &entries)?;
+    // A run that blocked nothing leaves the profile files exactly as they
+    // were: writing an empty policy would still be a visible change.
+    if added || policy_path(dir).exists() {
+        write_policy(dir, &entries)?;
+    }
     Ok(pending)
 }
 
@@ -215,16 +223,23 @@ mod tests {
     #[test]
     fn keys_containing_colons_round_trip_through_the_policy_file() {
         let dir = tempfile::tempdir().unwrap();
-        let output = "Ignored build scripts: scr-demo@file:../pk/x.tgz, github:owner/repo, esbuild.";
+        let output =
+            "Ignored build scripts: scr-demo@file:../pk/x.tgz, github:owner/repo, esbuild.";
         let first = record_pending_builds(dir.path(), output).unwrap();
         let again = record_pending_builds(dir.path(), "").unwrap();
         assert_eq!(first, again);
-        assert!(first.contains(&"scr-demo@file:../pk/x.tgz".to_owned()), "{first:?}");
+        assert!(
+            first.contains(&"scr-demo@file:../pk/x.tgz".to_owned()),
+            "{first:?}"
+        );
         assert!(first.contains(&"github:owner/repo".to_owned()), "{first:?}");
         approve_builds(dir.path(), &["github:owner/repo".to_owned()]).unwrap();
         let text = std::fs::read_to_string(dir.path().join("pnpm-workspace.yaml")).unwrap();
         assert!(text.contains("\"github:owner/repo\": true"), "{text}");
-        assert!(text.contains("\"scr-demo@file:../pk/x.tgz\": 'ignored-builds'"), "{text}");
+        assert!(
+            text.contains("\"scr-demo@file:../pk/x.tgz\": 'ignored-builds'"),
+            "{text}"
+        );
     }
 
     #[test]

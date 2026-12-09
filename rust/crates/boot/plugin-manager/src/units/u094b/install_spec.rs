@@ -81,7 +81,9 @@ impl InvalidInstallSpecError {
 fn re(pattern: &str) -> Regex {
     static CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Regex>>> =
         std::sync::LazyLock::new(Default::default);
-    let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut cache = CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     cache
         .entry(pattern.to_owned())
         .or_insert_with(|| Regex::new(pattern).unwrap())
@@ -298,6 +300,44 @@ pub fn strip_http_user_info(spec: &str) -> String {
         .into_owned()
 }
 
+/// The hosts pnpm itself clones over either transport, as `hosted-git-info`
+/// knows them; any other HTTP(S) Git host is cloned exactly as written.
+fn known_hosted_git(host: &str) -> bool {
+    matches!(
+        host,
+        "github.com" | "gist.github.com" | "gitlab.com" | "bitbucket.org" | "sourceforge.net"
+    )
+}
+
+/// The SSH form of an HTTP(S) Git spec on a host pnpm has no transport fallback for.
+///
+/// The fragment is copied as written; the SSH form uses SSH's default port, so
+/// the custom port of an HTTPS URL does not carry over. Specs carrying
+/// credentials or a query keep their one transport.
+pub fn ssh_git_spec(spec: &ParsedInstallSpec) -> Option<String> {
+    let ParsedInstallSpec::Git { spec: raw, .. } = spec else {
+        return None;
+    };
+    if !re(r"(?i)^(?:git\+)?https?://").is_match(raw) {
+        return None;
+    }
+    let stripped = re(r"(?i)^git\+").replace(raw, "").into_owned();
+    let url = Url::parse(&stripped).ok()?;
+    if known_hosted_git(&url.host_str()?.to_ascii_lowercase()) {
+        return None;
+    }
+    if !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
+        return None;
+    }
+    let hash = raw.find('#').map(|index| &raw[index..]).unwrap_or("");
+    Some(format!(
+        "git+ssh://git@{}{}{}",
+        url.host_str()?,
+        url.path(),
+        hash
+    ))
+}
+
 fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -415,6 +455,33 @@ mod tests {
             Some("host:2222/a/b#")
         );
         assert_eq!(pinned_git_origin("github:owner/repo#abc"), None);
+    }
+
+    #[test]
+    fn ssh_form_is_only_for_unknown_uncredentialed_http_hosts() {
+        let parsed = parse_install_spec("git+https://git.example.com/org/repo.git#main").unwrap();
+        assert_eq!(
+            ssh_git_spec(&parsed).as_deref(),
+            Some("git+ssh://git@git.example.com/org/repo.git#main")
+        );
+        // The custom HTTPS port does not carry over to SSH's default port.
+        let ported = parse_install_spec("git+https://git.example.com:8443/org/repo.git").unwrap();
+        assert_eq!(
+            ssh_git_spec(&ported).as_deref(),
+            Some("git+ssh://git@git.example.com/org/repo.git")
+        );
+        for known in [
+            "https://github.com/org/repo.git",
+            "git+https://gitlab.com/org/repo.git",
+            "https://bitbucket.org/org/repo.git",
+        ] {
+            let parsed = parse_install_spec(known).unwrap();
+            assert_eq!(ssh_git_spec(&parsed), None, "{known}");
+        }
+        let credentialed = parse_install_spec("https://user@git.example.com/org/repo.git").unwrap();
+        assert_eq!(ssh_git_spec(&credentialed), None);
+        let ssh = parse_install_spec("git+ssh://git@git.example.com/org/repo.git").unwrap();
+        assert_eq!(ssh_git_spec(&ssh), None);
     }
 
     #[test]

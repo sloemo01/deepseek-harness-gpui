@@ -985,7 +985,9 @@ pub async fn run_profile_pnpm(
                         && manifest.bundle().is_some()
                         && let Err(error) = patch_files_validate(&package_dir, &manifest)
                     {
-                        found.push(format!("Cannot validate installed package {name}: Error: {error}"));
+                        found.push(format!(
+                            "Cannot validate installed package {name}: Error: {error}"
+                        ));
                     }
                     let mut candidates = vec![manifest_value(&manifest)];
                     candidates.extend(
