@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use dsh_boot_app_boot::units::u093a::{compose_entries, load_optional_patches, parse_patch_list};
+use dsh_boot_app_boot::units::u093d::{PluginPackages, PluginPackagesConfig};
 use dsh_boot_plugin_manager::units::u094b::manager::{OfficialCatalogFacade, RustOfficialCatalog};
 use dsh_cordis::js_bridge::is_js_expr;
 use serde_json::{Map, Value, json};
@@ -61,6 +62,15 @@ fn embedded_at(path: &[&str]) -> Option<&'static Value> {
 
 fn module_meta(module: &str) -> Option<Value> {
     embedded_at(&["moduleMeta", module]).cloned()
+}
+
+fn package_meta(packages: &PluginPackages, profile_dir: &Path, module: &str) -> Option<Value> {
+    module_meta(module).or_else(|| {
+        let parent = url::Url::from_file_path(profile_dir.join("package.json")).ok()?;
+        packages
+            .meta_of(module, parent.as_str())
+            .and_then(|meta| serde_json::to_value(meta).ok())
+    })
 }
 
 fn bundle_order() -> Vec<String> {
@@ -335,6 +345,7 @@ fn project_composition(
     picker: DirectoryPickerInventoryKind,
 ) -> Result<InventoryProjection, String> {
     let rows = composed_rows(profile_dir)?;
+    let packages = PluginPackages::new(PluginPackagesConfig { resolution: None });
     let mut entries = vec![inventory_entry("include", "cordis:include", true, None)];
     let mut directory_picker_enabled = false;
     for row in &rows {
@@ -356,7 +367,7 @@ fn project_composition(
             &format!("include:{id}"),
             module,
             enabled,
-            module_meta(module),
+            package_meta(&packages, profile_dir, module),
         ));
     }
     if directory_picker_enabled {
@@ -409,7 +420,11 @@ fn project_composition(
                     .map_or(Value::Null, |id| json!(id)),
             );
             object.insert("moduleName".into(), json!(module));
-            insert_if_some(&mut object, "meta", module_meta(module));
+            insert_if_some(
+                &mut object,
+                "meta",
+                package_meta(&packages, profile_dir, module),
+            );
             object.insert("enabled".into(), json!(enabled));
             insert_if_some(&mut object, "condition", condition.map(Value::String));
             object.insert(

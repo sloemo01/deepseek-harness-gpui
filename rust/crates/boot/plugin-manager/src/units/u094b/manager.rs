@@ -3246,7 +3246,7 @@ impl Plugin for PluginManagerPlugin {
         if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
             let packages =
                 ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
-            let parent_url = url::Url::from_directory_path(&profile.dir)
+            let parent_url = url::Url::from_file_path(profile.dir.join("package.json"))
                 .ok()
                 .map(|url| url.to_string());
             manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {

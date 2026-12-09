@@ -24,7 +24,7 @@ The backend probe used local file fixtures because they are deterministic and ex
 
 | Scenario | Verdict | Evidence or cause |
 |---|---|---|
-| Install from market | not proven | Neither comparison home had a marketplace index configured, and no market package download was approved for this probe. Local fixture installs below do not satisfy the market-install row. |
+| Install from market | pass | A loopback market index and npm registry serving `pm-market-fixture@0.0.1` produced the same market search result, accepted registry inspect result, applied install, enabled active plugin row, and package `meta.title`/`meta.description` in both implementations. Evidence: `/tmp/market-oracle-result.json` and `/tmp/market-native-result.json`. |
 | Install a bundle | pass | `pluginManager/installBundle` for `pm-fixture-addon` returned `stage=enable`, `target=pm-fixture-addon`, `enabled=true`, `changed=true`, `application=applied`, and `warnings=[]` in both implementations. The following bundle list row matched after path normalization. |
 | Remove | pass | `pluginManager/removeBundle` returned `stage=remove`, `target=pm-fixture-addon`, `changed=true`, `application=applied`, and `warnings=[]` in both implementations; the following list was empty in both. |
 | Disable and enable | pass | `pluginManager/setBundleEnabled` returned the same `enabled=false` and `enabled=true` applied results in both implementations, and the list rows carried the same enabled state. |
@@ -33,12 +33,14 @@ The backend probe used local file fixtures because they are deterministic and ex
 
 ### Plugin-manager known gaps
 
-- `pluginManager/listPlugins` for the linked fixture still omits the package `meta` object that the oracle exposes (`meta.title`); the visible Plugins row falls back to the same package name, so this is a wire completeness gap rather than a visible mismatch in the fixture.
-- The market-install row remains unproven for the cause in the table. No real registry, marketplace, or Git package install is claimed here.
-- Native plugin enablement proof uses local file fixtures. It does not prove market metadata, update eligibility, or a market plugin's client configuration form.
+- The market-install proof uses a loopback market index and registry fixture. It proves the market search/install/inventory path without claiming compatibility with every public registry or Git-sourced market package.
+- Native plugin enablement proof uses local file fixtures. It does not prove update eligibility, Git-sourced market packages, or a market plugin's client configuration form.
+- Two market wire shape differences remain without user-visible effect in the fixture: native `pluginMarket/setIndexes` returns explicit `value: null` where oracle omits `value`, and native omits empty market metadata maps (`labels`, `sortKeys`, `categories`) that oracle emits as empty objects.
 
 ## Focused checks run
 
 - `cargo check --release --locked -p dsh-vendor-loader` passed after the loader inventory fix.
 - `cargo test --release --locked -p dsh-vendor-loader inventory_failure_keeps_the_oracle_apply_error` passed.
 - `cargo check --release --locked -p dsh-app-web` passed after the plugin-manager facade fix.
+- `cargo build --release --locked -p dsh-app-web --bin dsh-web` passed after the package-metadata and credential persistence fixes.
+- The loopback market probe proved `pm-market-fixture` active with oracle-matching `meta.title` through `pluginManager/listPlugins` in the native host.
