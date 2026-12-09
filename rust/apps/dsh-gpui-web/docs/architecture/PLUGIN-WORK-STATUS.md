@@ -121,9 +121,20 @@ Ledger `tools/vm-harness/g9/recheck-g10-r2.jsonl`; analysis `g10-r2-analysis.jso
 - **hello-publisher selector discrepancy recorded.** `dsh-hello-publisher` is not in the 115 valid goal-9 rows; it is a reserve-recheck row. Its fix (322ddc252) was proven separately in `recheck-c1.jsonl`. Only helloworld was in-set to improve, and it did.
 - **Not proven here:** fork-tree behavior (probe5), the four stable mismatches, all parity scenarios beyond entry state, client halves, tool execution.
 
+### Goal 10 step 2a: sessionController worker projection and behavioral proof (done 2026-12-09)
+
+Commits a317d99c6 (worker projection) and 90349744e (probe5 harness).
+
+- Worker projection: exactly `list`, `projections`, `rename`; `inspect` absent, matching the oracle. Lazy install on first lookup; cancellation is worker-local. Focused worker-module test passes; full js_bridge suite 34/34.
+- Base proof on the new binary (`c1_base.sh native-base-c4.json c6`): 249/249 default, 249/249 classifier, tools diff empty in both modes; the five probe-c rows shift only in classifier mode, as expected.
+- **probe5 behavioral proof, oracle vs native in the packaged app:** identical method surface on both sides; missing-session projections return `null` on both; rename on a missing session errors semantically equal (`session "…" not found`). Native `list` returns real session data end-to-end through the bridge.
+- Recorded differences (not fixed): native wire errors carry a `session/unavailable:` prefix the oracle does not print; a `list`/`projections` call made during host-backend composition fails with `sessionController backend is temporarily unavailable…` and the caller must retry — the oracle host has no such window. fork-tree tolerates both (it retries nothing but only reads sessions on use, after boot).
+- **inspect discrepancy settled with evidence:** fork-tree calls `sessions.inspect(sessionId)` only inside `titleOf()` as a try/catch fallback after `projections` fails to yield a title. The oracle never had `inspect`; the call throws there too and the catch swallows it identically. Matching the exact oracle surface is the correct parity behavior.
+- Not proven: a fork-tree-driven rename in a live packaged session (goal 10.6 fork scenarios); `parentSessionId`/`origin` in native list items for actual forks.
+
 ## Resume here
 
-Goal 10 step 1 is done: the baseline re-run is measured at 111/115 compatible with zero regressions and every transition explained. Next is step 2: validate and commit the prepared `wt-next` work — first the `sessionController` worker projection (`node_worker.rs`) with its focused worker tests as its own commit, then the probe5 harness fixes (the output-path glob and the backend-starting retry matcher were both broken and are fixed in the worktree) and the oracle-vs-native behavioral probe, then `settings.rs` navigation as a separate commit. Never mix the worker projection with the settings commit.
+Goal 10 steps 1 and 2a are done: baseline measured, worker projection committed and behaviorally proven in the packaged app. Next is step 2b: validate the `settings.rs` oracle-like navigation patch in `wt-next` independently and commit it separately. Then step 2c: the packaged proof matrix for the eight item-1 commits plus the step-0 commits, then the parity surfaces 10.1–10.8 with their scenario tables.
 
 ## To do, in order
 
