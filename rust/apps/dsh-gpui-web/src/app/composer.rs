@@ -27,8 +27,69 @@ use crate::transport::{self, Mux, UnaryFailure};
 
 const FOLLOW: &str = "session/follow";
 const MAX_PROMPT_BYTES: usize = 64 * 1024;
+/// Oracle initial history: at least 50 append-origin user/assistant messages
+/// across two Turn starts, hard-capped at 500 messages by the Host pager.
+const HISTORY_MIN_MESSAGES: usize = 50;
+const HISTORY_MIN_TURNS: usize = 2;
+const HISTORY_MAX_MESSAGES: usize = 500;
 /// Pixels laid out above and below the transcript viewport.
 const TRANSCRIPT_OVERDRAW: f32 = 512.0;
+
+fn initial_history_request(address: Value) -> Value {
+    json!({
+        "address": address,
+        "maxMessages": HISTORY_MAX_MESSAGES,
+        "turnWindow": {
+            "minMessages": HISTORY_MIN_MESSAGES,
+            "minTurns": HISTORY_MIN_TURNS,
+        },
+    })
+}
+
+fn initial_follow_request(address: Value) -> Value {
+    let mut request = initial_history_request(address);
+    if let Some(object) = request.as_object_mut() {
+        object.insert("activate".into(), json!(true));
+        object.insert("assistantStream".into(), json!(true));
+        object.insert("compactDurableStreams".into(), json!(true));
+    }
+    request
+}
+
+#[cfg(test)]
+mod history_window_tests {
+    use super::{initial_follow_request, initial_history_request};
+    use serde_json::json;
+
+    #[test]
+    fn initial_history_uses_the_oracle_turn_window_and_hard_cap() {
+        let address = json!({"kind": "session", "sessionId": "session-1"});
+        assert_eq!(
+            initial_history_request(address.clone()),
+            json!({
+                "address": address,
+                "maxMessages": 500,
+                "turnWindow": {"minMessages": 50, "minTurns": 2},
+            })
+        );
+    }
+
+    #[test]
+    fn initial_follow_pairs_the_oracle_window_with_live_stream_options() {
+        let address = json!({"kind": "session", "sessionId": "session-1"});
+        assert_eq!(
+            initial_follow_request(address.clone()),
+            json!({
+                "address": address,
+                "activate": true,
+                "assistantStream": true,
+                "compactDurableStreams": true,
+                "maxMessages": 500,
+                "turnWindow": {"minMessages": 50, "minTurns": 2},
+            })
+        );
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1102,13 +1163,7 @@ impl Hero {
         let target = window.to_async(cx);
         let failed_target = target.clone();
         let args = json!({
-            "request": {
-                "address": self.subagents.wire_address(&id),
-                "activate": true,
-                "assistantStream": true,
-                "compactDurableStreams": true,
-                "maxMessages": 8,
-            }
+            "request": initial_follow_request(self.subagents.wire_address(&id)),
         });
         let result = Mux::open(
             &[(FOLLOW, args)],
@@ -1181,7 +1236,7 @@ impl Hero {
         cx.spawn_in(window, async move |this, cx| {
             let page = transport::unary::<Value>(
                 "session/events",
-                json!({ "request": { "address": address, "maxMessages": 8 } }),
+                json!({ "request": initial_history_request(address) }),
             )
             .await;
             let _ = this.update(cx, |this, cx| {
