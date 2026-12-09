@@ -6820,6 +6820,9 @@ function makeSessionControllerProjection() {
     modelCatalog() {
       return hostServiceCall('sessionController/modelCatalog', {});
     },
+    initializeDefaultModel() {
+      return hostServiceCall('sessionController/initializeDefaultModel', {});
+    },
     state(request, signal) {
       return withLocalCancellation(() => hostServiceCall('sessionController/state', request), signal);
     },
@@ -9985,7 +9988,7 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'resolveAgent', 'search', 'selectModel', 'state', 'updateQueue', 'wait'])
+  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'initializeDefaultModel', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'resolveAgent', 'search', 'selectModel', 'state', 'updateQueue', 'wait'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'

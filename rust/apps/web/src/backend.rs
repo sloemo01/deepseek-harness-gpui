@@ -28,8 +28,9 @@ use dsh_api_remotes::units::u010b::events::{
     EmitEventError, EmitListener, EventListenerDisposer, HostEventRegistry, WaterfallListener,
 };
 use dsh_api_session_controller::units::u002::catalog::{
-    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
-    build_model_catalog,
+    ConfigurableProviderSettings, CredentialsFacade, LlmModelListEntry, LlmRegistryFacade,
+    LlmResolvedModel, LlmResolvedReasoning, SettingsFacade, build_model_catalog,
+    has_provider_api_key,
 };
 use dsh_api_session_controller::units::u002::suggestions::{
     PromptSuggestion, PromptSuggestionBackend, PromptSuggestionConfig, PromptSuggestionRequest,
@@ -8257,6 +8258,79 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .map_err(remote_failure_text)
     }
 
+    async fn initialize_default_model(&self) -> Result<Value, String> {
+        // The oracle keeps the existing default when any non-account provider
+        // has a configured API key, otherwise it saves the first available
+        // deepseek-account catalog model as the selection.
+        let settings_facade = BridgeSettingsFacade {
+            state: self.backend.settings.state.clone(),
+        };
+        let credentials_facade = BridgeCredentialsFacade {
+            provider: self.backend.credentials.provider.clone(),
+        };
+        let configurable: Vec<ConfigurableProviderSettings> = self
+            .backend
+            .profile_llm
+            .as_ref()
+            .map(|llm| {
+                llm.list_configurable_providers()
+                    .iter()
+                    .map(|row| ConfigurableProviderSettings {
+                        provider: row.provider.clone(),
+                        settings_ns: row.settings_ns.clone(),
+                        settings_path: row.settings_path.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let keyed = has_provider_api_key(
+            Some(&settings_facade),
+            Some(&credentials_facade),
+            &configurable,
+        )
+        .await
+        .map_err(|error| remote_error_text(&error))?;
+        if keyed {
+            return Ok(Value::Null);
+        }
+        let default = self.backend.default_model_service.current_model();
+        let catalog = build_model_catalog(self.backend.model_registry.as_ref(), &default).await;
+        let provider = "deepseek-account";
+        let model = catalog
+            .groups
+            .iter()
+            .find(|group| group.id == provider)
+            .and_then(|group| group.models.first())
+            .ok_or_else(|| {
+                remote_error_text(&dsh_api_session_controller::units::u002::error::RemoteError::new(
+                    "session/provider-models-unavailable",
+                    format!("provider \"{provider}\" has no available models"),
+                    serde_json::json!({ "provider": provider }),
+                ))
+            })?;
+        let selection = dsh_api_session_controller::units::u002::wire::ModelSelection {
+            provider: provider.to_owned(),
+            model: model.id.clone(),
+            reasoning_effort: model
+                .reasoning
+                .as_ref()
+                .and_then(|reasoning| reasoning.default_effort.clone()),
+        };
+        dsh_api_session_controller::units::u002::commands::AgentDefaultModelFacade::save_selection(
+            self.backend.default_model_service.as_ref(),
+            selection,
+        )
+        .await
+            .map_err(|message| {
+                remote_error_text(&dsh_api_session_controller::units::u002::error::RemoteError::new(
+                    "gateway/internal",
+                    message,
+                    serde_json::json!({}),
+                ))
+            })?;
+        Ok(Value::Null)
+    }
+
     async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
         match self.backend.session_agents.resolve_agent(&session_id).await {
             Ok(_facade) => {
@@ -8478,6 +8552,61 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
 /// Coded failures cross the worker bridge as a JSON envelope so the worker
 /// can rebuild an `Error` carrying the oracle's `code` and `data`, exactly as
 /// a `RemoteError` behaves in the oracle's in-process service calls.
+/// `SettingsFacade` over the backend's JSON settings state; secrets are never
+/// read because the provider scan only inspects `apiKeyEnv` references, exactly
+/// like the oracle's redacted read.
+struct BridgeSettingsFacade {
+    state: Arc<SyncMutex<Value>>,
+}
+
+impl SettingsFacade for BridgeSettingsFacade {
+    fn describe_redacted(&self) -> Vec<(String, Value)> {
+        self.state
+            .lock()
+            .expect("settings state poisoned")
+            .as_object()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// `CredentialsFacade` over the local credential provider store.
+struct BridgeCredentialsFacade {
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+#[async_trait]
+impl CredentialsFacade for BridgeCredentialsFacade {
+    async fn configured(&self, credential_ref: &str) -> bool {
+        let Ok(reference) = CredentialRef::new(credential_ref) else {
+            return false;
+        };
+        dsh_credentials_credentials::units::u007a::CredentialProvider::describe(
+            self.provider.as_ref(),
+            &reference,
+        )
+        .await
+        .map(|info| info.configured)
+        .unwrap_or(false)
+    }
+}
+
+/// Encode a u002 `RemoteError` in the same worker-codable envelope the
+/// `RemoteFailure` path uses.
+fn remote_error_text(error: &dsh_api_session_controller::units::u002::error::RemoteError) -> String {
+    serde_json::json!({
+        "code": error.code,
+        "message": error.message,
+        "data": error.details,
+    })
+    .to_string()
+}
+
 fn remote_failure_text(error: RemoteFailure) -> String {
     serde_json::json!({
         "code": error.code,

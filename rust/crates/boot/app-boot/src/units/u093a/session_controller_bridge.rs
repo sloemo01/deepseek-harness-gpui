@@ -149,6 +149,10 @@ pub trait SessionControllerBackend: Send + Sync {
 
     async fn model_catalog(&self) -> Result<Value, String>;
 
+    /// Select the first available account model when no provider API key is
+    /// configured; the oracle retains the existing default otherwise.
+    async fn initialize_default_model(&self) -> Result<Value, String>;
+
     /// Resolve or resume one ordinary Session. The oracle returns a tagged
     /// result rather than throwing, so the success value is either
     /// `{"agent": facts}` or `{"error": {code, message, details}}`.
@@ -271,6 +275,10 @@ impl SessionControllerBridgeService {
 
     pub async fn model_catalog(&self) -> Result<Value, String> {
         self.backend_parked().await.model_catalog().await
+    }
+
+    pub async fn initialize_default_model(&self) -> Result<Value, String> {
+        self.backend_parked().await.initialize_default_model().await
     }
 
     pub async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
@@ -449,6 +457,7 @@ impl SessionControllerBridgeHandler {
                 self.service.events(request).await
             }
             "modelCatalog" => self.service.model_catalog().await,
+            "initializeDefaultModel" => self.service.initialize_default_model().await,
             "resolveAgent" => {
                 let session_id = params
                     .get("sessionId")
@@ -644,6 +653,10 @@ mod tests {
 
         async fn model_catalog(&self) -> Result<Value, String> {
             Ok(json!({"groups": []}))
+        }
+
+        async fn initialize_default_model(&self) -> Result<Value, String> {
+            Ok(Value::Null)
         }
 
         async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
