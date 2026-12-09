@@ -6818,6 +6818,40 @@ function makeSessionControllerProjection() {
     modelCatalog() {
       return hostServiceCall('sessionController/modelCatalog', {});
     },
+    follow: streamGenerator('follow'),
+    control: streamGenerator('control'),
+    observeEvent: streamGenerator('observeEvent'),
+    observeProjections: streamGenerator('observeProjections'),
+    observeState: streamGenerator('observeState'),
+  };
+}
+
+// Oracle streaming methods are async generators: calling them performs no
+// work, validation failures reject the first next(), abort settles the
+// parked pull locally, and return() closes the host stream. The pull
+// transport mirrors that exactly: the generator body opens on first pull,
+// batches arrive frame-order intact, and the finally close is fire-and-forget.
+function streamGenerator(operation) {
+  return async function* streamMethod(request, signal) {
+    const opened = await withLocalCancellation(
+      () => hostServiceCall(`sessionController/${operation}`, request ?? {}),
+      signal,
+    );
+    const streamId = opened.streamId;
+    try {
+      for (;;) {
+        if (signal?.aborted) return;
+        const batch = await withLocalCancellation(
+          () => hostServiceCall('sessionController/stream/next', { streamId }),
+          signal,
+        );
+        for (const frame of batch.frames ?? []) yield frame;
+        if (batch.error) throw nativeServiceError(batch.error);
+        if (batch.done) return;
+      }
+    } finally {
+      hostServiceCall('sessionController/stream/close', { streamId }).catch(() => {});
+    }
   };
 }
 
@@ -9921,7 +9955,7 @@ try {
       || serviceOwners.get('sessionController') !== 'bridge-projection') {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
-  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'create', 'events', 'fork', 'list', 'modelCatalog', 'page', 'projections', 'prompt', 'rename', 'search', 'selectModel', 'updateQueue'])
+  if (!sameJson(Object.keys(controller).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'search', 'selectModel', 'updateQueue'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'

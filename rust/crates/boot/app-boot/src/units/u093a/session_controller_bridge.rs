@@ -18,8 +18,11 @@
 //! oracle cancellation signal cannot cross the JSON transport; cancellation
 //! remains worker-local, as it is for the other host-service projections.
 
-use std::sync::{Arc, OnceLock};
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
+use dsh_api_session_controller::units::u003::remote::CancelToken;
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionCancelRequest, SessionCreateRequest, SessionForkRequest,
     SessionPageRequest, SessionProjectionsRequest, SessionPromptRequest, SessionRenameRequest,
@@ -33,6 +36,82 @@ use dsh_prelude::serde_json::{self, Value};
 pub const SESSION_CONTROLLER_SERVICE_KEY: &str = "sessionController";
 
 const PREFIX: &str = "sessionController/";
+
+/// Upper bound on one pulled batch. Batches cap by bytes, never frame count:
+/// a `follow` opening snapshot can be megabytes on one frame, and such a
+/// frame always ships alone, exactly matching the oracle transport where one
+/// iteration yields one value regardless of size.
+const STREAM_BATCH_BYTE_CAP: usize = 1024 * 1024;
+
+/// One host-side stream: an unbounded frame queue with a terminal state,
+/// mirroring the oracle's unbounded `ControlQueue` semantics. Frames are
+/// never dropped silently; a worker that stops pulling simply leaves the
+/// queue growing until it closes or the worker exit sweep runs.
+pub struct StreamEntry {
+    state: Mutex<StreamEntryState>,
+    notify: tokio::sync::Notify,
+    close_token: CancelToken,
+}
+
+struct StreamEntryState {
+    frames: VecDeque<Value>,
+    terminal: Option<Result<(), String>>,
+}
+
+impl StreamEntry {
+    fn new() -> Self {
+        Self {
+            state: Mutex::new(StreamEntryState {
+                frames: VecDeque::new(),
+                terminal: None,
+            }),
+            notify: tokio::sync::Notify::new(),
+            close_token: CancelToken::new(),
+        }
+    }
+}
+
+/// Producing end handed to the backend when it opens a stream. The pump the
+/// backend spawns pushes frames and settles exactly one terminal state.
+pub struct StreamSink {
+    entry: Arc<StreamEntry>,
+}
+
+impl StreamSink {
+    pub fn push(&self, frame: Value) {
+        let mut state = self.entry.state.lock().unwrap();
+        if state.terminal.is_some() {
+            return;
+        }
+        state.frames.push_back(frame);
+        drop(state);
+        self.entry.notify.notify_one();
+    }
+
+    pub fn end(&self) {
+        self.settle(Ok(()));
+    }
+
+    pub fn error(&self, text: String) {
+        self.settle(Err(text));
+    }
+
+    fn settle(&self, outcome: Result<(), String>) {
+        let mut state = self.entry.state.lock().unwrap();
+        if state.terminal.is_some() {
+            return;
+        }
+        state.terminal = Some(outcome);
+        drop(state);
+        self.entry.notify.notify_waiters();
+    }
+
+    /// Cancelled when the worker closes the stream; backend pumps must stop.
+    pub fn close_token(&self) -> CancelToken {
+        self.entry.close_token.clone()
+    }
+}
+
 const BACKEND_STARTING: &str =
     "sessionController backend is temporarily unavailable while the host backend is starting";
 
@@ -71,6 +150,18 @@ pub trait SessionControllerBackend: Send + Sync {
     async fn events(&self, request: SessionPageRequest) -> Result<Value, String>;
 
     async fn model_catalog(&self) -> Result<Value, String>;
+
+    /// Open one streaming operation, pumping frames into `sink` until the
+    /// stream ends, errors, or the sink's close token cancels. Validation
+    /// failures surface as the returned error so they reject the worker's
+    /// first pull, exactly as the oracle's async generators reject the first
+    /// `next()`.
+    async fn open_stream(
+        &self,
+        operation: &str,
+        request: Value,
+        sink: StreamSink,
+    ) -> Result<(), String>;
 }
 
 /// Native `sessionController` service object published before activation.
@@ -83,6 +174,8 @@ pub trait SessionControllerBackend: Send + Sync {
 #[derive(Default)]
 pub struct SessionControllerBridgeService {
     backend: OnceLock<Arc<dyn SessionControllerBackend>>,
+    streams: Mutex<HashMap<String, Arc<StreamEntry>>>,
+    stream_counter: AtomicU64,
 }
 
 impl SessionControllerBridgeService {
@@ -158,6 +251,106 @@ impl SessionControllerBridgeService {
     pub async fn model_catalog(&self) -> Result<Value, String> {
         self.backend()?.model_catalog().await
     }
+
+    /// Open one streaming operation. The oracle's async generators validate
+    /// on the first pull, so validation failures reject this open call and
+    /// the worker's generator surfaces them from its first `next()`.
+    pub async fn open_stream(&self, operation: &str, request: Value) -> Result<Value, String> {
+        let backend = self.backend()?.clone();
+        let entry = Arc::new(StreamEntry::new());
+        let sink = StreamSink {
+            entry: Arc::clone(&entry),
+        };
+        backend.open_stream(operation, request, sink).await?;
+        let id = format!(
+            "stream-{}",
+            self.stream_counter.fetch_add(1, Ordering::SeqCst)
+        );
+        self.streams
+            .lock()
+            .unwrap()
+            .insert(id.clone(), entry);
+        Ok(serde_json::json!({ "streamId": id }))
+    }
+
+    /// Long-poll one batch: parks until at least one frame is queued or the
+    /// stream terminates, then drains everything ready within the byte cap.
+    /// A single oversize frame always ships alone.
+    pub async fn stream_next(&self, stream_id: &str) -> Result<Value, String> {
+        let Some(entry) = self.streams.lock().unwrap().get(stream_id).cloned() else {
+            // An unknown stream is over, not an error: close and pull race,
+            // and the oracle iterator simply completes.
+            return Ok(serde_json::json!({ "frames": [], "done": true }));
+        };
+        loop {
+            let notified = entry.notify.notified();
+            {
+                let mut state = entry.state.lock().unwrap();
+                if !state.frames.is_empty() {
+                    let mut frames = Vec::new();
+                    let mut bytes = 0usize;
+                    while let Some(front) = state.frames.pop_front() {
+                        bytes += front.to_string().len();
+                        frames.push(front);
+                        if bytes >= STREAM_BATCH_BYTE_CAP {
+                            break;
+                        }
+                        if state.frames.is_empty() {
+                            break;
+                        }
+                    }
+                    let terminal = if state.frames.is_empty() {
+                        state.terminal.as_ref().map(|outcome| match outcome {
+                            Ok(()) => Ok(()),
+                            Err(text) => Err(text.clone()),
+                        })
+                    } else {
+                        None
+                    };
+                    let mut result = serde_json::json!({ "frames": frames, "done": false });
+                    if let Some(outcome) = terminal {
+                        match outcome {
+                            Ok(()) => {
+                                result["done"] = Value::Bool(true);
+                            }
+                            Err(text) => {
+                                result["error"] = Value::String(text);
+                            }
+                        }
+                    }
+                    return Ok(result);
+                }
+                if let Some(outcome) = state.terminal.as_ref() {
+                    return Ok(match outcome {
+                        Ok(()) => serde_json::json!({ "frames": [], "done": true }),
+                        Err(text) => serde_json::json!({ "frames": [], "error": text }),
+                    });
+                }
+            }
+            notified.await;
+        }
+    }
+
+    /// Close one stream: idempotent, resolves any parked pull as done, and
+    /// cancels the backend pump. The frames queued so far are discarded,
+    /// matching the oracle's queue drop on abort.
+    pub fn stream_close(&self, stream_id: &str) {
+        let entry = self.streams.lock().unwrap().remove(stream_id);
+        if let Some(entry) = entry {
+            entry.close_token.cancel();
+            entry.notify.notify_waiters();
+        }
+    }
+
+    /// End every stream, used when the owning worker exits.
+    pub fn sweep_streams(&self) {
+        let entries: Vec<Arc<StreamEntry>> =
+            self.streams.lock().unwrap().drain().map(|(_, e)| e).collect();
+        for entry in entries {
+            entry.close_token.cancel();
+            entry.notify.notify_waiters();
+        }
+    }
 }
 
 /// Host-side owner of worker `sessionController` projection operations.
@@ -223,6 +416,22 @@ impl SessionControllerBridgeHandler {
                 self.service.events(request).await
             }
             "modelCatalog" => self.service.model_catalog().await,
+            "follow" | "control" | "observeEvent" | "observeProjections" | "observeState" => {
+                self.service.open_stream(method, params).await
+            }
+            "stream/next" => {
+                let stream_id = params
+                    .get("streamId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "stream/next requires streamId".to_owned())?;
+                self.service.stream_next(stream_id).await
+            }
+            "stream/close" => {
+                if let Some(stream_id) = params.get("streamId").and_then(Value::as_str) {
+                    self.service.stream_close(stream_id);
+                }
+                Ok(Value::Null)
+            }
             other => Err(format!("unknown sessionController operation {other}")),
         }
     }
@@ -384,6 +593,21 @@ mod tests {
         async fn model_catalog(&self) -> Result<Value, String> {
             Ok(json!({"groups": []}))
         }
+
+        async fn open_stream(
+            &self,
+            operation: &str,
+            _request: Value,
+            sink: StreamSink,
+        ) -> Result<(), String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(json!({"op": "openStream", "operation": operation}));
+            sink.push(json!({"frame": 1}));
+            sink.end();
+            Ok(())
+        }
     }
 
     fn harness() -> (
@@ -475,6 +699,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stream_transport_pulls_batches_and_terminates() {
+        let (service, handler, _backend) = harness();
+        let opened = handler
+            .call("sessionController/follow", json!({"address": {"sessionId": "s-1"}}))
+            .await
+            .expect("open succeeds")
+            .expect("operation is ours");
+        let stream_id = opened["streamId"].as_str().unwrap().to_owned();
+
+        // The mock pump pushed one frame and ended; the first pull must carry
+        // the frame and completion in one batch.
+        let batch = handler
+            .call("sessionController/stream/next", json!({"streamId": stream_id}))
+            .await
+            .expect("pull succeeds")
+            .expect("operation is ours");
+        assert_eq!(batch["frames"], json!([{"frame": 1}]));
+        assert_eq!(batch["done"], json!(true));
+
+        // Close is idempotent and unknown streams pull as done, never error.
+        handler
+            .call("sessionController/stream/close", json!({"streamId": stream_id}))
+            .await
+            .expect("close succeeds");
+        handler
+            .call("sessionController/stream/close", json!({"streamId": stream_id}))
+            .await
+            .expect("second close is idempotent");
+        let unknown = handler
+            .call("sessionController/stream/next", json!({"streamId": "stream-never"}))
+            .await
+            .expect("unknown pull succeeds")
+            .expect("operation is ours");
+        assert_eq!(unknown, json!({"frames": [], "done": true}));
+        let _ = service;
+    }
+
     async fn foreign_and_unknown_operations_are_not_session_controller_methods() {
         let (_service, handler, _backend) = harness();
         assert_eq!(

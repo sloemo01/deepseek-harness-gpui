@@ -8225,6 +8225,58 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
         encode(build_model_catalog(self.backend.model_registry.as_ref(), &default).await)
             .map_err(remote_failure_text)
     }
+
+    async fn open_stream(
+        &self,
+        operation: &str,
+        request: Value,
+        sink: dsh_boot_app_boot::units::u093a::session_controller_bridge::StreamSink,
+    ) -> Result<(), String> {
+        let stream = match operation {
+            "follow" => {
+                let request: SessionFollowRequest = serde_json::from_value(request)
+                    .map_err(|error| format!("invalid follow request: {error}"))?;
+                self.backend
+                    .session_follow_stream(request)
+                    .await
+                    .map_err(remote_failure_text)?
+            }
+            "control" => self
+                .backend
+                .session_control_stream()
+                .await
+                .map_err(remote_failure_text)?,
+            other => {
+                return Err(format!(
+                    "sessionController stream operation {other} is not yet composed"
+                ))
+            }
+        };
+        let close = sink.close_token();
+        tokio::spawn(async move {
+            tokio::pin!(stream);
+            loop {
+                tokio::select! {
+                    _ = close.cancelled() => break,
+                    item = stream.next() => {
+                        match item {
+                            Some(Ok(Some(frame))) => sink.push(frame),
+                            Some(Ok(None)) => {}
+                            Some(Err(failure)) => {
+                                sink.error(remote_failure_text(failure));
+                                return;
+                            }
+                            None => {
+                                sink.end();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        Ok(())
+    }
 }
 
 /// Coded failures cross the worker bridge as a JSON envelope so the worker
