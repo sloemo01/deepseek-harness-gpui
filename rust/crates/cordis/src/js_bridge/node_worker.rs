@@ -2620,6 +2620,7 @@ const GUARD_FS_SHIM_METHODS = [
   'readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'realpathSync', 'accessSync',
   'readFile', 'readdir', 'stat', 'lstat', 'realpath', 'access',
 ];
+const GUARD_FS_PROMISES_METHODS = ['readFile', 'readdir', 'stat', 'lstat', 'realpath', 'access'];
 
 function buildFsGuardShimSource(methods, spec) {
   const lines = [
@@ -2642,16 +2643,20 @@ function buildFsGuardShimSource(methods, spec) {
 
 function installFsGuard() {
   let fsShimHref;
+  let promisesShimHref;
   try {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-fs-guard-'));
     const fsShimPath = path.join(dir, 'fs-guard.mjs');
+    const promisesShimPath = path.join(dir, 'fs-promises-guard.mjs');
     fs.writeFileSync(fsShimPath, buildFsGuardShimSource(GUARD_FS_SHIM_METHODS, 'node:fs'), { mode: 0o600 });
+    fs.writeFileSync(promisesShimPath, buildFsGuardShimSource(GUARD_FS_PROMISES_METHODS, 'node:fs/promises'), { mode: 0o600 });
     process.once('exit', () => {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {
         // Best-effort shutdown cleanup, same contract as the electron shim.
       }
     });
     fsShimHref = pathToFileURL(fsShimPath).href;
+    promisesShimHref = pathToFileURL(promisesShimPath).href;
   } catch (error) {
     writeErr('dsh: fs guard shim materialization failed:', error?.message ?? error);
     return;
@@ -2664,6 +2669,10 @@ function installFsGuard() {
           // the redirect recurses forever.
           if ((specifier === 'fs' || specifier === 'node:fs') && context.parentURL !== fsShimHref) {
             return { url: fsShimHref, shortCircuit: true };
+          }
+          if ((specifier === 'fs/promises' || specifier === 'node:fs/promises')
+            && context.parentURL !== fsShimHref && context.parentURL !== promisesShimHref) {
+            return { url: promisesShimHref, shortCircuit: true };
           }
           return next(specifier, context);
         },
