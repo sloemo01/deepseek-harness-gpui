@@ -227,6 +227,12 @@ pub struct NodeJsBridgeDiet {
 }
 
 impl NodeJsBridgeDiet {
+    /// Activity of every registered lazy target for host cool/recycle
+    /// decisions, forwarded from the wrapped bridge.
+    pub fn lazy_target_activity(&self) -> Vec<(String, dsh_cordis::js_bridge::JsLazyTargetActivity)> {
+        self.inner.lazy_target_activity()
+    }
+
     pub fn new(inner: Arc<NodeJsBridge>) -> Self {
         let late_violations = Arc::new(LateViolationState::default());
         inner.add_host_service_handler(Arc::new(LateViolationWorkerEvents {
@@ -664,6 +670,7 @@ impl JsBridge for NodeJsBridgeDiet {
     fn unregister_lazy_target(&self, target: &str) {
         self.inner.unregister_lazy_target(target)
     }
+
 
     async fn activate_plugin(
         &self,

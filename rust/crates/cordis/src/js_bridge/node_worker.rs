@@ -370,6 +370,20 @@ impl NodeJsBridge {
             .expect("js activation policy poisoned") = Some(policy);
     }
 
+    /// Activity of every registered lazy target for host cool/recycle
+    /// decisions: `(target, activity)` pairs in no particular order.
+    pub fn lazy_target_activity(&self) -> Vec<(String, super::JsLazyTargetActivity)> {
+        self.lazy_targets
+            .lock()
+            .map(|targets| {
+                targets
+                    .iter()
+                    .map(|(target, row)| (target.clone(), row.activity()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Invoke one worker-owned callback operation (for example
     /// `invokeAuthorizationFlow`) and return its result or error message.
     pub async fn invoke_worker_callback(
@@ -534,6 +548,7 @@ impl NodeJsBridge {
         let extra_host_service_handlers = self.extra_host_service_handlers.clone();
         let upgrade_sockets = self.upgrade_sockets.clone();
         let notify_handler = self.notify_handler.clone();
+        let lazy_targets = self.lazy_targets.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -544,6 +559,20 @@ impl NodeJsBridge {
             // this budget is a transport fault handled exactly like worker
             // death: every pending request fails and the caller retires the
             // worker.
+            // Worker exit invalidates every live lazy activation: the rows
+            // return to their stand-ins and re-wake into the fresh worker on
+            // next use instead of translating to dead callback ids.
+            async fn reset_lazy_targets(
+                targets: &Arc<std::sync::Mutex<HashMap<String, Arc<dyn super::JsLazyTarget>>>>,
+            ) {
+                let targets: Vec<Arc<dyn super::JsLazyTarget>> = targets
+                    .lock()
+                    .map(|targets| targets.values().cloned().collect())
+                    .unwrap_or_default();
+                for target in targets {
+                    target.reset_for_worker_exit().await;
+                }
+            }
             let mut lines = BufReader::new(stdout);
             let mut line: Vec<u8> = Vec::new();
             let mut overlong = false;
@@ -559,6 +588,7 @@ impl NodeJsBridge {
                                 &extra_host_service_handlers,
                                 &host_service_handler,
                             );
+                            reset_lazy_targets(&lazy_targets).await;
                             reader_pending.lock().await.clear();
                             return;
                         }
@@ -581,6 +611,7 @@ impl NodeJsBridge {
                                 &extra_host_service_handlers,
                                 &host_service_handler,
                             );
+                            reset_lazy_targets(&lazy_targets).await;
                             reader_pending.lock().await.clear();
                             return;
                         }
@@ -1156,6 +1187,7 @@ impl JsBridge for NodeJsBridge {
             targets.remove(target);
         }
     }
+
 
     async fn inspect_plugin(
         &self,

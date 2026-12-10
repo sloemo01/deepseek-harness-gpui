@@ -120,6 +120,27 @@ pub struct JsLazyModule {
 pub trait JsLazyTarget: Send + Sync {
     /// `placeholder` is `tool<US>name` or `command<US>name`.
     async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError>;
+
+    /// The worker every live activation ran in is gone: forget the stale
+    /// activation id and callback map so the next use wakes into the fresh
+    /// worker instead of translating to dead callback ids. Default no-op
+    /// keeps non-row targets implementable.
+    async fn reset_for_worker_exit(&self) {}
+
+    /// One activity sample for host recycling decisions — see
+    /// [`NodeJsBridge::lazy_target_activity`]. Default: unknown.
+    fn activity(&self) -> JsLazyTargetActivity {
+        JsLazyTargetActivity::default()
+    }
+}
+
+/// What the host needs to decide whether a lazy row may cool or its worker
+/// may recycle: whether a live activation exists, its id, and the last use
+/// time (unix millis) of any stand-in belonging to the target.
+#[derive(Debug, Clone, Default)]
+pub struct JsLazyTargetActivity {
+    pub live_activation_id: Option<String>,
+    pub last_use_unix_ms: Option<u64>,
 }
 
 /// The stand-in callback id of `name` on lazy target `target`.
@@ -2076,6 +2097,7 @@ fn mount_lazy_row(
         spec: spec.clone(),
         lazy: lazy.clone(),
         live: tokio::sync::Mutex::new(None),
+        last_use_unix_ms: std::sync::atomic::AtomicU64::new(0),
     });
     let bridge = facade.bridge().clone();
     bridge.register_lazy_target(&target, row.clone());
@@ -2134,11 +2156,17 @@ struct LazyRow {
     spec: JsPluginSpec,
     lazy: JsLazyModule,
     live: tokio::sync::Mutex<Option<LiveRow>>,
+    last_use_unix_ms: std::sync::atomic::AtomicU64,
 }
 
 #[async_trait]
 impl JsLazyTarget for LazyRow {
     async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError> {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0);
+        self.last_use_unix_ms.store(now_ms, std::sync::atomic::Ordering::Relaxed);
         let mut live = self.live.lock().await;
         if live.is_none() {
             let bridge = self.facade.bridge().clone();
@@ -2186,6 +2214,26 @@ impl JsLazyTarget for LazyRow {
                     placeholder.replace('\u{1f}', " ")
                 ),
             })
+    }
+
+    async fn reset_for_worker_exit(&self) {
+        // Every live activation died with the worker; the stand-ins are the
+        // correct surface again. A wake in flight at the moment of the exit
+        // errors out through the dead transport and retries into the fresh
+        // worker on the next invoke.
+        *self.live.lock().await = None;
+    }
+
+    fn activity(&self) -> JsLazyTargetActivity {
+        let last_use = self.last_use_unix_ms.load(std::sync::atomic::Ordering::Relaxed);
+        JsLazyTargetActivity {
+            live_activation_id: self
+                .live
+                .try_lock()
+                .ok()
+                .and_then(|live| live.as_ref().map(|live| live.activation_id.clone())),
+            last_use_unix_ms: (last_use > 0).then_some(last_use),
+        }
     }
 }
 
