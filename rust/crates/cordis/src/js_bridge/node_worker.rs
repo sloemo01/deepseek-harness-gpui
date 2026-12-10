@@ -9384,6 +9384,18 @@ function handleRegisterAsleep(params) {
   return { ownerId, installed };
 }
 
+function handleUnregisterAsleep(params) {
+  const { ownerId } = params;
+  const state = asleepOwners.get(ownerId);
+  if (!state) return { ownerId, removed: false };
+  // A wake in flight owns the owner's fate; the host is expected to outlive
+  // it, but disposing the stand-ins here keeps the surface consistent either
+  // way — the in-flight wake's re-install targets no retained state.
+  for (const dispose of state.disposers.splice(0)) dispose();
+  asleepOwners.delete(ownerId);
+  return { ownerId, removed: true };
+}
+
 async function handleDispose(params) {
   const { activationId } = params;
   const activation = activations.get(activationId);
@@ -10658,6 +10670,8 @@ rl.on('line', async (line) => {
       result = await handleActivate(params);
     } else if (method === 'registerAsleep') {
       result = handleRegisterAsleep(params);
+    } else if (method === 'unregisterAsleep') {
+      result = handleUnregisterAsleep(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
     } else if (method === 'resolveAgentTools') {
