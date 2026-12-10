@@ -4498,6 +4498,29 @@ function guardFsPathOutsidePackage(rawPath, packageDir) {
   return resolved !== packageDir && !resolved.startsWith(withSep);
 }
 
+// Captured registrations cross the bridge through sanitizeJson, which drops
+// functions silently. A function member outside the positions the wake-on-use
+// machinery carries means the recording serves a mutated definition — the
+// advisor's priority 3 — so the plugin stays resident. allowedPaths are
+// dot-joined member paths relative to the definition root.
+function guardScanCaptureFunctions(value, allowedPaths, surface, path = '', seen = new Set(), depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 6 || seen.has(value)) return;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    const member = value[key];
+    const memberPath = path === '' ? key : `${path}.${key}`;
+    if (typeof member === 'function') {
+      if (!allowedPaths.has(memberPath)) {
+        noteGuardViolation(`capture:${surface}.functionMember`);
+      }
+      continue;
+    }
+    if (member && typeof member === 'object') {
+      guardScanCaptureFunctions(member, allowedPaths, surface, memberPath, seen, depth + 1);
+    }
+  }
+}
+
 function noteGuardViolation(name) {
   const store = activationContext.getStore();
   if (!store) return;
@@ -4785,6 +4808,7 @@ function makeToolsProjection() {
       if (definition.description !== undefined && typeof definition.description !== 'string') {
         noteGuardViolation('capture:tools.description');
       }
+      guardScanCaptureFunctions(definition, new Set(['execute', 'when', 'output.render', 'output.presentationMeta']), 'tools');
       const activation = activationContext.getStore();
       const key = activation?.commandScope;
       const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
@@ -4957,6 +4981,7 @@ function makeCommandsProjection() {
       if (typeof definition.handler !== 'function') {
         throw new TypeError(`command "${definition.name}" handler must be a function`);
       }
+      guardScanCaptureFunctions(definition, new Set(['handler']), 'commands');
       const activation = activationContext.getStore();
       const routingKey = activation?.commandScope;
       const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
@@ -4990,6 +5015,7 @@ function makeCommandsProjection() {
       return dispose;
     },
     registerFileReceiptResolver(resolver) {
+      noteGuardViolation('capture:commands.fileReceiptResolver');
       if (typeof resolver !== 'function') {
         throw new TypeError('commands.registerFileReceiptResolver expects a function');
       }
@@ -5981,6 +6007,7 @@ function captureWebUpgrade(path, route, auth) {
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
   const activation = activationContext.getStore();
   if (activation) {
+    noteGuardViolation('capture:webUpgrade');
     activation.webUpgradeCaptures.push({
       callbackId,
       path,
@@ -6000,6 +6027,7 @@ function captureWebIndexTap(transform) {
   webIndexTapCallbacks.set(callbackId, transform);
   const activation = activationContext.getStore();
   if (activation) {
+    noteGuardViolation('capture:webIndexTap');
     activation.webIndexTapCaptures.push({ callbackId });
     activation.disposers.push(() => {
       webIndexTapCallbacks.delete(callbackId);
@@ -6384,6 +6412,7 @@ function makeLlmProjection() {
       };
       const activation = activationContext.getStore();
       if (activation) {
+        noteGuardViolation('capture:llmAdapter');
         activation.llmAdapterCaptures.push(record.capture);
         activation.disposers.push(dispose);
         bookkeepingDisposers.add(dispose);
@@ -6438,6 +6467,7 @@ function makeLlmProjection() {
         emitAdaptersUpdated();
       };
       if (activationContext.getStore()) {
+        noteGuardViolation('capture:llmDirectory');
         activationContext.getStore().llmDirectoryCaptures.push(capture);
         activationContext.getStore().disposers.push(dispose);
       }
@@ -7928,6 +7958,7 @@ function makeAgentPresetsProjection() {
       if (definition === null || typeof definition !== 'object' || typeof definition.id !== 'string') {
         throw new TypeError('agentPresets.register expects a preset definition with a string id');
       }
+      guardScanCaptureFunctions(definition, new Set(), 'agentPresets');
       activation.agentPresetCaptures.push(sanitizeJson(definition));
       return async () => {};
     },
