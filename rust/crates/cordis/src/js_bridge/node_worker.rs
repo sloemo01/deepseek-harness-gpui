@@ -4289,6 +4289,7 @@ const GUARD_RESOURCE_EFFECTS = {
   PROCESSWRAP: 'node.childProcess',
   WORKER: 'node.worker',
 };
+const GUARD_NETWORK_TYPES = new Set(['TCPSOCKETWRAP', 'TCPWRAP', 'UDPWRAP', 'TLSWRAP']);
 const guardResourceOwners = new Map();
 const guardHook = createHook({
   init(asyncId, type) {
@@ -4297,6 +4298,9 @@ const guardHook = createHook({
     if (store?.guardLive) {
       store.guardResources.set(asyncId, type);
       guardResourceOwners.set(asyncId, store);
+      if (GUARD_NETWORK_TYPES.has(type) && !store.guardViolations.includes('node.networkUse')) {
+        store.guardViolations.push('node.networkUse');
+      }
     }
   },
   destroy(asyncId) {
