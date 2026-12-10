@@ -1201,15 +1201,18 @@ pub trait JsBridge: Send + Sync {
     /// outcome. `input` is the serializable waterfall payload (for
     /// `tools/pre-execute`, the execution facts); the worker chains its local
     /// listeners exactly as the oracle's in-process plane does and the return
-    /// value is the chain's final output, `Value::Null` when no listener
-    /// decided. Backends without a worker event plane fail loud.
+    /// value is the chain's final output. `fallback` is the oracle emitter's
+    /// default for the event — the chain settles on it when no listener
+    /// decides — so `tools/pre-execute` passes `{kind: "allow"}`. Backends
+    /// without a worker event plane fail loud.
     async fn invoke_waterfall(
         &self,
         invocation_id: &str,
         name: &str,
         input: Value,
+        fallback: Value,
     ) -> Result<Value, JsBridgeError> {
-        let _ = (invocation_id, name, input);
+        let _ = (invocation_id, name, input, fallback);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "invoke_waterfall",
             reason: format!(

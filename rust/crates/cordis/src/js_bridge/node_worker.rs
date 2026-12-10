@@ -1318,6 +1318,7 @@ impl JsBridge for NodeJsBridge {
         invocation_id: &str,
         name: &str,
         input: Value,
+        fallback: Value,
     ) -> Result<Value, JsBridgeError> {
         let response = self
             .call_worker_with_timeout(
@@ -1326,6 +1327,7 @@ impl JsBridge for NodeJsBridge {
                     "invocationId": invocation_id,
                     "name": name,
                     "input": input,
+                    "fallback": fallback,
                 }),
                 Duration::from_secs(120),
             )
@@ -10279,9 +10281,12 @@ async function handleInvokeWaterfall(params) {
   const invocationId = params.invocationId;
   if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
   try {
+    // The fallback is part of the invocation contract, not a worker choice:
+    // the oracle emitter owns each event's default (tools/pre-execute falls
+    // back to {kind:'allow'}), so the host passes it through verbatim.
     return await invocationContext.run(
       { invocationId, waterfall: params.name },
-      () => workerEvents.waterfall(null, params.name, params.input, () => undefined),
+      () => workerEvents.waterfall(null, params.name, params.input, () => params.fallback),
     );
   } finally {
     if (typeof invocationId === 'string') activeInvocations.delete(invocationId);

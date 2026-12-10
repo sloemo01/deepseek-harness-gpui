@@ -242,7 +242,12 @@ impl crate::units::u022b::WaterfallListener<ToolRunContext, PreExecuteOutput>
             let invocation_id = uuid::Uuid::new_v4().to_string();
             let outcome = self
                 .bridge
-                .invoke_waterfall(&invocation_id, "tools/pre-execute", pre_execute_facts(exec))
+                .invoke_waterfall(
+                    &invocation_id,
+                    "tools/pre-execute",
+                    pre_execute_facts(exec),
+                    serde_json::json!({ "kind": "allow" }),
+                )
                 .await;
             dsh_prelude::tracing::info!(
                 tool = %exec.name,
@@ -572,6 +577,7 @@ mod tests {
             _invocation_id: &str,
             name: &str,
             input: Value,
+            _fallback: Value,
         ) -> Result<Value, JsBridgeError> {
             assert_eq!(name, "tools/pre-execute");
             self.emissions
