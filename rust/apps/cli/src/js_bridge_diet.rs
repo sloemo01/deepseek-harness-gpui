@@ -8,8 +8,8 @@ use std::{
 };
 
 use dsh_boot_app_boot::units::u093a::lazy_recordings::{
-    LazyRecordingStore, cached_recording_from_activation, cached_recording_package_identity,
-    recorded_lazy_module,
+    LazyBootSnapshot, LazyRecordingStore, cached_recording_from_activation,
+    cached_recording_package_identity, recorded_lazy_module,
 };
 use dsh_cordis::js_bridge::*;
 use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE;
@@ -222,6 +222,7 @@ pub struct NodeJsBridgeDiet {
     inner: Arc<NodeJsBridge>,
     legacy_active: AtomicBool,
     lazy_recordings: Option<LazyRecordingStore>,
+    lazy_snapshot: Option<LazyBootSnapshot>,
     late_violations: Arc<LateViolationState>,
     notify_installed: bool,
 }
@@ -242,6 +243,7 @@ impl NodeJsBridgeDiet {
             inner,
             legacy_active: AtomicBool::new(false),
             lazy_recordings: None,
+            lazy_snapshot: None,
             late_violations,
             notify_installed: false,
         }
@@ -251,6 +253,15 @@ impl NodeJsBridgeDiet {
         let store = LazyRecordingStore::new(&profile_dir);
         self.late_violations.set_store(store.clone());
         self.lazy_recordings = Some(store);
+        self.install_notify_handler();
+        self
+    }
+
+    pub fn with_lazy_decision_snapshot(mut self, snapshot: LazyBootSnapshot) -> Self {
+        let store = snapshot.store().clone();
+        self.late_violations.set_store(store.clone());
+        self.lazy_recordings = Some(store);
+        self.lazy_snapshot = Some(snapshot);
         self.install_notify_handler();
         self
     }
@@ -623,6 +634,11 @@ impl JsBridge for NodeJsBridgeDiet {
         base_url: Option<&str>,
         config: &Value,
     ) -> Option<dsh_cordis::js_bridge::JsLazyModule> {
+        if let Some(snapshot) = &self.lazy_snapshot {
+            return snapshot
+                .decision(row, specifier, None, config)
+                .and_then(|decision| decision.lazy_module);
+        }
         if let Some(store) = &self.lazy_recordings
             && let Some(module) =
                 recorded_lazy_module(store, row, specifier, base_url, None, config)
@@ -691,42 +707,47 @@ impl JsBridge for NodeJsBridgeDiet {
                         RecordingRoutingScope::Scoped(scope) => Some(scope),
                         RecordingRoutingScope::Unmatchable => unreachable!(),
                     };
-                    if let Some((specifier, package_content_hash)) =
-                        cached_recording_package_identity(
-                            store,
+                    let store = store.clone();
+                    let late_violations = self.late_violations.clone();
+                    let spec = spec.clone();
+                    let activation = activation.clone();
+                    drop(dsh_prelude::tokio::task::spawn_blocking(move || {
+                        if let Some((specifier, package_content_hash)) =
+                            cached_recording_package_identity(
+                                &store,
+                                &spec.specifier,
+                                spec.base_url.as_deref(),
+                            )
+                        {
+                            late_violations.record_activation(
+                                &activation.activation_id,
+                                &specifier,
+                                &package_content_hash,
+                            );
+                        } else {
+                            late_violations.mark_activation_untrackable(&activation.activation_id);
+                        }
+                        match cached_recording_from_activation(
+                            &store,
+                            &spec.id,
                             &spec.specifier,
                             spec.base_url.as_deref(),
-                        )
-                    {
-                        self.late_violations.record_activation(
-                            &activation.activation_id,
-                            &specifier,
-                            &package_content_hash,
-                        );
-                    } else {
-                        self.late_violations
-                            .mark_activation_untrackable(&activation.activation_id);
-                    }
-                    match cached_recording_from_activation(
-                        store,
-                        &spec.id,
-                        &spec.specifier,
-                        spec.base_url.as_deref(),
-                        routing_scope,
-                        &spec.config,
-                        &activation,
-                    ) {
-                        Some(recording) => {
-                            let key = recording.key.clone();
-                            let row = recording.key_inputs.row.clone();
-                            if let Err(error) = store.record(recording) {
-                                tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
+                            routing_scope,
+                            &spec.config,
+                            &activation,
+                        ) {
+                            Some(recording) => {
+                                let key = recording.key.clone();
+                                let row = recording.key_inputs.row.clone();
+                                if let Err(error) = store.record(recording) {
+                                    tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
+                                }
+                            }
+                            None => {
+                                tracing::debug!(row = %spec.id, specifier = %spec.specifier, "lazy recording skipped: no stable installed package key");
                             }
                         }
-                        None => {
-                            tracing::debug!(row = %spec.id, specifier = %spec.specifier, "lazy recording skipped: no stable installed package key");
-                        }
-                    }
+                    }));
                 }
             }
         }

@@ -20,6 +20,7 @@ pub struct ProfileResolution {
     pub profile: app_boot::profile::Profile,
     pub resolution: app_boot::RuntimeResolution,
     pub bridge: Arc<NodeJsBridge>,
+    pub lazy_snapshot: app_boot::lazy_recordings::LazyBootSnapshot,
 }
 
 fn lazy_scan_enabled(value: Option<&str>) -> bool {
@@ -118,17 +119,21 @@ pub fn prepare_profile_resolution(
     if let Err(error) = app_boot::register_presets(&mut decision_registry, scan_preset_mounter) {
         tracing::warn!(%error, "lazy loader decision scan could not inventory preset factories");
     }
+    let lazy_store = app_boot::lazy_recordings::LazyRecordingStore::new(&composition.directory);
+    let lazy_snapshot = app_boot::lazy_recordings::LazyBootSnapshot::new(lazy_store.clone());
     if lazy_scan_enabled(std::env::var("DSH_LAZY_SCAN").ok().as_deref()) {
         let scan_entries = composition.tree.entries.clone();
-        let scan_directory = composition.directory.clone();
         let scan_resolver = legacy_resolver.clone();
         let scan_registry = decision_registry.clone();
+        let scan_store = lazy_store.clone();
+        let scan_snapshot = lazy_snapshot.clone();
         dsh_prelude::tokio::task::spawn_blocking(move || {
             report_lazy_decisions(
-                &scan_directory,
                 &scan_entries,
                 scan_resolver.as_ref(),
                 &scan_registry,
+                &scan_store,
+                &scan_snapshot,
             );
         });
     } else {
@@ -139,6 +144,7 @@ pub fn prepare_profile_resolution(
         profile: resolution_profile,
         resolution,
         bridge,
+        lazy_snapshot,
     })
 }
 
@@ -158,15 +164,17 @@ fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
 }
 
 fn report_lazy_decisions(
-    profile_directory: &Path,
     entries: &[serde_json::Value],
     resolver: &RuntimeLegacyResolver,
     registry: &Registry,
+    store: &app_boot::lazy_recordings::LazyRecordingStore,
+    snapshot: &app_boot::lazy_recordings::LazyBootSnapshot,
 ) {
     use app_boot::lazy_recordings::{
-        LazyDecision, LazyRecordingKeyInputs, LazyRecordingStore, contains_js_expr,
-        resolve_entry_file,
+        LazyBootDecision, LazyDecision, LazyDecisionLookup, LazyRecordingKeyInputs,
+        contains_js_expr, installed_package_path, resolve_entry_file,
     };
+    use dsh_cordis::js_bridge::JsLazyModule;
     use rayon::prelude::*;
 
     fn collect_rows(value: &serde_json::Value, rows: &mut Vec<serde_json::Value>) {
@@ -193,7 +201,6 @@ fn report_lazy_decisions(
         }
     }
 
-    let store = LazyRecordingStore::new(profile_directory);
     let mut composition_rows = Vec::new();
     for row in entries {
         collect_rows(row, &mut composition_rows);
@@ -270,7 +277,7 @@ fn report_lazy_decisions(
                                         .package_content_hash_cached(&entry)
                                         .map(|content| (entry, content))
                                 });
-                        if let Some((_entry, content)) = resolved {
+                        if let Some((entry, content)) = resolved {
                             let inputs = LazyRecordingKeyInputs::new(
                                 id,
                                 &module.specifier,
@@ -280,7 +287,33 @@ fn report_lazy_decisions(
                                 app_boot::compatibility::dsh_runtime_version(),
                             );
                             let key = inputs.key();
-                            match store.decide(&inputs) {
+                            let (store_decision, recording) = store.decide_with_recording(&inputs);
+                            let lazy_module = match (&store_decision, recording) {
+                                (LazyDecision::AsleepCandidate { key }, Some(recording))
+                                    if installed_package_path(&entry) =>
+                                {
+                                    recording
+                                        .transitional_snapshot()
+                                        .map(|snapshot| JsLazyModule {
+                                            key: key.clone(),
+                                            snapshot,
+                                        })
+                                }
+                                _ => None,
+                            };
+                            snapshot.insert(
+                                LazyDecisionLookup::new(
+                                    id,
+                                    &module.specifier,
+                                    routing_scope.clone(),
+                                    &config,
+                                ),
+                                LazyBootDecision {
+                                    decision: store_decision.clone(),
+                                    lazy_module,
+                                },
+                            );
+                            match store_decision {
                                 LazyDecision::NoRecording => (
                                     "awake".to_owned(),
                                     Some(key),

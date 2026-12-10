@@ -172,6 +172,83 @@ pub enum LazyDecision {
     Resident { key: String, reasons: Vec<String> },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LazyDecisionLookup {
+    pub row: String,
+    pub specifier: String,
+    pub routing_scope: Option<String>,
+    pub config_hash: String,
+}
+
+impl LazyDecisionLookup {
+    pub fn new(row: &str, specifier: &str, routing_scope: Option<String>, config: &Value) -> Self {
+        Self {
+            row: row.to_owned(),
+            specifier: specifier.to_owned(),
+            routing_scope,
+            config_hash: hash_config(config),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct LazyBootDecision {
+    pub decision: LazyDecision,
+    pub lazy_module: Option<JsLazyModule>,
+}
+
+#[derive(Clone)]
+pub struct LazyBootSnapshot {
+    store: LazyRecordingStore,
+    decisions: Arc<RwLock<HashMap<LazyDecisionLookup, LazyBootDecision>>>,
+}
+
+impl LazyBootSnapshot {
+    pub fn new(store: LazyRecordingStore) -> Self {
+        Self {
+            store,
+            decisions: Arc::new(RwLock::new(HashMap::new())),
+        }
+    }
+
+    pub fn store(&self) -> &LazyRecordingStore {
+        &self.store
+    }
+
+    pub fn insert(&self, lookup: LazyDecisionLookup, decision: LazyBootDecision) {
+        self.decisions
+            .write()
+            .expect("lazy boot decision snapshot poisoned")
+            .insert(lookup, decision);
+    }
+
+    pub fn decision(
+        &self,
+        row: &str,
+        specifier: &str,
+        routing_scope: Option<String>,
+        config: &Value,
+    ) -> Option<LazyBootDecision> {
+        let mut decision = self
+            .decisions
+            .read()
+            .expect("lazy boot decision snapshot poisoned")
+            .get(&LazyDecisionLookup::new(
+                row,
+                specifier,
+                routing_scope,
+                config,
+            ))
+            .cloned()?;
+        if let Some(module) = &decision.lazy_module
+            && (self.store.read(&module.key).is_none() || self.store.is_promoted(&module.key))
+        {
+            decision.lazy_module = None;
+        }
+        Some(decision)
+    }
+}
+
 fn hash_part(hasher: &mut sha2::Sha256, bytes: &[u8]) {
     hasher.update((bytes.len() as u64).to_le_bytes());
     hasher.update(bytes);
@@ -749,7 +826,7 @@ fn package_identity(entry_file: &Path) -> Option<PackageIdentity> {
     })
 }
 
-fn installed_package_path(path: &Path) -> bool {
+pub fn installed_package_path(path: &Path) -> bool {
     path.components()
         .any(|component| component.as_os_str() == "node_modules")
 }
@@ -789,6 +866,15 @@ fn read_late_violation_store(root: &Path) -> BTreeMap<String, BTreeSet<String>> 
         .unwrap_or_default()
 }
 
+fn read_promoted(root: &Path) -> BTreeSet<String> {
+    fs::read(root.join(PROMOTED_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<PromotedStore>(&bytes).ok())
+        .filter(|store| store.version == PROMOTED_STORE_VERSION)
+        .map(|store| store.keys)
+        .unwrap_or_default()
+}
+
 fn write_late_violation_store(root: &Path, entries: BTreeMap<String, BTreeSet<String>>) {
     let _ = fs::create_dir_all(root);
     let store = LateViolationStore {
@@ -811,29 +897,40 @@ fn read_recording_index(
 ) -> (
     HashMap<String, BTreeSet<String>>,
     HashMap<String, BTreeSet<String>>,
+    HashMap<String, LazyRecording>,
 ) {
     let mut rows = HashMap::<String, BTreeSet<String>>::new();
     let mut specifiers = HashMap::<String, BTreeSet<String>>::new();
+    let mut recordings = HashMap::new();
     if let Ok(entries) = fs::read_dir(root) {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
                 continue;
             }
+            let Some(key) = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .map(str::to_owned)
+            else {
+                continue;
+            };
             if let Ok(bytes) = fs::read(&path)
                 && let Ok(recording) = serde_json::from_slice::<LazyRecording>(&bytes)
+                && LazyRecordingStore::valid(&recording, &key)
             {
                 rows.entry(recording.key_inputs.row.clone())
                     .or_default()
                     .insert(recording.key.clone());
                 specifiers
-                    .entry(recording.key_inputs.specifier)
+                    .entry(recording.key_inputs.specifier.clone())
                     .or_default()
-                    .insert(recording.key);
+                    .insert(recording.key.clone());
+                recordings.insert(key, recording);
             }
         }
     }
-    (rows, specifiers)
+    (rows, specifiers, recordings)
 }
 
 #[derive(Clone)]
@@ -841,9 +938,11 @@ pub struct LazyRecordingStore {
     root: PathBuf,
     package_hashes: Arc<RwLock<BTreeMap<String, PackageHashEntry>>>,
     package_hashes_dirty: Arc<AtomicBool>,
+    recordings: Arc<RwLock<HashMap<String, LazyRecording>>>,
     row_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
     specifier_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
     late_violations: Arc<RwLock<BTreeMap<String, BTreeSet<String>>>>,
+    promoted: Arc<RwLock<BTreeSet<String>>>,
 }
 
 impl LazyRecordingStore {
@@ -851,14 +950,17 @@ impl LazyRecordingStore {
         let root = profile_dir.join(LAZY_RECORDING_DIRECTORY);
         let package_hashes = read_package_hash_store(&root);
         let late_violations = read_late_violation_store(&root);
-        let (row_keys, specifier_keys) = read_recording_index(&root);
+        let promoted = read_promoted(&root);
+        let (row_keys, specifier_keys, recordings) = read_recording_index(&root);
         Self {
             root,
             package_hashes: Arc::new(RwLock::new(package_hashes)),
             package_hashes_dirty: Arc::new(AtomicBool::new(false)),
+            recordings: Arc::new(RwLock::new(recordings)),
             row_keys: Arc::new(RwLock::new(row_keys)),
             specifier_keys: Arc::new(RwLock::new(specifier_keys)),
             late_violations: Arc::new(RwLock::new(late_violations)),
+            promoted: Arc::new(RwLock::new(promoted)),
         }
     }
 
@@ -942,6 +1044,10 @@ impl LazyRecordingStore {
     }
 
     fn index_remove(&self, key: &str) {
+        self.recordings
+            .write()
+            .expect("lazy recording cache poisoned")
+            .remove(key);
         let mut rows = self
             .row_keys
             .write()
@@ -975,10 +1081,24 @@ impl LazyRecordingStore {
     }
 
     pub fn read(&self, key: &str) -> Option<LazyRecording> {
+        if let Some(recording) = self
+            .recordings
+            .read()
+            .expect("lazy recording cache poisoned")
+            .get(key)
+        {
+            return Some(recording.clone());
+        }
         let path = self.recording_path(key)?;
         let bytes = fs::read(&path).ok()?;
         match serde_json::from_slice::<LazyRecording>(&bytes) {
-            Ok(recording) if Self::valid(&recording, key) => Some(recording),
+            Ok(recording) if Self::valid(&recording, key) => {
+                self.recordings
+                    .write()
+                    .expect("lazy recording cache poisoned")
+                    .insert(key.to_owned(), recording.clone());
+                Some(recording)
+            }
             _ => {
                 let _ = fs::remove_file(path);
                 self.index_remove(key);
@@ -1001,7 +1121,11 @@ impl LazyRecordingStore {
             serde_json::to_vec_pretty(recording).expect("recording json"),
         )?;
         let result = fs::rename(temp, path);
-        if result.is_ok() {
+        if result.is_ok() && Self::valid(recording, &recording.key) {
+            self.recordings
+                .write()
+                .expect("lazy recording cache poisoned")
+                .insert(recording.key.clone(), recording.clone());
             self.index_insert(
                 &recording.key_inputs.row,
                 &recording.key_inputs.specifier,
@@ -1065,34 +1189,19 @@ impl LazyRecordingStore {
     }
 
     fn retire_row_scope(&self, row: &str, routing_scope: Option<&str>) {
-        let Ok(entries) = fs::read_dir(&self.root) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if matches!(
-                path.file_name().and_then(|name| name.to_str()),
-                Some(PROMOTED_FILE | PACKAGE_HASH_FILE | LATE_VIOLATION_FILE)
-            ) || path.extension().and_then(|ext| ext.to_str()) != Some("json")
-            {
-                continue;
-            }
-            let remove = fs::read(&path)
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<LazyRecording>(&bytes).ok())
-                .is_none_or(|recording| {
-                    recording.key_inputs.row == row
-                        && recording.key_inputs.routing_scope.as_deref() == routing_scope
-                });
+        let keys = self
+            .row_keys
+            .read()
+            .expect("lazy recording row index poisoned")
+            .get(row)
+            .cloned()
+            .unwrap_or_default();
+        for key in keys {
+            let remove = self.read(&key).is_none_or(|recording| {
+                recording.key_inputs.routing_scope.as_deref() == routing_scope
+            });
             if remove {
-                let _ = fs::remove_file(&path);
-                if let Some(key) = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .and_then(|name| name.strip_suffix(".json"))
-                {
-                    self.index_remove(key);
-                }
+                self.delete(&key);
             }
         }
     }
@@ -1101,17 +1210,9 @@ impl LazyRecordingStore {
         self.root.join(PROMOTED_FILE)
     }
 
-    fn read_promoted(&self) -> BTreeSet<String> {
-        fs::read(self.promoted_path())
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<PromotedStore>(&bytes).ok())
-            .filter(|store| store.version == PROMOTED_STORE_VERSION)
-            .map(|store| store.keys)
-            .unwrap_or_default()
-    }
-
     fn write_promoted(&self, keys: BTreeSet<String>) {
         let _ = fs::create_dir_all(&self.root);
+        let memory_keys = keys.clone();
         let store = PromotedStore {
             version: PROMOTED_STORE_VERSION,
             keys,
@@ -1122,18 +1223,26 @@ impl LazyRecordingStore {
             serde_json::to_vec_pretty(&store).expect("promoted json"),
         )
         .is_ok()
+            && fs::rename(temp, self.promoted_path()).is_ok()
         {
-            let _ = fs::rename(temp, self.promoted_path());
+            *self.promoted.write().expect("promoted key store poisoned") = memory_keys;
         }
     }
 
     pub fn is_promoted(&self, key: &str) -> bool {
-        self.read_promoted().contains(key)
+        self.promoted
+            .read()
+            .expect("promoted key store poisoned")
+            .contains(key)
     }
 
     pub fn promote(&self, key: &str) {
         self.delete(key);
-        let mut keys = self.read_promoted();
+        let mut keys = self
+            .promoted
+            .read()
+            .expect("promoted key store poisoned")
+            .clone();
         keys.insert(key.to_owned());
         self.write_promoted(keys);
     }
@@ -1158,29 +1267,38 @@ impl LazyRecordingStore {
         result
     }
 
-    pub fn decide(&self, inputs: &LazyRecordingKeyInputs) -> LazyDecision {
+    pub fn decide_with_recording(
+        &self,
+        inputs: &LazyRecordingKeyInputs,
+    ) -> (LazyDecision, Option<LazyRecording>) {
         let key = inputs.key();
         let late_violations =
             self.late_violations_for(&inputs.specifier, &inputs.package_content_hash);
         if !late_violations.is_empty() {
-            return LazyDecision::Resident {
-                key,
-                reasons: late_violations
-                    .into_iter()
-                    .map(|violation| format!("lateViolation:{violation}"))
-                    .collect(),
-            };
+            return (
+                LazyDecision::Resident {
+                    key,
+                    reasons: late_violations
+                        .into_iter()
+                        .map(|violation| format!("lateViolation:{violation}"))
+                        .collect(),
+                },
+                None,
+            );
         }
         if self.is_promoted(&key) {
-            return LazyDecision::Resident {
-                key,
-                reasons: vec!["registrationChange".to_owned()],
-            };
+            return (
+                LazyDecision::Resident {
+                    key,
+                    reasons: vec!["registrationChange".to_owned()],
+                },
+                None,
+            );
         }
         let Some(recording) = self.read(&key) else {
-            return LazyDecision::NoRecording;
+            return (LazyDecision::NoRecording, None);
         };
-        match recording_tier(&recording) {
+        let decision = match recording_tier(&recording) {
             LazyTierDecision::Asleep => LazyDecision::AsleepCandidate {
                 key: key.to_owned(),
             },
@@ -1192,7 +1310,12 @@ impl LazyRecordingStore {
                 key: key.to_owned(),
                 reasons,
             },
-        }
+        };
+        (decision, Some(recording))
+    }
+
+    pub fn decide(&self, inputs: &LazyRecordingKeyInputs) -> LazyDecision {
+        self.decide_with_recording(inputs).0
     }
 
     pub fn row_has_recording(&self, row: &str) -> bool {
@@ -1234,10 +1357,11 @@ pub fn recorded_lazy_module(
         super::compatibility::dsh_runtime_version(),
     );
     let key = inputs.key();
-    if !matches!(store.decide(&inputs), LazyDecision::AsleepCandidate { .. }) {
+    let (decision, recording) = store.decide_with_recording(&inputs);
+    if !matches!(decision, LazyDecision::AsleepCandidate { .. }) {
         return None;
     }
-    let snapshot = store.read(&key)?.transitional_snapshot()?;
+    let snapshot = recording?.transitional_snapshot()?;
     Some(JsLazyModule { key, snapshot })
 }
 
@@ -1438,6 +1562,62 @@ mod tests {
     }
 
     #[test]
+    fn boot_snapshot_drops_lazy_modules_invalidated_after_the_scan() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let inputs = recording.key_inputs.clone();
+        store.record(recording).unwrap();
+        let module = recorded_lazy_module(
+            &store,
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+        )
+        .unwrap();
+        let snapshot = LazyBootSnapshot::new(store.clone());
+        snapshot.insert(
+            LazyDecisionLookup::new("row", &inputs.specifier, None, &json!({})),
+            LazyBootDecision {
+                decision: store.decide(&inputs),
+                lazy_module: Some(module),
+            },
+        );
+        assert!(
+            snapshot
+                .decision("row", &inputs.specifier, None, &json!({}))
+                .and_then(|decision| decision.lazy_module)
+                .is_some()
+        );
+        store.invalidate_late(
+            &inputs.specifier,
+            &inputs.package_content_hash,
+            "ctx.fs.write",
+        );
+        assert!(
+            snapshot
+                .decision("row", &inputs.specifier, None, &json!({}))
+                .and_then(|decision| decision.lazy_module)
+                .is_none()
+        );
+    }
+
+    #[test]
     fn prior_format_recordings_are_deleted_not_reused() {
         let root = tempfile::tempdir().unwrap();
         let store = LazyRecordingStore::new(root.path());
@@ -1475,7 +1655,8 @@ mod tests {
             format!("{{\"version\":2,\"keys\":[\"{key}\"]}}"),
         )
         .unwrap();
-        assert!(store.is_promoted(&key));
+        let reloaded = LazyRecordingStore::new(root.path());
+        assert!(reloaded.is_promoted(&key));
     }
 
     #[test]

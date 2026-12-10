@@ -896,6 +896,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         profile: resolution_profile,
         resolution,
         bridge: node_bridge,
+        lazy_snapshot,
     } = prepare_profile_resolution(
         &composition,
         &options.install_directory,
@@ -939,7 +940,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         };
     let node_bridge_diet = Arc::new(
         dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
-            .with_lazy_recordings(composition.directory.clone()),
+            .with_lazy_decision_snapshot(lazy_snapshot),
     );
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
