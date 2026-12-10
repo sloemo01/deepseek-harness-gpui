@@ -2778,14 +2778,69 @@ function serviceRecordInScope(ctx, name) {
   return { present: false, value: undefined, scoped: false };
 }
 
+// Flag-by-default service interception (advisor audit part 1): a deny-list
+// fails open, so every service method a plugin reaches during apply notes a
+// violation unless the exact surface is replay-safe. Replay-safe means the
+// stand-in machinery can serve the registration from data: tools, commands
+// and static prompt sections — the SERVICE_MAP surfaces. Allow-listed calls
+// run inside a suppression scope so their internal follow-on service calls
+// do not flag; plugin code they callback into synchronously is the accepted
+// blind spot, not the reverse.
+const GUARD_ALLOWED_SERVICE_CALLS = new Set([
+  'tools.register',
+  'commands.register',
+  'systemPrompt.section',
+]);
+// Logging during apply is replay-safe: the lines surface at wake instead of
+// boot, an accepted observability difference — without this exemption the
+// near-universal loaded-log idiom would collapse the asleep tier.
+function guardServiceCallAllowed(surface) {
+  return GUARD_ALLOWED_SERVICE_CALLS.has(surface) || surface.startsWith('logger.');
+}
+const serviceCallSuppression = new AsyncLocalStorage();
+const guardWrappedServices = new WeakMap();
+
+function guardWrapService(name, service) {
+  if (!service || (typeof service !== 'object' && typeof service !== 'function')) return service;
+  const cached = guardWrappedServices.get(service);
+  if (cached) return cached;
+  const methodCache = new Map();
+  const wrapped = new Proxy(service, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, target);
+      if (typeof value !== 'function' || typeof prop !== 'string') return value;
+      if (methodCache.has(prop)) return methodCache.get(prop);
+      const surface = `${name}.${prop}`;
+      const method = function (...args) {
+        const activation = activationContext.getStore();
+        const suppressed = serviceCallSuppression.getStore() === true;
+        const allowed = guardServiceCallAllowed(surface);
+        if (!suppressed && !allowed && activation?.guardLive) {
+          noteGuardViolation(`service:${surface}`);
+        }
+        // Behavior preservation: pre-proxy the receiver was always the raw
+        // service object, so methods with private fields or this-chaining
+        // see exactly the receiver they saw before the interception existed.
+        const invoke = () => Reflect.apply(value, target, args);
+        if (allowed && !suppressed) return serviceCallSuppression.run(true, invoke);
+        return invoke();
+      };
+      methodCache.set(prop, method);
+      return method;
+    },
+  });
+  guardWrappedServices.set(service, wrapped);
+  return wrapped;
+}
+
 function lookupScopedService(ctx, name) {
   const scoped = scopedServiceStore(ctx, name)?.get(name);
-  if (scoped) return scoped.value;
+  if (scoped) return guardWrapService(name, scoped.value);
   // An own isolate entry is a hard lookup boundary in cordis: even when the
   // label coincidentally matches an ancestor label, the child does not fall
   // back to an injected ancestor implementation.
   if (hasIsolationBoundary(ctx, name)) return undefined;
-  return serviceRegistry[name];
+  return guardWrapService(name, serviceRegistry[name]);
 }
 
 function publishScopedService(ctx, name, value, owner) {
