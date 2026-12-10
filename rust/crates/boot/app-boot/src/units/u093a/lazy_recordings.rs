@@ -23,9 +23,10 @@ use std::{
     },
 };
 
-pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 2;
+pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 3;
 pub const LAZY_RECORDING_DIRECTORY: &str = "cache/lazy-recordings";
 const PROMOTED_FILE: &str = "promoted-keys.json";
+const PROMOTED_STORE_VERSION: u32 = 2;
 const PACKAGE_HASH_FILE: &str = "package-hashes.json";
 const PACKAGE_HASH_CACHE_VERSION: u32 = 1;
 const LATE_VIOLATION_FILE: &str = "late-violations.json";
@@ -1058,7 +1059,7 @@ impl LazyRecordingStore {
         fs::read(self.promoted_path())
             .ok()
             .and_then(|bytes| serde_json::from_slice::<PromotedStore>(&bytes).ok())
-            .filter(|store| store.version == LAZY_RECORDING_FORMAT_VERSION)
+            .filter(|store| store.version == PROMOTED_STORE_VERSION)
             .map(|store| store.keys)
             .unwrap_or_default()
     }
@@ -1066,7 +1067,7 @@ impl LazyRecordingStore {
     fn write_promoted(&self, keys: BTreeSet<String>) {
         let _ = fs::create_dir_all(&self.root);
         let store = PromotedStore {
-            version: LAZY_RECORDING_FORMAT_VERSION,
+            version: PROMOTED_STORE_VERSION,
             keys,
         };
         let temp = self.root.join(format!("{PROMOTED_FILE}.tmp"));
@@ -1378,6 +1379,47 @@ mod tests {
         .unwrap();
         assert_eq!(module.snapshot.tools.len(), 1);
         assert_eq!(module.snapshot.tools[0].name, "fixture_tool");
+    }
+
+    #[test]
+    fn prior_format_recordings_are_deleted_not_reused() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        let mut recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        recording.format_version = LAZY_RECORDING_FORMAT_VERSION - 1;
+        recording.key_inputs.recording_format_version = LAZY_RECORDING_FORMAT_VERSION - 1;
+        recording.key = recording.key_inputs.key();
+        let path = store.root().join(format!("{}.json", recording.key));
+        store.write(&recording).unwrap();
+        assert!(store.read(&recording.key).is_none());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn promoted_keys_keep_their_independent_store_version() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        fs::create_dir_all(store.root()).unwrap();
+        let key = "b".repeat(64);
+        fs::write(
+            store.root().join(PROMOTED_FILE),
+            format!("{{\"version\":2,\"keys\":[\"{key}\"]}}"),
+        )
+        .unwrap();
+        assert!(store.is_promoted(&key));
     }
 
     #[test]
