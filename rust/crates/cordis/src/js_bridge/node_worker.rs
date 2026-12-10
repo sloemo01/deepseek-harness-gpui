@@ -9509,14 +9509,17 @@ function installAsleepStandIns(state, params) {
     serviceRegistry.tools = makeToolsProjection();
     serviceOwners.set('tools', 'bridge-projection');
   }
+  // Oracle parity: a name another registration already holds is an error,
+  // never a silent skip. All collisions are validated before any
+  // installation — a half-installed surface from a mid-loop throw would
+  // diverge exactly like the partial activation the oracle never commits.
   for (const capture of params.tools ?? []) {
-    if (serviceRegistry.tools?.installStandIn === undefined) break;
-    // Oracle parity: a name another registration already holds is an error,
-    // never a silent skip — a half-mounted surface diverges exactly like the
-    // oracle's already-registered failure.
-    if (typeof serviceRegistry.tools.has === 'function' && serviceRegistry.tools.has(capture.name, capture.routingKey)) {
+    if (typeof serviceRegistry.tools?.has === 'function' && serviceRegistry.tools.has(capture.name, capture.routingKey)) {
       throw new Error(`tool "${capture.name}" is already registered`);
     }
+  }
+  for (const capture of params.tools ?? []) {
+    if (serviceRegistry.tools?.installStandIn === undefined) break;
     state.disposers.push(serviceRegistry.tools.installStandIn(capture, params.ownerId));
     installed += 1;
   }
