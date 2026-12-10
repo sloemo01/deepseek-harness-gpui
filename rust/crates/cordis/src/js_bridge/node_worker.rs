@@ -3063,10 +3063,11 @@ function guardWrapService(name, service) {
         if (!suppressed && !allowed && activation?.guardLive) {
           noteGuardViolation(`service:${surface}`);
         }
-        // Behavior preservation: pre-proxy the receiver was always the raw
-        // service object, so methods with private fields or this-chaining
-        // see exactly the receiver they saw before the interception existed.
-        const invoke = () => Reflect.apply(value, target, args);
+        // Untracked services keep the raw receiver for private-field methods;
+        // tracked services are cordis' explicit caller-context surface and
+        // must see the trace proxy as `this`.
+        const receiver = target?.[CORDIS_TRACKER_SYMBOL] ? (this ?? target) : target;
+        const invoke = () => Reflect.apply(value, receiver, args);
         if (allowed && !suppressed) return serviceCallSuppression.run(true, invoke);
         return invoke();
       };
@@ -11251,6 +11252,77 @@ export function apply(ctx) {
             .await
             .unwrap();
         assert_eq!(result, EvalValue::Value(json!("lenient")));
+    }
+
+    #[tokio::test]
+    async fn tracked_service_methods_receive_the_scoped_caller_context() {
+        let directory = probe_dir("scoped-service-receiver");
+        let scope_package = directory.join("node_modules/@deepseek-ai/dsh-scope");
+        fs::create_dir_all(&scope_package).unwrap();
+        fs::write(
+            scope_package.join("package.json"),
+            r#"{"name":"@deepseek-ai/dsh-scope","type":"module","main":"index.js"}"#,
+        )
+        .unwrap();
+        fs::write(
+            scope_package.join("index.js"),
+            r#"
+export function createScope(ctx, key) {
+  return { ctx: ctx.extend({ scopedProbeKey: key }) };
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            directory.join("provider.mjs"),
+            r#"
+export function apply(ctx) {
+  const service = {
+    ctx: undefined,
+    register() {
+      return this.ctx === service.ctx ? 'global' : 'scoped';
+    },
+  };
+  service.ctx = ctx;
+  Object.defineProperty(service, Symbol.for('cordis.tracker'), { value: { property: 'ctx' } });
+  ctx.provide('scopedProbe', service);
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            directory.join("consumer.mjs"),
+            r#"
+export function apply(ctx) {
+  if (ctx.scopedProbe.register() !== 'scoped') {
+    throw new Error('tracked service method did not receive the scoped caller context');
+  }
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs")
+                    .with_base_url(directory.to_string_lossy().into_owned()),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        let mut scope = EvalScope::new();
+        scope.services.insert("agentPresetRoutingScope".to_owned(), json!(11));
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("consumer", "./consumer.mjs")
+                    .with_base_url(directory.to_string_lossy().into_owned()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        bridge.shutdown().await.unwrap();
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[tokio::test]
