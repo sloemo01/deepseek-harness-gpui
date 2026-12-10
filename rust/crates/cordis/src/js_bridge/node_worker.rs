@@ -4327,6 +4327,11 @@ function recordListenerRegistration(activation, event, options, once, contextKin
     prepend: normalized.prepend === true,
     global: normalized.global === true,
     once: once === true,
+    // Whether the registration happened in the synchronous part of apply.
+    // Slot ordering is exact for these; post-await registrations take the
+    // row's slot position as the best available approximation (spec:
+    // SESSION-LAZY-LISTENER-SLOTS.md part 1).
+    sync: activation.applySyncPhase === true,
     ordinal: activation.listenerRecords.length,
     contextKind,
     disposed: false,
@@ -8947,6 +8952,7 @@ async function handleActivate(params) {
     // The activation owns every capture whose registering call descends from
     // this apply, including continuations after the body's own awaits;
     // oracle registrations commit against the fiber regardless of timing.
+    activation.applySyncPhase = true;
     activationContext.run(activation, () => {
       if (typeof plugin === 'function') {
         if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
@@ -8963,6 +8969,7 @@ async function handleActivate(params) {
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }
     });
+    activation.applySyncPhase = false;
     await applyResult;
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);

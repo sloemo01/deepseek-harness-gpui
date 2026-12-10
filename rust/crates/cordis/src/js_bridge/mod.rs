@@ -1033,6 +1033,10 @@ pub struct JsListenerRecord {
     pub global: bool,
     #[serde(default)]
     pub once: bool,
+    /// Whether the registration happened in apply's synchronous part —
+    /// slot replay ordering is exact only for these.
+    #[serde(default)]
+    pub sync: bool,
     pub ordinal: usize,
     pub context_kind: String,
 }
