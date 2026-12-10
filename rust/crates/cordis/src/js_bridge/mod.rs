@@ -3134,7 +3134,7 @@ async function auditPlugin(ctx) {
   const extended = ctx.extend({ marker: 'owned' });
   out.extendOwn = extended.marker;
   out.extendInherited = typeof extended.provide;
-  out.parentMarker = ctx.marker ?? null;
+  out.parentMarker = ctx.get('marker') ?? null;
 
   ctx.provide('isolatedService', 'parent');
   const isolateMap = ctx[Symbol.for('cordis.isolate')];

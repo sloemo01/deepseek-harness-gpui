@@ -7422,7 +7422,9 @@ function getWorkerRootContext() {
     },
   });
   root.registry = makeRegistryService(() => root);
-  root.root = root;
+  // No string `root` property: oracle cordis exposes the root context only
+  // through the `Context.root` symbol, so a plugin reading `ctx.root` must hit
+  // the resolution path (and throw without inject) exactly as the oracle does.
   root[CORDIS_ROOT_SYMBOL] = root;
   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
@@ -9111,10 +9113,11 @@ async function handleActivate(params) {
     },
     registry: undefined,
     runtime: undefined,
-    // Published packages built against earlier Cordis read the root context
-    // as `ctx.root`; current Cordis spells it `ctx[Context.root]`. Both name
-    // the same root, as in the oracle.
-    root: getWorkerRootContext(),
+    // No string `root` property: oracle cordis exposes the root context only
+    // through the `Context.root` symbol (vendor/cordis context.ts), so a
+    // plugin reading `ctx.root` hits the resolution path and throws without an
+    // inject declaration — the oracle-faithful outcome the market sweep
+    // observes for auto-update.
     logger: loggerService,
     [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
     [CORDIS_ISOLATE_SYMBOL]: isolationRealms,
@@ -9153,8 +9156,11 @@ async function handleActivate(params) {
   // order: own context properties (including a scoped service boundary's
   // deliberate shadow) win first, then the live worker registry, then the
   // serializable service facts supplied in the activation scope.
+  // `root` is deliberately absent: oracle cordis exposes the root context only
+  // through the `Context.root` symbol, so a string `ctx.root` read hits the
+  // resolution path and throws without an inject declaration.
   const ctxMethodNames = new Set([
-    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'set', 'accessor', 'mixin', 'extend', 'isolate', 'intercept', 'runtime', 'registry',
+    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'fiber', 'set', 'accessor', 'mixin', 'extend', 'isolate', 'intercept', 'runtime', 'registry',
     'get', 'ctx', 'dshHomePath', 'dshPath',
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {
@@ -9170,7 +9176,10 @@ async function handleActivate(params) {
         return workerEvents.waterfall(receiver, 'internal/get', receiver, prop, error, () => {
           const resolved = target.get.call(receiver, prop);
           if (resolved !== undefined) return resolved;
-          return undefined;
+          // Oracle reflect.ts: an unresolvable property in a fibered context
+          // throws instead of yielding undefined — lenient undefined here let
+          // activating plugins survive reads the oracle rejects.
+          throw error;
         });
       }
       return Reflect.get(target, prop, receiver);
@@ -10901,6 +10910,51 @@ export function apply(ctx) {
             .await
             .unwrap();
         assert_eq!(result, EvalValue::Value(serde_json::json!("function")));
+    }
+
+    // Oracle vendor/cordis/src/reflect.ts: a direct property read that no
+    // service resolves throws `cannot get property "<name>" without inject` —
+    // the market auto-update plugin's `ctx.root ?? ctx` crashes there and must
+    // crash identically here. The lenient service read stays available through
+    // the explicit `ctx.get(name)` path.
+    #[tokio::test]
+    async fn direct_read_of_unresolvable_property_throws_oracle_inject_error() {
+        let dir = probe_dir("inject-strictness");
+        for (name, read) in [
+            ("root-reader", "ctx.root"),
+            ("missing-service-reader", "ctx.noSuchServiceAnywhere"),
+        ] {
+            fs::write(
+                dir.join(format!("{name}.mjs")),
+                format!("export function apply(ctx) {{ const value = {read}; ctx.provide('survived', value); }}"),
+            )
+            .unwrap();
+            let bridge = NodeJsBridge::default();
+            let outcome = bridge
+                .activate_plugin(
+                    &JsPluginSpec::new(name, format!("./{name}.mjs"))
+                        .with_base_url(dir.to_string_lossy().into_owned()),
+                    &EvalScope::new(),
+                )
+                .await;
+            let error = outcome.err().unwrap_or_else(|| panic!("{name} activation must fail"));
+            assert!(
+                error.to_string().contains("without inject"),
+                "{name} error must carry the oracle inject message: {error}"
+            );
+            bridge.shutdown().await;
+        }
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn explicit_service_get_stays_lenient_for_unprovided_names() {
+        let bridge = NodeJsBridge::default();
+        let result = bridge
+            .eval_expression("ctx.get('noSuchServiceAnywhere') ?? 'lenient'", &EvalScope::new())
+            .await
+            .unwrap();
+        assert_eq!(result, EvalValue::Value(json!("lenient")));
     }
 
     fn probe_dir(label: &str) -> PathBuf {
