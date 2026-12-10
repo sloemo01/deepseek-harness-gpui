@@ -2632,12 +2632,17 @@ function buildFsGuardShimSource(methods, spec) {
   ];
   for (const method of methods) {
     lines.push(`export function ${method}(...args) { check(args[0]); return ns.${method}(...args); }`);
+    // fs.realpath/realpathSync carry a .native own property that consumers
+    // call directly (dsh-fs-sandbox does); a bare wrapper drops it and the
+    // import dies. The native variant is the same read, so it gets the check.
+    lines.push(`if (typeof ns.${method}.native === 'function') ${method}.native = (...args) => { check(args[0]); return ns.${method}.native(...args); };`);
   }
   // The default export object mirrors the real one with the read methods
-  // replaced, so default-import consumers get the same interception.
+  // replaced, so default-import consumers get the same interception —
+  // reusing the exported functions themselves, .native properties included.
   lines.push('export default Object.assign(Object.create(null), realFs, {');
   for (const method of methods) {
-    lines.push(`  ${method}(...args) { check(args[0]); return ns.${method}(...args); },`);
+    lines.push(`  ${method},`);
   }
   lines.push('});');
   return lines.join('\n') + '\n';
@@ -2666,10 +2671,10 @@ function installFsGuard() {
     // recursion exactly as the ESM parentURL exemption does.
     const cjsShimPath = path.join(dir, 'fs-guard.cjs');
     const syncOverrides = GUARD_FS_SHIM_METHODS
-      .map((method) => `wrapped.${method} = (...args) => { check(args[0]); return realFs.${method}(...args); };`)
+      .map((method) => `wrapped.${method} = (...args) => { check(args[0]); return realFs.${method}(...args); };\nif (typeof realFs.${method}.native === 'function') wrapped.${method}.native = (...args) => { check(args[0]); return realFs.${method}.native(...args); };`)
       .join('\n');
     const promisesOverrides = GUARD_FS_PROMISES_METHODS
-      .map((method) => `wrappedPromises.${method} = (...args) => { check(args[0]); return realPromises.${method}(...args); };`)
+      .map((method) => `wrappedPromises.${method} = (...args) => { check(args[0]); return realPromises.${method}(...args); };\nif (typeof realPromises.${method}.native === 'function') wrappedPromises.${method}.native = (...args) => { check(args[0]); return realPromises.${method}.native(...args); };`)
       .join('\n');
     fs.writeFileSync(cjsShimPath, [
       "const realFs = require('node:fs');",
