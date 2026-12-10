@@ -136,7 +136,7 @@ fn report_lazy_decisions(
 ) {
     use app_boot::lazy_recordings::{
         LazyDecision, LazyRecordingKeyInputs, LazyRecordingStore, contains_js_expr,
-        entry_file_path, package_content_hash,
+        package_content_hash, resolve_entry_file,
     };
 
     fn walk(value: &serde_json::Value, visit: &mut impl FnMut(&serde_json::Value)) {
@@ -186,9 +186,8 @@ fn report_lazy_decisions(
         } else {
             match resolver.resolve(id, name) {
                 Ok(Some(module)) if module.base_url.is_some() => {
-                    let resolved = entry_file_path(&module.specifier).and_then(|entry| {
-                        package_content_hash(&entry).map(|content| (entry, content))
-                    });
+                    let resolved = resolve_entry_file(&module.specifier, module.base_url.as_deref())
+                        .and_then(|entry| package_content_hash(&entry).map(|content| (entry, content)));
                     if let Some((_entry, content)) = resolved {
                         let inputs = LazyRecordingKeyInputs::new(
                             id,

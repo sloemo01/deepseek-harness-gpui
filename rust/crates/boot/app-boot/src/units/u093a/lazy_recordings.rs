@@ -305,6 +305,90 @@ pub fn entry_file_path(specifier: &str) -> Option<PathBuf> {
     path.is_absolute().then_some(path)
 }
 
+fn export_target(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(target) => Some(target),
+        Value::Object(conditions) => ["import", "node", "default"]
+            .iter()
+            .find_map(|key| conditions.get(*key).and_then(export_target)),
+        _ => None,
+    }
+}
+
+fn package_specifier(specifier: &str) -> Option<(String, String)> {
+    if local_path_specifier(specifier) || specifier.contains(':') {
+        return None;
+    }
+    let parts = specifier.split('/').collect::<Vec<_>>();
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
+    };
+    let (root, rest) = if specifier.starts_with('@') {
+        if parts.len() < 2 || !valid(parts[0].trim_start_matches('@')) || !valid(parts[1]) {
+            return None;
+        }
+        (format!("{}/{}", parts[0], parts[1]), &parts[2..])
+    } else {
+        if parts.is_empty() || !valid(parts[0]) {
+            return None;
+        }
+        (parts[0].to_owned(), &parts[1..])
+    };
+    if !rest.iter().all(|part| valid(part)) {
+        return None;
+    }
+    let export_key = if rest.is_empty() {
+        ".".to_owned()
+    } else {
+        format!("./{}", rest.join("/"))
+    };
+    Some((root, export_key))
+}
+
+fn package_entrypoint(package_dir: &Path, export_key: &str) -> Option<PathBuf> {
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(package_dir.join("package.json")).ok()?).ok()?;
+    let target = manifest
+        .get("exports")
+        .and_then(|exports| exports.get(export_key))
+        .and_then(export_target)
+        .or_else(|| {
+            (export_key == ".")
+                .then(|| manifest.get("main").and_then(Value::as_str))
+                .flatten()
+        })?;
+    if !target.starts_with("./") || target.split('/').any(|part| part == "..") {
+        return None;
+    }
+    let path = package_dir.join(target.strip_prefix("./")?);
+    path.is_file().then_some(path)
+}
+
+/// Resolve the file a row imports. Installed package rows can cross the
+/// loader as bare package specifiers; their stable content identity still
+/// comes from the package file set below the resolution base.
+pub fn resolve_entry_file(specifier: &str, base_url: Option<&str>) -> Option<PathBuf> {
+    if let Some(path) = entry_file_path(specifier) {
+        return Some(path);
+    }
+    let (root, export_key) = package_specifier(specifier)?;
+    let base = Path::new(base_url?);
+    let nested = base.join("node_modules").join(&root);
+    for package_dir in [nested, base.to_path_buf()] {
+        if package_dir.join("package.json").is_file()
+            && let Some(path) = package_entrypoint(&package_dir, &export_key)
+        {
+            return Some(path);
+        }
+    }
+    None
+}
+
 fn callback_sequence(callback_id: &str) -> Option<u64> {
     callback_id.rsplit('-').next()?.parse().ok()
 }
@@ -408,7 +492,7 @@ pub fn recording_from_activation(
     if base_url.is_none() && local_path_specifier(specifier) {
         return None;
     }
-    let entry_file = entry_file_path(specifier)?;
+    let entry_file = resolve_entry_file(specifier, base_url)?;
     let package_content_hash = package_content_hash(&entry_file)?;
     let inputs = LazyRecordingKeyInputs::new(
         row,
@@ -485,10 +569,37 @@ pub enum LazyTierDecision {
     Resident { reasons: Vec<String> },
 }
 
+fn listener_event(violation: &str) -> Option<&str> {
+    violation
+        .strip_prefix("ctx.on:")
+        .or_else(|| violation.strip_prefix("ctx.once:"))
+}
+
+fn host_session_scoped_event(event: &str) -> bool {
+    if matches!(event, "tools/pre-execute" | "tools/post-execute") {
+        return true;
+    }
+    tier_of_violations(&[format!("ctx.on:{event}")]) == GuardTier::SessionLazy
+}
+
+fn host_guard_tier(violations: &[String]) -> GuardTier {
+    match tier_of_violations(violations) {
+        GuardTier::Resident
+            if !violations.is_empty()
+                && violations.iter().all(|violation| {
+                    listener_event(violation).is_some_and(host_session_scoped_event)
+                }) =>
+        {
+            GuardTier::SessionLazy
+        }
+        tier => tier,
+    }
+}
+
 pub fn recording_tier(recording: &LazyRecording) -> LazyTierDecision {
     let capture_reasons =
         capture_resident_reasons(&recording.captures, recording.provided_service_count);
-    let guard_tier = tier_of_violations(&recording.guard_verdict.violations);
+    let guard_tier = host_guard_tier(&recording.guard_verdict.violations);
     if !capture_reasons.is_empty() {
         let mut reasons = capture_reasons;
         for violation in &recording.guard_verdict.violations {
@@ -759,6 +870,31 @@ mod tests {
     }
 
     #[test]
+    fn bare_package_specifiers_resolve_through_their_base_url() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("node_modules/dsh-tool-parity-probe");
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            r#"{"name":"dsh-tool-parity-probe","type":"module","exports":{".":"./index.js"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            package.join("index.js"),
+            "export function apply() {}
+",
+        )
+        .unwrap();
+        assert_eq!(
+            resolve_entry_file(
+                "dsh-tool-parity-probe",
+                Some(root.path().to_string_lossy().as_ref())
+            ),
+            Some(package.join("index.js"))
+        );
+    }
+
+    #[test]
     fn recording_keys_are_stable_and_input_sensitive() {
         let root = tempfile::tempdir().unwrap();
         let entry = write_package(root.path());
@@ -815,6 +951,35 @@ mod tests {
             }
             decision => panic!("expected session-lazy candidate, got {decision:?}"),
         }
+    }
+
+    #[test]
+    fn tool_execution_hooks_are_session_lazy_events() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: true,
+            violations: vec![
+                "ctx.on:agent/pre-step".to_owned(),
+                "ctx.on:tools/post-execute".to_owned(),
+            ],
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let key = recording.key.clone();
+        store.record(recording).unwrap();
+        assert!(matches!(
+            store.decide(&key),
+            LazyDecision::SessionLazyCandidate { .. }
+        ));
     }
 
     #[test]
