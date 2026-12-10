@@ -716,6 +716,34 @@ impl Resolved {
     }
 }
 
+fn loader_entry_json(entry: &LoaderEntrySnapshot) -> Value {
+    json!({
+        "id": entry.id,
+        "patchId": entry.patch_id,
+        "name": entry.name,
+        "isTree": entry.is_tree,
+        "fiberLive": entry.fiber_live,
+        "fiberState": if entry.fiber_live {
+            "active"
+        } else if entry.failure_diagnostic.is_some() {
+            "failed"
+        } else if entry.pending.is_some() {
+            "pending"
+        } else {
+            "none"
+        },
+        "disabled": entry.disabled,
+        "inject": entry.pending.as_ref().map(|pending| pending.inject.clone()).unwrap_or_default(),
+        "missing": entry.pending.as_ref().map(|pending| pending.missing.clone()).unwrap_or_default(),
+    })
+}
+
+fn loader_entries_json<'a>(entries: impl Iterator<Item = &'a LoaderEntrySnapshot>) -> Value {
+    json!({
+        "entries": entries.map(loader_entry_json).collect::<Vec<_>>(),
+    })
+}
+
 fn merged_inject(row: &Row, resolved: &Resolved) -> Vec<String> {
     let mut inject = row.inject.clone();
     for service in resolved.services() {
@@ -1388,29 +1416,12 @@ async fn activate_with_bridge_provider(
             // and let the worker reconstruct its loader facade around them.
             scope.services.insert(
                 "loader".into(),
-                json!({
-                    "entries": loader_service.entries().iter()
-                        .filter(|entry| visible_patch_ids.contains(&entry.patch_id))
-                        .map(|entry| json!({
-                            "id": entry.id,
-                            "patchId": entry.patch_id,
-                            "name": entry.name,
-                            "isTree": entry.is_tree,
-                            "fiberLive": entry.fiber_live,
-                            "fiberState": if entry.fiber_live {
-                                "active"
-                            } else if entry.failure_diagnostic.is_some() {
-                                "failed"
-                            } else if entry.pending.is_some() {
-                                "pending"
-                            } else {
-                                "none"
-                            },
-                            "disabled": entry.disabled,
-                            "inject": entry.pending.as_ref().map(|pending| pending.inject.clone()).unwrap_or_default(),
-                            "missing": entry.pending.as_ref().map(|pending| pending.missing.clone()).unwrap_or_default(),
-                        })).collect::<Vec<_>>(),
-                }),
+                loader_entries_json(
+                    loader_service
+                        .entries()
+                        .iter()
+                        .filter(|entry| visible_patch_ids.contains(&entry.patch_id)),
+                ),
             );
             if disabled.is_none() {
                 match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
@@ -1426,6 +1437,13 @@ async fn activate_with_bridge_provider(
                 disabled_ids.insert(row.id.clone());
                 continue;
             }
+            // Enablement expressions use the pre-row snapshot above. Activation
+            // observes the entry objects the oracle group creates for the whole
+            // update, including trailing rows that never activate in this worker.
+            scope.services.insert(
+                "loader".into(),
+                loader_entries_json(loader_service.entries().iter()),
+            );
             let resolved = match resolved {
                 Some(resolved) => resolved,
                 None => match resolve(&row, registry, bridge.as_ref()).await {
@@ -1930,6 +1948,65 @@ mod tests {
         assert_eq!(pending.inject, ["extra", "slots"]);
         assert_eq!(pending.missing, ["extra", "slots"]);
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn legacy_activation_scope_includes_trailing_pending_entries() {
+        use dsh_cordis::js_bridge::{JsServiceValue, NodeJsBridge};
+
+        struct Resolver(String);
+
+        impl LegacyResolver for Resolver {
+            fn resolve(&self, _: &str, name: &str) -> Result<Option<LegacyModule>> {
+                Ok(Some(LegacyModule {
+                    specifier: name.to_owned(),
+                    base_url: Some(self.0.clone()),
+                }))
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-loader-trailing-entries-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("inspect.mjs"),
+            r#"
+export function apply(ctx) {
+  const ids = [...ctx.loader.entries()].map((entry) => entry.id);
+  if (!ids.includes('trailing')) throw new Error('trailing entry missing: ' + ids.join(','));
+  ctx.provide('observedEntries', ids);
+}
+"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("trailing.mjs"), "export function apply() {}\n").unwrap();
+        let mut registry = Registry::default();
+        registry.set_legacy_resolver(Arc::new(Resolver(dir.to_string_lossy().into_owned())));
+        let boot = activate(
+            vec![
+                json!({"id":"inspect", "name":"./inspect.mjs"}),
+                json!({"id":"trailing", "name":"./trailing.mjs", "inject":["missing"]}),
+            ],
+            &registry,
+            Arc::new(NodeJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["inspect"]);
+        assert_eq!(
+            boot.runtime
+                .get_str::<JsServiceValue>("observedEntries")
+                .unwrap()
+                .0,
+            json!(["inspect", "trailing"])
+        );
+        boot.runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
