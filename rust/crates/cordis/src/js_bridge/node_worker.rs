@@ -5710,7 +5710,12 @@ function makeSystemPromptProjection() {
       layers.set(key, map);
     }
     if (map.has(item.name)) {
-      throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+      // Slot adoption: the waking owner's real registration meets its own
+      // data-identical stand-in and replaces it in place; Map re-set keeps
+      // the position and the stand-in's dispose no-ops on the identity check.
+      if (!(map.get(item.name)?.standIn !== undefined && activation?.asleepOwnerId === map.get(item.name).standIn)) {
+        throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+      }
     }
     map.set(item.name, item);
     changed();
@@ -5749,13 +5754,14 @@ function makeSystemPromptProjection() {
     // Bridge-internal: a staticText section is pure data, so the stand-in is
     // the oracle-identical registration itself; no wake is ever needed for
     // reads. Dynamic sections are resident-only upstream and never arrive.
-    installStandIn(capture) {
+    installStandIn(capture, ownerKey) {
       if (typeof capture?.staticText !== 'string') return () => false;
       return registerNamed(sections, 'section', {
         name: capture.name,
         order: capture.order,
         text: capture.staticText,
         retirement: capture.retirement,
+        standIn: ownerKey,
       });
     },
     sectionForAgent(agent, spec) {
@@ -9529,7 +9535,7 @@ function installAsleepStandIns(state, params) {
   }
   for (const capture of params.promptSections ?? []) {
     if (serviceRegistry.systemPrompt?.installStandIn === undefined) break;
-    state.disposers.push(serviceRegistry.systemPrompt.installStandIn(capture));
+    state.disposers.push(serviceRegistry.systemPrompt.installStandIn(capture, params.ownerId));
     installed += 1;
   }
   return installed;
@@ -9569,6 +9575,13 @@ function handleUnregisterAsleep(params) {
   // reinstalled from orphaned state.
   state.cancelled = true;
   for (const dispose of state.disposers.splice(0)) dispose();
+  // The fake fiber must not outlive the asleep registration — the row would
+  // otherwise keep a uid-null fiber that nothing can dispose.
+  const entryId = state.params?.entryId;
+  if (typeof entryId === 'string') {
+    const entry = loaderEntries.get(entryId);
+    if (entry?.fiber?.asleep === true) entry.fiber = undefined;
+  }
   asleepOwners.delete(ownerId);
   return { ownerId, removed: true };
 }
