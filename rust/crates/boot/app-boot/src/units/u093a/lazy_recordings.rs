@@ -4,9 +4,9 @@
 
 use dsh_cordis::{
     js_bridge::{
-        JsActivation, JsCommandCapture, JsGuardVerdict, JsLazyModule, JsLazySnapshot,
-        JsLlmAdapterCapture, JsLlmDirectoryCapture, JsPromptSectionCapture, JsToolCapture,
-        JsWebIndexTapCapture, JsWebRouteCapture, JsWebUpgradeCapture,
+        JsActivation, JsCaptureOrderEntry, JsCommandCapture, JsGuardVerdict, JsLazyModule,
+        JsLazySnapshot, JsLlmAdapterCapture, JsLlmDirectoryCapture, JsPromptSectionCapture,
+        JsToolCapture, JsWebIndexTapCapture, JsWebRouteCapture, JsWebUpgradeCapture,
     },
     lazy_map::{GuardTier, tier_of_violations},
 };
@@ -411,6 +411,17 @@ fn order_entry(kind: &str, name: String, callback_id: &str) -> LazyRegistrationO
 }
 
 pub fn registration_order(activation: &JsActivation) -> Vec<LazyRegistrationOrderEntry> {
+    if !activation.capture_order.is_empty() {
+        return activation
+            .capture_order
+            .iter()
+            .map(|entry| LazyRegistrationOrderEntry {
+                kind: entry.kind.clone(),
+                name: entry.name.clone(),
+                sequence: Some(entry.sequence),
+            })
+            .collect();
+    }
     let mut rows = Vec::new();
     rows.extend(
         activation
@@ -1253,6 +1264,7 @@ mod tests {
             llm_directory_captures: vec![],
             web_upgrade_captures: vec![],
             agent_preset_captures: vec![],
+            capture_order: vec![],
             guard_verdict: Some(guard),
             listener_records: vec![],
         }
@@ -1584,6 +1596,51 @@ mod tests {
         }
         let entries = fs::read_dir(store.root()).unwrap().count();
         assert_eq!(entries, 2);
+    }
+
+    #[test]
+    fn worker_capture_order_covers_kinds_without_callback_ids() {
+        let mut activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        activation.capture_order = vec![
+            JsCaptureOrderEntry {
+                kind: "llmDirectory".into(),
+                name: String::new(),
+                sequence: 1,
+            },
+            JsCaptureOrderEntry {
+                kind: "tool".into(),
+                name: "fixture_tool".into(),
+                sequence: 2,
+            },
+            JsCaptureOrderEntry {
+                kind: "agentPreset".into(),
+                name: "fixture-preset".into(),
+                sequence: 3,
+            },
+        ];
+        assert_eq!(
+            registration_order(&activation),
+            vec![
+                LazyRegistrationOrderEntry {
+                    kind: "llmDirectory".into(),
+                    name: String::new(),
+                    sequence: Some(1),
+                },
+                LazyRegistrationOrderEntry {
+                    kind: "tool".into(),
+                    name: "fixture_tool".into(),
+                    sequence: Some(2),
+                },
+                LazyRegistrationOrderEntry {
+                    kind: "agentPreset".into(),
+                    name: "fixture-preset".into(),
+                    sequence: Some(3),
+                },
+            ]
+        );
     }
 
     #[test]
