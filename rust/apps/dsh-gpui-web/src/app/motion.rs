@@ -50,13 +50,15 @@ pub(super) fn menu_enter<E: IntoElement + Styled + 'static>(
         .with_animation(
             id,
             Animation::new(duration).with_easing(dsh_client_ui_core::spring::spring_easing(duration)),
-            |el, t| el.mt(gpui::px(6.0 * (1.0 - t))).opacity(t),
+            |el, t| el.opacity(t),
         )
         .into_any_element()
 }
 
-/// Spring a freshly sent chat row in — the message-send animation: a small
-/// rise plus fade on the snappy spring curve.
+/// Opacity half of the message-send spring; the rise rides on the composer's
+/// own layout, not a with_animation margin — gpui animations repaint rather
+/// than re-layout in anchored and shrink-wrapped seats, so the translation
+/// half lives in the transcript's manual motion pass.
 pub(super) fn message_enter<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
@@ -69,7 +71,7 @@ pub(super) fn message_enter<E: IntoElement + Styled + 'static>(
         .with_animation(
             id,
             Animation::new(duration).with_easing(dsh_client_ui_core::spring::spring_easing(duration)),
-            |el, t| el.mt(gpui::px(10.0 * (1.0 - t))).opacity(t),
+            |el, t| el.opacity(t),
         )
         .into_any_element()
 }
