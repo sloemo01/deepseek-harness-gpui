@@ -110,6 +110,9 @@ sleep.
   plugin imports stays resident — belongs to the classifier, not the guard.
 - **Open fire-and-forget host calls at settle** (advisor priority 6) are not yet detected; the
   common apply-awaiting case never settles, so no recording exists to be wrong.
+- **Wake time counts against the invoking call's timeout** — the caller experiences one bounded
+  latency (wake budget 2s, then the tool's own timeoutMs), matching what a user waiting on the
+  first use would expect. The oracle has no equivalent split to mirror.
 - **Open-code summary of direction:** whenever the guard cannot know, the plugin is resident.
   Resident is exactly today's behavior, so a guard miss can never be worse than the pre-loader
   status quo — but the hardened design makes misses rare and visible.
