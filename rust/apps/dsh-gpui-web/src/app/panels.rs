@@ -1500,7 +1500,8 @@ impl Hero {
 
     /// Whether the docked column takes the main column's whole width.
     pub(super) fn dock_covers_main(&self) -> bool {
-        self.panels.fullscreen && (self.panels.open || self.panels.slide.is_some())
+        (self.panels.fullscreen || self.auto_fullscreen())
+            && (self.panels.open || self.panels.slide.is_some())
     }
 
     fn toggle_right_fullscreen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1510,9 +1511,16 @@ impl Hero {
         cx.notify();
     }
 
+    /// Oracle ui-sidebar-right: below the drawer breakpoint an open dock has
+    /// no column track and presents fullscreen automatically, without
+    /// changing the manual fullscreen mode.
+    fn auto_fullscreen(&self) -> bool {
+        self.drawer()
+    }
+
     fn dock_width(&self, window: &Window) -> f32 {
         let viewport = f32::from(window.viewport_size().width);
-        if self.panels.fullscreen {
+        if self.panels.fullscreen || self.auto_fullscreen() {
             viewport - self.sidebar_width()
         } else {
             right_width(viewport, self.sidebar_width())
@@ -2903,6 +2911,16 @@ impl Hero {
         }
         let visible = self.panels.open || self.panels.slide.is_some();
         let width = self.dock_width(window);
+        // Oracle canShow: a docked panel that no longer fits beside the
+        // protected center closes instead of holding its track.
+        if self.panels.open
+            && !self.panels.fullscreen
+            && !self.auto_fullscreen()
+            && self.panels.slide.is_none()
+            && width <= 0.0
+        {
+            self.slide_right(false);
+        }
         let visible_width = (width * self.panels.visible_fraction(now)).max(0.0);
         DOCK_PILL.set(None);
         super::set_right_width(visible_width);
