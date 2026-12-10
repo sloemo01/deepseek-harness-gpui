@@ -1,0 +1,14 @@
+[2m2026-12-10T02:53:10.995281Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composing entries [3mprofile[0m[2m=[0mdesktop
+[2m2026-12-10T02:53:10.995713Z[0m [32m INFO[0m [2mdsh_host::server[0m[2m:[0m dsh host ready [3mbind[0m[2m=[0m127.0.0.1:39894 [3mprotocol[0m[2m=[0m"http:"
+dsh: skipping profile bundle "dsh-better-sidebar": Plugin dsh-better-sidebar@0.34.0-alpha.4 is incompatible with dsh 0.2.3-alpha.2: requirements {"engines.dsh":">=0.2.3-alpha.4 <0.3.0"}. Running it may cause crashes or data loss. Update the plugin or install a plugin version compatible with this dsh runtime. To accept this risk explicitly, grant the exact-version exemption for dsh-better-sidebar@0.34.0-alpha.4 on dsh 0.2.3-alpha.2 with `dsh plugin allow-version` or the plugin manager, then retry the installation or restart dsh. Exact-version exemption: not active.
+[2m2026-12-10T02:53:11.001029Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composition settled [3mprofile[0m[2m=[0mdesktop [3mentries[0m[2m=[0m257
+[2m2026-12-10T02:53:11.002311Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: activation waiting for demand [3mprofile[0m[2m=[0mdesktop
+dsh-native: host ready at http://127.0.0.1:39894
+gpui renderer: wgpu Metal Apple Paravirtual device (Bgra8Unorm)
+[2m2026-12-10T02:53:11.218289Z[0m [32m INFO[0m [2mdsh_host::rpc[0m[2m:[0m profile activation demanded [3mkind[0m[2m=[0m"unary" [3mendpoint[0m[2m=[0m"session/list"
+[2m2026-12-10T02:53:11.218325Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: activation demanded [3mprofile[0m[2m=[0mdesktop
+[2m2026-12-10T02:53:11.218504Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: browser compatibility entries bound natively [3mbrowser_surface_stubs[0m[2m=[0m68
+[2m2026-12-10T02:53:11.218676Z[0m [32m INFO[0m [2mdsh_app_cli::profile_resolution[0m[2m:[0m profile boot: materializing legacy payload [3mlegacy_entries[0m[2m=[0m85
+[2m2026-12-10T02:53:11.218689Z[0m [32m INFO[0m [2mdsh_app_cli::profile_resolution[0m[2m:[0m profile boot: legacy payload settled [3mpackages[0m[2m=[0m0
+[2m2026-12-10T02:53:11.260939Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: activation started [3mrequired_entries[0m[2m=[0m10
+[2m2026-12-10T02:53:11.314833Z[0m [32m INFO[0m [2mdsh_boot_hmr::units::u100a[0m[2m:[0m watching module roots [3mroots[0m[2m=[0m[] [3mbase[0m[2m=[0m/Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/profiles/desktop
