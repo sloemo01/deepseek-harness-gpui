@@ -165,6 +165,7 @@ fn report_lazy_decisions(
     }
 
     let store = LazyRecordingStore::new(&composition.directory);
+    let mut package_hashes = HashMap::<PathBuf, Option<String>>::new();
     let mut visit = |row: &serde_json::Value| {
         let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
             return;
@@ -172,7 +173,10 @@ fn report_lazy_decisions(
         let Some(name) = row.get("name").and_then(serde_json::Value::as_str) else {
             return;
         };
-        let config = row.get("config").cloned().unwrap_or(serde_json::Value::Null);
+        let config = row
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}));
         let decision = if row.get("group").and_then(serde_json::Value::as_bool) == Some(true) {
             ("group".to_owned(), None, Vec::new())
         } else if registry.has_native(name) {
@@ -187,7 +191,17 @@ fn report_lazy_decisions(
             match resolver.resolve(id, name) {
                 Ok(Some(module)) if module.base_url.is_some() => {
                     let resolved = resolve_entry_file(&module.specifier, module.base_url.as_deref())
-                        .and_then(|entry| package_content_hash(&entry).map(|content| (entry, content)));
+                        .and_then(|entry| {
+                            let content = match package_hashes.get(&entry) {
+                                Some(content) => content.clone(),
+                                None => {
+                                    let content = package_content_hash(&entry);
+                                    package_hashes.insert(entry.clone(), content.clone());
+                                    content
+                                }
+                            };
+                            content.map(|content| (entry, content))
+                        });
                     if let Some((_entry, content)) = resolved {
                         let inputs = LazyRecordingKeyInputs::new(
                             id,
