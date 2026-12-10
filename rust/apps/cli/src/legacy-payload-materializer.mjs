@@ -12,7 +12,7 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const sourceRoot = path.resolve(config.sourceRoot);
 const outputParent = path.resolve(config.outputParent);
 const requestedEntries = [...new Set(config.entries || [])].sort();
-const materializerVersion = 6;
+const materializerVersion = 7;
 
 // Every filesystem read that decides the generation key is recorded so the
 // launcher can skip this script while none of them changed. Paths below the
@@ -234,6 +234,7 @@ function moduleSpecifiers(text, file) {
 const scannedFiles = new Set();
 const neededPackages = new Map();
 const externalDependencies = new Map();
+const workerEntryRewrites = new Map();
 const missing = [];
 
 function noteExternal(specifier, importerPackage) {
@@ -282,6 +283,17 @@ function scanFile(file) {
       }
     } else {
       noteExternal(specifier, importerPackage);
+    }
+  }
+  for (const match of text.matchAll(/new URL\((['"])(\.\.?\/[^'"]*worker(?:\/entry)?\.ts)\1, import\.meta\.url\)/g)) {
+    const sourceSpecifier = match[2];
+    const resolved = resolveRelativeSource(normalized, sourceSpecifier);
+    if (!resolved) continue;
+    scanFile(resolved);
+    const transpiledSpecifier = sourceSpecifier.replace(/\.ts$/, '.js');
+    const hasBuiltWorkerEntry = text.includes("new URL('./worker.js'") || text.includes('new URL("./worker.js"');
+    if (hasBuiltWorkerEntry && transpiledSpecifier !== './worker.js') {
+      workerEntryRewrites.set(normalized, transpiledSpecifier);
     }
   }
 }
@@ -514,7 +526,7 @@ try {
     const relative = path.relative(path.join(pkg.dir, 'src'), file);
     if (relative.startsWith('..')) continue;
     const outputRelative = relative.replace(/\.tsx?$/, '.js');
-    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    let output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
       fileName: file,
       compilerOptions: {
         target: ts.ScriptTarget.ES2024,
@@ -531,6 +543,15 @@ try {
       // Directory-relative roots resolve from the source module, as in a source launch.
       .replace(/new URL\((['"])((?:\.\.\/?)+)\1, import\.meta\.url\)/g,
         (_match, quote, dots) => `new URL(${quote}${dots}${quote}, ${JSON.stringify(pathToFileURL(file).href)})`);
+    const workerEntryRewrite = workerEntryRewrites.get(path.normalize(file));
+    if (workerEntryRewrite) {
+      for (const quote of ['\'', '"']) {
+        output = output.replaceAll(
+          `new URL(${quote}./worker.js${quote}, import.meta.url)`,
+          `new URL(${quote}${workerEntryRewrite}${quote}, import.meta.url)`,
+        );
+      }
+    }
     for (const target of [
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
