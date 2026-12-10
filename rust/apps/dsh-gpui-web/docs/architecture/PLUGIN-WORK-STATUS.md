@@ -189,3 +189,11 @@ Goal 10 steps 1 and 2a are done: baseline measured, worker projection committed 
 - Ask before downloads, anything outward-facing, and the final DMG.
 - Use `CARGO_BUILD_JOBS=4`.
 - VM quirk: `ssh devinvm` returns exit 0 even when the remote command fails. Check printed output, not exit codes.
+
+## On-demand loader progress (2026-12-10)
+
+- Steps (a)-(c) proven and pushed: send-once config channel (ultracode flipped compat:true), service map as data (`lazy_map.rs`), runtime guard with event-name violations.
+- Host recording store landed (`671669ba0`, fleet): packaged proof in ON-DEMAND-LOADER-HOST-RECORDINGS.md — 216-row decision scan: 61 asleep-candidate, 4 session-lazy, 57 resident, 70 native, 24 awake. Ship blocker flagged: synchronous package hashing (36.6s cold / 1.8s warm) must move off the boot critical path before the asleep path ships.
+- Measured: in-place plugin kill frees nothing (ES module cache pins memory); worker cold boot 37-42ms — step (f) becomes worker recycling, worker exists only while plugins awake.
+- Oracle-faithful three-tier model (advisor): pure registrations sleep to first use; session-scoped listeners sleep to first session with listener slots reserved at boot; everything else resident.
+- Worker-side stand-in machinery built but dormant — host-side mount_lazy_row is the integration path.
