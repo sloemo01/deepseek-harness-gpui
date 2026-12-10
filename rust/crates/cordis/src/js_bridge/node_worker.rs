@@ -1232,8 +1232,9 @@ impl JsBridge for NodeJsBridge {
         scope: &EvalScope,
     ) -> Result<JsActivation, JsBridgeError> {
         let activation_id = format!("js-act-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        // Plugin preparation owns its own deadlines; the oracle loader has no separate activation timeout.
         let response = self
-            .call_worker(
+            .call_worker_with_timeout(
                 "activate",
                 json!({
                     "activationId": activation_id,
@@ -1244,6 +1245,7 @@ impl JsBridge for NodeJsBridge {
                     "inject": spec.inject,
                     "scope": WireScope::from(scope),
                 }),
+                None,
             )
             .await?;
 
@@ -11249,6 +11251,35 @@ export function apply(ctx) {
             .await
             .unwrap();
         assert_eq!(result, EvalValue::Value(json!("lenient")));
+    }
+
+    #[tokio::test]
+    async fn activation_waits_for_slow_apply_beyond_the_control_timeout() {
+        let bridge = NodeJsBridge::new(NodeJsBridgeConfig {
+            request_timeout: std::time::Duration::from_millis(30),
+            ..NodeJsBridgeConfig::default()
+        });
+        let directory = probe_dir("slow-activation");
+        let plugin = directory.join("slow.mjs");
+        fs::write(
+            &plugin,
+            r#"
+export async function apply(ctx) {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  ctx.provide('slowActivationFinished', true);
+}
+"#,
+        )
+        .unwrap();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("slow", plugin.to_string_lossy().into_owned()),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+        fs::remove_dir_all(directory).unwrap();
     }
 
     fn probe_dir(label: &str) -> PathBuf {
