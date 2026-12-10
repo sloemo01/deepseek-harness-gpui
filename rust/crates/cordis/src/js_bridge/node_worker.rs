@@ -4757,7 +4757,18 @@ async function wakeAsleepOwner(ownerKey) {
       // registry collides on the name.
       for (const dispose of state.disposers.splice(0)) dispose();
       try {
-        await hostServiceCall('loader/wakePlugin', { ownerId: ownerKey });
+        // The wake budget is part of the approved loader design: a first use
+        // may wait at most two seconds, then fails retriably rather than
+        // hanging the turn on a host that never answers.
+        let budget;
+        const timeout = new Promise((_, reject) => {
+          budget = setTimeout(() => reject(new Error(`wake of ${ownerKey} exceeded the 2s budget`)), 2000);
+        });
+        try {
+          await Promise.race([hostServiceCall('loader/wakePlugin', { ownerId: ownerKey }), timeout]);
+        } finally {
+          clearTimeout(budget);
+        }
       } catch (error) {
         // A failed wake must not strand the owner: restore the stand-ins so
         // the surface stays whole and a later invoke retries the wake.
