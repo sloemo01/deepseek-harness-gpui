@@ -24,7 +24,10 @@ struct LateViolationState {
     untrackable_activations: Mutex<HashSet<String>>,
     pending: Mutex<HashMap<String, Vec<String>>>,
     store: Mutex<Option<LazyRecordingStore>>,
+    distrusted: AtomicBool,
 }
+
+const MALFORMED_GUARD_FRAME_VIOLATION: &str = "guard/lateViolation.malformed";
 
 impl LateViolationState {
     fn set_store(&self, store: LazyRecordingStore) {
@@ -62,10 +65,64 @@ impl LateViolationState {
             .expect("late violation store lock poisoned")
             .clone();
         if let Some(store) = store {
-            for violation in violations {
-                Self::invalidate(&store, &identity.0, &identity.1, &violation);
+            if self.distrusted.load(Ordering::SeqCst) {
+                Self::invalidate(
+                    &store,
+                    &identity.0,
+                    &identity.1,
+                    MALFORMED_GUARD_FRAME_VIOLATION,
+                );
+            } else {
+                for violation in violations {
+                    Self::invalidate(&store, &identity.0, &identity.1, &violation);
+                }
             }
         }
+    }
+
+    fn distrust_worker_run(&self) {
+        if self.distrusted.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let identities = self
+            .activation_packages
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .values()
+            .cloned()
+            .collect::<Vec<_>>();
+        let store = self
+            .store
+            .lock()
+            .expect("late violation store lock poisoned")
+            .clone();
+        if let Some(store) = store {
+            for (specifier, package_content_hash) in identities {
+                Self::invalidate(
+                    &store,
+                    &specifier,
+                    &package_content_hash,
+                    MALFORMED_GUARD_FRAME_VIOLATION,
+                );
+            }
+        }
+        tracing::error!("malformed guard late-violation frame; distrusting the worker run");
+    }
+
+    fn worker_exited(&self) {
+        self.activation_packages
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .clear();
+        self.pending
+            .lock()
+            .expect("late violation pending lock poisoned")
+            .clear();
+        self.untrackable_activations
+            .lock()
+            .expect("late violation untrackable lock poisoned")
+            .clear();
+        self.distrusted.store(false, Ordering::SeqCst);
     }
 
     fn late_violation(&self, activation_id: &str, violation: &str) {
@@ -121,20 +178,66 @@ impl LateViolationState {
     }
 }
 
+fn process_guard_notify(state: &LateViolationState, notify: &Value) {
+    if notify.get("event").and_then(Value::as_str) != Some("guard/lateViolation") {
+        return;
+    }
+    let valid = notify
+        .get("args")
+        .and_then(Value::as_array)
+        .filter(|args| args.len() == 1)
+        .and_then(|args| args.first())
+        .and_then(|frame| {
+            Some((
+                frame.get("activationId")?.as_str()?,
+                frame.get("violation")?.as_str()?,
+            ))
+        })
+        .filter(|(activation_id, violation)| {
+            !activation_id.is_empty() && !violation.is_empty()
+        });
+    if let Some((activation_id, violation)) = valid {
+        state.late_violation(activation_id, violation);
+    } else {
+        state.distrust_worker_run();
+    }
+}
+
+struct LateViolationWorkerEvents {
+    state: Arc<LateViolationState>,
+}
+
+#[async_trait]
+impl JsHostServiceHandler for LateViolationWorkerEvents {
+    async fn call(&self, _: &str, _: Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    fn worker_exited(&self) {
+        self.state.worker_exited();
+    }
+}
+
 pub struct NodeJsBridgeDiet {
     inner: Arc<NodeJsBridge>,
     legacy_active: AtomicBool,
     lazy_recordings: Option<LazyRecordingStore>,
     late_violations: Arc<LateViolationState>,
+    notify_installed: bool,
 }
 
 impl NodeJsBridgeDiet {
     pub fn new(inner: Arc<NodeJsBridge>) -> Self {
+        let late_violations = Arc::new(LateViolationState::default());
+        inner.add_host_service_handler(Arc::new(LateViolationWorkerEvents {
+            state: late_violations.clone(),
+        }));
         Self {
             inner,
             legacy_active: AtomicBool::new(false),
             lazy_recordings: None,
-            late_violations: Arc::new(LateViolationState::default()),
+            late_violations,
+            notify_installed: false,
         }
     }
 
@@ -142,7 +245,30 @@ impl NodeJsBridgeDiet {
         let store = LazyRecordingStore::new(&profile_dir);
         self.late_violations.set_store(store.clone());
         self.lazy_recordings = Some(store);
+        self.install_notify_handler();
         self
+    }
+
+    fn install_notify_handler(&mut self) {
+        if self.notify_installed {
+            return;
+        }
+        let (sender, receiver) = std::sync::mpsc::channel::<Value>();
+        let state = self.late_violations.clone();
+        std::thread::Builder::new()
+            .name("js-guard-notify".to_owned())
+            .spawn(move || {
+                while let Ok(notify) = receiver.recv() {
+                    process_guard_notify(&state, &notify);
+                }
+            })
+            .expect("spawn js guard notify consumer");
+        self.inner.set_notify_handler(Some(Arc::new(move |notify| {
+            if sender.send(notify).is_err() {
+                tracing::warn!("js guard notify consumer is gone");
+            }
+        })));
+        self.notify_installed = true;
     }
 
     pub fn legacy_active(&self) -> bool {
@@ -796,6 +922,125 @@ mod tests {
             store.late_violations_for("plugin-specifier", "package-hash"),
             ["service:workspace.readFile"]
         );
+    }
+
+    #[test]
+    fn valid_guard_notify_invalidates_the_activation_package() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(directory.path());
+        let state = LateViolationState::default();
+        state.set_store(store.clone());
+        state.record_activation("activation-1", "plugin-specifier", "package-hash");
+        process_guard_notify(
+            &state,
+            &json!({
+                "event": "guard/lateViolation",
+                "args": [{"activationId": "activation-1", "violation": "service:workspace.readFile"}],
+            }),
+        );
+        assert_eq!(
+            store.late_violations_for("plugin-specifier", "package-hash"),
+            ["service:workspace.readFile"]
+        );
+    }
+
+    #[test]
+    fn malformed_guard_notify_distrusts_the_worker_run_until_exit() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(directory.path());
+        let state = LateViolationState::default();
+        state.set_store(store.clone());
+        state.record_activation("activation-1", "plugin-specifier", "package-hash");
+        process_guard_notify(
+            &state,
+            &json!({"event": "guard/lateViolation", "args": [{"activationId": "activation-1"}]}),
+        );
+        assert_eq!(
+            store.late_violations_for("plugin-specifier", "package-hash"),
+            [MALFORMED_GUARD_FRAME_VIOLATION]
+        );
+        state.record_activation("activation-2", "same-run-plugin", "same-run-hash");
+        assert_eq!(
+            store.late_violations_for("same-run-plugin", "same-run-hash"),
+            [MALFORMED_GUARD_FRAME_VIOLATION]
+        );
+        state.worker_exited();
+        state.record_activation("activation-3", "next-run-plugin", "next-run-hash");
+        assert!(
+            store
+                .late_violations_for("next-run-plugin", "next-run-hash")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn worker_late_violation_notify_invalidates_plugin_content() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let directory = tempfile::tempdir().unwrap();
+                let package = directory.path().join("package");
+                std::fs::create_dir_all(&package).unwrap();
+                std::fs::write(
+                    package.join("package.json"),
+                    r#"{"name":"late","version":"1.0.0","type":"module","main":"./late.mjs"}"#,
+                )
+                .unwrap();
+                let plugin = package.join("late.mjs");
+                std::fs::write(
+                    &plugin,
+                    r#"
+export function apply(ctx) {
+  setTimeout(() => {
+    ctx.on('session/created', () => {});
+  }, 0);
+}
+"#,
+                )
+                .unwrap();
+                let profile = directory.path().join("profile");
+                let bridge = NodeJsBridgeDiet::new(Arc::new(NodeJsBridge::default()))
+                    .with_lazy_recordings(profile);
+                let activation = bridge
+                    .activate_plugin(
+                        &JsPluginSpec::new("late", plugin.to_string_lossy().into_owned())
+                            .with_base_url(package.to_string_lossy().into_owned()),
+                        &EvalScope::default(),
+                    )
+                    .await
+                    .unwrap();
+                let store = bridge.lazy_recordings.clone().unwrap();
+                let (specifier, package_content_hash) = cached_recording_package_identity(
+                    &store,
+                    &plugin.to_string_lossy(),
+                    Some(package.to_string_lossy().as_ref()),
+                )
+                .unwrap();
+                let mut violations = Vec::new();
+                for _ in 0..200 {
+                    violations = store.late_violations_for(&specifier, &package_content_hash);
+                    if violations
+                        .iter()
+                        .any(|violation| violation == "ctx.on:session/created")
+                    {
+                        break;
+                    }
+                    dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+                bridge
+                    .dispose_plugin(&activation.activation_id)
+                    .await
+                    .unwrap();
+                bridge.shutdown().await.unwrap();
+                assert!(
+                    violations
+                        .iter()
+                        .any(|violation| violation == "ctx.on:session/created"),
+                    "late violation did not reach the recording store: {violations:?}"
+                );
+            });
     }
 
     #[test]
