@@ -1682,7 +1682,7 @@ pub(super) fn render_line(
             time,
             earlier,
             steering,
-            waiting: _,
+            waiting,
             gap,
         } => {
             let copy = text.clone();
@@ -1771,6 +1771,16 @@ pub(super) fn render_line(
                 16.0
             } else {
                 4.0
+            };
+            // Rows still waiting on their turn are the locally echoed
+            // just-sent messages: those spring in; history rows mount still.
+            let body = if *waiting {
+                super::motion::message_enter(
+                    gpui::SharedString::from(format!("{key}:send")),
+                    div().child(body),
+                )
+            } else {
+                body
             };
             (top, body)
         }

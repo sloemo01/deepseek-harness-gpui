@@ -14,6 +14,7 @@ pub mod layout;
 pub mod locale;
 pub mod markdown;
 pub mod scroll;
+pub mod spring;
 pub mod shortcuts;
 pub mod states;
 pub mod theme;

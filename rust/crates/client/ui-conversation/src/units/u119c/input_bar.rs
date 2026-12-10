@@ -26,6 +26,7 @@ use super::super::u117a::input_machine::{
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
 use crate::units::u117c::PopoverViewport;
+use dsh_client_ui_core::spring::Spring;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
@@ -576,6 +577,9 @@ pub struct InputBar {
     model_space: Rc<Cell<f32>>,
     /// Routes menu navigation keys before the editor's key bindings claim them.
     _menu_keys: Subscription,
+    /// Svelte-default spring driving the plus glyph's rotation toward its
+    /// open-state X (45 degrees clockwise, per the interaction spec).
+    plus_motion: Spring,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -667,6 +671,7 @@ impl InputBar {
             subscription,
             applied_draft_rev,
             editor_scroll,
+            plus_motion: Spring::from_duration(0.0, 0.3, 0.0),
             #[cfg(not(target_arch = "wasm32"))]
             context_meter,
             can_submit,
@@ -1206,6 +1211,28 @@ impl Render for InputBar {
         };
         let control_gap = toolbar_gap(card_width);
 
+        // The plus glyph rotates a small 45 degrees clockwise into its
+        // open-state X on a svelte-default spring — same glyph, same size,
+        // no shape morph — and springs back on close.
+        let plus_target = if facts.command_menu_open { 1.0 } else { 0.0 };
+        if facts.reduced_motion {
+            self.plus_motion.snap(plus_target);
+        } else {
+            self.plus_motion.set_target(plus_target);
+        }
+        if self.plus_motion.tick() {
+            window.request_animation_frame();
+        }
+        let plus_degrees = self.plus_motion.value() * 45.0;
+        // svg is the only element carrying a transformation channel, so the
+        // glyph is built directly rather than through the Icon wrapper.
+        let plus_glyph = svg()
+            .path(icon_asset_path("plus-outline", IconWeight::Medium))
+            .size(px(14.0))
+            .text_color(cx.theme().palette.alias_label_primary)
+            .with_transformation(Transformation::rotate(radians(
+                plus_degrees * std::f32::consts::PI / 180.0,
+            )));
         let mut add = Self::circular_button(
             "composer-add",
             command_label,
@@ -1214,7 +1241,7 @@ impl Render for InputBar {
             false,
             cx,
         )
-        .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+        .child(plus_glyph);
         if !decision.locked {
             add = add.on_click(cx.listener(|_, _, _, cx| {
                 cx.emit(InputBarEvent::ToggleCommandMenu);

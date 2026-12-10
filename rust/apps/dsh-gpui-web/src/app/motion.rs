@@ -35,7 +35,9 @@ pub(super) fn reduced() -> bool {
     crate::platform::reduced_motion()
 }
 
-/// Fade a menu surface in.
+/// Spring a menu surface in: opacity plus a small rise on opencode's
+/// critically damped snappy curve (duration 0.3s, bounce 0 — the same spring
+/// feel as its composer), since GPUI transformations only exist on svg.
 pub(super) fn menu_enter<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
@@ -43,11 +45,31 @@ pub(super) fn menu_enter<E: IntoElement + Styled + 'static>(
     if reduced() {
         return element.into_any_element();
     }
+    let duration = Duration::from_millis(300);
     element
         .with_animation(
             id,
-            Animation::new(Duration::from_millis(MENU_TRANSITION_MS.enter)).with_easing(ease_out),
-            |el, t| el.opacity(t),
+            Animation::new(duration).with_easing(dsh_client_ui_core::spring::spring_easing(duration)),
+            |el, t| el.mt(gpui::px(6.0 * (1.0 - t))).opacity(t),
+        )
+        .into_any_element()
+}
+
+/// Spring a freshly sent chat row in — the message-send animation: a small
+/// rise plus fade on the snappy spring curve.
+pub(super) fn message_enter<E: IntoElement + Styled + 'static>(
+    id: impl Into<ElementId>,
+    element: E,
+) -> AnyElement {
+    if reduced() {
+        return element.into_any_element();
+    }
+    let duration = Duration::from_millis(300);
+    element
+        .with_animation(
+            id,
+            Animation::new(duration).with_easing(dsh_client_ui_core::spring::spring_easing(duration)),
+            |el, t| el.mt(gpui::px(10.0 * (1.0 - t))).opacity(t),
         )
         .into_any_element()
 }
