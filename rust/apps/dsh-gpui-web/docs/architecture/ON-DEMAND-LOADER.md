@@ -72,12 +72,29 @@ boot. The oracle has 52 entries with config, 68,673 bytes total; `!!js` nodes ap
 keys. This channel is independent of the rest of the design and is built first — its proof is the
 ultracode sweep row turning compatible.
 
-### Worker topology: shared, not per-plugin
+### Worker topology: shared, not per-plugin — kill means worker recycling
 
-One shared compatibility worker, as today. Killing a worker to free memory only pays when a sleeping
-plugin's worker holds nothing else; at 152.7 MiB baseline, per-plugin workers would multiply cost
-catastrophically for zero benefit. The kill step drops the plugin *inside* the shared worker, not
-the worker itself.
+One shared compatibility worker, as today. Per-plugin workers would multiply the 152.7 MiB baseline
+cost catastrophically for zero benefit.
+
+**Measured revision of the kill step (2026-12-10, reproducible in the worker repro harness):** the
+approved design assumed killing a plugin inside the shared worker frees its memory. Measurement
+disproves it: activating kards-pilot costs +2.4 MiB worker RSS; after dispose plus triple-forced
+GC the reclaimed memory is zero — the ES module cache pins everything a plugin ever loaded, and
+Node cannot evict modules. In-place kill is therefore worthless. The honest implementation of the
+approved kill-after-idle step is **worker recycling**: the worker process exists only while at
+least one plugin is awake; when every awake plugin has cooled past its idle threshold, the host
+disposes all activations and terminates the worker. The next wake spawns a fresh worker — measured
+cold boot plus first activation: 37-42ms, negligible against the 2s wake budget. Memory becomes
+proportional to awake plugins only, and boot is zero-worker. Consequences (advisor-reviewed): a
+session-lazy plugin holds per-session state, so recycling only happens while no session is live;
+one resident plugin pins the worker permanently — accepted, since resident plugins are awake by
+correctness regardless.
+
+**Second measured architecture fact (2026-12-10):** `dsh host ready` fires before plugin activation
+even starts — native already activates in the background, demand-driven. The loader's wins are
+therefore (a) no worker spawn and no plugin CPU in the boot window at all, (b) memory proportional
+to use, (c) session-creation latency gating only on what the session actually needs.
 
 ## Proposed answers to the open questions
 
