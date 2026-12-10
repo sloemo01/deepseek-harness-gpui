@@ -8623,15 +8623,20 @@ async function handleActivate(params) {
           // own synchronous phase, so sharing the flag is safe.
           activation.applySyncPhase = true;
           let applyResult;
-          if (!isClassConstructor(callback)) {
-            applyResult = callback.length >= 2
-              ? callback(childProxy, resolvedConfig)
-              : callback(childProxy);
-          } else {
-            const instance = new callback(childProxy, resolvedConfig);
-            applyResult = instance?.[Symbol.for('cordis.init')]?.();
+          try {
+            if (!isClassConstructor(callback)) {
+              applyResult = callback.length >= 2
+                ? callback(childProxy, resolvedConfig)
+                : callback(childProxy);
+            } else {
+              const instance = new callback(childProxy, resolvedConfig);
+              applyResult = instance?.[Symbol.for('cordis.init')]?.();
+            }
+          } finally {
+            // A throwing nested apply must not leak the phase into the
+            // parent's later continuations.
+            activation.applySyncPhase = false;
           }
-          activation.applySyncPhase = false;
           if (applyResult && typeof applyResult.then === 'function') await applyResult;
           if (typeof applyResult === 'function') childDisposerRegister(applyResult);
           if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
