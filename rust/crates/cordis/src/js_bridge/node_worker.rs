@@ -2267,6 +2267,7 @@ import { spawn as nodeSpawn } from 'node:child_process';
 const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
 
 const writeRaw = process.stdout.write.bind(process.stdout);
+
 const writeErr = (...args) => {
   try {
     process.stderr.write(args.map((a) => {
@@ -2604,6 +2605,76 @@ function installElectronCompat() {
 }
 
 installElectronCompat();
+
+// ---------------------------------------------------------------------------
+// Guard fs interception (advisor audit part 3). Monkeypatching cannot work —
+// named imports of builtins snapshot their bindings — so the interception
+// lives in the module loader: bare fs specifiers resolve to shim modules
+// whose read methods run the guard check before delegating. The shims import
+// the real fs through the same hooks; the parentURL exemption breaks the
+// recursion. Sync reads leave no async_hooks trace at all, and even async
+// reads complete before settle — this is the only interception point that
+// sees them.
+// ---------------------------------------------------------------------------
+const GUARD_FS_SHIM_METHODS = [
+  'readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'realpathSync', 'accessSync',
+  'readFile', 'readdir', 'stat', 'lstat', 'realpath', 'access',
+];
+
+function buildFsGuardShimSource(methods, spec) {
+  const lines = [
+    `import realFs, * as ns from ${JSON.stringify(spec)};`,
+    'const check = globalThis.__dshGuardFsCheck ?? (() => undefined);',
+    `export * from ${JSON.stringify(spec)};`,
+  ];
+  for (const method of methods) {
+    lines.push(`export function ${method}(...args) { check(args[0]); return ns.${method}(...args); }`);
+  }
+  // The default export object mirrors the real one with the read methods
+  // replaced, so default-import consumers get the same interception.
+  lines.push('export default Object.assign(Object.create(null), realFs, {');
+  for (const method of methods) {
+    lines.push(`  ${method}(...args) { check(args[0]); return ns.${method}(...args); },`);
+  }
+  lines.push('});');
+  return lines.join('\n') + '\n';
+}
+
+function installFsGuard() {
+  let fsShimHref;
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-fs-guard-'));
+    const fsShimPath = path.join(dir, 'fs-guard.mjs');
+    fs.writeFileSync(fsShimPath, buildFsGuardShimSource(GUARD_FS_SHIM_METHODS, 'node:fs'), { mode: 0o600 });
+    process.once('exit', () => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {
+        // Best-effort shutdown cleanup, same contract as the electron shim.
+      }
+    });
+    fsShimHref = pathToFileURL(fsShimPath).href;
+  } catch (error) {
+    writeErr('dsh: fs guard shim materialization failed:', error?.message ?? error);
+    return;
+  }
+  try {
+    if (typeof NodeModuleApi.registerHooks === 'function') {
+      NodeModuleApi.registerHooks({
+        resolve(specifier, context, next) {
+          // The shim's own import of the real module must pass through, or
+          // the redirect recurses forever.
+          if ((specifier === 'fs' || specifier === 'node:fs') && context.parentURL !== fsShimHref) {
+            return { url: fsShimHref, shortCircuit: true };
+          }
+          return next(specifier, context);
+        },
+      });
+    }
+  } catch (error) {
+    writeErr('dsh: fs guard ESM hooks unavailable:', error?.message ?? error);
+  }
+}
+
+installFsGuard();
 
 function expandTilde(input) {
   if (input === '~') return os.homedir();
@@ -4402,6 +4473,30 @@ function recordListenerRegistration(activation, event, options, once, contextKin
 // once() delegates to on() synchronously; the marker threads the once-ness
 // into the listener record without leaking an unknown option key downstream.
 let onceDelegationActive = false;
+
+// Reads inside the plugin's own package tree are registration-time asset
+// loads and stay clean; anything reaching outside pins resident because the
+// recording would freeze file-derived registrations with no key covering
+// them. Writes self-heal because apply runs at wake — only reads decide
+// what the recording freezes.
+globalThis.__dshGuardFsCheck = (rawPath) => {
+  const activation = activationContext.getStore();
+  if (activation?.guardLive && guardFsPathOutsidePackage(rawPath, activation.packageDir)) {
+    noteGuardViolation('node.fsReadOutside');
+  }
+};
+
+function guardFsPathOutsidePackage(rawPath, packageDir) {
+  if (typeof rawPath !== 'string' || packageDir === undefined) return false;
+  let resolved;
+  try {
+    resolved = path.resolve(rawPath);
+  } catch {
+    return false;
+  }
+  const withSep = packageDir.endsWith(path.sep) ? packageDir : packageDir + path.sep;
+  return resolved !== packageDir && !resolved.startsWith(withSep);
+}
 
 function noteGuardViolation(name) {
   const store = activationContext.getStore();
@@ -8204,8 +8299,21 @@ function isClassConstructor(fn) {
 
 async function handleActivate(params) {
   const { activationId, specifier, baseUrl, config, scope } = params;
+  // The package tree the guard's fs rule measured against: the entry file's
+  // own directory subtree. URL specifiers resolve through fileURLToPath;
+  // anything unparsable leaves the rule inactive for this row.
+  let packageDir;
+  try {
+    const entryPath = typeof specifier === 'string' && specifier.startsWith('file:')
+      ? fileURLToPath(specifier)
+      : specifier;
+    if (typeof entryPath === 'string') packageDir = path.dirname(path.resolve(entryPath));
+  } catch {
+    packageDir = undefined;
+  }
   const activation = {
     activationId,
+    packageDir,
     disposers: [],
     commandScope: scope?.services?.agentPresetRoutingScope,
     logs: [],
