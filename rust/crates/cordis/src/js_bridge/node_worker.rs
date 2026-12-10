@@ -8596,20 +8596,27 @@ async function handleActivate(params) {
       return dispose;
     },
     emit(...args) {
+      // Advisor rule: any dispatch during apply reaches listeners that in the
+      // oracle would not exist yet once rows sleep — pinning resident.
+      noteGuardViolation('ctx.emit');
       workerEvents.emit(...args);
       const name = typeof args[0] === 'object' || typeof args[0] === 'function' ? args[1] : args[0];
       notifyHost(name, args.slice(typeof args[0] === 'object' || typeof args[0] === 'function' ? 2 : 1));
     },
     waterfall(...args) {
+      noteGuardViolation('ctx.emit');
       return workerEvents.waterfall(...args);
     },
     async parallel(...args) {
+      noteGuardViolation('ctx.emit');
       return workerEvents.parallel(...args);
     },
     async serial(...args) {
+      noteGuardViolation('ctx.emit');
       return workerEvents.serial(...args);
     },
     bail(...args) {
+      noteGuardViolation('ctx.emit');
       return workerEvents.bail(...args);
     },
     reflect: {
