@@ -40,6 +40,30 @@ install dozens). The wartime requirement: startup constant regardless of plugin 
    fresh recording of its registrations replaces the old one. Logins survive because tokens live in
    the credential store, not plugin memory.
 
+### Wake mechanics: slot adoption (implemented, repro-proven 12/12)
+
+The wake never removes the stand-in surface. Stand-ins stay installed while the owner activates;
+the activation envelope carries `asleepOwnerId` and each real registration that meets its own
+stand-in **adopts the slot in place** — same registry position, no collision error, no gap in the
+entries surface, and no change event when nothing actually changed (Map re-set of an existing key
+preserves insertion order). After a successful wake only the stand-ins the activation did *not*
+adopt are disposed — their disappearance means the recording was stale, which the host's capture
+comparison treats as invalidating independently. A failed wake therefore needs no restore path:
+nothing was ever removed, the promise resets, and the next invoke retries. Properties proven in the
+worker repro harness:
+
+- the invoking call returns the live tool's own result after the wake completes;
+- the stand-in's callback id is always released (adopted or not) — a stale stand-in callback can
+  never be invoked twice or leak;
+- `unregisterAsleep` mid-wake cancels the wake: the caller rejects with `wake of X was cancelled
+  by unregister` instead of activating a plugin the host already disabled, and the fake uid-null
+  fiber is removed with the registration;
+- `registerAsleep` colliding with a live registration throws the oracle's already-registered error
+  rather than silently skipping — a half-mounted surface is a loud failure;
+- stand-in output shape follows the capture: `output.render` exists exactly when the original had
+  one (`hasRender`), `presentationMeta` likewise — consumers feature-detecting them see no
+  difference.
+
 ### Runtime guard (the correctness heart) — implemented, advisor-audited
 
 The guard is **flag-by-default**, not a deny-list: every service method a plugin reaches during
