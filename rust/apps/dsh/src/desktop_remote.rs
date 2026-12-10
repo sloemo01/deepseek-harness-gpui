@@ -1614,7 +1614,7 @@ mod tests {
         let plane_provider = EventPlaneProvider::new(plane);
         let remotes =
             dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
-        let boot = activate_with(
+        let mut boot = activate_with(
             rows.clone(),
             &registry,
             bridge.clone(),
@@ -1632,7 +1632,7 @@ mod tests {
             home: root.path().into(),
             overlays: Vec::new(),
         }
-        .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+        .forms(&mut boot.runtime, &JsCompatFacade::new(bridge), &scope, &boot.activations)
         .await
         .unwrap();
         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(

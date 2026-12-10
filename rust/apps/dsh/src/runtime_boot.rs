@@ -23,7 +23,7 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 #[cfg(test)]
 use dsh_cordis::js_bridge::NodeJsBridgeConfig;
-use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, NodeJsBridge};
+use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, JsHostServiceHandler, NodeJsBridge};
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
@@ -747,6 +747,39 @@ fn bridge() -> Arc<NodeJsBridge> {
     Arc::new(NodeJsBridge::new(config))
 }
 
+
+/// Marks bridge activations failed in the loader projection when their worker
+/// dies. The projection is the mirror the client renders, so a crashed plugin
+/// reads as an honest failure instead of a silently live entry whose callbacks
+/// no longer exist; the transport already fails their invocations fast, and
+/// the next demand spawns a fresh worker.
+struct WorkerCrashMarker {
+    loader: Arc<dsh_vendor_loader::units::u101b::activation::LoaderService>,
+    entries: Vec<String>,
+}
+
+#[dsh_prelude::async_trait]
+impl JsHostServiceHandler for WorkerCrashMarker {
+    async fn call(&self, _service: &str, _params: serde_json::Value) -> Result<Option<serde_json::Value>, String> {
+        Ok(None)
+    }
+
+    fn worker_exited(&self) {
+        for id in &self.entries {
+            self.loader.mark_failure(
+                id,
+                "plugin worker crashed; the activation's registrations are gone. Reload the profile to reactivate it.",
+            );
+        }
+        if !self.entries.is_empty() {
+            tracing::warn!(
+                entries = self.entries.len(),
+                "plugin worker exited: bridge activations marked failed in the loader projection"
+            );
+        }
+    }
+}
+
 /// Compose and activate one profile. Startup failure is loud and the partially
 /// mounted tree is unwound by the loader before this returns an error.
 pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
@@ -1039,6 +1072,21 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             booted.runtime.get("sandboxPolicy"),
             booted.runtime.get("approval"),
         );
+    }
+    if let Some(loader) = booted
+        .runtime
+        .get::<dsh_vendor_loader::units::u101b::activation::LoaderService>("loader")
+    {
+        let entries: Vec<String> = booted
+            .activations
+            .iter()
+            .filter(|activation| matches!(activation.kind, app_boot::ActivationKind::Legacy { .. }))
+            .map(|activation| activation.id.clone())
+            .collect();
+        node_bridge.add_host_service_handler(Arc::new(WorkerCrashMarker {
+            loader,
+            entries,
+        }));
     }
     warnings.extend(
         booted
