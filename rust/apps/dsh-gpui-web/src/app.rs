@@ -1585,6 +1585,7 @@ pub(crate) fn main_window_options(cx: &mut App) -> WindowOptions {
     let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1440.0), gpui::px(900.0)), cx);
     let mut options = WindowOptions {
         window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+        window_min_size: Some(gpui::size(gpui::px(440.0), gpui::px(420.0))),
         titlebar: Some(gpui::TitlebarOptions {
             title: Some("DSH".into()),
             appears_transparent: true,
