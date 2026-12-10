@@ -4561,7 +4561,12 @@ function guardScanCaptureFunctions(value, allowedPaths, surface, path = '', seen
   if (!value || typeof value !== 'object' || depth > 6 || seen.has(value)) return;
   seen.add(value);
   for (const key of Object.keys(value)) {
-    const member = value[key];
+    // Read descriptors, not values: capture payloads may carry accessor
+    // properties whose invocation is itself observable (the oracle reads each
+    // exactly once, at capture time). Scanning must never invoke them.
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !('value' in descriptor)) continue;
+    const member = descriptor.value;
     const memberPath = path === '' ? key : `${path}.${key}`;
     if (typeof member === 'function') {
       if (!allowedPaths.has(memberPath)) {
