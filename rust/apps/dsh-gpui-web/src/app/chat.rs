@@ -3884,6 +3884,7 @@ pub(super) fn header(
     plugin_view: Option<String>,
     panel_open: bool,
     drawer: bool,
+    lights_clearance: bool,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
@@ -3922,8 +3923,9 @@ pub(super) fn header(
             });
         }
     };
-    // Title row = header minus its 20px/12px insets.
-    let show_preset = header_width - 32.0 > PRESET_LABEL_MIN_ROW;
+    // Title row = header minus its 20px/12px insets. In the drawer the row is
+    // too narrow for the preset chip no matter what the width math says.
+    let show_preset = !drawer && header_width - 32.0 > PRESET_LABEL_MIN_ROW;
     let p = cx.theme().palette;
     let tertiary = p.alias_label_tertiary;
     let secondary = p.alias_label_secondary;
@@ -3991,6 +3993,23 @@ pub(super) fn header(
                 )
             })
     };
+    // Room the drawer opener takes at the row's left. When the traffic lights
+    // need clearing, the opener sits past them and the title follows its 28px
+    // box plus an 8px gap.
+    let opener_inset = if drawer {
+        if lights_clearance {
+            super::shell::TRAFFIC_LIGHTS_INSET + 28.0 + 8.0 - 20.0
+        } else {
+            28.0
+        }
+    } else {
+        0.0
+    };
+    // Long titles truncate. The cap shrinks with the row so narrow windows
+    // still ellipsize instead of overflowing into the header buttons.
+    let title_max = (header_width - 32.0 - opener_inset - 150.0)
+        .max(64.0)
+        .min(236.0);
     div()
         .flex()
         .flex_col()
@@ -4008,7 +4027,7 @@ pub(super) fn header(
                 .h(px(28.0))
                 .gap(px(10.0))
                 // Room for the button that opens the sidebar drawer.
-                .when(drawer, |row| row.pl(px(28.0)))
+                .when(opener_inset > 0.0, |row| row.pl(px(opener_inset)))
                 .child(crumbs.unwrap_or_else(|| {
                     truncated(title)
                         .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
@@ -4026,7 +4045,7 @@ pub(super) fn header(
                             });
                         })
                         .text_ellipsis()
-                        .max_w(px(236.0))
+                        .max_w(px(title_max))
                         .px(px(8.0))
                         .text_size(px(14.0))
                         .line_height(px(20.0))

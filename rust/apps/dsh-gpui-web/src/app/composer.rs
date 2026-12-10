@@ -2044,6 +2044,7 @@ impl Hero {
                     self.header_menu == Some(super::header_menus::HeaderMenu::Panel)
                 },
                 self.drawer(),
+                self.drawer() && crate::platform::darwin_frame() && !window.is_fullscreen(),
                 hero.clone(),
                 cx,
             )))

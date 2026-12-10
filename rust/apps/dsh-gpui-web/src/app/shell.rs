@@ -17,6 +17,10 @@ use dsh_ui_prelude::navigation::NavigationId;
 
 /// Height of the band the macOS traffic lights take at the window's top.
 pub(super) const FRAME_TOP_CLEARANCE: f32 = 48.0;
+/// Horizontal clearance the macOS traffic lights need at the window's
+/// top-left. Header content must start past it whenever no sidebar column
+/// covers the band.
+pub(super) const TRAFFIC_LIGHTS_INSET: f32 = 78.0;
 /// Space around the floating sidebar pill on the macOS frame.
 pub(super) const PILL_GUTTER: f32 = 8.0;
 /// Corner radius of the floating sidebar pill.
@@ -407,10 +411,17 @@ impl Hero {
         let p = cx.theme().palette;
         crate::diagnostics::set_sidebar_slide(shown, true, 1.0);
         if shown <= 0.0 {
+            // On the macOS frame the opener must clear the traffic lights,
+            // which the hidden sidebar no longer covers.
+            let opener_left = if crate::platform::darwin_frame() && !window.is_fullscreen() {
+                TRAFFIC_LIGHTS_INSET
+            } else {
+                12.0
+            };
             return icon_button("sidebar-opener", "panel-left-outline", 16.0, cx)
                 .absolute()
                 .top(px(11.0))
-                .left(px(12.0))
+                .left(px(opener_left))
                 .child(
                     hint(
                         "sidebar-opener-hint",
