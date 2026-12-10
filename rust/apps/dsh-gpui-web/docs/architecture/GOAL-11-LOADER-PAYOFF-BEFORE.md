@@ -143,20 +143,20 @@ Individual cells have this shape:
 ```sh
 python3 /Users/devin/loader-payoff-bench.py \
   --binary /Users/devin/loader-app/DSH.app/Contents/MacOS/dsh-native \
-  --out /Users/devin/loader-results/count5-on.jsonl \
-  --runs 5 --warm \
-  --plugin-store /Users/devin/loader-stores/count-5 \
+  --plugin-cohort /Users/devin/loader-stores/count-5 \
+  --jsonl /Users/devin/loader-results/count5-on.jsonl \
+  --log-dir /Users/devin/loader-results/logs/count5-on \
   --load-mode classifier \
-  --app /Users/devin/loader-app/DSH.app
+  --runs 5
 
 python3 /Users/devin/loader-payoff-bench.py \
   --binary /Users/devin/loader-app/DSH.app/Contents/MacOS/dsh-native \
-  --out /Users/devin/loader-results/count5-off-eager.jsonl \
-  --runs 5 --warm \
-  --plugin-store /Users/devin/loader-stores/count-5 \
+  --plugin-cohort /Users/devin/loader-stores/count-5 \
+  --jsonl /Users/devin/loader-results/count5-off-eager.jsonl \
+  --log-dir /Users/devin/loader-results/logs/count5-off-eager \
   --load-mode compat \
   --invalidate-recordings-each-run \
-  --app /Users/devin/loader-app/DSH.app
+  --runs 5
 ```
 
 ## Raw evidence
