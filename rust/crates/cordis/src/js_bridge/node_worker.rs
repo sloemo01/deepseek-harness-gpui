@@ -2992,7 +2992,7 @@ function resolveEventDispatch(type, args) {
       // listener's activation, not to whichever provider activation emitted
       // the service binding.
       return function (...args) {
-        return activationContext.run(hook.activation, () => Reflect.apply(hook.callback, this, args));
+        return listenerCallbackContext.run(true, () => activationContext.run(hook.activation, () => Reflect.apply(hook.callback, this, args)));
       };
     });
   return [thisArg, callbacks, name];
@@ -4405,7 +4405,24 @@ let onceDelegationActive = false;
 
 function noteGuardViolation(name) {
   const store = activationContext.getStore();
-  if (store?.guardLive && !store.guardViolations.includes(name)) store.guardViolations.push(name);
+  if (!store) return;
+  if (store.guardLive) {
+    if (!store.guardViolations.includes(name)) store.guardViolations.push(name);
+    return;
+  }
+  // Post-settle flagged calls mean the recording missed data — classically
+  // the fire-and-forget continuation that registers after finishGuard. The
+  // activation frame is already sent, so the host learns through this push
+  // and must discard the recording and classify the row resident.
+  if (!store.committed || listenerCallbackContext.getStore() === true) return;
+  if ((store.guardVerdict?.violations ?? []).includes(name)) return;
+  store.lateViolations ??= [];
+  if (store.lateViolations.includes(name)) return;
+  store.lateViolations.push(name);
+  writeRaw(JSON.stringify({
+    id: 0,
+    notify: { event: 'guard/lateViolation', args: [{ activationId: store.activationId, violation: name }] },
+  }) + '\n');
 }
 function guardSnapshotProcess() {
   const listeners = Object.create(null);
@@ -4437,6 +4454,11 @@ function finishGuard(activation) {
   };
 }
 const invocationContext = new AsyncLocalStorage();
+// True while a listener callback runs. Late violations inside listener
+// callbacks never indicate an incomplete recording: session-lazy rows wake
+// before the first event they could react to, and asleep-tier rows have no
+// listeners at all, so the callback cannot fire while the recording serves.
+const listenerCallbackContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
 
@@ -4660,6 +4682,13 @@ function makeToolsProjection() {
       }
       if (definition.name === 'run_code') {
         throw new Error('tool name "run_code" is reserved for the PTC mode presentation transport and cannot be registered or shadowed');
+      }
+      // SERVICE_MAP demote conditions: `when` is a synchronous availability
+      // predicate no stand-in can answer, and a non-string description is
+      // captured as '' with content lost — either pins the plugin resident.
+      if (definition.when !== undefined) noteGuardViolation('capture:tools.when');
+      if (definition.description !== undefined && typeof definition.description !== 'string') {
+        noteGuardViolation('capture:tools.description');
       }
       const activation = activationContext.getStore();
       const key = activation?.commandScope;
@@ -5404,6 +5433,11 @@ function makeSystemPromptProjection() {
       return registerNamed(sections, 'section', spec, agent);
     },
     section(spec) {
+      // SERVICE_MAP demote: a non-static text is evaluated on every model
+      // request — no stand-in can answer it, so the plugin stays resident.
+      if (spec && typeof spec === 'object' && spec.text !== undefined && typeof spec.text !== 'string') {
+        noteGuardViolation('capture:systemPrompt.dynamicText');
+      }
       const dispose = registerNamed(sections, 'section', spec);
       const callbackId = `prompt-cb-${nextCallbackId++}`;
       promptCallbacks.set(callbackId, spec);
@@ -8171,6 +8205,7 @@ function isClassConstructor(fn) {
 async function handleActivate(params) {
   const { activationId, specifier, baseUrl, config, scope } = params;
   const activation = {
+    activationId,
     disposers: [],
     commandScope: scope?.services?.agentPresetRoutingScope,
     logs: [],
