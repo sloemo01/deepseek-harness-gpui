@@ -1009,6 +1009,11 @@ pub struct JsActivation {
     /// Preset definitions passed to `ctx.agentPresets.register` during apply.
     #[serde(default)]
     pub agent_preset_captures: Vec<Value>,
+    /// Cross-kind registration order stamped at capture time. Ordering
+    /// decides precedence when names overlap, and callback ids only exist for
+    /// invocable captures, so the worker streams one ordered list instead.
+    #[serde(default)]
+    pub capture_order: Vec<JsCaptureOrderEntry>,
     /// Runtime-guard verdict for the on-demand loader: resident plugins must
     /// never start asleep; violations name the apply-time effects that
     /// pinned the plugin resident.
@@ -1039,6 +1044,17 @@ pub struct JsListenerRecord {
     pub sync: bool,
     pub ordinal: usize,
     pub context_kind: String,
+}
+
+/// One capture in the cross-kind registration stream the worker stamps at
+/// push time; `sequence` is monotonic within an activation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCaptureOrderEntry {
+    pub kind: String,
+    #[serde(default)]
+    pub name: String,
+    pub sequence: u64,
 }
 
 /// Worker runtime-guard verdict for one activation.

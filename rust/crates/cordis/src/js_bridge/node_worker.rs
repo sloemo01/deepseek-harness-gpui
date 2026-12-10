@@ -910,6 +910,8 @@ struct ActivateWireResult {
     #[serde(default)]
     guard_verdict: Option<crate::js_bridge::JsGuardVerdict>,
     #[serde(default)]
+    capture_order: Vec<crate::js_bridge::JsCaptureOrderEntry>,
+    #[serde(default)]
     listener_records: Vec<crate::js_bridge::JsListenerRecord>,
 }
 
@@ -1261,6 +1263,7 @@ impl JsBridge for NodeJsBridge {
             web_upgrade_captures: parsed.web_upgrade_captures,
             agent_preset_captures: parsed.agent_preset_captures,
             guard_verdict: parsed.guard_verdict,
+            capture_order: parsed.capture_order,
             listener_records: parsed.listener_records,
         })
     }
@@ -4923,6 +4926,7 @@ function makeToolsProjection() {
         if (key !== undefined && !registrations.size) scoped.delete(key);
       };
       if (activation) {
+        recordCaptureOrder(activation, 'tool', definition.name);
         activation.toolCaptures.push({
           callbackId,
           routingKey: key,
@@ -5097,6 +5101,7 @@ function makeCommandsProjection() {
         if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
       };
       if (activation) {
+        recordCaptureOrder(activation, 'command', typeof definition.name === 'string' ? definition.name : '');
         activation.commandCaptures.push({
           callbackId,
           routingKey,
@@ -5661,6 +5666,7 @@ function makeSystemPromptProjection() {
       promptCallbacks.set(callbackId, spec);
       const activation = activationContext.getStore();
       if (activation) {
+        recordCaptureOrder(activation, 'promptSection', typeof spec.name === 'string' ? spec.name : '');
         activation.promptSectionCaptures.push({
           callbackId,
           name: typeof spec.name === 'string' ? spec.name : '',
@@ -6071,6 +6077,7 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // service instead of waiting for a snapshot that will never be retaken.
   let mirroredLive = false;
   if (activation && !activation.committed) {
+    recordCaptureOrder(activation, 'webRoute', typeof capture?.path === 'string' ? capture.path : '');
     activation.webRouteCaptures.push(capture);
   } else {
     mirroredLive = true;
@@ -6105,6 +6112,7 @@ function captureWebUpgrade(path, route, auth) {
   const activation = activationContext.getStore();
   if (activation) {
     noteGuardViolation('capture:webUpgrade');
+    recordCaptureOrder(activation, 'webUpgrade', typeof path === 'string' ? path : '');
     activation.webUpgradeCaptures.push({
       callbackId,
       path,
@@ -6125,6 +6133,7 @@ function captureWebIndexTap(transform) {
   const activation = activationContext.getStore();
   if (activation) {
     noteGuardViolation('capture:webIndexTap');
+    recordCaptureOrder(activation, 'webIndexTap', '');
     activation.webIndexTapCaptures.push({ callbackId });
     activation.disposers.push(() => {
       webIndexTapCallbacks.delete(callbackId);
@@ -6510,6 +6519,7 @@ function makeLlmProjection() {
       const activation = activationContext.getStore();
       if (activation) {
         noteGuardViolation('capture:llmAdapter');
+        recordCaptureOrder(activation, 'llmAdapter', '');
         activation.llmAdapterCaptures.push(record.capture);
         activation.disposers.push(dispose);
         bookkeepingDisposers.add(dispose);
@@ -6565,6 +6575,7 @@ function makeLlmProjection() {
       };
       if (activationContext.getStore()) {
         noteGuardViolation('capture:llmDirectory');
+        recordCaptureOrder(activationContext.getStore(), 'llmDirectory', '');
         activationContext.getStore().llmDirectoryCaptures.push(capture);
         activationContext.getStore().disposers.push(dispose);
       }
@@ -8058,6 +8069,7 @@ function makeAgentPresetsProjection() {
         throw new TypeError('agentPresets.register expects a preset definition with a string id');
       }
       guardScanCaptureFunctions(definition, new Set(), 'agentPresets');
+      recordCaptureOrder(activation, 'agentPreset', typeof definition?.id === 'string' ? definition.id : '');
       activation.agentPresetCaptures.push(sanitizeJson(definition));
       return async () => {};
     },
@@ -8448,6 +8460,8 @@ async function handleActivate(params) {
     commandScope: scope?.services?.agentPresetRoutingScope,
     logs: [],
     active: true,
+    captureOrder: [],
+    nextCaptureSeq: 1,
     toolCaptures: [],
     commandCaptures: [],
     promptSectionCaptures: [],
@@ -9359,10 +9373,19 @@ async function handleActivate(params) {
     webUpgradeCaptures: activation.webUpgradeCaptures,
     agentPresetCaptures: activation.agentPresetCaptures,
     guardVerdict: activation.guardVerdict,
+    captureOrder: activation.captureOrder,
     // Pre-settle-disposed registrations drop out of the recording entirely;
     // the slot machinery replays only what the plugin kept.
     listenerRecords: (activation.listenerRecords ?? []).filter((record) => !record.disposed),
   };
+}
+
+// Every capture push funnels here so the recording can reconstruct the exact
+// registration order across capture kinds — ordering decides precedence when
+// names overlap, and callback ids only exist for invocable captures.
+function recordCaptureOrder(activation, kind, name) {
+  if (!activation || !Array.isArray(activation.captureOrder)) return;
+  activation.captureOrder.push({ kind, name: typeof name === 'string' ? name : '', sequence: activation.nextCaptureSeq++ });
 }
 
 function installAsleepStandIns(state, params) {
