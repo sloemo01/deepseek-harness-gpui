@@ -36,8 +36,40 @@ fi
 echo "  $(basename "$URL")"
 
 step 2 "Downloading DeepSeek Harness GPUI…"
-curl -fSL --progress-bar -o "$TMP_DMG" "$URL"
-echo "  ✓ download complete"
+# parallel ranged chunks: slow single-stream connections speed up 3-5x
+CHUNKS=8
+SIZE=$(curl -fsSI "$URL" | grep -i '^content-length:' | tail -1 | tr -d '\r' | awk '{print $2}')
+if [ -n "$SIZE" ] && [ "$SIZE" -gt 10485760 ] 2>/dev/null; then
+  PART_SIZE=$(( (SIZE + CHUNKS - 1) / CHUNKS ))
+  PIDS=""
+  for i in $(seq 0 $((CHUNKS - 1))); do
+    START=$((i * PART_SIZE))
+    END=$((START + PART_SIZE - 1))
+    [ $END -ge $SIZE ] && END=$((SIZE - 1))
+    curl -fsSL --range "$START-$END" -o "$TMP_DMG.part$i" "$URL" &
+    PIDS="$PIDS $!"
+  done
+  # simple aggregate progress while parts download
+  ALIVE=$CHUNKS
+  while [ "$ALIVE" -gt 0 ]; do
+    ALIVE=0
+    for p in $PIDS; do kill -0 $p 2>/dev/null && ALIVE=$((ALIVE + 1)); done
+    [ "$ALIVE" -eq 0 ] && break
+    GOT=$(cat "$TMP_DMG".part* 2>/dev/null | wc -c | tr -d ' ')
+    PCT=$((GOT * 100 / SIZE))
+    printf '\r  downloading… %s%%' "$PCT"
+    sleep 1
+  done
+  FAIL=0
+  for p in $PIDS; do wait $p || FAIL=1; done
+  [ $FAIL -eq 1 ] && { echo "error: a chunk failed" >&2; exit 1; }
+  for i in $(seq 0 $((CHUNKS - 1))); do cat "$TMP_DMG.part$i"; done > "$TMP_DMG"
+  rm -f "$TMP_DMG".part*
+  printf '\r  ✓ download complete (%s MB)          \n' $((SIZE / 1048576))
+else
+  curl -fSL --progress-bar -o "$TMP_DMG" "$URL"
+  echo "  ✓ download complete"
+fi
 
 step 3 "Mounting image…"
 MOUNT_POINT=$(hdiutil attach "$TMP_DMG" -nobrowse -quiet | tail -1 | awk -F'\t' '{print $NF}' | xargs)
