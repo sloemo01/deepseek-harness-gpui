@@ -20,6 +20,90 @@ pub struct LegacyAdmission {
 /// Linear lookup over this small static table is allocation-free and bounded.
 pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     LegacyAdmission {
+        name: "@deepseek-ai/dsh-computer-use",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-cua",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-cua-macos",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-cua-macos",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-auto-review",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-cot-translation",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-forge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-stats",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge-github",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge-session",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-inspector",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-session-inspector",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-tool-worktree",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-translator",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-worktree",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-forge-gitlab",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-session-title-all-prompts-llm",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-skill-badge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-liveshare",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-session-search",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
         name: "@deepseek-ai/cordis-plugin-timer",
         reason: "third-party Cordis timer package; retained at the compatibility boundary until a native timer service exists",
     },
