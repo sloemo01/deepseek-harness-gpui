@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{
         Arc, Mutex,
@@ -8,7 +8,8 @@ use std::{
 };
 
 use dsh_boot_app_boot::units::u093a::lazy_recordings::{
-    LazyRecordingStore, cached_recording_from_activation, recorded_lazy_module,
+    LazyRecordingStore, cached_recording_from_activation, cached_recording_package_identity,
+    recorded_lazy_module,
 };
 use dsh_cordis::js_bridge::*;
 use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE;
@@ -19,7 +20,8 @@ use dsh_prelude::{
 
 #[derive(Default)]
 struct LateViolationState {
-    activation_keys: Mutex<HashMap<String, String>>,
+    activation_packages: Mutex<HashMap<String, (String, String)>>,
+    untrackable_activations: Mutex<HashSet<String>>,
     pending: Mutex<HashMap<String, Vec<String>>>,
     store: Mutex<Option<LazyRecordingStore>>,
 }
@@ -32,16 +34,22 @@ impl LateViolationState {
             .expect("late violation store lock poisoned") = Some(store);
     }
 
-    fn invalidate(store: &LazyRecordingStore, key: &str, violation: &str) {
-        store.invalidate_late(key, violation);
-        tracing::warn!(key = %key, violation = %violation, "lazy recording discarded after late guard violation");
+    fn invalidate(
+        store: &LazyRecordingStore,
+        specifier: &str,
+        package_content_hash: &str,
+        violation: &str,
+    ) {
+        store.invalidate_late(specifier, package_content_hash, violation);
+        tracing::warn!(specifier = %specifier, violation = %violation, "lazy recording discarded after late guard violation");
     }
 
-    fn record_activation(&self, activation_id: &str, key: &str) {
-        self.activation_keys
+    fn record_activation(&self, activation_id: &str, specifier: &str, package_content_hash: &str) {
+        let identity = (specifier.to_owned(), package_content_hash.to_owned());
+        self.activation_packages
             .lock()
             .expect("late violation activation lock poisoned")
-            .insert(activation_id.to_owned(), key.to_owned());
+            .insert(activation_id.to_owned(), identity.clone());
         let violations = self
             .pending
             .lock()
@@ -55,36 +63,61 @@ impl LateViolationState {
             .clone();
         if let Some(store) = store {
             for violation in violations {
-                Self::invalidate(&store, key, &violation);
+                Self::invalidate(&store, &identity.0, &identity.1, &violation);
             }
         }
     }
 
     fn late_violation(&self, activation_id: &str, violation: &str) {
-        let key = self
-            .activation_keys
-            .lock()
-            .expect("late violation activation lock poisoned")
-            .get(activation_id)
-            .cloned();
         let store = self
             .store
             .lock()
             .expect("late violation store lock poisoned")
             .clone();
-        match (key, store) {
-            (Some(key), Some(store)) => Self::invalidate(&store, &key, violation),
-            _ => {
-                let mut pending = self
-                    .pending
-                    .lock()
-                    .expect("late violation pending lock poisoned");
-                let violations = pending.entry(activation_id.to_owned()).or_default();
-                if !violations.iter().any(|item| item == violation) {
-                    violations.push(violation.to_owned());
-                }
-            }
+        let Some(store) = store else {
+            return;
+        };
+        if self
+            .untrackable_activations
+            .lock()
+            .expect("late violation untrackable lock poisoned")
+            .contains(activation_id)
+        {
+            return;
         }
+        let package = self
+            .activation_packages
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .get(activation_id)
+            .cloned();
+        if let Some((specifier, package_content_hash)) = package {
+            Self::invalidate(&store, &specifier, &package_content_hash, violation);
+            return;
+        }
+        let mut pending = self
+            .pending
+            .lock()
+            .expect("late violation pending lock poisoned");
+        let violations = pending.entry(activation_id.to_owned()).or_default();
+        if !violations.iter().any(|item| item == violation) {
+            violations.push(violation.to_owned());
+        }
+    }
+
+    fn mark_activation_untrackable(&self, activation_id: &str) {
+        self.activation_packages
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .remove(activation_id);
+        self.pending
+            .lock()
+            .expect("late violation pending lock poisoned")
+            .remove(activation_id);
+        self.untrackable_activations
+            .lock()
+            .expect("late violation untrackable lock poisoned")
+            .insert(activation_id.to_owned());
     }
 }
 
@@ -515,6 +548,8 @@ impl JsBridge for NodeJsBridgeDiet {
         if let Some(store) = &self.lazy_recordings {
             match recording_routing_scope(scope) {
                 RecordingRoutingScope::Unmatchable => {
+                    self.late_violations
+                        .mark_activation_untrackable(&activation.activation_id);
                     tracing::info!(row = %spec.id, "lazy recording skipped: scoped activation has no stable recording scope");
                 }
                 routing_scope => {
@@ -523,6 +558,22 @@ impl JsBridge for NodeJsBridgeDiet {
                         RecordingRoutingScope::Scoped(scope) => Some(scope),
                         RecordingRoutingScope::Unmatchable => unreachable!(),
                     };
+                    if let Some((specifier, package_content_hash)) =
+                        cached_recording_package_identity(
+                            store,
+                            &spec.specifier,
+                            spec.base_url.as_deref(),
+                        )
+                    {
+                        self.late_violations.record_activation(
+                            &activation.activation_id,
+                            &specifier,
+                            &package_content_hash,
+                        );
+                    } else {
+                        self.late_violations
+                            .mark_activation_untrackable(&activation.activation_id);
+                    }
                     match cached_recording_from_activation(
                         store,
                         &spec.id,
@@ -535,8 +586,6 @@ impl JsBridge for NodeJsBridgeDiet {
                         Some(recording) => {
                             let key = recording.key.clone();
                             let row = recording.key_inputs.row.clone();
-                            self.late_violations
-                                .record_activation(&activation.activation_id, &key);
                             if let Err(error) = store.record(recording) {
                                 tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
                             }
@@ -736,15 +785,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn late_violations_pending_before_activation_mapping_invalidate_the_key() {
+    fn late_violations_pending_before_activation_mapping_invalidate_plugin_content() {
         let directory = tempfile::tempdir().unwrap();
         let store = LazyRecordingStore::new(directory.path());
         let state = LateViolationState::default();
         state.set_store(store.clone());
-        let key = "a".repeat(64);
         state.late_violation("activation-1", "service:workspace.readFile");
-        state.record_activation("activation-1", &key);
-        assert_eq!(store.late_violations(&key), ["service:workspace.readFile"]);
+        state.record_activation("activation-1", "plugin-specifier", "package-hash");
+        assert_eq!(
+            store.late_violations_for("plugin-specifier", "package-hash"),
+            ["service:workspace.readFile"]
+        );
     }
 
     #[test]

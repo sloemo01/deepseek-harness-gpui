@@ -669,7 +669,7 @@ impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
         use super::lazy_recordings::LazyDecision;
         let store = self.recordings()?;
         let recording = store.read(key)?;
-        match store.decide(key) {
+        match store.decide(&recording.key_inputs) {
             LazyDecision::AsleepCandidate { .. } => {
                 let snapshot = recording.transitional_snapshot();
                 if snapshot.is_some() {

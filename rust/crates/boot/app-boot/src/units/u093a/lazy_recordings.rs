@@ -30,7 +30,7 @@ const PROMOTED_STORE_VERSION: u32 = 2;
 const PACKAGE_HASH_FILE: &str = "package-hashes.json";
 const PACKAGE_HASH_CACHE_VERSION: u32 = 1;
 const LATE_VIOLATION_FILE: &str = "late-violations.json";
-const LATE_VIOLATION_STORE_VERSION: u32 = 1;
+const LATE_VIOLATION_STORE_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -544,6 +544,19 @@ pub fn recording_from_activation(
     ))
 }
 
+pub fn cached_recording_package_identity(
+    store: &LazyRecordingStore,
+    specifier: &str,
+    base_url: Option<&str>,
+) -> Option<(String, String)> {
+    if base_url.is_none() && local_path_specifier(specifier) {
+        return None;
+    }
+    let entry_file = resolve_entry_file(specifier, base_url)?;
+    let package_content_hash = store.package_content_hash_cached(&entry_file)?;
+    Some((specifier.to_owned(), package_content_hash))
+}
+
 pub fn cached_recording_from_activation(
     store: &LazyRecordingStore,
     row: &str,
@@ -750,6 +763,10 @@ fn read_package_hash_store(root: &Path) -> BTreeMap<String, PackageHashEntry> {
         .filter(|store| store.version == PACKAGE_HASH_CACHE_VERSION)
         .map(|store| store.entries)
         .unwrap_or_default()
+}
+
+fn late_identity(specifier: &str, package_content_hash: &str) -> String {
+    serde_json::json!([specifier, package_content_hash]).to_string()
 }
 
 fn read_late_violation_store(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
@@ -990,31 +1007,49 @@ impl LazyRecordingStore {
         self.index_remove(key);
     }
 
-    pub fn late_violations(&self, key: &str) -> Vec<String> {
+    pub fn late_violations_for(&self, specifier: &str, package_content_hash: &str) -> Vec<String> {
         self.late_violations
             .read()
             .expect("late violation store poisoned")
-            .get(key)
+            .get(&late_identity(specifier, package_content_hash))
             .map(|violations| violations.iter().cloned().collect())
             .unwrap_or_default()
     }
 
-    /// Permanently retire one recording key after the worker reports a guard
-    /// violation outside the activation capture window. Future activations of
-    /// the identical key stay resident because the capture window is known to
-    /// be incomplete for that plugin+config content.
-    pub fn invalidate_late(&self, key: &str, violation: &str) {
-        self.delete(key);
+    /// Permanently retire one plugin content version after the worker reports a
+    /// guard violation outside the activation capture window. Configuration,
+    /// routing scope, runtime and recording-format changes do not reset the
+    /// verdict; a package content change does because the violation may be fixed.
+    pub fn invalidate_late(&self, specifier: &str, package_content_hash: &str, violation: &str) {
+        self.retire_specifier_package(specifier, package_content_hash);
         let mut entries = self
             .late_violations
             .write()
             .expect("late violation store poisoned");
         if entries
-            .entry(key.to_owned())
+            .entry(late_identity(specifier, package_content_hash))
             .or_default()
             .insert(violation.to_owned())
         {
             write_late_violation_store(&self.root, entries.clone());
+        }
+    }
+
+    fn retire_specifier_package(&self, specifier: &str, package_content_hash: &str) {
+        let keys = self
+            .specifier_keys
+            .read()
+            .expect("lazy recording specifier index poisoned")
+            .get(specifier)
+            .cloned()
+            .unwrap_or_default();
+        for key in keys {
+            let forget = self.read(&key).is_none_or(|recording| {
+                recording.key_inputs.package_content_hash == package_content_hash
+            });
+            if forget {
+                self.delete(&key);
+            }
         }
     }
 
@@ -1093,7 +1128,14 @@ impl LazyRecordingStore {
     }
 
     pub fn record(&self, recording: LazyRecording) -> std::io::Result<()> {
-        if self.is_promoted(&recording.key) || !self.late_violations(&recording.key).is_empty() {
+        if self.is_promoted(&recording.key)
+            || !self
+                .late_violations_for(
+                    &recording.key_inputs.specifier,
+                    &recording.key_inputs.package_content_hash,
+                )
+                .is_empty()
+        {
             return Ok(());
         }
         self.retire_row_scope(
@@ -1105,24 +1147,26 @@ impl LazyRecordingStore {
         result
     }
 
-    pub fn decide(&self, key: &str) -> LazyDecision {
-        let late_violations = self.late_violations(key);
+    pub fn decide(&self, inputs: &LazyRecordingKeyInputs) -> LazyDecision {
+        let key = inputs.key();
+        let late_violations =
+            self.late_violations_for(&inputs.specifier, &inputs.package_content_hash);
         if !late_violations.is_empty() {
             return LazyDecision::Resident {
-                key: key.to_owned(),
+                key,
                 reasons: late_violations
                     .into_iter()
                     .map(|violation| format!("lateViolation:{violation}"))
                     .collect(),
             };
         }
-        if self.is_promoted(key) {
+        if self.is_promoted(&key) {
             return LazyDecision::Resident {
-                key: key.to_owned(),
+                key,
                 reasons: vec!["registrationChange".to_owned()],
             };
         }
-        let Some(recording) = self.read(key) else {
+        let Some(recording) = self.read(&key) else {
             return LazyDecision::NoRecording;
         };
         match recording_tier(&recording) {
@@ -1179,7 +1223,7 @@ pub fn recorded_lazy_module(
         super::compatibility::dsh_runtime_version(),
     );
     let key = inputs.key();
-    if !matches!(store.decide(&key), LazyDecision::AsleepCandidate { .. }) {
+    if !matches!(store.decide(&inputs), LazyDecision::AsleepCandidate { .. }) {
         return None;
     }
     let snapshot = store.read(&key)?.transitional_snapshot()?;
@@ -1452,9 +1496,9 @@ mod tests {
             &activation,
         )
         .unwrap();
-        let key = recording.key.clone();
+        let inputs = recording.key_inputs.clone();
         store.record(recording).unwrap();
-        match store.decide(&key) {
+        match store.decide(&inputs) {
             LazyDecision::SessionLazyCandidate { events, .. } => {
                 assert_eq!(events, ["ctx.on:session/created"]);
             }
@@ -1483,10 +1527,10 @@ mod tests {
             &activation,
         )
         .unwrap();
-        let key = recording.key.clone();
+        let inputs = recording.key_inputs.clone();
         store.record(recording).unwrap();
         assert!(matches!(
-            store.decide(&key),
+            store.decide(&inputs),
             LazyDecision::SessionLazyCandidate { .. }
         ));
     }
@@ -1509,9 +1553,12 @@ mod tests {
             &activation,
         )
         .unwrap();
-        let key = recording.key.clone();
+        let inputs = recording.key_inputs.clone();
         store.record(recording).unwrap();
-        assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
+        assert!(matches!(
+            store.decide(&inputs),
+            LazyDecision::Resident { .. }
+        ));
     }
 
     #[test]
@@ -1578,19 +1625,23 @@ mod tests {
                 sequence: Some(1),
             }]
         );
-        let key = recording.key.clone();
+        let inputs = recording.key_inputs.clone();
+        let key = inputs.key();
         store.record(recording).unwrap();
         assert!(matches!(
-            store.decide(&key),
+            store.decide(&inputs),
             LazyDecision::AsleepCandidate { .. }
         ));
         store.promote(&key);
-        assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
+        assert!(matches!(
+            store.decide(&inputs),
+            LazyDecision::Resident { .. }
+        ));
         assert!(!store.root().join(format!("{key}.json")).exists());
     }
 
     #[test]
-    fn late_violations_delete_recordings_and_pin_keys_resident() {
+    fn late_violations_delete_recordings_and_pin_plugin_content_resident() {
         let root = tempfile::tempdir().unwrap();
         let store = LazyRecordingStore::new(root.path());
         let entry = write_package(root.path());
@@ -1607,17 +1658,22 @@ mod tests {
             &activation,
         )
         .unwrap();
-        let key = recording.key.clone();
+        let inputs = recording.key_inputs.clone();
+        let key = inputs.key();
         store.record(recording.clone()).unwrap();
         assert!(matches!(
-            store.decide(&key),
+            store.decide(&inputs),
             LazyDecision::AsleepCandidate { .. }
         ));
 
-        store.invalidate_late(&key, "service:workspace.readFile");
+        store.invalidate_late(
+            &inputs.specifier,
+            &inputs.package_content_hash,
+            "service:workspace.readFile",
+        );
 
         assert!(!store.root().join(format!("{key}.json")).exists());
-        match store.decide(&key) {
+        match store.decide(&inputs) {
             LazyDecision::Resident { reasons, .. } => {
                 assert_eq!(reasons, ["lateViolation:service:workspace.readFile"]);
             }
@@ -1626,9 +1682,98 @@ mod tests {
         store.record(recording).unwrap();
         assert!(!store.root().join(format!("{key}.json")).exists());
 
+        let changed = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({"changed": true}),
+            &activation,
+        )
+        .unwrap();
+        assert_ne!(changed.key, key);
+        assert!(matches!(
+            store.decide(&changed.key_inputs),
+            LazyDecision::Resident { .. }
+        ));
+
         let reloaded = LazyRecordingStore::new(root.path());
         assert!(matches!(
-            reloaded.decide(&key),
+            reloaded.decide(&changed.key_inputs),
+            LazyDecision::Resident { .. }
+        ));
+
+        fs::write(
+            &entry,
+            "export function apply() { globalThis.fixture = true }",
+        )
+        .unwrap();
+        let fixed = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        assert_ne!(
+            fixed.key_inputs.package_content_hash,
+            inputs.package_content_hash
+        );
+        assert!(matches!(
+            store.decide(&fixed.key_inputs),
+            LazyDecision::NoRecording
+        ));
+        store.record(fixed.clone()).unwrap();
+        assert!(matches!(
+            store.decide(&fixed.key_inputs),
+            LazyDecision::AsleepCandidate { .. }
+        ));
+    }
+
+    #[test]
+    fn late_violations_apply_across_routing_scopes() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        let unscoped = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let scoped = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            Some("preset:scoped".to_owned()),
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        store.record(unscoped.clone()).unwrap();
+        store.record(scoped.clone()).unwrap();
+
+        store.invalidate_late(
+            &scoped.key_inputs.specifier,
+            &scoped.key_inputs.package_content_hash,
+            "effect:timer",
+        );
+
+        assert!(matches!(
+            store.decide(&scoped.key_inputs),
+            LazyDecision::Resident { .. }
+        ));
+        assert!(matches!(
+            store.decide(&unscoped.key_inputs),
             LazyDecision::Resident { .. }
         ));
     }

@@ -280,7 +280,7 @@ fn report_lazy_decisions(
                                 app_boot::compatibility::dsh_runtime_version(),
                             );
                             let key = inputs.key();
-                            match store.decide(&key) {
+                            match store.decide(&inputs) {
                                 LazyDecision::NoRecording => (
                                     "awake".to_owned(),
                                     Some(key),
