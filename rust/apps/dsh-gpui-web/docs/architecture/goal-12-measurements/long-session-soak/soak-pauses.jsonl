@@ -1,0 +1,2 @@
+{"start_epoch_ms": 1796883817154, "pids": [14916, 14917, 14919], "end_epoch_ms": 1796885153358, "note": "python sampler continued; app and worker were stopped during build and acceptance measurement"}
+{"start_epoch_ms": 1796885205380, "pids": [14917, 14919], "note": "acceptance memory-settle validation", "end_epoch_ms": 1796885629476}

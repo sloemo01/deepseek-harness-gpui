@@ -1,0 +1,18 @@
+{
+  "cold": {
+    "lines": 1,
+    "launch_events": 1,
+    "launch_ms": [
+      233.574208
+    ],
+    "max_ms": 233.574208
+  },
+  "warm": {
+    "lines": 1,
+    "launch_events": 1,
+    "launch_ms": [
+      8.256042
+    ],
+    "max_ms": 8.256042
+  }
+}

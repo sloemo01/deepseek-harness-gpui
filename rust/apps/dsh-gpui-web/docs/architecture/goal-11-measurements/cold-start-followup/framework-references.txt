@@ -1,0 +1,40 @@
+cpal references
+apps/dsh-gpui-web/src/app/mic.rs:10:    use cpal::Sample;
+apps/dsh-gpui-web/src/app/mic.rs:11:    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+apps/dsh-gpui-web/src/app/mic.rs:19:        _stream: cpal::Stream,
+apps/dsh-gpui-web/src/app/mic.rs:78:        device: &cpal::Device,
+apps/dsh-gpui-web/src/app/mic.rs:79:        stream_config: &cpal::StreamConfig,
+apps/dsh-gpui-web/src/app/mic.rs:84:    ) -> Result<cpal::Stream, cpal::BuildStreamError>
+apps/dsh-gpui-web/src/app/mic.rs:86:        T: cpal::SizedSample,
+apps/dsh-gpui-web/src/app/mic.rs:87:        f32: cpal::FromSample<T>,
+apps/dsh-gpui-web/src/app/mic.rs:112:        device: &cpal::Device,
+apps/dsh-gpui-web/src/app/mic.rs:115:    ) -> Result<cpal::Stream, RecordingErrorKind> {
+apps/dsh-gpui-web/src/app/mic.rs:124:            cpal::SampleFormat::I8 => build_stream_for::<i8>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:125:            cpal::SampleFormat::I16 => build_stream_for::<i16>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:126:            cpal::SampleFormat::I32 => build_stream_for::<i32>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:127:            cpal::SampleFormat::I64 => build_stream_for::<i64>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:128:            cpal::SampleFormat::U8 => build_stream_for::<u8>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:129:            cpal::SampleFormat::U16 => build_stream_for::<u16>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:130:            cpal::SampleFormat::U32 => build_stream_for::<u32>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:131:            cpal::SampleFormat::U64 => build_stream_for::<u64>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:132:            cpal::SampleFormat::F32 => build_stream_for::<f32>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:133:            cpal::SampleFormat::F64 => build_stream_for::<f64>(device, &stream_config, ratio, channels, sender, interrupted),
+apps/dsh-gpui-web/src/app/mic.rs:145:            let host = cpal::default_host();
+apps/dsh-gpui-web/src/app/voice_settings.rs:272:    use cpal::traits::{DeviceTrait, HostTrait};
+apps/dsh-gpui-web/src/app/voice_settings.rs:274:    cpal::default_host()
+apps/dsh-gpui-web/src/platform/native.rs:425:/// seam; voice settings uses cpal directly for its device list.
+apps/dsh-gpui-web/Cargo.toml:42:cpal = "0.15.3"
+
+framework link attributes
+vendor/gpui/src/platform/mac/display.rs:67:#[link(name = "ApplicationServices", kind = "framework")]
+vendor/gpui/src/platform/mac/open_type.rs:132:#[link(name = "CoreText", kind = "framework")]
+vendor/gpui/src/platform/mac/window_appearance.rs:33:#[link(name = "AppKit", kind = "framework")]
+vendor/gpui/src/platform/mac/window.rs:97:#[link(name = "CoreGraphics", kind = "framework")]
+vendor/gpui/src/platform/mac/display_link.rs:212:    #[link(name = "CoreFoundation", kind = "framework")]
+vendor/gpui/src/platform/mac/display_link.rs:213:    #[link(name = "CoreVideo", kind = "framework")]
+vendor/gpui/src/platform/mac/platform.rs:1572:#[link(name = "Carbon", kind = "framework")]
+vendor/gpui/src/platform/mac/platform.rs:1602:    #[link(name = "Security", kind = "framework")]
+crates/client/product-analytics/src/units/u143a/environment.rs:760:    #[link(name = "ntdll")]
+crates/client/product-analytics/src/units/u143a/environment.rs:765:    #[link(name = "kernel32")]
+crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs:19:#[link(name = "CoreGraphics", kind = "framework")]
+crates/client/plugin-tree/src/jsc.rs:15:#[link(name = "JavaScriptCore", kind = "framework")]

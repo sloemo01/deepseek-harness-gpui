@@ -1,0 +1,83 @@
+{
+  "name": "dsh-market10-profile-fixture",
+  "created": "2026-12-10",
+  "source": "pruned from the existing approved market count-20 fixture with pnpm remove --ignore-scripts; no new downloads",
+  "install": "replace or copy the contained profiles/desktop directory at $DSH_HOME/profiles/desktop, then launch the app with that DSH_HOME",
+  "bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@local/kards-pilot",
+    "dxkjailbreak",
+    "@srelka/dsh-ultracode",
+    "dsh-plugin",
+    "dsh-marktext",
+    "dsh-our-free-model",
+    "@aaayeaaa-p1ws/dsh-plugin-auto-update",
+    "dsh-init-command",
+    "dsh-wei-sitecontrol",
+    "dsh-gate"
+  ],
+  "plugins": [
+    {
+      "name": "@aaayeaaa-p1ws/dsh-plugin-auto-update",
+      "spec": "github:aaayeaaa-p1ws/dsh-plugin-auto-update",
+      "version": "1.1.2",
+      "entry": "./index.js"
+    },
+    {
+      "name": "@local/kards-pilot",
+      "spec": "github:acae2w3/dsh-kards-pilot",
+      "version": "0.1.0",
+      "entry": "./index.js"
+    },
+    {
+      "name": "@srelka/dsh-ultracode",
+      "spec": "github:srelka/dsh-ultracode",
+      "version": "1.6.0",
+      "entry": "./index.js"
+    },
+    {
+      "name": "dsh-gate",
+      "spec": "github:borui1757-cmd/dsh-gate",
+      "version": "0.1.0",
+      "entry": "lib/index.js"
+    },
+    {
+      "name": "dsh-init-command",
+      "spec": "github:littlefishstars/dsh-init-command",
+      "version": "0.1.0",
+      "entry": "index.js"
+    },
+    {
+      "name": "dsh-marktext",
+      "spec": "github:roland0511/dsh-marktext",
+      "version": "0.1.18",
+      "entry": "./lib/index.js"
+    },
+    {
+      "name": "dsh-our-free-model",
+      "spec": "github:ebony-vinyl/dsh-our-free-model",
+      "version": "3.0.1",
+      "entry": "./index.js"
+    },
+    {
+      "name": "dsh-plugin",
+      "spec": "github:dshplugin/dsh-plugin-hub",
+      "version": "2.4.4",
+      "entry": "lib/index.js"
+    },
+    {
+      "name": "dsh-wei-sitecontrol",
+      "spec": "github:todaywei/dsh-wei-sitecontrol",
+      "version": "0.1.0",
+      "entry": "index.js"
+    },
+    {
+      "name": "dxkjailbreak",
+      "spec": "github:pugyy/dxkjailbreak",
+      "version": "1.4.3",
+      "entry": "lib/index.js"
+    }
+  ],
+  "validation": "packaged rewrite b6a124fdb booted this fixture; activation settled active=197 warnings=4; inspected UI tree contained exactly the 4 fabricated session ids in the count-4 fixture"
+}

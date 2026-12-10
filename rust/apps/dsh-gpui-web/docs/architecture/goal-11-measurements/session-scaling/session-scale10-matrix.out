@@ -1,0 +1,612 @@
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 100,
+    "p90_ms": 360,
+    "values": [
+      79,
+      86,
+      100,
+      123,
+      360
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2495,
+    "p90_ms": 3093,
+    "values": [
+      2209,
+      2335,
+      2495,
+      2497,
+      3093
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 183536,
+      "p90_kib": 184192,
+      "values": [
+        182288,
+        182352,
+        183536,
+        184080,
+        184192
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 387248,
+      "p90_kib": 389232,
+      "values": [
+        351104,
+        387184,
+        387248,
+        388288,
+        389232
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 570640,
+      "p90_kib": 573424,
+      "values": [
+        535184,
+        569472,
+        570640,
+        570784,
+        573424
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 118,
+    "p90_ms": 141,
+    "values": [
+      82,
+      87,
+      118,
+      139,
+      141
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2318,
+    "p90_ms": 2528,
+    "values": [
+      2211,
+      2307,
+      2318,
+      2402,
+      2528
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 183072,
+      "p90_kib": 199808,
+      "values": [
+        181744,
+        181984,
+        183072,
+        183216,
+        199808
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 386576,
+      "p90_kib": 389408,
+      "values": [
+        382992,
+        383504,
+        386576,
+        387392,
+        389408
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 569792,
+      "p90_kib": 583312,
+      "values": [
+        566064,
+        569376,
+        569792,
+        571152,
+        583312
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 92,
+    "p90_ms": 176,
+    "values": [
+      82,
+      86,
+      92,
+      137,
+      176
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2413,
+    "p90_ms": 2587,
+    "values": [
+      2349,
+      2387,
+      2413,
+      2508,
+      2587
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 182688,
+      "p90_kib": 183840,
+      "values": [
+        182304,
+        182336,
+        182688,
+        182784,
+        183840
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 387232,
+      "p90_kib": 388176,
+      "values": [
+        382528,
+        382720,
+        387232,
+        387616,
+        388176
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 570016,
+      "p90_kib": 572016,
+      "values": [
+        564864,
+        565024,
+        570016,
+        570304,
+        572016
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 90,
+    "p90_ms": 157,
+    "values": [
+      86,
+      89,
+      90,
+      96,
+      157
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2319,
+    "p90_ms": 2419,
+    "values": [
+      2199,
+      2314,
+      2319,
+      2393,
+      2419
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 183024,
+      "p90_kib": 183328,
+      "values": [
+        182176,
+        182320,
+        183024,
+        183200,
+        183328
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 388432,
+      "p90_kib": 391008,
+      "values": [
+        383104,
+        388320,
+        388432,
+        389184,
+        391008
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 571504,
+      "p90_kib": 574032,
+      "values": [
+        566432,
+        570608,
+        571504,
+        571520,
+        574032
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 94,
+    "p90_ms": 153,
+    "values": [
+      85,
+      90,
+      94,
+      122,
+      153
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2409,
+    "p90_ms": 2476,
+    "values": [
+      2291,
+      2353,
+      2409,
+      2438,
+      2476
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 183680,
+      "p90_kib": 183904,
+      "values": [
+        180480,
+        182384,
+        183680,
+        183904,
+        183904
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 387056,
+      "p90_kib": 388816,
+      "values": [
+        382112,
+        385872,
+        387056,
+        388480,
+        388816
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 570960,
+      "p90_kib": 572720,
+      "values": [
+        564496,
+        566352,
+        570960,
+        572160,
+        572720
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}
+{
+  "input.ready": {
+    "n": 5,
+    "median_ms": 81,
+    "p90_ms": 138,
+    "values": [
+      77,
+      81,
+      81,
+      88,
+      138
+    ]
+  },
+  "shell.live": {
+    "n": 5,
+    "median_ms": 2246,
+    "p90_ms": 2295,
+    "values": [
+      2193,
+      2220,
+      2246,
+      2260,
+      2295
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 5,
+      "median_kib": 182944,
+      "p90_kib": 183584,
+      "values": [
+        181088,
+        182656,
+        182944,
+        183200,
+        183584
+      ]
+    },
+    "worker": {
+      "n": 5,
+      "median_kib": 386048,
+      "p90_kib": 388480,
+      "values": [
+        383008,
+        383600,
+        386048,
+        388416,
+        388480
+      ]
+    },
+    "host": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "other": {
+      "n": 5,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "total": {
+      "n": 5,
+      "median_kib": 569632,
+      "p90_kib": 571424,
+      "values": [
+        564688,
+        566208,
+        569632,
+        571072,
+        571424
+      ]
+    }
+  },
+  "settled_samples": 5,
+  "deferred_mounts": {
+    "n": 5,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}

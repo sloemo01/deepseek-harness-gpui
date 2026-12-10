@@ -1,0 +1,21 @@
+? Verifying lockfile against supply-chain policies (40 entries)...
+✓ Lockfile passes supply-chain policies (40 entries in 230ms)
+Lockfile is up to date, resolution step is skipped
+Packages: -83
+--------------------------------------------------------------------------------
+Progress: resolved 40, reused 40, downloaded 0, added 0, done
+
+dependencies:
+- @changfenhuang/dsh-genui 0.18.0
+- @leon___/dsh-client-liang-intensity-skin 0.1.21
+- @michengai/dsh-codex-ui 2.4.18
+- claude-code-mode 0.3.6
+- dsh-claude-style 0.22.9
+- dsh-ctxfold 0.4.0
+- dsh-plugin-wallpaper-engine 1.5.2
+- dsh-whale-widget 0.4.2
+- huashu-design 3.5.0
+- whale-girl 0.2.4
+
+The integrity of 3719 files was checked, because their timestamps changed since the store recorded them. A backup tool, an antivirus scan, or a copied store can cause this.
+Done in 2.5s using pnpm v12.8.1

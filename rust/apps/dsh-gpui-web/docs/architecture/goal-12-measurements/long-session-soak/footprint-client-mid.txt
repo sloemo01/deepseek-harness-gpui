@@ -1,0 +1,47 @@
+================================================================================
+dsh-native [14917]: 64-bit    Footprint: 126519936 B (16384 bytes per page)
+================================================================================
+
+      Dirty     (Swapped)         Clean   Reclaimable    Regions    Category
+        ---           ---           ---           ---        ---    ---
+ 73728000 B    27672576 B           0 B           0 B         22    MALLOC_SMALL
+ 22216704 B      540672 B           0 B           0 B         11    Owned physical footprint (unmapped) (graphics)
+ 10616832 B           0 B           0 B           0 B          5    IOSurface
+  5193728 B     5193728 B           0 B           0 B          1    MALLOC_LARGE
+  4947968 B     2867200 B           0 B           0 B       1018    __DATA_CONST
+  1811886 B     1296079 B           0 B           0 B        868    __DATA_DIRTY
+  1802240 B           0 B           0 B     1966080 B         60    IOAccelerator (graphics)
+  1130496 B      491520 B           0 B           0 B         11    MALLOC metadata
+  1043931 B      689122 B           0 B           0 B        960    __DATA
+  1032192 B      557056 B           0 B           0 B         61    stack
+   707200 B           0 B           0 B           0 B          1    page table
+   442368 B      311296 B           0 B           0 B         84    untagged (VM_ALLOCATE)
+   283583 B      253023 B           0 B           0 B       2511    unused dyld shared cache area
+   245760 B       32768 B           0 B           0 B          1    MALLOC_TINY
+   212992 B      212992 B           0 B           0 B          3    CoreUI image data
+   202992 B      186608 B           0 B           0 B        627    __AUTH
+   196608 B      180224 B           0 B           0 B         13    CoreAnimation
+   131072 B           0 B           0 B           0 B          3    IOAccelerator
+   131072 B      131072 B           0 B           0 B          1    Accelerate image backing stores
+   131072 B           0 B           0 B           0 B          5    IOKit
+   114632 B       81920 B           0 B           0 B          2    __TPRO_CONST
+    65536 B           0 B           0 B           0 B          2    MALLOC_NANO
+    32768 B           0 B           0 B           0 B          1    Activity Tracing
+    32768 B       16384 B           0 B           0 B          2    CoreGraphics
+    16384 B           0 B           0 B           0 B          1    tag 22
+    16384 B           0 B           0 B           0 B          1    os_alloc_once
+    16384 B       16384 B           0 B           0 B          1    Foundation
+    16384 B       16384 B           0 B           0 B          1    ColorSync
+        0 B           0 B    38469632 B           0 B       1040    __TEXT
+        0 B           0 B    10321920 B           0 B         26    mapped file
+        0 B           0 B       98304 B           0 B          5    __LINKEDIT
+        0 B           0 B           0 B           0 B          1    __FONT_DATA
+        0 B           0 B           0 B           0 B          1    __CTF
+        0 B           0 B           0 B           0 B       1010    __AUTH_CONST
+        ---           ---           ---           ---        ---    ---
+126519936 B    40747008 B    48889856 B     1966080 B       8362    TOTAL
+
+Auxiliary data:
+    phys_footprint: 126552704 B
+    phys_footprint_peak: 128715392 B
+
