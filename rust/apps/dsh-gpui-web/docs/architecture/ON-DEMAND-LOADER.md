@@ -40,26 +40,67 @@ install dozens). The wartime requirement: startup constant regardless of plugin 
    fresh recording of its registrations replaces the old one. Logins survive because tokens live in
    the credential store, not plugin memory.
 
-### Runtime guard (the correctness heart)
+### Runtime guard (the correctness heart) — implemented, advisor-audited
 
-A plugin that starts lazy gets a `ctx` exposing only lazy-safe services. During `apply`, Node side
-effects (timers, sockets, fs watches, child processes) are observed. Anything outside the lazy-safe
-set — an event hook, `ctx.on(...)`, a timer, a `ctx.provide` others consume — **promotes the plugin
-to resident, at once and permanently for that plugin version**. The static classifier (wrong ≥16%
-of the time) is only a conservative pre-filter: a plugin it calls eager never starts lazy. The guard,
-never the classifier, decides correctness.
+The guard is **flag-by-default**, not a deny-list: every service method a plugin reaches during
+`apply` notes a violation unless the exact surface is replay-safe. Replay-safe means the stand-in
+machinery serves the registration from data: `tools.register`, `commands.register`,
+`systemPrompt.section` (static text only), plus `logger.*` — without the logger exemption the
+near-universal loaded-log idiom would collapse the asleep tier, and its only cost is log lines
+appearing at wake instead of boot. Allow-listed calls run inside a suppression scope so their
+internal follow-on service calls do not flag. Interception wraps services at the service-resolution
+funnel with a memoizing proxy; methods always bind the raw target so private fields and
+`this`-chaining see pre-proxy receivers.
 
-### Service map (to be encoded as data)
+Violation families, all pinning resident (the host treats unknown names as resident, so additions
+are additive-safe):
+
+| family | examples |
+|---|---|
+| context topology | `ctx.on/once` (with the event name), `ctx.provide`, `ctx.inject`, `ctx.plugin`, `ctx.accessor`, `ctx.mixin`, `ctx.set`, `ctx.intercept`, `ctx.extend`, `ctx.emit` during apply |
+| service calls | `service:<name>.<method>` for everything not allow-listed — reads included, because peer-state reads can change the registration set next boot |
+| capture shape | `capture:tools.when`, `capture:tools.description`, `capture:tools.functionMember`, `capture:commands.functionMember`, `capture:systemPrompt.dynamicText`, `capture:agentPresets.functionMember` — functions outside the positions wake-on-use carries would replay mutated through `sanitizeJson` |
+| closure-driven captures with no stand-in path | `capture:llmAdapter`, `capture:llmDirectory`, `capture:webIndexTap`, `capture:webUpgrade`, `capture:webRoute`, `capture:commands.fileReceiptResolver` |
+| OS resources live at settle | `node.timer`, `node.socket`, `node.server`, `node.fsWatch`, `node.childProcess`, `node.worker` |
+| network use during apply, alive or not | `node.networkUse` — a completed fetch leaves nothing at settle, yet the registration set may have come from the remote response |
+| file reads outside the package tree | `node.fsReadOutside` — interception lives in the ESM loader hooks (named imports of builtins snapshot their bindings, so monkeypatching cannot work); reads inside the package tree are registration-time asset loads and stay clean |
+| process-level effects | `process.listener`, `globalThis.write` |
+| post-settle registrations | `guard/lateViolation` push — a fire-and-forget continuation registering after settle means the recording never saw it; the host discards the recording and classifies resident permanently. Listener callbacks are exempt: session-lazy rows wake before any event they react to, and asleep-tier rows have no listeners |
+
+Function-member scanning is depth-bounded and cycle-safe, with per-surface allow-lists for the
+positions wake-on-use carries (`execute`, `output.render`, `output.presentationMeta` for tools;
+`handler` for commands). Agent presets scan with an empty allow-list — pure-data presets may still
+sleep.
+
+### Accepted differences (advisor audit, documented not fixed)
+
+- **`process.env`, clock, and randomness reads** during apply are invisible to every interception
+  layer. A plugin deciding registrations from them produces recordings keyed on nothing. Env values
+  rarely change between boots; the rest is genuinely undetectable without instrumenting the
+  language.
+- **Per-boot housekeeping** — temp-file cleanup, migrations, update checks, telemetry — runs at
+  first use instead of boot when the plugin sleeps. Most such plugins flag anyway through the fs
+  and network rules.
+- **Direct imports between plugins and shared dependency singletons** are invisible to the guard
+  (no `ctx` call involved). The host-side static check — a plugin whose package another installed
+  plugin imports stays resident — belongs to the classifier, not the guard.
+- **Open fire-and-forget host calls at settle** (advisor priority 6) are not yet detected; the
+  common apply-awaiting case never settles, so no recording exists to be wrong.
+- **Open-code summary of direction:** whenever the guard cannot know, the plugin is resident.
+  Resident is exactly today's behavior, so a guard miss can never be worse than the pre-loader
+  status quo — but the hardened design makes misses rare and visible.
+
+### Service map (encoded as data in `lazy_map.rs`)
 
 | service | lazy-safe? | why |
 |---|---|---|
-| `tools.register` | yes | registration is data; replayable from a recording |
-| `commands.register` | yes | same |
-| static `systemPrompt` sections | yes | same |
-| `sessionController` reads | yes | passive reads go through host service calls |
-| event hooks / `ctx.on(...)` | no | needs a live listener |
+| `tools.register` | wake-on-use | registration is data; execute wakes the owner. `when` or non-string description pins resident |
+| `commands.register` | wake-on-use | same, `handler` carried |
+| static `systemPrompt` sections | yes | pure data; dynamic text pins resident |
+| `sessionController` reads | **no** | read values can change the registration set next boot; until read values enter the recording key, resident |
+| event hooks / `ctx.on(...)` | no (session-scoped: session-lazy) | needs a live listener; session events get the slot machinery |
 | timers, sockets, fs watches, subprocesses | no | live OS resources |
-| `ctx.provide` consumed by others | no | other plugins depend on the live object |
+| `ctx.provide` consumed by others | no | consumers read the live object synchronously; no lazy resolution hook exists |
 | message/session projections with folding | no | folding must run per event |
 | interceptors | no | must intercept live traffic |
 
