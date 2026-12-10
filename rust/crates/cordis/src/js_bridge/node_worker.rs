@@ -8618,6 +8618,10 @@ async function handleActivate(params) {
           childFiber.state = FIBER_STATE.LOADING;
           const resolvedConfig = await validateConfig(config);
           childFiber.effectiveConfig = resolvedConfig;
+          // Same sync-phase bracketing as the row apply: the validateConfig
+          // await above guarantees this window never overlaps the parent's
+          // own synchronous phase, so sharing the flag is safe.
+          activation.applySyncPhase = true;
           let applyResult;
           if (!isClassConstructor(callback)) {
             applyResult = callback.length >= 2
@@ -8627,6 +8631,7 @@ async function handleActivate(params) {
             const instance = new callback(childProxy, resolvedConfig);
             applyResult = instance?.[Symbol.for('cordis.init')]?.();
           }
+          activation.applySyncPhase = false;
           if (applyResult && typeof applyResult.then === 'function') await applyResult;
           if (typeof applyResult === 'function') childDisposerRegister(applyResult);
           if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
