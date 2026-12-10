@@ -207,7 +207,12 @@ def native_replay_file(home, scenario):
         {"click": [700, 444]},
         {"wait": 300},
         {"type": PROMPT},
+        {"wait": 400},
         {"key": "enter"},
+        {"wait": 1500},
+        # Enter is occasionally swallowed when boot work settles mid-submission;
+        # clicking the send button afterwards is a no-op on an empty composer.
+        {"click": [1221, 511]},
     ]
     steps.append({"wait": wait_ms})
     # The native composer can finish the backend turn without leaving the home

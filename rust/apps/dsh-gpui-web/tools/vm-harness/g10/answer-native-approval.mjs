@@ -16,6 +16,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 })
   status.opened = true
   await page.waitForTimeout(5000)
+  await page.screenshot({ path: statusPath + '.landing.png' }).catch(() => undefined)
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true })
   if (await continueButton.isVisible().catch(() => false)) {
     await continueButton.click().catch(() => undefined)
@@ -23,10 +24,23 @@ try {
   }
   const row = page.getByText('Run the scripted tool call').first()
   try {
-    await row.click({ timeout: 8000 })
+    await row.click({ timeout: 4000 })
     status.sessionClicked = true
   } catch (error) {
     status.sessionError = String(error instanceof Error ? error.message : error).slice(0, 200)
+  }
+  if (!status.sessionClicked) {
+    const input = page.locator('[data-composer-input][contenteditable="true"]').first()
+    try {
+      await page.screenshot({ path: statusPath + '.precomposer.png' }).catch(() => undefined)
+      await input.waitFor({ timeout: 10000 })
+      await input.click()
+      await input.fill('Run the scripted tool call.')
+      await input.press('Enter')
+      status.promptSent = true
+    } catch (error) {
+      status.promptError = String(error instanceof Error ? error.message : error).slice(0, 200)
+    }
   }
   const panel = page.locator('[data-approval-key]')
   await panel.waitFor({ timeout: 20000 })
