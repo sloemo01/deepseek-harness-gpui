@@ -1172,6 +1172,28 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
+    /// Emit one named waterfall on the worker's own event plane and return its
+    /// outcome. `input` is the serializable waterfall payload (for
+    /// `tools/pre-execute`, the execution facts); the worker chains its local
+    /// listeners exactly as the oracle's in-process plane does and the return
+    /// value is the chain's final output, `Value::Null` when no listener
+    /// decided. Backends without a worker event plane fail loud.
+    async fn invoke_waterfall(
+        &self,
+        invocation_id: &str,
+        name: &str,
+        input: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (invocation_id, name, input);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_waterfall",
+            reason: format!(
+                "{} backend does not emit worker event waterfalls",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Invoke one captured tool's `execute` callback inside the bridge backend.
     ///
     /// `invocation_id` correlates cooperative cancellation through

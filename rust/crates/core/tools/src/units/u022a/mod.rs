@@ -286,6 +286,8 @@ pub struct ToolRegistry {
     state: Arc<RwLock<RegistryState>>,
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
     execute_listeners: Arc<std::sync::Mutex<Vec<Arc<super::u022b::ExecuteListener>>>>,
+    pre_execute_listeners:
+        Arc<std::sync::Mutex<Vec<Arc<super::u022b::PreExecuteListener>>>>,
     approval: Arc<std::sync::Mutex<Option<Arc<dyn PipelineApprovalService>>>>,
     scope_graph: ScopeGraph,
     conditions: Arc<RwLock<HashMap<String, Arc<ToolCondition>>>>,
@@ -327,6 +329,7 @@ impl ToolRegistry {
             state: Arc::new(RwLock::new(RegistryState::default())),
             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
             execute_listeners: Arc::new(std::sync::Mutex::new(Vec::new())),
+            pre_execute_listeners: Arc::new(std::sync::Mutex::new(Vec::new())),
             approval: Arc::new(std::sync::Mutex::new(None)),
             scope_graph,
             conditions: Arc::default(),
@@ -434,6 +437,29 @@ impl ToolRegistry {
     /// Wrap tool body dispatch in every pipeline this registry constructs,
     /// including pipelines built before the call. This is the native
     /// counterpart of a global `tools/execute` listener.
+        #[cfg(test)]
+    pub(crate) fn pre_execute_listener_count(&self) -> usize {
+        self.pre_execute_listener_len()
+    }
+
+    pub(crate) fn pre_execute_listener_len(&self) -> usize {
+        self.pre_execute_listeners
+            .lock()
+            .expect("tool registry pre-execute listeners poisoned")
+            .len()
+    }
+
+        /// Attach one registry-shared pre-execute listener, cloned into every
+    /// pipeline this registry constructs — including pipelines built before
+    /// the call through the shared vector. This is the native end of the
+    /// oracle `tools/pre-execute` waterfall plane.
+    pub fn add_pre_execute_listener(&self, listener: Arc<super::u022b::PreExecuteListener>) {
+        self.pre_execute_listeners
+            .lock()
+            .expect("tool registry pre-execute listeners poisoned")
+            .push(listener);
+    }
+
     pub fn add_execute_listener(&self, listener: Arc<super::u022b::ExecuteListener>) {
         self.execute_listeners
             .lock()
@@ -556,6 +582,7 @@ impl ToolRegistry {
         );
         pipeline.use_result_observers(self.result_observers.clone());
         pipeline.use_registry_execute_listeners(self.execute_listeners.clone());
+        pipeline.use_registry_pre_execute_listeners(self.pre_execute_listeners.clone());
         pipeline.set_approval(
             self.approval
                 .lock()
@@ -580,6 +607,7 @@ impl ToolRegistry {
         let mut pipeline = ToolExecutionPipeline::with_source(ResolvedToolSet::empty(), wrap(base));
         pipeline.use_result_observers(self.result_observers.clone());
         pipeline.use_registry_execute_listeners(self.execute_listeners.clone());
+        pipeline.use_registry_pre_execute_listeners(self.pre_execute_listeners.clone());
         pipeline.set_approval(
             self.approval
                 .lock()

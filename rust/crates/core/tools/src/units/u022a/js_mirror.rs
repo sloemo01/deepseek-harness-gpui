@@ -35,8 +35,8 @@ use dsh_session_working_directory::units::u030c::{
 
 use super::ToolRegistry;
 use crate::units::u022b::{
-    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition,
-    ToolOutputDefinition, ToolSignal,
+    BoxFuture, HarnessError, PreExecuteOutput, PreToolDecision, PresentationMetaFn, TOOL_ABORTED,
+    Next, ToolDefinition, ToolOutputDefinition, ToolRunContext, ToolSignal,
 };
 use dsh_core_scope::units::u041a::ScopeKey;
 
@@ -54,6 +54,7 @@ pub struct ToolRegistryMirror {
     registry: ToolRegistry,
     registrations: Arc<AtomicUsize>,
     working_directory: Arc<WorkingDirectoryService>,
+    waterfall_bridges: Arc<std::sync::Mutex<Vec<usize>>>,
 }
 
 impl ToolRegistryMirror {
@@ -76,6 +77,7 @@ impl ToolRegistryMirror {
             registry,
             registrations: Arc::new(AtomicUsize::new(0)),
             working_directory,
+            waterfall_bridges: Arc::new(std::sync::Mutex::new(Vec::new())),
         })
     }
 
@@ -198,12 +200,102 @@ fn dispatch_projection(
     }
 }
 
+/// Serializable execution facts projected into the worker's
+/// `tools/pre-execute` waterfall, matching the oracle `ToolExecution` fields a
+/// listener inspects. The oracle listeners also see the live agent object;
+/// the worker re-anchors identity fields it knows, so only the plain data
+/// crosses here.
+fn pre_execute_facts(exec: &ToolRunContext) -> Value {
+    serde_json::json!({
+        "callId": exec.call_id,
+        "rootCallId": exec.root_call_id,
+        "name": exec.name,
+        "schema": exec.schema.as_ref().map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+        "arguments": exec.arguments,
+        "token": exec.token,
+        "parent": exec.parent,
+    })
+}
+
+/// One registry-shared pre-execute listener per worker bridge: the native end
+/// of the oracle `tools/pre-execute` waterfall. Every tool execution —
+/// mirrored or native — enters the worker's own event plane, where legacy
+/// plugins registered their `ctx.on('tools/pre-execute', …)` listeners. The
+/// worker chain's output is the oracle waterfall output: a decision shortens
+/// the native chain exactly as the oracle's returned decision ends listener
+/// delegation, while `null` (the oracle's `undefined` fallback) delegates.
+/// A bridge too old to emit worker waterfalls degrades to delegation, which
+/// is the pre-existing behavior rather than a new failure.
+struct MirroredPreExecuteListener {
+    bridge: Arc<dyn JsBridge>,
+}
+
+impl crate::units::u022b::WaterfallListener<ToolRunContext, PreExecuteOutput>
+    for MirroredPreExecuteListener
+{
+    fn call<'a>(
+        &'a self,
+        exec: &'a ToolRunContext,
+        next: Next<'a, PreExecuteOutput>,
+    ) -> BoxFuture<'a, PreExecuteOutput> {
+        Box::pin(async move {
+            let invocation_id = uuid::Uuid::new_v4().to_string();
+            let outcome = self
+                .bridge
+                .invoke_waterfall(&invocation_id, "tools/pre-execute", pre_execute_facts(exec))
+                .await;
+            let output = match outcome {
+                Ok(output) => output,
+                Err(JsBridgeError::BridgeUnavailable { .. }) => return next.run().await,
+                Err(error) => {
+                    return Err(HarnessError::named(
+                        "HarnessError",
+                        format!("tools/pre-execute waterfall failed: {error}"),
+                        "JS_PRE_EXECUTE_FAILED",
+                    ));
+                }
+            };
+            if output.is_null() {
+                return next.run().await;
+            }
+            match serde_json::from_value::<PreToolDecision>(output.clone()) {
+                Ok(decision) => Ok(decision),
+                Err(error) => Err(HarnessError::named(
+                    "HarnessError",
+                    format!("malformed tools/pre-execute decision {output}: {error}"),
+                    "JS_PRE_EXECUTE_FAILED",
+                )),
+            }
+        })
+    }
+}
+
+impl ToolRegistryMirror {
+    fn ensure_waterfall_forwarding(&self, bridge: &Arc<dyn JsBridge>) {
+        let key = Arc::as_ptr(bridge) as *const () as usize;
+        let mut bridges = self
+            .waterfall_bridges
+            .lock()
+            .expect("waterfall bridges lock poisoned");
+        if bridges.contains(&key) {
+            return;
+        }
+        bridges.push(key);
+        drop(bridges);
+        self.registry
+            .add_pre_execute_listener(Arc::new(MirroredPreExecuteListener {
+                bridge: bridge.clone(),
+            }));
+    }
+}
+
 impl JsToolMirror for ToolRegistryMirror {
     fn mirror_tool(
         &self,
         capture: &JsToolCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<Box<dyn FnOnce() + Send>, String> {
+        self.ensure_waterfall_forwarding(&bridge);
         let callback_id = capture.callback_id.clone();
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
@@ -397,6 +489,233 @@ impl JsToolMirror for ToolRegistryMirror {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::u022b::{
+        ScheduledToolPreparation, ToolExecutionInput,
+    };
+    use dsh_cordis::js_bridge::{JsDisposeReport, JsPluginMetadata};
+
+    /// Scriptable bridge double: every method but `invoke_waterfall` is
+    /// unreachable in these tests.
+    enum ScriptedOutcome {
+        Value(Value),
+        Unavailable,
+    }
+
+    struct WaterfallBridge {
+        outcome: ScriptedOutcome,
+        emissions: std::sync::Mutex<Vec<Value>>,
+    }
+
+    impl WaterfallBridge {
+        fn value(output: Value) -> Arc<Self> {
+            Arc::new(Self {
+                outcome: ScriptedOutcome::Value(output),
+                emissions: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+
+        fn unavailable() -> Arc<Self> {
+            Arc::new(Self {
+                outcome: ScriptedOutcome::Unavailable,
+                emissions: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl JsBridge for WaterfallBridge {
+        fn backend_name(&self) -> &'static str {
+            "waterfall-test"
+        }
+
+        async fn eval_expression(
+            &self,
+            _expr: &str,
+            _scope: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, JsBridgeError> {
+            unreachable!("eval is outside the waterfall test surface")
+        }
+
+        async fn inspect_plugin(
+            &self,
+            _specifier: &str,
+            _base_url: Option<&str>,
+        ) -> Result<JsPluginMetadata, JsBridgeError> {
+            unreachable!("inspect is outside the waterfall test surface")
+        }
+
+        async fn activate_plugin(
+            &self,
+            _spec: &JsPluginSpec,
+            _scope: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, JsBridgeError> {
+            unreachable!("activation is outside the waterfall test surface")
+        }
+
+        async fn dispose_plugin(
+            &self,
+            _activation_id: &str,
+        ) -> Result<JsDisposeReport, JsBridgeError> {
+            unreachable!("dispose is outside the waterfall test surface")
+        }
+
+        async fn invoke_waterfall(
+            &self,
+            _invocation_id: &str,
+            name: &str,
+            input: Value,
+        ) -> Result<Value, JsBridgeError> {
+            assert_eq!(name, "tools/pre-execute");
+            self.emissions
+                .lock()
+                .expect("emissions poisoned")
+                .push(input);
+            match &self.outcome {
+                ScriptedOutcome::Value(output) => Ok(output.clone()),
+                ScriptedOutcome::Unavailable => Err(JsBridgeError::BridgeUnavailable {
+                    operation: "invoke_waterfall",
+                    reason: "test double has no worker plane".to_owned(),
+                }),
+            }
+        }
+
+        async fn shutdown(&self) -> Result<(), JsBridgeError> {
+            Ok(())
+        }
+    }
+
+    fn capture() -> JsToolCapture {
+        JsToolCapture {
+            callback_id: "tool-cb-test".to_owned(),
+            routing_key: None,
+            name: "approval_hello".to_owned(),
+            description: "test".to_owned(),
+            parameters: serde_json::Map::new(),
+            output_schema: json!({}),
+            timeout_ms: None,
+            defer_loading: None,
+            has_render: true,
+            has_presentation_meta: false,
+            has_when: false,
+        }
+    }
+
+    fn input() -> ToolExecutionInput {
+        ToolExecutionInput::root(
+            "call-1",
+            "approval_hello",
+            json!({"name": "world"}),
+            ToolSignal::new(),
+        )
+    }
+
+    fn prepare(
+        registry: &ToolRegistry,
+    ) -> std::pin::Pin<Box<dyn Future<Output = ScheduledToolPreparation> + Send + '_>> {
+        let pipeline = registry.execution_pipeline();
+        Box::pin(async move { pipeline.prepare(input()).await })
+    }
+
+    async fn prepare_outcome(bridge: Arc<WaterfallBridge>) -> (ScheduledToolPreparation, usize) {
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        mirror
+            .mirror_tool(&capture(), bridge.clone())
+            .expect("mirror registration");
+        let preparation = prepare(&registry).await;
+        let emissions = bridge.emissions.lock().expect("emissions poisoned").len();
+        (preparation, emissions)
+    }
+
+    #[tokio::test]
+    async fn worker_deny_decision_blocks_dispatch_with_its_reason() {
+        let bridge = WaterfallBridge::value(json!({
+            "kind": "deny",
+            "reason": "approval policy says no",
+        }));
+        let (preparation, emissions) = prepare_outcome(bridge).await;
+        assert_eq!(emissions, 1, "the execution entered the worker waterfall");
+        let ScheduledToolPreparation::PostResult { result, .. } = preparation else {
+            panic!("deny must produce a final result, not dispatch");
+        };
+        let text = serde_json::to_string(&result).expect("result serializes");
+        assert!(
+            text.contains("approval policy says no"),
+            "the denial reason reaches the result: {text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn worker_ask_decision_reaches_the_approval_seam() {
+        let bridge = WaterfallBridge::value(json!({
+            "kind": "ask",
+            "reason": "needs confirmation",
+        }));
+        let (preparation, _) = prepare_outcome(bridge).await;
+        let ScheduledToolPreparation::PostResult { result, .. } = preparation else {
+            panic!("an ask without an approval service still settles");
+        };
+        let text = serde_json::to_string(&result).expect("result serializes");
+        assert!(
+            text.contains("needs confirmation"),
+            "the ask reason survives the approval-unavailable denial: {text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn null_waterfall_output_delegates_and_dispatches() {
+        let bridge = WaterfallBridge::value(Value::Null);
+        let (preparation, emissions) = prepare_outcome(bridge).await;
+        assert_eq!(emissions, 1);
+        assert!(
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "no worker decision must dispatch: {}",
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. })
+        );
+    }
+
+    #[tokio::test]
+    async fn unavailable_worker_waterfall_degrades_to_delegation() {
+        let bridge = WaterfallBridge::unavailable();
+        let (preparation, _) = prepare_outcome(bridge).await;
+        assert!(
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "a bridge without the waterfall op must not break execution"
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_worker_decision_fails_loud() {
+        let bridge = WaterfallBridge::value(json!({"kind": "surprise"}));
+        let (preparation, _) = prepare_outcome(bridge).await;
+        assert!(
+            !matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "a malformed decision is a loud failure, never a silent dispatch"
+        );
+    }
+
+    #[tokio::test]
+    async fn forwarding_installs_once_per_bridge() {
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let bridge = WaterfallBridge::value(Value::Null);
+        mirror
+            .mirror_tool(&capture(), bridge.clone())
+            .expect("first mirror");
+        let mut second = capture();
+        second.callback_id = "tool-cb-second".to_owned();
+        second.name = "hello".to_owned();
+        mirror
+            .mirror_tool(&second, bridge.clone())
+            .expect("second mirror");
+        assert_eq!(
+            registry
+                .pre_execute_listener_count(),
+            1,
+            "two mirrored tools on one bridge share one forwarding listener"
+        );
+    }
+
     use crate::units::u022a::ToolRegistry;
     use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     use dsh_cordis::{Context, Plugin, Runtime};

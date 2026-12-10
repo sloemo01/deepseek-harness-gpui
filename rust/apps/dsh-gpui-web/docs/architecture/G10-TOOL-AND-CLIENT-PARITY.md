@@ -187,3 +187,36 @@ Full mechanism: the plugin reads `ctx.get('locale')` once at apply time and its 
 No in-scope fix exists: the plugin is a read-only market package; making `locale` invisible at late activation time is incoherent; removing the deferral would sacrifice the startup-time win that is a mission goal. The correct upstream fix is in the plugin (`locale.register(NS, { zh: { 'settings.label': '会话管理' } })` or declared `inject`).
 
 Note: the deferral machinery itself works — the wake fired on settings open and the half activated, as designed. The earlier deferral-refresh race fix remains valid but unproven end-to-end because this plugin cannot survive its own bug.
+
+## Approval-waterfall repair (goal 10.4 `market_approval_hello` follow-up)
+
+Investigation established that `tools/pre-execute` never fired in native for any tool: no
+`add_pre_execute_listener` call sites existed, nothing dispatched the waterfall on the native event
+plane, and the WebHostEventBus waterfall allowlist covers only `approval/request` and user questions.
+Product-tool approval prompts (bash) come from the sandbox-escalation internals, not the waterfall,
+so no working product-tool path ever existed to compare against. The listeners themselves
+(`ctx.on('tools/pre-execute', …)` in market plugins) live in the worker's own event plane, which no
+host→worker bridge op could emit into with a response: `invoke_agent_pre_step` is hardcoded to
+`agent/pre-step`, `invokeWorkerFunction` needs worker-side registration, `push_event` is
+fire-and-forget, and `eval_expression` does not await promises.
+
+The repair therefore splits exactly like the configForms mirror:
+
+- **Host side (this commit):** `JsBridge::invoke_waterfall(invocation_id, name, input)` — a new
+  trait op with a loud `BridgeUnavailable` default. The tool registry owns a shared pre-execute
+  listener vector cloned into every pipeline it constructs, ahead of pipeline-local listeners.
+  `ToolRegistryMirror` installs one `MirroredPreExecuteListener` per worker bridge: every tool
+  execution enters the worker's `tools/pre-execute` waterfall with the oracle's serializable
+  execution facts, a returned decision shortens the native chain exactly as the oracle's waterfall
+  output does, `null` delegates, and a bridge without the op degrades to delegation — the
+  pre-existing behavior, so this half is safe to land alone.
+- **Worker side (orchestrator-owned, `node_worker.rs`):** the `invokeWaterfall` bridge method —
+  emit `workerEvents.waterfall(null, name, input, () => undefined)` inside the worker and return
+  the chain outcome, mirroring the `invokePreStep` handler's `invocationContext` treatment. The
+  helloworld listener's `{ kind: 'ask', … }` output then flows into the existing native
+  `service_ask` chain, which already emits `approval/asked` + `approval/decided`.
+
+Host-side tests (6 new in `js_mirror.rs`): deny blocks dispatch with its reason, ask reaches the
+approval seam, null delegates and dispatches, `BridgeUnavailable` degrades to delegation, malformed
+decisions fail loud, and one forwarding listener is shared per bridge. The pre-existing real-worker
+mirror tests pass unchanged, proving the degradation path.

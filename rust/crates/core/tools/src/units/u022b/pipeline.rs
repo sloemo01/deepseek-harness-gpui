@@ -158,6 +158,7 @@ pub struct ToolExecutionPipeline {
     tools: ResolvedToolSet,
     source: Option<Arc<dyn ToolExecutionSource>>,
     pre_execute_listeners: Mutex<Vec<Arc<PreExecuteListener>>>,
+    registry_pre_execute_listeners: Arc<Mutex<Vec<Arc<PreExecuteListener>>>>,
     execute_listeners: Mutex<Vec<Arc<ExecuteListener>>>,
     /// Execute wrappers registered on the owning registry, shared by every
     /// pipeline it constructs and consulted ahead of this pipeline's own.
@@ -174,6 +175,7 @@ impl ToolExecutionPipeline {
             tools,
             source: None,
             pre_execute_listeners: Mutex::new(Vec::new()),
+            registry_pre_execute_listeners: Arc::new(Mutex::new(Vec::new())),
             execute_listeners: Mutex::new(Vec::new()),
             registry_execute_listeners: Arc::new(Mutex::new(Vec::new())),
             post_execute_listeners: Mutex::new(Vec::new()),
@@ -187,6 +189,13 @@ impl ToolExecutionPipeline {
         let mut pipeline = Self::new(tools);
         pipeline.source = Some(source);
         pipeline
+    }
+
+    pub(crate) fn use_registry_pre_execute_listeners(
+        &mut self,
+        listeners: Arc<Mutex<Vec<Arc<PreExecuteListener>>>>,
+    ) {
+        self.registry_pre_execute_listeners = listeners;
     }
 
     pub fn add_pre_execute_listener(&self, listener: Arc<PreExecuteListener>) {
@@ -447,11 +456,21 @@ impl ToolExecutionPipeline {
     }
 
     async fn run_pre_execute(&self, exec: &ToolRunContext) -> PreExecuteOutput {
-        let listeners = self
-            .pre_execute_listeners
+        // Registry-shared listeners are the deployment-early registrations
+        // (the mirrored worker waterfall), so they enter the chain ahead of
+        // pipeline-local ones — the closest ordering approximation to the
+        // oracle's single registration plane available across two runtimes.
+        let mut listeners = self
+            .registry_pre_execute_listeners
             .lock()
-            .expect("pre-execute listeners poisoned")
+            .expect("registry pre-execute listeners poisoned")
             .clone();
+        listeners.extend(
+            self.pre_execute_listeners
+                .lock()
+                .expect("pre-execute listeners poisoned")
+                .clone(),
+        );
         let fallback = move || -> BoxFuture<'_, PreExecuteOutput> {
             Box::pin(async move { Ok(PreToolDecision::Allow) })
         };
