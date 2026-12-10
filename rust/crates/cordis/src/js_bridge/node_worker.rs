@@ -8065,7 +8065,7 @@ function makeSubprocessProjection() {
         ? `subprocess-local: command ${JSON.stringify(command)} is not an executable file`
         : `subprocess-local: command ${JSON.stringify(command)} was not found on PATH`);
     },
-    async spawn(spec) {
+    spawn(spec) {
       const [program, ...argv] = spec.argv;
       const mode = (value) => (value === 'pipe' ? 'pipe' : value === 'inherit' ? 'inherit' : 'pipe');
       const stdin = spec.stdio.stdin === 'ignore' ? 'ignore' : 'pipe';
