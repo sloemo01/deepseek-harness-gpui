@@ -455,7 +455,13 @@ impl Hero {
                 div()
                     .id("left-sidebar")
                     .absolute()
-                    .top_0()
+                    // The slide-over panel clears the traffic lights the
+                    // same way the docked pill does.
+                    .top(px(if crate::platform::darwin_frame() && !window.is_fullscreen() {
+                        FRAME_TOP_CLEARANCE
+                    } else {
+                        0.0
+                    }))
                     .bottom_0()
                     .left(px(shown - SIDEBAR_WIDTH))
                     .w(px(SIDEBAR_WIDTH))
