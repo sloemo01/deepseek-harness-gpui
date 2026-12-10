@@ -665,7 +665,11 @@ impl JsBridge for NodeJsBridgeDiet {
     }
 
     fn promote_lazy(&self, key: &str) {
-        self.inner.promote_lazy(key)
+        if let Some(store) = &self.lazy_recordings {
+            store.promote(key);
+        } else {
+            self.inner.promote_lazy(key);
+        }
     }
 
     fn register_lazy_target(

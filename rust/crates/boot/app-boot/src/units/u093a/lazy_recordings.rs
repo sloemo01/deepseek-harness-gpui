@@ -1258,6 +1258,13 @@ impl LazyRecordingStore {
         {
             return Ok(());
         }
+        if self
+            .read(&recording.key)
+            .is_some_and(|existing| existing == recording)
+        {
+            self.flush_package_hashes();
+            return Ok(());
+        }
         self.retire_row_scope(
             &recording.key_inputs.row,
             recording.key_inputs.routing_scope.as_deref(),
