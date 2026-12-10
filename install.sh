@@ -14,17 +14,32 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "→ Resolving latest release…"
+step() { printf '\n\033[1;36m[%s/6]\033[0m %s\n' "$1" "$2"; }
+
+spin() {
+  # spinner while a pid runs: spin <pid> <label>
+  local pid=$1 label=$2 i=0
+  local chars='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r  %s %s' "${chars:i++%10:1}" "$label"
+    sleep 0.1
+  done
+  printf '\r  ✓ %s\n' "$label"
+}
+
+step 1 "Resolving latest release…"
 URL=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep '"browser_download_url"' | grep '\.dmg"' | head -1 | cut -d '"' -f 4)
 if [ -z "$URL" ]; then
   echo "error: no DMG asset found in latest release" >&2
   exit 1
 fi
+echo "  $(basename "$URL")"
 
-echo "→ Downloading $(basename "$URL")…"
+step 2 "Downloading DeepSeek Harness GPUI…"
 curl -fSL --progress-bar -o "$TMP_DMG" "$URL"
+echo "  ✓ download complete"
 
-echo "→ Mounting…"
+step 3 "Mounting image…"
 MOUNT_POINT=$(hdiutil attach "$TMP_DMG" -nobrowse -quiet | tail -1 | awk -F'\t' '{print $NF}' | xargs)
 SRC_APP="$MOUNT_POINT/$APP_NAME"
 if [ ! -d "$SRC_APP" ]; then
@@ -34,15 +49,23 @@ if [ -z "$SRC_APP" ] || [ ! -d "$SRC_APP" ]; then
   echo "error: no .app found in DMG" >&2
   exit 1
 fi
+echo "  ✓ mounted"
 
-echo "→ Installing to /Applications (may ask for your password)…"
-if [ -d "/Applications/$APP_NAME" ]; then
-  rm -rf "/Applications/$APP_NAME" 2>/dev/null || sudo rm -rf "/Applications/$APP_NAME"
-fi
-cp -R "$SRC_APP" /Applications/ 2>/dev/null || sudo cp -R "$SRC_APP" /Applications/
+step 4 "Installing to /Applications…"
+(
+  if [ -d "/Applications/$APP_NAME" ]; then
+    rm -rf "/Applications/$APP_NAME" 2>/dev/null || sudo rm -rf "/Applications/$APP_NAME"
+  fi
+  cp -R "$SRC_APP" /Applications/ 2>/dev/null || sudo cp -R "$SRC_APP" /Applications/
+) &
+COPY_PID=$!
+spin $COPY_PID "copying app (this takes a moment)…"
+wait $COPY_PID
 
-echo "→ Stripping quarantine…"
+step 5 "Stripping quarantine…"
 xattr -dr com.apple.quarantine "/Applications/$APP_NAME" 2>/dev/null || true
+echo "  ✓ done"
 
-echo "✓ Installed — launching DeepSeek Harness GPUI"
+step 6 "Launching DeepSeek Harness GPUI"
 open "/Applications/$APP_NAME"
+printf '\n\033[1;32m✓ Installed and launched.\033[0m Next time, updating is this same command.\n\n'
