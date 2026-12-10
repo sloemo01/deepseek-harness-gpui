@@ -4335,6 +4335,10 @@ function recordListenerRegistration(activation, event, options, once, contextKin
   return record;
 }
 
+// once() delegates to on() synchronously; the marker threads the once-ness
+// into the listener record without leaking an unknown option key downstream.
+let onceDelegationActive = false;
+
 function noteGuardViolation(name) {
   const store = activationContext.getStore();
   if (store?.guardLive && !store.guardViolations.includes(name)) store.guardViolations.push(name);
@@ -5742,6 +5746,9 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
     auth: capturedAuth,
     resourceStyle,
   };
+  // Route handlers run inside this worker when a request arrives, so a
+  // registered route is live presence until wake-on-web-request exists.
+  noteGuardViolation('ctx.webRoute');
   // Initial activation captures are mirrored atomically by the host. After
   // the activation frame has committed, oracle registration still commits
   // immediately, so the worker pushes the same capture through the topology
@@ -8248,6 +8255,7 @@ async function handleActivate(params) {
       return activation.commandScope === undefined ? value : tracePresetService(this, serviceForCaller(this, name, value));
     },
     set(name, value) {
+      noteGuardViolation('ctx.set');
       return writeServiceValue(this, name, value, activationId);
     },
     accessor(name, options) {
@@ -8259,12 +8267,14 @@ async function handleActivate(params) {
       return pluginCtx.reflect.mixin(source, mixins);
     },
     extend(meta) {
+      noteGuardViolation('ctx.extend');
       return extendCordisContext(this, meta);
     },
     isolate(name, label) {
       return isolateCordisContext(this, name, label);
     },
     intercept(name, config) {
+      noteGuardViolation('ctx.intercept');
       return interceptCordisContext(this, name, config);
     },
     effect(callback, label = 'anonymous') {
@@ -8492,7 +8502,7 @@ async function handleActivate(params) {
         }
         noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
         const normalized = normalizeListenerOptions(options);
-        const listenerRecord = recordListenerRegistration(activation, event, normalized, false, 'nested');
+        const listenerRecord = recordListenerRegistration(activation, event, normalized, onceDelegationActive, 'nested');
         const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
         if (replacement) return replacement;
         const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
@@ -8506,10 +8516,15 @@ async function handleActivate(params) {
       childBase.once = (event, listener, options) => {
         noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
         let dispose = () => false;
-        dispose = childBase.on(event, function (...args) {
-          dispose();
-          return listener.apply(this, args);
-        }, options);
+        onceDelegationActive = true;
+        try {
+          dispose = childBase.on(event, function (...args) {
+            dispose();
+            return listener.apply(this, args);
+          }, options);
+        } finally {
+          onceDelegationActive = false;
+        }
         return dispose;
       };
       childBase.inject = function (deps, injectCallback) {
@@ -8642,7 +8657,7 @@ async function handleActivate(params) {
       const receiver = serviceHostCtx ?? pluginCtx;
       // The service-host proxy is still the row's own entry context; only
       // isolate/intercept products are foreign to slot replay.
-      const listenerRecord = recordListenerRegistration(activation, event, normalized, false, receiver === pluginCtx || receiver === serviceHostCtx ? 'entry' : 'foreign');
+      const listenerRecord = recordListenerRegistration(activation, event, normalized, onceDelegationActive, receiver === pluginCtx || receiver === serviceHostCtx ? 'entry' : 'foreign');
       const replacement = workerEvents.bail(receiver, 'internal/listener', event, listener, normalized);
       if (replacement) return replacement;
       const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, receiver);
@@ -8657,10 +8672,15 @@ async function handleActivate(params) {
       noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       let dispose = () => false;
-      dispose = pluginCtx.on(event, function (...args) {
-        dispose();
-        return listener.apply(this, args);
-      }, options);
+      onceDelegationActive = true;
+      try {
+        dispose = pluginCtx.on(event, function (...args) {
+          dispose();
+          return listener.apply(this, args);
+        }, options);
+      } finally {
+        onceDelegationActive = false;
+      }
       return dispose;
     },
     emit(...args) {
@@ -8704,6 +8724,7 @@ async function handleActivate(params) {
         return ownerActivation && !ownerActivation.active ? undefined : value;
       },
       set(name, value) {
+        noteGuardViolation('ctx.set');
         return writeServiceValue(serviceHostCtx ?? pluginCtx, name, value, activationId);
       },
       accessor(name, options) {
