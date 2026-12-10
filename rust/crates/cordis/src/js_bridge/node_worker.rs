@@ -2653,31 +2653,68 @@ const GUARD_FS_SHIM_METHODS = [
 ];
 const GUARD_FS_PROMISES_METHODS = ['readFile', 'readdir', 'stat', 'lstat', 'realpath', 'access'];
 
+// Shared preamble both shims use: descriptor-faithful wrapping. The guard
+// must be invisible beyond the path check — fs consumers rely on own
+// properties (realpathSync.native, promisify.custom), non-enumerable
+// constants (F_OK and friends), function name/length, and the module
+// object’s prototype. Anything less breaks real plugins (dsh-fs-sandbox
+// failed activation when .native vanished), and a guard that breaks
+// activation is worse than no guard.
+const GUARD_FS_WRAP_HELPER = `
+function __dshWrapFsMethod(real, name, check, seen) {
+  if (seen.has(real)) return seen.get(real);
+  const wrapped = function (...args) { check(args[0]); return real.apply(this, args); };
+  seen.set(real, wrapped);
+  for (const key of Reflect.ownKeys(real)) {
+    if (key === 'length' || key === 'name' || key === 'arguments' || key === 'caller' || key === 'prototype') continue;
+    const desc = Object.getOwnPropertyDescriptor(real, key);
+    if (!desc) continue;
+    if (typeof desc.value === 'function') desc.value = __dshWrapFsMethod(desc.value, key, check, seen);
+    Object.defineProperty(wrapped, key, desc);
+  }
+  try {
+    Object.defineProperty(wrapped, 'name', { value: name, configurable: true });
+    Object.defineProperty(wrapped, 'length', { value: real.length, configurable: true });
+  } catch { /* display-only */ }
+  return wrapped;
+}
+function __dshCloneFsModule(realFs, methods, check) {
+  const clone = Object.create(Object.getPrototypeOf(realFs));
+  Object.defineProperties(clone, Object.getOwnPropertyDescriptors(realFs));
+  const seen = new Map();
+  for (const method of methods) {
+    const desc = Object.getOwnPropertyDescriptor(realFs, method);
+    if (desc && typeof desc.value === 'function') {
+      Object.defineProperty(clone, method, { ...desc, value: __dshWrapFsMethod(desc.value, method, check, seen) });
+    }
+  }
+  return clone;
+}
+`;
+
 function buildFsGuardShimSource(methods, spec) {
   const lines = [
     `import realFs, * as ns from ${JSON.stringify(spec)};`,
     'const check = globalThis.__dshGuardFsCheck ?? (() => undefined);',
+    GUARD_FS_WRAP_HELPER,
     `export * from ${JSON.stringify(spec)};`,
+    'const seen = new Map();',
   ];
   for (const method of methods) {
     lines.push(`export function ${method}(...args) { check(args[0]); return ns.${method}(...args); }`);
-    // fs.realpath/realpathSync carry a .native own property that consumers
-    // call directly (dsh-fs-sandbox does); a bare wrapper drops it and the
-    // import dies. The native variant is the same read, so it gets the check.
-    lines.push(`if (typeof ns.${method}.native === 'function') ${method}.native = (...args) => { check(args[0]); return ns.${method}.native(...args); };`);
+    // Own properties of the original travel onto the wrapper, function-valued
+    // ones (.native, promisify.custom) wrapped so the check still runs.
+    lines.push(`for (const key of Reflect.ownKeys(ns.${method})) { if (key === 'length' || key === 'name' || key === 'arguments' || key === 'caller') continue; const desc = Object.getOwnPropertyDescriptor(ns.${method}, key); if (!desc) continue; if (typeof desc.value === 'function') desc.value = (...args) => { check(args[0]); return Object.getOwnPropertyDescriptor(ns.${method}, key).value(...args); }; try { Object.defineProperty(${method}, key, desc); } catch { /* non-configurable */ } }`);
   }
-  // The default export object mirrors the real one with the read methods
-  // replaced, so default-import consumers get the same interception —
-  // reusing the exported functions themselves, .native properties included.
-  lines.push('export default Object.assign(Object.create(null), realFs, {');
-  for (const method of methods) {
-    lines.push(`  ${method},`);
-  }
-  lines.push('});');
+  // The default export is a descriptor-faithful clone of the real module
+  // object with the guarded methods replaced — constants, prototype, and
+  // non-enumerables intact.
+  lines.push(`export default __dshCloneFsModule(realFs, ${JSON.stringify(methods)}, check);`);
   return lines.join('\n') + '\n';
 }
 
 let cjsShimFsPath;
+let cjsShimPromisesFsPath;
 function installFsGuard() {
   let fsShimHref;
   let promisesShimHref;
@@ -2699,22 +2736,21 @@ function installFsGuard() {
     // own require of the real fs through by parent filename, breaking the
     // recursion exactly as the ESM parentURL exemption does.
     const cjsShimPath = path.join(dir, 'fs-guard.cjs');
-    const syncOverrides = GUARD_FS_SHIM_METHODS
-      .map((method) => `wrapped.${method} = (...args) => { check(args[0]); return realFs.${method}(...args); };\nif (typeof realFs.${method}.native === 'function') wrapped.${method}.native = (...args) => { check(args[0]); return realFs.${method}.native(...args); };`)
-      .join('\n');
-    const promisesOverrides = GUARD_FS_PROMISES_METHODS
-      .map((method) => `wrappedPromises.${method} = (...args) => { check(args[0]); return realPromises.${method}(...args); };\nif (typeof realPromises.${method}.native === 'function') wrappedPromises.${method}.native = (...args) => { check(args[0]); return realPromises.${method}.native(...args); };`)
-      .join('\n');
+    const cjsPromisesShimPath = path.join(dir, 'fs-promises-guard.cjs');
     fs.writeFileSync(cjsShimPath, [
       "const realFs = require('node:fs');",
       'const check = globalThis.__dshGuardFsCheck ?? (() => undefined);',
-      'const wrapped = Object.assign(Object.create(null), realFs);',
-      syncOverrides,
-      'const realPromises = realFs.promises;',
-      'const wrappedPromises = Object.assign(Object.create(null), realPromises);',
-      promisesOverrides,
-      'wrapped.promises = wrappedPromises;',
-      'module.exports = wrapped;',
+      GUARD_FS_WRAP_HELPER,
+      `module.exports = __dshCloneFsModule(realFs, ${JSON.stringify(GUARD_FS_SHIM_METHODS)}, check);`,
+      '',
+    ].join('\n'), { mode: 0o600 });
+    // require('fs/promises') is its own module in CJS — without a redirect it
+    // slips past the guard entirely.
+    fs.writeFileSync(cjsPromisesShimPath, [
+      "const realPromises = require('node:fs/promises');",
+      'const check = globalThis.__dshGuardFsCheck ?? (() => undefined);',
+      GUARD_FS_WRAP_HELPER,
+      `module.exports = __dshCloneFsModule(realPromises, ${JSON.stringify(GUARD_FS_PROMISES_METHODS)}, check);`,
       '',
     ].join('\n'), { mode: 0o600 });
     // macOS symlinks /tmp to /private/tmp, so the parent filename the loader
@@ -2724,6 +2760,11 @@ function installFsGuard() {
       cjsShimFsPath = fs.realpathSync(cjsShimPath);
     } catch {
       cjsShimFsPath = cjsShimPath;
+    }
+    try {
+      cjsShimPromisesFsPath = fs.realpathSync(cjsPromisesShimPath);
+    } catch {
+      cjsShimPromisesFsPath = cjsPromisesShimPath;
     }
   } catch (error) {
     writeErr('dsh: fs guard shim materialization failed:', error?.message ?? error);
@@ -2753,9 +2794,15 @@ function installFsGuard() {
   // present); delegation preserves them.
   const priorLoad = NodeModule._load;
   NodeModule._load = function (request, parent, isMain) {
+    const shimParents = new Set([cjsShimFsPath, cjsShimPromisesFsPath]);
     if ((request === 'fs' || request === 'node:fs') && cjsShimFsPath !== undefined) {
-      if (!parent || parent.filename !== cjsShimFsPath) {
+      if (!parent || !shimParents.has(parent.filename)) {
         return priorLoad.call(this, cjsShimFsPath, parent, isMain);
+      }
+    }
+    if ((request === 'fs/promises' || request === 'node:fs/promises') && cjsShimPromisesFsPath !== undefined) {
+      if (!parent || !shimParents.has(parent.filename)) {
+        return priorLoad.call(this, cjsShimPromisesFsPath, parent, isMain);
       }
     }
     return priorLoad.call(this, request, parent, isMain);
