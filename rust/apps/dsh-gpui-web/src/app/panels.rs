@@ -1170,7 +1170,7 @@ impl Panels {
         parked
     }
 
-    fn visible_fraction(&self, now: f64) -> f32 {
+    pub(super) fn visible_fraction(&self, now: f64) -> f32 {
         let target = if self.open { 1.0 } else { 0.0 };
         let Some((start, from)) = self.slide else {
             return target;

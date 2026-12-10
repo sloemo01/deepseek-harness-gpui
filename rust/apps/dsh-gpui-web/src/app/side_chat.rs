@@ -34,10 +34,27 @@ pub(super) struct Embedding {
 
 impl Hero {
     /// Width of the chat column.
+    ///
+    /// Computed live from the same inputs as the layout solve rather than the
+    /// render-time-published width statics: the docked width is a pure
+    /// function of viewport and sidebar, so a published static necessarily
+    /// lags one frame behind every resize and the composer shrinks onto the
+    /// stale measurement. A fullscreen or auto-fullscreen dock overlays the
+    /// column instead of consuming its width.
     pub(super) fn column_width(&self, window: &Window) -> f32 {
         match &self.embedding {
             Some(embedding) => embedding.width,
-            None => super::column_width(window),
+            None => {
+                let viewport = f32::from(window.viewport_size().width);
+                let sidebar = self.sidebar_width();
+                let right = if self.dock_covers_main() {
+                    0.0
+                } else {
+                    super::panels::right_width(viewport, sidebar)
+                        * self.panels.visible_fraction(crate::platform::date_now())
+                };
+                (viewport - sidebar - right).max(0.0)
+            }
         }
     }
 
