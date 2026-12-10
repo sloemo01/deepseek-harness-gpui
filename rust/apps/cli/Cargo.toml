@@ -12,4 +12,5 @@ dsh-cordis = { path = "../../crates/cordis" }
 dsh-core-scope = { path = "../../crates/core/scope" }
 dsh-prelude = { path = "../../crates/prelude" }
 tempfile = "3"
+rayon = "1"
 tracing = { workspace = true }

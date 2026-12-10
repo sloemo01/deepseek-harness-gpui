@@ -7,7 +7,7 @@ use std::{
 };
 
 use dsh_boot_app_boot::units::u093a::lazy_recordings::{
-    LazyRecordingStore, recording_from_activation,
+    LazyRecordingStore, cached_recording_from_activation,
 };
 use dsh_cordis::js_bridge::*;
 use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE;
@@ -379,7 +379,8 @@ impl JsBridge for NodeJsBridgeDiet {
                 .get(PRESET_REGISTRATION_SCOPE_SERVICE)
                 .and_then(Value::as_u64)
                 .map(|key| key.to_string());
-            match recording_from_activation(
+            match cached_recording_from_activation(
+                store,
                 &spec.id,
                 &spec.specifier,
                 spec.base_url.as_deref(),

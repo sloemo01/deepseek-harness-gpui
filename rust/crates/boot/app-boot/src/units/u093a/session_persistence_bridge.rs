@@ -640,7 +640,7 @@ impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
         specifier: &str,
         config: &serde_json::Value,
     ) -> Option<String> {
-        use super::lazy_recordings::{LazyRecordingKeyInputs, package_content_hash};
+        use super::lazy_recordings::LazyRecordingKeyInputs;
         self.profile_dir.as_ref()?;
         // `!!js` nodes are resolved only after dependency checks inside the
         // plugin mount. Until the boot-time lazy path evaluates the same
@@ -648,11 +648,12 @@ impl dsh_cordis::js_bridge::JsActivationPolicy for InertHostPolicy {
         if super::lazy_recordings::contains_js_expr(config) {
             return None;
         }
+        let store = self.recordings()?;
         let inputs = LazyRecordingKeyInputs::new(
             row,
             specifier,
             None,
-            package_content_hash(entry_file)?,
+            store.package_content_hash_cached(entry_file)?,
             config,
             super::compatibility::dsh_runtime_version(),
         );

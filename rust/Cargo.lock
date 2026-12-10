@@ -2320,6 +2320,7 @@ dependencies = [
  "dsh-cordis",
  "dsh-core-scope",
  "dsh-prelude",
+ "rayon",
  "tempfile",
  "tracing",
 ]

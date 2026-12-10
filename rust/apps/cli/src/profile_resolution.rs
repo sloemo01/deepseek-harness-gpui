@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use dsh_boot_app_boot::units::u093a::{
@@ -145,25 +145,26 @@ fn report_lazy_decisions(
 ) {
     use app_boot::lazy_recordings::{
         LazyDecision, LazyRecordingKeyInputs, LazyRecordingStore, contains_js_expr,
-        package_content_hash, resolve_entry_file,
+        resolve_entry_file,
     };
+    use rayon::prelude::*;
 
-    fn walk(value: &serde_json::Value, visit: &mut impl FnMut(&serde_json::Value)) {
+    fn collect_rows(value: &serde_json::Value, rows: &mut Vec<serde_json::Value>) {
         match value {
             serde_json::Value::Array(items) => {
                 for item in items {
-                    walk(item, visit);
+                    collect_rows(item, rows);
                 }
             }
             serde_json::Value::Object(object) => {
                 if object.contains_key("id") && object.contains_key("name") {
-                    visit(value);
+                    rows.push(value.clone());
                     if object.get("group").and_then(serde_json::Value::as_bool) == Some(true)
                         && let Some(children) =
                             object.get("config").and_then(serde_json::Value::as_array)
                     {
                         for child in children {
-                            walk(child, visit);
+                            collect_rows(child, rows);
                         }
                     }
                 }
@@ -173,79 +174,90 @@ fn report_lazy_decisions(
     }
 
     let store = LazyRecordingStore::new(&composition.directory);
-    let mut package_hashes = HashMap::<PathBuf, Option<String>>::new();
-    let mut visit = |row: &serde_json::Value| {
-        let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
-            return;
-        };
-        let Some(name) = row.get("name").and_then(serde_json::Value::as_str) else {
-            return;
-        };
-        let config = row
-            .get("config")
-            .cloned()
-            .unwrap_or_else(|| serde_json::json!({}));
-        let decision = if row.get("group").and_then(serde_json::Value::as_bool) == Some(true) {
-            ("group".to_owned(), None, Vec::new())
-        } else if registry.has_native(name) {
-            ("native".to_owned(), None, Vec::new())
-        } else if contains_js_expr(&config) {
-            (
-                "awake".to_owned(),
-                None,
-                vec!["unresolvedConfig".to_owned()],
-            )
-        } else {
-            match resolver.resolve(id, name) {
-                Ok(Some(module)) if module.base_url.is_some() => {
-                    let resolved =
-                        resolve_entry_file(&module.specifier, module.base_url.as_deref()).and_then(
-                            |entry| {
-                                let content = match package_hashes.get(&entry) {
-                                    Some(content) => content.clone(),
-                                    None => {
-                                        let content = package_content_hash(&entry);
-                                        package_hashes.insert(entry.clone(), content.clone());
-                                        content
-                                    }
-                                };
-                                content.map(|content| (entry, content))
-                            },
-                        );
-                    if let Some((_entry, content)) = resolved {
-                        let inputs = LazyRecordingKeyInputs::new(
-                            id,
-                            &module.specifier,
-                            None,
-                            content,
-                            &config,
-                            app_boot::compatibility::dsh_runtime_version(),
-                        );
-                        let key = inputs.key();
-                        match store.decide(&key) {
-                            LazyDecision::NoRecording => (
-                                "awake".to_owned(),
-                                Some(key),
-                                vec!["noRecording".to_owned()],
-                            ),
-                            LazyDecision::AsleepCandidate { .. } => {
-                                ("asleep-candidate".to_owned(), Some(key), Vec::new())
+    let mut rows = Vec::new();
+    for row in &composition.tree.entries {
+        collect_rows(row, &mut rows);
+    }
+
+    let scan_started = Instant::now();
+    let decisions = rows
+        .par_iter()
+        .map(|row| {
+            let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
+                return None;
+            };
+            let Some(name) = row.get("name").and_then(serde_json::Value::as_str) else {
+                return None;
+            };
+            let config = row
+                .get("config")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
+            let decision = if row.get("group").and_then(serde_json::Value::as_bool) == Some(true) {
+                ("group".to_owned(), None, Vec::new())
+            } else if registry.has_native(name) {
+                ("native".to_owned(), None, Vec::new())
+            } else if contains_js_expr(&config) {
+                (
+                    "awake".to_owned(),
+                    None,
+                    vec!["unresolvedConfig".to_owned()],
+                )
+            } else {
+                match resolver.resolve(id, name) {
+                    Ok(Some(module)) if module.base_url.is_some() => {
+                        let resolved =
+                            resolve_entry_file(&module.specifier, module.base_url.as_deref())
+                                .and_then(|entry| {
+                                    store
+                                        .package_content_hash_cached(&entry)
+                                        .map(|content| (entry, content))
+                                });
+                        if let Some((_entry, content)) = resolved {
+                            let inputs = LazyRecordingKeyInputs::new(
+                                id,
+                                &module.specifier,
+                                None,
+                                content,
+                                &config,
+                                app_boot::compatibility::dsh_runtime_version(),
+                            );
+                            let key = inputs.key();
+                            match store.decide(&key) {
+                                LazyDecision::NoRecording => (
+                                    "awake".to_owned(),
+                                    Some(key),
+                                    vec!["noRecording".to_owned()],
+                                ),
+                                LazyDecision::AsleepCandidate { .. } => {
+                                    ("asleep-candidate".to_owned(), Some(key), Vec::new())
+                                }
+                                LazyDecision::SessionLazyCandidate { events, .. } => {
+                                    ("session-lazy-candidate".to_owned(), Some(key), events)
+                                }
+                                LazyDecision::Resident { reasons, .. } => {
+                                    ("resident".to_owned(), Some(key), reasons)
+                                }
                             }
-                            LazyDecision::SessionLazyCandidate { events, .. } => {
-                                ("session-lazy-candidate".to_owned(), Some(key), events)
-                            }
-                            LazyDecision::Resident { reasons, .. } => {
-                                ("resident".to_owned(), Some(key), reasons)
-                            }
+                        } else {
+                            ("awake".to_owned(), None, vec!["unresolved".to_owned()])
                         }
-                    } else {
-                        ("awake".to_owned(), None, vec!["unresolved".to_owned()])
                     }
+                    Ok(Some(_)) => ("awake".to_owned(), None, vec!["localPath".to_owned()]),
+                    _ => ("awake".to_owned(), None, vec!["unresolved".to_owned()]),
                 }
-                Ok(Some(_)) => ("awake".to_owned(), None, vec!["localPath".to_owned()]),
-                _ => ("awake".to_owned(), None, vec!["unresolved".to_owned()]),
-            }
-        };
+            };
+            Some((id.to_owned(), name.to_owned(), decision))
+        })
+        .collect::<Vec<_>>();
+
+    store.flush_package_hashes();
+    tracing::info!(
+        rows = rows.len(),
+        elapsed_ms = scan_started.elapsed().as_secs_f64() * 1000.0,
+        "lazy loader decision scan complete"
+    );
+    for (id, name, decision) in decisions.into_iter().flatten() {
         tracing::info!(
             row = %id,
             name = %name,
@@ -254,9 +266,6 @@ fn report_lazy_decisions(
             reasons = ?decision.2,
             "lazy loader boot decision"
         );
-    };
-    for row in &composition.tree.entries {
-        walk(row, &mut visit);
     }
 }
 

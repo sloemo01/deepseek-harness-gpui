@@ -14,14 +14,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::Digest as _;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 1;
 pub const LAZY_RECORDING_DIRECTORY: &str = "cache/lazy-recordings";
 const PROMOTED_FILE: &str = "promoted-keys.json";
+const PACKAGE_HASH_FILE: &str = "package-hashes.json";
+const PACKAGE_HASH_CACHE_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -481,6 +487,37 @@ fn push_reason(reasons: &mut Vec<String>, reason: impl Into<String>) {
     }
 }
 
+fn recording_from_activation_parts(
+    row: &str,
+    specifier: &str,
+    routing_scope: Option<String>,
+    package_content_hash: String,
+    config: &Value,
+    activation: &JsActivation,
+) -> LazyRecording {
+    let inputs = LazyRecordingKeyInputs::new(
+        row,
+        specifier,
+        routing_scope,
+        package_content_hash,
+        config,
+        super::compatibility::dsh_runtime_version(),
+    );
+    let key = inputs.key();
+    LazyRecording {
+        format_version: LAZY_RECORDING_FORMAT_VERSION,
+        key,
+        key_inputs: inputs,
+        guard_verdict: guard_verdict_of(activation),
+        other_effects: activation.other_effects,
+        provided_service_count: activation.provided_services.len(),
+        resolved_name: activation.resolved_name.clone(),
+        declared_inject: activation.declared_inject.clone(),
+        registration_order: registration_order(activation),
+        captures: captures_of(activation),
+    }
+}
+
 pub fn recording_from_activation(
     row: &str,
     specifier: &str,
@@ -494,27 +531,38 @@ pub fn recording_from_activation(
     }
     let entry_file = resolve_entry_file(specifier, base_url)?;
     let package_content_hash = package_content_hash(&entry_file)?;
-    let inputs = LazyRecordingKeyInputs::new(
+    Some(recording_from_activation_parts(
         row,
         specifier,
         routing_scope,
         package_content_hash,
         config,
-        super::compatibility::dsh_runtime_version(),
-    );
-    let key = inputs.key();
-    Some(LazyRecording {
-        format_version: LAZY_RECORDING_FORMAT_VERSION,
-        key,
-        key_inputs: inputs,
-        guard_verdict: guard_verdict_of(activation),
-        other_effects: activation.other_effects,
-        provided_service_count: activation.provided_services.len(),
-        resolved_name: activation.resolved_name.clone(),
-        declared_inject: activation.declared_inject.clone(),
-        registration_order: registration_order(activation),
-        captures: captures_of(activation),
-    })
+        activation,
+    ))
+}
+
+pub fn cached_recording_from_activation(
+    store: &LazyRecordingStore,
+    row: &str,
+    specifier: &str,
+    base_url: Option<&str>,
+    routing_scope: Option<String>,
+    config: &Value,
+    activation: &JsActivation,
+) -> Option<LazyRecording> {
+    if base_url.is_none() && local_path_specifier(specifier) {
+        return None;
+    }
+    let entry_file = resolve_entry_file(specifier, base_url)?;
+    let package_content_hash = store.package_content_hash_cached(&entry_file)?;
+    Some(recording_from_activation_parts(
+        row,
+        specifier,
+        routing_scope,
+        package_content_hash,
+        config,
+        activation,
+    ))
 }
 
 fn capture_resident_reasons(
@@ -625,20 +673,154 @@ struct PromotedStore {
     keys: BTreeSet<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PackageHashEntry {
+    package_dir: String,
+    entry: String,
+    name: String,
+    version: String,
+    content_hash: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct PackageHashStore {
+    version: u32,
+    entries: BTreeMap<String, PackageHashEntry>,
+}
+
+struct PackageIdentity {
+    package_dir: PathBuf,
+    entry: String,
+    name: String,
+    version: String,
+}
+
+fn package_identity(entry_file: &Path) -> Option<PackageIdentity> {
+    let entry_file = fs::canonicalize(entry_file).ok()?;
+    let package_dir = package_dir_of(&entry_file)?;
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(package_dir.join("package.json")).ok()?).ok()?;
+    let name = manifest.get("name")?.as_str()?.to_owned();
+    let version = manifest.get("version")?.as_str()?.to_owned();
+    let entry = entry_file
+        .strip_prefix(&package_dir)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
+    Some(PackageIdentity {
+        package_dir,
+        entry,
+        name,
+        version,
+    })
+}
+
+fn installed_package_path(path: &Path) -> bool {
+    path.components()
+        .any(|component| component.as_os_str() == "node_modules")
+}
+
+fn package_hash_cache_key(identity: &PackageIdentity) -> String {
+    let mut hasher = sha2::Sha256::new();
+    for part in [
+        identity.package_dir.to_string_lossy().as_ref(),
+        identity.entry.as_str(),
+        identity.name.as_str(),
+        identity.version.as_str(),
+    ] {
+        hash_part(&mut hasher, part.as_bytes());
+    }
+    hex(&hasher.finalize())
+}
+
+fn read_package_hash_store(root: &Path) -> BTreeMap<String, PackageHashEntry> {
+    fs::read(root.join(PACKAGE_HASH_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<PackageHashStore>(&bytes).ok())
+        .filter(|store| store.version == PACKAGE_HASH_CACHE_VERSION)
+        .map(|store| store.entries)
+        .unwrap_or_default()
+}
+
 #[derive(Clone)]
 pub struct LazyRecordingStore {
     root: PathBuf,
+    package_hashes: Arc<RwLock<BTreeMap<String, PackageHashEntry>>>,
+    package_hashes_dirty: Arc<AtomicBool>,
 }
 
 impl LazyRecordingStore {
     pub fn new(profile_dir: &Path) -> Self {
+        let root = profile_dir.join(LAZY_RECORDING_DIRECTORY);
+        let package_hashes = read_package_hash_store(&root);
         Self {
-            root: profile_dir.join(LAZY_RECORDING_DIRECTORY),
+            root,
+            package_hashes: Arc::new(RwLock::new(package_hashes)),
+            package_hashes_dirty: Arc::new(AtomicBool::new(false)),
         }
     }
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    pub fn flush_package_hashes(&self) {
+        if !self.package_hashes_dirty.swap(false, Ordering::Relaxed) {
+            return;
+        }
+        let entries = self
+            .package_hashes
+            .read()
+            .expect("package hash cache poisoned")
+            .clone();
+        let store = PackageHashStore {
+            version: PACKAGE_HASH_CACHE_VERSION,
+            entries,
+        };
+        let temp = self.root.join(format!("{PACKAGE_HASH_FILE}.tmp"));
+        if fs::create_dir_all(&self.root).is_ok()
+            && fs::write(
+                &temp,
+                serde_json::to_vec_pretty(&store).expect("package hash json"),
+            )
+            .is_ok()
+        {
+            let _ = fs::rename(temp, self.root.join(PACKAGE_HASH_FILE));
+        }
+    }
+
+    /// Hash an installed package once per immutable package path/version and
+    /// reuse that memo on later boots. Mutable local paths bypass the memo and
+    /// keep the full content read on every use.
+    pub fn package_content_hash_cached(&self, entry_file: &Path) -> Option<String> {
+        let identity = package_identity(entry_file)?;
+        if !installed_package_path(&identity.package_dir) {
+            return package_content_hash(entry_file);
+        }
+        let cache_key = package_hash_cache_key(&identity);
+        if let Some(entry) = self
+            .package_hashes
+            .read()
+            .expect("package hash cache poisoned")
+            .get(&cache_key)
+        {
+            return Some(entry.content_hash.clone());
+        }
+        let content_hash = package_content_hash(entry_file)?;
+        let entry = PackageHashEntry {
+            package_dir: identity.package_dir.to_string_lossy().into_owned(),
+            entry: identity.entry,
+            name: identity.name,
+            version: identity.version,
+            content_hash: content_hash.clone(),
+        };
+        self.package_hashes
+            .write()
+            .expect("package hash cache poisoned")
+            .insert(cache_key, entry);
+        self.package_hashes_dirty.store(true, Ordering::Relaxed);
+        Some(content_hash)
     }
 
     fn recording_path(&self, key: &str) -> Option<PathBuf> {
@@ -695,8 +877,10 @@ impl LazyRecordingStore {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.file_name().and_then(|name| name.to_str()) == Some(PROMOTED_FILE)
-                || path.extension().and_then(|ext| ext.to_str()) != Some("json")
+            if matches!(
+                path.file_name().and_then(|name| name.to_str()),
+                Some(PROMOTED_FILE | PACKAGE_HASH_FILE)
+            ) || path.extension().and_then(|ext| ext.to_str()) != Some("json")
             {
                 continue;
             }
@@ -762,7 +946,9 @@ impl LazyRecordingStore {
             &recording.key_inputs.row,
             recording.key_inputs.routing_scope.as_deref(),
         );
-        self.write(&recording)
+        let result = self.write(&recording);
+        self.flush_package_hashes();
+        result
     }
 
     pub fn decide(&self, key: &str) -> LazyDecision {
@@ -873,6 +1059,39 @@ mod tests {
         fs::create_dir_all(nested.parent().unwrap()).unwrap();
         fs::write(&nested, "module.exports = {}").unwrap();
         assert_ne!(first, package_content_hash(&entry).unwrap());
+    }
+
+    #[test]
+    fn installed_package_hashes_are_memoized_as_immutable() {
+        let root = tempfile::tempdir().unwrap();
+        let entry = write_package(root.path());
+        let store = LazyRecordingStore::new(root.path());
+        let first = store.package_content_hash_cached(&entry).unwrap();
+        assert_eq!(first, package_content_hash(&entry).unwrap());
+        fs::write(&entry, "export function apply() { /* changed */ }").unwrap();
+        assert_eq!(first, store.package_content_hash_cached(&entry).unwrap());
+        store.flush_package_hashes();
+        let reloaded = LazyRecordingStore::new(root.path());
+        assert_eq!(first, reloaded.package_content_hash_cached(&entry).unwrap());
+        assert!(store.root().join(PACKAGE_HASH_FILE).is_file());
+    }
+
+    #[test]
+    fn mutable_local_package_hashes_bypass_the_immutable_memo() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("fixture");
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            r#"{"name":"fixture","version":"1.0.0","main":"./index.mjs"}"#,
+        )
+        .unwrap();
+        let entry = package.join("index.mjs");
+        fs::write(&entry, "export function apply() {}").unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let first = store.package_content_hash_cached(&entry).unwrap();
+        fs::write(&entry, "export function apply() { /* changed */ }").unwrap();
+        assert_ne!(first, store.package_content_hash_cached(&entry).unwrap());
     }
 
     #[test]
