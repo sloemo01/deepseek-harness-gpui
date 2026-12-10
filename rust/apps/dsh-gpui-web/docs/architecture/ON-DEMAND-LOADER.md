@@ -183,6 +183,20 @@ guard; (d) asleep + wake using the existing registration snapshots; (e) cool; (f
 and re-wake; (g) RAM re-measurement with goal 11's exact method, plus a goal-10 baseline rerun to
 prove market compatibility did not drop.
 
+## Architecture note: two stand-in implementations (2026-12-10 audit)
+
+The production asleep path is **host-side**: `mount_lazy_row`/`LazyRow` in `js_bridge/mod.rs` mirrors
+stand-ins natively with `lazy\x1f` placeholder callback ids, activates the row on first use inside
+`live_callback` (single-flighted by the live mutex), validates the live registrations against the
+recording (`same_registrations`; mismatch promotes the row to eager), and translates placeholder →
+live callback ids per invoke. The worker never holds asleep state.
+
+The worker-side `registerAsleep`/`installStandIn`/`wakeAsleepOwner` machinery (including the
+slot-adoption rework of 2026-12-10) is **not on the production path** — no host caller exists. It is
+inert dead code, repro-proven in isolation, retained temporarily because removal surgery touches the
+live register paths; final assembly decides whether to excise it. Any future host-mirror path
+(scoped captures, sections, routes — the recording format already captures them) supersedes both.
+
 ## What this does not change
 
 The compat-mode fallback stays: if the loader misbehaves for any plugin, that plugin runs resident
