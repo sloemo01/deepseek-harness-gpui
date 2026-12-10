@@ -105,7 +105,16 @@ pub fn prepare_profile_resolution(
         extra_base: npm_closure.clone(),
         packages,
     });
-    report_lazy_decisions(composition, legacy_resolver.as_ref(), registry);
+    let mut decision_registry = registry.clone();
+    let scan_preset_mounter = Arc::new(app_boot::LoaderPresetMounter::new(
+        registry.clone(),
+        bridge.clone(),
+        dsh_cordis::js_bridge::EvalScope::default(),
+    ));
+    if let Err(error) = app_boot::register_presets(&mut decision_registry, scan_preset_mounter) {
+        tracing::warn!(%error, "lazy loader decision scan could not inventory preset factories");
+    }
+    report_lazy_decisions(composition, legacy_resolver.as_ref(), &decision_registry);
     registry.set_legacy_resolver(legacy_resolver);
     Ok(ProfileResolution {
         profile: resolution_profile,
@@ -150,9 +159,8 @@ fn report_lazy_decisions(
                 if object.contains_key("id") && object.contains_key("name") {
                     visit(value);
                     if object.get("group").and_then(serde_json::Value::as_bool) == Some(true)
-                        && let Some(children) = object
-                            .get("config")
-                            .and_then(serde_json::Value::as_array)
+                        && let Some(children) =
+                            object.get("config").and_then(serde_json::Value::as_array)
                     {
                         for child in children {
                             walk(child, visit);
@@ -190,18 +198,20 @@ fn report_lazy_decisions(
         } else {
             match resolver.resolve(id, name) {
                 Ok(Some(module)) if module.base_url.is_some() => {
-                    let resolved = resolve_entry_file(&module.specifier, module.base_url.as_deref())
-                        .and_then(|entry| {
-                            let content = match package_hashes.get(&entry) {
-                                Some(content) => content.clone(),
-                                None => {
-                                    let content = package_content_hash(&entry);
-                                    package_hashes.insert(entry.clone(), content.clone());
-                                    content
-                                }
-                            };
-                            content.map(|content| (entry, content))
-                        });
+                    let resolved =
+                        resolve_entry_file(&module.specifier, module.base_url.as_deref()).and_then(
+                            |entry| {
+                                let content = match package_hashes.get(&entry) {
+                                    Some(content) => content.clone(),
+                                    None => {
+                                        let content = package_content_hash(&entry);
+                                        package_hashes.insert(entry.clone(), content.clone());
+                                        content
+                                    }
+                                };
+                                content.map(|content| (entry, content))
+                            },
+                        );
                     if let Some((_entry, content)) = resolved {
                         let inputs = LazyRecordingKeyInputs::new(
                             id,
@@ -218,11 +228,9 @@ fn report_lazy_decisions(
                                 Some(key),
                                 vec!["noRecording".to_owned()],
                             ),
-                            LazyDecision::AsleepCandidate { .. } => (
-                                "asleep-candidate".to_owned(),
-                                Some(key),
-                                Vec::new(),
-                            ),
+                            LazyDecision::AsleepCandidate { .. } => {
+                                ("asleep-candidate".to_owned(), Some(key), Vec::new())
+                            }
                             LazyDecision::SessionLazyCandidate { events, .. } => {
                                 ("session-lazy-candidate".to_owned(), Some(key), events)
                             }
@@ -231,23 +239,11 @@ fn report_lazy_decisions(
                             }
                         }
                     } else {
-                        (
-                            "awake".to_owned(),
-                            None,
-                            vec!["unresolved".to_owned()],
-                        )
+                        ("awake".to_owned(), None, vec!["unresolved".to_owned()])
                     }
                 }
-                Ok(Some(_)) => (
-                    "awake".to_owned(),
-                    None,
-                    vec!["localPath".to_owned()],
-                ),
-                _ => (
-                    "awake".to_owned(),
-                    None,
-                    vec!["unresolved".to_owned()],
-                ),
+                Ok(Some(_)) => ("awake".to_owned(), None, vec!["localPath".to_owned()]),
+                _ => ("awake".to_owned(), None, vec!["unresolved".to_owned()]),
             }
         };
         tracing::info!(
