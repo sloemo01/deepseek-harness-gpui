@@ -421,6 +421,7 @@ async fn open_profile(
         profile: resolution_profile,
         resolution,
         bridge: node_bridge,
+        lazy_snapshot,
     } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
         .map_err(|error| error.to_string())?;
     let session_controller = Arc::new(SessionControllerBridgeService::default());
@@ -431,9 +432,10 @@ async fn open_profile(
             bridge: node_bridge.clone(),
             profile_dir: None,
         };
-    let bridge = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
-        node_bridge.clone(),
-    ));
+    let bridge = Arc::new(
+        dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
+            .with_lazy_decision_snapshot(lazy_snapshot),
+    );
     let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
         row.get("name").and_then(serde_json::Value::as_str)
             == Some("@deepseek-ai/dsh-permission-presets")
