@@ -942,6 +942,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
             .with_lazy_decision_snapshot(lazy_snapshot),
     );
+    node_bridge_diet.start_lazy_reaper();
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;

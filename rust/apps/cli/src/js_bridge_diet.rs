@@ -2,9 +2,10 @@ use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, Weak,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 use dsh_boot_app_boot::units::u093a::lazy_recordings::{
@@ -28,6 +29,232 @@ struct LateViolationState {
 }
 
 const MALFORMED_GUARD_FRAME_VIOLATION: &str = "guard/lateViolation.malformed";
+const LAZY_COOL_AFTER: Duration = Duration::from_secs(300);
+const LAZY_RECYCLE_AFTER: Duration = Duration::from_secs(1800);
+const LAZY_MAINTENANCE_INTERVAL: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct LazyMaintenanceReport {
+    cooled_targets: Vec<String>,
+    recycled_worker: bool,
+}
+
+#[derive(Default)]
+struct LazyActivityState {
+    targets: Mutex<HashMap<String, Weak<dyn JsLazyTarget>>>,
+    activations: Mutex<HashSet<String>>,
+    in_flight: Mutex<HashMap<String, usize>>,
+    last_finish_unix_ms: Mutex<HashMap<String, u64>>,
+    activations_starting: AtomicUsize,
+    worker_operations: AtomicUsize,
+    worker_activation_seen: AtomicBool,
+}
+
+fn unix_ms_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn idle_for(last_use_unix_ms: u64, now_unix_ms: u64) -> Duration {
+    Duration::from_millis(now_unix_ms.saturating_sub(last_use_unix_ms))
+}
+
+impl LazyActivityState {
+    fn register_target(&self, target: &str, handler: Arc<dyn JsLazyTarget>) {
+        self.targets
+            .lock()
+            .expect("lazy activity target lock poisoned")
+            .insert(target.to_owned(), Arc::downgrade(&handler));
+    }
+
+    fn unregister_target(&self, target: &str) {
+        self.targets
+            .lock()
+            .expect("lazy activity target lock poisoned")
+            .remove(target);
+        self.last_finish_unix_ms
+            .lock()
+            .expect("lazy activity last-finish lock poisoned")
+            .remove(target);
+    }
+
+    fn target_handler(&self, target: &str) -> Option<Arc<dyn JsLazyTarget>> {
+        self.targets
+            .lock()
+            .expect("lazy activity target lock poisoned")
+            .get(target)
+            .and_then(Weak::upgrade)
+    }
+
+    fn begin_use(&self, target: &str) {
+        *self
+            .in_flight
+            .lock()
+            .expect("lazy activity in-flight lock poisoned")
+            .entry(target.to_owned())
+            .or_insert(0) += 1;
+    }
+
+    fn finish_use(&self, target: &str) {
+        let mut in_flight = self
+            .in_flight
+            .lock()
+            .expect("lazy activity in-flight lock poisoned");
+        if let Some(count) = in_flight.get_mut(target) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                in_flight.remove(target);
+            }
+        }
+        drop(in_flight);
+        self.last_finish_unix_ms
+            .lock()
+            .expect("lazy activity last-finish lock poisoned")
+            .insert(target.to_owned(), unix_ms_now());
+    }
+
+    fn target_last_activity_unix_ms(&self, target: &str, row_last_use: Option<u64>) -> Option<u64> {
+        let finish = self
+            .last_finish_unix_ms
+            .lock()
+            .expect("lazy activity last-finish lock poisoned")
+            .get(target)
+            .copied();
+        match (row_last_use, finish) {
+            (Some(row), Some(finish)) => Some(row.max(finish)),
+            (Some(row), None) => Some(row),
+            (None, finish) => finish,
+        }
+    }
+
+    fn target_in_flight(&self, target: &str) -> usize {
+        self.in_flight
+            .lock()
+            .expect("lazy activity in-flight lock poisoned")
+            .get(target)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    fn has_in_flight(&self) -> bool {
+        !self
+            .in_flight
+            .lock()
+            .expect("lazy activity in-flight lock poisoned")
+            .is_empty()
+    }
+
+    fn begin_activation(&self) {
+        self.worker_activation_seen.store(true, Ordering::SeqCst);
+        self.activations_starting.fetch_add(1, Ordering::SeqCst);
+    }
+
+    fn finish_activation(&self) {
+        self.activations_starting.fetch_sub(1, Ordering::SeqCst);
+    }
+
+    fn has_starting_activations(&self) -> bool {
+        self.activations_starting.load(Ordering::SeqCst) != 0
+    }
+
+    fn begin_worker_operation(&self) {
+        self.worker_operations.fetch_add(1, Ordering::SeqCst);
+    }
+
+    fn finish_worker_operation(&self) {
+        self.worker_operations.fetch_sub(1, Ordering::SeqCst);
+    }
+
+    fn has_worker_operations(&self) -> bool {
+        self.worker_operations.load(Ordering::SeqCst) != 0
+    }
+
+    fn activation_started(&self, activation_id: &str) {
+        self.activations
+            .lock()
+            .expect("lazy activity activation lock poisoned")
+            .insert(activation_id.to_owned());
+    }
+
+    fn activation_disposed(&self, activation_id: &str) {
+        self.activations
+            .lock()
+            .expect("lazy activity activation lock poisoned")
+            .remove(activation_id);
+    }
+
+    fn has_activations(&self) -> bool {
+        !self
+            .activations
+            .lock()
+            .expect("lazy activity activation lock poisoned")
+            .is_empty()
+    }
+
+    fn worker_activation_seen(&self) -> bool {
+        self.worker_activation_seen.load(Ordering::SeqCst)
+    }
+
+    fn worker_exited(&self) {
+        self.activations
+            .lock()
+            .expect("lazy activity activation lock poisoned")
+            .clear();
+        self.in_flight
+            .lock()
+            .expect("lazy activity in-flight lock poisoned")
+            .clear();
+        self.worker_activation_seen.store(false, Ordering::SeqCst);
+    }
+}
+
+struct LazyActivityWorkerEvents {
+    state: Arc<LazyActivityState>,
+}
+
+#[async_trait]
+impl JsHostServiceHandler for LazyActivityWorkerEvents {
+    async fn call(&self, _: &str, _: Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    fn worker_exited(&self) {
+        self.state.worker_exited();
+    }
+}
+
+struct LazyUseGuard {
+    state: Arc<LazyActivityState>,
+    target: String,
+}
+
+impl Drop for LazyUseGuard {
+    fn drop(&mut self) {
+        self.state.finish_use(&self.target);
+    }
+}
+
+struct WorkerOperationGuard {
+    state: Arc<LazyActivityState>,
+}
+
+impl Drop for WorkerOperationGuard {
+    fn drop(&mut self) {
+        self.state.finish_worker_operation();
+    }
+}
+
+struct ActivationStartGuard {
+    state: Arc<LazyActivityState>,
+}
+
+impl Drop for ActivationStartGuard {
+    fn drop(&mut self) {
+        self.state.finish_activation();
+    }
+}
 
 impl LateViolationState {
     fn set_store(&self, store: LazyRecordingStore) {
@@ -224,6 +451,9 @@ pub struct NodeJsBridgeDiet {
     lazy_recordings: Option<LazyRecordingStore>,
     lazy_snapshot: Option<LazyBootSnapshot>,
     late_violations: Arc<LateViolationState>,
+    lazy_activity: Arc<LazyActivityState>,
+    lazy_maintenance: dsh_prelude::tokio::sync::RwLock<()>,
+    lazy_reaper_started: AtomicBool,
     notify_installed: bool,
 }
 
@@ -236,8 +466,12 @@ impl NodeJsBridgeDiet {
 
     pub fn new(inner: Arc<NodeJsBridge>) -> Self {
         let late_violations = Arc::new(LateViolationState::default());
+        let lazy_activity = Arc::new(LazyActivityState::default());
         inner.add_host_service_handler(Arc::new(LateViolationWorkerEvents {
             state: late_violations.clone(),
+        }));
+        inner.add_host_service_handler(Arc::new(LazyActivityWorkerEvents {
+            state: lazy_activity.clone(),
         }));
         Self {
             inner,
@@ -245,6 +479,9 @@ impl NodeJsBridgeDiet {
             lazy_recordings: None,
             lazy_snapshot: None,
             late_violations,
+            lazy_activity,
+            lazy_maintenance: dsh_prelude::tokio::sync::RwLock::new(()),
+            lazy_reaper_started: AtomicBool::new(false),
             notify_installed: false,
         }
     }
@@ -295,6 +532,132 @@ impl NodeJsBridgeDiet {
     pub fn guard_late_violation(&self, activation_id: &str, violation: &str) {
         self.late_violations
             .late_violation(activation_id, violation);
+    }
+
+    async fn begin_worker_operation(&self) -> WorkerOperationGuard {
+        let admission = self.lazy_maintenance.read().await;
+        self.lazy_activity.begin_worker_operation();
+        drop(admission);
+        WorkerOperationGuard {
+            state: self.lazy_activity.clone(),
+        }
+    }
+
+    async fn begin_lazy_use(&self, callback_id: &str) -> Option<LazyUseGuard> {
+        let (target, _) = parse_lazy_callback_id(callback_id)?;
+        let target = target.to_owned();
+        let admission = self.lazy_maintenance.read().await;
+        self.lazy_activity.begin_use(&target);
+        drop(admission);
+        Some(LazyUseGuard {
+            state: self.lazy_activity.clone(),
+            target,
+        })
+    }
+
+    pub fn start_lazy_reaper(self: &Arc<Self>) {
+        if self.lazy_reaper_started.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let bridge = Arc::downgrade(self);
+        dsh_prelude::tokio::spawn(async move {
+            let mut interval = dsh_prelude::tokio::time::interval(LAZY_MAINTENANCE_INTERVAL);
+            loop {
+                interval.tick().await;
+                let Some(bridge) = bridge.upgrade() else {
+                    break;
+                };
+                let report = bridge.maintain_lazy_rows_once().await;
+                if report != LazyMaintenanceReport::default() {
+                    tracing::info!(
+                        cooled_targets = ?report.cooled_targets,
+                        recycled_worker = report.recycled_worker,
+                        "lazy loader maintenance completed"
+                    );
+                }
+            }
+        });
+    }
+
+    fn ready_to_recycle_worker(
+        &self,
+        now_unix_ms: u64,
+        activities: &[(String, JsLazyTargetActivity)],
+    ) -> bool {
+        if !self.lazy_activity.worker_activation_seen()
+            || self.lazy_activity.has_in_flight()
+            || self.lazy_activity.has_starting_activations()
+            || self.lazy_activity.has_worker_operations()
+            || self.lazy_activity.has_activations()
+        {
+            return false;
+        }
+        for (target, activity) in activities {
+            if activity.live_activation_id.is_some() {
+                return false;
+            }
+            if let Some(last_activity) = self
+                .lazy_activity
+                .target_last_activity_unix_ms(target, activity.last_use_unix_ms)
+            {
+                if idle_for(last_activity, now_unix_ms) < LAZY_RECYCLE_AFTER {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    async fn maintain_lazy_rows_once(&self) -> LazyMaintenanceReport {
+        let _maintenance = self.lazy_maintenance.write().await;
+        let now_unix_ms = unix_ms_now();
+        let activities = self.inner.lazy_target_activity();
+        let mut report = LazyMaintenanceReport::default();
+        if !self.lazy_activity.has_in_flight() {
+            for (target, activity) in &activities {
+                let Some(activation_id) = activity.live_activation_id.as_deref() else {
+                    continue;
+                };
+                let Some(last_activity) = self
+                    .lazy_activity
+                    .target_last_activity_unix_ms(target, activity.last_use_unix_ms)
+                else {
+                    continue;
+                };
+                if idle_for(last_activity, now_unix_ms) < LAZY_COOL_AFTER
+                    || self.lazy_activity.target_in_flight(target) > 0
+                {
+                    continue;
+                }
+                match self.inner.dispose_plugin(activation_id).await {
+                    Ok(_) => {
+                        self.lazy_activity.activation_disposed(activation_id);
+                        if let Some(handler) = self.lazy_activity.target_handler(target) {
+                            handler.reset_for_worker_exit().await;
+                            report.cooled_targets.push(target.clone());
+                            tracing::info!(target = %target, activation_id = %activation_id, "idle lazy row cooled");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(target = %target, activation_id = %activation_id, %error, "idle lazy row cool failed");
+                    }
+                }
+            }
+        }
+        if report.cooled_targets.is_empty()
+            && self.ready_to_recycle_worker(now_unix_ms, &activities)
+        {
+            match self.inner.shutdown().await {
+                Ok(()) => {
+                    report.recycled_worker = true;
+                    tracing::info!("idle js worker recycled");
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "idle js worker recycle failed");
+                }
+            }
+        }
+        report
     }
 }
 
@@ -583,6 +946,7 @@ impl JsBridge for NodeJsBridgeDiet {
         if let Some(value) = eval_known_expression(expr, scope) {
             return Ok(value);
         }
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.eval_expression(expr, scope).await
     }
 
@@ -591,6 +955,7 @@ impl JsBridge for NodeJsBridgeDiet {
         invocation_id: &str,
         request: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner
             .invoke_cordis_inspect(invocation_id, request)
             .await
@@ -603,6 +968,7 @@ impl JsBridge for NodeJsBridgeDiet {
         input: Value,
         fallback: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner
             .invoke_waterfall(invocation_id, name, input, fallback)
             .await
@@ -613,6 +979,7 @@ impl JsBridge for NodeJsBridgeDiet {
         specifier: &str,
         base_url: Option<&str>,
     ) -> Result<JsPluginMetadata, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.inspect_plugin(specifier, base_url).await
     }
 
@@ -628,6 +995,7 @@ impl JsBridge for NodeJsBridgeDiet {
         {
             return None;
         }
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.inert_module(specifier, base_url).await
     }
 
@@ -649,6 +1017,7 @@ impl JsBridge for NodeJsBridgeDiet {
         {
             return Some(module);
         }
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner
             .lazy_module(row, specifier, base_url, config)
             .await
@@ -681,6 +1050,7 @@ impl JsBridge for NodeJsBridgeDiet {
         target: &str,
         handler: Arc<dyn dsh_cordis::js_bridge::JsLazyTarget>,
     ) {
+        self.lazy_activity.register_target(target, handler.clone());
         self.inner.register_lazy_target(target, handler)
     }
 
@@ -692,6 +1062,7 @@ impl JsBridge for NodeJsBridgeDiet {
     }
 
     fn unregister_lazy_target(&self, target: &str) {
+        self.lazy_activity.unregister_target(target);
         self.inner.unregister_lazy_target(target)
     }
 
@@ -701,7 +1072,19 @@ impl JsBridge for NodeJsBridgeDiet {
         spec: &JsPluginSpec,
         scope: &EvalScope,
     ) -> Result<JsActivation, JsBridgeError> {
-        let activation = self.inner.activate_plugin(spec, scope).await?;
+        let admission = self.lazy_maintenance.read().await;
+        self.lazy_activity.begin_activation();
+        drop(admission);
+        let activation_start = ActivationStartGuard {
+            state: self.lazy_activity.clone(),
+        };
+        let activation_result = self.inner.activate_plugin(spec, scope).await;
+        if let Ok(activation) = &activation_result {
+            self.lazy_activity
+                .activation_started(&activation.activation_id);
+        }
+        drop(activation_start);
+        let activation = activation_result?;
         if let Some(store) = &self.lazy_recordings {
             match recording_routing_scope(scope) {
                 RecordingRoutingScope::Unmatchable => {
@@ -764,7 +1147,10 @@ impl JsBridge for NodeJsBridgeDiet {
     }
 
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
-        self.inner.dispose_plugin(activation_id).await
+        let _worker_operation = self.begin_worker_operation().await;
+        let report = self.inner.dispose_plugin(activation_id).await?;
+        self.lazy_activity.activation_disposed(activation_id);
+        Ok(report)
     }
 
     async fn unavailable_agent_tools(
@@ -774,6 +1160,7 @@ impl JsBridge for NodeJsBridgeDiet {
         model_selection: Value,
         session: JsSessionSuffix,
     ) -> Result<Vec<String>, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner
             .unavailable_agent_tools(agent_id, routing_key, model_selection, session)
             .await
@@ -785,6 +1172,7 @@ impl JsBridge for NodeJsBridgeDiet {
         host: Arc<dyn JsToolInvocationHost>,
     ) -> Result<JsPreStepOutcome, JsBridgeError> {
         if self.legacy_active() {
+            let _worker_operation = self.begin_worker_operation().await;
             return self.inner.invoke_agent_pre_step(invocation, host).await;
         }
         Ok(JsPreStepOutcome {
@@ -800,6 +1188,7 @@ impl JsBridge for NodeJsBridgeDiet {
 
     async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
         if self.legacy_active() {
+            let _worker_operation = self.begin_worker_operation().await;
             self.inner.set_web_app_url(url).await
         } else {
             Ok(())
@@ -814,6 +1203,8 @@ impl JsBridge for NodeJsBridgeDiet {
         facts: JsToolExecFacts,
         host: Option<Arc<dyn JsToolInvocationHost>>,
     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner
             .invoke_tool(callback_id, invocation_id, args, facts, host)
             .await
@@ -825,6 +1216,8 @@ impl JsBridge for NodeJsBridgeDiet {
         invocation_id: &str,
         facts: JsCommandInvocationFacts,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner
             .invoke_command(callback_id, invocation_id, facts)
             .await
@@ -835,6 +1228,7 @@ impl JsBridge for NodeJsBridgeDiet {
         invocation_id: &str,
         reason: Option<String>,
     ) -> Result<(), JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.abort_invocation(invocation_id, reason).await
     }
 
@@ -843,6 +1237,8 @@ impl JsBridge for NodeJsBridgeDiet {
         callback_id: &str,
         request: JsWebRouteRequest,
     ) -> Result<JsWebRouteResponse, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner.invoke_web_route(callback_id, request).await
     }
 
@@ -851,6 +1247,8 @@ impl JsBridge for NodeJsBridgeDiet {
         callback_id: &str,
         request: JsWebUpgradeRequest,
     ) -> Result<(), JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner.invoke_web_upgrade(callback_id, request).await
     }
 
@@ -881,6 +1279,7 @@ impl JsBridge for NodeJsBridgeDiet {
         &self,
         peer_id: &str,
     ) -> Result<Vec<Value>, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.collect_desktop_index_injections(peer_id).await
     }
 
@@ -889,6 +1288,8 @@ impl JsBridge for NodeJsBridgeDiet {
         callback_id: &str,
         html: &str,
     ) -> Result<String, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner.invoke_web_index_tap(callback_id, html).await
     }
 
@@ -898,6 +1299,8 @@ impl JsBridge for NodeJsBridgeDiet {
         args: Value,
         value: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner.render_tool(callback_id, args, value).await
     }
 
@@ -907,6 +1310,8 @@ impl JsBridge for NodeJsBridgeDiet {
         args: Value,
         value: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner.project_tool_meta(callback_id, args, value).await
     }
 
@@ -916,6 +1321,8 @@ impl JsBridge for NodeJsBridgeDiet {
         operation: &str,
         payload: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
+        let _lazy_use = self.begin_lazy_use(callback_id).await;
         self.inner
             .invoke_llm_adapter(callback_id, operation, payload)
             .await
@@ -926,6 +1333,7 @@ impl JsBridge for NodeJsBridgeDiet {
         operation: &str,
         payload: Value,
     ) -> Result<Value, JsBridgeError> {
+        let _worker_operation = self.begin_worker_operation().await;
         self.inner.invoke_model_fetch(operation, payload).await
     }
 
@@ -945,6 +1353,97 @@ impl JsBridge for NodeJsBridgeDiet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FakeLazyTarget {
+        activity: Mutex<JsLazyTargetActivity>,
+        reset: AtomicBool,
+    }
+
+    #[async_trait]
+    impl JsLazyTarget for FakeLazyTarget {
+        async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError> {
+            Err(JsBridgeError::RuntimeTransport {
+                message: format!("unexpected live callback request for {placeholder}"),
+            })
+        }
+
+        async fn reset_for_worker_exit(&self) {
+            self.reset.store(true, Ordering::SeqCst);
+            self.activity
+                .lock()
+                .expect("fake lazy activity lock poisoned")
+                .live_activation_id = None;
+        }
+
+        fn activity(&self) -> JsLazyTargetActivity {
+            self.activity
+                .lock()
+                .expect("fake lazy activity lock poisoned")
+                .clone()
+        }
+    }
+
+    #[test]
+    fn idle_lazy_row_cools_only_after_use_finishes_then_recycles_the_worker() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let bridge = NodeJsBridgeDiet::new(Arc::new(NodeJsBridge::default()));
+                let target = Arc::new(FakeLazyTarget {
+                    activity: Mutex::new(JsLazyTargetActivity::default()),
+                    reset: AtomicBool::new(false),
+                });
+                bridge.register_lazy_target("lazy-row#1", target.clone());
+                let directory = tempfile::tempdir().unwrap();
+                let plugin = directory.path().join("index.mjs");
+                std::fs::write(&plugin, "export function apply(ctx) {}\n").unwrap();
+                let activation = bridge
+                    .activate_plugin(
+                        &JsPluginSpec::new("lazy-row", plugin.to_string_lossy().into_owned()),
+                        &EvalScope::default(),
+                    )
+                    .await
+                    .unwrap();
+                let idle_unix_ms = unix_ms_now() - LAZY_RECYCLE_AFTER.as_millis() as u64 - 1;
+                {
+                    let mut activity = target.activity.lock().unwrap();
+                    activity.live_activation_id = Some(activation.activation_id.clone());
+                    activity.last_use_unix_ms = Some(idle_unix_ms);
+                }
+
+                bridge.lazy_activity.begin_use("lazy-row#1");
+                let report = bridge.maintain_lazy_rows_once().await;
+                assert_eq!(report, LazyMaintenanceReport::default());
+                assert!(!target.reset.load(Ordering::SeqCst));
+                bridge.lazy_activity.finish_use("lazy-row#1");
+
+                let report = bridge.maintain_lazy_rows_once().await;
+                assert_eq!(report, LazyMaintenanceReport::default());
+                assert!(!target.reset.load(Ordering::SeqCst));
+                bridge
+                    .lazy_activity
+                    .last_finish_unix_ms
+                    .lock()
+                    .unwrap()
+                    .insert("lazy-row#1".to_owned(), idle_unix_ms);
+
+                let report = bridge.maintain_lazy_rows_once().await;
+                assert_eq!(report.cooled_targets, ["lazy-row#1"]);
+                assert!(!report.recycled_worker);
+                assert!(target.reset.load(Ordering::SeqCst));
+                assert!(!bridge.lazy_activity.has_activations());
+
+                let operation = bridge.begin_worker_operation().await;
+                let report = bridge.maintain_lazy_rows_once().await;
+                assert!(!report.recycled_worker);
+                drop(operation);
+
+                let report = bridge.maintain_lazy_rows_once().await;
+                assert!(report.recycled_worker);
+            });
+    }
 
     #[test]
     fn late_violations_pending_before_activation_mapping_invalidate_plugin_content() {

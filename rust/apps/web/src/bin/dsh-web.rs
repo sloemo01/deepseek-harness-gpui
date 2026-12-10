@@ -436,6 +436,7 @@ async fn open_profile(
         dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
             .with_lazy_decision_snapshot(lazy_snapshot),
     );
+    bridge.start_lazy_reaper();
     let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
         row.get("name").and_then(serde_json::Value::as_str)
             == Some("@deepseek-ai/dsh-permission-presets")
