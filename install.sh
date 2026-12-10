@@ -73,7 +73,7 @@ else
 fi
 
 step 3 "Mounting image…"
-MOUNT_POINT=$(hdiutil attach "$TMP_DMG" -nobrowse -quiet | tail -1 | awk -F'\t' '{print $NF}' | xargs)
+MOUNT_POINT=$(hdiutil attach "$TMP_DMG" -nobrowse | grep '/Volumes/' | head -1 | sed 's|.*\(/Volumes/.*\)|\1|' | sed 's/ *$//')
 SRC_APP="$MOUNT_POINT/$APP_NAME"
 if [ ! -d "$SRC_APP" ]; then
   SRC_APP=$(ls -d "$MOUNT_POINT"/*.app 2>/dev/null | head -1)
