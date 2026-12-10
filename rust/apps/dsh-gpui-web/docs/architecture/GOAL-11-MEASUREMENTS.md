@@ -171,6 +171,24 @@ env \
 
 ### Zero-composition control
 
+The control store was assembled by copying the zero-market store and removing every dependency and profile bundle:
+
+```sh
+rm -rf /Users/devin/g11p-stores/zero-composition
+cp -R /Users/devin/g11p-stores/count-0 /Users/devin/g11p-stores/zero-composition
+python3 - <<'PY'
+import json
+from pathlib import Path
+path = Path('/Users/devin/g11p-stores/zero-composition/home/profiles/desktop/package.json')
+package = json.loads(path.read_text())
+package['dependencies'] = {}
+package['dsh']['profile']['bundles'] = []
+path.write_text(json.dumps(package, indent=2) + '\n')
+PY
+```
+
+The measurement command was:
+
 ```sh
 env \
   DSH_DESKTOP_HOST=/Users/devin/g13-app/DSH.app/Contents/Resources/dsh \
@@ -193,21 +211,25 @@ The clean warm-only control rerun used the same command with `--jsonl /Users/dev
 /opt/homebrew/bin/python3.12 /Users/devin/g11p-prepare-market-stores.py
 ```
 
-Then for `N` in 0, 5, 20:
+The three measured commands are reproduced exactly by this loop:
 
 ```sh
-env \
-  DSH_DESKTOP_HOST=/Users/devin/g13-app/DSH.app/Contents/Resources/dsh \
-  DSH_DESKTOP_RUNTIME_DIR=/Users/devin/g13-app/DSH.app/Contents/Resources \
-  DSH_RUNTIME_DIR=/Users/devin/g13-app/DSH.app/Contents/Resources \
-  DSH_NODE_EXECUTABLE=/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node \
-  /opt/homebrew/bin/python3.12 /Users/devin/g11p-input-cold-bench.py \
-  --binary /Users/devin/g13-app/DSH.app/Contents/MacOS/dsh-native \
-  --plugin-cohort /Users/devin/g11p-stores/count-N \
-  --jsonl /Users/devin/g11p-results/countN-inputcold.jsonl \
-  --runs 5 --observe-seconds 8 \
-  --block packaged-market-N --modes cold
+for count in 0 5 20; do
+  env \
+    DSH_DESKTOP_HOST=/Users/devin/g13-app/DSH.app/Contents/Resources/dsh \
+    DSH_DESKTOP_RUNTIME_DIR=/Users/devin/g13-app/DSH.app/Contents/Resources \
+    DSH_RUNTIME_DIR=/Users/devin/g13-app/DSH.app/Contents/Resources \
+    DSH_NODE_EXECUTABLE=/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node \
+    /opt/homebrew/bin/python3.12 /Users/devin/g11p-input-cold-bench.py \
+    --binary /Users/devin/g13-app/DSH.app/Contents/MacOS/dsh-native \
+    --plugin-cohort "/Users/devin/g11p-stores/count-${count}" \
+    --jsonl "/Users/devin/g11p-results/count${count}-inputcold.jsonl" \
+    --runs 5 --observe-seconds 8 \
+    --block "packaged-market-${count}" --modes cold
+done
 ```
+
+The preparation script records the mutable GitHub specs used at installation time. For exact reconstruction, use the package versions and resolved commit pins in the table above; the script itself is evidence of what was run, not a pinned replay artifact.
 
 ### OpenCode (Rune)
 
