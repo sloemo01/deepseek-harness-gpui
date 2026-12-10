@@ -1014,6 +1014,27 @@ pub struct JsActivation {
     /// pinned the plugin resident.
     #[serde(default)]
     pub guard_verdict: Option<JsGuardVerdict>,
+    /// Apply-time listener registrations kept through settle, in ordinal
+    /// order — the session-lazy slot machinery's replay data.
+    #[serde(default)]
+    pub listener_records: Vec<JsListenerRecord>,
+}
+
+/// One apply-time listener registration, recorded for slot replay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsListenerRecord {
+    pub event: Option<String>,
+    #[serde(default)]
+    pub symbol_event: bool,
+    #[serde(default)]
+    pub prepend: bool,
+    #[serde(default)]
+    pub global: bool,
+    #[serde(default)]
+    pub once: bool,
+    pub ordinal: usize,
+    pub context_kind: String,
 }
 
 /// Worker runtime-guard verdict for one activation.

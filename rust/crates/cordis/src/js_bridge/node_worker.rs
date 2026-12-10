@@ -883,6 +883,8 @@ struct ActivateWireResult {
     agent_preset_captures: Vec<Value>,
     #[serde(default)]
     guard_verdict: Option<crate::js_bridge::JsGuardVerdict>,
+    #[serde(default)]
+    listener_records: Vec<crate::js_bridge::JsListenerRecord>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1233,6 +1235,7 @@ impl JsBridge for NodeJsBridge {
             web_upgrade_captures: parsed.web_upgrade_captures,
             agent_preset_captures: parsed.agent_preset_captures,
             guard_verdict: parsed.guard_verdict,
+            listener_records: parsed.listener_records,
         })
     }
 
@@ -4280,6 +4283,27 @@ function guardHookAcquire() {
 function guardHookRelease() {
   if (guardHookRefcount > 0 && --guardHookRefcount === 0) guardHook.disable();
 }
+// Records one apply-time listener registration for the session-lazy slot
+// machinery: ordinal across every on/once call of the activation, the
+// context kind (only the row's own entry context is replayable), and a
+// disposed flag the unsubscribe flips so pre-settle disposals drop out.
+function recordListenerRegistration(activation, event, options, once, contextKind) {
+  if (!activation?.guardLive) return null;
+  const normalized = options && typeof options === 'object' ? options : { prepend: options };
+  const record = {
+    event: typeof event === 'string' ? event : null,
+    symbolEvent: typeof event !== 'string',
+    prepend: normalized.prepend === true,
+    global: normalized.global === true,
+    once: once === true,
+    ordinal: activation.listenerRecords.length,
+    contextKind,
+    disposed: false,
+  };
+  activation.listenerRecords.push(record);
+  return record;
+}
+
 function noteGuardViolation(name) {
   const store = activationContext.getStore();
   if (store?.guardLive && !store.guardViolations.includes(name)) store.guardViolations.push(name);
@@ -8060,6 +8084,7 @@ async function handleActivate(params) {
     webUpgradeCaptures: [],
     agentPresetCaptures: [],
     guardViolations: [],
+    listenerRecords: [],
     guardResources: new Map(),
     guardLive: true,
     guardBefore: guardSnapshotProcess(),
@@ -8436,9 +8461,14 @@ async function handleActivate(params) {
         }
         noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
         const normalized = normalizeListenerOptions(options);
+        const listenerRecord = recordListenerRegistration(activation, event, normalized, false, 'nested');
         const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
         if (replacement) return replacement;
-        const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
+        const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
+        const unsubscribe = () => {
+          if (listenerRecord) listenerRecord.disposed = true;
+          return innerUnsubscribe();
+        };
         childDisposerRegister(unsubscribe);
         return unsubscribe;
       };
@@ -8579,9 +8609,16 @@ async function handleActivate(params) {
       noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
       const normalized = normalizeListenerOptions(options);
       const receiver = serviceHostCtx ?? pluginCtx;
+      // The service-host proxy is still the row's own entry context; only
+      // isolate/intercept products are foreign to slot replay.
+      const listenerRecord = recordListenerRegistration(activation, event, normalized, false, receiver === pluginCtx || receiver === serviceHostCtx ? 'entry' : 'foreign');
       const replacement = workerEvents.bail(receiver, 'internal/listener', event, listener, normalized);
       if (replacement) return replacement;
-      const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, receiver);
+      const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, receiver);
+      const unsubscribe = () => {
+        if (listenerRecord) listenerRecord.disposed = true;
+        return innerUnsubscribe();
+      };
       registerDisposer(unsubscribe);
       return unsubscribe;
     },
@@ -8914,6 +8951,9 @@ async function handleActivate(params) {
     webUpgradeCaptures: activation.webUpgradeCaptures,
     agentPresetCaptures: activation.agentPresetCaptures,
     guardVerdict: activation.guardVerdict,
+    // Pre-settle-disposed registrations drop out of the recording entirely;
+    // the slot machinery replays only what the plugin kept.
+    listenerRecords: (activation.listenerRecords ?? []).filter((record) => !record.disposed),
   };
 }
 
