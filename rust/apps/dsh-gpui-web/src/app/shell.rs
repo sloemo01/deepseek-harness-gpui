@@ -452,26 +452,43 @@ impl Hero {
                     })),
             )
             .child(
-                div()
-                    .id("left-sidebar")
-                    .absolute()
-                    // The slide-over panel clears the traffic lights the
-                    // same way the docked pill does.
-                    .top(px(if crate::platform::darwin_frame() && !window.is_fullscreen() {
+                // The slide-over panel is the same floating rounded pill the
+                // docked layout uses, sliding in over the mask. `shown` runs
+                // 0..SIDEBAR_WIDTH; the pill is fully off screen at zero and
+                // rests one gutter in from the window's left edge when open.
+                {
+                    let pill_span = SIDEBAR_WIDTH + 2.0 * PILL_GUTTER;
+                    let slide_left = shown * (pill_span / SIDEBAR_WIDTH) - pill_span;
+                    let top = if crate::platform::darwin_frame() && !window.is_fullscreen() {
                         FRAME_TOP_CLEARANCE
                     } else {
-                        0.0
-                    }))
-                    .bottom_0()
-                    .left(px(shown - SIDEBAR_WIDTH))
-                    .w(px(SIDEBAR_WIDTH))
-                    .occlude()
-                    .when(self.sidebar_slide.is_none(), |sidebar| {
-                        sidebar.backdrop_filter(px(SIDEBAR_BLUR), SIDEBAR_BLUR_SATURATION)
-                    })
-                    .bg(sidebar_fill(cx))
-                    .font_family(cx.theme().typography.text_family.clone())
-                    .child(self.wide_sidebar(1.0, window, cx)),
+                        PILL_GUTTER
+                    };
+                    div()
+                        .absolute()
+                        .top(px(top))
+                        .bottom_0()
+                        .left(px(slide_left))
+                        .w(px(pill_span))
+                        .px(px(PILL_GUTTER))
+                        .pb(px(PILL_GUTTER))
+                        .child(
+                            div()
+                                .id("left-sidebar")
+                                .size_full()
+                                .overflow_hidden()
+                                .rounded(px(PILL_RADIUS))
+                                .occlude()
+                                .when(self.sidebar_slide.is_none(), |sidebar| {
+                                    sidebar.backdrop_filter(px(SIDEBAR_BLUR), SIDEBAR_BLUR_SATURATION)
+                                })
+                                .bg(sidebar_fill(cx))
+                                .border(dsh_ui_prelude::components::hairline())
+                                .border_color(p.alias_border_l3)
+                                .font_family(cx.theme().typography.text_family.clone())
+                                .child(self.wide_sidebar(1.0, window, cx)),
+                        )
+                },
             )
             .into_any_element()
     }
