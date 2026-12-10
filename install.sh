@@ -55,7 +55,8 @@ if [ -n "$SIZE" ] && [ "$SIZE" -gt 10485760 ] 2>/dev/null; then
     ALIVE=0
     for p in $PIDS; do kill -0 $p 2>/dev/null && ALIVE=$((ALIVE + 1)); done
     [ "$ALIVE" -eq 0 ] && break
-    GOT=$(cat "$TMP_DMG".part* 2>/dev/null | wc -c | tr -d ' ')
+    GOT=0
+    for f in "$TMP_DMG".part*; do [ -f "$f" ] && GOT=$((GOT + $(stat -f%z "$f" 2>/dev/null || echo 0))); done
     PCT=$((GOT * 100 / SIZE))
     printf '\r  downloading… %s%%' "$PCT"
     sleep 1
