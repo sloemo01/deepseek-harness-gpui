@@ -1,0 +1,18 @@
+| count | mode | before shell ms | after shell ms | after-before ms | before input ms | after input ms | before total MiB | after total MiB | before worker MiB | after worker MiB | settled |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | off | 2737 | 1598 | -1139 | 135 | 108 | 440.3 | 451.3 | 271.1 | 273.3 | 5/5 |
+| 5 | on | 4616 | 1823 | -2793 | 216 | 106 | 449.4 | 449.6 | 273.2 | 272.8 | 5/5 |
+| 20 | off | 4221 | 2746 | -1475 | 199 | 138 | 556.4 | 565.2 | 382.5 | 385.1 | 5/5 |
+| 20 | on | 6994 | 2721 | -4273 | 309 | 155 | 555.7 | 563.6 | 366.9 | 383.4 | 5/5 |
+
+within-mode after scaling and mode deltas:
+off count20-count5 shell 1148 totalMiB 113.8 workerMiB 111.8
+on count20-count5 shell 898 totalMiB 114.0 workerMiB 110.6
+5 on-off shell 225 input -2 totalMiB -1.7 workerMiB -0.5
+20 on-off shell -25 input 17 totalMiB -1.5 workerMiB -1.8
+
+raw after values:
+5 off shell values [1586, 1597, 1598, 1669, 1786] input values [82, 85, 108, 123, 150] totalKiB values [458576, 462016, 462160, 471712, 477792]
+5 on shell values [1626, 1650, 1823, 1827, 1870] input values [89, 98, 106, 122, 171] totalKiB values [456560, 458912, 460384, 464576, 479056]
+20 off shell values [2608, 2660, 2746, 2793, 2865] input values [86, 101, 138, 141, 174] totalKiB values [576496, 576672, 578736, 581840, 596016]
+20 on shell values [2596, 2675, 2721, 2785, 2803] input values [108, 112, 155, 161, 167] totalKiB values [576144, 576352, 577168, 579776, 581280]
