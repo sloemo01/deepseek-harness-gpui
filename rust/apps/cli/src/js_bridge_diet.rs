@@ -332,6 +332,15 @@ impl JsBridge for NodeJsBridgeDiet {
             .await
     }
 
+    async fn invoke_waterfall(
+        &self,
+        invocation_id: &str,
+        name: &str,
+        input: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner.invoke_waterfall(invocation_id, name, input).await
+    }
+
     async fn inspect_plugin(
         &self,
         specifier: &str,

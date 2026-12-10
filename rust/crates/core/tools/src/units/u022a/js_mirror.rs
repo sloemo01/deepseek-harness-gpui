@@ -244,6 +244,14 @@ impl crate::units::u022b::WaterfallListener<ToolRunContext, PreExecuteOutput>
                 .bridge
                 .invoke_waterfall(&invocation_id, "tools/pre-execute", pre_execute_facts(exec))
                 .await;
+            dsh_prelude::tracing::info!(
+                tool = %exec.name,
+                outcome = %match &outcome {
+                    Ok(output) => format!("ok:{output}"),
+                    Err(error) => format!("err:{error}"),
+                },
+                "tools/pre-execute worker waterfall returned"
+            );
             let output = match outcome {
                 Ok(output) => output,
                 Err(JsBridgeError::BridgeUnavailable { .. }) => return next.run().await,
@@ -692,6 +700,101 @@ mod tests {
             !matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
             "a malformed decision is a loud failure, never a silent dispatch"
         );
+    }
+
+    /// Real-worker integration: a legacy plugin's `ctx.on('tools/pre-execute')`
+    /// listener decides mirrored executions through the native pipeline.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn worker_pre_execute_listener_decides_native_execution() {
+        use dsh_cordis::js_bridge::EvalScope;
+
+        let dir = temp_dir("pre-execute");
+        std::fs::write(
+            dir.join("gated-tool.mjs"),
+            r#"
+export const name = 'gated-tool';
+export const inject = ['tools'];
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'gated_echo',
+    description: 'Echo gated by the plugin pre-execute listener.',
+    parameters: { type: 'object' },
+    output: { schema: {}, render: (args, value) => [{ type: 'text', text: String(value) }] },
+    async execute() { return 'EXECUTED'; },
+  });
+  ctx.on('tools/pre-execute', async (exec, next) => {
+    const decision = await next();
+    if (exec.name !== 'gated_echo') return decision;
+    if (exec.arguments.mode === 'deny') return { kind: 'deny', reason: 'listener denied the call' };
+    if (decision && decision.kind) return decision;
+    return { kind: 'allow' };
+  });
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        let spec = JsPluginSpec::new("gated", "./gated-tool.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime
+            .mount(&JsBridgePlugin::new(spec).with_scope(EvalScope::default()))
+            .await
+            .unwrap();
+        assert!(
+            registry.get("gated_echo", None).is_some(),
+            "the mirrored tool registered"
+        );
+
+        let pipeline = registry.execution_pipeline();
+        let denied = pipeline
+            .prepare(ToolExecutionInput::root(
+                "call-deny",
+                "gated_echo",
+                json!({"mode": "deny"}),
+                ToolSignal::new(),
+            ))
+            .await;
+        let denied_text = match &denied {
+            ScheduledToolPreparation::Dispatch { .. } => {
+                panic!("a denying listener must not dispatch")
+            }
+            ScheduledToolPreparation::FinalResult { result, .. }
+            | ScheduledToolPreparation::PostResult { result, .. } => {
+                serde_json::to_string(result).expect("result serializes")
+            }
+        };
+        assert!(
+            denied_text.contains("listener denied the call"),
+            "the listener's denial reason reaches the result: {denied_text}"
+        );
+
+        let allowed = pipeline
+            .prepare(ToolExecutionInput::root(
+                "call-allow",
+                "gated_echo",
+                json!({"mode": "allow"}),
+                ToolSignal::new(),
+            ))
+            .await;
+        assert!(
+            matches!(allowed, ScheduledToolPreparation::Dispatch { .. }),
+            "an allowing listener chain must dispatch"
+        );
+        runtime.shutdown().await;
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]

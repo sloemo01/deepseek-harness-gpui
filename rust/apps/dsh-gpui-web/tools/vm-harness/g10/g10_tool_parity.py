@@ -275,6 +275,14 @@ def start_native(home, scenario):
     err = open(home / "launch.err", "w")
     proc = subprocess.Popen([str(home / "DSH.app/Contents/MacOS/launch")], stdout=out, stderr=err, env=env, start_new_session=True)
     answerer = None
+    if scenario.get("approval"):
+        answerer = threading.Thread(
+            target=answer_native_approval,
+            args=(home, scenario["approval"]),
+            name="native-approval",
+            daemon=True,
+        )
+        answerer.start()
     deadline = time.time() + 55
     frame = frames / "after.png"
     def final_frame():
