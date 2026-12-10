@@ -1171,6 +1171,9 @@ pub trait JsBridge: Send + Sync {
     /// Load the row behind `key` eagerly from now on.
     fn promote_lazy(&self, _key: &str) {}
 
+    /// Push one mirror-maintenance event into a running backend.
+    async fn push_event(&self, _name: &str, _args: Value) {}
+
     /// Route stand-in callback ids of `target` to it until unregistered.
     fn register_lazy_target(&self, _target: &str, _handler: Arc<dyn JsLazyTarget>) {}
 

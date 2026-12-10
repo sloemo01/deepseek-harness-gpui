@@ -571,6 +571,10 @@ impl JsBridge for NodeJsBridgeDiet {
         self.inner.backend_name()
     }
 
+    async fn push_event(&self, name: &str, args: Value) {
+        self.inner.push_event(name, args).await;
+    }
+
     async fn eval_expression(
         &self,
         expr: &str,

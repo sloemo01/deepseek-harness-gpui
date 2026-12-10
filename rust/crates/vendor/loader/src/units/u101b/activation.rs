@@ -744,6 +744,23 @@ fn loader_entries_json<'a>(entries: impl Iterator<Item = &'a LoaderEntrySnapshot
     })
 }
 
+async fn push_loader_entry_state(
+    bridge: &dyn JsBridge,
+    loader_service: &LoaderService,
+    patch_id: &str,
+) {
+    let Some(entry) = loader_service
+        .entries()
+        .into_iter()
+        .find(|entry| entry.patch_id == patch_id)
+    else {
+        return;
+    };
+    bridge
+        .push_event("loader/entry", loader_entry_json(&entry))
+        .await;
+}
+
 fn merged_inject(row: &Row, resolved: &Resolved) -> Vec<String> {
     let mut inject = row.inject.clone();
     for service in resolved.services() {
@@ -1474,6 +1491,7 @@ async fn activate_with_bridge_provider(
                 .collect::<Vec<_>>();
             if !missing.is_empty() {
                 loader_service.mark_pending(&row.id, inject, missing);
+                push_loader_entry_state(bridge.as_ref(), &loader_service, &row.id).await;
                 waiting.push(Pending {
                     row,
                     resolved: Some(resolved),
@@ -1540,6 +1558,7 @@ async fn activate_with_bridge_provider(
                     .cloned()
                     .collect::<Vec<_>>();
                 loader_service.mark_pending(&item.row.id, inject, missing.clone());
+                push_loader_entry_state(bridge.as_ref(), &loader_service, &item.row.id).await;
                 live_rows.note_failure(&item.row, false);
                 warnings.push(
                     item.row
@@ -1952,7 +1971,7 @@ mod tests {
 
     #[tokio::test]
     async fn legacy_activation_scope_includes_trailing_pending_entries() {
-        use dsh_cordis::js_bridge::{JsServiceValue, NodeJsBridge};
+        use dsh_cordis::js_bridge::{EvalValue, JsServiceValue, NodeJsBridge};
 
         struct Resolver(String);
 
@@ -1976,22 +1995,34 @@ mod tests {
             r#"
 export function apply(ctx) {
   const ids = [...ctx.loader.entries()].map((entry) => entry.id);
-  if (!ids.includes('trailing')) throw new Error('trailing entry missing: ' + ids.join(','));
+  if (!ids.includes('clawshell-client')) throw new Error('clawshell-client entry missing: ' + ids.join(','));
   ctx.provide('observedEntries', ids);
 }
 "#,
         )
         .unwrap();
-        std::fs::write(dir.join("trailing.mjs"), "export function apply() {}\n").unwrap();
+        let clawshell = dir.join("node_modules/dsh-clawshell/lib");
+        std::fs::create_dir_all(&clawshell).unwrap();
+        std::fs::write(
+            dir.join("node_modules/dsh-clawshell/package.json"),
+            r#"{"name":"dsh-clawshell","type":"module","exports":{"./client":"./lib/client.js"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            clawshell.join("client.js"),
+            "export const inject = ['slots'];\nexport function apply() {}\n",
+        )
+        .unwrap();
         let mut registry = Registry::default();
         registry.set_legacy_resolver(Arc::new(Resolver(dir.to_string_lossy().into_owned())));
+        let bridge = Arc::new(NodeJsBridge::default());
         let boot = activate(
             vec![
                 json!({"id":"inspect", "name":"./inspect.mjs"}),
-                json!({"id":"trailing", "name":"./trailing.mjs", "inject":["missing"]}),
+                json!({"id":"clawshell-client", "name":"dsh-clawshell/client"}),
             ],
             &registry,
-            Arc::new(NodeJsBridge::default()),
+            bridge.clone(),
             EvalScope::default(),
             &[],
         )
@@ -2003,7 +2034,21 @@ export function apply(ctx) {
                 .get_str::<JsServiceValue>("observedEntries")
                 .unwrap()
                 .0,
-            json!(["inspect", "trailing"])
+            json!(["inspect", "clawshell-client"])
+        );
+        let states = bridge
+            .eval_expression(
+                "[...ctx.loader.entries()].map((entry) => ({ id: entry.id, state: entry.fiber?.state, inject: Object.keys(entry.fiber?.inject ?? {}), hasUid: typeof entry.fiber?.uid === 'number' }))",
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            states,
+            EvalValue::Value(json!([
+                {"id":"inspect", "state":2, "inject":[], "hasUid":true},
+                {"id":"clawshell-client", "state":0, "inject":["slots"], "hasUid":true},
+            ]))
         );
         boot.runtime.shutdown().await;
         let _ = std::fs::remove_dir_all(&dir);

@@ -1074,6 +1074,10 @@ impl JsBridge for NodeJsBridge {
         Ok(())
     }
 
+    async fn push_event(&self, name: &str, args: Value) {
+        NodeJsBridge::push_event(self, name, args).await;
+    }
+
     async fn eval_expression(
         &self,
         expr: &str,
@@ -1237,6 +1241,7 @@ impl JsBridge for NodeJsBridge {
                     "specifier": spec.specifier,
                     "baseUrl": spec.base_url,
                     "config": spec.config,
+                    "inject": spec.inject,
                     "scope": WireScope::from(scope),
                 }),
             )
@@ -3886,6 +3891,10 @@ function applyPushEvent(event) {
   }
   if (event.name === 'tools/result') {
     deliverToolResult(event.args);
+    return;
+  }
+  if (event.name === 'loader/entry') {
+    applyLoaderEntryState(event.args);
     return;
   }
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
@@ -7307,6 +7316,63 @@ function assertBridgeFiberActive() {
   throw Object.assign(new Error('cannot create effect on inactive context'), { code: 'INACTIVE_EFFECT' });
 }
 
+function bridgeInjectMap(names) {
+  const inject = Object.create(null);
+  for (const name of Array.isArray(names) ? names : []) {
+    if (typeof name === 'string' && name.length > 0) inject[name] = null;
+  }
+  return inject;
+}
+
+function setBridgeFiberState(fiber, state) {
+  const oldState = fiber.state;
+  if (oldState === state) return;
+  fiber.state = state;
+  workerEvents.emit('internal/status', fiber, oldState);
+}
+
+function makePendingBridgeFiber(entry, injectNames) {
+  const fiber = {
+    uid: nextLoaderFiberUid++,
+    state: FIBER_STATE.PENDING,
+    parent: getWorkerRootContext(),
+    runtime: {
+      name: entry.options?.name,
+      Config: undefined,
+      callback: undefined,
+    },
+    config: entry.options?.config,
+    rawConfig: entry.options?.config,
+    effectiveConfig: undefined,
+    ctx: entry.ctx,
+    entry,
+    inject: bridgeInjectMap(injectNames),
+    assertActive: assertBridgeFiberActive,
+    async await() {},
+    async dispose() {
+      setBridgeFiberState(fiber, FIBER_STATE.DISPOSED);
+      fiber.uid = null;
+    },
+  };
+  return fiber;
+}
+
+function applyLoaderEntryState(row) {
+  if (!row || typeof row !== 'object' || row.fiberState !== 'pending') return;
+  const id = typeof row.id === 'string' && row.id.length > 0 ? row.id : undefined;
+  if (id === undefined) return;
+  const entry = loaderEntries.get(id);
+  if (!entry) return;
+  let fiber = entry.fiber;
+  if (!fiber || fiber.uid === null || fiber.state === FIBER_STATE.DISPOSED) {
+    fiber = makePendingBridgeFiber(entry, row.inject);
+    entry.fiber = fiber;
+  } else {
+    fiber.inject = bridgeInjectMap(row.inject);
+  }
+  setBridgeFiberState(fiber, FIBER_STATE.PENDING);
+}
+
 const loaderEntries = new Map();
 const activationLoaderEntries = new Map();
 // Preset-mounted rows are real loader entries held in a per-mount private
@@ -7453,10 +7519,16 @@ function configureBridgeLoaderBaseUrl(scope, fallbackBaseUrl) {
   return bridgeLoaderBaseUrl;
 }
 
-function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
-  const fiber = {
+function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig, declaredInject) {
+  const reusable = entry.fiber && entry.fiber.uid !== null && entry.fiber.state === FIBER_STATE.PENDING ? entry.fiber : undefined;
+  const fiber = reusable ?? {
     uid: nextLoaderFiberUid++,
-    state: FIBER_STATE.ACTIVE,
+    state: FIBER_STATE.PENDING,
+    async await() {},
+    async dispose() {},
+  };
+  Object.assign(fiber, {
+    state: FIBER_STATE.PENDING,
     parent: getWorkerRootContext(),
     runtime: {
       name: entry.options.name,
@@ -7465,10 +7537,10 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
     },
     config: entry.options.config,
     rawConfig: entry.options.config,
-    effectiveConfig: resolvedConfig,
+    effectiveConfig: undefined,
     ctx: proxiedCtx,
     entry,
-    inject: Object.create(null),
+    inject: bridgeInjectMap(declaredInject),
     assertActive: assertBridgeFiberActive,
     resolveConfig(candidate) {
       if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
@@ -7486,9 +7558,7 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
       }
       return validation && 'value' in validation ? validation.value : candidate;
     },
-    async await() {},
-    async dispose() {},
-  };
+  });
   entry.fiber = fiber;
   entry.ctx = proxiedCtx;
   pluginCtx.fiber = fiber;
@@ -7503,7 +7573,7 @@ function markBridgeActivationDisposed(activationId) {
   // for every reload/failure in a long-lived worker.
   activationLoaderEntries.delete(activationId);
   if (!entry?.fiber) return;
-  entry.fiber.state = FIBER_STATE.DISPOSED;
+  setBridgeFiberState(entry.fiber, FIBER_STATE.DISPOSED);
   entry.fiber.uid = null;
 }
 
@@ -8585,6 +8655,7 @@ function isClassConstructor(fn) {
 
 async function handleActivate(params) {
   const { activationId, specifier, baseUrl, config, scope } = params;
+  const entryInject = extractInject(params.inject);
   // The package tree the guard's fs rule measured against: the entry file's
   // own directory subtree. URL specifiers resolve through fileURLToPath;
   // anything unparsable leaves the rule inactive for this row.
@@ -9432,7 +9503,11 @@ async function handleActivate(params) {
   pluginCtx[presetScopeContext] = presetScope;
   const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {}, activation.commandScope);
   activation.loaderEntry = loaderEntry;
-  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+  const fiberInject = [...declaredInject];
+  for (const name of entryInject) {
+    if (!fiberInject.includes(name)) fiberInject.push(name);
+  }
+  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig, fiberInject);
   const unregisterRuntime = registerRuntimeFiber(plugin, pluginCtx.fiber);
   if (unregisterRuntime) {
     bookkeepingDisposers.add(unregisterRuntime);
@@ -9440,6 +9515,8 @@ async function handleActivate(params) {
   }
 
   try {
+    loaderEntry.fiber.effectiveConfig = resolvedConfig;
+    setBridgeFiberState(loaderEntry.fiber, FIBER_STATE.LOADING);
     let applyCtx = proxiedCtx;
     const target = presetScope === undefined ? undefined : resolveSpecifier(specifier, baseUrl);
     if (target?.startsWith('file:')) {
@@ -9482,12 +9559,13 @@ async function handleActivate(params) {
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);
     }
+    setBridgeFiberState(loaderEntry.fiber, FIBER_STATE.ACTIVE);
     finishGuard(activation);
   } catch (error) {
     finishGuard(activation);
     activation.active = false;
     if (loaderEntry.fiber) {
-      loaderEntry.fiber.state = FIBER_STATE.FAILED;
+      setBridgeFiberState(loaderEntry.fiber, FIBER_STATE.FAILED);
       loaderEntry.fiber.uid = null;
     }
     await runDisposers(activation);
