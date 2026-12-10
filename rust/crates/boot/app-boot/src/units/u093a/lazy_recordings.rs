@@ -689,7 +689,7 @@ impl LazyRecordingStore {
         }
     }
 
-    pub fn retire_row(&self, row: &str) {
+    fn retire_row_scope(&self, row: &str, routing_scope: Option<&str>) {
         let Ok(entries) = fs::read_dir(&self.root) else {
             return;
         };
@@ -703,7 +703,10 @@ impl LazyRecordingStore {
             let remove = fs::read(&path)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<LazyRecording>(&bytes).ok())
-                .is_none_or(|recording| recording.key_inputs.row == row);
+                .is_none_or(|recording| {
+                    recording.key_inputs.row == row
+                        && recording.key_inputs.routing_scope.as_deref() == routing_scope
+                });
             if remove {
                 let _ = fs::remove_file(path);
             }
@@ -755,7 +758,10 @@ impl LazyRecordingStore {
         if self.is_promoted(&recording.key) {
             return Ok(());
         }
-        self.retire_row(&recording.key_inputs.row);
+        self.retire_row_scope(
+            &recording.key_inputs.row,
+            recording.key_inputs.routing_scope.as_deref(),
+        );
         self.write(&recording)
     }
 
@@ -1003,6 +1009,31 @@ mod tests {
         let key = recording.key.clone();
         store.record(recording).unwrap();
         assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
+    }
+
+    #[test]
+    fn recordings_for_the_same_row_in_different_routing_scopes_coexist() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        for scope in ["4", "5"] {
+            let activation = activation(JsGuardVerdict {
+                resident: false,
+                violations: Vec::new(),
+            });
+            let recording = recording_from_activation(
+                "row",
+                entry.to_string_lossy().as_ref(),
+                Some(root.path().to_string_lossy().as_ref()),
+                Some(scope.to_owned()),
+                &json!({}),
+                &activation,
+            )
+            .unwrap();
+            store.record(recording).unwrap();
+        }
+        let entries = fs::read_dir(store.root()).unwrap().count();
+        assert_eq!(entries, 2);
     }
 
     #[test]
