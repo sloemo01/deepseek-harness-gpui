@@ -27,6 +27,7 @@ use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, Localize,
     components::{tooltip_entrance, truncated},
     icons::icon,
+    locale::ns,
     metrics::{conversation as conv, radius},
 };
 use gpui::{
@@ -4007,9 +4008,38 @@ pub(super) fn header(
     };
     // Long titles truncate. The cap shrinks with the row so narrow windows
     // still ellipsize instead of overflowing into the header buttons.
-    let title_max = (header_width - 32.0 - opener_inset - 150.0)
+    let title_max = (header_width - 32.0 - opener_inset - 150.0 - if drawer { 38.0 } else { 0.0 })
         .max(64.0)
         .min(236.0);
+    // In the drawer a new-session button sits between the sidebar opener and
+    // the title, since the rail's own button is gone with the sidebar.
+    let drawer_new_session = drawer.then(|| {
+        let owner = hero.clone();
+        div()
+            .id("header-new-session")
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(28.0))
+            .rounded(px(8.0))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .on_click(move |_: &ClickEvent, window, cx| {
+                let _ = owner.update(cx, |hero, cx| hero.open_session(None, window, cx));
+            })
+            .child(
+                hint(
+                    "header-new-session-hint",
+                    cx.t(ns::SIDEBAR, "session.new.label"),
+                    Side::Bottom,
+                )
+                .keys(super::shortcuts_web::keys("session.new"))
+                .delay(500),
+            )
+            .child(icon("new-chat-outline").size(16.0).color(secondary))
+            .into_any_element()
+    });
     div()
         .flex()
         .flex_col()
@@ -4028,6 +4058,7 @@ pub(super) fn header(
                 .gap(px(10.0))
                 // Room for the button that opens the sidebar drawer.
                 .when(opener_inset > 0.0, |row| row.pl(px(opener_inset)))
+                .when_some(drawer_new_session, |row, button| row.child(button))
                 .child(crumbs.unwrap_or_else(|| {
                     truncated(title)
                         .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
