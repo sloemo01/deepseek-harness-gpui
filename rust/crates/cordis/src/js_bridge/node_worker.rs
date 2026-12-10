@@ -1313,6 +1313,37 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn invoke_waterfall(
+        &self,
+        invocation_id: &str,
+        name: &str,
+        input: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self
+            .call_worker_with_timeout(
+                "invokeWaterfall",
+                json!({
+                    "invocationId": invocation_id,
+                    "name": name,
+                    "input": input,
+                }),
+                Duration::from_secs(120),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map_or_else(
+                    || "worker waterfall invocation failed".to_owned(),
+                    |error| error.message,
+                ),
+            });
+        }
+        // The worker fallback is `undefined` when no listener decides, which
+        // serializes to null on the wire — exactly the chain-final value the
+        // trait contracts for.
+        Ok(response.result)
+    }
+
     async fn invoke_agent_pre_step(
         &self,
         invocation: crate::js_bridge::JsPreStepInvocation,
@@ -9959,6 +9990,24 @@ function preStepInbox(nextStep, edits) {
   };
 }
 
+// Generic host-driven event waterfall: the native side enters the worker's
+// event plane exactly as the oracle's in-process emitters do, so listeners
+// registered by plugins decide in oracle order. The null fallback yields
+// undefined when no listener decides, serialized as null on the wire.
+async function handleInvokeWaterfall(params) {
+  const controller = new AbortController();
+  const invocationId = params.invocationId;
+  if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
+  try {
+    return await invocationContext.run(
+      { invocationId, waterfall: params.name },
+      () => workerEvents.waterfall(null, params.name, params.input, () => undefined),
+    );
+  } finally {
+    if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+  }
+}
+
 async function handleInvokePreStep(params) {
   const session = applySessionEventsToMirror(params.agentId, params);
   const agent = mirrorAgent(params.agentId);
@@ -10275,6 +10324,8 @@ rl.on('line', async (line) => {
       result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth) ?? [];
     } else if (method === 'invokePreStep') {
       result = await handleInvokePreStep(params);
+    } else if (method === 'invokeWaterfall') {
+      result = await handleInvokeWaterfall(params);
     } else if (method === 'setWebAppUrl') {
       webAppUrl = params.url;
       result = null;
