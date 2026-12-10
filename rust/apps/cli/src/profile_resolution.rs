@@ -22,6 +22,10 @@ pub struct ProfileResolution {
     pub bridge: Arc<NodeJsBridge>,
 }
 
+fn lazy_scan_enabled(value: Option<&str>) -> bool {
+    !matches!(value, Some("off" | "0" | "false"))
+}
+
 pub fn prepare_profile_resolution(
     composition: &Composition,
     install_directory: &Path,
@@ -114,7 +118,22 @@ pub fn prepare_profile_resolution(
     if let Err(error) = app_boot::register_presets(&mut decision_registry, scan_preset_mounter) {
         tracing::warn!(%error, "lazy loader decision scan could not inventory preset factories");
     }
-    report_lazy_decisions(composition, legacy_resolver.as_ref(), &decision_registry);
+    if lazy_scan_enabled(std::env::var("DSH_LAZY_SCAN").ok().as_deref()) {
+        let scan_entries = composition.tree.entries.clone();
+        let scan_directory = composition.directory.clone();
+        let scan_resolver = legacy_resolver.clone();
+        let scan_registry = decision_registry.clone();
+        dsh_prelude::tokio::task::spawn_blocking(move || {
+            report_lazy_decisions(
+                &scan_directory,
+                &scan_entries,
+                scan_resolver.as_ref(),
+                &scan_registry,
+            );
+        });
+    } else {
+        tracing::info!("lazy loader decision scan disabled");
+    }
     registry.set_legacy_resolver(legacy_resolver);
     Ok(ProfileResolution {
         profile: resolution_profile,
@@ -139,7 +158,8 @@ fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
 }
 
 fn report_lazy_decisions(
-    composition: &Composition,
+    profile_directory: &Path,
+    entries: &[serde_json::Value],
     resolver: &RuntimeLegacyResolver,
     registry: &Registry,
 ) {
@@ -173,16 +193,53 @@ fn report_lazy_decisions(
         }
     }
 
-    let store = LazyRecordingStore::new(&composition.directory);
-    let mut rows = Vec::new();
-    for row in &composition.tree.entries {
-        collect_rows(row, &mut rows);
+    let store = LazyRecordingStore::new(profile_directory);
+    let mut composition_rows = Vec::new();
+    for row in entries {
+        collect_rows(row, &mut composition_rows);
+    }
+    let mut rows = composition_rows
+        .iter()
+        .cloned()
+        .map(|row| (row, None))
+        .collect::<Vec<(serde_json::Value, Option<String>)>>();
+    for definition_row in &composition_rows {
+        if definition_row
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            != Some("@deepseek-ai/dsh-agent-preset")
+        {
+            continue;
+        }
+        let config = definition_row
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}));
+        let (Some(definition_id), Some(plugins)) = (
+            config.get("id").and_then(serde_json::Value::as_str),
+            config.get("plugins"),
+        ) else {
+            continue;
+        };
+        match app_boot::prepare_preset_entries(definition_id, plugins) {
+            Ok(prepared) => {
+                let scope = Some(format!("preset:{definition_id}"));
+                for prepared_row in &prepared {
+                    let mut scoped = Vec::new();
+                    collect_rows(prepared_row, &mut scoped);
+                    rows.extend(scoped.into_iter().map(|row| (row, scope.clone())));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(preset = %definition_id, %error, "lazy loader decision scan skipped a preset document");
+            }
+        }
     }
 
     let scan_started = Instant::now();
     let decisions = rows
         .par_iter()
-        .map(|row| {
+        .map(|(row, routing_scope)| {
             let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
                 return None;
             };
@@ -217,7 +274,7 @@ fn report_lazy_decisions(
                             let inputs = LazyRecordingKeyInputs::new(
                                 id,
                                 &module.specifier,
-                                None,
+                                routing_scope.clone(),
                                 content,
                                 &config,
                                 app_boot::compatibility::dsh_runtime_version(),
@@ -247,7 +304,12 @@ fn report_lazy_decisions(
                     _ => ("awake".to_owned(), None, vec!["unresolved".to_owned()]),
                 }
             };
-            Some((id.to_owned(), name.to_owned(), decision))
+            Some((
+                id.to_owned(),
+                name.to_owned(),
+                routing_scope.clone(),
+                decision,
+            ))
         })
         .collect::<Vec<_>>();
 
@@ -257,10 +319,11 @@ fn report_lazy_decisions(
         elapsed_ms = scan_started.elapsed().as_secs_f64() * 1000.0,
         "lazy loader decision scan complete"
     );
-    for (id, name, decision) in decisions.into_iter().flatten() {
+    for (id, name, routing_scope, decision) in decisions.into_iter().flatten() {
         tracing::info!(
             row = %id,
             name = %name,
+            routing_scope = ?routing_scope,
             decision = %decision.0,
             key = ?decision.1,
             reasons = ?decision.2,
@@ -1437,5 +1500,14 @@ mod tests {
             profile_eval_anchor(Path::new("/h/profiles/desktop/")),
             PathBuf::from("/h/profiles/desktop/")
         );
+    }
+
+    #[test]
+    fn lazy_scan_defaults_on_and_has_an_off_gate() {
+        assert!(lazy_scan_enabled(None));
+        assert!(lazy_scan_enabled(Some("on")));
+        assert!(!lazy_scan_enabled(Some("off")));
+        assert!(!lazy_scan_enabled(Some("0")));
+        assert!(!lazy_scan_enabled(Some("false")));
     }
 }

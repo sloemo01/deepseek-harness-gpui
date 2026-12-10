@@ -16,6 +16,8 @@ use dsh_preset_agent_preset_registry::units::u103b::{
 use dsh_preset_persona::units::u103b as persona;
 use std::sync::Arc;
 
+pub const PRESET_RECORDING_SCOPE_SERVICE: &str = "agentPresetRecordingScope";
+
 struct PresetRoutingScopeProvider(ScopeKey);
 
 #[async_trait]
@@ -270,7 +272,11 @@ impl PresetMounter for LoaderPresetMounter {
         let mut scope = self
             .base_scope
             .clone()
-            .with_service(PRESET_REGISTRATION_SCOPE_SERVICE, Value::from(routing_key));
+            .with_service(PRESET_REGISTRATION_SCOPE_SERVICE, Value::from(routing_key))
+            .with_service(
+                PRESET_RECORDING_SCOPE_SERVICE,
+                Value::from(format!("preset:{}", definition.id)),
+            );
         if let Some(service) = ctx.get::<NativeSubagentService>("subagents.runtime") {
             scope = scope.with_service("subagentSnapshot", service.mirror_snapshot());
         }

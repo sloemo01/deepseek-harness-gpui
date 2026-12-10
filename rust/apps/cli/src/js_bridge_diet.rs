@@ -7,7 +7,7 @@ use std::{
 };
 
 use dsh_boot_app_boot::units::u093a::lazy_recordings::{
-    LazyRecordingStore, cached_recording_from_activation,
+    LazyRecordingStore, cached_recording_from_activation, recorded_lazy_module,
 };
 use dsh_cordis::js_bridge::*;
 use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE;
@@ -39,6 +39,27 @@ impl NodeJsBridgeDiet {
     pub fn legacy_active(&self) -> bool {
         self.legacy_active.load(Ordering::SeqCst)
     }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum RecordingRoutingScope {
+    Unscoped,
+    Scoped(String),
+    Unmatchable,
+}
+
+fn recording_routing_scope(scope: &EvalScope) -> RecordingRoutingScope {
+    if let Some(scope) = scope
+        .services
+        .get(dsh_boot_app_boot::units::u093a::PRESET_RECORDING_SCOPE_SERVICE)
+        .and_then(Value::as_str)
+    {
+        return RecordingRoutingScope::Scoped(scope.to_owned());
+    }
+    if scope.services.contains_key(PRESET_REGISTRATION_SCOPE_SERVICE) {
+        return RecordingRoutingScope::Unmatchable;
+    }
+    RecordingRoutingScope::Unscoped
 }
 
 fn service<'a>(scope: &'a EvalScope, name: &str) -> Option<&'a Value> {
@@ -324,6 +345,13 @@ impl JsBridge for NodeJsBridgeDiet {
         specifier: &str,
         base_url: Option<&str>,
     ) -> Option<JsPluginMetadata> {
+        if self
+            .lazy_recordings
+            .as_ref()
+            .is_some_and(|store| store.specifier_has_recording(specifier))
+        {
+            return None;
+        }
         self.inner.inert_module(specifier, base_url).await
     }
 
@@ -334,6 +362,18 @@ impl JsBridge for NodeJsBridgeDiet {
         base_url: Option<&str>,
         config: &Value,
     ) -> Option<dsh_cordis::js_bridge::JsLazyModule> {
+        if let Some(store) = &self.lazy_recordings
+            && let Some(module) = recorded_lazy_module(
+                store,
+                row,
+                specifier,
+                base_url,
+                None,
+                config,
+            )
+        {
+            return Some(module);
+        }
         self.inner.lazy_module(row, specifier, base_url, config).await
     }
 
@@ -374,29 +414,36 @@ impl JsBridge for NodeJsBridgeDiet {
     ) -> Result<JsActivation, JsBridgeError> {
         let activation = self.inner.activate_plugin(spec, scope).await?;
         if let Some(store) = &self.lazy_recordings {
-            let routing_scope = scope
-                .services
-                .get(PRESET_REGISTRATION_SCOPE_SERVICE)
-                .and_then(Value::as_u64)
-                .map(|key| key.to_string());
-            match cached_recording_from_activation(
-                store,
-                &spec.id,
-                &spec.specifier,
-                spec.base_url.as_deref(),
-                routing_scope,
-                &spec.config,
-                &activation,
-            ) {
-                Some(recording) => {
-                    let key = recording.key.clone();
-                    let row = recording.key_inputs.row.clone();
-                    if let Err(error) = store.record(recording) {
-                        tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
-                    }
+            match recording_routing_scope(scope) {
+                RecordingRoutingScope::Unmatchable => {
+                    tracing::info!(row = %spec.id, "lazy recording skipped: scoped activation has no stable recording scope");
                 }
-                None => {
-                    tracing::debug!(row = %spec.id, specifier = %spec.specifier, "lazy recording skipped: no stable installed package key");
+                routing_scope => {
+                    let routing_scope = match routing_scope {
+                        RecordingRoutingScope::Unscoped => None,
+                        RecordingRoutingScope::Scoped(scope) => Some(scope),
+                        RecordingRoutingScope::Unmatchable => unreachable!(),
+                    };
+                    match cached_recording_from_activation(
+                        store,
+                        &spec.id,
+                        &spec.specifier,
+                        spec.base_url.as_deref(),
+                        routing_scope,
+                        &spec.config,
+                        &activation,
+                    ) {
+                        Some(recording) => {
+                            let key = recording.key.clone();
+                            let row = recording.key_inputs.row.clone();
+                            if let Err(error) = store.record(recording) {
+                                tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
+                            }
+                        }
+                        None => {
+                            tracing::debug!(row = %spec.id, specifier = %spec.specifier, "lazy recording skipped: no stable installed package key");
+                        }
+                    }
                 }
             }
         }
@@ -586,6 +633,28 @@ impl JsBridge for NodeJsBridgeDiet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recording_scope_uses_stable_preset_identity_or_rejects_random_only_scopes() {
+        assert_eq!(
+            recording_routing_scope(&EvalScope::default()),
+            RecordingRoutingScope::Unscoped
+        );
+        let random_only = EvalScope::default()
+            .with_service(PRESET_REGISTRATION_SCOPE_SERVICE, Value::from(7_u64));
+        assert_eq!(
+            recording_routing_scope(&random_only),
+            RecordingRoutingScope::Unmatchable
+        );
+        let stable = random_only.with_service(
+            dsh_boot_app_boot::units::u093a::PRESET_RECORDING_SCOPE_SERVICE,
+            Value::from("preset:standard"),
+        );
+        assert_eq!(
+            recording_routing_scope(&stable),
+            RecordingRoutingScope::Scoped("preset:standard".to_owned())
+        );
+    }
 
     #[test]
     fn collects_index_injections_through_the_desktop_bridge() {

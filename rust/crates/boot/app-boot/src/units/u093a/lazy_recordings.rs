@@ -4,9 +4,9 @@
 
 use dsh_cordis::{
     js_bridge::{
-        JsActivation, JsCommandCapture, JsGuardVerdict, JsLazySnapshot, JsLlmAdapterCapture,
-        JsLlmDirectoryCapture, JsPromptSectionCapture, JsToolCapture, JsWebIndexTapCapture,
-        JsWebRouteCapture, JsWebUpgradeCapture,
+        JsActivation, JsCommandCapture, JsGuardVerdict, JsLazyModule, JsLazySnapshot,
+        JsLlmAdapterCapture, JsLlmDirectoryCapture, JsPromptSectionCapture, JsToolCapture,
+        JsWebIndexTapCapture, JsWebRouteCapture, JsWebUpgradeCapture,
     },
     lazy_map::{GuardTier, tier_of_violations},
 };
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::Digest as _;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs,
     path::{Path, PathBuf},
     sync::{
@@ -743,21 +743,56 @@ fn read_package_hash_store(root: &Path) -> BTreeMap<String, PackageHashEntry> {
         .unwrap_or_default()
 }
 
+fn read_recording_index(
+    root: &Path,
+) -> (
+    HashMap<String, BTreeSet<String>>,
+    HashMap<String, BTreeSet<String>>,
+) {
+    let mut rows = HashMap::<String, BTreeSet<String>>::new();
+    let mut specifiers = HashMap::<String, BTreeSet<String>>::new();
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                continue;
+            }
+            if let Ok(bytes) = fs::read(&path)
+                && let Ok(recording) = serde_json::from_slice::<LazyRecording>(&bytes)
+            {
+                rows.entry(recording.key_inputs.row.clone())
+                    .or_default()
+                    .insert(recording.key.clone());
+                specifiers
+                    .entry(recording.key_inputs.specifier)
+                    .or_default()
+                    .insert(recording.key);
+            }
+        }
+    }
+    (rows, specifiers)
+}
+
 #[derive(Clone)]
 pub struct LazyRecordingStore {
     root: PathBuf,
     package_hashes: Arc<RwLock<BTreeMap<String, PackageHashEntry>>>,
     package_hashes_dirty: Arc<AtomicBool>,
+    row_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
+    specifier_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
 }
 
 impl LazyRecordingStore {
     pub fn new(profile_dir: &Path) -> Self {
         let root = profile_dir.join(LAZY_RECORDING_DIRECTORY);
         let package_hashes = read_package_hash_store(&root);
+        let (row_keys, specifier_keys) = read_recording_index(&root);
         Self {
             root,
             package_hashes: Arc::new(RwLock::new(package_hashes)),
             package_hashes_dirty: Arc::new(AtomicBool::new(false)),
+            row_keys: Arc::new(RwLock::new(row_keys)),
+            specifier_keys: Arc::new(RwLock::new(specifier_keys)),
         }
     }
 
@@ -769,11 +804,13 @@ impl LazyRecordingStore {
         if !self.package_hashes_dirty.swap(false, Ordering::Relaxed) {
             return;
         }
-        let entries = self
-            .package_hashes
-            .read()
-            .expect("package hash cache poisoned")
-            .clone();
+        let mut entries = read_package_hash_store(&self.root);
+        entries.extend(
+            self.package_hashes
+                .read()
+                .expect("package hash cache poisoned")
+                .clone(),
+        );
         let store = PackageHashStore {
             version: PACKAGE_HASH_CACHE_VERSION,
             entries,
@@ -823,6 +860,40 @@ impl LazyRecordingStore {
         Some(content_hash)
     }
 
+    fn index_insert(&self, row: &str, specifier: &str, key: &str) {
+        self.row_keys
+            .write()
+            .expect("lazy recording row index poisoned")
+            .entry(row.to_owned())
+            .or_default()
+            .insert(key.to_owned());
+        self.specifier_keys
+            .write()
+            .expect("lazy recording specifier index poisoned")
+            .entry(specifier.to_owned())
+            .or_default()
+            .insert(key.to_owned());
+    }
+
+    fn index_remove(&self, key: &str) {
+        let mut rows = self
+            .row_keys
+            .write()
+            .expect("lazy recording row index poisoned");
+        rows.retain(|_, keys| {
+            keys.remove(key);
+            !keys.is_empty()
+        });
+        let mut specifiers = self
+            .specifier_keys
+            .write()
+            .expect("lazy recording specifier index poisoned");
+        specifiers.retain(|_, keys| {
+            keys.remove(key);
+            !keys.is_empty()
+        });
+    }
+
     fn recording_path(&self, key: &str) -> Option<PathBuf> {
         if key.len() != 64 || !key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return None;
@@ -844,6 +915,7 @@ impl LazyRecordingStore {
             Ok(recording) if Self::valid(&recording, key) => Some(recording),
             _ => {
                 let _ = fs::remove_file(path);
+                self.index_remove(key);
                 None
             }
         }
@@ -862,13 +934,22 @@ impl LazyRecordingStore {
             &temp,
             serde_json::to_vec_pretty(recording).expect("recording json"),
         )?;
-        fs::rename(temp, path)
+        let result = fs::rename(temp, path);
+        if result.is_ok() {
+            self.index_insert(
+                &recording.key_inputs.row,
+                &recording.key_inputs.specifier,
+                &recording.key,
+            );
+        }
+        result
     }
 
     pub fn delete(&self, key: &str) {
         if let Some(path) = self.recording_path(key) {
             let _ = fs::remove_file(path);
         }
+        self.index_remove(key);
     }
 
     fn retire_row_scope(&self, row: &str, routing_scope: Option<&str>) {
@@ -892,7 +973,14 @@ impl LazyRecordingStore {
                         && recording.key_inputs.routing_scope.as_deref() == routing_scope
                 });
             if remove {
-                let _ = fs::remove_file(path);
+                let _ = fs::remove_file(&path);
+                if let Some(key) = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.strip_suffix(".json"))
+                {
+                    self.index_remove(key);
+                }
             }
         }
     }
@@ -977,16 +1065,49 @@ impl LazyRecordingStore {
     }
 
     pub fn row_has_recording(&self, row: &str) -> bool {
-        let Ok(entries) = fs::read_dir(&self.root) else {
-            return false;
-        };
-        entries.flatten().any(|entry| {
-            fs::read(entry.path())
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<LazyRecording>(&bytes).ok())
-                .is_some_and(|recording| recording.key_inputs.row == row)
-        })
+        self.row_keys
+            .read()
+            .expect("lazy recording row index poisoned")
+            .contains_key(row)
     }
+
+    pub fn specifier_has_recording(&self, specifier: &str) -> bool {
+        self.specifier_keys
+            .read()
+            .expect("lazy recording specifier index poisoned")
+            .contains_key(specifier)
+    }
+}
+
+/// Mount data for a row whose recording proves the asleep tier. Resolution and
+/// hashing stay host-side, so a valid stand-in mount does not start the worker.
+pub fn recorded_lazy_module(
+    store: &LazyRecordingStore,
+    row: &str,
+    specifier: &str,
+    base_url: Option<&str>,
+    routing_scope: Option<String>,
+    config: &Value,
+) -> Option<JsLazyModule> {
+    if contains_js_expr(config) || !store.row_has_recording(row) {
+        return None;
+    }
+    let entry = resolve_entry_file(specifier, base_url)?;
+    let content = store.package_content_hash_cached(&entry)?;
+    let inputs = LazyRecordingKeyInputs::new(
+        row,
+        specifier,
+        routing_scope,
+        content,
+        config,
+        super::compatibility::dsh_runtime_version(),
+    );
+    let key = inputs.key();
+    if !matches!(store.decide(&key), LazyDecision::AsleepCandidate { .. }) {
+        return None;
+    }
+    let snapshot = store.read(&key)?.transitional_snapshot()?;
+    Some(JsLazyModule { key, snapshot })
 }
 
 #[cfg(test)]
@@ -1136,6 +1257,51 @@ mod tests {
         let mut changed = inputs.clone();
         changed.routing_scope = Some("7".into());
         assert_ne!(inputs.key(), changed.key());
+    }
+
+    #[test]
+    fn valid_asleep_recordings_build_host_side_lazy_modules() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let mut activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        activation.tool_captures.push(JsToolCapture {
+            callback_id: "callback-1".to_owned(),
+            routing_key: None,
+            name: "fixture_tool".to_owned(),
+            description: "Fixture".to_owned(),
+            parameters: serde_json::Map::new(),
+            output_schema: json!({"type":"object"}),
+            timeout_ms: None,
+            defer_loading: None,
+            has_render: true,
+            has_presentation_meta: false,
+            has_when: false,
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        store.record(recording).unwrap();
+        let module = recorded_lazy_module(
+            &store,
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+        )
+        .unwrap();
+        assert_eq!(module.snapshot.tools.len(), 1);
+        assert_eq!(module.snapshot.tools[0].name, "fixture_tool");
     }
 
     #[test]
