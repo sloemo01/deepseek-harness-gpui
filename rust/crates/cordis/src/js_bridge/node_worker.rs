@@ -108,6 +108,11 @@ impl WorkerProcess {
 /// Tell every host-service owner the worker is gone. Owners release what they
 /// hold for the worker idempotently, so the reaping caller and the reader's
 /// end-of-stream may both report the same exit.
+/// Worker-originated asynchronous notification frames (`ctx.emit`-plane
+/// events and guard pushes such as `guard/lateViolation`). Receives the raw
+/// notify payload object; delivery is best-effort on the reader task.
+pub type JsNotifyHandler = Arc<dyn Fn(Value) + Send + Sync>;
+
 fn notify_handlers_worker_exited(
     extra: &std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>,
     primary: &std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>,
@@ -206,6 +211,7 @@ pub struct NodeJsBridge {
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+    notify_handler: Arc<std::sync::Mutex<Option<JsNotifyHandler>>>,
     /// Prefix-scoped owners installed before boot settles (for example the
     /// `sessionPersistence/…` projection owner). Consulted ahead of the
     /// primary handler for worker service calls only.
@@ -254,6 +260,7 @@ impl NodeJsBridge {
             pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+            notify_handler: Arc::new(std::sync::Mutex::new(None)),
             extra_host_service_handlers: Arc::new(std::sync::Mutex::new(Vec::new())),
             activation_policy: Arc::new(std::sync::Mutex::new(None)),
             lazy_targets: Arc::new(std::sync::Mutex::new(HashMap::new())),
@@ -279,6 +286,17 @@ impl NodeJsBridge {
             .host_service_handler
             .lock()
             .expect("js host service handler poisoned") = handler;
+    }
+
+    /// Install the consumer of worker-originated notify frames. Composition
+    /// wires it after boot; guard pushes (for example `guard/lateViolation`)
+    /// must reach the lazy-recording invalidation rather than die in the
+    /// reader task.
+    pub fn set_notify_handler(&self, handler: Option<JsNotifyHandler>) {
+        *self
+            .notify_handler
+            .lock()
+            .expect("js notify handler poisoned") = handler;
     }
 
     /// Add a prefix-scoped owner for worker service calls. Unlike
@@ -515,6 +533,7 @@ impl NodeJsBridge {
         let host_service_handler = self.host_service_handler.clone();
         let extra_host_service_handlers = self.extra_host_service_handlers.clone();
         let upgrade_sockets = self.upgrade_sockets.clone();
+        let notify_handler = self.notify_handler.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -644,13 +663,20 @@ impl NodeJsBridge {
                     });
                     continue;
                 }
-                if frame.get("notify").is_some() {
-                    // Asynchronous worker-originated event emission
-                    // (`ctx.emit` inside plugin code). The native
-                    // event-plane projection is a separate interop
-                    // lane; until then the frames are traced, never
-                    // dropped silently.
+                if let Some(notify) = frame.get("notify") {
+                    // Asynchronous worker-originated events (`ctx.emit` in
+                    // plugin code) and guard pushes. Delivered to the
+                    // installed consumer — the lazy-recording invalidation
+                    // owns `guard/lateViolation`; the wider event plane is a
+                    // separate interop lane.
                     tracing::debug!(frame = %frame, "cordis js worker event");
+                    let consumer = notify_handler
+                        .lock()
+                        .expect("js notify handler poisoned")
+                        .clone();
+                    if let Some(consumer) = consumer {
+                        consumer(notify.clone());
+                    }
                     continue;
                 }
                 let Some(id) = frame.get("id").and_then(Value::as_u64) else {
