@@ -1,6 +1,6 @@
 #!/bin/bash
 # DeepSeek Harness GPUI installer — downloads the latest signed release and installs to /Applications.
-# Usage: curl -fsSL https://raw.githubusercontent.com/sloemo01/deepseek-harness-gpui/claude/inspiring-dirac-t3bb9n/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/sloemo01/deepseek-harness-gpui/main/install.sh | bash
 set -e
 
 REPO="sloemo01/deepseek-harness-gpui"
