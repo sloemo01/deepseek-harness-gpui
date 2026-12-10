@@ -2643,6 +2643,7 @@ function buildFsGuardShimSource(methods, spec) {
   return lines.join('\n') + '\n';
 }
 
+let cjsShimFsPath;
 function installFsGuard() {
   let fsShimHref;
   let promisesShimHref;
@@ -2659,6 +2660,37 @@ function installFsGuard() {
     });
     fsShimHref = pathToFileURL(fsShimPath).href;
     promisesShimHref = pathToFileURL(promisesShimPath).href;
+    // CJS consumers cannot use the ESM shims; they get a wrapper module whose
+    // read methods run the same check. The _load patch passes the wrapper's
+    // own require of the real fs through by parent filename, breaking the
+    // recursion exactly as the ESM parentURL exemption does.
+    const cjsShimPath = path.join(dir, 'fs-guard.cjs');
+    const syncOverrides = GUARD_FS_SHIM_METHODS
+      .map((method) => `wrapped.${method} = (...args) => { check(args[0]); return realFs.${method}(...args); };`)
+      .join('\n');
+    const promisesOverrides = GUARD_FS_PROMISES_METHODS
+      .map((method) => `wrappedPromises.${method} = (...args) => { check(args[0]); return realPromises.${method}(...args); };`)
+      .join('\n');
+    fs.writeFileSync(cjsShimPath, [
+      "const realFs = require('node:fs');",
+      'const check = globalThis.__dshGuardFsCheck ?? (() => undefined);',
+      'const wrapped = Object.assign(Object.create(null), realFs);',
+      syncOverrides,
+      'const realPromises = realFs.promises;',
+      'const wrappedPromises = Object.assign(Object.create(null), realPromises);',
+      promisesOverrides,
+      'wrapped.promises = wrappedPromises;',
+      'module.exports = wrapped;',
+      '',
+    ].join('\n'), { mode: 0o600 });
+    // macOS symlinks /tmp to /private/tmp, so the parent filename the loader
+    // reports is the realpath — comparing against the written path would
+    // miss and recurse into the half-built wrapper.
+    try {
+      cjsShimFsPath = fs.realpathSync(cjsShimPath);
+    } catch {
+      cjsShimFsPath = cjsShimPath;
+    }
   } catch (error) {
     writeErr('dsh: fs guard shim materialization failed:', error?.message ?? error);
     return;
@@ -2683,6 +2715,17 @@ function installFsGuard() {
   } catch (error) {
     writeErr('dsh: fs guard ESM hooks unavailable:', error?.message ?? error);
   }
+  // Chain after whatever _load patches exist (the electron shim's, when
+  // present); delegation preserves them.
+  const priorLoad = NodeModule._load;
+  NodeModule._load = function (request, parent, isMain) {
+    if ((request === 'fs' || request === 'node:fs') && cjsShimFsPath !== undefined) {
+      if (!parent || parent.filename !== cjsShimFsPath) {
+        return priorLoad.call(this, cjsShimFsPath, parent, isMain);
+      }
+    }
+    return priorLoad.call(this, request, parent, isMain);
+  };
 }
 
 installFsGuard();
