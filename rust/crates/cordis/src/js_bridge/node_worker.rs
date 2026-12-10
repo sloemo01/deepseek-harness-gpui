@@ -4800,9 +4800,13 @@ async function wakeAsleepOwner(ownerKey) {
   if (!state) return;
   if (!state.promise) {
     state.promise = (async () => {
-      // Stand-ins must be gone before the real activation registers, or the
-      // registry collides on the name.
-      for (const dispose of state.disposers.splice(0)) dispose();
+      // Slot adoption: stand-ins stay installed while the owner activates —
+      // the real registrations replace them in place at the same positions,
+      // so the surface never flashes empty and registration order is
+      // preserved exactly. Only stand-ins the activation did not adopt are
+      // disposed afterwards; their disappearance means the recording was
+      // stale, which the host's capture comparison already treats as
+      // invalidating.
       try {
         // The wake budget is part of the approved loader design: a first use
         // may wait at most two seconds, then fails retriably rather than
@@ -4817,12 +4821,18 @@ async function wakeAsleepOwner(ownerKey) {
           clearTimeout(budget);
         }
       } catch (error) {
-        // A failed wake must not strand the owner: restore the stand-ins so
-        // the surface stays whole and a later invoke retries the wake.
+        // Nothing was disposed — the surface is intact as-is. Reset so a
+        // later invoke retries the wake.
         state.promise = null;
-        installAsleepStandIns(state, state.params);
         throw error;
       }
+      if (state.cancelled) {
+        // Unregistered mid-wake: nothing to dispose (already gone) and the
+        // owner must stay forgotten — the wake's activation will collide or
+        // be disposed host-side.
+        throw new Error(`wake of ${ownerKey} was cancelled by unregister`);
+      }
+      for (const dispose of state.disposers.splice(0)) dispose();
       asleepOwners.delete(ownerKey);
     })();
   }
@@ -4877,15 +4887,22 @@ function makeToolsProjection() {
     // execute and render wake the owner and re-dispatch to the live tool.
     installStandIn(capture, ownerKey) {
       const key = capture.routingKey ?? undefined;
-      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
-      if (registrations.has(capture.name)) return () => false;
+      const registrationsAtInstall = key === undefined ? global : (scoped.get(key) ?? new Map());
+      if (registrationsAtInstall.has(capture.name)) return () => false;
       const callbackId = `tool-standin-${nextCallbackId++}`;
+      // Registrations are looked up at call time: the install-time map object
+      // may have been dropped from `scoped` when it momentarily emptied, and
+      // the real registration must be found wherever it lives now.
+      const registrationsNow = () => key === undefined ? global : scoped.get(key);
       const wakeThenReal = async (member, args) => {
         await wakeAsleepOwner(ownerKey);
-        const real = registrations.get(capture.name);
+        const real = registrationsNow()?.get(capture.name);
         if (!real || real.callbackId === callbackId) {
           throw new Error(`tool "${capture.name}" did not become live after waking its plugin`);
         }
+        // The triggering invoke already runs inside handleInvoke's
+        // invocationContext wrapper — the same context every live dispatch
+        // gets — so the delegation needs no further wrapping.
         return member === 'execute'
           ? real.definition.execute(...args)
           : real.definition.output.render(...args);
@@ -4896,19 +4913,36 @@ function makeToolsProjection() {
         parameters: capture.parameters,
         output: {
           schema: capture.outputSchema ?? {},
-          render: (...args) => wakeThenReal('render', args),
         },
         execute: (...args) => wakeThenReal('execute', args),
       };
+      // Shape fidelity: output.render exists exactly when the capture says
+      // the original had it — an always-present render changes behavior for
+      // consumers that feature-detect.
+      if (capture.hasRender !== false) definition.output.render = (...args) => wakeThenReal('render', args);
+      if (capture.hasPresentationMeta === true) {
+        definition.output.presentationMeta = async (...args) => {
+          await wakeAsleepOwner(ownerKey);
+          const real = registrationsNow()?.get(capture.name);
+          if (!real || real.callbackId === callbackId) throw new Error(`tool "${capture.name}" did not become live after waking its plugin`);
+          return real.definition.output.presentationMeta?.(...args);
+        };
+      }
       if (typeof capture.timeoutMs === 'number') definition.timeoutMs = capture.timeoutMs;
       if (capture.deferLoading === true) definition.deferLoading = true;
-      registrations.set(capture.name, { definition, callbackId, when: undefined });
-      if (key !== undefined) scoped.set(key, registrations);
+      registrationsAtInstall.set(capture.name, { definition, callbackId, when: undefined, standIn: ownerKey });
+      if (key !== undefined) scoped.set(key, registrationsAtInstall);
       toolCallbacks.set(callbackId, definition);
       return () => {
-        if (registrations.get(capture.name)?.callbackId !== callbackId) return false;
-        registrations.delete(capture.name);
+        // The stand-in's own callback slot is always released — an adopted
+        // slot's real registration lives under its own callback id, and a
+        // stale stand-in callback would otherwise stay invokeable forever.
         toolCallbacks.delete(callbackId);
+        // Adoption check: once the real registration owns the registrations
+        // slot the callback id differs and the slot stays untouched.
+        const registrations = registrationsNow();
+        if (!registrations || registrations.get(capture.name)?.callbackId !== callbackId) return true;
+        registrations.delete(capture.name);
         if (key !== undefined && !registrations.size) scoped.delete(key);
         return true;
       };
@@ -4970,8 +5004,15 @@ function makeToolsProjection() {
       const activation = activationContext.getStore();
       const key = activation?.commandScope;
       const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
-      if (registrations.has(definition.name)) {
-        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+      const existing = registrations.get(definition.name);
+      if (existing !== undefined) {
+        // Slot adoption: during an owner's wake its real registration meets
+        // its own stand-in and replaces the slot in place — same position,
+        // no collision, no gap in the surface. Any other overlap is the
+        // oracle's already-registered error.
+        if (!(existing.standIn !== undefined && activation?.asleepOwnerId === existing.standIn)) {
+          throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+        }
       }
       const callbackId = `tool-cb-${nextCallbackId++}`;
       toolCallbacks.set(callbackId, definition);
@@ -5145,8 +5186,13 @@ function makeCommandsProjection() {
       const routingKey = activation?.commandScope;
       const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
       if (registrations.has(definition.name)) {
-        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
-        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+        // Slot adoption during the owner's wake — see tools.register.
+        const activation = activationContext.getStore();
+        const existing = registrations.get(definition.name);
+        if (!(existing?.standIn !== undefined && activation?.asleepOwnerId === existing.standIn)) {
+          if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
+          throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+        }
       }
       const callbackId = `command-cb-${nextCallbackId++}`;
       commandCallbacks.set(callbackId, { definition, activation });
@@ -5205,9 +5251,10 @@ function makeCommandsProjection() {
     // wakes the owner and re-dispatches to the live registration.
     installStandIn(capture, ownerKey) {
       const routingKey = capture.routingKey ?? undefined;
-      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
-      if (registrations.has(capture.name)) return () => false;
+      const registrationsAtInstall = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+      if (registrationsAtInstall.has(capture.name)) return () => false;
       const callbackId = `command-standin-${nextCallbackId++}`;
+      const registrationsNow = () => routingKey === undefined ? global : scoped.get(routingKey);
       const definition = {
         ...(capture.definitionId === undefined ? {} : { definitionId: capture.definitionId }),
         name: capture.name,
@@ -5215,20 +5262,21 @@ function makeCommandsProjection() {
         ...(capture.input === undefined ? {} : { input: capture.input }),
         handler: async (...args) => {
           await wakeAsleepOwner(ownerKey);
-          const real = registrations.get(capture.name);
+          const real = registrationsNow()?.get(capture.name);
           if (!real || real.callbackId === callbackId) {
             throw new Error(`command "${capture.name}" did not become live after waking its plugin`);
           }
           return real.definition.handler(...args);
         },
       };
-      registrations.set(capture.name, { definition, callbackId });
-      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+      registrationsAtInstall.set(capture.name, { definition, callbackId, standIn: ownerKey });
+      if (routingKey !== undefined) scoped.set(routingKey, registrationsAtInstall);
       commandCallbacks.set(callbackId, { definition, activation: undefined });
       return () => {
-        if (registrations.get(capture.name)?.callbackId !== callbackId) return false;
-        registrations.delete(capture.name);
         commandCallbacks.delete(callbackId);
+        const registrations = registrationsNow();
+        if (!registrations || registrations.get(capture.name)?.callbackId !== callbackId) return true;
+        registrations.delete(capture.name);
         if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
         return true;
       };
@@ -8513,6 +8561,7 @@ async function handleActivate(params) {
   }
   const activation = {
     activationId,
+    asleepOwnerId: typeof params.asleepOwnerId === 'string' ? params.asleepOwnerId : undefined,
     packageDir,
     disposers: [],
     commandScope: scope?.services?.agentPresetRoutingScope,
@@ -9456,6 +9505,12 @@ function installAsleepStandIns(state, params) {
   }
   for (const capture of params.tools ?? []) {
     if (serviceRegistry.tools?.installStandIn === undefined) break;
+    // Oracle parity: a name another registration already holds is an error,
+    // never a silent skip — a half-mounted surface diverges exactly like the
+    // oracle's already-registered failure.
+    if (typeof serviceRegistry.tools.has === 'function' && serviceRegistry.tools.has(capture.name, capture.routingKey)) {
+      throw new Error(`tool "${capture.name}" is already registered`);
+    }
     state.disposers.push(serviceRegistry.tools.installStandIn(capture, params.ownerId));
     installed += 1;
   }
@@ -9484,7 +9539,7 @@ function handleRegisterAsleep(params) {
   const { ownerId } = params;
   if (typeof ownerId !== 'string' || ownerId.length === 0) throw new TypeError('registerAsleep requires an ownerId');
   if (asleepOwners.has(ownerId)) throw new Error(`owner ${ownerId} is already registered asleep`);
-  const state = { disposers: [], promise: null, params };
+  const state = { disposers: [], promise: null, params, cancelled: false };
   let installed = installAsleepStandIns(state, params);
   // The row must look exactly as awake in the loader surface: an asleep
   // plugin is oracle-invisibly absent only in memory, never in entries.
@@ -9509,9 +9564,10 @@ function handleUnregisterAsleep(params) {
   const { ownerId } = params;
   const state = asleepOwners.get(ownerId);
   if (!state) return { ownerId, removed: false };
-  // A wake in flight owns the owner's fate; the host is expected to outlive
-  // it, but disposing the stand-ins here keeps the surface consistent either
-  // way — the in-flight wake's re-install targets no retained state.
+  // Cancellation is checked when an in-flight wake settles: a plugin the host
+  // disabled mid-wake must not end up active, and its stand-ins must not be
+  // reinstalled from orphaned state.
+  state.cancelled = true;
   for (const dispose of state.disposers.splice(0)) dispose();
   asleepOwners.delete(ownerId);
   return { ownerId, removed: true };
