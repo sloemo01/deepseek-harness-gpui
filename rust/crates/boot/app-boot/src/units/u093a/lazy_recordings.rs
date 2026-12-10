@@ -23,11 +23,13 @@ use std::{
     },
 };
 
-pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 1;
+pub const LAZY_RECORDING_FORMAT_VERSION: u32 = 2;
 pub const LAZY_RECORDING_DIRECTORY: &str = "cache/lazy-recordings";
 const PROMOTED_FILE: &str = "promoted-keys.json";
 const PACKAGE_HASH_FILE: &str = "package-hashes.json";
 const PACKAGE_HASH_CACHE_VERSION: u32 = 1;
+const LATE_VIOLATION_FILE: &str = "late-violations.json";
+const LATE_VIOLATION_STORE_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -673,6 +675,12 @@ struct PromotedStore {
     keys: BTreeSet<String>,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct LateViolationStore {
+    version: u32,
+    entries: BTreeMap<String, BTreeSet<String>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PackageHashEntry {
@@ -743,6 +751,32 @@ fn read_package_hash_store(root: &Path) -> BTreeMap<String, PackageHashEntry> {
         .unwrap_or_default()
 }
 
+fn read_late_violation_store(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+    fs::read(root.join(LATE_VIOLATION_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<LateViolationStore>(&bytes).ok())
+        .filter(|store| store.version == LATE_VIOLATION_STORE_VERSION)
+        .map(|store| store.entries)
+        .unwrap_or_default()
+}
+
+fn write_late_violation_store(root: &Path, entries: BTreeMap<String, BTreeSet<String>>) {
+    let _ = fs::create_dir_all(root);
+    let store = LateViolationStore {
+        version: LATE_VIOLATION_STORE_VERSION,
+        entries,
+    };
+    let temp = root.join(format!("{LATE_VIOLATION_FILE}.tmp"));
+    if fs::write(
+        &temp,
+        serde_json::to_vec_pretty(&store).expect("late violation json"),
+    )
+    .is_ok()
+    {
+        let _ = fs::rename(temp, root.join(LATE_VIOLATION_FILE));
+    }
+}
+
 fn read_recording_index(
     root: &Path,
 ) -> (
@@ -780,12 +814,14 @@ pub struct LazyRecordingStore {
     package_hashes_dirty: Arc<AtomicBool>,
     row_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
     specifier_keys: Arc<RwLock<HashMap<String, BTreeSet<String>>>>,
+    late_violations: Arc<RwLock<BTreeMap<String, BTreeSet<String>>>>,
 }
 
 impl LazyRecordingStore {
     pub fn new(profile_dir: &Path) -> Self {
         let root = profile_dir.join(LAZY_RECORDING_DIRECTORY);
         let package_hashes = read_package_hash_store(&root);
+        let late_violations = read_late_violation_store(&root);
         let (row_keys, specifier_keys) = read_recording_index(&root);
         Self {
             root,
@@ -793,6 +829,7 @@ impl LazyRecordingStore {
             package_hashes_dirty: Arc::new(AtomicBool::new(false)),
             row_keys: Arc::new(RwLock::new(row_keys)),
             specifier_keys: Arc::new(RwLock::new(specifier_keys)),
+            late_violations: Arc::new(RwLock::new(late_violations)),
         }
     }
 
@@ -952,6 +989,34 @@ impl LazyRecordingStore {
         self.index_remove(key);
     }
 
+    pub fn late_violations(&self, key: &str) -> Vec<String> {
+        self.late_violations
+            .read()
+            .expect("late violation store poisoned")
+            .get(key)
+            .map(|violations| violations.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// Permanently retire one recording key after the worker reports a guard
+    /// violation outside the activation capture window. Future activations of
+    /// the identical key stay resident because the capture window is known to
+    /// be incomplete for that plugin+config content.
+    pub fn invalidate_late(&self, key: &str, violation: &str) {
+        self.delete(key);
+        let mut entries = self
+            .late_violations
+            .write()
+            .expect("late violation store poisoned");
+        if entries
+            .entry(key.to_owned())
+            .or_default()
+            .insert(violation.to_owned())
+        {
+            write_late_violation_store(&self.root, entries.clone());
+        }
+    }
+
     fn retire_row_scope(&self, row: &str, routing_scope: Option<&str>) {
         let Ok(entries) = fs::read_dir(&self.root) else {
             return;
@@ -960,7 +1025,7 @@ impl LazyRecordingStore {
             let path = entry.path();
             if matches!(
                 path.file_name().and_then(|name| name.to_str()),
-                Some(PROMOTED_FILE | PACKAGE_HASH_FILE)
+                Some(PROMOTED_FILE | PACKAGE_HASH_FILE | LATE_VIOLATION_FILE)
             ) || path.extension().and_then(|ext| ext.to_str()) != Some("json")
             {
                 continue;
@@ -1027,7 +1092,7 @@ impl LazyRecordingStore {
     }
 
     pub fn record(&self, recording: LazyRecording) -> std::io::Result<()> {
-        if self.is_promoted(&recording.key) {
+        if self.is_promoted(&recording.key) || !self.late_violations(&recording.key).is_empty() {
             return Ok(());
         }
         self.retire_row_scope(
@@ -1040,6 +1105,16 @@ impl LazyRecordingStore {
     }
 
     pub fn decide(&self, key: &str) -> LazyDecision {
+        let late_violations = self.late_violations(key);
+        if !late_violations.is_empty() {
+            return LazyDecision::Resident {
+                key: key.to_owned(),
+                reasons: late_violations
+                    .into_iter()
+                    .map(|violation| format!("lateViolation:{violation}"))
+                    .collect(),
+            };
+        }
         if self.is_promoted(key) {
             return LazyDecision::Resident {
                 key: key.to_owned(),
@@ -1134,6 +1209,7 @@ mod tests {
             web_upgrade_captures: vec![],
             agent_preset_captures: vec![],
             guard_verdict: Some(guard),
+            listener_records: vec![],
         }
     }
 
@@ -1469,5 +1545,49 @@ mod tests {
         store.promote(&key);
         assert!(matches!(store.decide(&key), LazyDecision::Resident { .. }));
         assert!(!store.root().join(format!("{key}.json")).exists());
+    }
+
+    #[test]
+    fn late_violations_delete_recordings_and_pin_keys_resident() {
+        let root = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(root.path());
+        let entry = write_package(root.path());
+        let activation = activation(JsGuardVerdict {
+            resident: false,
+            violations: vec![],
+        });
+        let recording = recording_from_activation(
+            "row",
+            entry.to_string_lossy().as_ref(),
+            Some(root.path().to_string_lossy().as_ref()),
+            None,
+            &json!({}),
+            &activation,
+        )
+        .unwrap();
+        let key = recording.key.clone();
+        store.record(recording.clone()).unwrap();
+        assert!(matches!(
+            store.decide(&key),
+            LazyDecision::AsleepCandidate { .. }
+        ));
+
+        store.invalidate_late(&key, "service:workspace.readFile");
+
+        assert!(!store.root().join(format!("{key}.json")).exists());
+        match store.decide(&key) {
+            LazyDecision::Resident { reasons, .. } => {
+                assert_eq!(reasons, ["lateViolation:service:workspace.readFile"]);
+            }
+            decision => panic!("expected late-violation resident decision, got {decision:?}"),
+        }
+        store.record(recording).unwrap();
+        assert!(!store.root().join(format!("{key}.json")).exists());
+
+        let reloaded = LazyRecordingStore::new(root.path());
+        assert!(matches!(
+            reloaded.decide(&key),
+            LazyDecision::Resident { .. }
+        ));
     }
 }

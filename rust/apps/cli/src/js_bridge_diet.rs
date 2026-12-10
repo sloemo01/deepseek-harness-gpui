@@ -1,7 +1,8 @@
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -16,10 +17,82 @@ use dsh_prelude::{
     serde_json::{Value, json},
 };
 
+#[derive(Default)]
+struct LateViolationState {
+    activation_keys: Mutex<HashMap<String, String>>,
+    pending: Mutex<HashMap<String, Vec<String>>>,
+    store: Mutex<Option<LazyRecordingStore>>,
+}
+
+impl LateViolationState {
+    fn set_store(&self, store: LazyRecordingStore) {
+        *self
+            .store
+            .lock()
+            .expect("late violation store lock poisoned") = Some(store);
+    }
+
+    fn invalidate(store: &LazyRecordingStore, key: &str, violation: &str) {
+        store.invalidate_late(key, violation);
+        tracing::warn!(key = %key, violation = %violation, "lazy recording discarded after late guard violation");
+    }
+
+    fn record_activation(&self, activation_id: &str, key: &str) {
+        self.activation_keys
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .insert(activation_id.to_owned(), key.to_owned());
+        let violations = self
+            .pending
+            .lock()
+            .expect("late violation pending lock poisoned")
+            .remove(activation_id)
+            .unwrap_or_default();
+        let store = self
+            .store
+            .lock()
+            .expect("late violation store lock poisoned")
+            .clone();
+        if let Some(store) = store {
+            for violation in violations {
+                Self::invalidate(&store, key, &violation);
+            }
+        }
+    }
+
+    fn late_violation(&self, activation_id: &str, violation: &str) {
+        let key = self
+            .activation_keys
+            .lock()
+            .expect("late violation activation lock poisoned")
+            .get(activation_id)
+            .cloned();
+        let store = self
+            .store
+            .lock()
+            .expect("late violation store lock poisoned")
+            .clone();
+        match (key, store) {
+            (Some(key), Some(store)) => Self::invalidate(&store, &key, violation),
+            _ => {
+                let mut pending = self
+                    .pending
+                    .lock()
+                    .expect("late violation pending lock poisoned");
+                let violations = pending.entry(activation_id.to_owned()).or_default();
+                if !violations.iter().any(|item| item == violation) {
+                    violations.push(violation.to_owned());
+                }
+            }
+        }
+    }
+}
+
 pub struct NodeJsBridgeDiet {
     inner: Arc<NodeJsBridge>,
     legacy_active: AtomicBool,
     lazy_recordings: Option<LazyRecordingStore>,
+    late_violations: Arc<LateViolationState>,
 }
 
 impl NodeJsBridgeDiet {
@@ -28,16 +101,24 @@ impl NodeJsBridgeDiet {
             inner,
             legacy_active: AtomicBool::new(false),
             lazy_recordings: None,
+            late_violations: Arc::new(LateViolationState::default()),
         }
     }
 
     pub fn with_lazy_recordings(mut self, profile_dir: PathBuf) -> Self {
-        self.lazy_recordings = Some(LazyRecordingStore::new(&profile_dir));
+        let store = LazyRecordingStore::new(&profile_dir);
+        self.late_violations.set_store(store.clone());
+        self.lazy_recordings = Some(store);
         self
     }
 
     pub fn legacy_active(&self) -> bool {
         self.legacy_active.load(Ordering::SeqCst)
+    }
+
+    pub fn guard_late_violation(&self, activation_id: &str, violation: &str) {
+        self.late_violations
+            .late_violation(activation_id, violation);
     }
 }
 
@@ -56,7 +137,10 @@ fn recording_routing_scope(scope: &EvalScope) -> RecordingRoutingScope {
     {
         return RecordingRoutingScope::Scoped(scope.to_owned());
     }
-    if scope.services.contains_key(PRESET_REGISTRATION_SCOPE_SERVICE) {
+    if scope
+        .services
+        .contains_key(PRESET_REGISTRATION_SCOPE_SERVICE)
+    {
         return RecordingRoutingScope::Unmatchable;
     }
     RecordingRoutingScope::Unscoped
@@ -339,7 +423,9 @@ impl JsBridge for NodeJsBridgeDiet {
         input: Value,
         fallback: Value,
     ) -> Result<Value, JsBridgeError> {
-        self.inner.invoke_waterfall(invocation_id, name, input, fallback).await
+        self.inner
+            .invoke_waterfall(invocation_id, name, input, fallback)
+            .await
     }
 
     async fn inspect_plugin(
@@ -373,18 +459,14 @@ impl JsBridge for NodeJsBridgeDiet {
         config: &Value,
     ) -> Option<dsh_cordis::js_bridge::JsLazyModule> {
         if let Some(store) = &self.lazy_recordings
-            && let Some(module) = recorded_lazy_module(
-                store,
-                row,
-                specifier,
-                base_url,
-                None,
-                config,
-            )
+            && let Some(module) =
+                recorded_lazy_module(store, row, specifier, base_url, None, config)
         {
             return Some(module);
         }
-        self.inner.lazy_module(row, specifier, base_url, config).await
+        self.inner
+            .lazy_module(row, specifier, base_url, config)
+            .await
     }
 
     async fn record_lazy(
@@ -405,11 +487,18 @@ impl JsBridge for NodeJsBridgeDiet {
         self.inner.promote_lazy(key)
     }
 
-    fn register_lazy_target(&self, target: &str, handler: Arc<dyn dsh_cordis::js_bridge::JsLazyTarget>) {
+    fn register_lazy_target(
+        &self,
+        target: &str,
+        handler: Arc<dyn dsh_cordis::js_bridge::JsLazyTarget>,
+    ) {
         self.inner.register_lazy_target(target, handler)
     }
 
-    fn add_host_service_handler(&self, handler: Arc<dyn dsh_cordis::js_bridge::JsHostServiceHandler>) {
+    fn add_host_service_handler(
+        &self,
+        handler: Arc<dyn dsh_cordis::js_bridge::JsHostServiceHandler>,
+    ) {
         self.inner.add_host_service_handler(handler)
     }
 
@@ -446,6 +535,8 @@ impl JsBridge for NodeJsBridgeDiet {
                         Some(recording) => {
                             let key = recording.key.clone();
                             let row = recording.key_inputs.row.clone();
+                            self.late_violations
+                                .record_activation(&activation.activation_id, &key);
                             if let Err(error) = store.record(recording) {
                                 tracing::warn!(row = %row, key = %key, %error, "lazy recording write failed");
                             }
@@ -645,6 +736,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn late_violations_pending_before_activation_mapping_invalidate_the_key() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = LazyRecordingStore::new(directory.path());
+        let state = LateViolationState::default();
+        state.set_store(store.clone());
+        let key = "a".repeat(64);
+        state.late_violation("activation-1", "service:workspace.readFile");
+        state.record_activation("activation-1", &key);
+        assert_eq!(store.late_violations(&key), ["service:workspace.readFile"]);
+    }
+
+    #[test]
     fn recording_scope_uses_stable_preset_identity_or_rejects_random_only_scopes() {
         assert_eq!(
             recording_routing_scope(&EvalScope::default()),
@@ -676,13 +779,17 @@ mod tests {
                 let bridge = NodeJsBridgeDiet::new(Arc::new(NodeJsBridge::default()));
                 let directory = tempfile::tempdir().unwrap();
                 let plugin = directory.path().join("index.mjs");
-                std::fs::write(&plugin, r#"
+                std::fs::write(
+                    &plugin,
+                    r#"
 export function apply(ctx) {
   ctx.on('webserver/index-inject', (rows, peer) => {
     rows.push({ kind: 'global', name: 'peer', value: peer.id });
   });
 }
-"#).unwrap();
+"#,
+                )
+                .unwrap();
                 let activation = bridge
                     .activate_plugin(
                         &JsPluginSpec::new("desktop-index", plugin.to_string_lossy().into_owned()),
@@ -691,10 +798,16 @@ export function apply(ctx) {
                     .await
                     .unwrap();
                 assert_eq!(
-                    bridge.collect_desktop_index_injections("desktop").await.unwrap(),
+                    bridge
+                        .collect_desktop_index_injections("desktop")
+                        .await
+                        .unwrap(),
                     vec![json!({ "kind": "global", "name": "peer", "value": "desktop" })],
                 );
-                bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+                bridge
+                    .dispose_plugin(&activation.activation_id)
+                    .await
+                    .unwrap();
                 bridge.shutdown().await.unwrap();
             });
     }
