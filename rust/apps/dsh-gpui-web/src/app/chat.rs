@@ -3995,13 +3995,13 @@ pub(super) fn header(
             })
     };
     // Room the drawer opener takes at the row's left. When the traffic lights
-    // need clearing, the opener sits past them and the title follows its 28px
-    // box plus an 8px gap.
+    // need clearing, the opener sits past them and the row's first child
+    // follows its 28px box closely.
     let opener_inset = if drawer {
         if lights_clearance {
-            super::shell::TRAFFIC_LIGHTS_INSET + 28.0 + 8.0 - 20.0
+            super::shell::TRAFFIC_LIGHTS_INSET + 28.0 + 2.0 - 20.0
         } else {
-            28.0
+            22.0
         }
     } else {
         0.0
@@ -4077,7 +4077,9 @@ pub(super) fn header(
                         })
                         .text_ellipsis()
                         .max_w(px(title_max))
-                        .px(px(8.0))
+                        // The drawer's tighter cluster keeps the title close
+                        // to the new-session button instead of a padded gap.
+                        .px(px(if drawer { 2.0 } else { 8.0 }))
                         .text_size(px(14.0))
                         .line_height(px(20.0))
                         .font_weight(FontWeight::MEDIUM)
