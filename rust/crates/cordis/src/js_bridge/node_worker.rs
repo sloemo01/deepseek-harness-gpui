@@ -4720,10 +4720,17 @@ async function wakeAsleepOwner(ownerKey) {
   if (!state.promise) {
     state.promise = (async () => {
       // Stand-ins must be gone before the real activation registers, or the
-      // registry collides on the name. A failed wake therefore leaves the
-      // owner's surface empty; the error reaches every invoking caller.
+      // registry collides on the name.
       for (const dispose of state.disposers.splice(0)) dispose();
-      await hostServiceCall('loader/wakePlugin', { ownerId: ownerKey });
+      try {
+        await hostServiceCall('loader/wakePlugin', { ownerId: ownerKey });
+      } catch (error) {
+        // A failed wake must not strand the owner: restore the stand-ins so
+        // the surface stays whole and a later invoke retries the wake.
+        state.promise = null;
+        installAsleepStandIns(state, state.params);
+        throw error;
+      }
       asleepOwners.delete(ownerKey);
     })();
   }
@@ -9318,11 +9325,7 @@ async function handleActivate(params) {
   };
 }
 
-function handleRegisterAsleep(params) {
-  const { ownerId } = params;
-  if (typeof ownerId !== 'string' || ownerId.length === 0) throw new TypeError('registerAsleep requires an ownerId');
-  if (asleepOwners.has(ownerId)) throw new Error(`owner ${ownerId} is already registered asleep`);
-  const state = { disposers: [], promise: null };
+function installAsleepStandIns(state, params) {
   let installed = 0;
   // The projection is shared across activations and created lazily on first
   // use; an asleep registration can arrive before any activation needed it.
@@ -9332,7 +9335,7 @@ function handleRegisterAsleep(params) {
   }
   for (const capture of params.tools ?? []) {
     if (serviceRegistry.tools?.installStandIn === undefined) break;
-    state.disposers.push(serviceRegistry.tools.installStandIn(capture, ownerId));
+    state.disposers.push(serviceRegistry.tools.installStandIn(capture, params.ownerId));
     installed += 1;
   }
   if ((params.commands ?? []).length > 0 && serviceRegistry.commands === undefined) {
@@ -9341,7 +9344,7 @@ function handleRegisterAsleep(params) {
   }
   for (const capture of params.commands ?? []) {
     if (serviceRegistry.commands?.installStandIn === undefined) break;
-    state.disposers.push(serviceRegistry.commands.installStandIn(capture, ownerId));
+    state.disposers.push(serviceRegistry.commands.installStandIn(capture, params.ownerId));
     installed += 1;
   }
   if ((params.promptSections ?? []).length > 0 && serviceRegistry.systemPrompt === undefined) {
@@ -9353,6 +9356,15 @@ function handleRegisterAsleep(params) {
     state.disposers.push(serviceRegistry.systemPrompt.installStandIn(capture));
     installed += 1;
   }
+  return installed;
+}
+
+function handleRegisterAsleep(params) {
+  const { ownerId } = params;
+  if (typeof ownerId !== 'string' || ownerId.length === 0) throw new TypeError('registerAsleep requires an ownerId');
+  if (asleepOwners.has(ownerId)) throw new Error(`owner ${ownerId} is already registered asleep`);
+  const state = { disposers: [], promise: null, params };
+  let installed = installAsleepStandIns(state, params);
   // The row must look exactly as awake in the loader surface: an asleep
   // plugin is oracle-invisibly absent only in memory, never in entries.
   if (typeof params.entryId === 'string') {
