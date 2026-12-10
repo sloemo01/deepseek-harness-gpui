@@ -246,6 +246,14 @@ pub struct Booted {
 /// loader owns this state directly, so `fiberLive` changes with activation
 /// rather than being a static copy of the profile composition.
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoaderEntryPending {
+    /// Injection keys the pending fiber declared, in declaration order.
+    pub inject: Vec<String>,
+    /// Injection keys currently absent from the fiber context.
+    pub missing: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoaderEntrySnapshot {
     /// Qualified loader id; nested rows use the oracle `parent:child` form.
     pub id: String,
@@ -256,6 +264,7 @@ pub struct LoaderEntrySnapshot {
     pub fiber_live: bool,
     pub disabled: bool,
     pub failure_diagnostic: Option<String>,
+    pub pending: Option<LoaderEntryPending>,
 }
 
 /// Live loader service published under the oracle `loader` key.
@@ -308,6 +317,7 @@ impl LoaderService {
         self.update(id, |entry| {
             entry.fiber_live = true;
             entry.failure_diagnostic = None;
+            entry.pending = None;
         });
     }
 
@@ -315,6 +325,7 @@ impl LoaderService {
         self.update(id, |entry| {
             entry.fiber_live = false;
             entry.failure_diagnostic = Some(inventory_failure_diagnostic(message));
+            entry.pending = None;
         });
     }
 
@@ -322,6 +333,15 @@ impl LoaderService {
         self.update(id, |entry| {
             entry.disabled = true;
             entry.failure_diagnostic = None;
+            entry.pending = None;
+        });
+    }
+
+    pub fn mark_pending(&self, id: &str, inject: Vec<String>, missing: Vec<String>) {
+        self.update(id, |entry| {
+            entry.fiber_live = false;
+            entry.failure_diagnostic = None;
+            entry.pending = Some(LoaderEntryPending { inject, missing });
         });
     }
 
@@ -551,6 +571,7 @@ fn flatten_loader_entries(rows: &[Row]) -> Vec<LoaderEntrySnapshot> {
             fiber_live: false,
             disabled: false,
             failure_diagnostic: None,
+            pending: None,
         });
         if let Some(children) = &row.children {
             for child in children {
@@ -693,6 +714,16 @@ impl Resolved {
             Self::Group => &[],
         }
     }
+}
+
+fn merged_inject(row: &Row, resolved: &Resolved) -> Vec<String> {
+    let mut inject = row.inject.clone();
+    for service in resolved.services() {
+        if !inject.contains(service) {
+            inject.push(service.clone());
+        }
+    }
+    inject
 }
 
 struct Pending {
@@ -1059,6 +1090,7 @@ impl LiveLoader {
                         entry.fiber_live = false;
                         entry.disabled = false;
                         entry.failure_diagnostic = None;
+                        entry.pending = None;
                     });
                     change.reloaded.push(id);
                 }
@@ -1076,6 +1108,7 @@ impl LiveLoader {
                     self.loader.update(&id, |entry| {
                         entry.fiber_live = false;
                         entry.failure_diagnostic = None;
+                        entry.pending = None;
                     });
                     change.stopped.push(id);
                 }
@@ -1105,6 +1138,7 @@ impl LiveLoader {
                             failure_diagnostic: Some(inventory_failure_diagnostic(&format!(
                                 "{error:#}"
                             ))),
+                            pending: None,
                         });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                         continue;
@@ -1115,12 +1149,23 @@ impl LiveLoader {
                     elapsed_ms = resolve_started.elapsed().as_millis(),
                     "loader row resolved"
                 );
-                if row
-                    .inject
+                let inject = merged_inject(&row, &resolved);
+                let missing = inject
                     .iter()
-                    .chain(resolved.services())
-                    .any(|service| !self.context.has(&scope.service_key(service)))
-                {
+                    .filter(|service| !self.context.has(&scope.service_key(service)))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                if !missing.is_empty() {
+                    self.loader.upsert(LoaderEntrySnapshot {
+                        id: row.id.clone(),
+                        patch_id: row.id.clone(),
+                        name: row.name.clone(),
+                        is_tree: false,
+                        fiber_live: false,
+                        disabled: false,
+                        failure_diagnostic: None,
+                        pending: Some(LoaderEntryPending { inject, missing }),
+                    });
                     waiting.push((row, scope));
                     continue;
                 }
@@ -1146,6 +1191,7 @@ impl LiveLoader {
                             fiber_live: true,
                             disabled: false,
                             failure_diagnostic: None,
+                            pending: None,
                         });
                         change.added.push(row.id);
                     }
@@ -1161,6 +1207,7 @@ impl LiveLoader {
                             failure_diagnostic: Some(inventory_failure_diagnostic(&format!(
                                 "{error:#}"
                             ))),
+                            pending: None,
                         });
                         change.warnings.push(row.diagnostic(format!("{error:#}")));
                     }
@@ -1350,7 +1397,18 @@ async fn activate_with_bridge_provider(
                             "name": entry.name,
                             "isTree": entry.is_tree,
                             "fiberLive": entry.fiber_live,
+                            "fiberState": if entry.fiber_live {
+                                "active"
+                            } else if entry.failure_diagnostic.is_some() {
+                                "failed"
+                            } else if entry.pending.is_some() {
+                                "pending"
+                            } else {
+                                "none"
+                            },
                             "disabled": entry.disabled,
+                            "inject": entry.pending.as_ref().map(|pending| pending.inject.clone()).unwrap_or_default(),
+                            "missing": entry.pending.as_ref().map(|pending| pending.missing.clone()).unwrap_or_default(),
                         })).collect::<Vec<_>>(),
                 }),
             );
@@ -1390,12 +1448,14 @@ async fn activate_with_bridge_provider(
                 });
                 continue;
             }
-            if row
-                .inject
+            let inject = merged_inject(&row, &resolved);
+            let missing = inject
                 .iter()
-                .chain(resolved.services())
-                .any(|service| !context.has(&scope.service_key(service)))
-            {
+                .filter(|service| !context.has(&scope.service_key(service)))
+                .cloned()
+                .collect::<Vec<_>>();
+            if !missing.is_empty() {
+                loader_service.mark_pending(&row.id, inject, missing);
                 waiting.push(Pending {
                     row,
                     resolved: Some(resolved),
@@ -1449,18 +1509,19 @@ async fn activate_with_bridge_provider(
                 continue;
             }
             for item in waiting {
-                let Row { inject, realms, .. } = &item.row;
+                let Row { realms, .. } = &item.row;
                 let resolved = item.resolved.expect("waiting entry resolved");
                 let scope = EvalScope {
                     isolation_realms: realms.clone(),
                     ..EvalScope::default()
                 };
-                let missing: Vec<_> = inject
+                let inject = merged_inject(&item.row, &resolved);
+                let missing = inject
                     .iter()
-                    .chain(resolved.services())
                     .filter(|key| !context.has(&scope.service_key(key)))
-                    .map(String::as_str)
-                    .collect();
+                    .cloned()
+                    .collect::<Vec<_>>();
+                loader_service.mark_pending(&item.row.id, inject, missing.clone());
                 live_rows.note_failure(&item.row, false);
                 warnings.push(
                     item.row
@@ -1557,6 +1618,7 @@ mod tests {
             fiber_live: false,
             disabled: false,
             failure_diagnostic: None,
+            pending: None,
         }]);
         loader.mark_failure(
             "pm-fixture-throw",
@@ -1821,6 +1883,79 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(boot.active, ["provide", "use"]);
+        boot.runtime.shutdown().await;
+    }
+
+    struct InjectedConsumerFactory {
+        required: Vec<String>,
+    }
+
+    impl NativeFactory for InjectedConsumerFactory {
+        fn required_services(&self) -> &[String] {
+            &self.required
+        }
+        fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+            Ok(Arc::new(Consumer))
+        }
+    }
+
+    #[tokio::test]
+    async fn unresolved_inject_entries_remain_visible_as_pending() {
+        let mut registry = Registry::default();
+        registry
+            .register(
+                "use",
+                Arc::new(InjectedConsumerFactory {
+                    required: vec!["slots".into()],
+                }),
+            )
+            .unwrap();
+        let boot = activate(
+            vec![json!({"id":"client", "name":"use", "inject":["extra"]})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+        assert_eq!(
+            boot.warnings[0].message,
+            "missing required services: extra, slots"
+        );
+        let entry = &boot.live.loader.entries()[0];
+        assert!(!entry.fiber_live);
+        let pending = entry.pending.as_ref().expect("pending entry");
+        assert_eq!(pending.inject, ["extra", "slots"]);
+        assert_eq!(pending.missing, ["extra", "slots"]);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn live_loader_reports_unresolvable_added_rows_as_pending() {
+        let mut registry = Registry::default();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let boot = activate(
+            vec![],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        let change = boot
+            .live
+            .reconcile(vec![json!({"id":"use", "name":"use", "inject":["data"]})])
+            .await
+            .unwrap();
+        assert!(change.added.is_empty());
+        let entry = &boot.live.loader.entries()[0];
+        assert_eq!(entry.id, "use");
+        let pending = entry.pending.as_ref().expect("pending entry");
+        assert_eq!(pending.inject, ["data"]);
+        assert_eq!(pending.missing, ["data"]);
         boot.runtime.shutdown().await;
     }
 

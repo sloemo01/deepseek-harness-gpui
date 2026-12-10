@@ -2915,11 +2915,12 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
                 };
                 let fiber_phase = if entry.fiber_live {
                     Some(PluginFiberPhase::Active)
+                } else if entry.failure_diagnostic.is_some() {
+                    Some(PluginFiberPhase::Failed)
+                } else if entry.pending.is_some() {
+                    Some(PluginFiberPhase::Pending)
                 } else {
-                    entry
-                        .failure_diagnostic
-                        .as_ref()
-                        .map(|_| PluginFiberPhase::Failed)
+                    None
                 };
                 PluginInfo {
                     entry_id,
