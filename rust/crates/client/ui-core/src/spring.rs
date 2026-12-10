@@ -47,7 +47,13 @@ impl Spring {
     }
 
     pub fn set_target(&mut self, target: f32) {
-        self.target = target;
+        if self.target != target {
+            self.target = target;
+            // Restart the clock: a spring ticked on sporadic renders would
+            // otherwise step its first post-retarget frame by the whole idle
+            // gap (clamped to 0.1s — most of a 300ms travel in one frame).
+            self.last_tick = None;
+        }
     }
 
     /// Snap without animating (reduced motion, or first mount).
