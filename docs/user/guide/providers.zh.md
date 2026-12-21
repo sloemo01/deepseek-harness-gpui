@@ -38,6 +38,16 @@ Provider ID 是永久的，因为请求、已保存会话、模型默认值和�
 
 探测读取的是常见网关公开的列表格式，但并非每个端点都用这些格式作答，所以它只是便利手段而非保证：探测失败或列表为空时，手动添加模型 ID 即可，效果完全一样。内置提供商一律由已安装目录作答，即使其 API 地址指向网关也是如此，要查看网关实际提供的模型，请通过自定义提供商探测。
 
+### 示例：GMI Cloud
+
+GMI Cloud 的 Inference Engine 通过 OpenAI Chat Completions 提供 DeepSeek V4.1 Flash 等模型。在**自定义模型 API**表单中填写 Provider ID `gmi-cloud`、基础 URL `https://api.gmi-serving.com/v1`、OpenAI Chat Completions 协议和你的 GMI Cloud API 密钥，再添加模型 ID `deepseek-ai/DeepSeek-V4.1-Flash`。GMI Cloud 的模型 ID 区分大小写。
+
+如需直接写入 `cordis.patch.yml`，请把 [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml) 中的 `gmi-cloud` 条目复制到 `llm-pi-ai` 行的 providers 段落，并在启动 dsh 的环境中设置 `GMI_API_KEY`。该文件会替换这一行的整个 config，因此只有在没有其他 pi-ai 提供商时才可原样使用。在源码检出中，无需启动服务器即可查看合成后的路由：
+
+```sh
+pnpm dsh --profile web --patch apps/cli/config/examples/gmi-cloud.overlay.yml --dump-config
+```
+
 ## 选择模型
 
 已配置的提供商会出现在模型选择器中。选择模型也会将其设为新会话的默认值。已发送过请求的会话会保留自身日志中记录的模型。

@@ -38,6 +38,16 @@ Under **Model catalog**, choose **Fetch available models** to ask the endpoint w
 
 Discovery reads the listing formats common gateways publish, but not every endpoint answers in one of them, so treat it as a convenience rather than a guarantee: when it fails or lists nothing, add the model ids by hand and they work just the same. A built-in provider is always answered from the installed catalog, even when its base URL points at a gateway, so fetch through a custom provider to see what the gateway really serves.
 
+### Example: GMI Cloud
+
+GMI Cloud's Inference Engine serves models such as DeepSeek V4.1 Flash over OpenAI Chat Completions. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key, then add the model id `deepseek-ai/DeepSeek-V4.1-Flash`. GMI Cloud model ids are case-sensitive.
+
+To write the route into `cordis.patch.yml` instead, copy the `gmi-cloud` entry from [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml) into the providers section of your `llm-pi-ai` row, and set `GMI_API_KEY` in the environment that starts dsh. The file replaces the row's whole config, so apply it as is only when you have no other pi-ai providers. From a source checkout, inspect the composed route without starting a server:
+
+```sh
+pnpm dsh --profile web --patch apps/cli/config/examples/gmi-cloud.overlay.yml --dump-config
+```
+
 ## Select a model
 
 Configured providers appear in the model picker. Selecting a model also makes it the default for new sessions. A session that has already sent a request retains the model recorded in its own log.

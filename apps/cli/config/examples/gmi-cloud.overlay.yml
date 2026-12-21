@@ -1,0 +1,20 @@
+# Adds a GMI Cloud route to the dsh-llm-pi-ai provider adapter. GMI Cloud's
+# Inference Engine speaks OpenAI Chat Completions at one endpoint, so the route
+# is configuration only. Set GMI_API_KEY in the environment that starts dsh;
+# the key resolves per request and never enters this file.
+#
+# This patch replaces the llm-pi-ai row's whole config. To keep providers you
+# already configured, copy the gmi-cloud entry into the providers section of
+# your profile's cordis.patch.yml instead of applying this file as is.
+- id: llm-pi-ai
+  config:
+    providers:
+      gmi-cloud:
+        displayName: GMI Cloud
+        apiKeyEnv: GMI_API_KEY
+        api: openai-completions
+        baseURL: https://api.gmi-serving.com/v1
+        models:
+          - id: deepseek-ai/DeepSeek-V4.1-Flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 1048575
