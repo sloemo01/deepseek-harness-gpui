@@ -40,7 +40,7 @@ Discovery reads the listing formats common gateways publish, but not every endpo
 
 ### Example: GMI Cloud
 
-GMI Cloud's Inference Engine serves many open-weight and closed models, including DeepSeek, Qwen, Kimi, GLM, OpenAI, Anthropic, and Google Gemini models, over one OpenAI Chat Completions endpoint. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key. Then choose **Fetch available models**, tick the models you want from the list GMI Cloud returns, and save. GMI Cloud model ids are case-sensitive.
+GMI Cloud's Inference Engine serves many open-weight and closed models, including DeepSeek, Qwen, Kimi, GLM, OpenAI, Anthropic, and Google Gemini models, over one OpenAI Chat Completions endpoint. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key. Then choose **Fetch available models**, tick the models you want from the list GMI Cloud returns, choose **Update list**, and save. GMI Cloud model ids are case-sensitive.
 
 ## Select a model
 

@@ -40,7 +40,7 @@ Provider ID 是永久的，因为请求、已保存会话、模型默认值和�
 
 ### 示例：GMI Cloud
 
-GMI Cloud 的 Inference Engine 通过同一个 OpenAI Chat Completions 端点提供大量开放权重模型和闭源模型，包括 DeepSeek、Qwen、Kimi、GLM、OpenAI、Anthropic 和 Google Gemini 的模型。在**自定义模型 API**表单中填写 Provider ID `gmi-cloud`、基础 URL `https://api.gmi-serving.com/v1`、OpenAI Chat Completions 协议和你的 GMI Cloud API 密钥。然后选择**获取可用模型**，在 GMI Cloud 返回的列表中勾选需要的模型并保存。GMI Cloud 的模型 ID 区分大小写。
+GMI Cloud 的 Inference Engine 通过同一个 OpenAI Chat Completions 端点提供大量开放权重模型和闭源模型，包括 DeepSeek、Qwen、Kimi、GLM、OpenAI、Anthropic 和 Google Gemini 的模型。在**自定义模型 API**表单中填写 Provider ID `gmi-cloud`、API 地址 `https://api.gmi-serving.com/v1`、OpenAI Chat Completions 协议和你的 GMI Cloud API 密钥。然后选择**获取可用模型**，在 GMI Cloud 返回的列表中勾选需要的模型，选择**更新列表**并保存。GMI Cloud 的模型 ID 区分大小写。
 
 ## 选择模型
 
