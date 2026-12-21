@@ -40,9 +40,9 @@ Discovery reads the listing formats common gateways publish, but not every endpo
 
 ### Example: GMI Cloud
 
-GMI Cloud's Inference Engine serves models such as DeepSeek V4.1 Flash over OpenAI Chat Completions. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key, then add the model id `deepseek-ai/DeepSeek-V4.1-Flash`. GMI Cloud model ids are case-sensitive.
+GMI Cloud's Inference Engine serves many open-weight and closed models, including DeepSeek, Qwen, Kimi, GLM, OpenAI, Anthropic, and Google Gemini models, over one OpenAI Chat Completions endpoint. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key. Then choose **Fetch available models** to pick from the models the endpoint lists, or add ids from GMI Cloud's model library by hand, such as `deepseek-ai/DeepSeek-V4-Flash` or `anthropic/claude-sonnet-4.6`. GMI Cloud model ids are case-sensitive.
 
-To write the route into `cordis.patch.yml` instead, copy the `gmi-cloud` entry from [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml) into the providers section of your `llm-pi-ai` row, and set `GMI_API_KEY` in the environment that starts dsh. The file replaces the row's whole config, so apply it as is only when you have no other pi-ai providers. From a source checkout, inspect the composed route without starting a server:
+To write the route into `cordis.patch.yml` instead, copy the `gmi-cloud` entry from [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml), which starts with a selection of open-weight and closed models, into the providers section of your `llm-pi-ai` row, and set `GMI_API_KEY` in the environment that starts dsh. The file replaces the row's whole config, so apply it as is only when you have no other pi-ai providers. From a source checkout, inspect the composed route without starting a server:
 
 ```sh
 pnpm dsh --profile web --patch apps/cli/config/examples/gmi-cloud.overlay.yml --dump-config

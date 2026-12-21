@@ -40,9 +40,9 @@ Provider ID 是永久的，因为请求、已保存会话、模型默认值和�
 
 ### 示例：GMI Cloud
 
-GMI Cloud 的 Inference Engine 通过 OpenAI Chat Completions 提供 DeepSeek V4.1 Flash 等模型。在**自定义模型 API**表单中填写 Provider ID `gmi-cloud`、基础 URL `https://api.gmi-serving.com/v1`、OpenAI Chat Completions 协议和你的 GMI Cloud API 密钥，再添加模型 ID `deepseek-ai/DeepSeek-V4.1-Flash`。GMI Cloud 的模型 ID 区分大小写。
+GMI Cloud 的 Inference Engine 通过同一个 OpenAI Chat Completions 端点提供大量开放权重模型和闭源模型，包括 DeepSeek、Qwen、Kimi、GLM、OpenAI、Anthropic 和 Google Gemini 的模型。在**自定义模型 API**表单中填写 Provider ID `gmi-cloud`、基础 URL `https://api.gmi-serving.com/v1`、OpenAI Chat Completions 协议和你的 GMI Cloud API 密钥。然后选择**获取可用模型**，从端点列出的模型中挑选；也可以按 GMI Cloud 模型库中的 ID 手动添加，例如 `deepseek-ai/DeepSeek-V4-Flash` 或 `anthropic/claude-sonnet-4.6`。GMI Cloud 的模型 ID 区分大小写。
 
-如需直接写入 `cordis.patch.yml`，请把 [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml) 中的 `gmi-cloud` 条目复制到 `llm-pi-ai` 行的 providers 段落，并在启动 dsh 的环境中设置 `GMI_API_KEY`。该文件会替换这一行的整个 config，因此只有在没有其他 pi-ai 提供商时才可原样使用。在源码检出中，无需启动服务器即可查看合成后的路由：
+如需直接写入 `cordis.patch.yml`，请把 [gmi-cloud.overlay.yml](../../../apps/cli/config/examples/gmi-cloud.overlay.yml) 中的 `gmi-cloud` 条目（已预置一组开放权重模型和闭源模型）复制到 `llm-pi-ai` 行的 providers 段落，并在启动 dsh 的环境中设置 `GMI_API_KEY`。该文件会替换这一行的整个 config，因此只有在没有其他 pi-ai 提供商时才可原样使用。在源码检出中，无需启动服务器即可查看合成后的路由：
 
 ```sh
 pnpm dsh --profile web --patch apps/cli/config/examples/gmi-cloud.overlay.yml --dump-config

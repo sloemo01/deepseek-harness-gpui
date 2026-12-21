@@ -1,8 +1,9 @@
 /**
  * The GMI Cloud example stays config-only: the checked-in overlay must parse as
  * one llm-pi-ai patch whose gmi-cloud route the adapter accepts as a
- * serviceable hand-declared OpenAI Chat Completions route, with its key read
- * from a credential reference rather than written into the file.
+ * serviceable hand-declared OpenAI Chat Completions route serving several
+ * models, with its key read from a credential reference rather than written
+ * into the file.
  */
 
 import { resolve } from 'node:path'
@@ -31,6 +32,9 @@ describe('GMI Cloud example overlay', () => {
       baseURL: 'https://api.gmi-serving.com/v1',
     })
     expect(route?.catalogError).toBeUndefined()
+    const configured = (patch.config?.['providers'] as Record<string, { models: { id: string }[] }>)['gmi-cloud']!.models
+    expect(configured.length).toBeGreaterThan(1)
+    expect((route?.piProvider?.getModels() ?? []).map(model => model.id).sort()).toEqual(configured.map(model => model.id).sort())
     expect(route?.apiKeyEnv).toBeDefined()
     expect(JSON.stringify(patch.config)).toContain('"apiKeyEnv":"GMI_API_KEY"')
   })
