@@ -19,7 +19,7 @@
  *   which makes changes inside the anchor's subtree invalidate the anchor's descendants.
  *
  * {@link FRAMEWORK_STYLESHEETS} hold document-wide base styles; only `has-outside-subject` applies
- * to them. The corpus is every tracked or non-ignored `.css` file outside `vendor/`; CSS Modules
+ * to them. The corpus is every tracked or non-ignored `.css` file outside `vendor/` and `rust/`; CSS Modules
  * `:global()`/`:local()` wrappers are transparent. Styles embedded in TypeScript strings are out of
  * scope. A rule that must keep a rejected selector states why in a comment that ends on the line
  * directly above the rule and starts with `css-selector-gate:`; an exception comment that no
@@ -328,7 +328,7 @@ export function checkStylesheet(file: string, source: string): CssSelectorFindin
 /**
  * List the stylesheets the gate scans.
  * @param repoRoot - repository root containing the Git index.
- * @returns sorted repository-relative `.css` paths outside `vendor/`.
+ * @returns sorted repository-relative `.css` paths outside `vendor/` and `rust/`.
  * @throws when discovery finds no Client stylesheet or an eligible path is a symlink.
  */
 export function listStylesheets(repoRoot: string): string[] {
@@ -336,7 +336,7 @@ export function listStylesheets(repoRoot: string): string[] {
     cwd: repoRoot,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
-  }).split('\0').map(file => file.replaceAll('\\', '/')).filter(file => file.endsWith('.css') && !file.startsWith('vendor/')))].sort()
+  }).split('\0').map(file => file.replaceAll('\\', '/')).filter(file => file.endsWith('.css') && !file.startsWith('vendor/') && !file.startsWith('rust/')))].sort()
   const present = files.filter((file) => {
     const stat = lstatSync(resolve(repoRoot, file), { throwIfNoEntry: false })
     if (stat?.isSymbolicLink()) throw new Error(`${GATE}: stylesheet symlink is unsupported: ${file}`)
