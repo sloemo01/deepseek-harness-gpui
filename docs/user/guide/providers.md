@@ -38,6 +38,10 @@ Under **Model catalog**, choose **Fetch available models** to ask the endpoint w
 
 Discovery reads the listing formats common gateways publish, but not every endpoint answers in one of them, so treat it as a convenience rather than a guarantee: when it fails or lists nothing, add the model ids by hand and they work just the same. A built-in provider is always answered from the installed catalog, even when its base URL points at a gateway, so fetch through a custom provider to see what the gateway really serves.
 
+### Example: GMI Cloud
+
+GMI Cloud's Inference Engine serves many open-weight and closed models, including DeepSeek, Qwen, Kimi, GLM, OpenAI, Anthropic, and Google Gemini models, over one OpenAI Chat Completions endpoint. In the **Custom model API** form, enter the Provider ID `gmi-cloud`, the base URL `https://api.gmi-serving.com/v1`, the OpenAI Chat Completions protocol, and your GMI Cloud API key. Then choose **Fetch available models**, tick the models you want from the list GMI Cloud returns, choose **Update list**, and save. GMI Cloud model ids are case-sensitive.
+
 ## Select a model
 
 Configured providers appear in the model picker. Selecting a model also makes it the default for new sessions. A session that has already sent a request retains the model recorded in its own log.

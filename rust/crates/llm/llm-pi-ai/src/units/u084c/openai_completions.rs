@@ -165,7 +165,9 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
     let ant_ling = model.provider == "ant-ling" || lower.contains("api.ant-ling.com");
     let xai = model.provider == "xai" || lower.contains("api.x.ai");
     let cloudflare = model.provider.starts_with("cloudflare-") || lower.contains("cloudflare.com");
+    let gmi = model.provider == "gmi-cloud" || lower.contains("api.gmi-serving.com");
     let nonstandard = nvidia
+        || gmi
         || deepseek
         || zai
         || moonshot
@@ -179,6 +181,8 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
         || lower.contains("opencode.ai")
         || lower.contains("chutes.ai");
     let use_max_tokens = nvidia
+        // GMI Cloud passes its OpenAI models `max_completion_tokens`.
+        || (gmi && !model.id.starts_with("openai/"))
         || deepseek
         || zai
         || moonshot
@@ -2314,6 +2318,24 @@ mod tests {
                 {"role":"system","content":"Instruction one.\n\nInstruction two."},
             ])
         );
+    }
+
+    #[test]
+    fn gmi_cloud_requests_use_the_fields_its_reference_documents() {
+        let options = PiAiStreamOptions {
+            max_tokens: Some(64.0),
+            ..PiAiStreamOptions::default()
+        };
+        for (id, field) in [
+            ("moonshotai/kimi-k3", "max_tokens"),
+            ("openai/gpt-6.2-sol", "max_completion_tokens"),
+        ] {
+            let model = compat_model("gmi-cloud", id, json!({}));
+            let context = request_context(None, vec![], vec![]);
+            let body = openai_request_body(&model, &context, &options);
+            assert_eq!(body[field], json!(64));
+            assert!(body.get("store").is_none());
+        }
     }
 
     #[test]
