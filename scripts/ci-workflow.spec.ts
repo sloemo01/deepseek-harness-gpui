@@ -57,7 +57,13 @@ describe('CI workflow', () => {
     // The merge is CPU- and heap-bound; it runs on 8-vCPU pools.
     const reportRunner = String(workflowJob(ci, 'node-24-coverage-report')['runs-on'])
     expect(reportRunner).toContain("'blacksmith-8vcpu-ubuntu-2404'")
-    expect(reportRunner).toContain("'dsh-ubuntu-24-04-8core'")
+    // The 8-core label exists only in the original repository.
+    for (const [repository, runner] of [
+      ['deepseek-harness/deepseek-harness', 'dsh-ubuntu-24-04-8core'],
+      ['someone/copy', 'ubuntu-24.04'],
+    ]) {
+      expect(evaluateRunsOn(reportRunner, { vars: {}, github: { repository } })).toBe(runner)
+    }
     // The two benchmark phases run as one matrix; their report job renders after them.
     const bench = workflowJob(ci, 'node-24-bench')
     expect(bench.strategy).toEqual({
