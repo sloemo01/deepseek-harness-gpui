@@ -596,6 +596,7 @@ impl Shared {
     }
 }
 
+#[cfg(unix)]
 async fn read_events(shared: Weak<Shared>, mut reader: BufReader<tokio::net::unix::OwnedReadHalf>) {
     let mut frame = Vec::new();
     loop {
@@ -966,19 +967,29 @@ impl ProcessBackend {
 
 #[async_trait]
 impl BackendHost for ProcessBackend {
+    #[cfg(unix)]
     async fn start(&self) -> Result<(), HostFailure> {
-        #[cfg(unix)]
         let process = self
             .process
             .get_or_try_init(|| async {
                 HostProcess::spawn(&self.launch, self.generation, Some(self.on_failure.clone()))
             })
             .await?;
-        #[cfg(not(unix))]
-        let process: &HostProcess = return Err(HostFailure::Spawn(
-            "the desktop control channel is not implemented on this platform".into(),
-        ));
         process.ready().await.map(drop)
+    }
+
+    #[cfg(windows)]
+    async fn start(&self) -> Result<(), HostFailure> {
+        Err(HostFailure::Spawn(
+            "the desktop Host control channel is not available on Windows yet".into(),
+        ))
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    async fn start(&self) -> Result<(), HostFailure> {
+        Err(HostFailure::Spawn(
+            "the desktop control channel is not implemented on this platform".into(),
+        ))
     }
 
     async fn stop(&self) -> Result<(), StopError> {

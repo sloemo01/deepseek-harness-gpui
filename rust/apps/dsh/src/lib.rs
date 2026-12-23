@@ -1,7 +1,7 @@
 //! Host runtime surfaces shared by the `dsh` executable and embedded desktop shells.
 
-#[cfg(unix)]
 pub mod crashing_plugins;
+#[cfg_attr(windows, path = "desktop_windows.rs")]
 pub mod desktop;
 pub mod desktop_remote;
 pub mod runtime_boot;

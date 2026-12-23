@@ -1,14 +1,17 @@
 //! Native DSH: the browser client's GPUI UI in a macOS window, backed by the
 //! same supervised Host the desktop shells use.
 
+#[cfg(not(windows))]
 #[path = "../../dsh-gpui/src/launch.rs"]
 #[allow(dead_code)]
 mod launch;
 
 /// Writes `log` records to stderr, which the app bundle sends to its log.
 /// `DSH_LOG` picks the level (`error`, `warn`, `info`, `debug`; default `warn`).
+#[cfg(not(windows))]
 struct StderrLogger;
 
+#[cfg(not(windows))]
 impl log::Log for StderrLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.level() <= log::max_level()
@@ -58,6 +61,13 @@ fn enter_launch_script() {
     eprintln!("dsh-native: could not run {}: {error}", script.display());
 }
 
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    eprintln!("dsh-native: desktop startup is not available on Windows yet");
+    std::process::ExitCode::FAILURE
+}
+
+#[cfg(not(windows))]
 fn main() {
     #[cfg(target_os = "macos")]
     enter_launch_script();

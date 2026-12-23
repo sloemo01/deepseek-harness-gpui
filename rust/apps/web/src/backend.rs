@@ -5585,8 +5585,13 @@ impl BrowserBackend {
             backend.bind_profile(services)?;
         }
         file_uploads::connect(&backend, booted.as_ref()).await?;
+        #[cfg(target_os = "macos")]
         if let Some(services) = &booted {
             agent_terminals::connect(&backend, services);
+        }
+        #[cfg(windows)]
+        if booted.is_some() {
+            tracing::info!("agent terminal projection is not available on Windows yet");
         }
         if let (Some(owner), Some(services)) = (&backend.session_auto_resume, &booted) {
             resume_projection::connect(services, owner.clone()).await?;
@@ -10688,6 +10693,7 @@ pub(crate) mod chat_import;
 #[cfg(target_os = "macos")]
 mod agent_terminals;
 mod archive_admission;
+#[cfg(any(target_os = "macos", windows))]
 mod cua_access;
 mod cua_ptc;
 #[cfg(target_os = "macos")]
@@ -10933,7 +10939,7 @@ pub fn compose_desktop_dispatcher_with_backend(
             )));
         }
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     let services = backend.background_jobs.services.clone();
     let remote_agents = backend.agent_host.live_registry();
     let remote_backend = backend.clone();
@@ -10941,6 +10947,10 @@ pub fn compose_desktop_dispatcher_with_backend(
     let import_ready = backend.chat_import_ready.clone();
     let mut dispatcher = finish_dispatcher(dispatcher, backend, web_bridge.clone());
     cua_ptc::register(&mut dispatcher);
+    #[cfg(windows)]
+    if let Some(services) = &services {
+        cua_access::register(&mut dispatcher, services);
+    }
     #[cfg(target_os = "macos")]
     if let Some(services) = services {
         cua_access::register(&mut dispatcher, &services);
