@@ -1,0 +1,354 @@
+{
+  "better-sidebar": {
+    "memoryAfterTurn": {
+      "pids": [
+        40397,
+        40405,
+        40428,
+        40429,
+        40430
+      ],
+      "available": true,
+      "footprint_stdout_tail": "         0 B          4    ColorSync\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       128 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      87 MB          0 B       3593    __TEXT\n    0 B      32 MB          0 B         89    mapped file\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          2    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        132    guard\n    0 B        0 B          0 B       3478    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 516 MB     131 MB       112 MB      28316    TOTAL\n",
+      "totalFootprintMiB": 515.8,
+      "processes": [
+        {
+          "pid": 40405,
+          "name": "node",
+          "footprintMiB": 228.6
+        },
+        {
+          "pid": 40430,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 143.1
+        },
+        {
+          "pid": 40397,
+          "name": "dsh-native",
+          "footprintMiB": 124.8
+        },
+        {
+          "pid": 40429,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 12.5
+        },
+        {
+          "pid": 40428,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 7.2
+        }
+      ]
+    },
+    "memoryEndState": {
+      "pids": [
+        40397,
+        40405,
+        40428,
+        40429,
+        40430
+      ],
+      "available": true,
+      "footprint_stdout_tail": "       0 B          3    MALLOC_NANO\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       128 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      89 MB          0 B       3593    __TEXT\n    0 B      33 MB          0 B         93    mapped file\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          2    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        168    guard\n    0 B        0 B          0 B       3478    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 516 MB     135 MB       146 MB      28552    TOTAL\n",
+      "totalFootprintMiB": 515.8,
+      "processes": [
+        {
+          "pid": 40405,
+          "name": "node",
+          "footprintMiB": 228.6
+        },
+        {
+          "pid": 40430,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 140.7
+        },
+        {
+          "pid": 40397,
+          "name": "dsh-native",
+          "footprintMiB": 129.4
+        },
+        {
+          "pid": 40429,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 10.4
+        },
+        {
+          "pid": 40428,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 7.1
+        }
+      ]
+    },
+    "report": {
+      "backendReady": true,
+      "draftBytes": 0,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true,
+      "settingsEditable": true,
+      "themePreference": "system"
+    },
+    "pluginUnhosted": [
+      {
+        "slot": "settings.section.icon",
+        "unhosted": "pending",
+        "id": "better-sidebar",
+        "module": "dsh-better-sidebar"
+      }
+    ]
+  },
+  "plugin-hub": {
+    "memoryAfterTurn": {
+      "pids": [
+        40494,
+        40502,
+        40523,
+        40524,
+        40525
+      ],
+      "available": true,
+      "footprint_stdout_tail": "         0 B          4    ColorSync\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       128 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      87 MB          0 B       3592    __TEXT\n    0 B      30 MB          0 B         91    mapped file\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          2    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        122    guard\n    0 B        0 B          0 B       3477    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 449 MB     130 MB       121 MB      28178    TOTAL\n",
+      "totalFootprintMiB": 448.7,
+      "processes": [
+        {
+          "pid": 40502,
+          "name": "node",
+          "footprintMiB": 220.7
+        },
+        {
+          "pid": 40494,
+          "name": "dsh-native",
+          "footprintMiB": 108.7
+        },
+        {
+          "pid": 40525,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 104.6
+        },
+        {
+          "pid": 40524,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 7.7
+        },
+        {
+          "pid": 40523,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 7.2
+        }
+      ]
+    },
+    "memoryEndState": {
+      "pids": [
+        40494,
+        40502,
+        40523,
+        40524,
+        40525
+      ],
+      "available": true,
+      "footprint_stdout_tail": " B          2    tag 22\n  16 KB        0 B       160 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      89 MB          0 B       3593    __TEXT\n    0 B      39 MB          0 B        104    mapped file\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B     192 KB          0 B         10    skywalk (network) (nofootprint)\n    0 B      48 KB          0 B          3    Owned physical footprint (unmapped) (network) (nofootprint)\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          6    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        158    guard\n    0 B        0 B          0 B       3478    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 605 MB     141 MB       180 MB      28591    TOTAL\n",
+      "totalFootprintMiB": 604.8,
+      "processes": [
+        {
+          "pid": 40502,
+          "name": "node",
+          "footprintMiB": 322.0
+        },
+        {
+          "pid": 40494,
+          "name": "dsh-native",
+          "footprintMiB": 133.5
+        },
+        {
+          "pid": 40525,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 131.8
+        },
+        {
+          "pid": 40524,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 10.3
+        },
+        {
+          "pid": 40523,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 7.5
+        }
+      ]
+    },
+    "report": {
+      "backendReady": true,
+      "draftBytes": 0,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true,
+      "settingsEditable": true,
+      "themePreference": "system"
+    },
+    "pluginUnhosted": []
+  },
+  "whale-widget": {
+    "memoryAfterTurn": {
+      "pids": [
+        40297,
+        40305,
+        40328,
+        40329,
+        40330
+      ],
+      "available": true,
+      "footprint_stdout_tail": "       0 B          3    MALLOC_NANO\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       128 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B      1472 KB          2    ImageIO\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      88 MB          0 B       3600    __TEXT\n    0 B      31 MB          0 B         96    mapped file\n    0 B      11 MB          0 B         20    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        165    guard\n    0 B        0 B          0 B       3483    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 461 MB     132 MB       121 MB      28442    TOTAL\n",
+      "totalFootprintMiB": 461.3,
+      "processes": [
+        {
+          "pid": 40305,
+          "name": "node",
+          "footprintMiB": 226.3
+        },
+        {
+          "pid": 40330,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 114.3
+        },
+        {
+          "pid": 40297,
+          "name": "dsh-native",
+          "footprintMiB": 102.8
+        },
+        {
+          "pid": 40329,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 9.5
+        },
+        {
+          "pid": 40328,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 8.7
+        }
+      ]
+    },
+    "memoryEndState": {
+      "pids": [
+        40297,
+        40305,
+        40328,
+        40329,
+        40330
+      ],
+      "available": true,
+      "footprint_stdout_tail": "       0 B          3    MALLOC_NANO\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       128 KB          5    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B      1488 KB          4    ImageIO\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      90 MB          0 B       3600    __TEXT\n    0 B      40 MB          0 B        102    mapped file\n    0 B      11 MB          0 B         20    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        164    guard\n    0 B        0 B          0 B       3483    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 487 MB     143 MB       122 MB      28459    TOTAL\n",
+      "totalFootprintMiB": 487.4,
+      "processes": [
+        {
+          "pid": 40305,
+          "name": "node",
+          "footprintMiB": 226.4
+        },
+        {
+          "pid": 40297,
+          "name": "dsh-native",
+          "footprintMiB": 128.9
+        },
+        {
+          "pid": 40330,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 114.3
+        },
+        {
+          "pid": 40329,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 9.5
+        },
+        {
+          "pid": 40328,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 8.7
+        }
+      ]
+    },
+    "report": {
+      "backendReady": true,
+      "draftBytes": 0,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true,
+      "settingsEditable": true,
+      "themePreference": "system"
+    },
+    "pluginUnhosted": []
+  },
+  "_noPluginControl": {
+    "memoryAfterTurn": {
+      "pids": [
+        39883,
+        39892
+      ],
+      "available": true,
+      "footprint_stdout_tail": "      3    IOAccelerator\n 128 KB        0 B          0 B          1    Accelerate image backing stores\n 128 KB        0 B          0 B          5    IOKit\n  64 KB        0 B          0 B          2    MALLOC_NANO\n  48 KB        0 B          0 B          2    Activity Tracing\n  32 KB        0 B          0 B          2    tag 22\n  32 KB        0 B          0 B          2    os_alloc_once\n  32 KB        0 B          0 B          2    CoreGraphics\n  16 KB        0 B          0 B          1    Foundation\n  16 KB        0 B          0 B          1    ColorSync\n    0 B      87 MB          0 B       1461    __TEXT\n    0 B      14 MB          0 B         28    mapped file\n    0 B      11 MB          0 B          8    __LINKEDIT\n    0 B        0 B          0 B          2    __FONT_DATA\n    0 B        0 B          0 B          2    __CTF\n    0 B        0 B          0 B       1420    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 309 MB     113 MB       304 KB      11655    TOTAL\n",
+      "totalFootprintMiB": 308.9,
+      "processes": [
+        {
+          "pid": 39892,
+          "name": "node",
+          "footprintMiB": 219.4
+        },
+        {
+          "pid": 39883,
+          "name": "dsh-native",
+          "footprintMiB": 89.6
+        }
+      ]
+    },
+    "memoryEndState": {
+      "pids": [
+        39883,
+        39892,
+        39956,
+        39957,
+        39958
+      ],
+      "available": true,
+      "footprint_stdout_tail": "         0 B          4    ColorSync\n  48 KB        0 B          0 B          3    CoreGraphics\n  32 KB        0 B          0 B          2    CoreServices\n  32 KB        0 B          0 B          2    tag 22\n  16 KB        0 B       112 KB          4    SQLite page cache\n  16 KB        0 B          0 B          1    Foundation\n    0 B        0 B        96 KB          3    app-specific tag 1\n    0 B      89 MB          0 B       3592    __TEXT\n    0 B      29 MB          0 B         90    mapped file\n    0 B      11 MB          0 B         18    __LINKEDIT\n    0 B        0 B          0 B          1    __GLSLBUILTINS\n    0 B        0 B          0 B          5    __FONT_DATA\n    0 B        0 B          0 B          2    skywalk\n    0 B        0 B          0 B          5    __CTF\n    0 B        0 B          0 B        117    guard\n    0 B        0 B          0 B       3477    __AUTH_CONST\n    ---        ---          ---        ---    ---\n 479 MB     130 MB        75 MB      28146    TOTAL\n",
+      "totalFootprintMiB": 478.7,
+      "processes": [
+        {
+          "pid": 39892,
+          "name": "node",
+          "footprintMiB": 219.4
+        },
+        {
+          "pid": 39958,
+          "name": "com.apple.WebKit.WebContent",
+          "footprintMiB": 143.9
+        },
+        {
+          "pid": 39883,
+          "name": "dsh-native",
+          "footprintMiB": 100.2
+        },
+        {
+          "pid": 39957,
+          "name": "com.apple.WebKit.GPU",
+          "footprintMiB": 8.1
+        },
+        {
+          "pid": 39956,
+          "name": "com.apple.WebKit.Networking",
+          "footprintMiB": 7.3
+        }
+      ]
+    },
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "sessionRows": 1,
+      "settingsOpen": true
+    }
+  }
+}

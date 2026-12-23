@@ -1,0 +1,21 @@
+[package]
+name = "dsh-workspace-workspace"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-session = { path = "../../core/session" }
+dsh-prelude = { path = "../../prelude" }
+dsh-session-session-persistence = { path = "../../session/session-persistence" }
+dsh-storage-storage-domain = { path = "../../storage/storage-domain" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+icu_collator = "2.4"
+icu_locale_core = "2.4"
+
+[dev-dependencies]
+dsh-storage-storage = { path = "../../storage/storage" }
+dsh-storage-storage-json = { path = "../../storage/storage-json" }

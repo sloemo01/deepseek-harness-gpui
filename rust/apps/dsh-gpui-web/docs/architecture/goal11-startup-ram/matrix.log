@@ -1,0 +1,193 @@
+=== goal11 cell count=0 mode=compat 2026-12-09T15:32:41Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=278.0 p90=360 n=10
+  frame.first.presented    median=1226.5 p90=1296 n=10
+  input.ready              median=1148.5 p90=1235 n=10
+  focus.ready              median=1314.5 p90=1396 n=10
+  shell.live               median=1344.5 p90=1403 n=10
+  content.live             median=1359.5 p90=1445 n=10
+  content.followed         median=2596.0 p90=2680 n=10
+  client RSS (KiB)         median=179704.0 p90=179936 n=10
+  host_tree RSS (KiB)      median=156216.0 p90=156848 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=9.0 p90=10 n=10
+  frame.first.presented    median=187.5 p90=234 n=10
+  input.ready              median=171.0 p90=214 n=10
+  focus.ready              median=254.5 p90=426 n=10
+  shell.live               median=256.5 p90=431 n=10
+  content.live             median=252.5 p90=423 n=10
+  content.followed         median=842.0 p90=1008 n=10
+  client RSS (KiB)         median=180376.0 p90=180528 n=10
+  host_tree RSS (KiB)      median=156680.0 p90=157136 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=29.0 p90=50 n=10
+  frame.first.presented    median=281.5 p90=329 n=10
+  input.ready              median=230.5 p90=278 n=10
+  focus.ready              median=343.5 p90=588 n=10
+  shell.live               median=345.5 p90=595 n=10
+  content.live             median=350.5 p90=584 n=10
+  content.followed         median=1039.5 p90=1318 n=10
+  client RSS (KiB)         median=180120.0 p90=180576 n=10
+  host_tree RSS (KiB)      median=156472.0 p90=157152 n=10
+=== done count=0 mode=compat 2026-12-09T15:37:07Z ===
+=== goal11 cell count=0 mode=classifier 2026-12-09T15:37:07Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=270.0 p90=404 n=10
+  frame.first.presented    median=1182.0 p90=1313 n=10
+  input.ready              median=1113.5 p90=1258 n=10
+  focus.ready              median=1280.5 p90=1399 n=10
+  shell.live               median=1306.0 p90=1401 n=10
+  content.live             median=1298.5 p90=1421 n=10
+  content.followed         median=2505.0 p90=2597 n=10
+  client RSS (KiB)         median=179712.0 p90=180000 n=10
+  host_tree RSS (KiB)      median=156664.0 p90=157152 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=8.0 p90=9 n=10
+  frame.first.presented    median=190.5 p90=210 n=10
+  input.ready              median=174.0 p90=188 n=10
+  focus.ready              median=244.5 p90=261 n=10
+  shell.live               median=246.5 p90=263 n=10
+  content.live             median=242.0 p90=257 n=10
+  content.followed         median=805.5 p90=869 n=10
+  client RSS (KiB)         median=180584.0 p90=180864 n=10
+  host_tree RSS (KiB)      median=156960.0 p90=157136 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=28.0 p90=31 n=10
+  frame.first.presented    median=274.0 p90=283 n=10
+  input.ready              median=225.0 p90=227 n=10
+  focus.ready              median=429.0 p90=526 n=10
+  shell.live               median=433.0 p90=532 n=10
+  content.live             median=425.5 p90=521 n=10
+  content.followed         median=1088.5 p90=1185 n=10
+  client RSS (KiB)         median=179848.0 p90=180384 n=10
+  host_tree RSS (KiB)      median=156400.0 p90=156944 n=10
+=== done count=0 mode=classifier 2026-12-09T15:41:32Z ===
+=== goal11 cell count=50 mode=compat 2026-12-09T15:41:32Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=232.5 p90=309 n=10
+  frame.first.presented    median=1045.5 p90=1240 n=10
+  input.ready              median=999.5 p90=1172 n=10
+  focus.ready              median=1127.0 p90=1334 n=10
+  shell.live               median=1128.5 p90=1451 n=10
+  content.live             median=1146.0 p90=1330 n=10
+  content.followed         median=2240.0 p90=2551 n=10
+  client RSS (KiB)         median=180928.0 p90=181232 n=10
+  host_tree RSS (KiB)      median=156576.0 p90=157328 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=8.0 p90=9 n=10
+  frame.first.presented    median=192.0 p90=198 n=10
+  input.ready              median=173.0 p90=179 n=10
+  focus.ready              median=246.0 p90=438 n=10
+  shell.live               median=247.5 p90=442 n=10
+  content.live             median=243.0 p90=435 n=10
+  content.followed         median=838.5 p90=1035 n=10
+  client RSS (KiB)         median=181992.0 p90=182320 n=10
+  host_tree RSS (KiB)      median=156608.0 p90=157664 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=27.0 p90=28 n=10
+  frame.first.presented    median=272.0 p90=280 n=10
+  input.ready              median=221.5 p90=235 n=10
+  focus.ready              median=332.5 p90=514 n=10
+  shell.live               median=334.0 p90=520 n=10
+  content.live             median=335.0 p90=510 n=10
+  content.followed         median=1002.5 p90=1144 n=10
+  client RSS (KiB)         median=181920.0 p90=182176 n=10
+  host_tree RSS (KiB)      median=156720.0 p90=157360 n=10
+=== done count=50 mode=compat 2026-12-09T15:45:57Z ===
+=== goal11 cell count=50 mode=classifier 2026-12-09T15:45:57Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=320.5 p90=416 n=10
+  frame.first.presented    median=1344.0 p90=1395 n=10
+  input.ready              median=1280.5 p90=1325 n=10
+  focus.ready              median=1435.5 p90=1488 n=10
+  shell.live               median=1468.5 p90=1590 n=10
+  content.live             median=1455.5 p90=1566 n=10
+  content.followed         median=2744.0 p90=2863 n=10
+  client RSS (KiB)         median=181088.0 p90=181248 n=10
+  host_tree RSS (KiB)      median=156904.0 p90=157344 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=8.0 p90=9 n=10
+  frame.first.presented    median=202.5 p90=207 n=10
+  input.ready              median=183.5 p90=188 n=10
+  focus.ready              median=258.0 p90=454 n=10
+  shell.live               median=260.5 p90=459 n=10
+  content.live             median=255.5 p90=451 n=10
+  content.followed         median=889.0 p90=1077 n=10
+  client RSS (KiB)         median=181872.0 p90=182240 n=10
+  host_tree RSS (KiB)      median=156632.0 p90=157088 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=27.0 p90=31 n=10
+  frame.first.presented    median=287.0 p90=299 n=10
+  input.ready              median=236.0 p90=251 n=10
+  focus.ready              median=364.0 p90=554 n=10
+  shell.live               median=366.5 p90=559 n=10
+  content.live             median=360.5 p90=550 n=10
+  content.followed         median=1076.0 p90=1271 n=10
+  client RSS (KiB)         median=181800.0 p90=182384 n=10
+  host_tree RSS (KiB)      median=157224.0 p90=157600 n=10
+=== done count=50 mode=classifier 2026-12-09T15:50:24Z ===
+=== goal11 cell count=500 mode=compat 2026-12-09T15:50:24Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=283.5 p90=388 n=10
+  frame.first.presented    median=1174.5 p90=1300 n=10
+  input.ready              median=1116.5 p90=1242 n=10
+  focus.ready              median=1243.5 p90=1392 n=10
+  shell.live               median=1383.0 p90=1420 n=10
+  content.live             median=1323.0 p90=1410 n=10
+  content.followed         median=2640.0 p90=2762 n=10
+  client RSS (KiB)         median=192448.0 p90=192688 n=10
+  host_tree RSS (KiB)      median=159408.0 p90=160064 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=8.5 p90=12 n=10
+  frame.first.presented    median=207.0 p90=221 n=10
+  input.ready              median=188.0 p90=203 n=10
+  focus.ready              median=258.5 p90=296 n=10
+  shell.live               median=260.5 p90=299 n=10
+  content.live             median=255.5 p90=294 n=10
+  content.followed         median=944.0 p90=1009 n=10
+  client RSS (KiB)         median=193232.0 p90=193520 n=10
+  host_tree RSS (KiB)      median=159616.0 p90=159968 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=25.0 p90=31 n=10
+  frame.first.presented    median=275.0 p90=296 n=10
+  input.ready              median=226.0 p90=243 n=10
+  focus.ready              median=346.5 p90=514 n=10
+  shell.live               median=348.5 p90=520 n=10
+  content.live             median=353.5 p90=507 n=10
+  content.followed         median=1096.0 p90=1232 n=10
+  client RSS (KiB)         median=193728.0 p90=194400 n=10
+  host_tree RSS (KiB)      median=159624.0 p90=160064 n=10
+=== done count=500 mode=compat 2026-12-09T15:54:51Z ===
+=== goal11 cell count=500 mode=classifier 2026-12-09T15:54:51Z ===
+supervised / release / cold (milliseconds):
+  process.start            median=262.5 p90=476 n=10
+  frame.first.presented    median=1186.0 p90=1497 n=10
+  input.ready              median=1126.5 p90=1432 n=10
+  focus.ready              median=1272.0 p90=1590 n=10
+  shell.live               median=1380.0 p90=1592 n=10
+  content.live             median=1284.5 p90=1615 n=10
+  content.followed         median=2515.0 p90=3264 n=10
+  client RSS (KiB)         median=192216.0 p90=192624 n=10
+  host_tree RSS (KiB)      median=157808.0 p90=159936 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=9.0 p90=10 n=10
+  frame.first.presented    median=214.0 p90=228 n=10
+  input.ready              median=195.0 p90=205 n=10
+  focus.ready              median=277.5 p90=445 n=10
+  shell.live               median=280.0 p90=451 n=10
+  content.live             median=275.5 p90=442 n=10
+  content.followed         median=988.5 p90=1097 n=10
+  client RSS (KiB)         median=193096.0 p90=193344 n=10
+  host_tree RSS (KiB)      median=159680.0 p90=160336 n=10
+supervised / release / first-after-update (milliseconds):
+  process.start            median=28.0 p90=29 n=10
+  frame.first.presented    median=304.0 p90=350 n=10
+  input.ready              median=244.5 p90=258 n=10
+  focus.ready              median=362.5 p90=632 n=10
+  shell.live               median=364.0 p90=637 n=10
+  content.live             median=367.0 p90=626 n=10
+  content.followed         median=1133.0 p90=1344 n=10
+  client RSS (KiB)         median=193568.0 p90=194016 n=10
+  host_tree RSS (KiB)      median=159568.0 p90=160048 n=10
+=== done count=500 mode=classifier 2026-12-09T15:59:18Z ===
+goal11 matrix complete

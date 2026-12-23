@@ -1,0 +1,12 @@
+[package]
+name = "dsh-sandbox-sandbox-local"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-sandbox-sandbox = { path = "../sandbox" }
+dsh-sandbox-sandbox-windows-acl = { path = "../sandbox-windows-acl" }
+rand = "0.9"

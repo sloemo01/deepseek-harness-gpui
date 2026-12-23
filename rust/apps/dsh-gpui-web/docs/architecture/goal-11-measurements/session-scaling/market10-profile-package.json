@@ -1,0 +1,34 @@
+{
+  "name": "dsh-profile-desktop",
+  "private": true,
+  "dependencies": {
+    "@aaayeaaa-p1ws/dsh-plugin-auto-update": "github:aaayeaaa-p1ws/dsh-plugin-auto-update",
+    "@local/kards-pilot": "github:acae2w3/dsh-kards-pilot",
+    "@srelka/dsh-ultracode": "github:srelka/dsh-ultracode",
+    "dsh-gate": "github:borui1757-cmd/dsh-gate",
+    "dsh-init-command": "github:littlefishstars/dsh-init-command",
+    "dsh-marktext": "github:roland0511/dsh-marktext",
+    "dsh-our-free-model": "github:ebony-vinyl/dsh-our-free-model",
+    "dsh-plugin": "github:dshplugin/dsh-plugin-hub",
+    "dsh-wei-sitecontrol": "github:todaywei/dsh-wei-sitecontrol",
+    "dxkjailbreak": "github:pugyy/dxkjailbreak"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@local/kards-pilot",
+        "dxkjailbreak",
+        "@srelka/dsh-ultracode",
+        "dsh-plugin",
+        "dsh-marktext",
+        "dsh-our-free-model",
+        "@aaayeaaa-p1ws/dsh-plugin-auto-update",
+        "dsh-init-command",
+        "dsh-wei-sitecontrol",
+        "dsh-gate"
+      ]
+    }
+  }
+}

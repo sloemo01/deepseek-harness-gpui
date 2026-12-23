@@ -1,0 +1,89 @@
+const THINK_ICON = <IconThinkOutlineRegular size={14} />
+
+function firstLine(text: string): string {
+  const newline = text.indexOf('\n')
+  return newline === -1 ? text : text.slice(0, newline)
+}
+
+function latestCompletedParagraphFirstLine(text: string): string {
+  let summary = ''
+  let paragraphStart = 0
+  const separator = /\r?\n(?:[\t ]*\r?\n)+/g
+  while (true) {
+    const nextParagraph = separator.exec(text)
+    const paragraphEnd = nextParagraph === null ? text.length
+      : nextParagraph.index + nextParagraph[0].indexOf('\n')
+    const newline = text.indexOf('\n', paragraphStart)
+    if (newline !== -1 && newline <= paragraphEnd) {
+      const candidate = text.slice(paragraphStart, newline).trim()
+      if (candidate !== '') summary = candidate
+    }
+    if (nextParagraph === null) return summary
+    paragraphStart = nextParagraph.index + nextParagraph[0].length
+  }
+}
+
+export const ReasoningRow = memo(function ReasoningRow({
+  text: rawText, running, textInteractionSource = false, usePresentation, useDisclosure, renderSlot, t,
+}: {
+  text: string
+  running: boolean
+  textInteractionSource?: boolean
+  useDisclosure: UseDisclosure
+  usePresentation: UsePresentation
+  t: ChatViewSlotProps['t']
+} & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
+  const { expanded, toggle } = useDisclosure()
+  const { text, hidden } = useMemo(() => {
+    const text = reasoningText(rawText)
+    return { text, hidden: text !== rawText && text.trim() === '' }
+  }, [rawText])
+  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+  const preview = usePresentation(policy => !expanded && summary !== ''
+    && (running || policy.settledReasoningPreview))
+  const collapsedContent = useMemo(() => (
+    <>
+      <span className={css.separator} data-shimmer-decoration aria-hidden />
+      <span className={css.summary} data-streaming={running || undefined}>
+        <span className={css.summaryText}>
+          <TextShimmer>{summary}</TextShimmer>
+        </span>
+      </span>
+    </>
+  ), [running, summary])
+  const content = useMemo(() => expanded ? (
+    <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
+      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+    </div>
+  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+
+  if (hidden) return null
+
+  return (
+    <div
+      className={css.root}
+      data-variant="think"
+      data-state={running ? 'running' : 'ok'}
+      data-expanded={expanded || undefined}
+      data-preview={preview || undefined}
+    >
+      {running && <span className={a11yCss.visuallyHidden}>{t('row.running')}</span>}
+      <DisclosureRow
+        rowClassName={css.row}
+        leadingClassName={css.leading}
+        titleClassName={css.title}
+        icon={THINK_ICON}
+        title={t('message.think')}
+        running={running}
+        open={expanded}
+        expandable
+        expandOnRowClick
+        onToggle={toggle}
+        collapsedContent={collapsedContent}
+      >
+        {content}
+      </DisclosureRow>
+    </div>
+  )
+})

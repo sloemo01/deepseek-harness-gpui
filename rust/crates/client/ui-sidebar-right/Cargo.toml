@@ -1,0 +1,14 @@
+[package]
+name = "dsh-client-ui-sidebar-right"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-client-ui-dockkit = { path = "../ui-dockkit" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+indexmap = "2"

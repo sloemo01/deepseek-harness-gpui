@@ -1,0 +1,27 @@
+[package]
+name = "dsh-client-remote-connection"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+default = ["client"]
+client = ["dep:dsh-ui-prelude", "dep:dsh-client-store"]
+
+[dependencies]
+web-time = "1"
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude", optional = true }
+dsh-client-store = { path = "../store", optional = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = "0.22"
+rand = "0.9"
+sha2 = "0.10"
+hmac = "0.12"
+chrono = { workspace = true }
+uuid = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }

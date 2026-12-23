@@ -1,0 +1,17 @@
+[package]
+name = "dsh-feedback-command-feedback"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-session = { path = "../../core/session" }
+dsh-identity-anonymous-user-id = { path = "../../identity/anonymous-user-id" }
+dsh-interaction-commands = { path = "../../interaction/commands" }
+dsh-prelude = { path = "../../prelude" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true

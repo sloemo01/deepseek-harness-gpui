@@ -1,0 +1,21 @@
+[package]
+name = "dsh-client-file-upload"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+bytes.workspace = true
+reqwest.workspace = true
+base64 = "0.22"

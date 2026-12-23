@@ -1,0 +1,11 @@
+[package]
+name = "dsh-session-session-format-v3-to-v4"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-session-session-format = { path = "../session-format" }
+dsh-session-session-format-v1-to-v2 = { path = "../session-format-v1-to-v2" }
+dsh-prelude = { path = "../../prelude" }

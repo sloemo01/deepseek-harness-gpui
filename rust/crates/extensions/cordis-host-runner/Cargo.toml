@@ -1,0 +1,13 @@
+[package]
+name = "dsh-extensions-cordis-host-runner"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+regex = "1"
+dsh-prelude = { path = "../../prelude" }

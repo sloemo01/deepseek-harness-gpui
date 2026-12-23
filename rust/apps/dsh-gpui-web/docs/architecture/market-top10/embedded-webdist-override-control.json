@@ -1,0 +1,41 @@
+{
+  "defaultEmbedded": {
+    "urlObserved": "http://127.0.0.1:30023/?token=5xnAFbtdMukaPsW7pvYjREpDxlwKMKYpZuWLSpsRbgQ",
+    "processExit": null,
+    "/gpui/plugin-runtime.html": {
+      "status": 404,
+      "bytes": 0,
+      "error": "HTTP Error 404: Not Found"
+    },
+    "/gpui/plugin-runtime/plugin-runtime-C-PHAvHp.js": {
+      "status": 404,
+      "bytes": 0,
+      "error": "HTTP Error 404: Not Found"
+    },
+    "/plugins-boot.json": {
+      "status": 401,
+      "bytes": 12,
+      "error": "HTTP Error 401: Unauthorized"
+    }
+  },
+  "embeddedWithCorrectWebDistOverride": {
+    "urlObserved": "http://127.0.0.1:30023/?token=ftAFeUZ-dM--jVseREent0FhHsgQeU0ATF8_qO_tf4s",
+    "processExit": null,
+    "/gpui/plugin-runtime.html": {
+      "status": 401,
+      "bytes": 12,
+      "error": "HTTP Error 401: Unauthorized"
+    },
+    "/gpui/plugin-runtime/plugin-runtime-C-PHAvHp.js": {
+      "status": 200,
+      "bytes": 2009260,
+      "contentType": "text/javascript; charset=utf-8"
+    },
+    "/plugins-boot.json": {
+      "status": 401,
+      "bytes": 12,
+      "error": "HTTP Error 401: Unauthorized"
+    }
+  },
+  "note": "The override sets DSH_WEB_DIST to Contents/Resources/web-dist before launching the otherwise unchanged embedded-Host packaged app. The HTML 401 in this direct unauthenticated probe means the route now exists but rejects the probe; the decisive asset result is the packaged JS changing from 404/0 to 200/2009260 bytes."
+}

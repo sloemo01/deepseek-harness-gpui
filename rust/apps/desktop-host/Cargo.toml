@@ -1,0 +1,10 @@
+[package]
+name = "dsh-app-desktop-host"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-host = { path = "../../crates/host", default-features = false }
+dsh-prelude = { path = "../../crates/prelude" }

@@ -1,0 +1,345 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: false
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@aaayeaaa-p1ws/dsh-plugin-auto-update':
+        specifier: github:aaayeaaa-p1ws/dsh-plugin-auto-update
+        version: https://codeload.github.com/aaayeaaa-p1ws/dsh-plugin-auto-update/tar.gz/5f03c4a430cfa721c043151912fd0dafde77192f
+      '@local/kards-pilot':
+        specifier: github:acae2w3/dsh-kards-pilot
+        version: https://codeload.github.com/acae2w3/dsh-kards-pilot/tar.gz/1535ab3f40d12c6aded67454d5960d54616d2bf8
+      '@srelka/dsh-ultracode':
+        specifier: github:srelka/dsh-ultracode
+        version: https://codeload.github.com/srelka/dsh-ultracode/tar.gz/89777a903e5357269b031079f01444239e4dee47
+      dsh-gate:
+        specifier: github:borui1757-cmd/dsh-gate
+        version: https://codeload.github.com/borui1757-cmd/dsh-gate/tar.gz/aebae2a5d63b4dd925cb49c696c2165297b1dffa
+      dsh-init-command:
+        specifier: github:littlefishstars/dsh-init-command
+        version: https://codeload.github.com/littlefishstars/dsh-init-command/tar.gz/f82894fbb3d6c52c085d48f5af887ac6984caf6f
+      dsh-marktext:
+        specifier: github:roland0511/dsh-marktext
+        version: https://codeload.github.com/roland0511/dsh-marktext/tar.gz/24bd16235d9392a8dfe8215441d3ca026b216116
+      dsh-our-free-model:
+        specifier: github:ebony-vinyl/dsh-our-free-model
+        version: https://codeload.github.com/ebony-vinyl/dsh-our-free-model/tar.gz/2d2ae9103632aee3644f51aa50db75aedc69e69f(@deepseek-ai/schemastery@3.19.0)
+      dsh-plugin:
+        specifier: github:dshplugin/dsh-plugin-hub
+        version: https://codeload.github.com/dshplugin/dsh-plugin-hub/tar.gz/bfb21486df8daa7a5c984b4bfc7a03f33c781713
+      dsh-wei-sitecontrol:
+        specifier: github:todaywei/dsh-wei-sitecontrol
+        version: https://codeload.github.com/todaywei/dsh-wei-sitecontrol/tar.gz/c42d1d7d996877242bb3f024feca88099c7e1f6f
+      dxkjailbreak:
+        specifier: github:pugyy/dxkjailbreak
+        version: https://codeload.github.com/pugyy/dxkjailbreak/tar.gz/ce633f7b5f9336ba04b80edb5a57c738fdbf4f4f
+
+packages:
+
+  '@aaayeaaa-p1ws/dsh-plugin-auto-update@https://codeload.github.com/aaayeaaa-p1ws/dsh-plugin-auto-update/tar.gz/5f03c4a430cfa721c043151912fd0dafde77192f':
+    resolution: {gitHosted: true, integrity: sha512-sgBS47BwwWzxxFkXJFd4enkPtTFM0MonXEHtlPvr6TkxB1VZDZFUz9DKdb80aZY1yMRB8+9PPcxYINF/MqywyQ==, tarball: https://codeload.github.com/aaayeaaa-p1ws/dsh-plugin-auto-update/tar.gz/5f03c4a430cfa721c043151912fd0dafde77192f}
+    version: 1.1.2
+    engines: {node: '>=20'}
+
+  '@deepseek-ai/cosmokit@1.9.0':
+    resolution: {integrity: sha512-5O1S53mZiJyZYcvxxD0Qv1EY7qFPSxbGyD8CbVK6gw7W9FvcXZj2YIX1ZkOqyQQ3Xt2rFkZDHJv0+V3Zmmp8CA==}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    resolution: {integrity: sha512-bDXoYQa7ghAhmdYD5VPlzKxEzJV/aKkz5l4V5h1u06z8GAPN1ROewSjvR9WiXhpa52E9fng8lpH5QdCRIQgnyQ==}
+
+  '@local/kards-pilot@https://codeload.github.com/acae2w3/dsh-kards-pilot/tar.gz/1535ab3f40d12c6aded67454d5960d54616d2bf8':
+    resolution: {gitHosted: true, integrity: sha512-vsYxZlDbTT7er1k7gdLgHcih/brYVwwbF5fDiKC8F67Qfh8wj6h6NkxTYPt7IGNqL9wvnoVOmTgUqCF0qPAL6A==, tarball: https://codeload.github.com/acae2w3/dsh-kards-pilot/tar.gz/1535ab3f40d12c6aded67454d5960d54616d2bf8}
+    version: 0.1.0
+
+  '@srelka/dsh-ultracode@https://codeload.github.com/srelka/dsh-ultracode/tar.gz/89777a903e5357269b031079f01444239e4dee47':
+    resolution: {gitHosted: true, integrity: sha512-1H2+odcQdAsgwJTA8gWUPMIKmfb44Ftv67wvtcn/YtVPckpmv60ReqPNRdtkD1mzlDoInxcH2fV/ArPSw2jMtQ==, tarball: https://codeload.github.com/srelka/dsh-ultracode/tar.gz/89777a903e5357269b031079f01444239e4dee47}
+    version: 1.6.0
+    engines: {dsh: '>=0.2.1-rc.2 <0.3.0-0'}
+
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  acorn@8.19.0:
+    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
+  asn1@0.2.6:
+    resolution: {integrity: sha512-ix/FxPn0MDjeyJ7i/yoHGFt/EX6LyNbxSEhPPXODPL+KB0VPk86UYfL0lMdy+KCnv+fmvIzySwaK5COwqVbWTQ==}
+
+  async-lock@1.5.0:
+    resolution: {integrity: sha512-JgULma1mWaHlyJ67lvicyel5Cq+k55bXafE0gyvJBdHkH0vdE/IGGDF1glNyRInisNS6pZL2oho96S6Hw68kfQ==}
+
+  bcrypt-pbkdf@1.0.2:
+    resolution: {integrity: sha512-qeFIXtP4MSoi6NLqO12WfqARWWuCKi2Rn/9hJLEmtB5yTNr9DqFWkJRCf2qShWzPeAMRnOgCrq0sg/KLv5ES9w==}
+
+  buildcheck@0.0.7:
+    resolution: {integrity: sha512-lHblz4ahamxpTmnsk+MNTRWsjYKv965MwOrSJyeD588rR3Jcu7swE+0wN5F+PbL5cjgu/9ObkhfzEPuofEMwLA==}
+    engines: {node: '>=10.0.0'}
+
+  clean-git-ref@2.0.1:
+    resolution: {integrity: sha512-bLSptAy2P0s6hU4PzuIMKmMJJSE6gLXGH1cntDu7bWJUksvuM+7ReOK61mozULErYvP6a15rnYl0zFDef+pyPw==}
+
+  cpu-features@0.0.10:
+    resolution: {integrity: sha512-9IkYqtX3YHPCzoVg1Py+o9057a3i0fp7S530UWokCSaFVTc7CwXPRiOjRjBQQ18ZCNafx78YfnG+HALxtVmOGA==}
+    engines: {node: '>=10.0.0'}
+
+  crc-32@1.2.2:
+    resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
+    engines: {node: '>=0.8'}
+    hasBin: true
+
+  decompress-response@6.0.0:
+    resolution: {integrity: sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ==}
+    engines: {node: '>=10'}
+
+  diff3@0.0.3:
+    resolution: {integrity: sha512-iSq8ngPOt0K53A6eVr4d5Kn6GNrM2nQZtC740pzIriHtn4pOQ2lyzEXQMBeVcWERN0ye7fhBsk9PbLLQOnUx/g==}
+
+  dsh-gate@https://codeload.github.com/borui1757-cmd/dsh-gate/tar.gz/aebae2a5d63b4dd925cb49c696c2165297b1dffa:
+    resolution: {gitHosted: true, integrity: sha512-mC4et97J4NMQ60WluLu5WoiYSXt2T8kuPVTZo0DBBk2Mn8SqBs4aqyw09ovYBoR7b8zxSjvJKLAv7Ho/+xzrlw==, tarball: https://codeload.github.com/borui1757-cmd/dsh-gate/tar.gz/aebae2a5d63b4dd925cb49c696c2165297b1dffa}
+    version: 0.1.0
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@deepseek-ai/dsh-tools': '*'
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-tools':
+        optional: true
+
+  dsh-init-command@https://codeload.github.com/littlefishstars/dsh-init-command/tar.gz/f82894fbb3d6c52c085d48f5af887ac6984caf6f:
+    resolution: {gitHosted: true, integrity: sha512-le28uY1dBT75mo7QDKcMUAN76bDmnn4hMvbiAYIz14dgnshgguv+PQfJ+wdKv0gArId09azv6qO3OWdH0IYl3w==, tarball: https://codeload.github.com/littlefishstars/dsh-init-command/tar.gz/f82894fbb3d6c52c085d48f5af887ac6984caf6f}
+    version: 0.1.0
+
+  dsh-marktext@https://codeload.github.com/roland0511/dsh-marktext/tar.gz/24bd16235d9392a8dfe8215441d3ca026b216116:
+    resolution: {gitHosted: true, integrity: sha512-0EUIDyoBhlYL9glHIxj4NALi8SURWl5YzikH3GAdXnGFPJYSgEuCjSlv57KmZLtiLGYRfInQPtQpPtLod7BzcQ==, tarball: https://codeload.github.com/roland0511/dsh-marktext/tar.gz/24bd16235d9392a8dfe8215441d3ca026b216116}
+    version: 0.1.18
+    engines: {node: '>=20'}
+
+  dsh-our-free-model@https://codeload.github.com/ebony-vinyl/dsh-our-free-model/tar.gz/2d2ae9103632aee3644f51aa50db75aedc69e69f:
+    resolution: {gitHosted: true, integrity: sha512-9Akv5vlPXr5TyW0br6e8uZ5rGr2vNmchPy/ihCH8YrwHjR7vNI9QQLmyVgMLmn+K94UhiTK56Oh1G8P9pL5KRA==, tarball: https://codeload.github.com/ebony-vinyl/dsh-our-free-model/tar.gz/2d2ae9103632aee3644f51aa50db75aedc69e69f}
+    version: 3.0.1
+    engines: {node: ^22.19.0 || >=24.0.0}
+    peerDependencies:
+      '@deepseek-ai/cordis': ^4.0.2
+      '@deepseek-ai/dsh-commands': ^0.1.2-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-rc.1
+      '@deepseek-ai/dsh-credentials': ^0.1.2-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-rc.1
+      '@deepseek-ai/dsh-llm': ^0.1.2-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-rc.1
+      '@deepseek-ai/schemastery': ^3.18.4
+
+  dsh-plugin@https://codeload.github.com/dshplugin/dsh-plugin-hub/tar.gz/bfb21486df8daa7a5c984b4bfc7a03f33c781713:
+    resolution: {gitHosted: true, integrity: sha512-IeVnPj9WTzZfIi5W69y4yOPyk6YS20j6Pko7ClrJgGYRoi0rERfa/lZ3/isfHAEdBjmAEaGvdgdnhaycbvs96w==, tarball: https://codeload.github.com/dshplugin/dsh-plugin-hub/tar.gz/bfb21486df8daa7a5c984b4bfc7a03f33c781713}
+    version: 2.4.4
+    engines: {node: '>=22.6'}
+    peerDependencies:
+      '@deepseek-ai/cordis': 4.0.1
+    peerDependenciesMeta:
+      '@deepseek-ai/cordis':
+        optional: true
+
+  dsh-wei-sitecontrol@https://codeload.github.com/todaywei/dsh-wei-sitecontrol/tar.gz/c42d1d7d996877242bb3f024feca88099c7e1f6f:
+    resolution: {gitHosted: true, integrity: sha512-KMRKYAU2slPZleblwRthgXosyemz4hAkGTy3gyzkYg0Zoxx/+cnqVcCBsmsd25Td6lFwHzI1aXRZg1S3fYOeZg==, tarball: https://codeload.github.com/todaywei/dsh-wei-sitecontrol/tar.gz/c42d1d7d996877242bb3f024feca88099c7e1f6f}
+    version: 0.1.0
+    engines: {node: '>=20'}
+
+  dxkjailbreak@https://codeload.github.com/pugyy/dxkjailbreak/tar.gz/ce633f7b5f9336ba04b80edb5a57c738fdbf4f4f:
+    resolution: {gitHosted: true, integrity: sha512-KcGGzJwuqjA1sYJf71DANGYxwGF4VfX9ribOfpqolBPBzsfqeluu5lfDsU+vgiDKlJF1tRl1Fv59dSzAOjXE5A==, tarball: https://codeload.github.com/pugyy/dxkjailbreak/tar.gz/ce633f7b5f9336ba04b80edb5a57c738fdbf4f4f}
+    version: 1.4.3
+    engines: {node: '>=22.19.0 <23 || >=24.0.0'}
+    hasBin: true
+    peerDependencies:
+      '@deepseek-ai/cordis': ^4.0.1
+
+  ignore@5.3.2:
+    resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
+    engines: {node: '>= 4'}
+
+  isomorphic-git@1.45.6:
+    resolution: {integrity: sha512-yBXQhYinG0BQ04KuGl4wTQ6fZKjFQ4prVmpHJeIXyfZlTl1Y3KMjqFyMOuxnmSGak0/OCWXRZi4P0OyGQPCQ5Q==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+  mimic-response@3.1.0:
+    resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
+    engines: {node: '>=10'}
+
+  minimist@1.2.8:
+    resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
+
+  minimisted@2.0.1:
+    resolution: {integrity: sha512-1oPjfuLQa2caorJUM8HV8lGgWCc0qqAO1MNv/k05G4qslmsndV/5WdNZrqCiyqiz3wohia2Ij2B7w2Dr7/IyrA==}
+
+  nan@2.30.0:
+    resolution: {integrity: sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==}
+
+  once@1.4.0:
+    resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
+
+  pako@1.0.11:
+    resolution: {integrity: sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==}
+
+  pify@4.0.1:
+    resolution: {integrity: sha512-uB80kBFb/tfd68bVleG9T5GGsGPjJrLAUpR5PZIrhBnIaRTQRjqdJSsIKkOP6OAIFbj7GOrcudc5pNjZ+geV2g==}
+    engines: {node: '>=6'}
+
+  safer-buffer@2.1.2:
+    resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
+
+  simple-concat@1.0.1:
+    resolution: {integrity: sha512-cSFtAPtRhljv69IK0hTVZQ+OfE9nePi/rtJmw5UjHeVyVroEqJXP1sFztKUy1qU+xvz3u/sfYJLa947b7nAN2Q==}
+
+  simple-get@4.0.1:
+    resolution: {integrity: sha512-brv7p5WgH0jmQJr1ZDDfKDOSeWWg+OVypG99A/5vYGPqJ6pxiaHLy8nxtFjBA7oMa01ebA9gfh1uMCFqOuXxvA==}
+
+  ssh2@1.17.0:
+    resolution: {integrity: sha512-wPldCk3asibAjQ/kziWQQt1Wh3PgDFpC0XpwclzKcdT1vql6KeYxf5LIt4nlFkUeR8WuphYMKqUA56X4rjbfgQ==}
+    engines: {node: '>=10.16.0'}
+
+  tweetnacl@0.14.5:
+    resolution: {integrity: sha512-KXXFFdAbFXY4geFIwoyNK+f5Z1b7swfXABfL7HXCmoIWMKU3dmS26672A4EeQtDzLKy7SXmfBu51JolvEKwtGA==}
+
+  wrappy@1.0.2:
+    resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
+
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
+  zod@4.6.6:
+    resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
+
+snapshots:
+
+  '@aaayeaaa-p1ws/dsh-plugin-auto-update@https://codeload.github.com/aaayeaaa-p1ws/dsh-plugin-auto-update/tar.gz/5f03c4a430cfa721c043151912fd0dafde77192f': {}
+
+  '@deepseek-ai/cosmokit@1.9.0': {}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    dependencies:
+      '@deepseek-ai/cosmokit': 1.9.0
+      '@standard-schema/spec': 1.1.0
+
+  '@local/kards-pilot@https://codeload.github.com/acae2w3/dsh-kards-pilot/tar.gz/1535ab3f40d12c6aded67454d5960d54616d2bf8': {}
+
+  '@srelka/dsh-ultracode@https://codeload.github.com/srelka/dsh-ultracode/tar.gz/89777a903e5357269b031079f01444239e4dee47':
+    dependencies:
+      acorn: 8.19.0
+      zod: 4.6.6
+
+  '@standard-schema/spec@1.1.0': {}
+
+  acorn@8.19.0: {}
+
+  asn1@0.2.6:
+    dependencies:
+      safer-buffer: 2.1.2
+
+  async-lock@1.5.0: {}
+
+  bcrypt-pbkdf@1.0.2:
+    dependencies:
+      tweetnacl: 0.14.5
+
+  buildcheck@0.0.7:
+    optional: true
+
+  clean-git-ref@2.0.1: {}
+
+  cpu-features@0.0.10:
+    dependencies:
+      buildcheck: 0.0.7
+      nan: 2.30.0
+    optional: true
+
+  crc-32@1.2.2: {}
+
+  decompress-response@6.0.0:
+    dependencies:
+      mimic-response: 3.1.0
+
+  diff3@0.0.3: {}
+
+  dsh-gate@https://codeload.github.com/borui1757-cmd/dsh-gate/tar.gz/aebae2a5d63b4dd925cb49c696c2165297b1dffa: {}
+
+  dsh-init-command@https://codeload.github.com/littlefishstars/dsh-init-command/tar.gz/f82894fbb3d6c52c085d48f5af887ac6984caf6f: {}
+
+  dsh-marktext@https://codeload.github.com/roland0511/dsh-marktext/tar.gz/24bd16235d9392a8dfe8215441d3ca026b216116: {}
+
+  dsh-our-free-model@https://codeload.github.com/ebony-vinyl/dsh-our-free-model/tar.gz/2d2ae9103632aee3644f51aa50db75aedc69e69f(@deepseek-ai/schemastery@3.19.0):
+    dependencies:
+      '@deepseek-ai/schemastery': 3.19.0
+
+  dsh-plugin@https://codeload.github.com/dshplugin/dsh-plugin-hub/tar.gz/bfb21486df8daa7a5c984b4bfc7a03f33c781713: {}
+
+  dsh-wei-sitecontrol@https://codeload.github.com/todaywei/dsh-wei-sitecontrol/tar.gz/c42d1d7d996877242bb3f024feca88099c7e1f6f:
+    dependencies:
+      isomorphic-git: 1.45.6
+      ssh2: 1.17.0
+
+  dxkjailbreak@https://codeload.github.com/pugyy/dxkjailbreak/tar.gz/ce633f7b5f9336ba04b80edb5a57c738fdbf4f4f:
+    dependencies:
+      yaml: 2.9.1
+
+  ignore@5.3.2: {}
+
+  isomorphic-git@1.45.6:
+    dependencies:
+      async-lock: 1.5.0
+      clean-git-ref: 2.0.1
+      crc-32: 1.2.2
+      diff3: 0.0.3
+      ignore: 5.3.2
+      minimisted: 2.0.1
+      pako: 1.0.11
+      pify: 4.0.1
+      simple-get: 4.0.1
+
+  mimic-response@3.1.0: {}
+
+  minimist@1.2.8: {}
+
+  minimisted@2.0.1:
+    dependencies:
+      minimist: 1.2.8
+
+  nan@2.30.0:
+    optional: true
+
+  once@1.4.0:
+    dependencies:
+      wrappy: 1.0.2
+
+  pako@1.0.11: {}
+
+  pify@4.0.1: {}
+
+  safer-buffer@2.1.2: {}
+
+  simple-concat@1.0.1: {}
+
+  simple-get@4.0.1:
+    dependencies:
+      decompress-response: 6.0.0
+      once: 1.4.0
+      simple-concat: 1.0.1
+
+  ssh2@1.17.0:
+    dependencies:
+      asn1: 0.2.6
+      bcrypt-pbkdf: 1.0.2
+    optionalDependencies:
+      cpu-features: 0.0.10
+      nan: 2.30.0
+
+  tweetnacl@0.14.5: {}
+
+  wrappy@1.0.2: {}
+
+  yaml@2.9.1: {}
+
+  zod@4.6.6: {}

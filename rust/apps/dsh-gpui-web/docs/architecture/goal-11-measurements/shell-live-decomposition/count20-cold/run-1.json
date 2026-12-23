@@ -1,0 +1,2118 @@
+{
+  "launch_epoch_ms": 1796871191927,
+  "marks": {
+    "backend.spawned": 684,
+    "focus.ready": 1668,
+    "frame.first.presented": 1323,
+    "gpu.init.installed": 1308,
+    "gpu.init.ready": 1308,
+    "gpu.init.start": 1219,
+    "gpui.app.start": 685,
+    "gpui.callback": 967,
+    "hero.composer.ready": 1240,
+    "hero.composer.wired": 1241,
+    "hero.controls.ready": 1245,
+    "hero.mux.ready": 1242,
+    "hero.plugin.probed": 1240,
+    "init.logging": 967,
+    "init.platform": 968,
+    "init.plugin.index": 967,
+    "init.transport": 970,
+    "init.ui": 970,
+    "input.construct.start": 1238,
+    "input.ready": 1240,
+    "launch.claim.start": 677,
+    "launch.claimed": 684,
+    "process.start": 675,
+    "shell.live": 6651,
+    "window.hooks": 1237,
+    "window.open.start": 972,
+    "window.opened": 1268,
+    "window.root.start": 1237
+  },
+  "log_events": {
+    "composing": 705,
+    "host_ready": 708,
+    "composition_settled": 731,
+    "activation_waiting": 733,
+    "activation_demanded": 1659,
+    "browser_bound": 1660,
+    "legacy_payload_start": 1661,
+    "legacy_payload_settled": 1661,
+    "activation_started": 2179,
+    "module_roots": 2420,
+    "activation_settled": 6607,
+    "composition_diff": 6611
+  },
+  "log_counts": {
+    "legacy_plugin_lines": 85
+  },
+  "log_fields": {
+    "composed_entries": 257,
+    "required_entries": 10,
+    "active_count": 213
+  },
+  "first_node": {
+    "time": 1796871194221,
+    "pid": 19334,
+    "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs",
+    "elapsed_ms": 2294
+  },
+  "memory": [
+    {
+      "pid": 19309,
+      "ppid": 19289,
+      "rss_kib": 161824,
+      "cpu_seconds": 2.45,
+      "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+    },
+    {
+      "pid": 19334,
+      "ppid": 19309,
+      "rss_kib": 500176,
+      "cpu_seconds": 5.95,
+      "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+    }
+  ],
+  "monitor_error_count": 0,
+  "monitor_samples": 115,
+  "process_samples": [
+    {
+      "time": 5,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 5216,
+        "cpu_seconds": 0.03,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 183,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 5216,
+        "cpu_seconds": 0.05,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 294,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 5232,
+        "cpu_seconds": 0.09,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 512,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 7856,
+        "cpu_seconds": 0.14,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 636,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 13328,
+        "cpu_seconds": 0.18,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 756,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 35280,
+        "cpu_seconds": 0.28,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 869,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 40720,
+        "cpu_seconds": 0.33,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 984,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 48480,
+        "cpu_seconds": 0.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1104,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 55248,
+        "cpu_seconds": 0.5,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1206,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 61600,
+        "cpu_seconds": 0.54,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1316,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 79952,
+        "cpu_seconds": 0.63,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1436,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 82064,
+        "cpu_seconds": 0.65,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1536,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 82240,
+        "cpu_seconds": 0.65,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1649,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 89792,
+        "cpu_seconds": 0.71,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1750,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 91568,
+        "cpu_seconds": 0.8,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1860,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 93744,
+        "cpu_seconds": 0.86,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 1968,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 93776,
+        "cpu_seconds": 0.88,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 2071,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 93808,
+        "cpu_seconds": 0.89,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 2184,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 96096,
+        "cpu_seconds": 0.94,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 2294,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 97952,
+        "cpu_seconds": 0.97,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 21232,
+          "cpu_seconds": 0.04,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2429,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 98656,
+        "cpu_seconds": 0.97,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 58016,
+          "cpu_seconds": 0.11,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2538,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 98656,
+        "cpu_seconds": 0.97,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 74608,
+          "cpu_seconds": 0.21,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2634,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 98688,
+        "cpu_seconds": 0.97,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 85088,
+          "cpu_seconds": 0.3,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2741,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 98736,
+        "cpu_seconds": 0.98,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 93392,
+          "cpu_seconds": 0.38,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2843,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 107136,
+        "cpu_seconds": 0.99,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 100240,
+          "cpu_seconds": 0.46,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 2952,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 107360,
+        "cpu_seconds": 0.99,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 109536,
+          "cpu_seconds": 0.54,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3056,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 107856,
+        "cpu_seconds": 1.0,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 120240,
+          "cpu_seconds": 0.63,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3154,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108576,
+        "cpu_seconds": 1.01,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 126912,
+          "cpu_seconds": 0.69,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3259,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108576,
+        "cpu_seconds": 1.01,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 132640,
+          "cpu_seconds": 0.77,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3364,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108768,
+        "cpu_seconds": 1.01,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 149472,
+          "cpu_seconds": 0.86,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3471,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108768,
+        "cpu_seconds": 1.02,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 159120,
+          "cpu_seconds": 0.98,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3577,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108832,
+        "cpu_seconds": 1.02,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 165568,
+          "cpu_seconds": 1.05,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3681,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108864,
+        "cpu_seconds": 1.02,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 174064,
+          "cpu_seconds": 1.13,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3778,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108880,
+        "cpu_seconds": 1.03,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 183040,
+          "cpu_seconds": 1.2,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3885,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 108880,
+        "cpu_seconds": 1.03,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 192448,
+          "cpu_seconds": 1.29,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 3987,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 109360,
+        "cpu_seconds": 1.03,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 208928,
+          "cpu_seconds": 1.37,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4091,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 110144,
+        "cpu_seconds": 1.04,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 214848,
+          "cpu_seconds": 1.44,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4189,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 110368,
+        "cpu_seconds": 1.05,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 222336,
+          "cpu_seconds": 1.51,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4293,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 110368,
+        "cpu_seconds": 1.05,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 233696,
+          "cpu_seconds": 1.59,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4395,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 110880,
+        "cpu_seconds": 1.06,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 241328,
+          "cpu_seconds": 1.66,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4500,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111120,
+        "cpu_seconds": 1.07,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 248176,
+          "cpu_seconds": 1.73,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4607,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111136,
+        "cpu_seconds": 1.07,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 258544,
+          "cpu_seconds": 1.8,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4709,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111136,
+        "cpu_seconds": 1.07,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 267424,
+          "cpu_seconds": 1.93,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4811,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111136,
+        "cpu_seconds": 1.07,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 270128,
+          "cpu_seconds": 2.04,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 4918,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111312,
+        "cpu_seconds": 1.07,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 274656,
+          "cpu_seconds": 2.17,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5019,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111440,
+        "cpu_seconds": 1.08,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 295856,
+          "cpu_seconds": 2.32,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5121,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 111472,
+        "cpu_seconds": 1.08,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 320272,
+          "cpu_seconds": 2.43,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5228,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112928,
+        "cpu_seconds": 1.11,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 355328,
+          "cpu_seconds": 2.62,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5334,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112928,
+        "cpu_seconds": 1.11,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 359776,
+          "cpu_seconds": 2.8,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5441,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112992,
+        "cpu_seconds": 1.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 368688,
+          "cpu_seconds": 2.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5533,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112992,
+        "cpu_seconds": 1.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 375232,
+          "cpu_seconds": 3.04,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5635,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112992,
+        "cpu_seconds": 1.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 381552,
+          "cpu_seconds": 3.15,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5727,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 112992,
+        "cpu_seconds": 1.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 389104,
+          "cpu_seconds": 3.25,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5824,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 113056,
+        "cpu_seconds": 1.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 397264,
+          "cpu_seconds": 3.38,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 5935,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 113136,
+        "cpu_seconds": 1.13,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 395344,
+          "cpu_seconds": 3.6,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6033,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 113152,
+        "cpu_seconds": 1.13,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 400096,
+          "cpu_seconds": 3.71,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6122,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 113168,
+        "cpu_seconds": 1.13,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 400224,
+          "cpu_seconds": 3.81,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6224,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 115120,
+        "cpu_seconds": 1.16,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 439360,
+          "cpu_seconds": 4.05,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6474,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 116592,
+        "cpu_seconds": 1.17,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 444064,
+          "cpu_seconds": 4.13,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6581,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 118288,
+        "cpu_seconds": 1.2,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 449248,
+          "cpu_seconds": 4.26,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6677,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 134816,
+        "cpu_seconds": 1.28,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 451520,
+          "cpu_seconds": 4.35,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6788,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 135136,
+        "cpu_seconds": 1.33,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 453456,
+          "cpu_seconds": 4.44,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6880,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 135280,
+        "cpu_seconds": 1.37,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 455072,
+          "cpu_seconds": 4.51,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 6983,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 135712,
+        "cpu_seconds": 1.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 457312,
+          "cpu_seconds": 4.6,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7086,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 135968,
+        "cpu_seconds": 1.46,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 459152,
+          "cpu_seconds": 4.68,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7192,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 137104,
+        "cpu_seconds": 1.51,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 460528,
+          "cpu_seconds": 4.76,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7293,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 137344,
+        "cpu_seconds": 1.59,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 462560,
+          "cpu_seconds": 4.84,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7390,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 137328,
+        "cpu_seconds": 1.69,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 463888,
+          "cpu_seconds": 4.91,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7487,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 137728,
+        "cpu_seconds": 1.74,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 466032,
+          "cpu_seconds": 4.98,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7579,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 137888,
+        "cpu_seconds": 1.79,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 467728,
+          "cpu_seconds": 5.06,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7675,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 138096,
+        "cpu_seconds": 1.84,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 470064,
+          "cpu_seconds": 5.14,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7766,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 147744,
+        "cpu_seconds": 1.91,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 471264,
+          "cpu_seconds": 5.21,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7869,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 157024,
+        "cpu_seconds": 2.0,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 473728,
+          "cpu_seconds": 5.29,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 7975,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 159456,
+        "cpu_seconds": 2.05,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 479680,
+          "cpu_seconds": 5.4,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8078,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 159472,
+        "cpu_seconds": 2.15,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 487632,
+          "cpu_seconds": 5.51,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8173,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 159488,
+        "cpu_seconds": 2.24,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 494608,
+          "cpu_seconds": 5.6,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8274,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 159888,
+        "cpu_seconds": 2.32,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 495776,
+          "cpu_seconds": 5.71,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8376,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499248,
+          "cpu_seconds": 5.83,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8474,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499600,
+          "cpu_seconds": 5.92,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8567,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8667,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8770,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8870,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 8959,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.36,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9059,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.37,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 499824,
+          "cpu_seconds": 5.94,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9165,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.37,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500144,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9286,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.41,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9400,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9491,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9593,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9697,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9793,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9893,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 9984,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10093,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.42,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10193,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.43,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10308,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.43,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10410,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.43,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10501,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.43,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10598,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.43,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10698,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10793,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10888,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 10991,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11091,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11181,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11279,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11376,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11470,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.44,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11563,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11666,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11758,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11849,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 11941,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 12040,
+      "client": {
+        "pid": 19309,
+        "ppid": 19289,
+        "rss_kib": 161824,
+        "cpu_seconds": 2.45,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/trace-run-1.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19334,
+          "ppid": 19309,
+          "rss_kib": 500176,
+          "cpu_seconds": 5.95,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    }
+  ],
+  "kind": "sample",
+  "label": "count20-cold",
+  "run": 1,
+  "observe_seconds": 12.0
+}

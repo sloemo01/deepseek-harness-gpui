@@ -1,0 +1,34 @@
+[package]
+name = "dsh-bundle-headless"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-boot-cmdline = { path = "../../boot/cmdline" }
+dsh-cordis = { path = "../../cordis" }
+dsh-vendor-loader = { path = "../../vendor/loader" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-core-agent-loop = { path = "../../core/agent-loop" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
+dsh-llm-llm = { path = "../../llm/llm" }
+dsh-api-session-controller = { path = "../../api/session-controller" }
+dsh-session-session-persistence = { path = "../../session/session-persistence" }
+dsh-interaction-user-approval = { path = "../../interaction/user-approval" }
+dsh-interaction-permission-presets = { path = "../../interaction/permission-presets" }
+dsh-sandbox-sandbox-policy = { path = "../../sandbox/sandbox-policy" }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-session-session-projection = { path = "../../session/session-projection" }

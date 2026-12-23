@@ -1,0 +1,10 @@
+//! Rust migration crate for `packages/interaction/action-cards`.
+//!
+//! Implementation ownership during the migration is split by generated unit
+//! directories. Integration passes are expected to replace this compatibility
+//! layout with idiomatic crate modules after the behavior is available.
+
+pub mod plugin;
+pub mod units;
+
+pub use plugin::{ACTION_CARDS_SERVICE, ActionCardsPlugin, ActionCardsService, PLUGIN_NAME};

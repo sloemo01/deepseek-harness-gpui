@@ -1,0 +1,27 @@
+[package]
+name = "dsh-client-connection"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true, features = ["js"] }
+async-trait = { workspace = true }
+dsh-client-connection-trust = { path = "../connection-trust" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+tokio = { workspace = true }
+dsh-cordis = { path = "../../cordis" }
+dsh-host-webserver = { path = "../../host/webserver" }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures = { workspace = true }
+rand = "0.9"
+reqwest = { workspace = true }
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+tracing = { workspace = true }
+anyhow = { workspace = true }

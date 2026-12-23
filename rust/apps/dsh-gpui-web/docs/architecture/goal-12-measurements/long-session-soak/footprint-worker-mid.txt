@@ -1,0 +1,37 @@
+================================================================================
+node [14919]: 64-bit    Footprint: 224069248 B (16384 bytes per page)
+================================================================================
+
+      Dirty     (Swapped)         Clean   Reclaimable    Regions    Category
+        ---           ---           ---           ---        ---    ---
+145801216 B    33013760 B           0 B           0 B        633    app-specific tag 16
+ 50085888 B    31965184 B           0 B           0 B         19    MALLOC_SMALL
+ 17286784 B           0 B           0 B           0 B          1    page table
+  7110656 B     7110656 B           0 B           0 B          1    MALLOC_LARGE
+  1146880 B     1081344 B           0 B           0 B          8    untagged (VM_ALLOCATE)
+   606208 B      196608 B           0 B           0 B          8    MALLOC metadata
+   551406 B       98296 B           0 B           0 B        297    __DATA
+   458752 B      212992 B           0 B           0 B         25    stack
+   432351 B      171401 B           0 B           0 B        284    __DATA_DIRTY
+   294912 B       81920 B           0 B           0 B          1    MALLOC_TINY
+   120835 B       64847 B           0 B           0 B        848    unused dyld shared cache area
+    49096 B       32712 B           0 B           0 B          2    __TPRO_CONST
+    32768 B       16384 B           0 B           0 B          1    Activity Tracing
+    32768 B           0 B           0 B           0 B          1    MALLOC_NANO
+    16384 B       16384 B           0 B           0 B        149    __AUTH
+    16384 B           0 B           0 B           0 B          1    os_alloc_once
+    16384 B           0 B           0 B           0 B          1    tag 22
+     9576 B        9576 B     1327104 B           0 B        339    __DATA_CONST
+        0 B           0 B    39190528 B           0 B        348    __TEXT
+        0 B           0 B    11599872 B           0 B          3    __LINKEDIT
+        0 B           0 B       81920 B           0 B          2    mapped file
+        0 B           0 B           0 B           0 B          1    __CTF
+        0 B           0 B           0 B           0 B        340    __AUTH_CONST
+        0 B           0 B           0 B           0 B          1    __FONT_DATA
+        ---           ---           ---           ---        ---    ---
+224069248 B    74072064 B    52199424 B           0 B       3316    TOTAL
+
+Auxiliary data:
+    phys_footprint: 224102016 B
+    phys_footprint_peak: 250217728 B
+

@@ -1,0 +1,19 @@
+[package]
+name = "dsh-api-gateway"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+serde = { workspace = true }
+# Exact numbers: a value a plugin sends must come back as it was.
+serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
+tokio = { workspace = true }
+futures = { workspace = true }
+uuid = { workspace = true }
+bytes = { workspace = true }
+async-trait = { workspace = true }
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+thiserror = { workspace = true }

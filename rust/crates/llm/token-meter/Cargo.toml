@@ -1,0 +1,17 @@
+[package]
+name = "dsh-llm-token-meter"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-prelude = { path = "../../prelude" }
+dsh-llm-llm = { path = "../llm" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+dsh-cordis = { path = "../../cordis" }
+tokio = { workspace = true }

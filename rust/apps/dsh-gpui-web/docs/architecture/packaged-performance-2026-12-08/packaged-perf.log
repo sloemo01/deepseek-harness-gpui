@@ -1,0 +1,108 @@
+run 1 {'process.start': 523, 'frame.first.presented': 1416, 'input.ready': 1367, 'focus.ready': 1519, 'shell.live': 3003, 'content.live': 3019, 'content.followed': 3012} 6
+run 2 {'process.start': 414, 'frame.first.presented': 1163, 'input.ready': 1115, 'focus.ready': 1237, 'shell.live': 2780, 'content.live': 2772, 'content.followed': 2782} 14
+run 3 {'process.start': 347, 'frame.first.presented': 1184, 'input.ready': 1125, 'focus.ready': 1269, 'shell.live': 2870, 'content.live': 2880, 'content.followed': 2887} 9
+run 4 {'process.start': 450, 'frame.first.presented': 1167, 'input.ready': 1110, 'focus.ready': 1247, 'shell.live': 2837, 'content.live': 2826, 'content.followed': 2839} 14
+run 5 {'process.start': 378, 'frame.first.presented': 1132, 'input.ready': 1078, 'focus.ready': 1206, 'shell.live': 2816, 'content.live': 2808, 'content.followed': 2817} 19
+{
+  "kind": "summary",
+  "session": "session-976d9bd5-ad0c-4eac-8da6-e2273c302d77",
+  "runs": 5,
+  "marks": {
+    "process.start": {
+      "n": 5,
+      "median_ms": 414,
+      "p90_ms": 523,
+      "values_ms": [
+        347,
+        378,
+        414,
+        450,
+        523
+      ]
+    },
+    "frame.first.presented": {
+      "n": 5,
+      "median_ms": 1167,
+      "p90_ms": 1416,
+      "values_ms": [
+        1132,
+        1163,
+        1167,
+        1184,
+        1416
+      ]
+    },
+    "input.ready": {
+      "n": 5,
+      "median_ms": 1115,
+      "p90_ms": 1367,
+      "values_ms": [
+        1078,
+        1110,
+        1115,
+        1125,
+        1367
+      ]
+    },
+    "focus.ready": {
+      "n": 5,
+      "median_ms": 1247,
+      "p90_ms": 1519,
+      "values_ms": [
+        1206,
+        1237,
+        1247,
+        1269,
+        1519
+      ]
+    },
+    "shell.live": {
+      "n": 5,
+      "median_ms": 2837,
+      "p90_ms": 3003,
+      "values_ms": [
+        2780,
+        2816,
+        2837,
+        2870,
+        3003
+      ]
+    },
+    "content.live": {
+      "n": 5,
+      "median_ms": 2826,
+      "p90_ms": 3019,
+      "values_ms": [
+        2772,
+        2808,
+        2826,
+        2880,
+        3019
+      ]
+    },
+    "content.followed": {
+      "n": 5,
+      "median_ms": 2839,
+      "p90_ms": 3012,
+      "values_ms": [
+        2782,
+        2817,
+        2839,
+        2887,
+        3012
+      ]
+    }
+  },
+  "scroll": {
+    "n": 5,
+    "median_ms": 14,
+    "p90_ms": 19,
+    "values_ms": [
+      6,
+      9,
+      14,
+      14,
+      19
+    ]
+  }
+}

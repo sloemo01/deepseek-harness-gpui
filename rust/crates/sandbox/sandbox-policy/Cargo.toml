@@ -1,0 +1,13 @@
+[package]
+name = "dsh-sandbox-sandbox-policy"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-sandbox-sandbox = { path = "../sandbox" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-session-session-projection = { path = "../../session/session-projection" }

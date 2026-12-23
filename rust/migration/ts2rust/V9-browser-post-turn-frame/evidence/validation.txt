@@ -1,0 +1,13 @@
+Commands run with CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target and CARGO_BUILD_JOBS=2 where cargo applies:
+
+1. cargo fmt --all --check
+   PASS (no output)
+
+2. cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features
+   PASS: Finished dev profile; no warnings in dsh-client-web wasm target after the final check.
+
+3. cargo check -p dsh-app-web
+   PASS: Finished dev profile. Existing unrelated warnings remain in dsh-client-ui-chat, dsh-client-modules, dsh-client-ui-user-questions, and native-only dsh-client-web boot/composition exports; no new error.
+
+4. cargo test -p dsh-client-web browser_geometry --lib
+   PASS: 3 passed, 0 failed (125 filtered out).

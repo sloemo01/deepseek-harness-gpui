@@ -1,0 +1,18 @@
+[package]
+name = "dsh-experimental-inspector"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-ui-prelude = { path = "../../ui-prelude" }
+regex = "1"
+url = "2"
+dsh-prelude = { path = "../../prelude" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

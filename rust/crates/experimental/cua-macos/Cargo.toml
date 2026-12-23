@@ -1,0 +1,13 @@
+[package]
+name = "dsh-experimental-cua-macos"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-experimental-cua = { path = "../cua" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }

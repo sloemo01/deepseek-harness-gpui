@@ -1,0 +1,84 @@
+{
+  "app": {
+    "commit": "oraclefixture0000000000000000000000000000000",
+    "product": "oracle-web"
+  },
+  "captureProvenance": [
+    {
+      "capturedAt": 1796800000000,
+      "kind": "dom_probe",
+      "path": "oracle/raw/dom-probe.json"
+    },
+    {
+      "kind": "browser_viewport_capture",
+      "path": "oracle/captures/browser/settings-section.png",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "window": {
+        "height": 900,
+        "scale": 1,
+        "width": 1440
+      }
+    }
+  ],
+  "capturedAt": 1796800000000,
+  "clientLoadMode": "deferred_candidate",
+  "collection": {
+    "probeComplete": true,
+    "slotsComplete": true,
+    "themeComplete": true,
+    "visualComplete": true
+  },
+  "notes": [
+    "synthetic fixture; not a market-row result"
+  ],
+  "scenario": {
+    "id": "client-half.settings-section",
+    "plugin": {
+      "client_load_mode": "deferred_candidate",
+      "package": "@fixture/example",
+      "repo": "fixture/example"
+    },
+    "row_id": "fixture/example"
+  },
+  "slots": [
+    {
+      "hosting": "hosted",
+      "id": "example-settings",
+      "key": "example",
+      "label": "Example",
+      "module": "dyn/@fixture/example",
+      "order": 10,
+      "rect": {
+        "height": 420,
+        "width": 720,
+        "x": 320,
+        "y": 80
+      },
+      "slot": "settings.section",
+      "state": "rendered",
+      "text": "Example settings Enabled",
+      "visible": true
+    },
+    {
+      "hosting": "hosted",
+      "id": "example-footer",
+      "label": "Example action",
+      "module": "dyn/@fixture/example",
+      "order": 20,
+      "rect": {
+        "height": 36,
+        "width": 220,
+        "x": 8,
+        "y": 850
+      },
+      "slot": "sidebar.footer.action",
+      "state": "rendered",
+      "text": "Example action",
+      "visible": true
+    }
+  ],
+  "themeTokens": {
+    "--dsw-alias-brand-primary": "rgb(29, 88, 217)"
+  },
+  "url": "oracle-web-fixture://settings/example"
+}

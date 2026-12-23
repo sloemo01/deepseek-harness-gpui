@@ -1,0 +1,20 @@
+[package]
+name = "dsh-fs-fs-sandbox"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-fs-fs = { path = "../fs" }
+dsh-fs-fs-local = { path = "../fs-local" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-sandbox-sandbox-policy = { path = "../../sandbox/sandbox-policy" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+dsh-session-session-projection = { path = "../../session/session-projection" }
+tempfile = "3"

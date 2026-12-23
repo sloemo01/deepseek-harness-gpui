@@ -1,0 +1,17 @@
+[package]
+name = "dsh-test-support-agent-loop-testkit"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-cordis = { path = "../../cordis" }
+dsh-llm-llm = { path = "../../llm/llm" }
+
+[dev-dependencies]
+anyhow = { workspace = true }
+tokio = { workspace = true }

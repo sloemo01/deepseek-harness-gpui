@@ -1,0 +1,13 @@
+[package]
+name = "dsh-storage-storage"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-prelude = { path = "../../prelude" }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

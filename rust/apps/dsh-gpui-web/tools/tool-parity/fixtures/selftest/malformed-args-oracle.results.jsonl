@@ -1,0 +1,3 @@
+{"schema":"dsh.tool-parity.capture/v1","runtime":"oracle","capturedAt":"2026-01-01T00:00:00.000Z","home":"/home/oracle","workspace":"/home/oracle/worktree"}
+{"schema":"dsh.tool-parity.result/v1","callId":"call-fixed-1","result":{"isError":true,"error":{"message":"invalid arguments: root must be an object","info":{"name":"ToolArgsError","code":"INVALID_ARGS"}},"content":[{"type":"text","text":"Error: invalid arguments: root must be an object"}]}}
+{"schema":"dsh.tool-parity.batch/v1","additionalContexts":[],"concluded":false}

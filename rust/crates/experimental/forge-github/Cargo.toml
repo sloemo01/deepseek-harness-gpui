@@ -1,0 +1,16 @@
+[package]
+name = "dsh-experimental-forge-github"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+dsh-prelude = { path = "../../prelude" }
+dsh-experimental-forge = { path = "../forge" }
+dsh-experimental-forge-session = { path = "../forge-session" }
+dsh-cordis = { path = "../../cordis" }
+serde_json = { workspace = true }
+regex = "1"
+url = "2"

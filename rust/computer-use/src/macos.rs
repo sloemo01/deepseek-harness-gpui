@@ -1,0 +1,570 @@
+//! The request loop and the one-shot permission commands.
+
+use std::collections::HashMap;
+use std::io::{BufRead as _, Write as _};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, LazyLock, Mutex};
+
+use cua_driver_core::batch_stop::Stop;
+use cua_driver_core::stage_times;
+use cua_driver_sdk::{CuaDriver, DriverHostOptions};
+use serde_json::{Value, json};
+use tokio::runtime::Runtime;
+use tokio::task::AbortHandle;
+
+use crate::applications;
+
+/// False when the host turned the performance changes off; the driver's
+/// default cursor and drag path are used instead.
+fn performance() -> bool {
+    std::env::var_os("DSH_CU_PERFORMANCE").is_none_or(|value| value != "0")
+}
+
+/// Only the overlay's travel, not physical drag cadence or application waits.
+/// The input path enqueues the target and never waits for a display frame.
+fn cursor_config() -> cursor_overlay::CursorConfig {
+    if !performance() {
+        return cursor_overlay::CursorConfig { pointer_art: true, ..Default::default() };
+    }
+    let mut cursor = cursor_overlay::CursorConfig { low_latency: true, pointer_art: true, ..Default::default() };
+    let motion = &mut cursor.motion;
+    motion.timing = cursor_overlay::MotionTiming::Fixed;
+    motion.glide_duration_ms = 8.0;
+    motion.arc_size = 0.0;
+    motion.spring = 1.0;
+    motion.dwell_after_click_ms = 0.0;
+    motion.effects.trail = Some(false);
+    motion.effects.glow = Some(false);
+    motion.effects.magnet = Some(false);
+    motion.effects.ripple = Some(false);
+    motion.effects.squish = Some(false);
+    cursor
+}
+
+/// A request that can still be stopped.
+struct Running {
+    stop: Stop,
+    /// A single driver call, which ends when its task does. Batches and work
+    /// on other threads watch `stop` themselves and still answer.
+    task: Option<AbortHandle>,
+}
+
+/// Requests that can still be stopped, by id.
+static RUNNING: LazyLock<Mutex<HashMap<u64, Running>>> = LazyLock::new(Mutex::default);
+
+/// Note a request that watches its stop itself. [`finish`] answers it.
+fn stoppable(id: u64) -> Stop {
+    let stop = Stop::default();
+    RUNNING.lock().unwrap().insert(id, Running { stop: stop.clone(), task: None });
+    stop
+}
+
+/// Answer a request that could be stopped, once.
+pub(crate) fn finish(id: u64, result: Result<Value, String>) {
+    if RUNNING.lock().unwrap().remove(&id).is_some() {
+        reply(id, result);
+    }
+}
+
+/// `cancel` ends a request whose answer nobody waits for. `stop` ends one
+/// that still reports: a batch after the step in progress, or inside it with
+/// `"now": true`.
+fn end(id: u64, request: &Value) {
+    let mut running = RUNNING.lock().unwrap();
+    let Some(call) = running.get(&id) else { return };
+    let cancel = request["method"] == "cancel";
+    if cancel || request["now"] == true {
+        call.stop.now();
+        // A cancelled call ends with its task, a batch also.
+        if let Some(task) = &call.task {
+            task.abort();
+            running.remove(&id);
+            drop(running);
+            reply(id, Err("cancelled".into()));
+        }
+    } else {
+        call.stop.after_step();
+    }
+}
+
+pub fn main() -> i32 {
+    // `launch_app` opens applications through a copy of this program that
+    // carries only the launch environment.
+    if let Some(code) = platform_macos::apps::launch_helper::run_launch_helper_if_requested() {
+        return code;
+    }
+    if let Some(code) = platform_macos::permissions::gate::run_permission_probe_if_requested() {
+        return code;
+    }
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["serve"] => serve(),
+        // macOS caches a negative Screen Recording answer for the life of a
+        // process, so each check runs in a new one.
+        ["permissions"] => print_permissions(),
+        ["request", permission @ ("accessibility" | "screenRecording")] => {
+            request(permission);
+            print_permissions()
+        }
+        ["icons", ..] => {
+            println!("{}", applications::icons(&arguments[1..]));
+            0
+        }
+        _ => {
+            eprintln!(
+                "usage: dsh-computer-use serve | permissions | request accessibility|screenRecording | icons PATH..."
+            );
+            64
+        }
+    }
+}
+
+fn print_permissions() -> i32 {
+    let status = cua_driver_sdk::current_mac_os_permission_status();
+    println!(
+        "{}",
+        json!({
+            "accessibility": status.accessibility,
+            "screenRecording": status.screen_recording,
+            "application": applications::responsible(),
+            "engine": { "name": "Cua Driver", "version": env!("DRIVER_VERSION") },
+        })
+    );
+    0
+}
+
+/// Show the macOS prompt for one permission. Only the user's click in DSH's
+/// permission page reaches this command.
+fn request(permission: &str) {
+    if permission == "accessibility" {
+        platform_macos::permissions::status::request_accessibility();
+    } else {
+        platform_macos::permissions::status::request_screen_recording();
+    }
+}
+
+/// Serve requests until standard input closes. The main thread draws the
+/// agent's cursor, which AppKit allows only there.
+fn serve() -> i32 {
+    let (ready, started) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let code = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(&ready)));
+        std::process::exit(code.unwrap_or(101));
+    });
+    if started.recv().is_ok() {
+        platform_macos::cursor::overlay::run_on_main_thread();
+    }
+    // The thread above ends the process.
+    loop {
+        std::thread::park();
+    }
+}
+
+fn answer(ready: &SyncSender<()>) -> i32 {
+    platform_macos::capture::treat_as_host_owned();
+    let driver = match CuaDriver::try_create_for_host(DriverHostOptions {
+        cursor: cursor_config(),
+        host_owns_permission_ux: true,
+        host_bundle_id: None,
+        claude_code_compatibility: false,
+        prepare_desktop_environment: true,
+        register_host_tools: None,
+        authorization_host: None,
+        activity_observer: None,
+    }) {
+        Ok(driver) => driver,
+        Err(error) => {
+            eprintln!("computer use could not start: {error}");
+            return 1;
+        }
+    };
+    let runtime = Runtime::new().expect("an asynchronous runtime");
+    // A batch that gave the keyboard back does not take it from a user who
+    // started typing.
+    cua_driver_core::desktop_state::set_user_input_clock(|| {
+        platform_macos::focus_arbiter::user_activity().since_last_input
+    });
+    let mut streams = crate::stream::Streams::default();
+    let parks = Arc::new(std::sync::Mutex::new(crate::park::Parks::default()));
+    _ = ready.send(());
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let request: Value = match serde_json::from_str(&line) {
+            Ok(request) => request,
+            Err(error) => {
+                eprintln!("an unreadable request: {error}");
+                continue;
+            }
+        };
+        let Some(id) = request["id"].as_u64() else { continue };
+        // Live View input keeps the order it arrives in.
+        if request["method"] == "stream" {
+            streams.handle(id, &request, stoppable(id));
+            continue;
+        }
+        // Parking waits for windows to move; one request at a time.
+        if request["method"] == "park" {
+            let (parks, stop) = (parks.clone(), stoppable(id));
+            runtime.spawn_blocking(move || finish(id, parks.lock().unwrap().handle(&request, &stop)));
+            continue;
+        }
+        // Under full control the window the agent works in stays active
+        // between its actions.
+        if request["method"] == "keep_front" {
+            platform_macos::input::skylight::set_keep_front(request["keep"] == true);
+            reply(id, Ok(json!({})));
+            continue;
+        }
+        // Mission Control, Spaces, Spotlight, system shortcuts and the special
+        // keys, for an agent with full control. It reports whether the screen
+        // changed within a second.
+        if request["method"] == "system_gesture" || request["method"] == "system_key" {
+            let stop = stoppable(id);
+            runtime.spawn_blocking(move || {
+                use platform_macos::system_gesture as system;
+                let name = request["name"].as_str().unwrap_or_default();
+                let keys: Vec<&str> =
+                    request["keys"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let before = screen();
+                if stop.asked_now() {
+                    return finish(id, Err(NOT_SENT.into()));
+                }
+                let pressed = match request["method"].as_str() {
+                    Some("system_gesture") => system::perform(name),
+                    _ if !keys.is_empty() => system::combination(&keys),
+                    _ => system::special_key(name),
+                };
+                let made = pressed.map(|()| {
+                    let changed = (0..10)
+                        .map_while(|_| stop.wait_blocking(std::time::Duration::from_millis(100)).then(screen))
+                        .any(|now| now != before);
+                    json!({ "changed": changed, "stopped": stop.asked_now() })
+                });
+                finish(id, made);
+            });
+            continue;
+        }
+        // Where windows are now, and which one is on top at given points.
+        if request["method"] == "window_info" {
+            reply(id, Ok(window_info(&request)));
+            continue;
+        }
+        if request["method"] == "cancel" || request["method"] == "stop" {
+            end(id, &request);
+            continue;
+        }
+        let (driver, stop) = (driver.clone(), Stop::default());
+        // A batch reports the steps that ran when it is stopped.
+        let batch = request["method"] == "call" && request["tool"] == "run_steps";
+        let own = stop.clone();
+        // Hold the map while the task starts, so that it cannot finish first.
+        let mut running = RUNNING.lock().unwrap();
+        let task = runtime.spawn(async move {
+            let result = own.scope(handle(&driver, request)).await;
+            // A cancelled call has already been answered.
+            finish(id, result);
+        });
+        running.insert(id, Running { stop, task: (!batch).then(|| task.abort_handle()) });
+    }
+    // A gesture in progress ends too. Then release what streams still hold,
+    // and put parked windows back.
+    for call in RUNNING.lock().unwrap().values() {
+        call.stop.now();
+    }
+    drop(streams);
+    drop(runtime.block_on(async {
+        parks.lock().unwrap().handle(&json!({ "action": "restore_all" }), &Stop::default())
+    }));
+    _ = runtime.block_on(driver.shutdown());
+    0
+}
+
+/// What a request is told that was stopped before it did anything.
+pub(crate) const NOT_SENT: &str = "stopped before anything was sent";
+
+/// The windows on screen and where they are, to tell whether a system
+/// gesture changed anything.
+fn screen() -> Vec<(u32, i32, [i64; 4])> {
+    platform_macos::windows::visible_windows()
+        .into_iter()
+        .map(|window| {
+            let bounds = &window.bounds;
+            let side = |value: f64| value.round() as i64;
+            (window.window_id, window.layer, [side(bounds.x), side(bounds.y), side(bounds.width), side(bounds.height)])
+        })
+        .collect()
+}
+
+/// The named windows that are on screen now, with their process,
+/// application and frame in points, and for each point `[x, y]` the window
+/// a press there would reach: the frontmost ordinary or floating window
+/// under it, `null` when there is none. The Dock, the menu bar and overlays
+/// above them, such as DSH's glow, are not counted. `prompts: true` adds the
+/// frames of the security and consent prompts on screen.
+pub(crate) fn window_info(request: &Value) -> Value {
+    let windows = platform_macos::windows::visible_windows();
+    let mut known = serde_json::Map::new();
+    for wanted in request["windows"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
+        if let Some(window) = windows.iter().find(|window| u64::from(window.window_id) == wanted) {
+            let bounds = &window.bounds;
+            known.insert(
+                wanted.to_string(),
+                json!({
+                    "pid": window.pid, "app": window.app_name,
+                    "bounds": [bounds.x, bounds.y, bounds.width, bounds.height],
+                }),
+            );
+        }
+    }
+    let top: Vec<Value> = request["points"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|point| {
+            let (Some(x), Some(y)) = (point[0].as_f64(), point[1].as_f64()) else { return Value::Null };
+            windows
+                .iter()
+                .filter(|window| (0..20).contains(&window.layer) && window.z_index.is_some())
+                .filter(|window| {
+                    let bounds = &window.bounds;
+                    (bounds.x..bounds.x + bounds.width).contains(&x)
+                        && (bounds.y..bounds.y + bounds.height).contains(&y)
+                })
+                .max_by_key(|window| window.z_index)
+                .map_or(Value::Null, |window| json!(window.window_id))
+        })
+        .collect();
+    let mut info = json!({ "windows": known, "top": top });
+    if request["prompts"] == true {
+        info["prompts"] = json!(platform_macos::security_prompt::prompt_frames());
+    }
+    info
+}
+
+/// Where a screen point falls in one window, as fractions of its frame, for
+/// the host's Live View of that window. `None` outside the window.
+fn pointer_in(window: u32, x: f64, y: f64) -> Option<Value> {
+    let bounds = platform_macos::windows::visible_windows()
+        .into_iter()
+        .find(|info| info.window_id == window)?
+        .bounds;
+    fraction(x, y, (bounds.x, bounds.y, bounds.width, bounds.height))
+        .map(|(fx, fy)| json!({ "window_id": window, "x": fx, "y": fy }))
+}
+
+fn fraction(x: f64, y: f64, (left, top, width, height): (f64, f64, f64, f64)) -> Option<(f64, f64)> {
+    if !(width > 0.0 && height > 0.0) {
+        return None;
+    }
+    let (fx, fy) = ((x - left) / width, (y - top) / height);
+    ((0.0..1.0).contains(&fx) && (0.0..1.0).contains(&fy)).then_some((fx, fy))
+}
+
+pub(crate) fn reply(id: u64, result: Result<Value, String>) {
+    let line = match result {
+        Ok(result) => json!({ "id": id, "result": result }),
+        Err(error) => json!({ "id": id, "error": error }),
+    };
+    let mut out = std::io::stdout().lock();
+    // DSH is gone when this fails; its closed input ends the loop.
+    _ = writeln!(out, "{line}").and_then(|()| out.flush());
+}
+
+async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String> {
+    match request["method"].as_str() {
+        Some("tools") => {
+            let tools = driver.list_tools_json().await.map_err(|error| error.to_string())?;
+            serde_json::from_str(&tools).map_err(|error| error.to_string())
+        }
+        Some("application") => {
+            tokio::task::spawn_blocking(move || applications::find(&applications::Selector::new(&request)))
+                .await
+                .map_err(|error| error.to_string())?
+        }
+        Some(method @ ("call" | "live")) => {
+            let tool = request["tool"].as_str().ok_or("a call names its tool")?;
+            // Older helpers must refuse Live View input rather than interpreting
+            // normalized coordinates as screenshot pixels. The model cannot
+            // enter this path through an ordinary driver call.
+            let args = &request["arguments"];
+            if method == "live" {
+                if !matches!(tool, "click" | "scroll" | "drag" | "type_text" | "press_key")
+                    || args["session"] != "dsh-live" || args["delivery_mode"] != "background"
+                    || !args["window_id"].is_u64() || !args["pid"].is_u64()
+                    || (matches!(tool, "click" | "scroll" | "drag") && !args["dsh_live_frame"].is_array())
+                    || args.get("dsh_live_press").is_some_and(|press| tool != "click" || !press.is_boolean())
+                {
+                    return Err("invalid Live View event".into());
+                }
+            } else if args.get("dsh_live_frame").is_some()
+                || args.get("dsh_live_press").is_some()
+                || args["session"] == "dsh-live"
+            {
+                return Err("reserved for Live View".into());
+            }
+            let key = args["session"].as_str().unwrap_or_default().to_owned();
+            let moved_from = platform_macos::cursor::overlay::last_target(&key);
+            let (result, stages) =
+                stage_times::scope(driver.call_tool(tool.to_owned(), request["arguments"].to_string())).await;
+            let result = result.map_err(|error| error.to_string())?;
+            let mut answer: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
+            // DSH's local timings; never shown to the model.
+            if !stages.is_empty() {
+                answer["dsh_stages"] = stages.iter().map(|(name, took)| json!([name, took.as_micros() as u64])).collect();
+            }
+            if method == "call"
+                && request["pointer"] == true
+                && let Some(window) = args["window_id"].as_u64().and_then(|id| u32::try_from(id).ok())
+                && let Some((seq, x, y)) = platform_macos::cursor::overlay::last_target(&key)
+                && moved_from.is_none_or(|(before, ..)| before != seq)
+                && let Some(pointer) = pointer_in(window, x, y)
+            {
+                answer["dsh_pointer"] = pointer;
+            }
+            Ok(answer)
+        }
+        _ => Err("unknown method".into()),
+    }
+}
+
+#[cfg(test)]
+#[path = "pointer_tests.rs"]
+mod pointer_tests;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_stop_reaches_the_request_it_names_and_a_batch_may_finish_its_step() {
+        use serde_json::json;
+        let stop = super::stoppable(9001);
+        super::end(9002, &json!({ "method": "stop", "now": true }));
+        assert!(!stop.asked());
+        super::end(9001, &json!({ "method": "stop" }));
+        assert!(stop.asked() && !stop.asked_now());
+        super::end(9001, &json!({ "method": "stop", "now": true }));
+        assert!(stop.asked_now());
+        // It still answers for itself, once.
+        assert!(super::RUNNING.lock().unwrap().contains_key(&9001));
+        super::finish(9001, Err("done".into()));
+        assert!(!super::RUNNING.lock().unwrap().contains_key(&9001));
+    }
+
+    #[test]
+    fn the_agent_pointer_is_a_fraction_of_its_window_or_nothing() {
+        let window = (100.0, 50.0, 400.0, 200.0);
+        assert_eq!(super::fraction(300.0, 150.0, window), Some((0.5, 0.5)));
+        assert_eq!(super::fraction(99.0, 150.0, window), None);
+        assert_eq!(super::fraction(500.0, 150.0, window), None);
+        assert_eq!(super::fraction(300.0, 150.0, (0.0, 0.0, 0.0, 10.0)), None);
+    }
+
+    use cursor_overlay::{CursorOptions, OverlayCommand, ReducedMotion, RenderStateCore, render_frame};
+
+    #[test]
+    fn private_viewer_fields_pass_the_actual_closed_sdk_schemas() {
+        // Inspect the SDK registry without starting the overlay, opening an
+        // app, capturing pixels, or posting an input event.
+        let catalog = platform_macos::register_tools().tools_list();
+        let tools = catalog["tools"].as_array().unwrap();
+        for name in ["click", "drag", "scroll", "press_key", "type_text"] {
+            let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+            let schema = &tool["inputSchema"];
+            assert_eq!(schema["additionalProperties"], false, "{name}");
+            let props = &schema["properties"];
+            for key in ["window_id", "pid", "delivery_mode", "session", "post_action_wait"] {
+                assert!(props[key].is_object(), "{name} missing {key}");
+            }
+            if matches!(name, "click" | "drag" | "scroll") {
+                assert_eq!(props["dsh_live_frame"]["type"], "array", "{name}");
+            }
+            if name == "click" {
+                assert_eq!(props["dsh_live_press"]["type"], "boolean");
+            }
+        }
+    }
+
+    fn move_to(core: &mut RenderStateCore, x: f64) {
+        core.apply_command_base(OverlayCommand::MoveTo {
+            x, y: 30.0, end_heading_radians: cursor_overlay::trajectory::REST_HEADING, target: None,
+        }, true, true);
+    }
+
+    fn assert_tip(core: &RenderStateCore, x: f64) {
+        let tip = cursor_overlay::pointer_for_anchor(core.pos.0, core.pos.1, core.heading);
+        assert!((tip.0 - x).hypot(tip.1 - 30.0) < 1e-8, "hotspot: {tip:?}");
+    }
+
+    #[test]
+    fn short_and_long_overlay_moves_finish_in_eight_ms_without_a_waiter() {
+        for distance in [24.0, 1800.0] {
+            let mut core = RenderStateCore::new(super::cursor_config());
+            assert!(core.cfg.enabled && core.cfg.low_latency);
+            assert_eq!(core.options(), CursorOptions::NONE);
+            assert_eq!(core.motion.resolved_effects(), cursor_overlay::ResolvedEffects::NONE);
+            move_to(&mut core, 0.0);
+            core.tick_motion(0.0);
+            move_to(&mut core, distance);
+            let planned = core.trajectory.as_ref().unwrap();
+            assert_eq!(planned.duration(), 0.008);
+            assert_eq!(planned.arrival_t, 0.008);
+            assert!(!core.arrival_pending);
+            assert!(!core.tick_motion(0.004));
+            assert_tip(&core, distance * 0.5);
+            assert!(!core.tick_motion(0.004));
+            assert_tip(&core, distance);
+            assert!(!core.is_moving());
+        }
+    }
+
+    #[test]
+    fn press_drag_and_release_follow_event_positions_not_an_older_glide() {
+        let mut core = RenderStateCore::new(super::cursor_config());
+        move_to(&mut core, -200.0);
+        move_to(&mut core, 23.0);
+        core.apply_command_base(OverlayCommand::SetPressed(true), true, true);
+        assert_tip(&core, 23.0);
+        for x in [27.0, 51.5, 90.0] {
+            core.apply_command_base(cursor_overlay::track_pointer_command(x, 30.0), true, true);
+            assert_tip(&core, x);
+            assert!(!core.is_moving());
+        }
+        core.apply_command_base(OverlayCommand::SetPressed(false), true, true);
+        core.tick_motion(0.016);
+        assert_tip(&core, 90.0);
+    }
+
+    #[test]
+    fn motion_blur_clears_after_one_frame_and_reduce_motion_snaps() {
+        let frame = |core: &RenderStateCore| render_frame(core, 128, 96, 0.0, 0.0, None, 1.0);
+        let mut core = RenderStateCore::new(super::cursor_config());
+        move_to(&mut core, 0.0);
+        core.tick_motion(0.0);
+        move_to(&mut core, 80.0);
+        core.tick_motion(0.016);
+        let transit = frame(&core);
+        core.tick_motion(0.016);
+        let sharp = frame(&core);
+        assert!(transit.data() != sharp.data());
+        let sample = |start| {
+            let mut moving = RenderStateCore::new(super::cursor_config());
+            move_to(&mut moving, start);
+            moving.tick_motion(0.0);
+            move_to(&mut moving, 80.0);
+            moving.tick_motion(0.008);
+            frame(&moving)
+        };
+        assert!(sample(79.5).data() == sharp.data()); // Small correction.
+        assert!(sample(48.0).data() != sample(60.0).data()); // Speed-dependent.
+        assert!(sample(-1800.0).data() == sample(-100.0).data()); // Capped.
+        let mut cfg = super::cursor_config();
+        cfg.reduced_motion = ReducedMotion::On;
+        let mut reduced = RenderStateCore::new(cfg);
+        move_to(&mut reduced, 0.0);
+        reduced.tick_motion(0.0);
+        move_to(&mut reduced, 80.0);
+        assert_tip(&reduced, 80.0);
+        assert!(!reduced.is_moving());
+        reduced.tick_motion(0.008);
+        assert_eq!(frame(&reduced).data(), sharp.data());
+    }
+}

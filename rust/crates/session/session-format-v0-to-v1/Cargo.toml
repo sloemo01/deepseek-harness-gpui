@@ -1,0 +1,12 @@
+[package]
+name = "dsh-session-session-format-v0-to-v1"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-session-session-format = { path = "../session-format" }
+dsh-session-session-format-v1-to-v2 = { path = "../session-format-v1-to-v2" }
+dsh-prelude = { path = "../../prelude" }
+serde_json = { workspace = true, features = ["preserve_order"] }

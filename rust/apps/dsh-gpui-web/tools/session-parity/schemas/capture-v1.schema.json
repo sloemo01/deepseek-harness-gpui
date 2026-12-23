@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh.local/schemas/session-wire-capture-v1.json",
+  "title": "DSH Session wire capture JSONL record v1",
+  "description": "One line of capture JSONL. Line 1 is captureHeader; later lines are unaryOperation or streamOperation. session_parity.capture is the authoritative validator.",
+  "oneOf": [
+    { "$ref": "#/$defs/captureHeader" },
+    { "$ref": "#/$defs/unaryOperation" },
+    { "$ref": "#/$defs/streamOperation" }
+  ],
+  "$defs": {
+    "captureHeader": {
+      "type": "object",
+      "required": ["type", "captureFormat", "side", "scenarioId", "runId", "capturedAt", "captureComplete"],
+      "properties": {
+        "type": { "const": "capture" },
+        "captureFormat": { "const": "dsh.session-wire-capture/v1" },
+        "side": { "enum": ["oracle", "native"] },
+        "scenarioId": { "type": "string", "minLength": 1 },
+        "runId": { "type": "string", "minLength": 1 },
+        "capturedAt": { "type": "string", "minLength": 1 },
+        "captureComplete": { "type": "boolean" },
+        "implementation": { "type": "object" },
+        "environment": { "type": "object" },
+        "identityBindings": { "type": "object", "additionalProperties": { "type": "string" } },
+        "pathMap": { "type": "object", "additionalProperties": { "type": "string" } },
+        "transport": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "operationBase": {
+      "type": "object",
+      "required": ["type", "captureFormat", "captureSeq", "operation", "endpoint", "request"],
+      "properties": {
+        "captureFormat": { "const": "dsh.session-wire-capture/v1" },
+        "captureSeq": { "type": "integer", "minimum": 0 },
+        "operation": { "type": "string", "minLength": 1 },
+        "endpoint": { "type": "string", "pattern": "^session/[A-Za-z0-9]+$" },
+        "request": { "type": "object" },
+        "capture": { "type": "object" },
+        "transport": { "type": "object" },
+        "raw": { "type": "object" }
+      }
+    },
+    "unaryOperation": {
+      "allOf": [
+        { "$ref": "#/$defs/operationBase" },
+        {
+          "type": "object",
+          "required": ["type", "outcome"],
+          "properties": {
+            "type": { "const": "unary" },
+            "outcome": {
+              "type": "object",
+              "required": ["status"],
+              "properties": {
+                "status": { "enum": ["ok", "error"] },
+                "value": true,
+                "error": { "type": "object" }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    },
+    "streamOperation": {
+      "allOf": [
+        { "$ref": "#/$defs/operationBase" },
+        {
+          "type": "object",
+          "required": ["type", "frames", "terminal"],
+          "properties": {
+            "type": { "const": "stream" },
+            "frames": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["index", "direction", "type"],
+                "properties": {
+                  "index": { "type": "integer", "minimum": 0 },
+                  "direction": { "enum": ["down", "up"] },
+                  "type": { "const": "item" },
+                  "value": true
+                },
+                "additionalProperties": true
+              }
+            },
+            "terminal": {
+              "type": "object",
+              "required": ["type"],
+              "properties": {
+                "type": { "enum": ["end", "error", "cancelled", "capture-ended"] },
+                "error": { "type": "object" },
+                "reason": { "type": "string" },
+                "afterItems": { "type": "integer", "minimum": 0 }
+              },
+              "additionalProperties": true
+            }
+          }
+        }
+      ]
+    }
+  }
+}

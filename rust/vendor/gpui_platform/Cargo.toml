@@ -1,0 +1,119 @@
+[package]
+name = "gpui_platform"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "The macOS and browser platforms and the GPU renderer of the vendored gpui"
+
+# A renderer or window change rebuilds this package and not gpui, which every
+# interface package depends on.
+[lib]
+doctest = false
+
+[features]
+default = ["font-kit"]
+font-kit = ["dep:font-kit"]
+screen-capture = ["gpui/screen-capture"]
+
+[dependencies]
+anyhow = "1.0.86"
+async-task = "4.7"
+collections = { version = "0.2.2", package = "gpui_collections" }
+ctor = "0.4.0"
+etagere = "0.2"
+futures = "0.3"
+gpui = "0.2.2"
+image = { version = "0.25.1", default-features = false }
+itertools = "0.14.0"
+log = { version = "0.4.16", features = ["kv_unstable_serde", "serde"] }
+parking_lot = "0.12.1"
+postage = { version = "0.5", features = ["futures-traits"] }
+raw-window-handle = "0.6"
+smallvec = { version = "1.6", features = ["union"] }
+strum = { version = "0.27.2", features = ["derive"] }
+util = { version = "0.2.2", package = "gpui_util" }
+uuid = { version = "1.1.2", features = ["v4", "v5", "v7", "serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block = "0.1"
+cocoa = "=0.26.0"
+core-foundation = "=0.10.0"
+core-foundation-sys = "0.8.6"
+core-graphics = "0.24"
+core-text = "21"
+font-kit = { version = "0.14.1-zed", optional = true, package = "zed-font-kit" }
+fontdb = { version = "0.23", default-features = false }
+foreign-types = "0.5"
+media = { version = "0.2.2", package = "gpui_media" }
+metal = "0.29"
+objc = "0.2"
+pathfinder_geometry = "0.5"
+rustybuzz = "0.20"
+smol = "2.0"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout", "variable-fonts", "glyph-names"] }
+unicode-segmentation = "1.10"
+wgpu = { version = "31", default-features = false, features = ["std", "metal", "wgsl"] }
+
+[target.'cfg(target_os = "macos")'.build-dependencies]
+bindgen = "0.71"
+
+# Web backend (src/web). See ../GPUI-WASM-PLAN.md.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31", default-features = false, features = ["std", "webgpu", "webgl", "wgsl"] }
+fontdb = { version = "0.23", default-features = false }
+js-sys = "0.3.107"
+rustybuzz = "0.20"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+unicode-segmentation = "1.10"
+uuid = { version = "1.1.2", features = ["js"] }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout", "variable-fonts", "glyph-names"] }
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+version = "0.3.107"
+features = [
+    "AddEventListenerOptions",
+    "Clipboard",
+    "ClipboardEvent",
+    "CanvasRenderingContext2d",
+    "CompositionEvent",
+    "CssStyleDeclaration",
+    "DataTransfer",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusEvent",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlTextAreaElement",
+    "ImageData",
+    "InputEvent",
+    "KeyboardEvent",
+    "Location",
+    "MediaQueryList",
+    "MediaQueryListEvent",
+    "MessageChannel",
+    "MessagePort",
+    "MouseEvent",
+    "Navigator",
+    "Performance",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "ResizeObserverSize",
+    "TextMetrics",
+    "WebGl2RenderingContext",
+    "WebGlContextAttributes",
+    "WheelEvent",
+    "Window",
+    "console",
+]
+
+[lints.rust.unexpected_cfgs]
+level = "allow"
+priority = 0

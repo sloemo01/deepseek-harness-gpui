@@ -1,0 +1,15 @@
+[package]
+name = "dsh-experimental-client-ui-voice-input"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+serde = { workspace = true, features = ["derive"] }
+
+# The Host plugin; the browser client links this crate without it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }

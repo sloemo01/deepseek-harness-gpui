@@ -1,0 +1,19 @@
+[package]
+name = "dsh-mcp-mcp-resources"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+async-trait = { workspace = true }
+dsh-fs-fs = { path = "../../fs/fs" }
+serde_json = { workspace = true, features = ["preserve_order"] }
+
+[dev-dependencies]
+tokio = { workspace = true }

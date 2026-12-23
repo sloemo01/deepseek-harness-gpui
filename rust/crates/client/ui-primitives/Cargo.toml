@@ -1,0 +1,18 @@
+[package]
+name = "dsh-client-ui-primitives"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+web-time = "1.1"
+katex-native = { version = "0.1.1", features = ["raster"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-util-code-language = { path = "../../util/code-language" }
+url = "2.5"
+percent-encoding = "2.3"
+pulldown-cmark = { version = "0.13", default-features = false }

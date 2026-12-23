@@ -1,0 +1,16 @@
+[package]
+name = "dsh-browser-use-browser-use"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+async-trait = { workspace = true }
+dsh-fs-fs = { path = "../../fs/fs" }
+jsonschema = { version = "0.63", default-features = false }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

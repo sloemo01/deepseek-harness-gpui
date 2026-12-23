@@ -1,0 +1,53 @@
+{
+  "schema": "vp004-wave2-runtime-evidence-v1",
+  "defect": "VIS-GPUI-002",
+  "reproducedAt": "2026-11-28T02:30 local macOS",
+  "harness": {
+    "gpuiBinary": "/Users/devin/repos/dsh-vm5-shared-target/debug/dsh-gpui",
+    "desktopHostBinary": "/Users/devin/repos/dsh-vm5-shared-target/debug/dsh",
+    "instanceDir": "/tmp/vp004-gpui-instance2",
+    "commandShape": "DSH_RUNTIME_DIR=<runtime> DSH_DESKTOP_HOST=<target/debug/dsh> DSH_DESKTOP_INSTANCE_DIR=<temp> <target/debug/dsh-gpui>"
+  },
+  "runs": [
+    {
+      "name": "rust-worktree-runtime-discovery",
+      "runtimeDir": "implicit Rust worktree fallback",
+      "screenshot": "wave2-runtime-uninstalled-reproduction.jpg",
+      "log": "wave2-runtime-uninstalled.log",
+      "visibleResult": "The GPUI first-run window shows red Disconnected and prints the Host boot failure in the session column.",
+      "exactHostFailure": "dsh: cannot resolve profile bundle @deepseek-ai/dsh-base or @deepseek-ai/dsh-web-app from the dsh installation or /Users/devin/.dsh/profiles/desktop; required entries acp, agent-loop, connection, headless-runner, modules, sdk-jsonrpc-server, tool-executor-native, tool-executor-ptc, web-runtime, and webserver did not activate."
+    },
+    {
+      "name": "oracle-runtime-backed-composition",
+      "runtimeDir": "/Users/devin/repos/deepseek-harness",
+      "screenshot": "wave2-runtime-composition-reproduction.jpg",
+      "log": "wave2-runtime-composition.log",
+      "visibleResult": "The GPUI first-run window shows red Disconnected and prints the composed desktop-profile activation failure in the session column.",
+      "exactHostFailure": "Error: required profile entries failed [acp: required entry did not activate] [agent-loop: missing required services: agents, sessions, llm, tools, systemPrompt, sessionProjections] [connection: plugin failed during apply: Cannot read properties of undefined (reading 'provide')] [modules: missing required services: loader] [tool-executor-native: missing required services: tools] [web-runtime: missing required services: webServer] [webserver: plugin failed during apply: Cannot read properties of undefined (reading 'provide')]"
+    }
+  ],
+  "staticCompositionAudit": {
+    "desktopRouterConstruction": "rust/apps/dsh/src/desktop.rs:156-157 creates HostState::new(RpcRouter::new(...)) after boot_profile; the inspected function contains no production RpcRouter::register calls.",
+    "missingEndpointBehavior": "rust/crates/host/src/rpc.rs:175-182 returns HTTP 404 'not found' when no endpoint is registered.",
+    "oracleServicesReferencedByRuntimeFailure": [
+      "agents",
+      "sessions",
+      "llm",
+      "tools",
+      "systemPrompt",
+      "sessionProjections",
+      "loader",
+      "webServer"
+    ],
+    "ownership": "rust/apps/dsh and rust/crates/host are outside the VP-004 owned production paths; the blocker is externally owned rather than hidden by GPUI styling."
+  },
+  "terminalClientRemediationEvidence": {
+    "menuLifetime": "rust/apps/dsh-gpui/src/main.rs:3202-3255 implements cancellation tokens, generation invalidation, close cancellation, and stale-completion suppression matching the oracle AbortSignal lifecycle.",
+    "menuGeometry": "rust/apps/dsh-gpui/src/main.rs:4509-4640 implements a 20x20 trigger, deferred align-end menu anchored below the trigger, 144-360px menu width, 4px offset/padding, 34px rows, 13px/20px text, trailing check, loading/empty/failure/retry states.",
+    "boundedMemory": "rust/apps/dsh-gpui/src/main.rs:353-377 bounds shell discovery retention to 64 entries and 65536 bytes of shell path/name/argument text; tests cover count and byte bounds."
+  },
+  "verificationLimits": [
+    "The external desktop profile never reaches Ready, so the terminal right split, shell menu interaction, and oracle/Rust connected side-by-side visuals cannot be dynamically compared in this environment.",
+    "No whole-app RSS comparison is claimed; no long-running connected workload was available to measure. The only memory claim is the explicit static shell-menu retention budget and its focused tests."
+  ]
+}

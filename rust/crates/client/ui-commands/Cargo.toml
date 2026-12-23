@@ -1,0 +1,12 @@
+[package]
+name = "dsh-client-ui-commands"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-client-ui-input-trigger = { path = "../ui-input-trigger" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-util-text-search = { path = "../../util/text-search" }

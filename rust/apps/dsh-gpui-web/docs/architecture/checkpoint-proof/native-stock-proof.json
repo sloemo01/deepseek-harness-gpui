@@ -1,0 +1,56 @@
+{
+  "measuredCodeHead": "ece3c43b93ce54c0699ca2ba66de5ec6d20c2092",
+  "binarySha256": "2d9f4762a602b28e2b0c780ca2470c363981da79b9e718c86109113466f4797b",
+  "testHome": "/Users/devin/dsh-test/devin-stock",
+  "profileShape": "copy of the native-stock test home",
+  "sessionId": "session-8099bf0d-b1d7-439e-90d1-ff57e4b5102e",
+  "prompt": "Use the shell tool to run exactly: sleep 30 && printf checkpoint-stock-kill2. Do not run it in the background or use run_in_background. After it finishes, reply exactly with done.",
+  "bashArguments": {
+    "description": "Run sleep and print checkpoint",
+    "command": "sleep 30 && printf checkpoint-stock-kill2",
+    "timeoutMs": 60000
+  },
+  "killedSessionZstdSha256": "17cebff94ec1d6c5ab99ee9c07c432076938719091da639cd3784bfe4ed57ac0",
+  "preKill": {
+    "plaintextRecords": 21,
+    "plaintextSha256": "9065071625058bb1cf98f69ba6dccc1047da31de31c21159717408ad758bf723",
+    "lastEvent": {
+      "seq": 19,
+      "type": "job/registered"
+    },
+    "toolResultForKilledCallPresent": false
+  },
+  "postResume": {
+    "plaintextRecords": 24,
+    "plaintextSha256": "91d700bc24873338bd85e27475288f4f88712f6ca1105d22147f23e1f3bd4756",
+    "preKillPlaintextIsExactPrefix": true,
+    "appendedEvents": [
+      {
+        "seq": 20,
+        "type": "tool/result",
+        "errorCode": "TOOL_OUTCOME_UNKNOWN",
+        "toolCallId": "call_req_azp111_01M9B9EMYQQ4BEZ1MFJRQ93XG2_0"
+      },
+      {
+        "seq": 21,
+        "type": "step/end"
+      },
+      {
+        "seq": 22,
+        "type": "turn/end",
+        "reason": {
+          "kind": "interrupted"
+        }
+      }
+    ]
+  },
+  "matchingUserMessageCount": 1,
+  "matchingUserMessages": [
+    {
+      "seq": 8,
+      "id": "d735ef16-cfd6-4717-baab-de601b5ae85d"
+    }
+  ],
+  "visiblePostResumeState": "Stopped; interrupted tool result shown; prompt shown once",
+  "screenshot": "native-stock-postresume.png"
+}

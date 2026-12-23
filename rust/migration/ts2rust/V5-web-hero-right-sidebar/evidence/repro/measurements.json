@@ -1,0 +1,21 @@
+{
+  "viewport": {"width": 1440, "height": 900},
+  "oracleHero": {
+    "row": {"display":"flex","alignItems":"center","gapPx":2,"marginTopPx":4,"padding":"0 16px 0 20px"},
+    "workspaceChip": {"minHeightPx":28,"padding":"0 8px","gapPx":4,"font":"13px/20px","weight":500,"maxWidth":"min(100%,360px)","folderPx":16,"chevronPx":12},
+    "presetChip": {"minHeightPx":28,"padding":"0 8px","gapPx":4,"font":"13px/20px","weight":500,"maxWidth":"min(100%,240px)","iconPx":16,"chevronPx":14,"anchorMinWidthPx":54},
+    "svgFlexItem": "direct icon component flex item; no inline-wrapper baseline descent"
+  },
+  "oracleRightSidebar": {
+    "guide": {"gapPx":14,"padding":"14px 24px","compassPx":56,"heroToEntryExtraGapPx":16,"cardWidthPx":380,"cardMinHeightPx":56,"cardPadding":"14px 20px","cardGapPx":14,"iconBoxPx":26,"descriptionLimit":4},
+    "strip": {"heightPx":38,"contentBandPx":28,"topInsetPx":10,"padding":"10px 6px 0 10px","tabHeightPx":28,"tabMinWidthPx":80,"tabMaxWidthPx":170,"tabPadding":"0 10px","tabTitleGapPx":5,"chromeButtonPx":28,"chromeGlyphPx":15},
+    "files": {"headerHeightPx":38,"headerPadding":"0 6px 0 16px","rowVerticalPaddingPx":5,"rowHorizontalPaddingPx":10,"rowIconGapPx":6},
+    "browser": {"toolbarHeightPx":38,"toolbarPadding":"5px 6px","addressHeightPx":28},
+    "terminal": {"screenPaddingPx":8,"statusPadding":"5px 12px","emptyGapPx":16,"emptyPaddingPx":24}
+  },
+  "rustBefore": {
+    "rightSidebarDom": "af-rightbarCol empty",
+    "heroIcons": "svg children wrapped in inline spans inside 20px line-height chips",
+    "blockingResult": "right-sidebar panels absent; hero icon alignment depends on inline baseline descent"
+  }
+}

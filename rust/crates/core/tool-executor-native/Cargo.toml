@@ -1,0 +1,14 @@
+[package]
+name = "dsh-core-tool-executor-native"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-core-scope = { path = "../scope" }
+dsh-core-tools = { path = "../tools" }
+dsh-prelude = { path = "../../prelude" }
+
+[dev-dependencies]
+tokio = { workspace = true }

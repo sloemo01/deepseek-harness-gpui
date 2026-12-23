@@ -1,0 +1,166 @@
+{
+  "oracle_sources": {
+    "dockkit_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-dockkit/src/components/dockkit.module.css",
+    "right_sidebar_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+    "terminal_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/terminal.module.css",
+    "terminal_tsx": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+    "settings_controller": "/Users/devin/repos/deepseek-harness/packages/api/settings-controller/src/index.ts",
+    "web_settings_client": "rust/crates/client/web/src/webclient/settings.rs"
+  },
+  "exact_measurements": {
+    "dock_strip": {
+      "oracle": "height 28px; padding 10px 6px 0 inline-start 10px; total row band 38px",
+      "rust_main": "terminal strip height 38px with pt10/pl10/pr6/gap4",
+      "rust_sidebar": "right sidebar strip height 38px with pt10/pl10/pr6/gap4"
+    },
+    "dock_chip": {
+      "oracle": "height 28px; min-width 80px; max-width 170px; horizontal padding 10px",
+      "rust_main": "terminal chips h28/min_w80/max_w170/px10",
+      "rust_sidebar": "right chips h28/min_w80/max_w170/px10"
+    },
+    "active_chip_fill": {
+      "oracle": "var(--dsw-alias-markdown-tag)",
+      "rust": "alias_markdown_tag"
+    },
+    "close_button": {
+      "oracle": "20x20 with 14px close-outline",
+      "rust": "20x20 with close-outline size 14"
+    },
+    "terminal_root": {
+      "oracle": "flex column, 100% height, padding-top 8px, 13px primary text",
+      "rust": "flex column full height, pt8, 13px primary text"
+    },
+    "terminal_screen": {
+      "oracle": "flex 1, overflow hidden, padding 8px, primary text, alias bg base",
+      "rust": "flex 1, overflow hidden, p8, primary text, alias bg base"
+    },
+    "terminal_status": {
+      "oracle": "gap 8px; padding 5px 12px; alias bg l2",
+      "rust": "gap8, px12/py5, alias_bg_layer_2, 13px primary"
+    },
+    "terminal_error": {
+      "oracle": "margin 0; padding 10px 12px; wrap anywhere; primary text; alias bg l2",
+      "rust": "px12/py10, bg layer2, 13px primary"
+    },
+    "terminal_empty": {
+      "oracle": "centered column; gap 16px; padding 24px; overflow auto; 36px api-outline icon",
+      "rust": "centered column, gap16, p24, api-outline 36"
+    },
+    "right_empty": {
+      "oracle copy": "dock.emptyPane = Empty pane",
+      "rust": "sidebar_copy dock.emptyPane"
+    },
+    "right_unavailable": {
+      "oracle copy": "tab.unavailable = Nothing here can view this kind of content yet.",
+      "oracle css": "padding 12px; tertiary ink; 13px secondary font",
+      "rust": "p12, 13px, alias_label_tertiary, sidebar_copy tab.unavailable"
+    }
+  },
+  "line_references": {
+    "rust_main_settings": [
+      "1696:/// Exact `settings/mutate` named-argument object. Generated Typert endpoints",
+      "1699:fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {",
+      "1708:    settings_mutate_args(",
+      "2188:            .spawn_rpc_named(\"settings/describe\", json!({}), self.events.clone());",
+      "2208:                    \"settings/mutate\",",
+      "2209:                    settings_mutate_args(&namespace, ops, expected_revision),",
+      "3794:                .rpc_local_object(\"settings/describe\", json!({}))",
+      "3820:                    let error = \"settings/describe exceeded the shell memory budget\".to_owned();",
+      "3828:                // `settings/describe` is a feature endpoint, not the connection",
+      "3841:    fn sync_welcome_settings_revision(&self) {",
+      "3887:        self.sync_welcome_settings_revision();",
+      "3988:            let result = bridge.rpc_local_object(\"settings/mutate\", args).await;",
+      "4004:                            \"settings/mutate returned the wrong settings namespace\".into()",
+      "4006:                            \"settings/mutate exceeded the shell memory budget\".into()",
+      "4134:            \"settings/describe\" => self.finish_settings_describe(event.result, cx),",
+      "4135:            \"settings/mutate\" => match event.result {",
+      "4413:        self.sync_welcome_settings_revision();",
+      "4550:        let args = settings_mutate_args(ns, Value::Array(ops), revision);",
+      "4552:            .spawn_rpc_named(\"settings/mutate\", args, self.host_events.clone());",
+      "13201:            settings_mutate_args("
+    ],
+    "rust_main_terminal": [
+      "8793:            .overflow_hidden()",
+      "9248:            .overflow_hidden();",
+      "9385:        let body_height = (height - 38.0).max(80.0);",
+      "9447:            .overflow_hidden();",
+      "9486:                    .when(active_key, |this| this.bg(p.alias_markdown_tag))",
+      "9544:                .id(\"terminal-new-tab\")",
+      "9561:                .id(\"terminal-sidebar-collapse\")",
+      "9768:                    .overflow_hidden()",
+      "9862:                        .child(terminal_copy(cx, \"shellLoading\", &[])),",
+      "9874:                            .id(\"terminal-shells-retry\")",
+      "9897:                        .child(terminal_copy(cx, \"shellEmpty\", &[])),"
+    ],
+    "rust_sidebar": [
+      "51:            .h(px(38.0))",
+      "68:                    .min_w(px(80.0))",
+      "74:                    .when(active, |this| this.bg(p.alias_markdown_tag))",
+      "142:                    .child(sidebar_copy(cx, \"dock.emptyPane\", &[])),",
+      "152:                        .child(sidebar_copy(cx, \"tab.unavailable\", &[])),"
+    ],
+    "oracle_css": [
+      "145:.emptyTabHost {",
+      "171:.emptyTabHost {",
+      "248:  padding: 10px 6px 0 var(--dsh-dockkit-strip-inline-start, 10px);",
+      "362:  min-width: 80px;",
+      "363:  max-width: 170px;",
+      "597:.empty {",
+      "1:.root { display: flex; flex: 1; flex-direction: column; box-sizing: border-box; height: 100%; min-height: 0; padding-top: 8px; color: var(--dsw-alias-label-primary); font-size: 13px; }",
+      "2:.screen { flex: 1; min-height: 0; min-width: 0; overflow: hidden; padding: 8px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }",
+      "3:.screen :global(.xterm) { height: 100%; }",
+      "4:.screen :global(.xterm-viewport) { background: var(--dsw-alias-bg-base); }",
+      "5:.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 12px; background: var(--dsw-alias-bg-l2); }",
+      "6:.error { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-l2); }",
+      "7:.empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 0; padding: 24px; overflow: auto; text-align: center; }",
+      "8:.emptyMessage { max-width: 28ch; margin: 0; line-height: 1.6; overflow-wrap: anywhere; }",
+      "12:.screen :global(.xterm-cursor) { opacity: 1; }",
+      "13:.screen :global(.xterm .xterm-rows .xterm-cursor.xterm-cursor-block) { background-color: var(--terminal-cursor); color: var(--terminal-cursor-accent); }",
+      "14:.screen :global(.xterm .xterm-rows .xterm-cursor.xterm-cursor-block:not(.xterm-cursor-blink)) { background-color: var(--terminal-cursor) !important; color: var(--terminal-cursor-accent) !important; }",
+      "15:.screen :global(.xterm .xterm-rows .xterm-cursor.xterm-cursor-outline) { outline-color: var(--terminal-cursor); }",
+      "16:.screen :global(.xterm .xterm-rows .xterm-cursor.xterm-cursor-bar) { box-shadow: 1px 0 0 var(--terminal-cursor) inset; }",
+      "17:.screen :global(.xterm .xterm-rows .xterm-cursor.xterm-cursor-underline) { border-bottom-color: var(--terminal-cursor); }",
+      "18:.screen :global(.xterm .xterm-rows.xterm-focus .xterm-cursor.xterm-cursor-block.xterm-cursor-blink) { animation: terminal-cursor-blink 1s step-end infinite; }",
+      "198:.unavailable {",
+      "210:.tabBody {"
+    ]
+  },
+  "state_matrix": [
+    {
+      "state": "terminal empty/loading",
+      "oracle": "TerminalGuide lazy-loads shells on demand; shellLoading copy while pending",
+      "rust": "terminal_shells_requested gates guide into shellLoading instead of premature shellEmpty",
+      "parity": "bounded product behavior implemented; menu chrome remains simplified"
+    },
+    {
+      "state": "terminal endpoint 404/error",
+      "oracle": "failed message plus Retry; feature failure is not global disconnect",
+      "rust": "terminal error is shown in terminal surface with Retry; settings describe failure no longer sets global Disconnected",
+      "parity": "implemented for terminal/settings in GPUI shell"
+    },
+    {
+      "state": "right empty",
+      "oracle": "dock.emptyPane localized copy",
+      "rust": "uses dock.emptyPane instead of rendering raw empty key",
+      "parity": "copy corrected"
+    },
+    {
+      "state": "right unavailable",
+      "oracle": "tab.unavailable copy in padded tertiary surface",
+      "rust": "empty body renderer falls back to tab.unavailable",
+      "parity": "copy/geometry corrected"
+    },
+    {
+      "state": "browser/tool panels",
+      "oracle": "right-sidebar dockkit content kinds in one unified panel",
+      "rust": "browser/tool content kinds still absent from active u161a composition",
+      "parity": "not complete"
+    },
+    {
+      "state": "drag/drop/split/floating/scrims/menus",
+      "oracle": "ui-dockkit complete interactions and portal geometry",
+      "rust": "active u161a remains click-only; advanced unused u161c has partial split/fullscreen but no drag/drop/scrims",
+      "parity": "not complete"
+    }
+  ]
+}

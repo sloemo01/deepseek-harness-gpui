@@ -1,0 +1,18 @@
+[package]
+name = "dsh-ssh-fs-ssh"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-fs-fs = { path = "../../fs/fs" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-ssh-ssh-helper-runtime = { path = "../ssh-helper-runtime" }
+base64 = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }

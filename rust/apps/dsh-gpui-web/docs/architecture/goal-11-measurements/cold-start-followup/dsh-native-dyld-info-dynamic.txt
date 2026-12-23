@@ -1,0 +1,37 @@
+/Users/devin/loader-acceptance-app/DSH.app/Contents/MacOS/dsh-native [arm64]:
+    -dlopens:
+        [dlopen] /System/Library/Frameworks/WebKit.framework/WebKit
+        [dlopen] /System/Library/Frameworks/WebKit.framework/WebKit
+        [dlopen] <unknown> at 0x1017DF45C
+        [dlopen] <unknown> at 0x1032DDD20
+        [dlopen] <unknown> at 0x1033A6854
+        [dlopen] <unknown> at 0x1036EAD08
+        [dlopen] <unknown> at 0x1036EB08C
+    -dlsyms:
+         [dlsym] <unknown> at 0x1017DF6EC
+         [dlsym] <unknown> at 0x1017DF828
+         [dlsym] <unknown> at 0x1017DFAB8
+         [dlsym] <unknown> at 0x1017DFBF4
+         [dlsym] <unknown> at 0x1017DFD30
+         [dlsym] <unknown> at 0x1017DFE6C
+         [dlsym] <unknown> at 0x1017DFFA8
+         [dlsym] <unknown> at 0x1017E00E4
+         [dlsym] <unknown> at 0x1017E0220
+         [dlsym] <unknown> at 0x1017E035C
+         [dlsym] <unknown> at 0x1017E0498
+         [dlsym] <unknown> at 0x1017E05D4
+         [dlsym] <unknown> at 0x1017E5B80
+         [dlsym] posix_spawn_file_actions_addchdir_np
+         [dlsym] posix_spawn_file_actions_addchdir
+         [dlsym] <unknown> at 0x1032DDFB0
+         [dlsym] <unknown> at 0x1033A68EC
+         [dlsym] kCFAllocatorNull
+         [dlsym] CFRelease
+         [dlsym] CFGetTypeID
+         [dlsym] CFDataCreateWithBytesNoCopy
+         [dlsym] CFPropertyListCreateWithData
+         [dlsym] CFStringGetTypeID
+         [dlsym] CFStringCreateWithCStringNoCopy
+         [dlsym] CFStringGetCString
+         [dlsym] CFDictionaryGetTypeID
+         [dlsym] CFDictionaryGetValue

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Décoration du compositeur",
+    "description": "Affiche un cercle bleu au-dessus du compositeur du message.",
+    "detail": "docs/DETAIL.md"
+  }
+}

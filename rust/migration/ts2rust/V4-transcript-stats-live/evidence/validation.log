@@ -1,0 +1,57 @@
+cargo test -p dsh-client-ui-chat leptos --lib
+190 |     settled_content: f64,
+    |     ^^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-chat` (lib test) generated 22 warnings (run `cargo fix --lib -p dsh-client-ui-chat --tests` to apply 10 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 2m 10s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/Users/devin/repos/dsh-vm5-shared-target/debug/deps/dsh_client_ui_chat-5b6c384f2ea831ac)
+
+running 5 tests
+test leptos::tests::completed_turn_uses_whole_second_tabular_duration_without_leading_zeroes ... ok
+test leptos::tests::running_slot_holds_open_turn_then_disappears_when_closed_row_arrives ... ok
+test leptos::tests::stopped_failed_and_startless_turns_use_oracle_status_variants ... ok
+test leptos::tests::advanced_slot_replaces_row_body_but_keeps_extension_output ... ok
+test leptos::tests::transcript_html_escapes_content_and_exposes_rows ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 239 filtered out; finished in 0.00s
+
+
+cargo test -p dsh-client-ui-chat --lib
+test units::u126a::turn_process_view::tests::raw_turn_events_project_completed_status_row ... ok
+test units::u126a::turn_trigger::tests::retry_with_empty_content_is_compact_continuation ... ok
+test units::u126a::turn_process_view::tests::raw_turn_events_project_replacement_statuses ... ok
+test units::u126a::turn_trigger::tests::unknown_subagent_reason_never_implies_success ... ok
+test units::u126a::user_content::tests::extra_blocks_force_a_bubble_even_when_text_is_empty ... ok
+test units::u126a::user_content::tests::metadata_uppercases_and_clips_extension_then_appends_size ... ok
+test units::u126a::markdown::tests::markdown_labels_use_shared_copy_verbatim ... ok
+test units::u116b::usage::tests::usage_projection_matches_dialog_facts ... ok
+test units::u115c::tool_call_tree::tests::rejects_edges_beyond_depth_limit ... ok
+
+test result: ok. 244 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+cargo test -p dsh-client-ui-conversation --lib (first attempt linker-only shared-target contention)
+          clang: error: no such file or directory: '/Users/devin/repos/dsh-vm5-shared-target/debug/deps/libindexmap-7b43aba6d7cf469a.rlib'
+          clang: error: no such file or directory: '/Users/devin/repos/dsh-vm5-shared-target/debug/deps/libequivalent-74e9329217baa140.rlib'
+          clang: error: no such file or directory: '/Users/devin/repos/dsh-vm5-shared-target/debug/deps/libhashbrown-6e8d6116f7cde96f.rlib'
+          clang: error: no such file or directory: '/Users/devin/repos/dsh-vm5-shared-target/debug/deps/libserde_core-fbdc4ae1547a2de1.rlib'
+
+
+warning: `dsh-client-ui-conversation` (lib test) generated 12 warnings
+error: could not compile `dsh-client-ui-conversation` (lib test) due to 1 previous error; 12 warnings emitted
+
+
+cargo test -p dsh-client-ui-conversation --lib (retry after target contention cleared)
+test units::u125b::user_text_view::tests::evaluation_failure_carries_error_and_no_nodes ... ok
+test units::u125b::user_text_rules::tests::whitespace_edge_collision_matches_oracle ... ok
+test units::u125b::user_text_view::tests::presenter_evaluates_and_reuses_document_rules ... ok
+test units::u117a::l10n::tests::every_language_has_only_known_keys ... ok
+test units::u117c::context_meter::tests::compact_counts_round_like_the_oracle ... ok
+
+test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+cargo test -p dsh-client-ui-chat leptos --lib (final rerun after removing non-oracle visible metadata)
+The final rerun failed environmentally while cross-lane shared-target compilation was active: rustc could not find dependency crates such as `gpui`, `dsh_prelude`, and `dsh_client_ui_core`, and generated ui-prelude internals were temporarily absent. No diagnostic referenced `leptos.rs` or the changed transcript code. The immediately preceding adapter suite passed 5/5 before the final deletion of non-oracle visible metadata nodes/comments; compile validation of that small deletion remains outstanding because the mandated shared target is currently inconsistent.

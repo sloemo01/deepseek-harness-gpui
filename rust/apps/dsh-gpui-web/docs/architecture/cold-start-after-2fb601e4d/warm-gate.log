@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/devin/repos/dsh-lane-d-testing/coldstart/warm-gate-local-fixture.py", line 89, in <module>
+    row = run(work, env, i, replay)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devin/repos/dsh-lane-d-testing/coldstart/warm-gate-local-fixture.py", line 57, in run
+    raise RuntimeError(f"timed out or app exited while waiting for run {index}")
+RuntimeError: timed out or app exited while waiting for run 1
+EXIT:1

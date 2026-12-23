@@ -1,0 +1,29 @@
+[package]
+name = "dsh-client-ui-conversation"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+web-time = "1"
+dsh-prelude = { path = "../../prelude" }
+dsh-client-ui-core = { path = "../ui-core" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-util-values = { path = "../../util/values" }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+dsh-client-store = { path = "../store" }
+dsh-attachment-attachment = { path = "../../attachment/attachment" }
+dsh-client-ui-primitives = { path = "../ui-primitives" }
+tracing = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
+tokio = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "macros"] }

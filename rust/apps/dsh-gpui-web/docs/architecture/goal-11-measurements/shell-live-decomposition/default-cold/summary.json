@@ -1,0 +1,635 @@
+{
+  "kind": "summary",
+  "label": "default-cold",
+  "runs": 5,
+  "timing_ms": {
+    "activation_demanded": {
+      "n": 5,
+      "median": 1665,
+      "p90": 2423,
+      "values": [
+        1394,
+        1478,
+        1665,
+        1769,
+        2423
+      ]
+    },
+    "activation_settled": {
+      "n": 5,
+      "median": 4656,
+      "p90": 5481,
+      "values": [
+        3816,
+        4546,
+        4656,
+        5170,
+        5481
+      ]
+    },
+    "activation_started": {
+      "n": 5,
+      "median": 2034,
+      "p90": 2739,
+      "values": [
+        1635,
+        1859,
+        2034,
+        2145,
+        2739
+      ]
+    },
+    "activation_waiting": {
+      "n": 5,
+      "median": 576,
+      "p90": 978,
+      "values": [
+        422,
+        560,
+        576,
+        623,
+        978
+      ]
+    },
+    "backend.spawned": {
+      "n": 5,
+      "median": 493,
+      "p90": 908,
+      "values": [
+        380,
+        483,
+        493,
+        504,
+        908
+      ]
+    },
+    "browser_bound": {
+      "n": 5,
+      "median": 1666,
+      "p90": 2425,
+      "values": [
+        1398,
+        1480,
+        1666,
+        1770,
+        2425
+      ]
+    },
+    "composing": {
+      "n": 5,
+      "median": 538,
+      "p90": 959,
+      "values": [
+        410,
+        531,
+        538,
+        578,
+        959
+      ]
+    },
+    "composition_diff": {
+      "n": 5,
+      "median": 4659,
+      "p90": 5485,
+      "values": [
+        3820,
+        4552,
+        4659,
+        5175,
+        5485
+      ]
+    },
+    "composition_settled": {
+      "n": 5,
+      "median": 573,
+      "p90": 975,
+      "values": [
+        421,
+        557,
+        573,
+        620,
+        975
+      ]
+    },
+    "first_node": {
+      "n": 5,
+      "median": 2060,
+      "p90": 2769,
+      "values": [
+        1666,
+        1886,
+        2060,
+        2193,
+        2769
+      ]
+    },
+    "focus.ready": {
+      "n": 5,
+      "median": 1767,
+      "p90": 2422,
+      "values": [
+        1493,
+        1670,
+        1767,
+        1834,
+        2422
+      ]
+    },
+    "frame.first.presented": {
+      "n": 5,
+      "median": 1376,
+      "p90": 2054,
+      "values": [
+        1137,
+        1283,
+        1376,
+        1384,
+        2054
+      ]
+    },
+    "gpu.init.installed": {
+      "n": 5,
+      "median": 1252,
+      "p90": 1963,
+      "values": [
+        1125,
+        1212,
+        1252,
+        1303,
+        1963
+      ]
+    },
+    "gpu.init.ready": {
+      "n": 5,
+      "median": 1251,
+      "p90": 1962,
+      "values": [
+        1125,
+        1212,
+        1251,
+        1303,
+        1962
+      ]
+    },
+    "gpu.init.start": {
+      "n": 5,
+      "median": 1152,
+      "p90": 1843,
+      "values": [
+        1043,
+        1103,
+        1152,
+        1207,
+        1843
+      ]
+    },
+    "gpui.app.start": {
+      "n": 5,
+      "median": 493,
+      "p90": 909,
+      "values": [
+        380,
+        483,
+        493,
+        504,
+        909
+      ]
+    },
+    "gpui.callback": {
+      "n": 5,
+      "median": 883,
+      "p90": 1495,
+      "values": [
+        818,
+        858,
+        883,
+        977,
+        1495
+      ]
+    },
+    "hero.composer.ready": {
+      "n": 5,
+      "median": 1245,
+      "p90": 1962,
+      "values": [
+        1058,
+        1203,
+        1245,
+        1297,
+        1962
+      ]
+    },
+    "hero.composer.wired": {
+      "n": 5,
+      "median": 1245,
+      "p90": 1963,
+      "values": [
+        1059,
+        1204,
+        1245,
+        1298,
+        1963
+      ]
+    },
+    "hero.controls.ready": {
+      "n": 5,
+      "median": 1252,
+      "p90": 1971,
+      "values": [
+        1066,
+        1207,
+        1252,
+        1304,
+        1971
+      ]
+    },
+    "hero.mux.ready": {
+      "n": 5,
+      "median": 1247,
+      "p90": 1966,
+      "values": [
+        1061,
+        1204,
+        1247,
+        1299,
+        1966
+      ]
+    },
+    "hero.plugin.probed": {
+      "n": 5,
+      "median": 1245,
+      "p90": 1963,
+      "values": [
+        1059,
+        1204,
+        1245,
+        1298,
+        1963
+      ]
+    },
+    "host_ready": {
+      "n": 5,
+      "median": 553,
+      "p90": 964,
+      "values": [
+        412,
+        538,
+        553,
+        589,
+        964
+      ]
+    },
+    "init.logging": {
+      "n": 5,
+      "median": 883,
+      "p90": 1495,
+      "values": [
+        819,
+        858,
+        883,
+        977,
+        1495
+      ]
+    },
+    "init.platform": {
+      "n": 5,
+      "median": 884,
+      "p90": 1497,
+      "values": [
+        820,
+        859,
+        884,
+        978,
+        1497
+      ]
+    },
+    "init.plugin.index": {
+      "n": 5,
+      "median": 884,
+      "p90": 1495,
+      "values": [
+        819,
+        859,
+        884,
+        978,
+        1495
+      ]
+    },
+    "init.transport": {
+      "n": 5,
+      "median": 887,
+      "p90": 1558,
+      "values": [
+        826,
+        867,
+        887,
+        983,
+        1558
+      ]
+    },
+    "init.ui": {
+      "n": 5,
+      "median": 887,
+      "p90": 1558,
+      "values": [
+        825,
+        866,
+        887,
+        983,
+        1558
+      ]
+    },
+    "input.construct.start": {
+      "n": 5,
+      "median": 1240,
+      "p90": 1958,
+      "values": [
+        1056,
+        1199,
+        1240,
+        1293,
+        1958
+      ]
+    },
+    "input.ready": {
+      "n": 5,
+      "median": 1244,
+      "p90": 1961,
+      "values": [
+        1058,
+        1203,
+        1244,
+        1296,
+        1961
+      ]
+    },
+    "launch.claim.start": {
+      "n": 5,
+      "median": 487,
+      "p90": 846,
+      "values": [
+        375,
+        466,
+        487,
+        489,
+        846
+      ]
+    },
+    "launch.claimed": {
+      "n": 5,
+      "median": 492,
+      "p90": 878,
+      "values": [
+        379,
+        480,
+        492,
+        501,
+        878
+      ]
+    },
+    "legacy_payload_settled": {
+      "n": 5,
+      "median": 1667,
+      "p90": 2426,
+      "values": [
+        1399,
+        1480,
+        1667,
+        1770,
+        2426
+      ]
+    },
+    "legacy_payload_start": {
+      "n": 5,
+      "median": 1667,
+      "p90": 2426,
+      "values": [
+        1399,
+        1480,
+        1667,
+        1770,
+        2426
+      ]
+    },
+    "module_roots": {
+      "n": 5,
+      "median": 2299,
+      "p90": 3015,
+      "values": [
+        1883,
+        2292,
+        2299,
+        2410,
+        3015
+      ]
+    },
+    "process.start": {
+      "n": 5,
+      "median": 485,
+      "p90": 845,
+      "values": [
+        373,
+        463,
+        485,
+        487,
+        845
+      ]
+    },
+    "shell.live": {
+      "n": 5,
+      "median": 4688,
+      "p90": 5525,
+      "values": [
+        3860,
+        4585,
+        4688,
+        5285,
+        5525
+      ]
+    },
+    "window.hooks": {
+      "n": 5,
+      "median": 1240,
+      "p90": 1957,
+      "values": [
+        1056,
+        1198,
+        1240,
+        1290,
+        1957
+      ]
+    },
+    "window.open.start": {
+      "n": 5,
+      "median": 887,
+      "p90": 1566,
+      "values": [
+        826,
+        868,
+        887,
+        984,
+        1566
+      ]
+    },
+    "window.opened": {
+      "n": 5,
+      "median": 1319,
+      "p90": 2014,
+      "values": [
+        1091,
+        1241,
+        1319,
+        1337,
+        2014
+      ]
+    },
+    "window.root.start": {
+      "n": 5,
+      "median": 1239,
+      "p90": 1957,
+      "values": [
+        1055,
+        1198,
+        1239,
+        1290,
+        1957
+      ]
+    }
+  },
+  "intervals_ms": {
+    "input_to_activation_demand": {
+      "n": 5,
+      "median": 462,
+      "p90": 473,
+      "values": [
+        150,
+        420,
+        462,
+        462,
+        473
+      ]
+    },
+    "demand_to_activation_started": {
+      "n": 5,
+      "median": 316,
+      "p90": 480,
+      "values": [
+        157,
+        265,
+        316,
+        465,
+        480
+      ]
+    },
+    "activation_duration": {
+      "n": 5,
+      "median": 2512,
+      "p90": 3311,
+      "values": [
+        2181,
+        2511,
+        2512,
+        2742,
+        3311
+      ]
+    },
+    "settled_to_shell_live": {
+      "n": 5,
+      "median": 44,
+      "p90": 115,
+      "values": [
+        32,
+        39,
+        44,
+        44,
+        115
+      ]
+    },
+    "input_to_shell_live": {
+      "n": 5,
+      "median": 3485,
+      "p90": 4041,
+      "values": [
+        2802,
+        3289,
+        3485,
+        3564,
+        4041
+      ]
+    },
+    "backend_spawned_to_input": {
+      "n": 5,
+      "median": 751,
+      "p90": 1053,
+      "values": [
+        678,
+        720,
+        751,
+        792,
+        1053
+      ]
+    },
+    "node_spawn_to_activation_started": {
+      "n": 5,
+      "median": -30,
+      "p90": -26,
+      "values": [
+        -48,
+        -31,
+        -30,
+        -27,
+        -26
+      ]
+    }
+  },
+  "log_fields": {
+    "active_count": {
+      "n": 5,
+      "median": 186,
+      "p90": 186,
+      "values": [
+        186,
+        186,
+        186,
+        186,
+        186
+      ]
+    },
+    "composed_entries": {
+      "n": 5,
+      "median": 215,
+      "p90": 215,
+      "values": [
+        215,
+        215,
+        215,
+        215,
+        215
+      ]
+    },
+    "required_entries": {
+      "n": 5,
+      "median": 10,
+      "p90": 10,
+      "values": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ]
+    }
+  },
+  "legacy_plugin_lines": {
+    "n": 5,
+    "median": 60,
+    "p90": 60,
+    "values": [
+      60,
+      60,
+      60,
+      60,
+      60
+    ]
+  }
+}

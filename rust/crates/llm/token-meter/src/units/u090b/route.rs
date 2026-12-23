@@ -1,0 +1,196 @@
+//! Request-projected surface pricing for routed image and file representations.
+
+use dsh_llm_llm::units::u085a::{ContentBlock, FileAttachmentRef, LlmImageRequestPrice};
+
+use super::estimate::estimate_content;
+use super::surface::{MeterImageBlock, MeterSurfaceNode, TokenSurfaceNode};
+
+/// Routed image-pricing callback. It must answer exactly one price per input occurrence.
+pub type ImagePricing = dyn Fn(&[MeterImageBlock]) -> Vec<LlmImageRequestPrice> + Send + Sync;
+
+/// Route-independent exact file-handle projection used by the mounted LLM runtime.
+pub type FileTextProjection = dyn Fn(&FileAttachmentRef) -> String + Send + Sync;
+
+/// One surface priced for a request route: public nodes plus their total.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PricedSurface {
+    pub nodes: Vec<TokenSurfaceNode>,
+    pub surface_tokens: f64,
+}
+
+fn public_node(node: &MeterSurfaceNode, tokens: f64) -> TokenSurfaceNode {
+    TokenSurfaceNode {
+        seq: node.seq,
+        tokens,
+        heuristic_tokens: node.heuristic_tokens,
+    }
+}
+
+fn heuristic_surface(nodes: &[MeterSurfaceNode]) -> PricedSurface {
+    let mut surface_tokens = 0.0;
+    let public_nodes = nodes
+        .iter()
+        .map(|node| {
+            surface_tokens += node.heuristic_tokens as f64;
+            public_node(node, node.heuristic_tokens as f64)
+        })
+        .collect();
+    PricedSurface {
+        nodes: public_nodes,
+        surface_tokens,
+    }
+}
+
+/// Price one ordered surface under its model-request attachment projection.
+pub fn price_surface(
+    nodes: &[MeterSurfaceNode],
+    pricing: Option<&ImagePricing>,
+    file_text: Option<&FileTextProjection>,
+) -> Result<PricedSurface, String> {
+    let images: Vec<MeterImageBlock> = if pricing.is_some() {
+        nodes
+            .iter()
+            .flat_map(|node| node.images.iter().cloned())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let has_files = file_text.is_some() && nodes.iter().any(|node| !node.files.is_empty());
+    if (pricing.is_none() || images.is_empty()) && !has_files {
+        return Ok(heuristic_surface(nodes));
+    }
+
+    let prices = pricing.map_or_else(Vec::new, |pricing| pricing(&images));
+    if pricing.is_some() && prices.len() != images.len() {
+        return Err(format!(
+            "token meter: route image pricing answered {} prices for {} occurrences",
+            prices.len(),
+            images.len()
+        ));
+    }
+
+    let mut cursor = 0_usize;
+    let mut surface_tokens = 0.0;
+    let mut public_nodes = Vec::with_capacity(nodes.len());
+    for node in nodes {
+        let mut tokens = node.heuristic_tokens as f64;
+        if file_text.is_some() && !node.files.is_empty() {
+            tokens -= node.file_structural_tokens as f64;
+            for file in &node.files {
+                let projected = file_text.expect("checked is_some")(file);
+                tokens += estimate_content(&[ContentBlock::Text {
+                    extra: Default::default(),
+                    text: projected,
+                }]) as f64;
+            }
+        }
+        if pricing.is_some() && !node.images.is_empty() {
+            tokens -= node.image_structural_tokens as f64;
+            for _ in 0..node.images.len() {
+                let price = &prices[cursor];
+                cursor += 1;
+                tokens += price.visual_tokens;
+                tokens += estimate_content(&[ContentBlock::Text {
+                    extra: Default::default(),
+                    text: price.text.clone(),
+                }]) as f64;
+            }
+        }
+        surface_tokens += tokens;
+        public_nodes.push(public_node(node, tokens));
+    }
+    Ok(PricedSurface {
+        nodes: public_nodes,
+        surface_tokens,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u090b::surface::analyze_node;
+    use dsh_llm_llm::units::u085a::{
+        AttachmentId, FileAttachmentRef, ImageAttachmentRef, ImageMediaType, Message, MessageSource,
+    };
+
+    fn message(content: Vec<ContentBlock>) -> Message {
+        Message::User {
+            id: "m".into(),
+            content,
+            source: MessageSource::user(),
+        }
+    }
+
+    fn image_attachment() -> ImageAttachmentRef {
+        ImageAttachmentRef {
+            attachment_id: AttachmentId::new("sha256:abcdefgh").unwrap(),
+            width: 10,
+            height: 10,
+            bytes: 10,
+            media_type: ImageMediaType::Png,
+            name: None,
+            original_dimensions: None,
+        }
+    }
+
+    #[test]
+    fn replaces_file_and_image_structural_prices() {
+        let image = ContentBlock::Image {
+            attachment: image_attachment(),
+            offloaded: None,
+            extra: Default::default(),
+        };
+        let file = ContentBlock::File {
+            attachment: FileAttachmentRef {
+                attachment_id: AttachmentId::new("sha256:abcdefgh").unwrap(),
+                bytes: 10,
+                name: "a.txt".into(),
+            },
+            extra: Default::default(),
+        };
+        let node = analyze_node(0, Some(&message(vec![image, file])));
+        let pricing = |_images: &[MeterImageBlock]| {
+            vec![LlmImageRequestPrice {
+                visual_tokens: 100.0,
+                text: "image handle".into(),
+            }]
+        };
+        let file_text = |_file: &FileAttachmentRef| "file handle".to_owned();
+        let priced = price_surface(&[node.clone()], Some(&pricing), Some(&file_text)).unwrap();
+        assert_eq!(priced.nodes.len(), 1);
+        assert!(priced.nodes[0].tokens > node.heuristic_tokens as f64);
+        assert_eq!(priced.surface_tokens, priced.nodes[0].tokens);
+    }
+
+    #[test]
+    fn fractional_visual_prices_remain_fractional_oracle_numbers() {
+        let image = ContentBlock::Image {
+            attachment: image_attachment(),
+            offloaded: None,
+            extra: Default::default(),
+        };
+        let node = analyze_node(0, Some(&message(vec![image])));
+        let pricing = |_images: &[MeterImageBlock]| {
+            vec![LlmImageRequestPrice {
+                visual_tokens: 12.5,
+                text: String::new(),
+            }]
+        };
+        let priced = price_surface(&[node], Some(&pricing), None).unwrap();
+        assert_eq!(priced.nodes[0].tokens.fract(), 0.5);
+        assert_eq!(priced.surface_tokens, priced.nodes[0].tokens);
+    }
+
+    #[test]
+    fn mismatched_route_prices_fail_loudly() {
+        let pricing = |_images: &[MeterImageBlock]| Vec::new();
+        let image = ContentBlock::Image {
+            attachment: image_attachment(),
+            offloaded: None,
+            extra: Default::default(),
+        };
+        let node = analyze_node(0, Some(&message(vec![image])));
+        let error = price_surface(&[node], Some(&pricing), None).unwrap_err();
+        assert!(error.contains("answered 0 prices for 1 occurrences"));
+    }
+}

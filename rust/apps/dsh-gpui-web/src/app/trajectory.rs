@@ -1,0 +1,281 @@
+//! Trajectory tab: hosts the shared `TrajectoryView` (toolbar, timeline and
+//! ledger).
+//!
+//! The tab opens its own `session/follow` subscription while it is active and
+//! drops it, with the retained events, when the Chat tab returns, so the chat
+//! transcript keeps its bounded memory.
+
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+use std::time::Duration;
+
+use dsh_client_ui_trajectory::units::u132a::stores::{
+    DURATION_STORE_KEY, STRING_WRAPPING_STORE_KEY,
+};
+use dsh_client_ui_trajectory::units::u132a::{TrajectoryLocale, Translator};
+use dsh_client_ui_trajectory::units::u132b::{
+    TrajectoryLayoutInput, append_trajectory_partial_layout, derive_trajectory_layout,
+};
+use dsh_client_ui_trajectory::units::u136b::model::flatten_records;
+use dsh_client_ui_trajectory::units::u136b::{InspectTarget, TrajectoryMarkdown, TrajectoryTable, TrajectoryText};
+use dsh_client_ui_trajectory::units::u140b::TrajectoryToolbarView;
+use dsh_client_ui_trajectory::units::u142a::{
+    TrajectoryTimelineView, TrajectoryView, TrajectoryViewEvent, TrajectoryViewInput,
+};
+use dsh_ui_prelude::{Locale, locale::Catalog};
+use gpui::{AnyElement, App, Context, Entity, Subscription, Window, div, prelude::*};
+use serde_json::json;
+
+use super::Hero;
+use super::trajectory_feed::{Feed, request_numbers};
+use crate::transport::Mux;
+
+const FOLLOW: &str = "session/follow";
+/// Messages in the trajectory snapshot; older history is outside the window.
+const MAX_MESSAGES: u64 = 400;
+/// Changes are laid out together at most this often.
+const LAYOUT_INTERVAL: Duration = Duration::from_millis(80);
+
+/// Open trajectory tab state.
+pub(super) struct Trajectory {
+    view: Entity<TrajectoryView>,
+    feed: Feed,
+    loading: bool,
+    scheduled: bool,
+    clearance: f32,
+    _mux: Option<Mux>,
+    _events: Subscription,
+}
+
+fn locale_of(cx: &App) -> TrajectoryLocale {
+    match cx.global::<Catalog>().locale() {
+        Locale::Zh => TrajectoryLocale::Zh,
+        Locale::Ja => TrajectoryLocale::Ja,
+        Locale::Es => TrajectoryLocale::Es,
+        Locale::Fr => TrajectoryLocale::Fr,
+        Locale::De => TrajectoryLocale::De,
+        Locale::Ru => TrajectoryLocale::Ru,
+        Locale::Pt => TrajectoryLocale::Pt,
+        _ => TrajectoryLocale::En,
+    }
+}
+
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
+}
+
+fn stored(key: &str) -> bool {
+    storage()
+        .and_then(|storage| storage.get_item(key).ok().flatten())
+        .as_deref()
+        == Some("true")
+}
+
+fn store(key: &str, value: bool) {
+    if let Some(storage) = storage()
+        && let Err(error) = storage.set_item(key, if value { "true" } else { "false" })
+    {
+        log::warn!("trajectory preference {key}: {error:?}");
+    }
+}
+
+impl Hero {
+    /// Activate the Trajectory tab and follow the open session for it.
+    pub(super) fn open_trajectory(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A side chat shows only the conversation.
+        if self.embedded() {
+            return;
+        }
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        if self.trajectory.is_some() {
+            return;
+        }
+        cx.set_global(TrajectoryMarkdown(Rc::new(
+            |source, place, cx| match place {
+                TrajectoryText::Thinking => {
+                    let mut text = std::hash::DefaultHasher::new();
+                    source.hash(&mut text);
+                    let id = format!("trajectory-thinking:{}", text.finish());
+                    super::md::render_compact(source, &id, true, None, cx)
+                }
+                TrajectoryText::Preview => super::md::render_record(source, true, cx),
+                TrajectoryText::Full => super::md::render_record(source, false, cx),
+            },
+        )));
+        let locale = locale_of(cx);
+        let translator = Translator::new(locale);
+        let toolbar = cx.new(|cx| {
+            TrajectoryToolbarView::new(TrajectoryView::idle_toolbar(translator.clone()), cx)
+        });
+        let timeline = cx.new(|cx| TrajectoryTimelineView::new(translator.clone(), cx));
+        let table = cx.new(|cx| TrajectoryTable::new(locale, cx));
+        let view = cx.new(|cx| TrajectoryView::new(translator, toolbar, timeline, table, cx));
+        let events = cx.subscribe(&view, |_, _, event: &TrajectoryViewEvent, _| match event {
+            TrajectoryViewEvent::ActualDurationChanged(value) => store(DURATION_STORE_KEY, *value),
+            TrajectoryViewEvent::StringWrappingChanged(value) => {
+                store(STRING_WRAPPING_STORE_KEY, *value);
+            }
+            // The followed window is complete; nothing older is requested.
+            TrajectoryViewEvent::LoadOlder => {}
+        });
+        let owner = cx.weak_entity();
+        let target = window.to_async(cx);
+        let mux = Mux::open(
+            &[(
+                FOLLOW,
+                json!({
+                    "request": {
+                        "address": self.subagents.wire_address(&session),
+                        "activate": false,
+                        "assistantStream": true,
+                        "maxMessages": MAX_MESSAGES,
+                    }
+                }),
+            )],
+            move |_, value| {
+                let _ = target.clone().update(|_, cx| {
+                    let _ = owner.update(cx, |hero, cx| {
+                        if let Some(trajectory) = hero.trajectory.as_mut()
+                            && trajectory.feed.receive(&value)
+                        {
+                            trajectory.loading = false;
+                            hero.schedule_trajectory(cx);
+                        }
+                    });
+                });
+            },
+            |error| log::warn!("trajectory follow: {error}"),
+        )
+        .map_err(|error| log::warn!("trajectory follow: {error}"))
+        .ok();
+        self.trajectory = Some(Trajectory {
+            view,
+            feed: Feed::default(),
+            loading: true,
+            scheduled: false,
+            clearance: 0.0,
+            _mux: mux,
+            _events: events,
+        });
+        self.publish_trajectory(cx);
+    }
+
+    /// Open the tab at one tool call or request.
+    pub(super) fn inspect_record(
+        &mut self,
+        target: impl Into<InspectTarget>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = target.into();
+        // A side chat has no Trajectory tab, so its record opens in the window's own chat.
+        if let Some(session) = self.turn.session.clone().filter(|_| self.embedded()) {
+            self.in_host(window, cx, move |hero, window, cx| {
+                hero.open_session(Some(&session), window, cx);
+                if hero.turn.session.as_deref() == Some(session.as_str()) {
+                    hero.inspect_record(target, window, cx);
+                }
+            });
+            return;
+        }
+        self.open_trajectory(window, cx);
+        if let Some(trajectory) = &self.trajectory {
+            trajectory
+                .view
+                .update(cx, |view, cx| view.inspect(target, cx));
+        }
+    }
+
+    /// Leaving the tab releases the stream and every retained event.
+    pub(super) fn close_trajectory(&mut self) {
+        self.trajectory = None;
+        crate::diagnostics::set_trajectory_records(0);
+    }
+
+    fn schedule_trajectory(&mut self, cx: &mut Context<Self>) {
+        let Some(trajectory) = self.trajectory.as_mut() else {
+            return;
+        };
+        if std::mem::replace(&mut trajectory.scheduled, true) {
+            return;
+        }
+        cx.spawn(async move |hero, cx| {
+            cx.background_executor().timer(LAYOUT_INTERVAL).await;
+            let _ = hero.update(cx, |hero, cx| {
+                if let Some(trajectory) = hero.trajectory.as_mut() {
+                    trajectory.scheduled = false;
+                }
+                hero.publish_trajectory(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Lay the window out as `TrajectoryView.tsx` does: the settled turns, then
+    /// the running reply on top.
+    fn publish_trajectory(&mut self, cx: &mut Context<Self>) {
+        let t = Translator::new(locale_of(cx));
+        let Some(trajectory) = self.trajectory.as_ref() else {
+            return;
+        };
+        let snapshot = trajectory.feed.snapshot();
+        let mut input = TrajectoryLayoutInput::from_snapshot(&snapshot);
+        let partial = input.partial.take();
+        input.partial = partial.clone().map(|mut partial| {
+            partial.blocks.clear();
+            partial
+        });
+        let finalized = derive_trajectory_layout(&input, &t);
+        let last = finalized
+            .iter()
+            .flat_map(|turn| &turn.groups)
+            .flat_map(|group| &group.cells)
+            .map(|cell| cell.index)
+            .max()
+            .unwrap_or(0);
+        let turns = append_trajectory_partial_layout(&finalized, partial.as_ref(), last, &t);
+        let partial_search_turns =
+            append_trajectory_partial_layout(&[], partial.as_ref(), last, &t);
+        crate::diagnostics::set_trajectory_records(flatten_records(&turns).len());
+        let input = TrajectoryViewInput {
+            turns,
+            partial_search_turns,
+            request_numbers: request_numbers(&snapshot, &t),
+            string_wrapping: stored(STRING_WRAPPING_STORE_KEY),
+            actual_duration: stored(DURATION_STORE_KEY),
+            history_loading: trajectory.loading,
+            bottom_clearance: trajectory.clearance,
+            ..TrajectoryViewInput::default()
+        };
+        trajectory
+            .view
+            .update(cx, |view, cx| view.update_input(input, cx));
+        cx.notify();
+    }
+
+    /// Keep the ledger's end clear of the composer floating over it.
+    pub(super) fn set_trajectory_clearance(&mut self, height: f32, cx: &mut Context<Self>) {
+        let clearance = height + 16.0;
+        if let Some(trajectory) = self.trajectory.as_mut()
+            && (trajectory.clearance - clearance).abs() > 0.5
+        {
+            trajectory.clearance = clearance;
+            self.schedule_trajectory(cx);
+        }
+    }
+
+    /// Toolbar, timeline and ledger below the conversation header.
+    pub(super) fn trajectory_view(&self) -> Option<AnyElement> {
+        let trajectory = self.trajectory.as_ref()?;
+        Some(
+            div()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(trajectory.view.clone())
+                .into_any_element(),
+        )
+    }
+}

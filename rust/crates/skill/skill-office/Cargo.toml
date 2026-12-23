@@ -1,0 +1,15 @@
+[package]
+name = "dsh-skill-skill-office"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-skill-skill = { path = "../skill" }
+dsh-prelude = { path = "../../prelude" }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+tracing = { workspace = true }

@@ -1,0 +1,70 @@
+{
+  "input.ready": {
+    "n": 1,
+    "median_ms": 159,
+    "p90_ms": 159,
+    "values": [
+      159
+    ]
+  },
+  "shell.live": {
+    "n": 1,
+    "median_ms": 2500,
+    "p90_ms": 2500,
+    "values": [
+      2500
+    ]
+  },
+  "rss_kib": {
+    "client": {
+      "n": 1,
+      "median_kib": 181584,
+      "p90_kib": 181584,
+      "values": [
+        181584
+      ]
+    },
+    "worker": {
+      "n": 1,
+      "median_kib": 390912,
+      "p90_kib": 390912,
+      "values": [
+        390912
+      ]
+    },
+    "host": {
+      "n": 1,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0
+      ]
+    },
+    "other": {
+      "n": 1,
+      "median_kib": 0,
+      "p90_kib": 0,
+      "values": [
+        0
+      ]
+    },
+    "total": {
+      "n": 1,
+      "median_kib": 572496,
+      "p90_kib": 572496,
+      "values": [
+        572496
+      ]
+    }
+  },
+  "settled_samples": 1,
+  "deferred_mounts": {
+    "n": 1,
+    "median_count": 0,
+    "p90_count": 0,
+    "values": [
+      0
+    ]
+  },
+  "scan_decision_counts": {}
+}

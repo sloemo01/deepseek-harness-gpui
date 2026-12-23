@@ -1,0 +1,16 @@
+[package]
+name = "dsh-experimental-forge-session"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core = { path = "../../core" }
+dsh-core-session = { path = "../../core/session" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
+dsh-experimental-forge = { path = "../forge" }
+serde = { workspace = true }
+serde_json = { workspace = true }

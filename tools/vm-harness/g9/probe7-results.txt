@@ -1,0 +1,205 @@
+probe7-setup-ok
+oracle [
+  [
+    "<home>/dsh-test/g9/runs/probe-live-c1/oracle.live-probe.json",
+    {
+      "hasService": true,
+      "createLive": {
+        "value": {
+          "sessionId": "session-a2c6d257-5e97-469a-b9c8-b25207463495",
+          "agentPreset": "standard"
+        }
+      },
+      "listLive": {
+        "value": {
+          "count": 1,
+          "mine": {
+            "sessionId": "session-a2c6d257-5e97-469a-b9c8-b25207463495",
+            "running": false,
+            "keys": [
+              "agentAvailable",
+              "blank",
+              "cwd",
+              "formatStatus",
+              "projections",
+              "running",
+              "sessionId",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      "promptLive": {
+        "value": {
+          "accepted": true
+        }
+      },
+      "stateLive": {
+        "value": {
+          "cursor": 5,
+          "active": true,
+          "running": true,
+          "queue": [],
+          "pendingInput": []
+        }
+      },
+      "resolveAgentLive": {
+        "value": {
+          "keys": [
+            "activityDone",
+            "assistantAttemptCounter",
+            "assistantStreamRevision",
+            "ctx",
+            "dispatch",
+            "frozenMessages",
+            "id",
+            "inbox",
+            "lifetimeSignal",
+            "loopCtx",
+            "model",
+            "options",
+            "phase",
+            "requestHeaderLogged",
+            "requestSurfaceGeneration",
+            "runtimeContext",
+            "scope",
+            "session"
+          ],
+          "agent": {}
+        }
+      },
+      "agentSessionUse": {
+        "value": {
+          "hasId": true,
+          "idMatches": true,
+          "hasSnapshotEvents": true,
+          "eventCount": 6,
+          "hasWhenIdle": true
+        }
+      },
+      "cancelLive": {
+        "value": {
+          "accepted": true
+        }
+      },
+      "waitLive": {
+        "value": {
+          "keys": [
+            "output",
+            "reason",
+            "state"
+          ],
+          "records": null
+        }
+      },
+      "listAfter": {
+        "value": {
+          "running": false
+        }
+      }
+    }
+  ]
+]
+native [
+  [
+    "<home>/dsh-test/g9/runs/probe-live-c1/g9-native-observe.live-probe.json",
+    {
+      "hasService": true,
+      "createLive": {
+        "value": {
+          "sessionId": "session-83345197-28c4-4ac0-bc8d-f5da8e4fe9d0",
+          "agentPreset": "standard"
+        }
+      },
+      "listLive": {
+        "value": {
+          "count": 17,
+          "mine": {
+            "sessionId": "session-83345197-28c4-4ac0-bc8d-f5da8e4fe9d0",
+            "running": false,
+            "keys": [
+              "agentAvailable",
+              "blank",
+              "cwd",
+              "formatStatus",
+              "projections",
+              "running",
+              "sessionId",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      "promptLive": {
+        "value": {
+          "accepted": true
+        }
+      },
+      "stateLive": {
+        "value": {
+          "cursor": 3,
+          "active": true,
+          "running": false,
+          "queue": [
+            {
+              "id": "3a4544ef-56a0-48eb-97d2-261849a1590a",
+              "placement": "queued",
+              "rpcId": "probe-live-mxgcydcp",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "probe message \u2014 do not answer"
+                }
+              ]
+            }
+          ],
+          "pendingInput": []
+        }
+      },
+      "resolveAgentLive": {
+        "value": {
+          "keys": [
+            "ctx",
+            "followup",
+            "id",
+            "inject",
+            "options",
+            "session",
+            "steer",
+            "whenIdle"
+          ],
+          "agent": {}
+        }
+      },
+      "agentSessionUse": {
+        "value": {
+          "hasId": true,
+          "idMatches": true,
+          "hasSnapshotEvents": true,
+          "eventCount": 6,
+          "hasWhenIdle": true
+        }
+      },
+      "cancelLive": {
+        "value": {
+          "accepted": true
+        }
+      },
+      "waitLive": {
+        "value": {
+          "keys": [
+            "output",
+            "reason",
+            "state"
+          ],
+          "records": null
+        }
+      },
+      "listAfter": {
+        "value": {
+          "running": false
+        }
+      }
+    }
+  ]
+]

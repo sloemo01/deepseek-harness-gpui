@@ -1,0 +1,296 @@
+{
+  "default-cold": {
+    "runs": [
+      {
+        "run": 1,
+        "input_ready": 1244,
+        "shell_live": 5285,
+        "input_to_shell_live": 4041,
+        "intervals": {
+          "input_to_activation_demand": 150,
+          "demand_to_activation_started": 465,
+          "activation_duration": 3311,
+          "settled_to_shell_live": 115
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 3.7119524870081664,
+          "demand_to_activation_started": 11.507052709725315,
+          "activation_duration": 81.93516456322692,
+          "settled_to_shell_live": 2.8458302400395943
+        },
+        "activation_cpu_ms": {
+          "client": 552,
+          "node": 1980
+        },
+        "node_spawn_minus_activation_started": 27,
+        "node_wall_until_settled": 3284
+      },
+      {
+        "run": 2,
+        "input_ready": 1961,
+        "shell_live": 5525,
+        "input_to_shell_live": 3564,
+        "intervals": {
+          "input_to_activation_demand": 462,
+          "demand_to_activation_started": 316,
+          "activation_duration": 2742,
+          "settled_to_shell_live": 44
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 12.962962962962964,
+          "demand_to_activation_started": 8.866442199775532,
+          "activation_duration": 76.93602693602693,
+          "settled_to_shell_live": 1.2345679012345678
+        },
+        "activation_cpu_ms": {
+          "client": 224,
+          "node": 1807
+        },
+        "node_spawn_minus_activation_started": 30,
+        "node_wall_until_settled": 2712
+      },
+      {
+        "run": 3,
+        "input_ready": 1296,
+        "shell_live": 4585,
+        "input_to_shell_live": 3289,
+        "intervals": {
+          "input_to_activation_demand": 473,
+          "demand_to_activation_started": 265,
+          "activation_duration": 2512,
+          "settled_to_shell_live": 39
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 14.381270903010034,
+          "demand_to_activation_started": 8.057160231073274,
+          "activation_duration": 76.37579811492854,
+          "settled_to_shell_live": 1.1857707509881423
+        },
+        "activation_cpu_ms": {
+          "client": 235,
+          "node": 1897
+        },
+        "node_spawn_minus_activation_started": 26,
+        "node_wall_until_settled": 2486
+      },
+      {
+        "run": 4,
+        "input_ready": 1203,
+        "shell_live": 4688,
+        "input_to_shell_live": 3485,
+        "intervals": {
+          "input_to_activation_demand": 462,
+          "demand_to_activation_started": 480,
+          "activation_duration": 2511,
+          "settled_to_shell_live": 32
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 13.256814921090387,
+          "demand_to_activation_started": 13.773314203730273,
+          "activation_duration": 72.05164992826398,
+          "settled_to_shell_live": 0.9182209469153515
+        },
+        "activation_cpu_ms": {
+          "client": 203,
+          "node": 1826
+        },
+        "node_spawn_minus_activation_started": 48,
+        "node_wall_until_settled": 2463
+      },
+      {
+        "run": 5,
+        "input_ready": 1058,
+        "shell_live": 3860,
+        "input_to_shell_live": 2802,
+        "intervals": {
+          "input_to_activation_demand": 420,
+          "demand_to_activation_started": 157,
+          "activation_duration": 2181,
+          "settled_to_shell_live": 44
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 14.989293361884368,
+          "demand_to_activation_started": 5.603140613847252,
+          "activation_duration": 77.8372591006424,
+          "settled_to_shell_live": 1.5703069236259815
+        },
+        "activation_cpu_ms": {
+          "client": 269,
+          "node": 1635
+        },
+        "node_spawn_minus_activation_started": 31,
+        "node_wall_until_settled": 2150
+      }
+    ],
+    "medians": {
+      "input_ready": 1244,
+      "shell_live": 4688,
+      "input_to_shell_live": 3485,
+      "intervals": {
+        "input_to_activation_demand": 462,
+        "demand_to_activation_started": 316,
+        "activation_duration": 2512,
+        "settled_to_shell_live": 44
+      },
+      "fractions_percent": {
+        "input_to_activation_demand": 13.256814921090387,
+        "demand_to_activation_started": 8.866442199775532,
+        "activation_duration": 76.93602693602693,
+        "settled_to_shell_live": 1.2345679012345678
+      },
+      "activation_cpu_ms": {
+        "client": 235,
+        "node": 1826
+      },
+      "node_spawn_minus_activation_started": 30,
+      "node_wall_until_settled": 2486
+    }
+  },
+  "count20-cold": {
+    "runs": [
+      {
+        "run": 1,
+        "input_ready": 1240,
+        "shell_live": 6651,
+        "input_to_shell_live": 5411,
+        "intervals": {
+          "input_to_activation_demand": 419,
+          "demand_to_activation_started": 520,
+          "activation_duration": 4428,
+          "settled_to_shell_live": 44
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 7.743485492515247,
+          "demand_to_activation_started": 9.610053594529662,
+          "activation_duration": 81.83330253187951,
+          "settled_to_shell_live": 0.8131583810755868
+        },
+        "activation_cpu_ms": {
+          "client": 284,
+          "node": 4284
+        },
+        "node_spawn_minus_activation_started": 115,
+        "node_wall_until_settled": 4313
+      },
+      {
+        "run": 2,
+        "input_ready": 965,
+        "shell_live": 4794,
+        "input_to_shell_live": 3829,
+        "intervals": {
+          "input_to_activation_demand": 394,
+          "demand_to_activation_started": 171,
+          "activation_duration": 3233,
+          "settled_to_shell_live": 31
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 10.289892922434056,
+          "demand_to_activation_started": 4.465917994254374,
+          "activation_duration": 84.4345782188561,
+          "settled_to_shell_live": 0.8096108644554714
+        },
+        "activation_cpu_ms": {
+          "client": 303,
+          "node": 2701
+        },
+        "node_spawn_minus_activation_started": 121,
+        "node_wall_until_settled": 3112
+      },
+      {
+        "run": 3,
+        "input_ready": 1163,
+        "shell_live": 4751,
+        "input_to_shell_live": 3588,
+        "intervals": {
+          "input_to_activation_demand": 213,
+          "demand_to_activation_started": 188,
+          "activation_duration": 3143,
+          "settled_to_shell_live": 44
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 5.936454849498328,
+          "demand_to_activation_started": 5.2396878483835,
+          "activation_duration": 87.59754738015607,
+          "settled_to_shell_live": 1.2263099219620959
+        },
+        "activation_cpu_ms": {
+          "client": 298,
+          "node": 2760
+        },
+        "node_spawn_minus_activation_started": 97,
+        "node_wall_until_settled": 3046
+      },
+      {
+        "run": 4,
+        "input_ready": 789,
+        "shell_live": 4337,
+        "input_to_shell_live": 3548,
+        "intervals": {
+          "input_to_activation_demand": 357,
+          "demand_to_activation_started": 150,
+          "activation_duration": 2994,
+          "settled_to_shell_live": 47
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 10.062006764374296,
+          "demand_to_activation_started": 4.227733934611049,
+          "activation_duration": 84.38556933483653,
+          "settled_to_shell_live": 1.3246899661781286
+        },
+        "activation_cpu_ms": {
+          "client": 283,
+          "node": 2622
+        },
+        "node_spawn_minus_activation_started": 30,
+        "node_wall_until_settled": 2964
+      },
+      {
+        "run": 5,
+        "input_ready": 893,
+        "shell_live": 5249,
+        "input_to_shell_live": 4356,
+        "intervals": {
+          "input_to_activation_demand": 389,
+          "demand_to_activation_started": 139,
+          "activation_duration": 3770,
+          "settled_to_shell_live": 58
+        },
+        "fractions_percent": {
+          "input_to_activation_demand": 8.930211202938475,
+          "demand_to_activation_started": 3.1910009182736454,
+          "activation_duration": 86.54729109274564,
+          "settled_to_shell_live": 1.3314967860422406
+        },
+        "activation_cpu_ms": {
+          "client": 343,
+          "node": 3169
+        },
+        "node_spawn_minus_activation_started": 116,
+        "node_wall_until_settled": 3654
+      }
+    ],
+    "medians": {
+      "input_ready": 965,
+      "shell_live": 4794,
+      "input_to_shell_live": 3829,
+      "intervals": {
+        "input_to_activation_demand": 389,
+        "demand_to_activation_started": 171,
+        "activation_duration": 3233,
+        "settled_to_shell_live": 44
+      },
+      "fractions_percent": {
+        "input_to_activation_demand": 8.930211202938475,
+        "demand_to_activation_started": 4.465917994254374,
+        "activation_duration": 84.4345782188561,
+        "settled_to_shell_live": 1.2263099219620959
+      },
+      "activation_cpu_ms": {
+        "client": 298,
+        "node": 2760
+      },
+      "node_spawn_minus_activation_started": 115,
+      "node_wall_until_settled": 3112
+    }
+  }
+}

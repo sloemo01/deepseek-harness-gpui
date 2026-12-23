@@ -1,0 +1,209 @@
+  5145	            first.to_owned()
+  5146	        }
+  5147	    }
+  5148
+  5149	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  5150	        let text_family = Self::configured_family(
+  5151	            snapshot.font_families.get(FontRole::Text),
+  5152	            &self.default_text_family,
+  5153	        );
+  5154	        let code_family = Self::configured_family(
+  5155	            snapshot.font_families.get(FontRole::Code),
+  5156	            &self.default_code_family,
+  5157	        );
+  5158	        cx.update_global::<Theme, _>(|theme, _| {
+  5159	            theme.set_preference(snapshot.preference);
+  5160	            theme.typography.text_family = text_family.into();
+  5161	            theme.typography.code_family = code_family.into();
+  5162	            theme
+  5163	                .typography
+  5164	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  5165	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  5166	        });
+  5167	    }
+  5168
+  5169	    fn adopt_locale_preference(&self, cx: &mut Context<Self>) {
+  5170	        let Some(preference) = self.setting("locale", "preference").and_then(Value::as_str) else {
+  5171	            return;
+  5172	        };
+  5173	        if let Some(locale) = Locale::ALL
+  5174	            .iter()
+  5175	            .copied()
+  5176	            .find(|locale| locale.code() == preference)
+  5177	        {
+  5178	            cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  5179	            let code = locale.code();
+  5180	            self.appearance_row
+  5181	                .update(cx, |row, cx| row.set_locale(code, cx));
+  5182	            self.font_settings_group
+  5183	                .update(cx, |row, cx| row.set_locale(code, cx));
+  5184	        }
+  5185	    }
+  5186
+  5187	    fn select_locale(&mut self, locale: Locale, cx: &mut Context<Self>) {
+  5188	        cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  5189	        let code = locale.code();
+  5190	        self.appearance_row
+  5191	            .update(cx, |row, cx| row.set_locale(code, cx));
+  5192	        self.font_settings_group
+  5193	            .update(cx, |row, cx| row.set_locale(code, cx));
+  5194	        self.persist_setting("locale", "preference", json!(locale.code()));
+  5195	        self.language_menu_open = false;
+  5196	        cx.notify();
+  5197	    }
+  5198
+  5199	    fn persist_theme_delta(&mut self, previous: &ThemeSnapshot, next: &ThemeSnapshot) {
+  5200	        let mut ops = Vec::new();
+  5201	        if previous.preference != next.preference {
+  5202	            ops.push(json!({
+  5203	                "op": "set",
+  5204	                "path": ["preference"],
+  5205	                "value": next.preference.as_str(),
+  5206	            }));
+  5207	        }
+  5208	        for role in FontRole::ALL {
+  5209	            let size = next.font_sizes.get(role);
+  5210	            if previous.font_sizes.get(role) != size {
+  5211	                ops.push(json!({
+  5212	                    "op": "set",
+  5213	                    "path": [role.spec().field],
+  5214	                    "value": size,
+  5215	                }));
+  5216	            }
+  5217	            let family = next.font_families.get(role);
+  5218	            if previous.font_families.get(role) != family {
+  5219	                ops.push(json!({
+  5220	                    "op": "set",
+  5221	                    "path": [role.family_field()],
+  5222	                    "value": family,
+  5223	                }));
+  5224	            }
+  5225	        }
+  5226	        self.persist_settings_ops("ui-theme", ops);
+  5227	    }
+  5228
+  5229	    fn theme_rows_changed(&mut self, cx: &mut Context<Self>) {
+  5230	        let next = self.theme_runtime.snapshot();
+  5231	        if next != self.theme_snapshot {
+  5232	            self.persist_theme_delta(&self.theme_snapshot.clone(), &next);
+  5233	            self.theme_snapshot = next.clone();
+  5234	            self.apply_theme_snapshot(&next, cx);
+  5235	        }
+  5236	        cx.notify();
+  5237	    }
+  5238
+  5239	    fn account_client_metadata(&self, cx: &App) -> Value {
+  5240	        let locale = cx.global::<Catalog>().locale().code();
+ 12670	            )
+ 12671	    }
+ 12672
+ 12673	    fn composer(
+ 12674	        &mut self,
+ 12675	        hero: bool,
+ 12676	        column: f32,
+ 12677	        transcript: &BrowserTranscriptSnapshot,
+ 12678	        window: &mut Window,
+ 12679	        cx: &mut Context<Self>,
+ 12680	    ) -> impl IntoElement {
+ 12681	        let popover_viewport = PopoverViewport::new(
+ 12682	            f32::from(window.viewport_size().width),
+ 12683	            f32::from(window.viewport_size().height),
+ 12684	        );
+ 12685	        let theme = cx.theme();
+ 12686	        let p = theme.palette;
+ 12687	        let token = theme.typography.composer();
+ 12688	        let family = theme.typography.text_family.clone();
+ 12689	        let shadow = theme.elevation_soft(p.alias_border_l2);
+ 12690	        let empty = self.composer.read(cx).draft().text().is_empty();
+ 12691	        let input = div()
+ 12692	            .relative()
+ 12693	            .min_h(px(if hero {
+ 12694	                cm::INPUT_MIN_HERO
+ 12695	            } else {
+ 12696	                cm::INPUT_MIN_DOCKED
+ 12697	            }))
+ 12698	            .max_h(px(cm::TEXT_MAX_HEIGHT))
+ 12699	            .mr(px(cm::SCROLL_MARGIN_RIGHT))
+ 12700	            .pt(px(cm::INPUT_PADDING.0))
+ 12701	            .pr(px(cm::INPUT_PADDING.1))
+ 12702	            .pl(px(cm::INPUT_PADDING.3))
+ 12703	            .font_family(family)
+ 12704	            .text_color(p.alias_label_primary)
+ 12705	            .child(self.composer.clone());
+ 12706	        let round = |id: &'static str, glyph: &'static str, bg, fg| {
+ 12707	            div()
+ 12708	                .id(id)
+ 12709	                .flex()
+ 12710	                .flex_none()
+ 13105	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 13106	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 13107	                                .text_color(p.alias_label_primary)
+ 13108	                                .child(FishLogo::new(34.0))
+ 13109	                                .child(
+ 13110	                                    div()
+ 13111	                                        .flex()
+ 13112	                                        .items_center()
+ 13113	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 13114	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 13115	                                        .child(
+ 13116	                                            div()
+ 13117	                                                .mt(px(2.0))
+ 13118	                                                .pt(px(1.0))
+ 13119	                                                .px(px(7.0))
+ 13120	                                                .border(px(0.5))
+ 13121	                                                .border_color(p.alias_interactive_bg_hover)
+ 13122	                                                .rounded(px(radius::PILL))
+ 13123	                                                .bg(p.alias_state_business_tertiary)
+ 13124	                                                .text_color(p.alias_label_primary_bluish)
+ 13125	                                                .font_family(typography.code_family.clone())
+ 13126	                                                .text_size(px(12.0))
+ 13127	                                                .line_height(px(18.0))
+ 13128	                                                .font_weight(FontWeight::MEDIUM)
+ 13129	                                                .whitespace_nowrap()
+ 13130	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 13131	                                        ),
+ 13132	                                ),
+ 13133	                        )
+ 13134	                        .child(
+ 13135	                            div()
+ 13136	                                .relative()
+ 13137	                                .flex()
+ 13138	                                .items_center()
+ 13139	                                .gap(px(2.0))
+ 13140	                                .w_full()
+ 13141	                                .mt(px(4.0))
+ 13142	                                .pl(px(20.0))
+ 13143	                                .pr(px(16.0))
+ 13144	                                .child(workspace_chip)
+ 13145	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 13450	                    Elevation::L1,
+ 13451	                    transcript_list,
+ 13452	                    cx,
+ 13453	                ))
+ 13454	                .child(div().child(self.composer(false, column, &snapshot, window, cx)))
+ 13455	                .into_any_element()
+ 13456	        };
+ 13457	        div()
+ 13458	            .flex()
+ 13459	            .flex_col()
+ 13460	            .flex_1()
+ 13461	            .min_w_0()
+ 13462	            .h_full()
+ 13463	            .bg(p.alias_bg_base)
+ 13464	            .font_family(typography.text_family.clone())
+ 13465	            .child(header)
+ 13466	            .child(body)
+ 13467	    }
+ 13468	}
+ 13469
+ 13470	impl Render for HarnessShell {
+ 13471	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+ 13472	        self.sync_shortcut_catalog_locale(cx);
+ 13473	        self.sync_shortcut_reference(window, cx);
+ 13474	        if self.workspace_dirty {
+ 13475	            self.workspace_dirty = false;
+ 13476	            let snapshot = self.workspace_snapshot.clone();
+ 13477	            self.workspace_browser.update(cx, |browser, cx| {
+ 13478	                browser.replace_snapshot(snapshot, cx);
+ 13479	            });
+ 13480	        }

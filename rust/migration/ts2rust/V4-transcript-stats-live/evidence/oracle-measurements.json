@@ -1,0 +1,46 @@
+{
+  "turnProcess": {
+    "outerHeight": "calc(33px + contentFontDelta)",
+    "paddingBottom": "8px",
+    "borderBottom": "0.5px solid alias-border-l2",
+    "lineHeight": "calc(24px + contentFontDelta)",
+    "fontSize": "contentFontSize",
+    "chevron": {
+      "width": "14px",
+      "marginLeft": "4px",
+      "asset": "chevron-down-outline regular",
+      "openTransform": "rotate(180deg)",
+      "exactSvgPath": "M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6",
+      "viewBox": "1 1 14 14"
+    },
+    "durationNumerals": "code font + font-variant-numeric: tabular-nums",
+    "copyFixture": "Completed in 48s",
+    "minimumElapsedMs": 1000,
+    "elapsedSuppressedFor": ["aborted", "interrupted", "error"]
+  },
+  "runningStatus": {
+    "contentGap": "6px",
+    "marginTop": "4px",
+    "contentHeight": "calc(28px + contentFontDelta)",
+    "whaleSize": "calc(14px + contentFontDelta)",
+    "lineHeight": "calc(22px + contentFontDelta)",
+    "fontSize": "contentFontSize - 2px",
+    "tabularNumerals": true,
+    "minimumElapsedMs": 1000,
+    "holdingSlotHeight": "calc(32px + contentFontDelta)",
+    "dividerTop": "-4px",
+    "dividerHeight": "0.5px"
+  },
+  "widthAxis": {
+    "adaptive": "max(680, min(column * 0.64, 880))",
+    "explicitMin": 640,
+    "explicitEdgeBudget": 176,
+    "embeddedComposerSideClearance": 8,
+    "mainComposerSideClearance": 16
+  },
+  "memoryBounds": {
+    "preparingArgumentBytes": 262144,
+    "preparingTotalBytes": 1048576,
+    "projection": "bounded tail sink: per-item bytes + item count + total resident bytes"
+  }
+}

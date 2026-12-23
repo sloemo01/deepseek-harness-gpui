@@ -1,0 +1,18 @@
+supervised / release / cold (milliseconds):
+  process.start            median=532.5 p90=816 n=10
+  frame.first.presented    median=1267.5 p90=1977 n=10
+  input.ready              median=1207.5 p90=1846 n=10
+  focus.ready              median=1397.0 p90=2354 n=10
+  shell.live               median=1454.5 p90=2857 n=10
+  content.live             median=1467.5 p90=2851 n=10
+  content.followed         median=3262.0 p90=5377 n=10
+supervised / release / warm (milliseconds):
+  process.start            median=9.5 p90=11 n=10
+  frame.first.presented    median=204.0 p90=221 n=10
+  input.ready              median=186.0 p90=203 n=10
+  focus.ready              median=258.5 p90=276 n=10
+  shell.live               median=261.5 p90=279 n=10
+  content.live             median=255.5 p90=273 n=10
+  content.followed         median=1066.5 p90=1179 n=10
+launch-bench (supervised): first-after-update run 7: missing required launch marks: shell.live, content.live, content.followed
+EXIT:1

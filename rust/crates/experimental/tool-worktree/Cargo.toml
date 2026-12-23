@@ -1,0 +1,16 @@
+[package]
+name = "dsh-experimental-tool-worktree"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-tools = { path = "../../core/tools" }
+tokio = { workspace = true }
+serde_json = { version = "1", features = ["preserve_order"] }

@@ -1,0 +1,15 @@
+[package]
+name = "dsh-experimental-session-title-all-prompts-llm"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-prelude = { path = "../../prelude" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-first-prompt-llm = { path = "../../session/session-title-first-prompt-llm" }
+dsh-session-session-title-llm = { path = "../../session/session-title-llm" }
+serde = { workspace = true }
+serde_json = { workspace = true }

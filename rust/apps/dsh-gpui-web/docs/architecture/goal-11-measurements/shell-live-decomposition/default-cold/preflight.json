@@ -1,0 +1,108 @@
+{
+  "launch_epoch_ms": 1796871083322,
+  "marks": {
+    "backend.spawned": 49,
+    "focus.ready": 389,
+    "frame.first.presented": 393,
+    "gpu.init.installed": 351,
+    "gpu.init.ready": 350,
+    "gpu.init.start": 153,
+    "gpui.app.start": 49,
+    "gpui.callback": 100,
+    "hero.composer.ready": 160,
+    "hero.composer.wired": 160,
+    "hero.controls.ready": 161,
+    "hero.mux.ready": 161,
+    "hero.plugin.probed": 160,
+    "init.logging": 100,
+    "init.platform": 100,
+    "init.plugin.index": 100,
+    "init.transport": 101,
+    "init.ui": 101,
+    "input.construct.start": 159,
+    "input.ready": 160,
+    "launch.claim.start": 47,
+    "launch.claimed": 49,
+    "process.start": 47,
+    "window.hooks": 159,
+    "window.open.start": 101,
+    "window.opened": 169,
+    "window.root.start": 159
+  },
+  "log_events": {
+    "composing": 52,
+    "host_ready": 53,
+    "composition_settled": 57,
+    "activation_waiting": 58,
+    "activation_demanded": 376,
+    "browser_bound": 376,
+    "legacy_payload_start": 376,
+    "legacy_payload_settled": 376,
+    "activation_started": 415
+  },
+  "log_counts": {
+    "legacy_plugin_lines": 0
+  },
+  "log_fields": {
+    "composed_entries": 215,
+    "required_entries": 10
+  },
+  "first_node": null,
+  "memory": [
+    {
+      "pid": 18524,
+      "ppid": 18523,
+      "rss_kib": 97328,
+      "cpu_seconds": 0.33,
+      "command": "/Users/devin/g11p-results/.shell-decomp-a4nb2oh4/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-a4nb2oh4/preflight-trace.jsonl"
+    }
+  ],
+  "monitor_error_count": 0,
+  "monitor_samples": 4,
+  "process_samples": [
+    {
+      "time": 38,
+      "client": {
+        "pid": 18524,
+        "ppid": 18523,
+        "rss_kib": 3040,
+        "cpu_seconds": 0.0,
+        "command": "/Users/devin/g11p-results/.shell-decomp-a4nb2oh4/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-a4nb2oh4/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 137,
+      "client": {
+        "pid": 18524,
+        "ppid": 18523,
+        "rss_kib": 60512,
+        "cpu_seconds": 0.13,
+        "command": "/Users/devin/g11p-results/.shell-decomp-a4nb2oh4/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-a4nb2oh4/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 240,
+      "client": {
+        "pid": 18524,
+        "ppid": 18523,
+        "rss_kib": 71776,
+        "cpu_seconds": 0.16,
+        "command": "/Users/devin/g11p-results/.shell-decomp-a4nb2oh4/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-a4nb2oh4/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 361,
+      "client": {
+        "pid": 18524,
+        "ppid": 18523,
+        "rss_kib": 84912,
+        "cpu_seconds": 0.27,
+        "command": "/Users/devin/g11p-results/.shell-decomp-a4nb2oh4/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-a4nb2oh4/preflight-trace.jsonl"
+      },
+      "nodes": []
+    }
+  ]
+}

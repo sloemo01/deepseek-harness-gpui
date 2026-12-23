@@ -1,0 +1,26 @@
+[package]
+name = "dsh-session-session-persistence-jsonl"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+async-trait = { workspace = true }
+zstd = "0.13"
+dsh-core = { path = "../../core" }
+dsh-cordis = { path = "../../cordis" }
+dsh-llm-llm = { path = "../../llm/llm" }
+dsh-prelude = { path = "../../prelude" }
+dsh-session-session-format = { path = "../session-format" }
+dsh-session-session-format-catalog = { path = "../session-format-catalog" }
+dsh-session-session-format-v2-to-v3 = { path = "../session-format-v2-to-v3" }
+dsh-session-session-format-v3-to-v4 = { path = "../session-format-v3-to-v4" }
+dsh-session-session-persistence = { path = "../session-persistence" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

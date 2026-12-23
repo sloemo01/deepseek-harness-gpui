@@ -1,0 +1,17 @@
+[package]
+name = "dsh-session-session-title-first-prompt-llm"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-llm = { path = "../../session/session-title-llm" }
+dsh-prelude = { path = "../../prelude" }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }

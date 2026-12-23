@@ -1,0 +1,212 @@
+{
+  "report": {
+    "linearMemoryBytes": 0,
+    "frames": 0,
+    "drawCalls": 0,
+    "uploadedBytes": 0,
+    "gpuBufferBytes": 0,
+    "gpuAtlasTextureBytes": 0,
+    "gpuPathTargetBytes": 0,
+    "gpuBackdropTargetBytes": 0,
+    "scratchCapacityBytes": 0,
+    "atlasTextures": [
+      0,
+      0
+    ],
+    "atlasTiles": 0,
+    "atlasEvictedTiles": 0,
+    "backendReady": true,
+    "presetsLoaded": true,
+    "workspacesLoaded": true,
+    "draftBytes": 0,
+    "assistantBytes": 1205,
+    "completedTurns": 1,
+    "turnUsageTokens": 23042,
+    "sessionRows": 1,
+    "pendingApprovals": 0,
+    "triggerRows": 0,
+    "trajectoryRecords": 0,
+    "fileRows": 0,
+    "previewBytes": 0,
+    "settingsOpen": false,
+    "settingsEditable": true,
+    "themePreference": "system",
+    "transcriptScrollY": -295,
+    "presentedCardCenter": null,
+    "floatMenuRowCenter": null,
+    "pairingDenyCenter": null,
+    "dockDividerCenter": null,
+    "dockVisibleWidth": 0,
+    "dockSliding": false,
+    "sidebarWidth": 280,
+    "sidebarWide": true,
+    "sidebarOpacity": 1,
+    "cards": {
+      "admittedSteeringRows": 0,
+      "commandRows": 1,
+      "compactionMarkers": 0,
+      "compactionPreview": 0,
+      "composerContext": 1,
+      "composerStatDialogs": 2,
+      "composerStatOpen": 0,
+      "composerStats": 2,
+      "connectionPill": 0,
+      "contextInjectionRows": 0,
+      "dockDropHint": 0,
+      "dockPanes": 0,
+      "dockTabsLeft": 0,
+      "dockTabsRight": 0,
+      "dockedEnvironment": 1,
+      "expandedCommands": 0,
+      "expandedInjectedContextGroups": 0,
+      "goalBar": 0,
+      "goalCommandInputs": 0,
+      "hoverFooters": 0,
+      "injectedContextGroups": 0,
+      "maxTokensRows": 0,
+      "pendingQuestions": 0,
+      "planPreview": 0,
+      "queueRows": 0,
+      "retryRows": 0,
+      "sidebarPending": 0,
+      "stoppedReplyBadges": 0,
+      "stoppedTurnRows": 0,
+      "submittedPlans": 0,
+      "todoRows": 0,
+      "turnErrorRows": 0
+    },
+    "pluginSurfaces": [],
+    "pluginUnhosted": [],
+    "compactionCenter": null,
+    "triggerMenuBounds": null,
+    "changesCardCenter": null,
+    "branchButton": [
+      24,
+      [
+        469.0,
+        678.0
+      ]
+    ],
+    "headerMenuTriggers": [
+      [
+        1378.0,
+        25.0
+      ],
+      [
+        481.0,
+        58.0
+      ]
+    ],
+    "headerMenuFrame": [
+      "closed",
+      0.0
+    ],
+    "footerCopyCenter": [
+      361.0,
+      678.0
+    ],
+    "changesPreviewCenter": null,
+    "changesPreviewHeight": null,
+    "workspaceListFrame": [
+      "workspace-tree-motion",
+      1.0
+    ],
+    "injectedContextCenter": null,
+    "commandDisclosureCenter": null,
+    "planReviewCenters": [
+      null,
+      null
+    ],
+    "composerStatCenters": [
+      [
+        590.5,
+        885.0
+      ],
+      [
+        786.5,
+        885.0
+      ]
+    ],
+    "dockTabCenters": [
+      [],
+      []
+    ],
+    "dockTabWidths": [
+      [],
+      []
+    ],
+    "sessionPanelFrame": [
+      291.15997314453125,
+      1.0
+    ],
+    "sessionPanelToggleCenter": [
+      1342.0,
+      25.0
+    ],
+    "environmentOverlayOpacity": 0.0,
+    "runningStatusLabel": "",
+    "runningShimmerStep": 2,
+    "runningWhaleFrame": 6,
+    "voiceControlCenter": null,
+    "voiceSetupDetailsCenter": null,
+    "voiceSettingsCenters": [
+      null,
+      null,
+      null
+    ],
+    "voiceSettingsValues": [
+      "",
+      "",
+      ""
+    ],
+    "pluginsLauncherCenter": [
+      149.0,
+      187.0
+    ],
+    "voiceSwitchCenter": null,
+    "firstSearchHit": null,
+    "goalToggle": null,
+    "fileGuideCenter": null,
+    "fileRowCenters": {}
+  },
+  "session": "/Users/devin/repos/dsh-lane-d-testing/dist-app/profile-web/web-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-17f16e28-730d-4619-973f-8d3c966acad6/session.v4.jsonl.zstd",
+  "evidence": {
+    "workflowToolCalls": 1,
+    "workflowToolResults": 1,
+    "workflowToolErrors": 1,
+    "workflowRunStarts": 0,
+    "workflowAgentStarts": 0,
+    "workflowAgentEnds": 0,
+    "workflowRunEnds": 0,
+    "workflowCompletedText": false,
+    "workflowErrorText": "tool\nb72f3861-95b1-46bf-bb27-df8ab8428f97\ntext\nError: workflow run failed: workflow execution failed (worker-exit): this.ctx.subprocess.resolveExecutable is not a function\ntool\ncall_req_azp107_01M99BTAFZ85QBGYX6FZF647A8_0\ncall_req_azp107_01M99BTAFZ85QBGYX6FZF647A8_0",
+    "workflowParentDone": true,
+    "compactionStartEvents": 0,
+    "compactionSummaryEvents": 0,
+    "compactionEndEvents": 0,
+    "compactionDoneRows": 0,
+    "turnsCompleted": 1,
+    "eventTypes": [
+      "agent/inbox/spliced",
+      "approval/policy",
+      "assistant/message",
+      "command/done",
+      "command/run",
+      "permission/preset",
+      "request/context",
+      "request/header",
+      "sandbox/mode",
+      "session",
+      "session/title",
+      "session/title-llm-request",
+      "step/end",
+      "step/start",
+      "system/message",
+      "tool/call",
+      "tool/result",
+      "turn/end",
+      "turn/start",
+      "user/message"
+    ]
+  }
+}

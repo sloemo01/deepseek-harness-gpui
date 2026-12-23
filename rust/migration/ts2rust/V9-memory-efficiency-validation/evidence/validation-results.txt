@@ -1,0 +1,38 @@
+Validation commands run on branch vm5-visual9/V9-memory-efficiency-validation
+(CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target CARGO_BUILD_JOBS=2 for all cargo commands)
+
+1. cargo fmt --all --check (rust/)
+   => pass, no diff (exit 0)
+
+2. cargo check -p dsh-gpui
+   => pass: Finished dev profile [unoptimized] target(s) in 1m 02s
+   Note: initial attempts hit shared-target cache races:
+   - missing field `api_key` in `ChatConfig` initializer (foreign-worktree
+     dsh-llm-llm artifact in the shared target). Resolved per lane instructions
+     by narrowly rebuilding dsh-llm-llm and re-checking; no cargo clean.
+   - can't find crate for `dsh_ui_prelude` during cargo build -p dsh-gpui
+     (same race class). Resolved by narrowly building dsh-ui-prelude first.
+
+3. cargo test (rust/migration/validation/memory-rss-harness)
+   => test result: ok. 2 passed; 0 failed
+      tests::ps_table_and_tree_include_transitive_descendants ... ok
+      tests::json_escapes_report_text ... ok
+
+4. cargo test -p dsh-gpui --bin dsh-gpui -- resilience terminal::tests::scrollback_capacity shell_discovery_is_count_bounded wire_json permission_catalog
+   => test result: ok. 6 passed; 0 failed; 38 filtered out
+      resilience::tests::limited_input_never_splits_utf8 ... ok
+      resilience::tests::history_evicts_oldest_items_under_count_and_byte_budgets ... ok
+      terminal_shell_bounds_tests::shell_discovery_is_count_bounded ... ok
+      permission_settings_tests::permission_catalog_parse_preserves_host_options_and_default ... ok
+      permission_settings_tests::permission_catalog_parse_enforces_count_and_text_budgets ... ok
+      terminal::tests::scrollback_capacity_bounds_retained_rows_under_output_growth ... ok
+
+5. cargo build -p dsh-gpui -p dsh (pre-fix baseline binaries): Finished in 2m 20s
+   cargo build -p dsh-gpui (post-fix binary): Finished in 1m 00s
+
+6. Harness runs (exact command):
+   CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target \
+     /Users/devin/repos/dsh-vm5-shared-target/debug/dsh-memory-rss-harness \
+     --allow-debug --measure-only --json --startup-secs 30 --warmup-secs 5 --measure-secs 20
+   run1 (pre-fix binary): baseline-debug-run1.json
+   run2 (post-fix binary): baseline-debug-run2.json

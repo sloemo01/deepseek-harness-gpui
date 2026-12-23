@@ -1,0 +1,48 @@
+[package]
+name = "dsh-api-session-controller"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-deliverables-workspace-changes = { path = "../../deliverables/workspace-changes" }
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-api-gateway = { path = "../gateway" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
+dsh-goal-goal = { path = "../../goal/goal" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-core-agent-loop = { path = "../../core/agent-loop" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-tool-executor-native = { path = "../../core/tool-executor-native" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-session-session-persistence = { path = "../../session/session-persistence" }
+dsh-llm-llm = { path = "../../llm/llm" }
+dsh-llm-llm-retry = { path = "../../llm/llm-retry" }
+dsh-session-query-session-query = { path = "../../session-query/session-query" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
+dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
+dsh-compaction-compaction-image-offload = { path = "../../compaction/compaction-image-offload" }
+dsh-compaction-compaction-tool-result-pruner = { path = "../../compaction/compaction-tool-result-pruner" }
+tokio-util = "0.7"
+dsh-util-time = { path = "../../util/time" }
+dsh-fs-fs = { path = "../../fs/fs" }
+dsh-preset-agent-preset-registry = { path = "../../preset/agent-preset-registry" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-first-prompt-llm = { path = "../../session/session-title-first-prompt-llm" }
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+futures.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+base64 = "0.22"
+rand = "0.9"
+[dev-dependencies]
+dsh-session-session-persistence-jsonl = { path = "../../session/session-persistence-jsonl" }

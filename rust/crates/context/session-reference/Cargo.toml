@@ -1,0 +1,14 @@
+[package]
+name = "dsh-context-session-reference"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-prelude = { path = "../../prelude" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

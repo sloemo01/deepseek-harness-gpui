@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write rust/migration/ts2rust/W04-web-conversation-navigation-parity/README.md
+/typescript-to-rust-migration-bundle:
+  en: a0e3d2b2b3188fb3
+  zh: 19283910ac857e92

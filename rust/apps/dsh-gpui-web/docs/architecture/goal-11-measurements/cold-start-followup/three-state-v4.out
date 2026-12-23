@@ -1,0 +1,101 @@
+{
+  "kind": "summary",
+  "dsh:app-cold-service-stopped": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 828,
+      "p90_ms": 913,
+      "values": [
+        818,
+        821,
+        828,
+        836,
+        913
+      ]
+    }
+  },
+  "dsh:purge-cold": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 1034,
+      "p90_ms": 1107,
+      "values": [
+        1009,
+        1025,
+        1034,
+        1054,
+        1107
+      ]
+    }
+  },
+  "dsh:warm": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 107,
+      "p90_ms": 163,
+      "values": [
+        97,
+        106,
+        107,
+        124,
+        163
+      ]
+    }
+  },
+  "rune:app-cold-service-running": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 1057,
+      "p90_ms": 1265,
+      "values": [
+        957,
+        1033,
+        1057,
+        1204,
+        1265
+      ]
+    }
+  },
+  "rune:app-cold-service-stopped": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 1170,
+      "p90_ms": 1332,
+      "values": [
+        1039,
+        1137,
+        1170,
+        1226,
+        1332
+      ]
+    }
+  },
+  "rune:purge-cold": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 1496,
+      "p90_ms": 1611,
+      "values": [
+        1443,
+        1446,
+        1496,
+        1569,
+        1611
+      ]
+    }
+  },
+  "rune:warm": {
+    "input_ms": {
+      "n": 5,
+      "median_ms": 334,
+      "p90_ms": 365,
+      "values": [
+        164,
+        172,
+        334,
+        363,
+        365
+      ]
+    }
+  }
+}

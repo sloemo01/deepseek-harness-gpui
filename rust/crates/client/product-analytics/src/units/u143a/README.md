@@ -1,0 +1,11 @@
+# Desktop product analytics
+
+This unit implements the portable behavior of `packages/client/product-analytics`:
+
+- `ProductEvent` is the approved RPC envelope. The event union carries only product-approved fields and serialization drops unselected input fields.
+- `query_environment` executes fixed argv without a shell, keeps Node `execFile` stdin semantics, enforces independent stdout/stderr byte limits and a timeout, force-kills on timeout/cancellation/output overflow, and resolves only after process reaping and output-pipe close. Failures expose only the fixed `MissingReason` values.
+- `collect_environment` returns the structured `EnvironmentAttributes` oracle shape. Native OS metadata is collected without feeding private output into attributes; platform command failures are isolated per dependent field. macOS and Windows version/architecture parsing follows the oracle fixtures, including nullable Windows fields, physical-core summing across sockets, macOS security-response suffixes, and unsupported-platform reasons.
+- `DesktopAnalytics` is the fail-closed client policy state machine. Browser instances never subscribe or emit. Desktop policy frames commit before acknowledgement, stale carrier generations cannot re-enable collection, and disabled events are dropped rather than retained. `consume_policy_stream` is the transport-independent stream driver; the gateway adapter owns RPC streaming and reconnection.
+- `ProductAnalytics` is the Host collection service core. It validates the camelCase configuration schema, streams initial/live policy values, starts one cached environment collection shared by concurrent reports, fetches fresh identity per report, rechecks collection permission after metadata settles, merges only approved metadata/identity/version fields, reports manual/automatic compaction projections, swallows and logs exporter failure, and aborts/awaits environment sampling during disposal.
+
+`POLICY_ROUTE`, `REPORT_ROUTE`, `CLIENT_INJECT`, `HOST_INJECT`, `SETTINGS_PRESENTATION`, `POLICY_STREAM_NAME`, and `POLICY_STREAM_ENDED` are the integration metadata for the Cordis/Typert adapter. The adapter still owns the actual network protocol, session event bus subscription, settings service registration, application desktop/browser detection, and telemetry exporter wiring; those crates are outside this unit boundary.

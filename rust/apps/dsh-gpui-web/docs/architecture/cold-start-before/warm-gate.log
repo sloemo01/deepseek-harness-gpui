@@ -1,0 +1,13 @@
+{"input.ready": 180, "shell.live": 410, "click_to_content.live": 20, "run": 1}
+{"input.ready": 195, "shell.live": 430, "click_to_content.live": 10, "run": 2}
+{"input.ready": 198, "shell.live": 429, "click_to_content.live": 22, "run": 3}
+{"input.ready": 206, "shell.live": 423, "click_to_content.live": 21, "run": 4}
+{"input.ready": 168, "shell.live": 381, "click_to_content.live": 5, "run": 5}
+{"input.ready": 167, "shell.live": 371, "click_to_content.live": 16, "run": 6}
+{"input.ready": 173, "shell.live": 381, "click_to_content.live": 23, "run": 7}
+{"input.ready": 164, "shell.live": 396, "click_to_content.live": 8, "run": 8}
+{"input.ready": 170, "shell.live": 393, "click_to_content.live": 20, "run": 9}
+{"input.ready": 161, "shell.live": 387, "click_to_content.live": 15, "run": 10}
+{"mark": "input.ready", "median_ms": 171.5, "p90_ms": 198, "target_ms": 250, "pass": true}
+{"mark": "shell.live", "median_ms": 394.5, "p90_ms": 429, "target_ms": null, "pass": true}
+{"mark": "click_to_content.live", "median_ms": 18.0, "p90_ms": 22, "target_ms": 300, "pass": true}

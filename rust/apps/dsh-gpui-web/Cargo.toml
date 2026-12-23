@@ -1,0 +1,139 @@
+[package]
+name = "dsh-gpui-web"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+autobins = false
+
+# Browser build of the native GPUI client. The wasm32 artifact is a client of
+# the dsh-web server; see ../../vendor/GPUI-WASM-PLAN.md. Natively the library
+# is empty and only the artifact builder binary is meaningful.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "dsh-gpui-web-build"
+path = "src/bin/dsh-gpui-web-build.rs"
+
+[[example]]
+name = "dsh-gpui-web-text-native"
+path = "src/bin/dsh-gpui-web-text-native.rs"
+required-features = ["native-text-fixture"]
+
+[[bin]]
+name = "dsh-gpui-web-llm-mock"
+path = "src/bin/dsh-gpui-web-llm-mock.rs"
+required-features = ["composer-e2e"]
+
+[features]
+native-text-fixture = []
+composer-e2e = ["dep:dsh-test-support-llm-mock-server"]
+# Annotate the native client's own UI for the agent (Cmd+Shift+I); a developer tool, off in releases.
+agentation = ["dep:dsh-client-agentation"]
+
+[dev-dependencies]
+gpui_platform = { workspace = true }
+gpui = { workspace = true, features = ["test-support"] }
+tempfile = "3"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+anyhow = { workspace = true }
+dsh = { path = "../dsh" }
+brotli = "7"
+chrono = { workspace = true }
+cpal = "0.15.3"
+dsh-host = { path = "../../crates/host", default-features = false }
+reqwest = { workspace = true }
+tokio-tungstenite = { workspace = true }
+dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
+tokio = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dsh-experimental-computer-use-cua-driver-native = { path = "../../crates/experimental/computer-use-cua-driver-native" }
+core-foundation = "=0.10.0"
+core-graphics = "0.24"
+foreign-types = "0.5"
+dsh-client-agentation = { path = "../../crates/client/agentation", optional = true }
+objc = "0.2"
+raw-window-handle = "0.6"
+
+[dependencies]
+url = "2"
+base64 = "0.22"
+async-channel = "2"
+async-trait = { workspace = true }
+console_error_panic_hook = "0.1.7"
+gpui = { workspace = true, features = ["wgpu-renderer"] }
+dsh-util-text-search = { path = "../../crates/util/text-search" }
+dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+dsh-client-ui-core = { path = "../../crates/client/ui-core" }
+dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
+dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
+dsh-client-ui-brand-official = { path = "../../crates/client/ui-brand-official" }
+dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+dsh-session-message-quotes = { path = "../../crates/session/message-quotes" }
+dsh-experimental-timeline = { path = "../../crates/experimental/timeline" }
+dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
+dsh-client-ui-jobs = { path = "../../crates/client/ui-jobs" }
+dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
+dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+dsh-util-code-language = { path = "../../crates/util/code-language" }
+dsh-client-ui-tool = { path = "../../crates/client/ui-tool" }
+dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+dsh-client-ui-commands = { path = "../../crates/client/ui-commands" }
+dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+dsh-client-ui-directory-picker-browse = { path = "../../crates/client/ui-directory-picker-browse" }
+dsh-client-ui-deliverables = { path = "../../crates/client/ui-deliverables" }
+dsh-extensions-ui-cordis = { path = "../../crates/extensions/ui-cordis" }
+dsh-session-query-session-log-export = { path = "../../crates/session-query/session-log-export" }
+dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["gpui-wasm"] }
+dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+dsh-client-ui-plugin-market = { path = "../../crates/client/ui-plugin-market" }
+dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/client-ui-voice-input" }
+dsh-experimental-client-ui-forge = { path = "../../crates/experimental/client-ui-forge" }
+dsh-experimental-codex-sketch = { path = "../../crates/experimental/codex-sketch" }
+dsh-experimental-deepseek-chat-import = { path = "../../crates/experimental/deepseek-chat-import" }
+dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+futures = { workspace = true }
+image = { version = "0.25.10", default-features = false }
+jiff = { version = "1" }
+log = "0.4"
+rkyv = "0.8"
+serde = { workspace = true }
+serde_json = { workspace = true }
+stacksafe = "0.1.4"
+syntect = { version = "5.3", default-features = false, features = ["parsing", "dump-load", "regex-fancy"] }
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
+uuid = { workspace = true, features = ["js"] }
+woff2-patched = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gpui_platform = { workspace = true }
+chrono = { workspace = true }
+js-sys = { workspace = true }
+tokio = { version = "1", default-features = false, features = ["sync"] }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+workspace = true
+features = ["ClipboardEvent", "CloseEvent", "CssStyleDeclaration", "EventTarget", "Node", "console", "Event", "Headers", "Location", "MessageEvent", "Navigator", "Screen", "UrlSearchParams", "Request", "RequestCredentials", "RequestInit", "Blob", "File", "FileList", "FilePropertyBag", "HtmlInputElement", "BlobPropertyBag", "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DragEvent", "Element", "FileSystemEntry", "HtmlAnchorElement", "HtmlIFrameElement", "HtmlElement", "HtmlImageElement", "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "ImageBitmap", "ImageData", "TextMetrics", "RequestMode", "Response", "Storage", "Url", "WebSocket", "Window", "MediaDevices", "MediaStream", "MediaStreamTrack", "MediaStreamConstraints", "MediaTrackConstraints", "MediaStreamAudioSourceNode", "AudioContext", "AudioContextState", "AnalyserNode", "AudioNode", "AudioDestinationNode", "ScriptProcessorNode", "AudioProcessingEvent", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "BaseAudioContext", "DomException", "MediaTrackSettings", "MediaDeviceInfo", "MediaDeviceKind", "ProgressEvent", "XmlHttpRequest", "XmlHttpRequestUpload"]
+

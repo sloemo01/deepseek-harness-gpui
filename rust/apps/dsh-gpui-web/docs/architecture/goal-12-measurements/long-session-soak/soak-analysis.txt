@@ -1,0 +1,81 @@
+{
+  "active_hours": 1.6610355555555556,
+  "distinct_sampled_pids": [
+    14917,
+    14919
+  ],
+  "end": {
+    "app_poll": null,
+    "elapsed_seconds": 7800.01,
+    "epoch_ms": 1796889854086,
+    "exited_before_deadline": false,
+    "kind": "end"
+  },
+  "footprint": {
+    "client": {
+      "first_mib": 118.7994384765625,
+      "first_swapped_mib": 78.5,
+      "last_mib": 135.3931884765625,
+      "last_swapped_mib": 73.5,
+      "max_mib": 135.8775634765625,
+      "min_mib": 118.7994384765625,
+      "n": 48,
+      "slope_mib_per_hour": 21.11674771069662
+    },
+    "total": {
+      "first_mib": 332.34783935546875,
+      "last_mib": 352.1767578125,
+      "max_mib": 352.3641357421875,
+      "min_mib": 332.34783935546875,
+      "n": 48,
+      "slope_mib_per_hour": 25.121906862635242
+    },
+    "worker": {
+      "first_mib": 213.54840087890625,
+      "first_swapped_mib": 142.3125,
+      "last_mib": 216.7835693359375,
+      "last_swapped_mib": 134.53125,
+      "max_mib": 216.7835693359375,
+      "min_mib": 213.54840087890625,
+      "n": 48,
+      "slope_mib_per_hour": 4.005159151938618
+    }
+  },
+  "paused_hours": 0.4889722222222222,
+  "rss": {
+    "client_rss_kib": {
+      "first_mib": 174.078125,
+      "last_mib": 160.8125,
+      "max_mib": 177.03125,
+      "median_mib": 146.796875,
+      "min_mib": 103.953125,
+      "n": 93,
+      "naive_slope_mib_per_active_hour": 6.325083558248893
+    },
+    "total_rss_kib": {
+      "first_mib": 436.171875,
+      "last_mib": 348.234375,
+      "max_mib": 441.171875,
+      "median_mib": 329.046875,
+      "min_mib": 160.5625,
+      "n": 93,
+      "naive_slope_mib_per_active_hour": 35.766050677309124
+    },
+    "worker_rss_kib": {
+      "first_mib": 262.09375,
+      "last_mib": 187.421875,
+      "max_mib": 264.203125,
+      "median_mib": 182.25,
+      "min_mib": 56.609375,
+      "n": 93,
+      "naive_slope_mib_per_active_hour": 29.44096711906023
+    }
+  },
+  "samples": 130,
+  "session_error_events": 0,
+  "session_files": 92,
+  "sessions_with_completed_turn": 92,
+  "stderr_panic_like_lines": 0,
+  "turn_end_events": 92,
+  "wall_hours": 2.1500033333333333
+}

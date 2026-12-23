@@ -1,0 +1,9 @@
+//! Rust migration crate for `packages/experimental/forge-github`.
+//!
+//! Implementation ownership during the migration is split by generated unit
+//! directories. Integration passes are expected to replace this compatibility
+//! layout with idiomatic crate modules after the behavior is available.
+
+pub mod commands;
+pub mod plugin;
+pub mod units;

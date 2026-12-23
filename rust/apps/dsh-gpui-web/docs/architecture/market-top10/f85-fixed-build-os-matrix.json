@@ -1,0 +1,184 @@
+{
+  "better-sidebar": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [
+      {
+        "slot": "settings.section.icon",
+        "unhosted": "pending",
+        "id": "better-sidebar",
+        "module": "dsh-better-sidebar"
+      }
+    ],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "claude-style": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "codex-ui": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10887,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [
+      {
+        "slot": "conversation.hero.workspace",
+        "unhosted": "pending",
+        "module": "@michengai/dsh-codex-ui"
+      },
+      {
+        "slot": "settings.section.icon",
+        "unhosted": "pending",
+        "id": "codex-ui",
+        "module": "@michengai/dsh-codex-ui"
+      },
+      {
+        "slot": "sidebar.session.action",
+        "unhosted": "wrapper",
+        "id": "codex-ui",
+        "module": "@michengai/dsh-codex-ui"
+      }
+    ],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "genui": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 126,
+      "completedTurns": 1,
+      "turnUsageTokens": 11051,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [
+      {
+        "slot": "tool.call.toolview",
+        "unhosted": "pending",
+        "key": "render_ui",
+        "module": "@changfenhuang/dsh-genui"
+      }
+    ],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "liang-skin": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "marktext": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "plugin-hub": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "wallpaper-engine": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "whale-girl": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10868,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  },
+  "whale-widget": {
+    "report": {
+      "backendReady": true,
+      "assistantBytes": 14,
+      "completedTurns": 1,
+      "turnUsageTokens": 10887,
+      "sessionRows": 1,
+      "settingsOpen": true
+    },
+    "pluginUnhosted": [],
+    "captures": [
+      "os-right-panel.png",
+      "os-settings-plugin-section.png"
+    ]
+  }
+}

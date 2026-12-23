@@ -1,0 +1,12 @@
+[package]
+name = "dsh-ssh-subprocess-ssh"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-ssh-ssh-helper-runtime = { path = "../ssh-helper-runtime" }
+dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+serde_json = { workspace = true }

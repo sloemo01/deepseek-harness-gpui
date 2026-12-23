@@ -1,0 +1,27 @@
+Focused projection fixture evidence from `cargo test -p dsh-client-ui-core browser_transcript --lib`:
+
+PASS completed_status_uses_whole_seconds_without_leading_zeroes
+  start=1000 end=49999 => "Completed in 48s" (floor whole second; not 49s)
+  start=0 end=65000 => "Completed in 1m 5s" (no leading zero)
+
+PASS stopped_failed_and_missing_start_variants_replace_or_omit_elapsed
+  aborted => "Stopped" without elapsed
+  interrupted => "Stopped" without elapsed
+  error => "Failed" without elapsed
+  missing start => "Completed" without elapsed
+  maxTokens => completed-with-elapsed variant
+
+PASS running_label_ticks_whole_seconds_and_clamps_to_one_second
+  missing start => "Deep diving"
+  same millisecond/clock skew => "Deep diving for 1s ···"
+  start=1000 now=49999 => "Deep diving for 48s ···"
+
+PASS projection_correlates_tools_usage_turns_and_open_running_start
+  user/assistant/reasoning/tool/turn rows correlate by turn/step/call id
+  usage total/input/output/cache/reasoning fields retained for exact token presentation
+  open turn start feeds running row; terminal turn end feeds footer row
+
+PASS projection_bounds_rows_and_field_bytes
+  rows bounded at 128
+  total field payload bounded at 1 MiB
+  individual text fields bounded at 256 KiB

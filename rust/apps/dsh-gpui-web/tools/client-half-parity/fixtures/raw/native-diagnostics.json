@@ -1,0 +1,105 @@
+{
+  "app": {
+    "commit": "nativefixture0000000000000000000000000000000",
+    "product": "dsh-native"
+  },
+  "at": 1796800001000,
+  "captureProvenance": [
+    {
+      "capturedAt": 1796800001000,
+      "kind": "native_diagnostic",
+      "path": "native/raw/dsh-native.snap.json"
+    },
+    {
+      "kind": "os_screencapture",
+      "path": "native/captures/os/settings-section.png",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "window": {
+        "height": 900,
+        "scale": 1,
+        "width": 1440
+      }
+    },
+    {
+      "kind": "gpui_frame_capture",
+      "path": "native/captures/gpui-diagnostic-only/settings-section.png",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "window": {
+        "height": 900,
+        "scale": 1,
+        "width": 1440
+      }
+    }
+  ],
+  "clientHalf": {
+    "applied": true,
+    "loadMode": "deferred_candidate",
+    "trigger": "settings"
+  },
+  "collection": {
+    "probeComplete": true,
+    "slotsComplete": true,
+    "themeComplete": true,
+    "visualComplete": true
+  },
+  "notes": [
+    "synthetic fixture; not a market-row result"
+  ],
+  "pluginSurfaces": [
+    {
+      "bounds": [
+        320,
+        80,
+        720,
+        420
+      ],
+      "content": "{\"kind\":\"slot\",\"slot\":\"settings.section\",\"key\":\"example\"}",
+      "entryId": "example-settings",
+      "id": "surface-settings",
+      "label": "Example",
+      "measured": [
+        720,
+        420
+      ],
+      "module": "dyn/@fixture/example",
+      "order": 10,
+      "state": "ready",
+      "text": "Example settings Enabled",
+      "visible": true
+    },
+    {
+      "bounds": [
+        8,
+        850,
+        220,
+        36
+      ],
+      "content": "{\"kind\":\"slot\",\"slot\":\"sidebar.footer.action\"}",
+      "entryId": "example-footer",
+      "id": "surface-footer",
+      "label": "Example action",
+      "measured": [
+        220,
+        36
+      ],
+      "module": "dyn/@fixture/example",
+      "order": 20,
+      "state": "shared",
+      "text": "Example action",
+      "visible": true
+    }
+  ],
+  "pluginUnhosted": [],
+  "scenario": {
+    "id": "client-half.settings-section",
+    "plugin": {
+      "client_load_mode": "deferred_candidate",
+      "package": "@fixture/example",
+      "repo": "fixture/example"
+    },
+    "row_id": "fixture/example"
+  },
+  "themeTokens": {
+    "--dsw-alias-brand-primary": "rgb(29, 88, 217)"
+  }
+}

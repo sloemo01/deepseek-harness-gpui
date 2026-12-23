@@ -1,0 +1,627 @@
+//! Anchored tooltips matching the oracle `Tooltip`: the bubble hangs off one
+//! side of its control after a per-control delay, flips when that side does not
+//! fit, and leaves on press or pointer exit.
+//!
+//! Add a [`Hint`] as a child of the positioned control, and mount [`overlay`]
+//! once at the window root. Without the overlay no bubble is drawn.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, BoxShadow, Instant, InteractiveElement, IntoElement,
+    MouseDownEvent, MouseExitEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce,
+    SharedString, Size, Styled, Window, div, point, prelude::FluentBuilder, px,
+};
+
+use crate::{
+    ActiveTheme,
+    metrics::radius,
+    morph::morph,
+    surface::{From, surface},
+};
+
+/// Preferred side of the anchor.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+/// Smallest distance kept from the window edges.
+const MARGIN: f32 = 12.0;
+/// Anchor distance of top and bottom bubbles.
+const GAP: f32 = 8.0;
+/// Anchor distance of left and right bubbles.
+const SIDE_GAP: f32 = 10.0;
+/// Width of a hover card, and its distance from the row and the window edges.
+const CARD_WIDTH: f32 = 244.0;
+const CARD_GAP: f32 = 8.0;
+/// Hover time before a card appears, and how long after one closes the next
+/// row's card appears at once.
+const CARD_DELAY_MS: u64 = 500;
+const CARD_WARM: Duration = Duration::from_millis(200);
+
+/// Builds a hover card's content for each frame it is shown.
+pub type CardContent = Rc<dyn Fn(&mut App) -> AnyElement>;
+
+struct Hover {
+    id: SharedString,
+    title: Option<SharedString>,
+    label: SharedString,
+    keys: Vec<String>,
+    side: Side,
+    align_end: bool,
+    max_width: Option<Pixels>,
+    card: Option<CardContent>,
+    anchor: Bounds<Pixels>,
+    generation: u64,
+    visible: bool,
+    /// A press hides the bubble until the pointer leaves the control.
+    pressed: bool,
+    /// The control painted since the overlay last looked.
+    seen: bool,
+}
+
+#[derive(Default)]
+struct Hints {
+    hover: Option<Hover>,
+    generation: u64,
+    card_left: Option<Instant>,
+    bubble: Option<Bounds<Pixels>>,
+}
+
+impl Hints {
+    fn take_hover(&mut self) -> Option<Hover> {
+        let hover = self.hover.take()?;
+        if hover.card.is_some() && hover.visible {
+            self.card_left = Some(Instant::now());
+        }
+        Some(hover)
+    }
+}
+
+thread_local! {
+    static HINTS: RefCell<Hints> = RefCell::default();
+}
+
+/// Tooltip of the positioned element this is added to as a child.
+#[derive(IntoElement)]
+pub struct Hint {
+    id: SharedString,
+    title: Option<SharedString>,
+    label: SharedString,
+    keys: Vec<String>,
+    side: Side,
+    align_end: bool,
+    max_width: Option<Pixels>,
+    card: Option<CardContent>,
+    delay_ms: u64,
+    dismiss_on_press: bool,
+}
+
+/// Tooltip on `side` of its parent, shown as soon as the pointer enters.
+/// `id` must be unique among the hints in the window.
+pub fn hint(id: impl Into<SharedString>, label: impl Into<SharedString>, side: Side) -> Hint {
+    Hint {
+        id: id.into(),
+        title: None,
+        label: label.into(),
+        keys: Vec::new(),
+        side,
+        align_end: false,
+        max_width: None,
+        card: None,
+        delay_ms: 0,
+        dismiss_on_press: true,
+    }
+}
+
+/// Oracle compact `HoverCard` of the positioned row this is added to as a
+/// child, beside the row after half a second. Moving on to another such row
+/// shows its card at once.
+pub fn hover_card(
+    id: impl Into<SharedString>,
+    content: impl Fn(&mut App) -> AnyElement + 'static,
+) -> Hint {
+    Hint {
+        card: Some(Rc::new(content)),
+        delay_ms: CARD_DELAY_MS,
+        ..hint(id, "", Side::Right)
+    }
+}
+
+impl Hint {
+    /// Hover time before the bubble appears.
+    pub fn delay(mut self, ms: u64) -> Self {
+        self.delay_ms = ms;
+        self
+    }
+
+    /// Shortcut keycaps drawn after the label.
+    pub fn keys(mut self, keys: Vec<String>) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// Pin the bubble's right edge to the control's, on top and bottom sides.
+    pub fn align_end(mut self) -> Self {
+        self.align_end = true;
+        self
+    }
+
+    /// Widest the bubble may grow; half the window when not set.
+    pub fn max_width(mut self, width: f32) -> Self {
+        self.max_width = Some(px(width));
+        self
+    }
+
+    /// A heading drawn above the label, in medium weight.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Keep the bubble up, relabelled, when the control is pressed.
+    pub fn live(mut self) -> Self {
+        self.dismiss_on_press = false;
+        self
+    }
+}
+
+impl RenderOnce for Hint {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        build(self)
+    }
+}
+
+fn build(hint: Hint) -> AnyElement {
+    let Hint {
+        id,
+        title,
+        label,
+        keys,
+        side,
+        align_end,
+        max_width,
+        card,
+        delay_ms,
+        dismiss_on_press,
+    } = hint;
+    let seen = (id.clone(), label.clone(), card.clone());
+    gpui::canvas(
+        move |bounds, window, _| {
+            HINTS.with_borrow_mut(|hints| {
+                if let Some(hover) = hints.hover.as_mut().filter(|hover| hover.id == seen.0) {
+                    hover.anchor = bounds;
+                    hover.label = seen.1.clone();
+                    hover.card = seen.2.clone();
+                    hover.seen = true;
+                }
+            });
+            window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal)
+        },
+        move |bounds, hitbox, window, _| {
+            let down_id = id.clone();
+            window.on_mouse_event(move |_: &MouseDownEvent, phase, window, _| {
+                if dismiss_on_press && phase == gpui::DispatchPhase::Capture {
+                    HINTS.with_borrow_mut(|hints| {
+                        if let Some(hover) =
+                            hints.hover.as_mut().filter(|hover| hover.id == down_id)
+                        {
+                            hover.pressed = true;
+                            if std::mem::take(&mut hover.visible) {
+                                window.refresh();
+                            }
+                        }
+                    });
+                }
+            });
+            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                if phase != gpui::DispatchPhase::Capture {
+                    return;
+                }
+                let over = hitbox.is_hovered(window);
+                let mut delay_ms = delay_ms;
+                let generation = HINTS.with_borrow_mut(|hints| {
+                    let current = hints.hover.as_ref().is_some_and(|hover| hover.id == id);
+                    if over == current {
+                        return None;
+                    }
+                    if !over {
+                        if hints.take_hover().is_some_and(|hover| hover.visible) {
+                            window.refresh();
+                        }
+                        return None;
+                    }
+                    hints.take_hover();
+                    if card.is_some()
+                        && hints
+                            .card_left
+                            .is_some_and(|left| left.elapsed() < CARD_WARM)
+                    {
+                        delay_ms = 0;
+                    }
+                    hints.generation += 1;
+                    hints.hover = Some(Hover {
+                        id: id.clone(),
+                        title: title.clone(),
+                        label: label.clone(),
+                        keys: keys.clone(),
+                        side,
+                        align_end,
+                        max_width,
+                        card: card.clone(),
+                        anchor: bounds,
+                        generation: hints.generation,
+                        visible: delay_ms == 0,
+                        pressed: false,
+                        seen: true,
+                    });
+                    Some(hints.generation)
+                });
+                match generation {
+                    Some(_) if delay_ms == 0 => window.refresh(),
+                    Some(generation) => reveal_later(generation, delay_ms, window, cx),
+                    None => {}
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+fn reveal_later(generation: u64, delay_ms: u64, window: &Window, cx: &mut App) {
+    let handle = window.window_handle();
+    let timer = cx
+        .background_executor()
+        .timer(Duration::from_millis(delay_ms));
+    cx.spawn(async move |cx| {
+        timer.await;
+        let shown = HINTS.with_borrow_mut(|hints| {
+            hints
+                .hover
+                .as_mut()
+                .filter(|hover| hover.generation == generation && !hover.pressed)
+                .map(|hover| hover.visible = true)
+                .is_some()
+        });
+        if shown {
+            let _ = handle.update(cx, |_, window, _| window.refresh());
+        }
+    })
+    .detach();
+}
+
+/// Where this frame's bubble is. Known once prepaint has finished.
+pub fn bubble_bounds() -> Option<Bounds<Pixels>> {
+    HINTS.with_borrow(|hints| hints.bubble)
+}
+
+/// Paints the visible bubble above everything else in the window.
+pub fn overlay() -> AnyElement {
+    gpui::deferred(
+        gpui::canvas(
+            move |_, window, cx| {
+                HINTS.with_borrow_mut(|hints| hints.bubble = None);
+                let (id, title, label, keys, side, align_end, max_width, card, anchor) = HINTS
+                    .with_borrow_mut(|hints| {
+                        let hover = hints.hover.as_mut()?;
+                        // The control scrolled or rendered away.
+                        if !std::mem::take(&mut hover.seen) || !hover.visible {
+                            return None;
+                        }
+                        Some((
+                            hover.id.clone(),
+                            hover.title.clone(),
+                            hover.label.clone(),
+                            hover.keys.clone(),
+                            hover.side,
+                            hover.align_end,
+                            hover.max_width,
+                            hover.card.clone(),
+                            hover.anchor,
+                        ))
+                    })?;
+                let viewport = window.viewport_size();
+                let widest = viewport.width * 0.5;
+                let max_width = max_width.map_or(widest, |width| width.min(widest));
+                let is_card = card.is_some();
+                let mut bubble = match card {
+                    Some(content) => card_surface(&id, content(cx), cx),
+                    None => bubble(id, title, label, keys, max_width, cx),
+                };
+                let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
+                let origin = if is_card {
+                    place_card(anchor, size, viewport)
+                } else {
+                    place(anchor, size, viewport, side, align_end)
+                };
+                HINTS.with_borrow_mut(|hints| hints.bubble = Some(Bounds::new(origin, size)));
+                bubble.prepaint_at(origin, window, cx);
+                Some(bubble)
+            },
+            |_, bubble, window, cx| {
+                clear_on_exit(window);
+                if let Some(mut bubble) = bubble {
+                    bubble.paint(window, cx);
+                }
+            },
+        )
+        .absolute()
+        .size_0(),
+    )
+    .with_priority(100)
+    .into_any_element()
+}
+
+fn card_surface(id: &SharedString, content: AnyElement, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let shadow = |alpha, y, blur| BoxShadow {
+        color: gpui::black().opacity(alpha),
+        offset: point(px(0.0), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(0.0),
+    };
+    let card = div()
+        .w(px(CARD_WIDTH))
+        .px(px(16.0))
+        .py(px(12.0))
+        .rounded(px(radius::LG))
+        .bg(p.alias_hovercard_bg)
+        .shadow(vec![
+            shadow(0.2, 0.0, 1.0),
+            shadow(0.02, 0.0, 4.0),
+            shadow(0.08, 12.0, 32.0),
+        ])
+        .font_family(cx.theme().typography.text_family.clone())
+        .child(content);
+    surface(format!("hover-card-{id}"), From::Offset(-6.0, 0.0), card).into_any_element()
+}
+
+/// Beside the row's end edge, else its start edge, with the tops level; a card
+/// that would pass the window's bottom is held at its margin.
+fn place_card(anchor: Bounds<Pixels>, size: Size<Pixels>, viewport: Size<Pixels>) -> Point<Pixels> {
+    let gap = px(CARD_GAP);
+    let y = anchor
+        .top()
+        .min(viewport.height - gap - size.height)
+        .max(px(0.0));
+    let end = anchor.right() + gap;
+    let start = anchor.left() - gap - size.width;
+    if end + size.width <= viewport.width - gap {
+        point(end, y)
+    } else if start >= gap {
+        point(start, y)
+    } else {
+        let x = anchor.left().min(viewport.width - gap - size.width);
+        let below = anchor.bottom() + gap;
+        if below + size.height <= viewport.height - gap {
+            point(x, below)
+        } else {
+            point(x, (anchor.top() - gap - size.height).max(gap))
+        }
+    }
+}
+
+fn bubble(
+    id: SharedString,
+    title: Option<SharedString>,
+    label: SharedString,
+    keys: Vec<String>,
+    max_width: Pixels,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let body = div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .max_w(max_width)
+        .pl(px(7.0))
+        .pr(px(if keys.is_empty() { 7.0 } else { 5.0 }))
+        .py(px(3.0))
+        .rounded(px(radius::SM))
+        .bg(p.alias_tooltip_bg)
+        .text_color(p.alias_tooltip_label)
+        .font_family(cx.theme().typography.text_family.clone())
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .when(title.is_some(), |body| body.py(px(6.0)).px(px(9.0)))
+        .child(match title {
+            Some(title) => div()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                .child(div().opacity(0.78).child(label))
+                .into_any_element(),
+            None => div().min_w_0().child(morph(format!("hint-label-{id}"), label)).into_any_element(),
+        })
+        .when(!keys.is_empty(), |body| body.child(keycaps(keys, cx)));
+    surface(format!("hint-{id}"), From::Center, body).into_any_element()
+}
+
+/// Oracle `ShortcutKeys` tooltip variant; a plus-separated combination shares
+/// one cap.
+fn keycaps(keys: Vec<String>, cx: &App) -> gpui::Div {
+    let bg: gpui::Hsla = cx.theme().palette.alias_tooltip_bg.into();
+    let cap = bg.blend(gpui::white().opacity(0.18));
+    let joined = keys.iter().any(|key| key == "+");
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(2.0))
+        .text_size(px(11.0))
+        .line_height(px(14.0))
+        .when(joined, |row| {
+            row.h(px(16.0)).px(px(4.0)).rounded(px(4.0)).bg(cap)
+        })
+        .children(keys.into_iter().map(|key| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(!joined, |key| {
+                    key.min_w(px(16.0))
+                        .h(px(16.0))
+                        .px(px(2.0))
+                        .rounded(px(4.0))
+                        .bg(cap)
+                })
+                .child(key)
+        }))
+}
+
+/// Oracle `ShortcutKeys` plain variant: unboxed keys in the tertiary ink.
+pub fn shortcut_keys(keys: Vec<String>, cx: &App) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(3.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .text_size(px(12.0))
+        .line_height(px(16.0))
+        .children(keys)
+}
+
+/// Oracle `placeTooltip`: the requested side, its opposite, then the
+/// perpendicular sides; otherwise the requested side bounded by the window.
+fn place(
+    anchor: Bounds<Pixels>,
+    size: Size<Pixels>,
+    viewport: Size<Pixels>,
+    side: Side,
+    align_end: bool,
+) -> Point<Pixels> {
+    let margin = px(MARGIN);
+    let clamp = |value: Pixels, extent: Pixels, limit: Pixels| {
+        value.min(limit - margin - extent).max(margin)
+    };
+    let x = clamp(
+        if align_end {
+            anchor.right() - size.width
+        } else {
+            anchor.center().x - size.width / 2.0
+        },
+        size.width,
+        viewport.width,
+    );
+    let y = clamp(
+        anchor.center().y - size.height / 2.0,
+        size.height,
+        viewport.height,
+    );
+    let at = |side| match side {
+        Side::Top => point(x, anchor.top() - px(GAP) - size.height),
+        Side::Bottom => point(x, anchor.bottom() + px(GAP)),
+        Side::Left => point(anchor.left() - px(SIDE_GAP) - size.width, y),
+        Side::Right => point(anchor.right() + px(SIDE_GAP), y),
+    };
+    let order = match side {
+        Side::Top => [Side::Top, Side::Bottom, Side::Right, Side::Left],
+        Side::Bottom => [Side::Bottom, Side::Top, Side::Right, Side::Left],
+        Side::Left => [Side::Left, Side::Right, Side::Bottom, Side::Top],
+        Side::Right => [Side::Right, Side::Left, Side::Bottom, Side::Top],
+    };
+    let fits = |origin: &Point<Pixels>| {
+        origin.x >= margin
+            && origin.y >= margin
+            && origin.x + size.width <= viewport.width - margin
+            && origin.y + size.height <= viewport.height - margin
+    };
+    order.into_iter().map(at).find(fits).unwrap_or_else(|| {
+        let origin = at(side);
+        point(
+            clamp(origin.x, size.width, viewport.width),
+            clamp(origin.y, size.height, viewport.height),
+        )
+    })
+}
+
+/// Forget the hovered control when the pointer leaves the window.
+fn clear_on_exit(window: &mut Window) {
+    window.on_mouse_event(|_: &MouseExitEvent, _, window, _| {
+        if HINTS
+            .with_borrow_mut(|hints| hints.take_hover())
+            .is_some_and(|hover| hover.visible)
+        {
+            window.refresh();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::size;
+
+    fn anchor(x: f32, y: f32) -> Bounds<Pixels> {
+        Bounds::new(point(px(x), px(y)), size(px(28.0), px(28.0)))
+    }
+
+    #[test]
+    fn bubble_centres_on_its_side() {
+        let view = size(px(800.0), px(600.0));
+        let bubble = size(px(60.0), px(26.0));
+        assert_eq!(
+            place(anchor(400.0, 300.0), bubble, view, Side::Top, false),
+            point(px(384.0), px(266.0))
+        );
+        assert_eq!(
+            place(anchor(400.0, 300.0), bubble, view, Side::Right, false),
+            point(px(438.0), px(301.0))
+        );
+    }
+
+    #[test]
+    fn cards_sit_beside_their_row() {
+        let view = size(px(800.0), px(600.0));
+        let card = size(px(244.0), px(100.0));
+        let row = |x, y| Bounds::new(point(px(x), px(y)), size(px(200.0), px(28.0)));
+        assert_eq!(
+            place_card(row(100.0, 50.0), card, view),
+            point(px(308.0), px(50.0))
+        );
+        assert_eq!(
+            place_card(row(590.0, 50.0), card, view),
+            point(px(338.0), px(50.0))
+        );
+        assert_eq!(
+            place_card(row(590.0, 550.0), card, view),
+            point(px(338.0), px(492.0))
+        );
+    }
+
+    #[test]
+    fn end_alignment_pins_the_right_edges() {
+        let view = size(px(800.0), px(600.0));
+        let bubble = size(px(60.0), px(26.0));
+        assert_eq!(
+            place(anchor(400.0, 300.0), bubble, view, Side::Bottom, true),
+            point(px(368.0), px(336.0))
+        );
+    }
+
+    #[test]
+    fn bubble_flips_and_stays_inside_the_window() {
+        let view = size(px(800.0), px(600.0));
+        let bubble = size(px(60.0), px(26.0));
+        assert_eq!(
+            place(anchor(400.0, 10.0), bubble, view, Side::Top, false).y,
+            px(46.0)
+        );
+        assert_eq!(
+            place(anchor(770.0, 300.0), bubble, view, Side::Bottom, false).x,
+            px(728.0)
+        );
+    }
+}

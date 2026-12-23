@@ -1,0 +1,729 @@
+{
+  "lane": "V3-theme-assets",
+  "artifact_type": "oracle-vs-rust static visual parity comparison",
+  "live_capture_limitation": "A live GPUI settings capture is blocked by the incomplete backend composition already evidenced in backend-composition-limitation.log (missing @deepseek-ai/dsh-base and @deepseek-ai/dsh-web-app profile bundles). The two copied PNGs are the existing first-run oracle/Rust captures; this artifact supplies the precise settings/control measurements for the mismatch and repair.",
+  "oracle_sources": {
+    "settings_shell_css": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+    "settings_shell_tsx": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+    "appearance_css": "packages/client/ui-theme/src/client/AppearanceRow.module.css",
+    "language_css": "packages/client/locale/src/client/LanguageRow.module.css",
+    "switch_css": "packages/client/ui-primitives/src/Switch.module.css",
+    "brand_font_css": "packages/client/ui-theme/src/styles/brand-font.css",
+    "token_css": "packages/client/ui-theme/src/styles/design-platform.css",
+    "icon_artwork": "packages/client/ui-primitives/src/icons/artwork.ts"
+  },
+  "reproduced_mismatches": [
+    {
+      "surface": "Settings modal shell",
+      "oracle_measurement": {
+        "grid": "212px minmax(0,1fr); rows title/header then nav/options",
+        "panel": "824px wide; height min(800px, viewport less overlay air)",
+        "nav_title": "16/24 weight 500, padding 22/12/8/24",
+        "header": "54px high, padding 20/14/8/10",
+        "rail_border": "none"
+      },
+      "rust_before": {
+        "structure": "independent left/right columns",
+        "title_and_header_height": "56px",
+        "title": "16px semibold with 20px horizontal padding",
+        "rail_border": "0.5px alias-border-l2"
+      },
+      "rust_after": {
+        "structure": "explicit top row title/header plus bottom row nav/options",
+        "title_and_header_height": "54px",
+        "title": "16/24 weight 500, padding 22/12/8/24",
+        "rail_border": "none"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 113,
+          "needle": "grid-template-columns: 212px"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 118,
+          "needle": "width: 824px"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 155,
+          "needle": "padding: 22px 12px 8px 24px"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 222,
+          "needle": "height: 54px"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 337,
+          "needle": "let nav_title"
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 351,
+          "needle": "let header ="
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 402,
+          "needle": "let bottom_row"
+        }
+      ]
+    },
+    {
+      "surface": "Settings navigation cells and icons",
+      "oracle_measurement": {
+        "cell": "40px high, padding 9/16/9/12, gap 8, radius 12, 14/22 weight 400, primary color",
+        "active_fill": "--dsw-specific-sidebar-nav-item-active",
+        "icons": "Medium stroke variants at size 16",
+        "list": "gap 4; nav padding 10/12/0"
+      },
+      "rust_before": {
+        "cell": "36px high, 10px horizontal padding, radius 8, 14/20",
+        "inactive": "secondary label/icon color",
+        "active_fill": "interactive hover with medium font weight",
+        "icons": "regular stroke",
+        "list": "gap 2 with bottom padding 16"
+      },
+      "rust_after": {
+        "cell": "40px high, left 12/right 16, gap 8, radius 12, 14/22 normal primary",
+        "active_fill": "specific_sidebar_nav_item_active",
+        "icons": "medium stroke at size 16",
+        "list": "gap 4; top 10, sides 12, no bottom padding"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 177,
+          "needle": "height: 40px"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 178,
+          "needle": "padding: 9px 16px 9px 12px"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 22,
+          "needle": "IconUserOutlineMedium"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line": 199,
+          "needle": "background: var(--dsw-specific-sidebar-nav-item-active)"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 268,
+          "needle": ".h(px(40.0))"
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 121,
+          "needle": ".medium()"
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 276,
+          "needle": "specific_sidebar_nav_item_active"
+        }
+      ]
+    },
+    {
+      "surface": "General settings rows and Language selector",
+      "oracle_measurement": {
+        "row_text": "gap 4, padding-right 48",
+        "row": "padding 16/0; hairline bottom",
+        "selector": "36px high, 14px horizontal padding, gap 12, radius 12, 14/22, module-platform fill, chevron present"
+      },
+      "rust_before": {
+        "row_text": "gap 3, padding-right 24",
+        "row": "padding 14/0",
+        "selector": "34px high, 12px horizontal padding, minimum width 88, 13px text, no chevron"
+      },
+      "rust_after": {
+        "row_text": "gap 4, padding-right 48",
+        "row": "padding 16/0",
+        "selector": "36px high, 14px horizontal padding, gap 12, radius 12, 14/22, chevron-down outline present"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/locale/src/client/LanguageRow.module.css",
+          "line": 18,
+          "needle": "padding-right: 48px"
+        },
+        {
+          "path": "packages/client/locale/src/client/LanguageRow.module.css",
+          "line": 41,
+          "needle": "height: 36px"
+        },
+        {
+          "path": "packages/client/locale/src/client/LanguageRow.module.css",
+          "line": 40,
+          "needle": "gap: 12px"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4942,
+          "needle": ".pr(px(48.0))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4986,
+          "needle": ".h(px(36.0))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4997,
+          "needle": "chevron-down-outline"
+        }
+      ]
+    },
+    {
+      "surface": "Appearance preference control",
+      "oracle_measurement": {
+        "structure": "three icon-over-label cubes ordered Light, Dark, System",
+        "cube": "flex 1 1 180px, padding 20/32, gap 4, 0.5px border, radius 20, 14/22",
+        "selected": "module platform fill plus selected border",
+        "icons": "Medium stroke"
+      },
+      "rust_before": {
+        "structure": "one cycling selector pill showing only current preference",
+        "icons": "none"
+      },
+      "rust_after": {
+        "structure": "three independent icon-over-label cubes ordered Light, Dark, System",
+        "cube": "flex 1, padding 20/32, gap 4, 0.5px border, radius 20, 14/22",
+        "selected": "module platform fill plus selected border",
+        "icons": "medium stroke"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/ui-theme/src/client/AppearanceRow.module.css",
+          "line": 31,
+          "needle": "flex: 1 1 180px"
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/AppearanceRow.module.css",
+          "line": 37,
+          "needle": "padding: 20px 32px"
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+          "line": 10,
+          "needle": "IconLightOutlineMedium"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5072,
+          "needle": "appearance.light"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5083,
+          "needle": "followsystem-outline"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5106,
+          "needle": ".rounded(px(radius::XL))"
+        }
+      ]
+    },
+    {
+      "surface": "Shared switch control",
+      "oracle_measurement": {
+        "track": "36×20, padding 2, radius pill; off fill alias-border-l3, on fill alias-brand-primary",
+        "thumb": "16×16; off alias-switch-thumb, on alias-label-primary-foreground, translate 16px"
+      },
+      "rust_before": {
+        "settings_switches": "off fill alias-border-l1; thumb always alias-label-on-color; duplicated hand-written geometry"
+      },
+      "rust_after": {
+        "shared_visual": "one ui-prelude switch_visual used by Settings and ui-primitives switch_control",
+        "track": "36×20, padding 2; off alias-border-l3, on alias-brand-primary",
+        "thumb": "16×16; off alias-switch-thumb, on alias-label-primary-foreground"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/ui-primitives/src/Switch.module.css",
+          "line": 9,
+          "needle": "width: 36px"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Switch.module.css",
+          "line": 15,
+          "needle": "background: var(--dsw-alias-border-l3)"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Switch.module.css",
+          "line": 44,
+          "needle": "background: var(--dsw-alias-switch-thumb)"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line": 114,
+          "needle": "pub fn switch_visual"
+        },
+        {
+          "path": "rust/crates/client/ui-primitives/src/units/u131b/controls.rs",
+          "line": 453,
+          "needle": "switch_visual(checked, cx)"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5165,
+          "needle": "switch_visual(enabled, cx)"
+        }
+      ]
+    },
+    {
+      "surface": "Brand font loading",
+      "oracle_measurement": {
+        "font_face": "Montserrat 300/400/500 woff2 is declared by brand-font.css before brand stack use"
+      },
+      "rust_before": {
+        "ordering": "Theme::init resolved installed families before register_brand_fonts; Montserrat was absent from all_font_names and brand_family permanently fell back to text_family"
+      },
+      "rust_after": {
+        "ordering": "register_brand_fonts runs before Theme::init, so the initial installed-family resolution can select embedded Montserrat"
+      },
+      "oracle_lines": [
+        {
+          "path": "packages/client/ui-theme/src/styles/brand-font.css",
+          "line": 3,
+          "needle": "font-family: 'Montserrat'"
+        }
+      ],
+      "rust_lines": [
+        {
+          "path": "rust/crates/ui-prelude/src/lib.rs",
+          "line": 45,
+          "needle": "register_brand_fonts"
+        },
+        {
+          "path": "rust/crates/ui-prelude/src/lib.rs",
+          "line": 49,
+          "needle": "Theme::init"
+        }
+      ]
+    }
+  ],
+  "font_asset_hashes": [
+    {
+      "font": "Montserrat light",
+      "oracle_sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "rust_sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "byte_exact": true
+    },
+    {
+      "font": "Montserrat regular",
+      "oracle_sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "rust_sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "byte_exact": true
+    },
+    {
+      "font": "Montserrat medium",
+      "oracle_sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "rust_sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "byte_exact": true
+    }
+  ],
+  "icon_artwork_comparison": [
+    {
+      "glyph": "settings-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "user-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "data-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "agent-preset-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "personalization-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "light-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "dark-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "followsystem-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "close-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    },
+    {
+      "glyph": "chevron-down-outline",
+      "oracle_found": true,
+      "rust_found": true,
+      "regular_byte_exact": true,
+      "medium_byte_exact": true,
+      "stroke_widths": {
+        "regular": 1.0,
+        "medium": 1.3
+      }
+    }
+  ],
+  "token_comparison": [
+    {
+      "appearance": "light",
+      "token": "--dsw-alias-bg-base",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-00)"
+      },
+      "rust_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "light",
+      "token": "--dsw-alias-bg-layer-2",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-00)"
+      },
+      "rust_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "light",
+      "token": "--dsw-alias-border-l3",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.0,
+          0.0,
+          0.0,
+          0.12
+        ],
+        "css": "rgba(0, 0, 0, 0.12)"
+      },
+      "rust_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.12
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "light",
+      "token": "--dsw-alias-label-primary",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.058824,
+          0.066667,
+          0.082353,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-1000)"
+      },
+      "rust_rgba": [
+        0.058824,
+        0.066667,
+        0.082353,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "light",
+      "token": "--dsw-alias-switch-thumb",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-00)"
+      },
+      "rust_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "light",
+      "token": "--dsw-specific-sidebar-nav-item-active",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.921569,
+          0.933333,
+          0.94902,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-100)"
+      },
+      "rust_rgba": [
+        0.921569,
+        0.933333,
+        0.94902,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-alias-bg-base",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.082353,
+          0.082353,
+          0.090196,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-950)"
+      },
+      "rust_rgba": [
+        0.082353,
+        0.082353,
+        0.090196,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-alias-bg-layer-2",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.172549,
+          0.172549,
+          0.180392,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-850)"
+      },
+      "rust_rgba": [
+        0.172549,
+        0.172549,
+        0.180392,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-alias-border-l3",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          1.0,
+          1.0,
+          1.0,
+          0.16
+        ],
+        "css": "rgba(255, 255, 255, 0.16)"
+      },
+      "rust_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.16
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-alias-label-primary",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.976471,
+          0.980392,
+          0.984314,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-50)"
+      },
+      "rust_rgba": [
+        0.976471,
+        0.980392,
+        0.984314,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-alias-switch-thumb",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.678431,
+          0.698039,
+          0.721569,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-400)"
+      },
+      "rust_rgba": [
+        0.678431,
+        0.698039,
+        0.721569,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    },
+    {
+      "appearance": "dark",
+      "token": "--dsw-specific-sidebar-nav-item-active",
+      "oracle_resolved_rgba": {
+        "rgba": [
+          0.262745,
+          0.270588,
+          0.290196,
+          1.0
+        ],
+        "css": "var(--dsw-static-neutral-bluish-750)"
+      },
+      "rust_rgba": [
+        0.262745,
+        0.270588,
+        0.290196,
+        1.0
+      ],
+      "exact": true,
+      "oracle_source": "packages/client/ui-theme/src/styles/design-platform.css",
+      "rust_source": "rust/crates/client/ui-core/src/theme/palette.rs"
+    }
+  ],
+  "memory_budget_note": "The patch changes only fixed-size controls and static asset loading order. It introduces no lists, caches, retained media, timers, or unbounded UI state; existing ScrollHandle/ListState ownership and bounded row behavior are unchanged.",
+  "validation": {
+    "cargo_check": "CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target CARGO_BUILD_JOBS=2 cargo check -p dsh-client-ui-primitives -p dsh-gpui — passed (pre-existing warnings only)",
+    "cargo_test_note": "Combined cargo test --lib for ui-prelude/settings-general/ui-primitives is blocked by pre-existing ui-primitives test compile errors unrelated to this patch (missing cell_max_width/fills_container imports and integer-vs-float terminal test literals). Narrow non-primitives validation is recorded separately.",
+    "cargo_test_narrow": "CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target CARGO_BUILD_JOBS=2 cargo test -p dsh-ui-prelude -p dsh-client-ui-settings-general --lib — passed: 14 ui-prelude tests and 29 settings-general tests",
+    "cargo_test_primitives_blocker": "cargo test -p dsh-client-ui-primitives --lib remains blocked by pre-existing test compile errors unrelated to this patch: missing cell_max_width/fills_container imports in markdown_styles tests and integer literals where terminal status tests expect f64"
+  }
+}

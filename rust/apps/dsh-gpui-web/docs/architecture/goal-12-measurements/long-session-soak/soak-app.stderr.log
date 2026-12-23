@@ -1,0 +1,335 @@
+dsh-native: host ready at http://127.0.0.1:27907
+gpui renderer: wgpu Metal Apple Paravirtual device (Bgra8Unorm)
+dsh: plugin timer (@deepseek-ai/cordis-plugin-timer) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/cordis-plugin-timer/lib/index.js
+dsh: plugin deepseek-llm-api-extensions (@deepseek-ai/dsh-deepseek-llm-api-extensions) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-deepseek-llm-api-extensions/lib/index.js
+dsh: plugin typert (@deepseek-ai/dsh-typert-registry) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-typert-registry/lib/index.js
+dsh: plugin typert-loader (@deepseek-ai/dsh-typert-loader) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-typert-loader/lib/index.js
+dsh: plugin user-questions (@deepseek-ai/dsh-user-questions) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-user-questions/lib/index.js
+dsh: plugin config-editor (@deepseek-ai/dsh-config-editor) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-config-editor/lib/index.js
+dsh: plugin settings (@deepseek-ai/dsh-settings) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-settings/lib/index.js
+dsh: plugin attachment-local (@deepseek-ai/dsh-attachment-local) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js
+dsh: plugin storage (@deepseek-ai/dsh-storage) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-storage/lib/index.js
+dsh: plugin storage-json (@deepseek-ai/dsh-storage-json) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-storage-json/lib/index.js
+dsh: plugin storage-domain (@deepseek-ai/dsh-storage-domain) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-storage-domain/lib/index.js
+dsh: plugin session-projection-cache (@deepseek-ai/dsh-session-projection-cache) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-projection-cache/lib/index.js
+dsh: plugin skill (@deepseek-ai/dsh-skill) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-skill/lib/index.js
+dsh: plugin upstream-skills (@deepseek-ai/dsh-upstream-skills) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-upstream-skills/lib/index.js
+dsh: plugin command-feedback (@deepseek-ai/dsh-command-feedback) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-command-feedback/lib/index.js
+dsh: plugin token-meter (@deepseek-ai/dsh-token-meter) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-token-meter/lib/index.js
+dsh: plugin repeat-tool-reminder (@deepseek-ai/dsh-repeat-tool-reminder) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-repeat-tool-reminder/lib/index.js
+dsh: plugin web (@deepseek-ai/dsh-web) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-web/lib/index.js
+dsh: plugin web-search-deepseek (@deepseek-ai/dsh-web-search-deepseek) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-web-search-deepseek/lib/index.js
+dsh: plugin web-deepseek-api (@deepseek-ai/dsh-web-deepseek-api) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-web-deepseek-api/lib/index.js
+dsh: plugin web-fetch-http (@deepseek-ai/dsh-web-fetch-http) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-web-fetch-http/lib/index.js
+dsh: plugin subagent-model-selection-settings (@deepseek-ai/dsh-tool-subagent/model-selection-settings) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-tool-subagent/lib/model-selection-settings.js
+dsh: plugin session-stats (@deepseek-ai/dsh-session-stats) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-stats/lib/index.js
+dsh: plugin plugin-inventory (@deepseek-ai/dsh-host-plugin-inventory) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-host-plugin-inventory/lib/index.js
+dsh: plugin job-controller (@deepseek-ai/dsh-api-job-controller) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-api-job-controller/lib/index.js
+dsh: plugin settings-controller (@deepseek-ai/dsh-api-settings-controller) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-api-settings-controller/lib/index.js
+dsh: plugin harness-dev-context (@deepseek-ai/dsh-harness-dev-context) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js
+dsh: plugin office-kit (@deepseek-ai/dsh-office-kit) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-office-kit/lib/index.js
+dsh: plugin skill-office (@deepseek-ai/dsh-skill-office) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-skill-office/lib/index.js
+dsh: plugin deliverable-file-references (@deepseek-ai/dsh-deliverable-file-references) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-deliverable-file-references/lib/index.js
+dsh: plugin plugin-package-inventory-deepseek (@deepseek-ai/dsh-plugin-package-inventory-deepseek) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-plugin-package-inventory-deepseek/lib/index.js
+dsh: plugin llm-retry (@deepseek-ai/dsh-llm-retry) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-llm-retry/lib/index.js
+dsh: plugin deepseek-account (@deepseek-ai/dsh-deepseek-account) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-deepseek-account/lib/index.js
+dsh: plugin session-query-sqlite (@deepseek-ai/dsh-session-query-sqlite) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-query-sqlite/lib/index.js
+dsh: plugin cli-account (@deepseek-ai/dsh-cli-account) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-cli-account/lib/index.js
+dsh: plugin fs-sandbox (@deepseek-ai/dsh-fs-sandbox) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-fs-sandbox/lib/index.js
+dsh: plugin message-feedback (@deepseek-ai/dsh-message-feedback) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-message-feedback/lib/index.js
+dsh: plugin session-log-download (@deepseek-ai/dsh-session-log-export) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-log-export/lib/index.js
+dsh: plugin open-in-app (@deepseek-ai/dsh-host-open-in-app) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-host-open-in-app/lib/index.js
+dsh: plugin workspace (@deepseek-ai/dsh-workspace) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-workspace/lib/index.js
+dsh: plugin session-reference (@deepseek-ai/dsh-session-reference) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-reference/lib/index.js
+dsh: plugin workspace-files (@deepseek-ai/dsh-api-workspace-files) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js
+dsh: plugin schedule (@deepseek-ai/dsh-schedule) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-schedule/lib/index.js
+dsh: plugin mcp-manager (@deepseek-ai/dsh-mcp-manager) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-mcp-manager/lib/index.js
+dsh: plugin workspace-controller (@deepseek-ai/dsh-api-workspace-controller) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js
+dsh: plugin cordis-host-runner (@deepseek-ai/dsh-cordis-host-runner) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-cordis-host-runner/lib/index.js
+dsh: plugin cordis-inspect-providers (@deepseek-ai/dsh-tool-cordis/host) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/host.js
+dsh: plugin workspace-dependencies (@deepseek-ai/dsh-tool-workspace-dependencies) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/lib/index.js
+dsh: plugin workspace-changes (@deepseek-ai/dsh-workspace-changes) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-workspace-changes/lib/index.js
+dsh: plugin action-cards (@deepseek-ai/dsh-action-cards) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-action-cards/lib/index.js
+dsh: plugin plugin-recommendations (@deepseek-ai/dsh-plugin-recommendations) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-plugin-recommendations/lib/index.js
+dsh: plugin session-title (@deepseek-ai/dsh-session-title) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-title/lib/index.js
+dsh: plugin session-title-llm (@deepseek-ai/dsh-session-title-first-prompt-llm) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-session-title-first-prompt-llm/lib/index.js
+dsh: plugin working-directory (@deepseek-ai/dsh-working-directory) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-working-directory/lib/index.js
+dsh: plugin ptc-runtime (@deepseek-ai/dsh-ptc-runtime-node) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-ptc-runtime-node/lib/index.js
+dsh: plugin timeout-policy (@deepseek-ai/dsh-tool-call-timeout-policy) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-tool-call-timeout-policy/lib/index.js
+dsh: plugin mcp-resources (@deepseek-ai/dsh-mcp-resources) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-mcp-resources/lib/index.js
+dsh: plugin file-reference-local (@deepseek-ai/dsh-file-reference-local) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
+dsh: plugin terminal-controller (@deepseek-ai/dsh-api-terminal-controller) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-api-terminal-controller/lib/index.js
+dsh: plugin creation-recommendations (@deepseek-ai/dsh-creation-recommendations) has no native implementation; running legacy module /Users/devin/loader-app/DSH.app/Contents/Resources/node_modules/@deepseek-ai/dsh-creation-recommendations/lib/index.js
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-de0ad55c-d894-4fb7-a543-babad15137cd": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-de0ad55c-d894-4fb7-a543-babad15137cd": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-3d76d08a-4f6c-4a39-87ea-8187882796b6": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-3d76d08a-4f6c-4a39-87ea-8187882796b6": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-a49b7d5b-ff22-4f15-a636-c41a9199916b": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-a49b7d5b-ff22-4f15-a636-c41a9199916b": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-aabf99a6-db59-4c0a-8719-3ad9bfdad98c": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-aabf99a6-db59-4c0a-8719-3ad9bfdad98c": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-5ae22cb5-8024-473a-9454-13c83ac348d5": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-5ae22cb5-8024-473a-9454-13c83ac348d5": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-14d9d9db-e2b4-43b7-aed3-e66129efcff7": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-14d9d9db-e2b4-43b7-aed3-e66129efcff7": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-0e9064b7-b446-4ee2-86e7-55144aeb01d6": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-0e9064b7-b446-4ee2-86e7-55144aeb01d6": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-b80c6195-0baf-49da-a51a-045573cff980": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-b80c6195-0baf-49da-a51a-045573cff980": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-8144e876-044b-413a-8dcf-fd1d891ed4d9": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-8144e876-044b-413a-8dcf-fd1d891ed4d9": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-a7251f10-eafa-41ea-a6e4-d3f1025bc97d": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-a7251f10-eafa-41ea-a6e4-d3f1025bc97d": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-393c8b2c-4145-41bb-98f7-6ca0d4aeccc7": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-393c8b2c-4145-41bb-98f7-6ca0d4aeccc7": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-be23cef9-36b8-4b1d-8fb9-707a852592ea": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-be23cef9-36b8-4b1d-8fb9-707a852592ea": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-f0c67331-08b3-4d93-a59b-09f5ad9e6162": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-f0c67331-08b3-4d93-a59b-09f5ad9e6162": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-edfabb3e-3035-4e6b-9f94-b4fca5940113": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-edfabb3e-3035-4e6b-9f94-b4fca5940113": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-a4ba5a27-52b0-4084-836e-0e8ad61dca23": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-a4ba5a27-52b0-4084-836e-0e8ad61dca23": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-72d5c8df-c331-4679-88ed-a03664c923bb": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-72d5c8df-c331-4679-88ed-a03664c923bb": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9231c50e-2db0-40a4-b821-212101d17214": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9231c50e-2db0-40a4-b821-212101d17214": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-61cfd9ad-9452-495f-9f21-b8388a4937e3": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-61cfd9ad-9452-495f-9f21-b8388a4937e3": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-27c8bb7e-4d74-4223-a9f6-13bba760c98f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-27c8bb7e-4d74-4223-a9f6-13bba760c98f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-8eb3f77c-1e3f-4829-9f7c-8973516f4f7c": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-8eb3f77c-1e3f-4829-9f7c-8973516f4f7c": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-961efc10-0f5e-4a40-a398-cfb3bf542b05": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-961efc10-0f5e-4a40-a398-cfb3bf542b05": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-93bc47b2-2415-4c57-8404-dabe2207cb90": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-93bc47b2-2415-4c57-8404-dabe2207cb90": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-54c7bfcd-37e1-4c2a-954b-d0032bcbfc0c": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-54c7bfcd-37e1-4c2a-954b-d0032bcbfc0c": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-77476532-e3bc-465b-941f-60cd6e7f1763": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-77476532-e3bc-465b-941f-60cd6e7f1763": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-dd47d148-d461-4992-af72-4f313710a49f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-dd47d148-d461-4992-af72-4f313710a49f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-1bbb88dd-8b35-4f2a-902b-050dbd0245fd": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-1bbb88dd-8b35-4f2a-902b-050dbd0245fd": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-31c95562-5562-4e28-8502-e95b47c2cd51": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-31c95562-5562-4e28-8502-e95b47c2cd51": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-f6cbe0c0-648e-4d3a-9f9f-547f49cfa7fd": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-f6cbe0c0-648e-4d3a-9f9f-547f49cfa7fd": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-32855645-1e9d-43b9-97b6-f802411f63df": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-32855645-1e9d-43b9-97b6-f802411f63df": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-08a83aa1-2524-4944-b41a-bdf595c1d872": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-08a83aa1-2524-4944-b41a-bdf595c1d872": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-4ed0f8d8-d41b-4346-a946-d5b5f1907d46": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-4ed0f8d8-d41b-4346-a946-d5b5f1907d46": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-278fa0e5-d739-43a6-a006-9e537c56d9c9": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-278fa0e5-d739-43a6-a006-9e537c56d9c9": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-986aabaa-5cb4-49c3-966b-24024c132f95": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-986aabaa-5cb4-49c3-966b-24024c132f95": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-5dda956f-5288-4eaf-aacd-70074a12c982": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-5dda956f-5288-4eaf-aacd-70074a12c982": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-b1223bce-ad10-45d9-9cb9-4c7f503b2479": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-b1223bce-ad10-45d9-9cb9-4c7f503b2479": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-c35e347a-88ee-41b3-b09e-c056ce1a02f0": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-c35e347a-88ee-41b3-b09e-c056ce1a02f0": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-6d538a7c-566a-4b6e-b683-fd289630efa5": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-6d538a7c-566a-4b6e-b683-fd289630efa5": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-ed35468c-0adb-43c7-ad6d-164ea51ad7f6": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-ed35468c-0adb-43c7-ad6d-164ea51ad7f6": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-a1b98f2b-99c1-46d6-aad2-4f4e0e7fe3a0": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-a1b98f2b-99c1-46d6-aad2-4f4e0e7fe3a0": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-d81c86c4-6a7a-4765-ba20-22e756d3588a": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-d81c86c4-6a7a-4765-ba20-22e756d3588a": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9161cbf1-d7f7-4f5d-90ab-bc67dc139e67": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9161cbf1-d7f7-4f5d-90ab-bc67dc139e67": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-e44d6fb9-e3a1-4178-96b6-e288fc4f55fc": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-e44d6fb9-e3a1-4178-96b6-e288fc4f55fc": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-01007bc8-a250-4a63-803f-d875115fbff0": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-01007bc8-a250-4a63-803f-d875115fbff0": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-cb9f5f15-d475-4e13-a7ff-f3ef46fa4404": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-cb9f5f15-d475-4e13-a7ff-f3ef46fa4404": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9ef0f8da-6af8-4598-a769-ab4bd952bb89": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9ef0f8da-6af8-4598-a769-ab4bd952bb89": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-99d00ccc-a8d2-4e4d-b43e-e1da728a1bd3": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-99d00ccc-a8d2-4e4d-b43e-e1da728a1bd3": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-a00cbb81-9ce0-43f8-84b1-233dedd992aa": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-a00cbb81-9ce0-43f8-84b1-233dedd992aa": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-526bf550-9fe1-4a11-97e5-27ffc9ef908d": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-526bf550-9fe1-4a11-97e5-27ffc9ef908d": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-81c28319-ecf7-467c-bf72-c1083620a373": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-81c28319-ecf7-467c-bf72-c1083620a373": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-aa0f963b-afe8-484e-a25a-b5c88c33bd4f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-aa0f963b-afe8-484e-a25a-b5c88c33bd4f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-137e8b72-96c2-4286-afb6-5d6649709bbf": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-137e8b72-96c2-4286-afb6-5d6649709bbf": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-bb66cd4f-2cf8-467a-9ed0-6a8bf4040bbe": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-bb66cd4f-2cf8-467a-9ed0-6a8bf4040bbe": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-7ab80933-0a48-4076-9c2f-4210bb7c1b15": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-7ab80933-0a48-4076-9c2f-4210bb7c1b15": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-77d37b60-936e-43f0-8238-912e96e78ef2": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-77d37b60-936e-43f0-8238-912e96e78ef2": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-c02f5a2a-f779-4ada-878b-678ca3f17bbe": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-c02f5a2a-f779-4ada-878b-678ca3f17bbe": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-c3322db4-c2ae-4aee-9700-d014d5226429": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-c3322db4-c2ae-4aee-9700-d014d5226429": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-b9b5c1c9-4bfb-44d3-bc9a-ed5722638cfa": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-b9b5c1c9-4bfb-44d3-bc9a-ed5722638cfa": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-eea22cea-a028-4513-b083-12a01723c81f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-eea22cea-a028-4513-b083-12a01723c81f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-dc46d153-b5cc-48e9-a952-bc2c1f420726": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-dc46d153-b5cc-48e9-a952-bc2c1f420726": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-09287240-6579-4f0d-90b9-39fede4cdd6d": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-09287240-6579-4f0d-90b9-39fede4cdd6d": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-ca1819f9-b2e1-4cf7-848c-6c6c8b8114a2": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-ca1819f9-b2e1-4cf7-848c-6c6c8b8114a2": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-d3f8f3a5-ab45-4853-9333-8763e122585f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-d3f8f3a5-ab45-4853-9333-8763e122585f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-0b7494d1-29b2-47b6-8f88-f9634bd380f5": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-0b7494d1-29b2-47b6-8f88-f9634bd380f5": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-7f476023-2213-44df-abce-f02e4051af4e": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-7f476023-2213-44df-abce-f02e4051af4e": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-0f201bec-2e62-4bcd-9df6-3fe9ba3c0540": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-0f201bec-2e62-4bcd-9df6-3fe9ba3c0540": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-16d3b637-bad5-45e1-9988-dbfaf85dca03": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-16d3b637-bad5-45e1-9988-dbfaf85dca03": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-826e4b98-25ee-48ee-9534-2f50064a7834": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-826e4b98-25ee-48ee-9534-2f50064a7834": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-6386b316-6b6c-4126-ab30-acffd8da93d0": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-6386b316-6b6c-4126-ab30-acffd8da93d0": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-d12c3c92-428f-4e84-843e-60a2fb1748f4": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-d12c3c92-428f-4e84-843e-60a2fb1748f4": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-6cf4223e-197d-40a0-8edb-c39f334e4ddf": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-6cf4223e-197d-40a0-8edb-c39f334e4ddf": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-dc60c95c-efeb-44cf-a9fc-d3e5f50985b7": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-dc60c95c-efeb-44cf-a9fc-d3e5f50985b7": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9fa66db0-0245-4ea9-b9cf-661b11bc719d": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9fa66db0-0245-4ea9-b9cf-661b11bc719d": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-c921f9a8-04e5-4106-bb3c-02db9eb434ab": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-c921f9a8-04e5-4106-bb3c-02db9eb434ab": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-44cc2acd-e61e-4252-abd0-80fc06f70eb2": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-44cc2acd-e61e-4252-abd0-80fc06f70eb2": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-320297f2-9a01-4f91-998e-6aa2048f871e": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-320297f2-9a01-4f91-998e-6aa2048f871e": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-b758c80d-f49e-4b04-91cb-d8d8bd47c8ae": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-b758c80d-f49e-4b04-91cb-d8d8bd47c8ae": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-58eb511a-3bd8-49f3-b214-195ebfa60878": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-58eb511a-3bd8-49f3-b214-195ebfa60878": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-0bebc547-54a3-43c4-a04d-8494f8918963": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-0bebc547-54a3-43c4-a04d-8494f8918963": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-dee1f1c7-3bc7-4cda-bdf6-2475f07300c4": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-dee1f1c7-3bc7-4cda-bdf6-2475f07300c4": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-ee0835aa-ef04-4a71-919e-5b1ac1ce2e1c": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-ee0835aa-ef04-4a71-919e-5b1ac1ce2e1c": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-aef3cf4c-b107-443d-9f0a-0e2401e95760": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-aef3cf4c-b107-443d-9f0a-0e2401e95760": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-1ea81e32-87b4-4965-8a1b-9ff0b8e79257": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-1ea81e32-87b4-4965-8a1b-9ff0b8e79257": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-da59215e-9a6b-48b8-b509-0bb046174a5d": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-da59215e-9a6b-48b8-b509-0bb046174a5d": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-774470f3-bf49-41f1-9e77-e30f0da00897": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-774470f3-bf49-41f1-9e77-e30f0da00897": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-be281b5a-5e8f-4892-974b-3d2a1055611e": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-be281b5a-5e8f-4892-974b-3d2a1055611e": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9118a8a0-2ed2-451c-8434-d4c776b4fae0": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9118a8a0-2ed2-451c-8434-d4c776b4fae0": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-7695f7dd-b2d2-40c6-a027-afb34feff47f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-7695f7dd-b2d2-40c6-a027-afb34feff47f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-eddd9489-b9e1-418c-b9b3-a94f52aaf75e": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-eddd9489-b9e1-418c-b9b3-a94f52aaf75e": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-9f9a2004-0098-48b4-b666-f47955fad16f": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-9f9a2004-0098-48b4-b666-f47955fad16f": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-22bd1ed5-3d83-4a66-ba86-5e87151b3640": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-22bd1ed5-3d83-4a66-ba86-5e87151b3640": goal state requires an attached session and projection
+[WARN] dsh_gpui_web::app::jobs: job/list: typert gateway: job/list: no active Remote method exports this endpoint
+goal-round-driver: driver failed for agent "session-dcf2df0f-d7b5-4cdb-8f59-3f2f6d7d2e80": goal state requires an attached session and projection
+goal-round-driver: could not disarm agent "session-dcf2df0f-d7b5-4cdb-8f59-3f2f6d7d2e80": goal state requires an attached session and projection

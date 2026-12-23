@@ -1,0 +1,14 @@
+[package]
+name = "dsh-client-ui-message-feedback"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+web-time = "1"
+dsh-client-ui-primitives = { path = "../ui-primitives" }
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+serde = { workspace = true }
+tokio = { workspace = true }

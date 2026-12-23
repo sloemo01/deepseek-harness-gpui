@@ -1,0 +1,16 @@
+# Runtime-only overlay that makes the app send its provider traffic through
+# the local effort proxy. It changes nothing on disk: pass it as an extra patch
+# layer for one launch.
+#
+#   node tools/effort-probe/proxy.mjs --port 47811 \
+#     --target https://api.commandcode.ai/provider/v1 --log /tmp/effort.jsonl
+#   dsh --profile desktop --patch <this file>
+#
+# The credential stays in the app's own store; the proxy only relays the header
+# it receives and records model/thinking/reasoning_effort plus response usage.
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      commancode:
+        baseURL: http://127.0.0.1:47811

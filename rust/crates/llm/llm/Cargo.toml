@@ -1,0 +1,29 @@
+[package]
+name = "dsh-llm-llm"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+anyhow.workspace = true
+dsh-attachment-attachment = { path = "../../attachment/attachment" }
+async-stream = "0.3"
+async-trait.workspace = true
+base64 = "0.22"
+bytes = "1"
+http = "1"
+dsh-prelude = { path = "../../prelude" }
+eventsource-stream = "0.2"
+regex = "1"
+futures.workspace = true
+httpdate = "1"
+rand = "0.9"
+reqwest.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = "0.7"
+dsh-vendor-schemastery = { path = "../../vendor/schemastery" }

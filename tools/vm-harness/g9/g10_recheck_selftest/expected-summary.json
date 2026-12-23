@@ -1,0 +1,98 @@
+{
+  "compatibility": {
+    "lazy_candidate_recheck_compatible": 0,
+    "paired_baseline_compatible": 4,
+    "paired_delta_rate": 0.0,
+    "paired_recheck_compatible": 4,
+    "paired_rows": 6,
+    "paired_rows_by_stratum": {
+      "deferred_candidate": 2,
+      "eager": 2,
+      "host_inert": 1,
+      "lazy_candidate": 1
+    }
+  },
+  "coverage": {
+    "baseline_rows": 12,
+    "baseline_unique_keys": 11,
+    "baseline_valid_covered": 7,
+    "baseline_valid_keys": 9,
+    "duplicate_baseline_count": 1,
+    "extra_count": 1,
+    "extra_keys": [
+      [
+        "example/exact",
+        "."
+      ]
+    ],
+    "matched_keys": 9,
+    "missing_count": 2,
+    "missing_keys": [
+      [
+        "example/exact",
+        "subdir"
+      ],
+      [
+        "example/missing",
+        "."
+      ]
+    ],
+    "recheck_unique_keys": 10
+  },
+  "diagnostics": {
+    "baseline_loader_attributed": 1,
+    "baseline_neither_loaded": 1,
+    "baseline_rows_with_diagnostic": 2,
+    "matched_presence_both": 1,
+    "recheck_rows_with_diagnostic": 2
+  },
+  "fixed_rows": [
+    [
+      "example/fixed",
+      "."
+    ]
+  ],
+  "oracle_active": {
+    "baseline_oracle_active": 4,
+    "oracle_active_in_both": 4,
+    "paired_baseline_oracle_active_recheck_compatible": 2,
+    "recheck_oracle_active": 4,
+    "valid_in_both": 6
+  },
+  "regressed_rows": [
+    [
+      "example/regressed",
+      "."
+    ]
+  ],
+  "sha_drift_all_matched": {
+    "baseline_missing": 1,
+    "both_missing": 2,
+    "changed": 1,
+    "recheck_missing": 1,
+    "same": 4
+  },
+  "sha_drift_valid_in_both": {
+    "baseline_missing": 0,
+    "both_missing": 1,
+    "changed": 1,
+    "recheck_missing": 0,
+    "same": 4
+  },
+  "transition_matrix": {
+    "compatible->compatible": 3,
+    "compatible->incompatible": 1,
+    "incompatible->compatible": 1,
+    "incompatible->incompatible": 1
+  },
+  "validity_matrix": {
+    "baseline_invalid": {
+      "recheck_invalid": 1,
+      "recheck_valid": 1
+    },
+    "baseline_valid": {
+      "recheck_invalid": 1,
+      "recheck_valid": 6
+    }
+  }
+}

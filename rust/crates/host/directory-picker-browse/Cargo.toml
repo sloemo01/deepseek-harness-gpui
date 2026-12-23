@@ -1,0 +1,14 @@
+[package]
+name = "dsh-host-directory-picker-browse"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+serde = { workspace = true }
+tokio = { workspace = true }
+icu_collator = "2.4"
+icu_locale_core = "2.4"

@@ -1,0 +1,179 @@
+
+import { createHash } from 'node:crypto';
+
+// The settings forms of third-party plugins and of rc.4's MCP servers. rc.4's
+// own `settings` service runs in this worker and stays their only owner: the
+// Host shows the list it is sent here and passes edits back
+// (`apps/web/src/plugin_settings_forms.rs`).
+
+// Mirrors vendor/loader/src/config/diff.ts `equalExceptVolatile`.
+function equalExceptVolatile(previous, next, schema, ancestors = new Set()) {
+  if (schema?.meta?.volatile) return true;
+  if (schema?.type !== 'object' || !schema.dict || ancestors.has(schema)) return isDeepStrictEqual(previous, next);
+  const left = previous ?? schema.meta?.default;
+  const right = next ?? schema.meta?.default;
+  const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && !('__jsExpr' in value);
+  if (!record(left) || !record(right)) return isDeepStrictEqual(left, right);
+  ancestors.add(schema);
+  try {
+    return Object.keys({ ...left, ...right }).every((key) =>
+      equalExceptVolatile(left[key], right[key], Object.hasOwn(schema.dict, key) ? schema.dict[key] : undefined, ancestors));
+  } finally {
+    ancestors.delete(schema);
+  }
+}
+
+// A config without its live values: what only a new activation can change.
+function ordinaryConfig(value, ancestors = new Set()) {
+  if (value === null || typeof value !== 'object' || ancestors.has(value)) return value;
+  if (volatileWrite in value) return volatileWrite;
+  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) return value;
+  ancestors.add(value);
+  const plain = Array.isArray(value)
+    ? value.map((item) => ordinaryConfig(item, ancestors))
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, ordinaryConfig(item, ancestors)]));
+  ancestors.delete(value);
+  return plain;
+}
+
+// rc.4 `Entry.update` and `Entry._commitVolatile`: an edit of live fields only
+// reaches the running plugin through the references it kept. Answers with the
+// activation that took it, or null when the row has to start again.
+workerFunctions.set('loader/commitConfig', ({ id, previous, config, resolved }) => {
+  const entry = loaderEntries.get(id);
+  const fiber = entry?.fiber;
+  const schema = fiber?.runtime?.Config;
+  if (!fiber || fiber.uid === null || fiber.state !== FIBER_STATE.ACTIVE || fiber.effectiveConfig === undefined
+      || schema?.['~standard']?.vendor !== 'schemastery' || !equalExceptVolatile(previous, config, schema)) return null;
+  const activation = [...activationLoaderEntries].find(([, row]) => row === entry)?.[0];
+  if (activation === undefined) return null;
+  let candidate;
+  try {
+    candidate = fiber.resolveConfig(resolved);
+  } catch (error) {
+    // As in rc.4, the plugin keeps the values it has.
+    console.error(`settings for ${id} were not applied`, error);
+  }
+  if (candidate !== undefined && !isDeepStrictEqual(ordinaryConfig(fiber.effectiveConfig), ordinaryConfig(candidate))) return null;
+  entry.options.config = config;
+  fiber.config = resolved;
+  fiber.rawConfig = resolved;
+  if (candidate !== undefined) commitVolatileValues(id, fiber, candidate);
+  queuePluginForms();
+  return activation;
+});
+
+// rc.4 `ValidationError` (vendor/cordis/src/fiber.ts).
+function configValidationError(issues) {
+  const line = ({ message, path }) => {
+    const keys = (path ?? []).map((segment) => String(typeof segment === 'object' ? segment.key : segment));
+    return `  - ${message}${keys.length ? ` (at ${keys.join('.')})` : ''}`;
+  };
+  const error = new TypeError(`invalid config:\n${issues.map(line).join('\n')}`);
+  error.name = 'ValidationError';
+  error.issues = issues;
+  return error;
+}
+
+const hasLiveField = (schema, seen = new Set()) => {
+  if (schema === null || schema === undefined || seen.has(schema)) return false;
+  seen.add(schema);
+  return schema.meta?.volatile === true || Object.values(schema.dict ?? {}).some((field) => hasLiveField(field, seen));
+};
+
+// The Host has the forms of rc.4's own rows, except of this one: it runs here.
+const FORM_OWNED_HERE = '@deepseek-ai/dsh-mcp-manager';
+
+function pluginFormRows() {
+  const rows = new Set();
+  for (const [id, { fiber, options }] of loaderEntries) {
+    if (options?.name !== FORM_OWNED_HERE && String(options?.name).startsWith('@deepseek-ai/')) continue;
+    if (fiber?.state === FIBER_STATE.ACTIVE && hasLiveField(fiber.runtime?.Config)) rows.add(id);
+  }
+  return rows;
+}
+
+// Every description numbers its schema nodes anew, so the numbers say nothing.
+function schemaShape(schema) {
+  const ids = Object.keys(schema?.refs ?? {}).sort((left, right) => left - right);
+  const place = new Map(ids.map((id, index) => [Number(id), index]));
+  const links = (key, value) => (typeof value === 'number' ? place.get(value) : value);
+  return createHash('sha256').update(JSON.stringify(ids.map((id) => {
+    const { meta, value, ...node } = schema.refs[id];
+    return [meta, value, JSON.stringify(node, links)];
+  }))).digest('base64');
+}
+
+const formsRun = globalThis.crypto.randomUUID();
+let formsSequence = 0;
+let formsSent = '[]';
+let formsQueued = false;
+// Forms sent to the Host. The service has told this worker's plugins of their
+// changes, so the Host's word of them is not repeated here.
+const formsTold = new Set();
+
+function pluginForms() {
+  const rows = pluginFormRows();
+  // A profile without such a plugin asks the service nothing.
+  const service = rows.size === 0 ? undefined : serviceRegistry.settings;
+  const forms = (service?.describe({ redactSecrets: true }) ?? [])
+    .filter((form) => rows.has(form.ns))
+    .map((form) => ({ ...form, shape: schemaShape(form.schema) }));
+  for (const { ns } of forms) formsTold.add(ns);
+  return { run: formsRun, sequence: ++formsSequence, forms };
+}
+
+const formsKey = ({ forms }) => JSON.stringify(forms.map(({ schema, ...form }) => form));
+
+// Tell the Host after the current turn, once for any number of changes.
+function queuePluginForms() {
+  if (formsQueued) return;
+  formsQueued = true;
+  setImmediate(() => {
+    formsQueued = false;
+    // Rows that are still starting are sent together once all have.
+    if (currentLoaderRows === null || workerShutdownPromise !== undefined || mirrorHydrationDeferred) return;
+    let update;
+    try { update = pluginForms(); }
+    catch (error) { console.error('the settings forms of plugins could not be read', error); return; }
+    const key = formsKey(update);
+    if (key === formsSent) return;
+    formsSent = key;
+    // A Host that is not up yet asks when it is (`followPluginForms`).
+    hostServiceCall('settings/pluginForms', update).catch((error) => {
+      if (formsSent === key) formsSent = '';
+      if (!String(error?.message).startsWith('unknown worker service call')) console.error('the settings forms of plugins were not taken', error);
+    });
+  });
+}
+
+function followPluginForms() {
+  formsSent = '';
+  queuePluginForms();
+}
+
+workerFunctions.set('settings/pluginForms', () => {
+  const update = pluginForms();
+  formsSent = formsKey(update);
+  return update;
+});
+
+workerFunctions.set('settings/writePluginForm', async ({ run, method, ns, input, expected }) => {
+  // Revisions count from 0 in every worker: the Host first takes this one's.
+  if (run !== formsRun) return { ...workerFunctions.get('settings/pluginForms')(), again: true };
+  const service = serviceRegistry.settings;
+  if (!['update', 'replace', 'mutate'].includes(method) || !service || !pluginFormRows().has(ns)) {
+    return { error: `No configurable plugin entry "${ns}"` };
+  }
+  try {
+    await service[method](ns, input, expected ?? undefined);
+  } catch (error) {
+    const answer = { error: error?.message ?? String(error) };
+    if (error?.code === 'SETTINGS_CONFLICT') Object.assign(answer, { expected: error.expected, actual: error.actual });
+    return answer;
+  }
+  return workerFunctions.get('settings/pluginForms')();
+});
+
+registerEventListener('settings/document-updated', queuePluginForms, undefined, null);
+registerEventListener('app-boot/config-reload', queuePluginForms, undefined, null);

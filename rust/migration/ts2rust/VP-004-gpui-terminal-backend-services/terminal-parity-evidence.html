@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content="Devin artifact kit" />
+    <meta name="artifact-built-at" content="2026-11-28T09:53:46Z" />
+    <title>Artifact</title>
+    <script>
+      // A network that blocks the kit's host (or hands back a block page for it) leaves the page blank; say so instead. Styled like the
+      // ds error alert card (ChatAlertCard variant="error", no bar), values hardcoded: the kit CSS is what failed.
+      function artifactKitFailed() {
+        function show() {
+          if (document.getElementById("artifact-kit-notice")) return;
+          document.documentElement.style.colorScheme = "light";
+          var notice = document.createElement("div");
+          notice.id = "artifact-kit-notice";
+          notice.setAttribute("role", "alert");
+          notice.style.cssText =
+            "box-sizing:border-box;display:flex;align-items:flex-start;gap:6px;max-width:960px;margin:0 auto;padding:32px 24px 0;" +
+            "font:13px/18px Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-0.005em;color:rgb(25 25 25)";
+          var ns = "http://www.w3.org/2000/svg";
+          var icon = document.createElementNS(ns, "svg");
+          icon.setAttribute("viewBox", "0 0 24 24");
+          icon.setAttribute("fill", "rgb(245 59 58)");
+          icon.setAttribute("aria-hidden", "true");
+          icon.style.cssText = "width:14px;height:14px;flex-shrink:0;margin-top:2px";
+          var path = document.createElementNS(ns, "path");
+          path.setAttribute("fill-rule", "evenodd");
+          path.setAttribute("clip-rule", "evenodd");
+          path.setAttribute(
+            "d",
+            "M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2ZM12 15C11.4477 15 11 15.4477 11 16C11 16.5523 11.4477 17 12 17C12.5523 17 13 16.5523 13 16C13 15.4477 12.5523 15 12 15ZM12 7C11.5858 7 11.25 7.33579 11.25 7.75V12.25C11.25 12.6642 11.5858 13 12 13C12.4142 13 12.75 12.6642 12.75 12.25V7.75C12.75 7.33579 12.4142 7 12 7Z"
+          );
+          icon.appendChild(path);
+          var text = document.createElement("span");
+          text.textContent = "This page could not load Devin's artifact kit.";
+          notice.appendChild(icon);
+          notice.appendChild(text);
+          document.body.prepend(notice);
+        }
+        if (document.body) show();
+        else document.addEventListener("DOMContentLoaded", show);
+      }
+    </script>
+    <link rel="stylesheet" href="https://static.devin.ai/artifact-kit/cc8965d841fb2ec5/ds-kit.css" onerror="artifactKitFailed()" />
+    <style>
+    .inline {
+        display: inline
+    }
+    .flex {
+        display: flex
+    }
+    .hidden {
+        display: none
+    }
+    .rounded {
+        border-radius: 0.25rem
+    }
+    .border {
+        border-width: 1px
+    }
+    @keyframes enter {
+        from {
+            opacity: var(--tw-enter-opacity, 1);
+            transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))
+        }
+    }
+    @keyframes exit {
+        to {
+            opacity: var(--tw-exit-opacity, 1);
+            transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))
+        }
+    }
+    </style>
+  </head>
+  <body>
+    <script src="https://static.devin.ai/artifact-kit/cc8965d841fb2ec5/ds-kit.js" onerror="artifactKitFailed()"></script>
+    <script>
+      if (!window.DS) artifactKitFailed();
+    </script>
+    <main data-artifact-shell class="mx-auto flex max-w-[960px] flex-col gap-6 px-6 py-8">
+<div id="root"></div>
+<script>DSRun("\nconst rows = [\n  { surface: \"Terminal root\", oracle: \"flex column; height 100%; padding-top 8px; font-size 13px\", rust: \"main.rs terminal body: flex column, flex_1, min_h_0, pt(8), text_size(13)\", status: \"matched\" },\n  { surface: \"Screen\", oracle: \"flex 1; overflow hidden; padding 8px; background --dsw-alias-bg-base\", rust: \"p(8), bg(alias_bg_base); xterm styled rows and ANSI colors\", status: \"matched\" },\n  { surface: \"Status strip\", oracle: \"flex wrap; gap 8px; padding 5px 12px; background bg-l2; primary text\", rust: \"flex_wrap, gap(8), px(12), py(5), bg(alias_bg_layer_2), primary text\", status: \"matched\" },\n  { surface: \"Error strip\", oracle: \"padding 10px 12px; primary text on bg-l2; not red\", rust: \"px(12), py(10), bg(alias_bg_layer_2), primary text\", status: \"matched\" },\n  { surface: \"Guide hero\", oracle: \"CompassGlyph 56px, exact two SVG paths, --dsw-specific-guide-hero\", rust: \"same SVG path bytes rendered inline at 56px with specific_guide_hero\", status: \"matched\" },\n  { surface: \"Guide card\", oracle: \"width 380/max 100%; min-height 56; padding 14px 20px; gap 14; border 0.5 l3; radius xl\", rust: \"w(380), max_w_full, min_h(56), px(20), py(14), gap(14), border(0.5) l3, rounded 12\", status: \"matched\" },\n  { surface: \"Terminal artwork\", oracle: \"PluginArtworkTerminal paths stroke #679EFE, strokeWidth 3.5\", rust: \"inline SVG bytes in main.rs, same path data, stroke width 3.5 and #679EFE\", status: \"matched\" },\n  { surface: \"Shell menu\", oracle: \"lazy loading; error+retry; shellEmpty only inside menu\", rust: \"loading/error+retry/empty rows now menu-local; menu is inline rather than portal-positioned\", status: \"partial\" },\n  { surface: \"Backend lifecycle\", oracle: \"host composes desktop profile then publishes Ready; failures carry fatal diagnostics\", rust: \"GPUI waits for Ready before first RPC; missing host/startup error is explicit; composition itself is external dsh child\", status: \"partial/blocker\" },\n];\nfunction Report() {\n  return React.createElement(PageLayout, { title: \"VIS-GPUI-002 oracle/Rust terminal comparison\"   , subtitle: \"Static contract comparison generated after code changes. This is not a runtime screenshot; dynamic app capture remains blocked by backend availability in this lane.\"                       ,}\n    , React.createElement(StatsRow, null\n      , React.createElement(StatCard, { label: \"Exact geometry mappings\"  ,}, React.createElement(StatCardValue, null, \"7\"))\n      , React.createElement(StatCard, { label: \"Runtime screenshots\" ,}, React.createElement(StatCardValue, null, \"0\"))\n      , React.createElement(StatCard, { label: \"Focused tests\" ,}, React.createElement(StatCardValue, null, \"7/7\"))\n    )\n    , React.createElement(Card, null\n      , React.createElement(Text, { size: 13,}, \"The required hardened ts2rust bundle command failed before producing IR because visual-parity-assignments.json is a top-level list while ts2rust_bundle.py only accepts dictionary lane schemas. Oracle files were therefore used directly as contracts; no oracle or tool file was edited.\"                                     )\n    )\n    , React.createElement(Table, null\n      , React.createElement(TableHeader, null, React.createElement(TableRow, null, React.createElement(TableHead, null, \"Surface\"), React.createElement(TableHead, null, \"TypeScript/React oracle\" ), React.createElement(TableHead, null, \"Rust/GPUI implementation\" ), React.createElement(TableHead, null, \"Status\")))\n      , React.createElement(TableBody, null, rows.map((r) => React.createElement(TableRow, { key: r.surface,}, React.createElement(TableCell, null, r.surface), React.createElement(TableCell, null, r.oracle), React.createElement(TableCell, null, r.rust), React.createElement(TableCell, null, r.status))))\n    )\n    , React.createElement(Footnote, null, \"Sources: packages/client/ui-sidebar-terminal terminal.module.css, TerminalGuide.module.css, TerminalGuide.tsx, plugin-artwork.tsx; Rust apps/dsh-gpui/src/main.rs and crates/client/ui-sidebar-terminal units/u168c.\"          )\n  );\n}\nrender(React.createElement(Report, null ));\n")</script>
+    </main>
+  </body>
+</html>

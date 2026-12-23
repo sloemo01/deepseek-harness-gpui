@@ -1,0 +1,20 @@
+# Computer Use rows of the Web composition. The `ui-cua` row's `enabled` setting
+# switches Computer Use; profiles that selected the retired `dsh-cua-bundle` are
+# migrated to it at load.
+#
+# The original runs the platform rows inside the `@deepseek-ai/dsh-cua/runtime-group`
+# Loader group, which mounts them only while `cuaEnabled` is provided. DSH mounts them
+# as plain rows, and leaves out the Electron-only `frame-forwarding`, `app-cast`, and
+# `cua-animations` rows, since DSH draws Live View, the operated-window border, and the
+# pointer natively, and the `cua-windows` row, since DSH ships for macOS only.
+- insert:
+    - id: ui-cua
+      name: '@deepseek-ai/dsh-cua'
+      disabled: !!js process.platform !== 'darwin'
+    - id: cua-provider-registry
+      name: '@deepseek-ai/dsh-computer-use'
+    - id: cua-macos
+      name: '@deepseek-ai/dsh-cua-macos'
+      disabled: !!js process.platform !== 'darwin'
+      config:
+        agentPreset: ptc

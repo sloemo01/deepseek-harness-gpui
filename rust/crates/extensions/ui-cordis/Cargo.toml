@@ -1,0 +1,17 @@
+[package]
+name = "dsh-extensions-ui-cordis"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+gpui = { workspace = true }
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+
+# Only the tests drive a reactor; the browser client links this crate too.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true }

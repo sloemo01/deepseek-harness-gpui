@@ -1,0 +1,23 @@
+[package]
+name = "dsh-shell-tool-bash"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+async-trait = { workspace = true }
+dsh-fs-fs = { path = "../../fs/fs" }
+dsh-jobs-jobs = { path = "../../jobs/jobs" }
+dsh-shell-shell = { path = "../shell" }
+dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+dsh-shell-bash-local = { path = "../bash-local" }

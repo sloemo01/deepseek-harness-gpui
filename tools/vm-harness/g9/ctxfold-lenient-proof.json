@@ -1,0 +1,83 @@
+{
+  "plugin": "mrfeng-rancheng/dsh-ctxfold",
+  "commit": "2536582585d6ee9e158f1860b443e4f18bb74eb3",
+  "oracle_reference": {
+    "entry_state": "active",
+    "tools": [
+      "ctxfold_ask",
+      "ctxfold_doctor",
+      "ctxfold_fix_context",
+      "ctxfold_invalidate",
+      "ctxfold_recall",
+      "ctxfold_state",
+      "ctxfold_status"
+    ],
+    "source": "tools/vm-harness/g9/ledger.jsonl ctxfold row"
+  },
+  "native_before": {
+    "entry": {
+      "id": "dsh-ctxfold",
+      "name": "dsh-ctxfold",
+      "disabled": false,
+      "state": "failed",
+      "missing": []
+    },
+    "tools": [],
+    "failure": "plugin `dsh-ctxfold` (dsh-ctxfold) failed during apply: unsupported JSON schema: schema.additionalProperties must be explicitly true or false"
+  },
+  "native_after": {
+    "entry": {
+      "id": "dsh-ctxfold",
+      "name": "dsh-ctxfold",
+      "disabled": false,
+      "state": "active",
+      "missing": []
+    },
+    "tools": [
+      "ctxfold_ask",
+      "ctxfold_doctor",
+      "ctxfold_fix_context",
+      "ctxfold_invalidate",
+      "ctxfold_recall",
+      "ctxfold_state",
+      "ctxfold_status"
+    ],
+    "failure_lines": [],
+    "packaged_binary_sha256": {
+      "dsh-native": "3ef4b9a11dca724704de97b07b381e58e13e82f6ac1e38d1c9d1c1c398d759a8",
+      "dsh": "2a9338aa6725d9ac86efc93626e17534cd4c833277ab13b6863e4fd437677373"
+    }
+  },
+  "shim_contract": {
+    "missingAdditionalProperties": {
+      "result": "accepted",
+      "additionalProperties": true
+    },
+    "explicitNonBoolean": {
+      "result": "rejected",
+      "message": "unsupported JSON schema: schema.additionalProperties must be explicitly true or false"
+    },
+    "unsupportedKey": {
+      "result": "rejected",
+      "message": "unsupported JSON schema: schema.bogus is not supported by the value schema DSL"
+    },
+    "explicitFalse": {
+      "result": "accepted",
+      "additionalProperties": false
+    }
+  },
+  "exact_plugin_module_probe": {
+    "registered": 7,
+    "tools": [
+      "ctxfold_ask",
+      "ctxfold_doctor",
+      "ctxfold_fix_context",
+      "ctxfold_invalidate",
+      "ctxfold_recall",
+      "ctxfold_state",
+      "ctxfold_status"
+    ],
+    "all_output_schemas_additional_properties_true": true
+  },
+  "compatible_row": true
+}

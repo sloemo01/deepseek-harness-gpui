@@ -1,0 +1,13 @@
+[package]
+name = "dsh-extensions-plugin-recommendations"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-interaction-action-cards = { path = "../../interaction/action-cards" }
+dsh-prelude = { path = "../../prelude" }
+dsh-skill-skill = { path = "../../skill/skill" }
+serde = { workspace = true }

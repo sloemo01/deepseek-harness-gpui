@@ -1,0 +1,13 @@
+//! Rust migration crate for `packages/client/ui-agent-preset`.
+//!
+//! Implementation ownership during the migration is split by generated unit
+//! directories. Integration passes are expected to replace this compatibility
+//! layout with idiomatic crate modules after the behavior is available.
+
+pub mod browser_model;
+
+#[cfg(all(target_arch = "wasm32", feature = "leptos-browser"))]
+pub mod browser;
+
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
+pub mod units;

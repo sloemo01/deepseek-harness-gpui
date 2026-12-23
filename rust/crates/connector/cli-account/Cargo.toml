@@ -1,0 +1,16 @@
+[package]
+name = "dsh-connector-cli-account"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-prelude = { path = "../../prelude" }
+dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rustix = { version = "1", features = ["process"] }
+url = "2"

@@ -1,0 +1,18 @@
+[package]
+name = "dsh-test-support-llm-mock-server"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+tokio = { workspace = true }
+axum = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio-util = { version = "0.7", features = ["rt"] }
+tokio-stream = "0.1"
+
+[dev-dependencies]
+reqwest = { workspace = true }

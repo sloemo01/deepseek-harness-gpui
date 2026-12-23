@@ -1,0 +1,252 @@
+{
+  "native": {
+    "report": {
+      "linearMemoryBytes": 0,
+      "frames": 0,
+      "drawCalls": 0,
+      "uploadedBytes": 0,
+      "gpuBufferBytes": 0,
+      "gpuAtlasTextureBytes": 0,
+      "gpuPathTargetBytes": 0,
+      "gpuBackdropTargetBytes": 0,
+      "scratchCapacityBytes": 0,
+      "atlasTextures": [
+        0,
+        0
+      ],
+      "atlasTiles": 0,
+      "atlasEvictedTiles": 0,
+      "backendReady": true,
+      "presetsLoaded": true,
+      "workspacesLoaded": true,
+      "draftBytes": 0,
+      "assistantBytes": 16,
+      "completedTurns": 1,
+      "turnUsageTokens": 21974,
+      "sessionRows": 1,
+      "pendingApprovals": 0,
+      "triggerRows": 0,
+      "trajectoryRecords": 0,
+      "fileRows": 0,
+      "previewBytes": 0,
+      "settingsOpen": false,
+      "settingsEditable": true,
+      "themePreference": "system",
+      "transcriptScrollY": 0,
+      "presentedCardCenter": null,
+      "floatMenuRowCenter": null,
+      "pairingDenyCenter": null,
+      "dockDividerCenter": null,
+      "dockVisibleWidth": 0,
+      "dockSliding": false,
+      "sidebarWidth": 280,
+      "sidebarWide": true,
+      "sidebarOpacity": 1,
+      "cards": {
+        "admittedSteeringRows": 0,
+        "commandRows": 0,
+        "compactionMarkers": 0,
+        "compactionPreview": 0,
+        "composerContext": 1,
+        "composerStatDialogs": 2,
+        "composerStatOpen": 0,
+        "composerStats": 2,
+        "connectionPill": 0,
+        "contextInjectionRows": 0,
+        "dockDropHint": 0,
+        "dockPanes": 0,
+        "dockTabsLeft": 0,
+        "dockTabsRight": 0,
+        "dockedEnvironment": 1,
+        "expandedCommands": 0,
+        "expandedInjectedContextGroups": 0,
+        "goalBar": 0,
+        "goalCommandInputs": 0,
+        "hoverFooters": 0,
+        "injectedContextGroups": 0,
+        "maxTokensRows": 0,
+        "pendingQuestions": 0,
+        "planPreview": 0,
+        "queueRows": 0,
+        "retryRows": 0,
+        "sidebarPending": 0,
+        "stoppedReplyBadges": 0,
+        "stoppedTurnRows": 0,
+        "submittedPlans": 0,
+        "todoRows": 0,
+        "turnErrorRows": 0
+      },
+      "pluginSurfaces": [],
+      "pluginUnhosted": [],
+      "compactionCenter": null,
+      "triggerMenuBounds": null,
+      "changesCardCenter": null,
+      "branchButton": [
+        26,
+        [
+          469.0,
+          349.0
+        ]
+      ],
+      "headerMenuTriggers": [
+        [
+          1378.0,
+          25.0
+        ],
+        [
+          481.0,
+          58.0
+        ]
+      ],
+      "headerMenuFrame": [
+        "closed",
+        0.0
+      ],
+      "footerCopyCenter": [
+        361.0,
+        349.0
+      ],
+      "changesPreviewCenter": null,
+      "changesPreviewHeight": null,
+      "workspaceListFrame": [
+        "workspace-tree-motion",
+        1.0
+      ],
+      "injectedContextCenter": null,
+      "commandDisclosureCenter": null,
+      "planReviewCenters": [
+        null,
+        null
+      ],
+      "composerStatCenters": [
+        [
+          590.5,
+          885.0
+        ],
+        [
+          791.5,
+          885.0
+        ]
+      ],
+      "dockTabCenters": [
+        [],
+        []
+      ],
+      "dockTabWidths": [
+        [],
+        []
+      ],
+      "sessionPanelFrame": [
+        291.15997314453125,
+        1.0
+      ],
+      "sessionPanelToggleCenter": [
+        1342.0,
+        25.0
+      ],
+      "environmentOverlayOpacity": 0.0,
+      "runningStatusLabel": "",
+      "runningShimmerStep": 5,
+      "runningWhaleFrame": 8,
+      "voiceControlCenter": null,
+      "voiceSetupDetailsCenter": null,
+      "voiceSettingsCenters": [
+        null,
+        null,
+        null
+      ],
+      "voiceSettingsValues": [
+        "",
+        "",
+        ""
+      ],
+      "pluginsLauncherCenter": [
+        149.0,
+        187.0
+      ],
+      "voiceSwitchCenter": null,
+      "firstSearchHit": null,
+      "goalToggle": null,
+      "fileGuideCenter": null,
+      "fileRowCenters": {}
+    },
+    "session": "/Users/devin/repos/dsh-lane-d-testing/dist-app/profile-web/web-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-c6f7b54d-d0c2-4fc8-b82b-c13444ec37ee/session.v4.jsonl.zstd",
+    "evidence": {
+      "bashToolCalls": 1,
+      "bashToolResults": 1,
+      "bashToolErrors": 0,
+      "bashArguments": [
+        "{\"description\":\"Verify bash tool execution\",\"command\":\"printf \\\"bash-probe-ok\\\"\"}"
+      ],
+      "expectedCommand": true,
+      "probeOutput": true,
+      "errorText": null,
+      "parentDone": true,
+      "eventTypes": [
+        "agent/inbox/spliced",
+        "approval/policy",
+        "assistant/message",
+        "job/registered",
+        "job/settled",
+        "permission/preset",
+        "request/context",
+        "request/header",
+        "sandbox/mode",
+        "session",
+        "session/title",
+        "session/title-llm-request",
+        "step/end",
+        "step/start",
+        "system/message",
+        "tool/call",
+        "tool/result",
+        "turn/end",
+        "turn/start",
+        "user/message"
+      ]
+    }
+  },
+  "oracle": {
+    "installExit": 0,
+    "url": "http://127.0.0.1:3399/?token=lAtsZp-CDEOOUXy6WsDvvNczXFRk-bIbOyCpBXhEFqg",
+    "modelReady": true,
+    "promptSubmitted": true,
+    "turnCompletedSeen": true,
+    "finalText": "DSH Local Build\n0.2.3-alpha.2-99f48ad\nNew Session\n\u2325\n\u2318\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nVerify bash tool execution\nnow\nMore\nVerify bash tool execution\nStandard mode\nSession panel\nChat\nTrajectory\nEnvironment\ndefault-workspace\n~/Documents/deepseek-harness\nThis is an explicit bash tool request. Use the bash tool exactly once. Run exactly this command: printf \"bash-probe-ok\". Use description \"Verify bash tool execution\". After the bash tool result arrives, reply exactly: bash-parent-done. Do not use any other tool.\n13:20\nCompleted\nCompleted in 4s\n\nbash-parent-done\n\nUsage 19.8K tok\n13:20\nMessage or run a task, / commands, @ files or sessions\nWorkspace Write\nDeepSeek V4.1 Flash\nMedium\n1 turns 2 steps\u00b7236 tok/s\n19.8K tok\u00b7Cache hit 49%\n1%",
+    "session": "/Users/devin/repos/dsh-lane-d-testing/bash-oracle-home/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-340fca2f-736e-49c6-aa59-ad2ae89475b4/session.v4.jsonl.zstd",
+    "evidence": {
+      "bashToolCalls": 1,
+      "bashToolResults": 1,
+      "bashToolErrors": 0,
+      "bashArguments": [
+        "{\"command\":\"printf \\\"bash-probe-ok\\\"\",\"description\":\"Verify bash tool execution\"}"
+      ],
+      "expectedCommand": true,
+      "probeOutput": true,
+      "errorText": null,
+      "parentDone": true,
+      "eventTypes": [
+        "agent/inbox/spliced",
+        "approval/policy",
+        "assistant/message",
+        "job/registered",
+        "job/settled",
+        "permission/preset",
+        "request/context",
+        "request/header",
+        "sandbox/mode",
+        "session",
+        "session/title",
+        "session/title-llm-request",
+        "step/end",
+        "step/start",
+        "system/message",
+        "tool/call",
+        "tool/result",
+        "turn/end",
+        "turn/start",
+        "user/message"
+      ]
+    }
+  }
+}

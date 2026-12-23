@@ -1,0 +1,23 @@
+[package]
+name = "dsh-interaction-user-approval"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-api-gateway = { path = "../../api/gateway" }
+dsh-api-remotes = { path = "../../api/remotes" }
+dsh-prelude = { path = "../../prelude" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-cordis = { path = "../../cordis" }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
+tokio-util = { version = "0.7", features = ["rt"] }

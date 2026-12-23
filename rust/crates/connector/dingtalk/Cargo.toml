@@ -1,0 +1,17 @@
+[package]
+name = "dsh-connector-dingtalk"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+hex = "0.4"
+reqwest = { workspace = true }
+flate2 = "1"
+url = "2"
+tokio = { workspace = true }

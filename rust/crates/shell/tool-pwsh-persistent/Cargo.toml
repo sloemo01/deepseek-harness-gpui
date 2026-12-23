@@ -1,0 +1,12 @@
+[package]
+name = "dsh-shell-tool-pwsh-persistent"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-fs-fs = { path = "../../fs/fs" }
+dsh-shell-tool-bash-persistent = { path = "../tool-bash-persistent" }
+dsh-terminal-terminal = { path = "../../terminal/terminal" }

@@ -1,0 +1,16 @@
+[package]
+name = "dsh-session-session-stats"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-core = { path = "../../core" }
+dsh-llm-llm = { path = "../../llm/llm" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+dsh-core-session = { path = "../../core/session" }

@@ -1,0 +1,19 @@
+[package]
+name = "dsh-experimental-tool-terminal"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-core = { path = "../../core" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-session-working-directory = { path = "../../session/working-directory" }
+dsh-terminal-terminal = { path = "../../terminal/terminal" }
+dsh-prelude = { path = "../../prelude" }
+tokio = { workspace = true }
+serde_json = { version = "1", features = ["preserve_order"] }

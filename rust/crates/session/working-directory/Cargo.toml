@@ -1,0 +1,24 @@
+[package]
+name = "dsh-session-working-directory"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-core = { path = "../../core" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-prelude = { path = "../../prelude" }
+serde_json.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+futures.workspace = true
+tracing.workspace = true
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-fs-fs = { path = "../../fs/fs" }
+dsh-fs-fs-local = { path = "../../fs/fs-local" }
+
+[dev-dependencies]

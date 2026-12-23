@@ -1,0 +1,178 @@
+{
+  "launch_epoch_ms": 1796871190965,
+  "marks": {
+    "backend.spawned": 26,
+    "focus.ready": 521,
+    "frame.first.presented": 248,
+    "gpu.init.installed": 230,
+    "gpu.init.ready": 230,
+    "gpu.init.start": 115,
+    "gpui.app.start": 26,
+    "gpui.callback": 64,
+    "hero.composer.ready": 225,
+    "hero.composer.wired": 226,
+    "hero.controls.ready": 226,
+    "hero.mux.ready": 226,
+    "hero.plugin.probed": 225,
+    "init.logging": 64,
+    "init.platform": 64,
+    "init.plugin.index": 64,
+    "init.transport": 64,
+    "init.ui": 64,
+    "input.construct.start": 224,
+    "input.ready": 225,
+    "launch.claim.start": 26,
+    "launch.claimed": 26,
+    "process.start": 25,
+    "window.hooks": 224,
+    "window.open.start": 65,
+    "window.opened": 233,
+    "window.root.start": 224
+  },
+  "log_events": {
+    "composing": 30,
+    "host_ready": 30,
+    "composition_settled": 36,
+    "activation_waiting": 37,
+    "activation_demanded": 253,
+    "browser_bound": 253,
+    "legacy_payload_start": 253,
+    "legacy_payload_settled": 253,
+    "activation_started": 295,
+    "module_roots": 349
+  },
+  "log_counts": {
+    "legacy_plugin_lines": 0
+  },
+  "log_fields": {
+    "composed_entries": 257,
+    "required_entries": 10
+  },
+  "first_node": {
+    "time": 1796871191358,
+    "pid": 19299,
+    "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs",
+    "elapsed_ms": 393
+  },
+  "memory": [
+    {
+      "pid": 19294,
+      "ppid": 19289,
+      "rss_kib": 98496,
+      "cpu_seconds": 0.28,
+      "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+    },
+    {
+      "pid": 19299,
+      "ppid": 19294,
+      "rss_kib": 95840,
+      "cpu_seconds": 0.31,
+      "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+    }
+  ],
+  "monitor_error_count": 0,
+  "monitor_samples": 7,
+  "process_samples": [
+    {
+      "time": 17,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 2496,
+        "cpu_seconds": 0.0,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 113,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 62464,
+        "cpu_seconds": 0.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 207,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 64128,
+        "cpu_seconds": 0.12,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 304,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 98464,
+        "cpu_seconds": 0.23,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": []
+    },
+    {
+      "time": 393,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 99248,
+        "cpu_seconds": 0.24,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19299,
+          "ppid": 19294,
+          "rss_kib": 70480,
+          "cpu_seconds": 0.1,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 487,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 99504,
+        "cpu_seconds": 0.25,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19299,
+          "ppid": 19294,
+          "rss_kib": 88112,
+          "cpu_seconds": 0.23,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    },
+    {
+      "time": 599,
+      "client": {
+        "pid": 19294,
+        "ppid": 19289,
+        "rss_kib": 106800,
+        "cpu_seconds": 0.3,
+        "command": "/Users/devin/g11p-results/.shell-decomp-m1swz9wc/dsh-native --launch-trace /Users/devin/g11p-results/.shell-decomp-m1swz9wc/preflight-trace.jsonl"
+      },
+      "nodes": [
+        {
+          "pid": 19299,
+          "ppid": 19294,
+          "rss_kib": 100224,
+          "cpu_seconds": 0.35,
+          "command": "/Users/devin/g13-app/DSH.app/Contents/Resources/runtime/bin/node --max-semi-space-size=4 --import /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/legacy-runtime-resolution-loader.mjs /Users/devin/g11p-results/.shell-decomp-m1swz9wc/home/cache/cordis/worker-scripts/worker-0fdeab0fae8271e1193264c41373e225d1ba63643c963ee41ef017db983472a8.mjs"
+        }
+      ]
+    }
+  ]
+}

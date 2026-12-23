@@ -1,0 +1,144 @@
+//! Geometry transcribed from the unit's CSS modules, plus the two alias tokens
+//! the prelude palette does not carry yet.
+
+use dsh_ui_prelude::Palette;
+use dsh_ui_prelude::gpui::Rgba;
+
+/// `--dsw-alias-settings-card-fill: var(--dsw-alias-bg-layer-2)`.
+pub fn settings_card_fill(p: &Palette) -> Rgba {
+    p.alias_bg_layer_2
+}
+
+/// `--dsw-alias-settings-card-stroke: var(--dsw-alias-border-l4)`.
+pub fn settings_card_stroke(p: &Palette) -> Rgba {
+    p.alias_border_l4
+}
+
+/// `AgentPresetLabel.module.css`.
+pub mod label {
+    pub const GAP: f32 = 4.0;
+    pub const MAX_WIDTH: f32 = 180.0;
+    pub const HEIGHT: f32 = 22.0;
+    pub const FONT: f32 = 12.0;
+    pub const ICON: f32 = 14.0;
+    /// `@container (max-width: 540px)` hides the label first.
+    pub const HIDE_BELOW_ROW: f32 = 540.0;
+
+    /// The CSS container query includes its 540px boundary.
+    pub fn visible(row_width: f32) -> bool {
+        row_width > HIDE_BELOW_ROW
+    }
+}
+
+/// `AgentPresetSeat.module.css`.
+pub mod seat {
+    pub const ANCHOR_MIN: f32 = 54.0;
+    pub const MAX_WIDTH: f32 = 240.0;
+    pub const MIN_HEIGHT: f32 = 28.0;
+    pub const PAD_X: f32 = 8.0;
+    pub const GAP: f32 = 4.0;
+    pub const FONT: f32 = 13.0;
+    pub const LINE: f32 = 20.0;
+    pub const ICON: f32 = 16.0;
+    pub const CHEVRON: f32 = 14.0;
+    pub const ITEM_MAX: f32 = 280.0;
+    pub const ITEM_DESC_FONT: f32 = 12.0;
+    pub const ITEM_DESC_LINE: f32 = 16.0;
+}
+
+/// `AgentPresetSection.module.css`.
+pub mod section {
+    pub const GAP: f32 = 24.0;
+    pub const MAX_WIDTH: f32 = 720.0;
+    pub const GROUP_GAP: f32 = 10.0;
+    pub const GROUP_EXTRA: f32 = 8.0;
+    pub const CARD_MIN: f32 = 268.0;
+    pub const CARD_GAP: f32 = 12.0;
+    pub const CARD_BORDER: f32 = 0.5;
+    pub const CARD_PAD: (f32, f32, f32) = (14.0, 16.0, 12.0);
+    pub const DESC_LINES: usize = 4;
+    pub const DESC_FONT: f32 = 13.0;
+    pub const DESC_LINE: f32 = 13.0 * 1.55;
+    pub const NAME_FONT: f32 = 15.0;
+    pub const NAME_LINE: f32 = 15.0 * 1.4;
+    pub const ID_FONT: f32 = 11.0;
+    pub const ID_LINE: f32 = 21.0;
+    pub const CREATOR_HEIGHT: f32 = 44.0;
+    pub const VIEWER_WIDTH: f32 = 720.0;
+    pub const VIEWER_MAX_HEIGHT: f32 = 560.0;
+    pub const VIEWER_FONT: f32 = 12.5;
+
+    /// `repeat(auto-fill, minmax(268px, 1fr))` column count for a content width.
+    pub fn columns(width: f32) -> usize {
+        (((width + CARD_GAP) / (CARD_MIN + CARD_GAP)).floor() as usize).max(1)
+    }
+
+    /// Width of one grid item at this content width. CSS grid distributes the
+    /// free space equally while never shrinking below the 268px track minimum.
+    pub fn card_width(width: f32) -> f32 {
+        let columns = columns(width) as f32;
+        ((width - CARD_GAP * (columns - 1.0)) / columns).max(CARD_MIN)
+    }
+
+    /// Used width of a half-point border after snapping to whole device pixels.
+    pub fn hairline_width(device_pixel_ratio: f32) -> f32 {
+        (CARD_BORDER * device_pixel_ratio).floor().max(1.0) / device_pixel_ratio
+    }
+
+    /// Content-box width inside one card's border and horizontal body padding.
+    pub fn card_content_width(width: f32, border: f32) -> f32 {
+        (card_width(width) - border * 2.0 - CARD_PAD.1 * 2.0).max(0.0)
+    }
+}
+
+/// `PresetGuideDialog.module.css`.
+pub mod guide {
+    pub const WIDTH: f32 = 640.0;
+    pub const HEIGHT: f32 = 600.0;
+    pub const HEADER_PAD: (f32, f32, f32, f32) = (24.0, 24.0, 20.0, 28.0);
+    pub const TITLE_FONT: f32 = 20.0;
+    pub const TITLE_LINE: f32 = 28.0;
+    pub const CLOSE: f32 = 32.0;
+    pub const TABS_MARGIN: (f32, f32) = (28.0, 22.0);
+    pub const EXAMPLE_GAP: f32 = 28.0;
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn auto_fill_columns() {
+        assert_eq!(super::section::columns(720.0), 2);
+        assert_eq!(super::section::columns(560.0), 2);
+        assert_eq!(super::section::columns(500.0), 1);
+    }
+
+    #[test]
+    fn grid_card_width_matches_css_auto_fill_tracks() {
+        assert_eq!(super::section::card_width(720.0), 354.0);
+        assert_eq!(super::section::card_width(552.0), 270.0);
+        assert_eq!(super::section::card_width(564.0), 276.0);
+        assert_eq!(super::section::card_width(500.0), 500.0);
+        assert_eq!(super::section::card_width(200.0), 268.0);
+    }
+
+    #[test]
+    fn hairline_width_snaps_to_whole_device_pixels() {
+        assert_eq!(super::section::hairline_width(1.0), 1.0);
+        assert_eq!(super::section::hairline_width(1.5), 1.0 / 1.5);
+        assert_eq!(super::section::hairline_width(2.0), 0.5);
+    }
+
+    #[test]
+    fn card_content_width_subtracts_used_border_and_padding() {
+        assert_eq!(super::section::card_content_width(564.0, 1.0), 242.0);
+        assert_eq!(super::section::card_content_width(564.0, 0.5), 243.0);
+        assert_eq!(super::section::card_content_width(720.0, 0.5), 321.0);
+    }
+
+    #[test]
+    fn header_label_container_boundary_is_inclusive() {
+        assert!(!super::label::visible(540.0));
+        assert!(!super::label::visible(539.99));
+        assert!(super::label::visible(540.01));
+    }
+}

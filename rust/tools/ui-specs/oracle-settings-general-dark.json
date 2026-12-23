@@ -1,0 +1,498 @@
+{
+ "found": true,
+ "panel": {
+  "x": 308,
+  "y": 50,
+  "w": 824,
+  "h": 800
+ },
+ "controls": [
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "General",
+   "x": 320,
+   "y": 114,
+   "w": 188,
+   "h": 40,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Models",
+   "x": 320,
+   "y": 158,
+   "w": 188,
+   "h": 40,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Plugins",
+   "x": 320,
+   "y": 202,
+   "w": 188,
+   "h": 40,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Agent presets",
+   "x": 320,
+   "y": 246,
+   "w": 188,
+   "h": 40,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Remote connection",
+   "x": 320,
+   "y": 290,
+   "w": 188,
+   "h": 40,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Open configuration file",
+   "x": 930.6,
+   "y": 70,
+   "w": 151.4,
+   "h": 28,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Close",
+   "x": 1090,
+   "y": 70,
+   "w": 28,
+   "h": 28,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Workspace Write",
+   "x": 944.2,
+   "y": 124,
+   "w": 163.8,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "English",
+   "x": 1007.4,
+   "y": 197,
+   "w": 100.6,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "false",
+   "checked": "",
+   "text": "Light",
+   "x": 544,
+   "y": 296,
+   "w": 182.7,
+   "h": 84,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "true",
+   "checked": "",
+   "text": "Dark",
+   "x": 734.7,
+   "y": 296,
+   "w": 182.7,
+   "h": 84,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "false",
+   "checked": "",
+   "text": "System",
+   "x": 925.3,
+   "y": 296,
+   "w": 182.7,
+   "h": 84,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "Increase font size",
+   "pressed": "",
+   "checked": "",
+   "text": "",
+   "x": 1027.8,
+   "y": 422,
+   "w": 17,
+   "h": 12,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "Decrease font size",
+   "pressed": "",
+   "checked": "",
+   "text": "",
+   "x": 1027.8,
+   "y": 436,
+   "w": 17,
+   "h": 12,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "More font settings",
+   "pressed": "",
+   "checked": "",
+   "text": "",
+   "x": 1084,
+   "y": 423,
+   "w": 24,
+   "h": 24,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Detailed",
+   "x": 1000.6,
+   "y": 494,
+   "w": 107.4,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "On completion",
+   "x": 959.7,
+   "y": 571,
+   "w": 148.3,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "All replies",
+   "x": 991.2,
+   "y": 657,
+   "w": 116.8,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "switch",
+   "aria": "Show coding view",
+   "pressed": "",
+   "checked": "true",
+   "text": "",
+   "x": 1072,
+   "y": 750,
+   "w": 36,
+   "h": 20,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "Edit shortcuts",
+   "pressed": "",
+   "checked": "",
+   "text": "Edit shortcuts",
+   "x": 990.1,
+   "y": 818,
+   "w": 117.9,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Queue",
+   "x": 1011.6,
+   "y": 904,
+   "w": 96.4,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "",
+   "pressed": "",
+   "checked": "",
+   "text": "Detailed",
+   "x": 1000.6,
+   "y": 990,
+   "w": 107.4,
+   "h": 36,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "",
+   "aria": "About personalized recommendations",
+   "pressed": "",
+   "checked": "",
+   "text": "",
+   "x": 982.7,
+   "y": 1087,
+   "w": 20,
+   "h": 20,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "switch",
+   "aria": "Personalized recommendations",
+   "pressed": "",
+   "checked": "true",
+   "text": "",
+   "x": 1072,
+   "y": 1075,
+   "w": 36,
+   "h": 20,
+   "disabled": false
+  },
+  {
+   "tag": "button",
+   "role": "switch",
+   "aria": "Upload Session Log when using the official model API",
+   "pressed": "",
+   "checked": "true",
+   "text": "",
+   "x": 1072,
+   "y": 1151,
+   "w": 36,
+   "h": 20,
+   "disabled": false
+  }
+ ],
+ "texts": [
+  {
+   "text": "General",
+   "x": 356,
+   "y": 123
+  },
+  {
+   "text": "Models",
+   "x": 356,
+   "y": 167
+  },
+  {
+   "text": "Plugins",
+   "x": 356,
+   "y": 211
+  },
+  {
+   "text": "Agent presets",
+   "x": 356,
+   "y": 255
+  },
+  {
+   "text": "Remote connection",
+   "x": 356,
+   "y": 299
+  },
+  {
+   "text": "Permission",
+   "x": 544,
+   "y": 120
+  },
+  {
+   "text": "Choose the default permission mode for new sessions",
+   "x": 544,
+   "y": 146
+  },
+  {
+   "text": "Language",
+   "x": 544,
+   "y": 204
+  },
+  {
+   "text": "Appearance",
+   "x": 544,
+   "y": 266
+  },
+  {
+   "text": "Font size",
+   "x": 544,
+   "y": 413
+  },
+  {
+   "text": "Only affects conversation content",
+   "x": 544,
+   "y": 439
+  },
+  {
+   "text": "14",
+   "x": 1007.8,
+   "y": 424
+  },
+  {
+   "text": "px",
+   "x": 1060.8,
+   "y": 424
+  },
+  {
+   "text": "Work details",
+   "x": 544,
+   "y": 490
+  },
+  {
+   "text": "Choose how much detail to show for tool calls",
+   "x": 544,
+   "y": 516
+  },
+  {
+   "text": "When to Collapse Work Details",
+   "x": 544,
+   "y": 567
+  },
+  {
+   "text": "Choose when to automatically collapse work details",
+   "x": 544,
+   "y": 593
+  },
+  {
+   "text": "Replies After Collapse",
+   "x": 544,
+   "y": 644
+  },
+  {
+   "text": "Choose which assistant replies stay visible when work details collapse",
+   "x": 544,
+   "y": 670
+  },
+  {
+   "text": "Show coding view",
+   "x": 544,
+   "y": 739
+  },
+  {
+   "text": "Shows trajectory, code diffs, and all Agent presets",
+   "x": 544,
+   "y": 763
+  },
+  {
+   "text": "Keyboard shortcuts",
+   "x": 544,
+   "y": 814
+  },
+  {
+   "text": "View and edit available shortcuts and input actions",
+   "x": 544,
+   "y": 840
+  },
+  {
+   "text": "Send behavior while busy",
+   "x": 544,
+   "y": 891
+  },
+  {
+   "text": "What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior",
+   "x": 544,
+   "y": 917
+  },
+  {
+   "text": "Performance & usage",
+   "x": 544,
+   "y": 986
+  },
+  {
+   "text": "Choose how much performance and usage information to show",
+   "x": 544,
+   "y": 1012
+  },
+  {
+   "text": "Personalized recommendations",
+   "x": 544,
+   "y": 1063
+  },
+  {
+   "text": "Shows recommendation cards below the answer for what you want from DSH",
+   "x": 544,
+   "y": 1088
+  },
+  {
+   "text": "Upload Session Log when using the official model API",
+   "x": 544,
+   "y": 1140
+  },
+  {
+   "text": "Help improve DeepSeek models and products.",
+   "x": 544,
+   "y": 1164
+  },
+  {
+   "text": "Current version: 0.2.3-alpha.2",
+   "x": 544,
+   "y": 1199
+  }
+ ]
+}
