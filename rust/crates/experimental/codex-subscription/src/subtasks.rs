@@ -8,10 +8,12 @@ use crate::{
     provider::{PROVIDER, Subscription},
 };
 use dsh_subagent_subagent_codex::units::u041b::{
-    AbortController, CodexAccount, CodexChild, CodexPermissionMode, CodexProcessControl,
+    AbortController, CodexAccount, CodexChild, CodexPermissionMode,
     CodexRunSpec, CodexSession, CodexSpawnSpec, CodexStartError, CodexTokens, ContentBlock,
-    SubagentResult, SubagentRun, SubagentStartRequest, SubprocessOutcome, start_codex_run,
+    SubagentResult, SubagentRun, SubagentStartRequest, start_codex_run,
 };
+#[cfg(unix)]
+use dsh_subagent_subagent_codex::units::u041b::{CodexProcessControl, SubprocessOutcome};
 use serde_json::{Map, Value, json};
 use std::{
     collections::BTreeMap,
@@ -23,6 +25,7 @@ use std::{
     },
     time::Duration,
 };
+#[cfg(unix)]
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
@@ -148,6 +151,7 @@ fn read_json(path: &Path) -> Option<Value> {
 }
 
 /// The profile's own CLI, never one from PATH, the workspace or another app.
+#[cfg(not(windows))]
 fn find(profile: Option<&Path>) -> Found {
     let Some(profile) = profile else { return Found::default() };
     let manifest = read_json(&profile.join("package.json")).unwrap_or_default();
@@ -172,6 +176,11 @@ fn find(profile: Option<&Path>) -> Found {
             .then(|| (pinned.to_owned(), package.join("bin/codex.js")))
     });
     Found { available: true, owned: pinned.is_some(), cli }
+}
+
+#[cfg(windows)]
+fn find(_: Option<&Path>) -> Found {
+    Found::default()
 }
 
 /// Ask the CLI for its version and transport, without a shell or PATH lookup.
@@ -329,10 +338,12 @@ impl CodexAccount for Pinned {
 }
 
 /// The child and every process it started.
+#[cfg(unix)]
 struct Group {
     id: u32,
     done: watch::Receiver<Option<SubprocessOutcome>>,
 }
+#[cfg(unix)]
 impl Group {
     fn signal(id: u32, signal: rustix::process::Signal) {
         if let Some(group) = i32::try_from(id).ok().and_then(rustix::process::Pid::from_raw) {
@@ -340,6 +351,7 @@ impl Group {
         }
     }
 }
+#[cfg(unix)]
 #[async_trait::async_trait]
 impl CodexProcessControl for Group {
     fn terminate(&self) {
@@ -370,6 +382,7 @@ impl CodexProcessControl for Group {
     }
 }
 
+#[cfg(unix)]
 fn spawn(spec: CodexSpawnSpec) -> Result<CodexChild, String> {
     let (program, args) = spec.argv.split_first().ok_or("no program")?;
     let mut child = tokio::process::Command::new(program)
@@ -409,6 +422,14 @@ fn spawn(spec: CodexSpawnSpec) -> Result<CodexChild, String> {
     })
 }
 
+#[cfg(windows)]
+fn spawn(_: CodexSpawnSpec) -> Result<CodexChild, String> {
+    Err(SUBTASKS_UNAVAILABLE.into())
+}
+
+#[cfg(windows)]
+const SUBTASKS_UNAVAILABLE: &str = "Codex subtask process supervision is not available on Windows yet";
+
 impl Subtasks {
     fn find(&self) -> Found {
         find(self.host.get().and_then(|host| host.profile()).as_deref())
@@ -417,6 +438,7 @@ impl Subtasks {
         self.change.lock().expect("subtask change poisoned").running.is_some()
     }
     /// Whether the profile's CLI can run now.
+    #[cfg(not(windows))]
     pub(crate) async fn prepare(&self) -> Result<Vec<String>, String> {
         if self.changing() {
             return Err("Codex subtask component is being changed; try again when it is done".into());
@@ -424,6 +446,10 @@ impl Subtasks {
         let host = self.host.get().ok_or("Codex subagent is unavailable")?;
         let cli = self.find().cli.ok_or("Codex subtask runtime is not prepared")?;
         check(&host.node(), &cli).await
+    }
+    #[cfg(windows)]
+    pub(crate) async fn prepare(&self) -> Result<Vec<String>, String> {
+        Err(SUBTASKS_UNAVAILABLE.into())
     }
     fn status(&self) -> Value {
         let found = self.find();
@@ -489,7 +515,7 @@ impl Subtasks {
         choices(models, prefs, &host.allowed())
     }
     pub(crate) fn available(&self) -> bool {
-        self.host.get().is_some()
+        !cfg!(windows) && self.host.get().is_some()
     }
     pub(crate) fn installed(&self) -> bool {
         self.find().cli.is_some()
@@ -599,6 +625,7 @@ async fn launch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use dsh_subagent_subagent_codex::units::u041b::CodexStdioSpec;
 
     fn features() -> Value {
@@ -685,6 +712,7 @@ mod tests {
     }
 
     // tests/subagent-cli.test.mjs:8–66.
+    #[cfg(not(windows))]
     #[test]
     fn only_the_profiles_pinned_stable_codex_is_found() {
         let dir = tempfile::tempdir().unwrap();
@@ -758,6 +786,17 @@ mod tests {
         let _ = subtasks.host.set(desk.clone());
         (desk, subtasks)
     }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn unsupported_subtasks_never_prepare_or_install_a_cli() {
+        let (desk, subtasks) = desk(false);
+        assert!(!subtasks.available());
+        assert_eq!(subtasks.prepare().await.unwrap_err(), SUBTASKS_UNAVAILABLE);
+        assert_eq!(subtasks.rpc("runtime/install").unwrap_err(), "unavailable");
+        assert!(desk.calls.lock().unwrap().is_empty());
+    }
+
     async fn settled(subtasks: &Subtasks) -> Value {
         while subtasks.changing() {
             tokio::time::sleep(Duration::from_millis(2)).await;
@@ -766,6 +805,7 @@ mod tests {
     }
 
     // tests/runtime-management.test.mjs:20–57.
+    #[cfg(not(windows))]
     #[tokio::test]
     async fn the_cli_is_prepared_and_removed_through_the_profile() {
         let (desk, subtasks) = desk(false);
@@ -790,6 +830,7 @@ mod tests {
     }
 
     // tests/runtime-management.test.mjs:78–95.
+    #[cfg(not(windows))]
     #[tokio::test]
     async fn one_change_runs_at_a_time_and_an_installation_can_be_cancelled() {
         let (_desk, subtasks) = desk(true);
@@ -800,6 +841,7 @@ mod tests {
     }
 
     // tests/subagent-runtime.test.mjs:14–45,79–86.
+    #[cfg(unix)]
     #[tokio::test]
     async fn preparation_asks_the_pinned_program_itself() {
         use std::os::unix::fs::PermissionsExt;
@@ -831,6 +873,7 @@ mod tests {
     }
 
     /// Ending the child ends what it started, and the host learns of the exit.
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_stopped_child_takes_its_group_with_it() {
         let dir = tempfile::tempdir().unwrap();
@@ -878,6 +921,7 @@ while IFS= read -r line; do
 done
 "#;
 
+    #[cfg(unix)]
     async fn stand_in(home: &Path, mode: &str) -> RunningSubtask {
         let (_, accounts) = crate::accounts::tests::setup(u64::MAX).await;
         let access = accounts.active().await.unwrap();
@@ -898,6 +942,7 @@ done
         RunningSubtask { run, _active: Active::new(&Default::default()), _stop: stop }
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_task_runs_in_the_child_and_its_token_stays_on_the_wire() {
         let dir = tempfile::tempdir().unwrap();
@@ -918,6 +963,7 @@ done
         assert!(requests.contains("look around"));
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_cancelled_task_ends_its_process() {
         let dir = tempfile::tempdir().unwrap();
