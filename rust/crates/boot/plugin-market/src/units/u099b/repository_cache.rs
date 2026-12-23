@@ -959,5 +959,7 @@ async fn set_mtime(dir: &Path, _time: std::time::SystemTime) {
     let times = std::fs::FileTimes::new()
         .set_accessed(now)
         .set_modified(now);
-    let _ = std::fs::set_times(dir, times);
+    if let Ok(handle) = std::fs::File::open(dir) {
+        let _ = handle.set_times(times);
+    }
 }
