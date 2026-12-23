@@ -333,6 +333,12 @@ pub fn provider_data() -> Vec<PiAiProviderInfo> {
             &[],
         ),
         info(
+            "gmi-cloud",
+            &["GMI_API_KEY"],
+            Some("https://api.gmi-serving.com/v1"),
+            &[],
+        ),
+        info(
             "google",
             &["GEMINI_API_KEY"],
             Some("https://generativelanguage.googleapis.com/v1beta"),

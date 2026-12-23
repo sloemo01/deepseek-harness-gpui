@@ -14,11 +14,12 @@ use dsh_client_ui_model_selection::units::u142b::{
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
 };
+use dsh_ui_prelude::assets::provider_logo;
 use dsh_ui_prelude::components::truncated;
 use dsh_ui_prelude::gpui::{
     AnyElement, App, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight, Hsla,
     IntoElement, KeyDownEvent, Render, SharedString, Stateful, Subscription, Window, div,
-    prelude::*, px,
+    prelude::*, px, svg,
 };
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, icon, metrics::radius};
 
@@ -454,6 +455,12 @@ impl ModelPicker {
                 };
                 let this_index = row_index;
                 row_index += 1;
+                let provider_name = self
+                    .state
+                    .groups
+                    .iter()
+                    .find(|group| group.id == provider)
+                    .map_or("", |group| group.name.as_str());
                 let mut label = div()
                     .flex()
                     .items_center()
@@ -476,6 +483,15 @@ impl ModelPicker {
                     .line_height(px(18.0))
                     .text_color(p.alias_label_primary)
                     .when(row.highlighted, |row| row.bg(p.alias_interactive_bg_hover))
+                    .when_some(provider_logo(provider, provider_name), |row, path| {
+                        row.child(
+                            svg()
+                                .path(path)
+                                .flex_none()
+                                .size(px(14.0))
+                                .text_color(p.alias_label_secondary),
+                        )
+                    })
                     .child(div().flex_1().min_w_0().child(label))
                     .child(self.row_check(
                         row.pending,
