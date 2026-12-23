@@ -25,8 +25,11 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-use std::os::fd::AsRawFd;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+#[cfg(unix)]
+use std::os::{
+    fd::AsRawFd,
+    unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -309,15 +312,20 @@ fn assert_zstd_header_frame(plaintext: &[u8]) -> Result<(), SessionPersistenceEr
     Ok(())
 }
 
-fn identity_from_metadata(metadata: &fs::Metadata) -> JsonlPhysicalIdentity {
-    JsonlPhysicalIdentity {
+#[cfg(unix)]
+fn file_identity(path: &Path) -> std::io::Result<JsonlPhysicalIdentity> {
+    let metadata = fs::metadata(path)?;
+    Ok(JsonlPhysicalIdentity {
         dev: metadata.dev(),
         ino: metadata.ino(),
         size: metadata.size(),
         mtime_ns: i128::from(metadata.mtime_nsec()),
         ctime_ns: i128::from(metadata.ctime_nsec()),
-    }
+    })
 }
+
+#[cfg(windows)]
+use crate::units::u020c::file_identity_windows::file_identity;
 
 /// Build the stat-derived best-effort change token shared by full and lightweight reads.
 pub fn file_revision(identity: &JsonlPhysicalIdentity) -> SessionPersistenceRevision {
@@ -434,10 +442,10 @@ pub fn corpus_digest(revisions: &[(String, String)]) -> String {
 fn read_stable_jsonl_file(
     path: &Path,
 ) -> Result<(Vec<u8>, JsonlPhysicalIdentity), SessionPersistenceError> {
-    let mut before = identity_from_metadata(&fs::metadata(path)?);
+    let mut before = file_identity(path)?;
     for attempt in 0.. {
         let bytes = fs::read(path)?;
-        let after = identity_from_metadata(&fs::metadata(path)?);
+        let after = file_identity(path)?;
         if identity_equal(&before, &after) {
             return Ok((bytes, after));
         }
@@ -454,13 +462,22 @@ fn read_stable_jsonl_file(
 
 fn create_dir_all_owner_only(path: &Path) -> Result<(), SessionPersistenceError> {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(true).mode(0o700);
+    builder.recursive(true);
+    #[cfg(unix)]
+    builder.mode(0o700);
     builder.create(path)?;
     Ok(())
 }
 
+#[cfg(not(windows))]
 fn sync_dir(path: &Path) -> Result<(), SessionPersistenceError> {
     File::open(path)?.sync_all()?;
+    Ok(())
+}
+
+// Windows publication uses a write-through rename instead of a directory fsync.
+#[cfg(windows)]
+fn sync_dir(_: &Path) -> Result<(), SessionPersistenceError> {
     Ok(())
 }
 
@@ -740,8 +757,7 @@ impl PreparedCatalogFacts {
     /// Resolves while every inspected child still has the captured physical revision.
     fn validate(&self) -> Result<(), JsonlGenerationError> {
         for (path, identity) in &self.witnesses {
-            let metadata = std::fs::metadata(path).map_err(JsonlGenerationError::Io)?;
-            let current = identity_from_metadata(&metadata);
+            let current = file_identity(path).map_err(JsonlGenerationError::Io)?;
             if !identity_equal(&current, identity) {
                 return Err(JsonlGenerationError::SourceChanged(
                     crate::migration_generation::JsonlGenerationSourceChangedError {
@@ -782,7 +798,7 @@ fn prepare_catalog_facts(
                 Some(path.clone()),
             ));
         };
-        let stat_identity = identity_from_metadata(&std::fs::metadata(path)?);
+        let stat_identity = file_identity(path)?;
         witnesses.push((path.clone(), stat_identity));
         let unavailable = serde_json::json!({
             "childId": header.id.as_str(),
@@ -1072,14 +1088,19 @@ impl JsonlBackendTracker {
     }
 }
 
+#[cfg(unix)]
 const LOCK_EX: i32 = 2;
+#[cfg(unix)]
 const LOCK_NB: i32 = 4;
+#[cfg(unix)]
 const LOCK_UN: i32 = 8;
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn flock(fd: i32, operation: i32) -> i32;
 }
 
+#[cfg(any(unix, test))]
 fn lease_lock_failure(error: std::io::Error, id: &SessionId) -> SessionPersistenceError {
     // flock(2) reports contention as EAGAIN; some libcs spell it EWOULDBLOCK.
     // Rust normalizes both raw spellings to WouldBlock. Every other kernel or
@@ -1094,11 +1115,13 @@ fn lease_lock_failure(error: std::io::Error, id: &SessionId) -> SessionPersisten
 }
 
 /// Cross-process write-ownership lock on `session.lock` beside the log.
+#[cfg(unix)]
 pub struct SessionWriteLease {
     file: File,
     session_id: SessionId,
 }
 
+#[cfg(unix)]
 impl std::fmt::Debug for SessionWriteLease {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SessionWriteLease")
@@ -1107,6 +1130,7 @@ impl std::fmt::Debug for SessionWriteLease {
     }
 }
 
+#[cfg(unix)]
 impl SessionWriteLease {
     /// Acquire the session directory's non-blocking kernel write lock.
     pub fn acquire(dir: &Path, id: &SessionId) -> Result<Self, SessionPersistenceError> {
@@ -1163,9 +1187,25 @@ impl SessionWriteLease {
     }
 }
 
+#[cfg(unix)]
 impl Drop for SessionWriteLease {
     fn drop(&mut self) {
         unsafe { flock(self.file.as_raw_fd(), LOCK_UN) };
+    }
+}
+
+#[cfg(windows)]
+#[derive(Debug)]
+pub struct SessionWriteLease(crate::units::u020c::lease::SessionWriteLease);
+
+#[cfg(windows)]
+impl SessionWriteLease {
+    pub fn acquire(dir: &Path, id: &SessionId) -> Result<Self, SessionPersistenceError> {
+        crate::units::u020c::lease::SessionWriteLease::acquire_windows(dir, id).map(Self)
+    }
+
+    pub fn verify(&self, _: &Path) -> Result<(), SessionPersistenceError> {
+        self.0.verify()
     }
 }
 
@@ -1699,9 +1739,7 @@ impl JsonlSessionPersistence {
                 session_id: id.clone(),
             })?;
         if selected.source_version < u64::from(SESSION_FORMAT_VERSION) {
-            let source_revision = file_revision(&identity_from_metadata(&fs::metadata(
-                &selected.source_path,
-            )?));
+            let source_revision = file_revision(&file_identity(&selected.source_path)?);
             let memoized = self
                 .inner
                 .cold_log_memo
@@ -1731,9 +1769,7 @@ impl JsonlSessionPersistence {
                 Some(selected.source_path),
             ));
         }
-        let probe = file_revision(&identity_from_metadata(&fs::metadata(
-            &selected.source_path,
-        )?));
+        let probe = file_revision(&file_identity(&selected.source_path)?);
         let memoized = self
             .inner
             .cold_log_memo
@@ -2019,7 +2055,7 @@ impl JsonlSessionPersistence {
         path: &Path,
         expected_id: &SessionId,
     ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
-        let probe = file_revision(&identity_from_metadata(&fs::metadata(path)?));
+        let probe = file_revision(&file_identity(path)?);
         let memoized = self
             .inner
             .cold_log_memo
@@ -2357,7 +2393,10 @@ impl JsonlSessionPersistence {
         self.reject_existing_log(&final_path, &meta.id)?;
         let tmp = self.write_synced_temp_file(&final_path, &content)?;
         let mut linked = false;
+        #[cfg(not(windows))]
         let link_result = fs::hard_link(&tmp, &final_path);
+        #[cfg(windows)]
+        let link_result = crate::units::u020c::win32::publish_path_win32(&tmp, &final_path);
         if link_result.is_ok() {
             linked = true;
         }
@@ -2398,11 +2437,11 @@ impl JsonlSessionPersistence {
         let mut tmp_name = final_path.as_os_str().to_os_string();
         tmp_name.push(format!(".{}.tmp", &random[..12.min(random.len())]));
         let tmp = PathBuf::from(tmp_name);
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&tmp)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut file = options.open(&tmp)?;
         file.write_all(content)?;
         file.sync_all()?;
         drop(file);
@@ -2803,8 +2842,8 @@ impl JsonlSessionPersistence {
         let mut revisions = Vec::new();
         let mut ids = HashSet::new();
         for selected in generations {
-            let identity = match fs::metadata(&selected.source_path) {
-                Ok(metadata) => Some(identity_from_metadata(&metadata)),
+            let identity = match file_identity(&selected.source_path) {
+                Ok(identity) => Some(identity),
                 Err(error) if is_enoent(&error) => None,
                 Err(error) => return Err(error.into()),
             };
@@ -2864,10 +2903,8 @@ impl JsonlSessionPersistence {
             .collect::<Vec<_>>();
         let mut entries = Vec::new();
         for path in paths {
-            let revision = match fs::metadata(&path) {
-                Ok(metadata) => file_revision(&identity_from_metadata(&metadata))
-                    .as_str()
-                    .to_owned(),
+            let revision = match file_identity(&path) {
+                Ok(identity) => file_revision(&identity).as_str().to_owned(),
                 Err(error) if is_enoent(&error) => "missing".into(),
                 Err(error) => return Err(error.into()),
             };
@@ -3286,8 +3323,8 @@ impl SessionPersistence for JsonlSessionPersistence {
         let Some(metadata) = self.read_generation_header(&selected, Some(id))? else {
             return Ok(None);
         };
-        let identity = match fs::metadata(&selected.source_path) {
-            Ok(metadata) => identity_from_metadata(&metadata),
+        let identity = match file_identity(&selected.source_path) {
+            Ok(identity) => identity,
             Err(error) if is_enoent(&error) => return Ok(None),
             Err(error) => return Err(error.into()),
         };

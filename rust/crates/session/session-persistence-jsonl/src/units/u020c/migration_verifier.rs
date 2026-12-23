@@ -157,40 +157,34 @@ fn verifier_semaphore() -> &'static tokio::sync::Semaphore {
     SEMAPHORE.get_or_init(|| tokio::sync::Semaphore::new(MAX_CONCURRENT_VERIFIERS))
 }
 
-fn metadata_identity(metadata: &std::fs::Metadata) -> JsonlPhysicalIdentity {
+#[cfg(not(windows))]
+fn file_identity(path: &Path) -> std::io::Result<JsonlPhysicalIdentity> {
+    let metadata = std::fs::metadata(path)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        return JsonlPhysicalIdentity {
+        return Ok(JsonlPhysicalIdentity {
             dev: metadata.dev(),
             ino: metadata.ino(),
             size: metadata.size(),
             mtime_ns: i128::from(metadata.mtime_nsec()),
             ctime_ns: i128::from(metadata.ctime_nsec()),
-        };
+        });
     }
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
-        use std::os::windows::fs::MetadataExt;
-        return JsonlPhysicalIdentity {
-            dev: u64::from(metadata.volume_serial_number()),
-            ino: metadata.file_index(),
-            size: metadata.file_size(),
-            mtime_ns: i128::from(metadata.last_write_time()),
-            ctime_ns: i128::from(metadata.creation_time()),
-        };
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        JsonlPhysicalIdentity {
+        Ok(JsonlPhysicalIdentity {
             dev: 0,
             ino: 0,
             size: metadata.len(),
             mtime_ns: 0,
             ctime_ns: 0,
-        }
+        })
     }
 }
+
+#[cfg(windows)]
+use super::file_identity_windows::file_identity;
 
 fn identity_key(identity: &JsonlPhysicalIdentity) -> String {
     format!(
@@ -522,9 +516,9 @@ pub fn verify_current_generation(
     expected_prefix: Option<&JsonlExpectedPrefix>,
 ) -> Result<JsonlVerifiedGeneration, MigrationVerificationError> {
     let path = path.as_ref();
-    let before = metadata_identity(&std::fs::metadata(path)?);
+    let before = file_identity(path)?;
     let bytes = std::fs::read(path)?;
-    let after = metadata_identity(&std::fs::metadata(path)?);
+    let after = file_identity(path)?;
 
     if let Some(expected_prefix) = expected_prefix {
         let expected_bytes = usize::try_from(expected_prefix.bytes).map_err(|_| {

@@ -174,20 +174,17 @@ pub async fn publish_new_file_win32(
     existing: impl AsRef<str>,
     replacement: impl AsRef<str>,
 ) -> Result<(), Win32ErrnoException> {
-    let existing = existing.as_ref();
-    let replacement = replacement.as_ref();
+    publish_new_file_win32_sync(existing.as_ref(), replacement.as_ref())
+}
+
+fn publish_new_file_win32_sync(existing: &str, replacement: &str) -> Result<(), Win32ErrnoException> {
     #[cfg(windows)]
     {
-        let source = wide(&to_namespaced_path(existing));
-        let target = wide(&to_namespaced_path(replacement));
-        let ok = unsafe {
-            kernel::MoveFileExW(source.as_ptr(), target.as_ptr(), MOVEFILE_WRITE_THROUGH)
-        };
-        if ok == 0 {
-            let code = unsafe { kernel::GetLastError() };
-            return Err(win32_error("MoveFileExW", code, existing, replacement));
-        }
-        return Ok(());
+        return move_file_write_through(
+            Path::new(&to_namespaced_path(existing)),
+            Path::new(&to_namespaced_path(replacement)),
+        )
+        .map_err(|code| win32_error("MoveFileExW", code, existing, replacement));
     }
     #[cfg(not(windows))]
     {
@@ -195,12 +192,54 @@ pub async fn publish_new_file_win32(
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn publish_path_win32(existing: &Path, replacement: &Path) -> std::io::Result<()> {
+    fn absolute_file_path(path: &Path) -> std::io::Result<PathBuf> {
+        let path = std::path::absolute(path)?;
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "expected a session file path"));
+        };
+        Ok(parent.canonicalize()?.join(name))
+    }
+
+    let existing = absolute_file_path(existing)?;
+    let replacement = absolute_file_path(replacement)?;
+    move_file_write_through(&existing, &replacement)
+        .map_err(|code| std::io::Error::from_raw_os_error(code as i32))
+}
+
+#[cfg(windows)]
+fn move_file_write_through(existing: &Path, replacement: &Path) -> Result<(), u32> {
+    use std::os::windows::ffi::OsStrExt;
+
+    fn nul_terminated(path: &Path) -> Result<Vec<u16>, u32> {
+        let mut units: Vec<_> = path.as_os_str().encode_wide().collect();
+        if units.contains(&0) {
+            return Err(ERROR_INVALID_NAME);
+        }
+        units.push(0);
+        Ok(units)
+    }
+
+    let source = nul_terminated(existing)?;
+    let target = nul_terminated(replacement)?;
+    // SAFETY: both buffers are NUL-terminated and live for the call.
+    let moved = unsafe { kernel::MoveFileExW(source.as_ptr(), target.as_ptr(), MOVEFILE_WRITE_THROUGH) };
+    if moved == 0 {
+        return Err(unsafe { kernel::GetLastError() });
+    }
+    Ok(())
+}
+
 /// Acquire the session write lock as a named kernel semaphore whose name is
 /// derived from the canonical, case-folded lock path.
 pub async fn acquire_lock_handle_win32(
     path: impl AsRef<str>,
 ) -> Result<isize, Win32ErrnoException> {
-    let path = path.as_ref();
+    acquire_lock_handle_win32_sync(path.as_ref())
+}
+
+pub(crate) fn acquire_lock_handle_win32_sync(path: &str) -> Result<isize, Win32ErrnoException> {
     #[cfg(windows)]
     {
         let canonical = lexical_absolute(path).to_lowercase();

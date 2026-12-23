@@ -180,7 +180,8 @@ impl SessionListIndex {
     }
 }
 
-fn identity(metadata: &std::fs::Metadata) -> Value {
+#[cfg(unix)]
+fn identity(_: &Path, metadata: &std::fs::Metadata) -> Value {
     use std::os::unix::fs::MetadataExt as _;
     json!([
         metadata.len(),
@@ -188,6 +189,15 @@ fn identity(metadata: &std::fs::Metadata) -> Value {
         metadata.ctime() as i128 * 1_000_000_000 + metadata.ctime_nsec() as i128,
         metadata.ino(),
     ])
+}
+
+#[cfg(windows)]
+fn identity(path: &Path, _: &std::fs::Metadata) -> Value {
+    use dsh_session_session_persistence_jsonl::windows_file_identity;
+
+    windows_file_identity(path)
+        .map(|id| json!([id.size, id.mtime_ns, id.ctime_ns, id.dev, id.ino]))
+        .unwrap_or(Value::Null)
 }
 
 /// Whether `dir` holds a Session log in the current format. Reading such a log
@@ -219,7 +229,11 @@ pub(crate) fn directory_identity(dir: &Path) -> Value {
         if name == LEASE_FILENAME {
             continue;
         }
-        entries.push((name, identity(&metadata)));
+        let identity = identity(&entry.path(), &metadata);
+        if identity.is_null() {
+            return Value::Null;
+        }
+        entries.push((name, identity));
     }
     entries.sort_by(|left, right| left.0.cmp(&right.0));
     json!([dir.to_string_lossy(), entries])
@@ -321,7 +335,14 @@ fn executable_identity(path: &Path) -> Value {
         return json!(["macho-uuid", uuid]);
     }
     std::fs::metadata(path)
-        .map(|metadata| json!([path.to_string_lossy(), identity(&metadata)]))
+        .map(|metadata| {
+            let identity = identity(path, &metadata);
+            if identity.is_null() {
+                Value::Null
+            } else {
+                json!([path.to_string_lossy(), identity])
+            }
+        })
         .unwrap_or(Value::Null)
 }
 

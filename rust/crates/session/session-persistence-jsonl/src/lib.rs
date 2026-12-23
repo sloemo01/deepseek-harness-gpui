@@ -18,3 +18,5 @@ pub use codec::{
 };
 pub use generation::{JsonlPhysicalIdentity, discover_generations, select_generation};
 pub use paths::{encode_segment, project_dir, project_key, session_dir};
+#[cfg(windows)]
+pub use units::u020c::file_identity_windows::file_identity as windows_file_identity;

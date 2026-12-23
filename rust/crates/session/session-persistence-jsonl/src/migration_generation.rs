@@ -10,6 +10,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -157,29 +158,34 @@ pub struct StablePhysicalFile {
     pub identity: JsonlPhysicalIdentity,
 }
 
-fn metadata_identity(metadata: &fs::Metadata) -> JsonlPhysicalIdentity {
+#[cfg(not(windows))]
+fn file_identity(path: &Path) -> std::io::Result<JsonlPhysicalIdentity> {
+    let metadata = fs::metadata(path)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        JsonlPhysicalIdentity {
+        Ok(JsonlPhysicalIdentity {
             dev: metadata.dev(),
             ino: metadata.ino(),
             size: metadata.size(),
             mtime_ns: i128::from(metadata.mtime_nsec()),
             ctime_ns: i128::from(metadata.ctime_nsec()),
-        }
+        })
     }
     #[cfg(not(unix))]
     {
-        JsonlPhysicalIdentity {
+        Ok(JsonlPhysicalIdentity {
             dev: 0,
             ino: 0,
             size: metadata.len(),
             mtime_ns: 0,
             ctime_ns: 0,
-        }
+        })
     }
 }
+
+#[cfg(windows)]
+use crate::units::u020c::file_identity_windows::file_identity;
 
 fn identity_key(identity: &JsonlPhysicalIdentity) -> String {
     format!(
@@ -205,11 +211,11 @@ pub fn read_stable_jsonl_file(
     signal: Option<&CancellationToken>,
 ) -> Result<StablePhysicalFile, JsonlGenerationError> {
     throw_if_aborted(signal)?;
-    let mut before = metadata_identity(&fs::metadata(path)?);
+    let mut before = file_identity(path)?;
     for attempt in 0.. {
         let bytes = fs::read(path)?;
         throw_if_aborted(signal)?;
-        let after = metadata_identity(&fs::metadata(path)?);
+        let after = file_identity(path)?;
         if identity_key(&before) == identity_key(&after) {
             throw_if_aborted(signal)?;
             return Ok(StablePhysicalFile {
@@ -641,12 +647,11 @@ fn write_synced_temp(
             "session.migration.{}{suffix}.tmp",
             &token[..12.min(token.len())]
         ));
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
-        {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        match options.open(&path) {
             Ok(file) => break (path, file),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
@@ -805,17 +810,11 @@ fn publish_current_exclusive(
 ) -> Result<bool, JsonlGenerationError> {
     #[cfg(windows)]
     {
-        return crate::units::u020c::win32::publish_new_file_win32(staged, current_path)
-            .map(|()| true)
-            .or_else(|error| {
-                if crate::units::u020c::win32::errno_code(&error) == Some("EEXIST") {
-                    Ok(false)
-                } else {
-                    Err(JsonlGenerationError::Io(std::io::Error::other(
-                        error.to_string(),
-                    )))
-                }
-            });
+        return match crate::units::u020c::win32::publish_path_win32(staged, current_path) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+            Err(error) => Err(error.into()),
+        };
     }
     #[cfg(not(windows))]
     {
@@ -1007,7 +1006,7 @@ async fn publish_with_verification(
         let staged_path = staged.path.clone();
         let source_identity = prepared.source_identity;
         let published = tokio::task::spawn_blocking(move || {
-            let before_publish = metadata_identity(&fs::metadata(&source_path_check)?);
+            let before_publish = file_identity(&source_path_check)?;
             if identity_key(&before_publish) != identity_key(&source_identity) {
                 return Err(JsonlGenerationError::SourceChanged(
                     JsonlGenerationSourceChangedError {
@@ -1026,7 +1025,7 @@ async fn publish_with_verification(
 
         if published {
             remove_committed_temporary(&staged.path);
-            let identity = metadata_identity(&fs::metadata(&current_path)?);
+            let identity = file_identity(&current_path)?;
             return Ok(identity);
         }
 

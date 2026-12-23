@@ -10,7 +10,7 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::win32::{acquire_lock_handle_win32, release_lock_handle_win32_sync};
+use super::win32::release_lock_handle_win32_sync;
 
 /// Base name of the kernel lock file inside a session's directory.
 pub const LEASE_FILENAME: &str = "session.lock";
@@ -114,29 +114,45 @@ pub struct SessionWriteLease {
 }
 
 impl SessionWriteLease {
+    #[cfg(windows)]
+    pub(crate) fn acquire_windows(dir: &Path, id: &SessionId) -> Result<Self, SessionPersistenceError> {
+        create_owner_only_dir(dir)?;
+        let path = dir.join(LEASE_FILENAME);
+        let path = path.to_str().ok_or_else(|| {
+            SessionPersistenceError::storage("SESSION_STORAGE_LOCK", "session lock path is not valid Unicode")
+        })?;
+        let handle = super::win32::acquire_lock_handle_win32_sync(path).map_err(|error| {
+            if error.code == "EBUSY" {
+                SessionPersistenceError::AlreadyOwned { session_id: id.clone() }
+            } else {
+                SessionPersistenceError::storage("SESSION_STORAGE_LOCK", error.to_string())
+            }
+        })?;
+        Ok(Self {
+            held: Mutex::new(Some(HeldLock::Win32(handle))),
+            session_id: id.clone(),
+            directory: dir.to_path_buf(),
+        })
+    }
+
     /// Acquire the session directory's kernel write lock, creating the
     /// directory owner-only when absent.
+    #[cfg(windows)]
+    pub async fn acquire(
+        dir: impl AsRef<Path>,
+        id: SessionId,
+    ) -> Result<Self, SessionPersistenceError> {
+        Self::acquire_windows(dir.as_ref(), &id)
+    }
+
+    #[cfg(not(windows))]
     pub async fn acquire(
         dir: impl AsRef<Path>,
         id: SessionId,
     ) -> Result<Self, SessionPersistenceError> {
         let dir = dir.as_ref().to_path_buf();
         create_owner_only_dir(&dir)?;
-        let lock_path = dir.join(LEASE_FILENAME);
-        let held = if cfg!(windows) {
-            let handle = acquire_lock_handle_win32(lock_path.to_string_lossy().as_ref())
-                .await
-                .map_err(|error| {
-                    if error.code == "EBUSY" {
-                        SessionPersistenceError::AlreadyOwned {
-                            session_id: id.clone(),
-                        }
-                    } else {
-                        SessionPersistenceError::storage("SESSION_STORAGE_LOCK", error.to_string())
-                    }
-                })?;
-            HeldLock::Win32(handle)
-        } else {
+        let held = {
             #[cfg(unix)]
             {
                 acquire_posix(dir.clone(), id.clone())?

@@ -15,6 +15,8 @@
 //! owned by the generation runtime in `crate::generation`.
 
 pub mod cancellation;
+#[cfg(windows)]
+pub(crate) mod file_identity_windows;
 pub mod lease;
 pub mod migration_verifier;
 pub(crate) mod sha256;
