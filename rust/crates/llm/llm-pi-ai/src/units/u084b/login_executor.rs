@@ -1933,8 +1933,7 @@ mod tests {
                     for (name, value) in parsed.query_pairs() {
                         if name == "redirect_uri" {
                             redirect_uri = Some(value.into_owned());
-                        }
-                        if name == "state" {
+                        } else if name == "state" {
                             state = Some(value.into_owned());
                         }
                     }

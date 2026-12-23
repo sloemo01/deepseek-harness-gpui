@@ -294,17 +294,47 @@ fn aborted() -> LlmError {
     LlmError::new("model discovery aborted by caller", "ABORTED")
 }
 
+/// Catalog providers whose endpoint adds and retires models too often for the
+/// installed list to answer discovery on its own.
+fn lists_live(provider: &str) -> bool {
+    provider == "gmi-cloud"
+}
+
+/// Fill what a live listing left out from the installed row of the same model.
+fn with_catalog_facts(mut model: LlmDiscoveredModel, catalog: &[PiModel]) -> LlmDiscoveredModel {
+    if let Some(known) = catalog.iter().find(|known| known.id == model.id) {
+        let known = catalog_discovered(known);
+        model.name = known.name;
+        model.context_window = model.context_window.or(known.context_window);
+        model.max_tokens = model.max_tokens.or(known.max_tokens);
+        model.input_modalities = model.input_modalities.or(known.input_modalities);
+    }
+    model
+}
+
 /// Interrogate one draft provider endpoint for advertised models. Installed
 /// catalog rows are supplied through `catalog_models` by integration; when
-/// present they answer without network I/O.
+/// present they answer without network I/O, except for a [`lists_live`]
+/// provider with a key, which answers from its endpoint.
 pub async fn discover_models_with_catalog(
-    request: LlmModelDiscoveryOperation,
+    mut request: LlmModelDiscoveryOperation,
     stored_profile: Option<StoredModelDiscoveryProfile>,
     catalog_models: Option<Vec<PiModel>>,
 ) -> Result<Vec<LlmDiscoveredModel>, LlmError> {
-    if request.provider.is_some() {
+    let mut installed = Vec::new();
+    if let Some(provider) = request.provider.as_deref() {
         if let Some(models) = catalog_models.filter(|models| !models.is_empty()) {
-            return Ok(models.iter().map(catalog_discovered).collect());
+            let has_key = request.api_key.is_some()
+                || stored_profile
+                    .as_ref()
+                    .is_some_and(|profile| profile.resolve_api_key.is_some());
+            if !(lists_live(provider) && has_key) {
+                return Ok(models.iter().map(catalog_discovered).collect());
+            }
+            if request.base_url.as_deref().is_none_or(str::is_empty) {
+                request.base_url = Some(models[0].base_url.clone());
+            }
+            installed = models;
         }
     }
     if request.base_url.as_deref().is_none_or(str::is_empty) {
@@ -423,7 +453,11 @@ pub async fn discover_models_with_catalog(
     if api == "google-generative-ai" {
         read_gemini_listing(&body)
     } else {
-        read_listing(&body)
+        let listed = read_listing(&body)?;
+        Ok(listed
+            .into_iter()
+            .map(|model| with_catalog_facts(model, &installed))
+            .collect())
     }
 }
 
@@ -485,6 +519,72 @@ mod tests {
         assert_eq!(usable_probe_key("  abc-123  ").unwrap(), "abc-123");
         assert!(usable_probe_key(" ").unwrap_err().failure.code == "INVALID_CREDENTIAL");
         assert!(usable_probe_key("bad\nkey").is_err());
+    }
+
+    fn gmi_catalog() -> Vec<PiModel> {
+        crate::units::u084a::model::catalog_provider("gmi-cloud")
+            .expect("GMI Cloud is installed")
+            .chat_models
+            .iter()
+            .map(crate::units::u084c::provider::pi_model_from_catalog)
+            .collect()
+    }
+
+    fn gmi_request(base_url: Option<String>, api_key: Option<&str>) -> LlmModelDiscoveryOperation {
+        LlmModelDiscoveryOperation {
+            provider: Some("gmi-cloud".into()),
+            base_url,
+            api: None,
+            api_key: api_key.map(str::to_owned),
+            signal: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn gmi_cloud_without_a_key_lists_the_installed_models() {
+        let models =
+            discover_models_with_catalog(gmi_request(None, None), None, Some(gmi_catalog()))
+                .await
+                .unwrap();
+        assert_eq!(models.len(), gmi_catalog().len());
+    }
+
+    #[tokio::test]
+    async fn gmi_cloud_with_a_key_lists_what_its_endpoint_serves() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut seen = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            while !seen.windows(4).any(|end| end == b"\r\n\r\n") {
+                let read = socket.read(&mut chunk).await.unwrap();
+                assert!(read > 0, "the request ended early");
+                seen.extend_from_slice(&chunk[..read]);
+            }
+            let body = r#"{"data":[{"id":"moonshotai/kimi-k3"},{"id":"new/model","context_length":4096}]}"#;
+            let answer = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(answer.as_bytes()).await.unwrap();
+            String::from_utf8(seen).unwrap().to_ascii_lowercase()
+        });
+        let models = discover_models_with_catalog(
+            gmi_request(Some(base), Some("test-key")),
+            None,
+            Some(gmi_catalog()),
+        )
+        .await
+        .unwrap();
+        let request = server.await.unwrap();
+        assert!(request.starts_with("get /v1/models "));
+        assert!(request.contains("authorization: bearer test-key"));
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].name.as_deref(), Some("Kimi K3"));
+        assert_eq!(models[0].context_window, Some(1_048_576.0));
+        assert_eq!(models[1].id, "new/model");
     }
 
     /// Live endpoint proof for the NVIDIA NIM OpenAI-compatible listing. Run
