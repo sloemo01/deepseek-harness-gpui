@@ -180,12 +180,74 @@ struct FirstPromptTitleProvider {
     llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
 }
 
+/// Why one title call gave no title.
+#[derive(Debug)]
+struct TitleCallFailure {
+    message: String,
+    /// The provider called the request invalid (HTTP 400), so another
+    /// reasoning effort may work.
+    refused: bool,
+}
+
+impl From<dsh_core_agent_loop::Failure> for TitleCallFailure {
+    fn from(failure: dsh_core_agent_loop::Failure) -> Self {
+        // The OpenAI-compatible routes report the status only as the start of
+        // the message ("400: {...}").
+        let status = failure.provider.status;
+        let refused = status == Some(400)
+            || status.is_none()
+                && failure.message.strip_prefix("400").is_some_and(|rest| rest.starts_with([' ', ':']));
+        Self { refused, message: failure.message }
+    }
+}
+
+impl From<&str> for TitleCallFailure {
+    fn from(message: &str) -> Self {
+        Self { message: message.to_owned(), refused: false }
+    }
+}
+
+/// The reasoning efforts to ask with in turn: the route's lowest, then its
+/// lowest one that thinks. GMI Cloud has refused some requests with the first.
+fn title_efforts(supported: &[String]) -> Vec<Option<String>> {
+    let thinking = supported.iter().find(|effort| *effort != "off");
+    let mut efforts = vec![supported.first().cloned()];
+    efforts.extend(thinking.cloned().map(Some));
+    efforts.dedup();
+    efforts
+}
+
+/// Ask with each effort until one call gives a title or fails for a reason
+/// another effort does not change. The error names every call made.
+async fn first_accepted<Answer>(
+    efforts: Vec<Option<String>>,
+    mut ask: impl FnMut(Option<String>) -> Answer,
+) -> Result<String, String>
+where
+    Answer: Future<Output = Result<String, TitleCallFailure>>,
+{
+    let mut failures = Vec::new();
+    for effort in efforts {
+        let asked = effort.clone().unwrap_or_else(|| "no effort".to_owned());
+        match ask(effort).await {
+            Ok(title) => return Ok(title),
+            Err(failure) => {
+                failures.push(format!("{} ({asked})", failure.message));
+                if !failure.refused {
+                    break;
+                }
+            }
+        }
+    }
+    Err(failures.join("; then "))
+}
+
 impl FirstPromptTitleProvider {
-    /// The route's least-supported reasoning effort (`efforts[0]`), or `None`
-    /// when no runtime is attached or the model has no reasoning controls.
-    async fn first_reasoning_effort(&self, route: &(String, String)) -> Result<Option<String>, String> {
+    /// The route's reasoning efforts, lowest first. Empty when no runtime is
+    /// attached or the model has no reasoning controls.
+    async fn supported_efforts(&self, route: &(String, String)) -> Result<Vec<String>, String> {
         let Some(llm) = self.llm.get() else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let info = llm
             .resolve_model_info(&route.0, &route.1, None)
@@ -193,7 +255,8 @@ impl FirstPromptTitleProvider {
             .map_err(|error| format!("session-title-llm: {}", error.failure.message))?;
         Ok(info
             .reasoning
-            .and_then(|reasoning| reasoning.efforts.first().map(|effort| effort.id.clone())))
+            .map(|reasoning| reasoning.efforts.iter().map(|effort| effort.id.clone()).collect())
+            .unwrap_or_default())
     }
 
     /// Record the exact auxiliary request before dispatch, mirroring the
@@ -243,7 +306,7 @@ impl FirstPromptTitleProvider {
         input: &str,
         session_id: &str,
         reasoning_effort: Option<String>,
-    ) -> Result<String, String> {
+    ) -> Result<String, TitleCallFailure> {
         use dsh_core_agent_loop::{
             FinishReason as LoopFinish, ModelMessage, ModelRequest, ModelRoute, RequestHeader,
             StepPosition, StreamChunk,
@@ -258,7 +321,7 @@ impl FirstPromptTitleProvider {
         let prepared = model
             .prepare(&route, &cancellation)
             .await
-            .map_err(|failure| format!("session-title-llm: {}", failure.message))?;
+            .map_err(TitleCallFailure::from)?;
         let message = |role, text: &str| {
             ModelMessage::from(dsh_core::events::Message {
                 role,
@@ -283,15 +346,15 @@ impl FirstPromptTitleProvider {
         };
         let mut stream = prepared
             .stream(request, cancellation)
-            .map_err(|failure| format!("session-title-llm: {}", failure.message))?;
+            .map_err(TitleCallFailure::from)?;
         use futures::StreamExt;
         let mut text = String::new();
         let mut finish = None;
         while let Some(chunk) = stream.next().await {
-            match chunk.map_err(|failure| format!("session-title-llm: {}", failure.message))? {
+            match chunk.map_err(TitleCallFailure::from)? {
                 StreamChunk::TextDelta { text: delta, .. } => text.push_str(&delta),
                 StreamChunk::ToolCallDelta { .. } => {
-                    return Err("session-title-llm: title output must contain text only".to_owned());
+                    return Err("title output must contain text only".into());
                 }
                 StreamChunk::Finish { reason, .. } => {
                     finish = Some(reason);
@@ -302,10 +365,10 @@ impl FirstPromptTitleProvider {
         }
         match finish {
             Some(LoopFinish::Stop) | None => Ok(text),
-            Some(LoopFinish::MaxTokens) => {
-                Err("session-title-llm: title output reached maxOutputTokens".to_owned())
-            }
-            Some(_) => Err("session-title-llm: title output must contain text only".to_owned()),
+            Some(LoopFinish::MaxTokens) => Err("title output reached maxOutputTokens".into()),
+            // The oracle's `terminalFinish` rethrows the failure itself.
+            Some(LoopFinish::Error { failure } | LoopFinish::Aborted { failure }) => Err(failure.into()),
+            Some(_) => Err("title output must contain text only".into()),
         }
     }
 
@@ -342,25 +405,26 @@ impl FirstPromptTitleProvider {
         };
         let system = system_prompt(&self.config);
         let seqs = message_seqs_of(first);
-        let reasoning_effort = self.first_reasoning_effort(&route).await?;
-        self.record_request(
-            &request.session.id(),
-            &seqs,
-            &route.0,
-            &route.1,
-            &system,
-            &input,
-            reasoning_effort.as_deref(),
-        );
-        request.signal.throw_if_aborted().map_err(|error| error.0)?;
+        let efforts = title_efforts(&self.supported_efforts(&route).await?);
+        let session_id = request.session.id();
+        let record = |effort: Option<&str>| {
+            self.record_request(&session_id, &seqs, &route.0, &route.1, &system, &input, effort);
+        };
 
         if let Some(model) = self.model.get().cloned() {
-            let output = tokio::time::timeout(
-                Duration::from_millis(self.config.timeout_ms),
-                self.run_adapter(model, &route, &system, &input, &request.session.id(), reasoning_effort),
-            )
-            .await
-            .map_err(|_| "session-title-llm: SESSION_TITLE_TIMEOUT".to_owned())??;
+            let (route, system, input, session_id) = (&route, &system, &input, &session_id);
+            let answer = first_accepted(efforts, |effort| {
+                let model = model.clone();
+                record(effort.as_deref());
+                async move {
+                    request.signal.throw_if_aborted().map_err(|error| TitleCallFailure::from(error.0.as_str()))?;
+                    self.run_adapter(model, route, system, input, session_id, effort).await
+                }
+            });
+            let output = tokio::time::timeout(Duration::from_millis(self.config.timeout_ms), answer)
+                .await
+                .map_err(|_| "session-title-llm: SESSION_TITLE_TIMEOUT".to_owned())?
+                .map_err(|error| format!("session-title-llm: {error}"))?;
             request.signal.throw_if_aborted().map_err(|error| error.0)?;
             let title = normalize_session_title(&title_from_output(&output), usize::MAX);
             if title.is_empty() {
@@ -371,12 +435,14 @@ impl FirstPromptTitleProvider {
                 message_seqs: seqs,
                 model: Some(
                     dsh_session_session_title::units::u037c::SessionTitleModelIdentity {
-                        provider: route.0,
-                        model: route.1,
+                        provider: route.0.clone(),
+                        model: route.1.clone(),
                     },
                 ),
             });
         }
+        record(efforts[0].as_deref());
+        request.signal.throw_if_aborted().map_err(|error| error.0)?;
         let resolved_key = self
             .api_keys
             .resolve_api_key(COMPLETIONS_API_KEY_ENV)
@@ -996,6 +1062,41 @@ mod tests {
             .expect("rename");
         assert_eq!(renamed.title, "My pinned title");
         assert!(service.on_user_message(&session, 10).is_none());
+    }
+
+    #[test]
+    fn a_title_is_asked_for_with_the_lowest_effort_and_then_with_thinking() {
+        let asked = |ids: &[&str]| title_efforts(&ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>());
+        let effort = |id: &str| Some(id.to_owned());
+        assert_eq!(asked(&["off", "low", "high"]), [effort("off"), effort("low")]);
+        assert_eq!(asked(&["low", "high"]), [effort("low")], "the same call is not made twice");
+        assert_eq!(asked(&["off"]), [effort("off")]);
+        assert_eq!(asked(&[]), [None]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_title_call_gives_way_to_the_next_effort() {
+        let efforts = || vec![Some("off".to_owned()), Some("low".to_owned())];
+        let failure = |message: &str| TitleCallFailure::from(dsh_core_agent_loop::Failure::new("PROVIDER", message));
+        // As GMI Cloud's answer arrives, without a status of its own.
+        let refused = || failure(r#"400: {"message":"The model or service ID does not exist."}"#);
+        assert!(refused().refused);
+        assert!(!failure("4000 tokens are left").refused);
+        assert!(!failure("503 status code (no body)").refused);
+
+        let asked = std::cell::RefCell::new(Vec::new());
+        let title = first_accepted(efforts(), |effort| {
+            let answer = if effort.as_deref() == Some("off") { Err(refused()) } else { Ok("Title".to_owned()) };
+            asked.borrow_mut().push(effort);
+            std::future::ready(answer)
+        });
+        assert_eq!(title.await.unwrap(), "Title");
+        assert_eq!(asked.take(), efforts());
+
+        let failed = first_accepted(efforts(), |_| std::future::ready(Err("offline".into())));
+        assert_eq!(failed.await.unwrap_err(), "offline (off)", "another effort does not help here");
+        let failed = first_accepted(efforts(), |_| std::future::ready(Err(failure("400: no"))));
+        assert_eq!(failed.await.unwrap_err(), "400: no (off); then 400: no (low)");
     }
 
     #[tokio::test]
