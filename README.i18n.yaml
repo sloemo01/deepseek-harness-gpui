@@ -2,33 +2,60 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
-/deepseek-harness:
-  en: f68c4f080ce55ff2
-  zh: 88a76d7f7f0b260e
-/deepseek-harness/developer-preview:
-  en: 4ef4d8a71ac143f0
-  zh: 1bfc3149ba8e5543
-/deepseek-harness/run:
-  en: 4e0248e4c6474fc6
-  zh: eb2fb8d78c7d6bc0
-/deepseek-harness/run/run-from-npm:
-  en: e22005cd42e6cbad
-  zh: 0f536f4208df1d60
-/deepseek-harness/run/run-from-source:
-  en: 819e3f7c144d0d64
-  zh: de815f040975dba7
-/deepseek-harness/community-and-support:
-  en: 20acf6451fdc869b
-  zh: d06246dd019ecef7
-/deepseek-harness/contributing:
-  en: cabc2d3e9f8898bd
-  zh: 83b6d238bae29ce3
-/deepseek-harness/development:
-  en: 803ca2b11b497bed
-  zh: 8b4071eb0e7783ef
-/deepseek-harness/citation:
-  en: 6704e9e5a8d49a91
-  zh: 85c9cdd8d56f8e9d
-/deepseek-harness/license:
+/deepseek-harness-gpui-rewrite:
+  en: 1eb2c8f537d1a5c1
+  zh: 8a05db5fed169a6f
+/deepseek-harness-gpui-rewrite/what-this-is:
+  en: f94896bae06a6c34
+  zh: 821314871150340e
+/deepseek-harness-gpui-rewrite/the-product-plan:
+  en: 9b5feb94d67d0817
+  zh: d6200616271b16f1
+/deepseek-harness-gpui-rewrite/the-plugin-problem-measured:
+  en: 9c4c3224b80713de
+  zh: ebdb7b85c746c31e
+/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states:
+  en: 5bdf9cd6c331de24
+  zh: 4acbc20d8788219c
+/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/install-time-classification:
+  en: df14cdaf32d6c34a
+  zh: 982001ff06e55553
+/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/three-render-tiers:
+  en: 479480df79288779
+  zh: d950a1de56d65af5
+/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/three-state-per-region-ownership:
+  en: d419c0a4d511d2f2
+  zh: f2243a55dab98fcb
+/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/installed-mounted-running:
+  en: 736c2ecbff133e24
+  zh: a9f976a429674bb8
+/deepseek-harness-gpui-rewrite/performance-engineering:
+  en: ce2f54067d7ce938
+  zh: a282be8d476dba8a
+/deepseek-harness-gpui-rewrite/memory-engineering:
+  en: ee9add6f59b6b13e
+  zh: 3d76602811314b6e
+/deepseek-harness-gpui-rewrite/correctness-engineering-the-zero-bug-mandate:
+  en: 29c45381ed35efdf
+  zh: ebf71d72f7cd4bd7
+/deepseek-harness-gpui-rewrite/how-the-engineering-differs-from-the-oracle:
+  en: dffb18c0d3776a41
+  zh: 03dfbf57ee8f4e65
+/deepseek-harness-gpui-rewrite/engineering-notebook:
+  en: 0f9f27e318db9a0c
+  zh: 701aa858c3129371
+/deepseek-harness-gpui-rewrite/what-works-today:
+  en: e408ada096a6ba3f
+  zh: 5cc316e9df632eab
+/deepseek-harness-gpui-rewrite/what-is-not-done-yet:
+  en: 41152e4cc77707df
+  zh: 7aa478fe01e82168
+/deepseek-harness-gpui-rewrite/documentation:
+  en: 56e2a182aa934cfe
+  zh: ed4e0712b786933c
+/deepseek-harness-gpui-rewrite/original-project:
+  en: 2b345423f5299598
+  zh: 4830f473df93227b
+/deepseek-harness-gpui-rewrite/license:
   en: 926995344fc1c72b
-  zh: c92fab5abf85932f
+  zh: da75ec0372fc69d6
