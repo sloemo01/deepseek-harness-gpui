@@ -1,8 +1,6 @@
 //! Native (macOS) implementations of the platform API.
 
-#[cfg(target_os = "macos")]
-use std::cell::Cell;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 use std::time::Instant;
 

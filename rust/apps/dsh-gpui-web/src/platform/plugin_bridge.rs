@@ -23,10 +23,12 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", windows)))]
 use dsh_client_ui_sidebar_browser::units::u169b::webkit::{Event, WebKit as PageView, holes};
 #[cfg(target_arch = "wasm32")]
 use super::plugin_frame_web::{Event, PageFrame as PageView, holes};
+#[cfg(windows)]
+use super::plugin_frame_windows::{Event, PageView, holes};
 use gpui::{Bounds, HitboxBehavior, IntoElement, ParentElement, Pixels, Styled, div, px};
 
 use crate::app::plugin_bridge::{
@@ -37,7 +39,7 @@ use crate::app::plugin_bridge::{
 mod code_blocks;
 mod full_page;
 mod known_sections;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", windows)))]
 mod page_host;
 pub(crate) use full_page::{
     Failure, Notice, OpenChat, PLUGIN_CHOICES, answers_approvals, choices_with, plugin_page, set_in_use, take_notice, take_open_chat, warn_about_files, warned_about_files,
@@ -861,6 +863,13 @@ pub(crate) fn observe_first_frame(window: &mut gpui::Window) {
 }
 
 /// Mount the hidden runtime web view once.
+#[cfg(windows)]
+pub(crate) fn ensure_mounted() {
+    static REPORTED: std::sync::Once = std::sync::Once::new();
+    REPORTED.call_once(|| log::warn!("plugin pages are not available on Windows yet"));
+}
+
+#[cfg(not(windows))]
 pub(crate) fn ensure_mounted() {
     if !page_allowed() {
         MOUNT_WANTED.store(true, Ordering::Relaxed);
@@ -1454,7 +1463,7 @@ fn fingerprint() -> u64 {
 }
 
 /// The page's process ended, and its content with it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", windows)))]
 fn page_ended() {
     /// Times it may end within `WINDOW` milliseconds and be mounted again; past
     /// that a plugin most likely ends it each time.
@@ -1479,6 +1488,12 @@ fn page_ended() {
     }
 }
 
+#[cfg(windows)]
+fn runtime_event(event: Event) {
+    match event {}
+}
+
+#[cfg(not(windows))]
 fn runtime_event(event: Event) {
     match event {
         #[cfg(not(target_arch = "wasm32"))]

@@ -76,6 +76,8 @@ pub(crate) use voice::VoicePage;
 pub(crate) mod plugin_bridge;
 #[cfg(target_arch = "wasm32")]
 mod plugin_frame_web;
+#[cfg(windows)]
+mod plugin_frame_windows;
 pub(crate) mod plugin_index;
 pub(crate) mod plugin_theme;
 #[cfg(target_os = "macos")]
