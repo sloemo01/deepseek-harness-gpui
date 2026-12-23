@@ -3933,12 +3933,24 @@ pub(super) fn model_chip(
         for group in groups.iter().filter(|_| pane == ModelMenuPane::Models) {
             menu = menu.child(
                 div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
                     .px(px(8.0))
                     .pt(px(6.0))
                     .pb(px(2.0))
                     .text_size(px(12.0))
                     .line_height(px(18.0))
                     .text_color(p.alias_label_tertiary)
+                    .when_some(dsh_ui_prelude::assets::provider_logo(&group.id, &group.name), |row, path| {
+                        row.child(
+                            gpui::svg()
+                                .path(path)
+                                .flex_none()
+                                .size(px(14.0))
+                                .text_color(p.alias_label_secondary),
+                        )
+                    })
                     .child(group.name.clone()),
             );
             for option in &group.models {

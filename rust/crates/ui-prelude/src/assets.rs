@@ -28,6 +28,32 @@ pub const BRAND_FONTS: &[(&str, &[u8])] = &[
     ),
 ];
 
+/// Single-colour provider marks from `@lobehub/icons-static-svg` 1.107.0 (MIT),
+/// served at `providers/<name>.svg` and drawn as masks in the text colour.
+pub const PROVIDER_LOGOS: &[(&str, &[u8])] = &[(
+    "providers/gmicloud.svg",
+    include_bytes!("../assets/providers/gmicloud.svg"),
+)];
+
+/// Words that name a provider, and the served path of its mark.
+const PROVIDER_LOGO_WORDS: &[(&[&str], &str)] = &[(
+    &["gmi-cloud", "gmicloud", "gmi cloud"],
+    "providers/gmicloud.svg",
+)];
+
+/// The served path of the mark for a provider, from words in its id or name.
+/// Provider ids are chosen by the user, so a custom route matches too.
+pub fn provider_logo(id: &str, name: &str) -> Option<&'static str> {
+    let id = id.to_lowercase();
+    let name = name.to_lowercase();
+    PROVIDER_LOGO_WORDS.iter().find_map(|(words, path)| {
+        words
+            .iter()
+            .any(|word| id.contains(word) || name.contains(word))
+            .then_some(*path)
+    })
+}
+
 /// Raster/vector product artwork whose bytes must survive the Rust rewrite exactly.
 /// Paths are stable native asset keys; values are the oracle files from the
 /// TypeScript client packages.
@@ -162,6 +188,7 @@ impl AssetSource for DshAssets {
             .or_else(|| {
                 STATIC_ASSETS
                     .iter()
+                    .chain(PROVIDER_LOGOS)
                     .find(|(p, _)| *p == path)
                     .map(|(_, bytes)| Cow::Borrowed(*bytes))
             }))
@@ -180,6 +207,7 @@ impl AssetSource for DshAssets {
         all.push(FISH_LOGO_ASSET.into());
         all.extend(BRAND_FONTS.iter().map(|(p, _)| SharedString::from(*p)));
         all.extend(STATIC_ASSETS.iter().map(|(p, _)| SharedString::from(*p)));
+        all.extend(PROVIDER_LOGOS.iter().map(|(p, _)| SharedString::from(*p)));
         Ok(all.into_iter().filter(|p| p.starts_with(path)).collect())
     }
 }
@@ -213,6 +241,25 @@ pub fn register_brand_fonts(cx: &mut App) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gmi_cloud_gets_its_mark_by_id_or_name() {
+        let mark = Some("providers/gmicloud.svg");
+        assert_eq!(provider_logo("gmi-cloud", "GMI Cloud"), mark);
+        assert_eq!(provider_logo("my-route", "gmi cloud"), mark);
+        assert_eq!(provider_logo("my-box", "Home server"), None);
+    }
+
+    #[test]
+    fn every_provider_mark_is_served() {
+        for (_, path) in PROVIDER_LOGO_WORDS {
+            let served = DshAssets::new().load(path).unwrap();
+            assert!(
+                served.is_some_and(|bytes| bytes.starts_with(b"<svg")),
+                "{path}"
+            );
+        }
+    }
 
     #[test]
     fn brand_fonts_decode_to_sfnt_before_registration() {
