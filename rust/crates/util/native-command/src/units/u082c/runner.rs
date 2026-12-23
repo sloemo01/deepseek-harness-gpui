@@ -261,7 +261,7 @@ fn exit_error(
 }
 
 #[cfg(unix)]
-fn terminate_child_like_execfile(child: &dsh_prelude::tokio::process::Child) {
+fn terminate_child_like_execfile(child: &mut dsh_prelude::tokio::process::Child) {
     unsafe extern "C" {
         fn kill(pid: i32, signal: i32) -> i32;
     }
@@ -272,7 +272,7 @@ fn terminate_child_like_execfile(child: &dsh_prelude::tokio::process::Child) {
 }
 
 #[cfg(windows)]
-fn terminate_child_like_execfile(child: &dsh_prelude::tokio::process::Child) {
+fn terminate_child_like_execfile(child: &mut dsh_prelude::tokio::process::Child) {
     let _ = child.start_kill();
 }
 
@@ -385,7 +385,7 @@ pub async fn run_native_command(
             WaitOutcome::Overflow(stream)
         }
         () = signal.cancelled() => {
-            terminate_child_like_execfile(&child);
+            terminate_child_like_execfile(&mut child);
             dsh_prelude::tokio::spawn(async move {
                 let _ = child.wait().await;
             });
