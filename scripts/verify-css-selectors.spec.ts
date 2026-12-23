@@ -96,10 +96,10 @@ describe('verify-css-selectors', () => {
     expect(() => checkStylesheet('packages/client/x/src/bad.module.css', ':global(')).toThrow(/bad\.module\.css/u)
   })
 
-  it('scans repository stylesheets outside vendor', () => {
+  it('scans repository stylesheets outside vendor and the Rust port', () => {
     const files = listStylesheets(root)
     expect(files).toContain('packages/client/ui-chat/src/client/chat/ChatView.module.css')
-    expect(files.every(file => file.endsWith('.css') && !file.startsWith('vendor/'))).toBe(true)
+    expect(files.every(file => file.endsWith('.css') && !file.startsWith('vendor/') && !file.startsWith('rust/'))).toBe(true)
   })
 
   it('serializes attribute operators, values and case flags so recorded selectors stay exact', () => {

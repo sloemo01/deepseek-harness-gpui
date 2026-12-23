@@ -51,11 +51,12 @@ export interface InventoryGate<T extends InventoryFinding> {
 /**
  * Whether a repository path belongs to an inventory gate's corpus.
  * @param file - repository-relative path with forward slashes.
- * @returns `true` for first-party source outside vendored code and frozen archived notes.
+ * @returns `true` for first-party source outside vendored code, the Rust port, and frozen archived notes.
  */
 export function isInventorySource(file: string): boolean {
   return SOURCE_EXTENSIONS.test(file)
     && !file.startsWith('vendor/')
+    && !file.startsWith('rust/')
     && !file.startsWith('.agents/notes/archived/')
 }
 

@@ -277,9 +277,10 @@ describe('maintained repository reference policy', () => {
     )
   })
 
-  it('accepts distinct organization names and excludes the frozen and vendored paths', () => {
+  it('accepts distinct organization names and excludes the frozen, vendored, and Rust port paths', () => {
     expect(findRepositoryReferences('source.md', `${organizationUrl}-tools/project`, new Set())).toEqual([])
     expect(findRepositoryReferences('vendor/project/source.md', organizationUrl, new Set())).toEqual([])
+    expect(findRepositoryReferences('rust/migration/source.md', organizationUrl, new Set())).toEqual([])
     expect(findRepositoryReferences('.agents/notes/archived/process/frozen.md', organizationUrl, new Set())).toEqual([])
     expect(findRepositoryReferences('.agents/notes/implemented/process/current.md', organizationUrl, new Set()))
       .toEqual([{ file: '.agents/notes/implemented/process/current.md', line: 1, kind: 'organization-url' }])
