@@ -104,6 +104,7 @@ pub fn provider_data(provider: &str) -> Option<ProviderData> {
             Some("https://api.individual.githubcopilot.com"),
             &[],
         ),
+        "gmi-cloud" => data(&["GMI_API_KEY"], Some("https://api.gmi-serving.com/v1"), &[]),
         "google" => data(
             &["GEMINI_API_KEY"],
             Some("https://generativelanguage.googleapis.com/v1beta"),
