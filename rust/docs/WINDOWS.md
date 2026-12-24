@@ -203,3 +203,76 @@ and registry registration. Setup and silent removal both exited with code 0.
 The program directory was removed and the fixture data survived. The build
 supports signing via a certificate store thumbprint. Without a certificate
 Windows may show a SmartScreen warning.
+
+The full isolated test installer used the development binaries and the
+production package tree. Its 290,215,862-byte setup program exited with
+code 0. The installed application opened the test project using its
+sibling Node runtime and web assets without a development runtime override.
+The test quit the desktop and ran silent uninstall. Removal returned 0,
+the application directory disappeared and the profile survived. This
+test used a disposable installation root and skipped real user registration.
+The production package uses the optimized binaries. The installer includes
+Node 22.22.0, the published 0.2.3-alpha.2 runtime and the GPUI bridge
+compiled from the archive. The Windows package tree includes native
+bindings for node-pty, sharp, koffi, sherpa-onnx, LibreOffice and
+node-addon-require-builtin. The published node-addon-system 0.1.2 offers
+POSIX flock and Linux Landlock. Windows uses its native mutex and ACL runner.
+
+## Step 9 · Performance
+
+These Windows x64 measurements used the release profile, a 1280 × 820
+native window at 100% scaling, the same local Git fixture, and a loopback
+test model. The first run in the table used an existing test profile.
+The next run reopened it. Each row represents a single run. The setup
+compiler and the disposable installation were active during some samples.
+These are warm-cache diagnostics, with no cold-machine or antivirus reset.
+
+| Run | First presented frame | Reconciled sidebar | Working set | CPU at rest |
+| --- | ---: | ---: | ---: | ---: |
+| Before repaint change | 5.386 s | 46.276 s | 678.62 MiB | 3.86% |
+| Reopen before change | 3.771 s | 16.936 s | 684.62 MiB | 10.26% |
+| Reopen with quiet windows | 3.522 s | 12.888 s | 686.05 MiB | 0.25% |
+
+The idle measurement starts 72 seconds after the ready screenshot and
+covers about 25 seconds. It adds the native desktop, Host and Node working
+sets and divides their CPU time by elapsed time, with 100% meaning one
+logical CPU. Shared pages can count more than once. The initial 12-second
+sample taken during background startup showed 145% and was excluded.
+
+The Win32 display thread previously invalidated every window every refresh
+even when GPUI was quiet. It now skips resting windows. GPUI wakes the
+window on new work and requests a paint immediately. The improved sample
+had one idle draw. Streaming and scrolling still woke the window.
+
+| Replay | Before | Quiet windows |
+| --- | ---: | ---: |
+| Streaming draw and submission p50 / p95 | 1.40 / 1.88 ms | 0.97 / 1.42 ms |
+| Streaming draw interval p50 / p95 | 14.85 / 21.72 ms | 13.95 / 21.07 ms |
+| Scroll draw and submission p50 / p95 | 1.83 / 2.52 ms | 1.35 / 1.99 ms |
+| Scroll input to presentation p50 / p95 | 13 / 19 ms | 8 / 14 ms |
+
+The replay streamed 140 paragraphs, then dispatched 60 scroll events
+with 35 ms waits. All 60 were presented. The scroll interval includes
+the scripted wait. Timing covers CPU-side submission, not GPU completion.
+Streaming intervals include quiet gaps and diagnostic screenshot captures.
+The updated run recorded 1,083 draws in the streaming interval. Its
+longest inter-draw gap was 1.54 seconds.
+
+The archived Mac startup handover reports 179.09 / 184.41 ms median/p90
+to first frame and 1,295.91 / 1,404.66 ms to shell in the instrumented
+warm cohort. The Mac frame median/p95 was 16.58 / 19.66 ms. Windows
+startup remains substantially slower. On the updated Windows run,
+3.13 seconds elapsed between requesting the window and entering the
+root view. The archived Mac marketplace report's 352.9 MiB figure
+measures Settings with an embedded Host and a missing plugin runtime.
+The Windows run uses a separate Host and a working plugin runtime.
+The two memory readings cover different workloads. The archived reference
+does not provide a matching idle CPU sample.
+
+### First-use workspace
+
+The test model initially failed in a new workspace without a Git marker.
+Node 22.22.0 returned EISDIR for the verbatim drive root during a plugin's
+upward search. The Node session mirror now uses ordinary drive paths for
+normal Windows directories, preserving special names and UNC paths. A
+test of the updated worker in an isolated cache streamed the expected reply.
