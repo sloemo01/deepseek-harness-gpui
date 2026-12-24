@@ -181,6 +181,25 @@ async fn discovery_and_verified_native_value_use_one_tree_and_no_picture() {
     assert_eq!(replay.calls.lock().unwrap().len(), 4); // Read, list, set, list.
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn a_windows_element_action_uses_the_window_that_supplied_its_token() {
+    let replay = Replay::new(|name, args| match name {
+        "get_window_state" => json!({"structuredContent":{"snapshot_id":"s1","element_count":2}}),
+        "set_value" => {
+            assert_eq!(args["pid"], 7);
+            assert_eq!(args["window_id"], 70);
+            assert_eq!(args["delivery_mode"], "background");
+            json!({"structuredContent": value_result()})
+        }
+        _ => Value::Null,
+    });
+    replay.run("get_window_state", json!({"window_id":70})).await.unwrap();
+    replay.run("set_value", json!({"pid":7,"element_token":"s1:1","value":"75"})).await.unwrap();
+    let stale = replay.run("set_value", json!({"pid":7,"element_token":"s2:1","value":"75"})).await;
+    assert!(stale.is_err());
+}
+
 #[tokio::test]
 async fn three_failed_actions_point_to_a_picture() {
     let replay = Replay::new(|name, _| match name {
@@ -201,6 +220,22 @@ async fn three_failed_actions_point_to_a_picture() {
             .to_string()
             .contains("Read it with get_window_state and picture: true")
     );
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn an_unsupported_background_action_does_not_suggest_foreground_to_the_agent() {
+    let replay = Replay::new(|name, _| match name {
+        "press_key" => json!({
+            "isError":true,
+            "structuredContent":{"code":"background_unavailable","effect":"refused"},
+            "content":[text("Retry with delivery_mode:foreground")]
+        }),
+        _ => Value::Null,
+    });
+    let error = replay.run("press_key", json!({"window_id":70,"key":"return"})).await.unwrap_err();
+    assert!(error.message.contains("take over"));
+    assert!(!error.message.contains("delivery_mode:foreground"));
 }
 
 #[tokio::test]
@@ -432,7 +467,7 @@ async fn a_new_dialog_is_read_even_after_a_verified_write() {
     replay
         .run(
             "set_value",
-            json!({ "element_token": "s1:1", "value": "75" }),
+            json!({ "window_id": 70, "element_token": "s1:1", "value": "75" }),
         )
         .await
         .unwrap();
@@ -453,7 +488,7 @@ async fn unverified_values_and_pixel_actions_still_get_evidence() {
     replay
         .run(
             "set_value",
-            json!({ "element_token": "s1:1", "value": "75" }),
+            json!({ "window_id": 70, "element_token": "s1:1", "value": "75" }),
         )
         .await
         .unwrap();
@@ -1955,6 +1990,9 @@ async fn windows_without_an_application_are_those_this_chat_may_use() {
             };
         }
         assert!(request["arguments"]["pid"].is_null());
+        assert!(request["arguments"].get("query").is_none());
+        assert!(request["arguments"].get("picture").is_none());
+        assert!(request["arguments"].get("max_elements").is_none());
         let row = |pid: i64, id: i64, title: &str| {
             let mut row = window(id);
             row["pid"] = json!(pid);
@@ -1983,7 +2021,7 @@ async fn windows_without_an_application_are_those_this_chat_may_use() {
     // What a window shows can be named instead of its application. A title
     // the chat may not read is not told apart.
     let titled = async |name: &str| {
-        let arguments = json!({ "session": "in-use", "app": name });
+        let arguments = json!({ "session": "in-use", "app": name, "picture": true, "query": "test", "max_elements": 40 });
         joined(&provider.windows_in_use("in-use", &arguments, Some(name)).await.unwrap())
     };
     let found = titled("shopping").await;

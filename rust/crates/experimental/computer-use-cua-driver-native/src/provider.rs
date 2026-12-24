@@ -450,7 +450,11 @@ impl ComputerUse {
         let mut foreground = foreground_actions(tool.name, &arguments);
         if foreground.is_some() && !crate::rollout::rollout().foreground {
             return Err(failed(
-                "Foreground control is turned off on this Mac. Use background input.".into(),
+                if cfg!(windows) {
+                    "Windows agent actions require background input. Use Take Over to interact manually."
+                } else {
+                    "Foreground control is turned off on this Mac. Use background input."
+                }.into(),
             ));
         }
         // An approval of this call alone must be used promptly.
@@ -730,7 +734,8 @@ impl ComputerUse {
         // Omission means 'background preferred' in the SDK, not strict
         // background. Explicit foreground requests are approved in call().
         if acts
-            && ![STEPS, "set_value", GESTURE].contains(&tool.name)
+            && ![STEPS, GESTURE].contains(&tool.name)
+            && (cfg!(windows) || tool.name != "set_value")
             && arguments["delivery_mode"] != "foreground"
         {
             arguments["delivery_mode"] = json!("background");
@@ -752,8 +757,16 @@ impl ComputerUse {
         if acts {
             let session = arguments["session"].as_str().expect("session set by call");
             let window = named
-                .or_else(|| self.views.lock().unwrap().window(session, pid, arguments["element_token"].as_str()?))
-                .or_else(|| before.first().map(|w| w.id));
+                .or_else(|| self.views.lock().unwrap().window(session, pid, arguments["element_token"].as_str()?));
+            // A Windows input needs a specific window. Only infer it from a
+            // token belonging to this chat and process, never from z-order.
+            #[cfg(windows)]
+            if named.is_none() && arguments["element_token"].is_string() {
+                let id = window
+                    .ok_or_else(|| failed("Read this window again before using its element token.".into()))?;
+                arguments["window_id"] = json!(id);
+            }
+            let window = window.or_else(|| before.first().map(|w| w.id));
             if let (Some(call), Some(id)) = (call, window)
                 && before.iter().any(|w| w.id == id && w.on_screen)
             {
@@ -942,6 +955,15 @@ impl ComputerUse {
         });
         let mut content = if failed_action {
             let mut message = joined(answer["content"].as_array().map_or(&[], Vec::as_slice));
+            #[cfg(windows)]
+            if answer["structuredContent"]["code"] == "background_unavailable"
+                && answer["structuredContent"]["effect"] == "refused"
+            {
+                message = format!(
+                    "{} could not run in the background. Windows agent actions cannot use foreground input. Check the window and use a supported control or ask the user to take over.",
+                    tool.title
+                );
+            }
             if let Some(window) = tried {
                 message.push_str(&self.prompt_place(window, &message).await);
             }
@@ -1114,8 +1136,12 @@ impl ComputerUse {
         titled: Option<&str>,
     ) -> Result<Vec<Value>, HarnessError> {
         let titled = titled.map(|name| (name, name.trim().to_lowercase()));
-        let mut request = arguments.clone();
-        request.as_object_mut().expect("validated tool arguments").remove("app");
+        // A failed window read can arrive here with picture, query and other
+        // read options that are invalid for the window listing tool.
+        let mut request = json!({"session": arguments["session"]});
+        if let Some(on_screen) = arguments.get("on_screen_only") {
+            request["on_screen_only"] = on_screen.clone();
+        }
         let mut answer = self.driver("list_windows", &request).await?;
         let Value::Array(rows) = answer["structuredContent"]["windows"].take() else {
             return Err(failed("The windows could not be listed.".into()));
