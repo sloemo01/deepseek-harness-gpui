@@ -24,8 +24,8 @@ pub(crate) use events::{Button, Input, Phase, Raw, Target};
 
 use crate::transport::Mux;
 
-/// What the Mac lets a Live View do. The parts its Rollout names.
-#[derive(Clone, Copy, Default)]
+/// Live View capabilities advertised by the connected Host.
+#[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Rollout {
     pub preview: bool,
     pub manual: bool,
@@ -214,11 +214,15 @@ fn hear(session: &str, mut said: Value) {
     let can = |name: &str| said["can"][name] == true;
     let can = Rollout {
         preview: can("preview"),
-        manual: can("manual") && !cfg!(windows),
+        manual: can("manual"),
         follow: can("follow"),
         stream: can("stream"),
     };
-    STATE.with_borrow_mut(|state| state.can = can);
+    let capabilities_changed = STATE.with_borrow_mut(|state| {
+        let previous = state.can;
+        state.can = can;
+        previous != can
+    });
     let differs = with_link(session, |link| {
         let before = link.shown();
         link.target = Target::parse(&said["target"]);
@@ -227,7 +231,7 @@ fn hear(session: &str, mut said: Value) {
         }
         link.shown() != before
     });
-    if differs == Some(true) {
+    if capabilities_changed || differs == Some(true) {
         changed();
     }
 }
