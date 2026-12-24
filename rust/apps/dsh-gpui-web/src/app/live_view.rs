@@ -873,7 +873,8 @@ impl Hero {
                     })),
             )
             .when(target.paused, |bar| bar.child(text_button(Label::Resume, ButtonKind::Primary, true)))
-            .when(screen.is_some() && !manual && elsewhere.is_none(), |bar| {
+            .when(screen.is_some() && !manual && elsewhere.is_none()
+                && (!cfg!(windows) || rollout().manual), |bar| {
                 bar.child(text_button(Label::TakeOver, ButtonKind::Toolbar, ready && !target.busy))
             })
             .child(

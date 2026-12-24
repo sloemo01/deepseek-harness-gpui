@@ -172,6 +172,14 @@ follow stream and a separate, capture-only request for the selected window.
 - The native provider suite passed 136 tests with one ignored. Windows
   checks refusal of manual takeover. Tests that need foreground controls
   run on platforms supporting those controls.
+- The optimized desktop registered eight computer-use tools with the
+  test model. The application approval card named the isolated test
+  executable. A session-only grant through the desktop UI returned both
+  the fixture's accessibility text and an image to the test model. The
+  eye button opened the same fixture inside the native chat. These checks
+  used the optimized desktop and the development build of the helper.
+  The Windows toolbar hides Take Over because the Windows provider
+  currently supports viewing and background agent input only.
 
 ## Step 8 · Per-user setup
 
