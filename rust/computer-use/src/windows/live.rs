@@ -40,9 +40,11 @@ impl Replacement {
         // An occluded browser may keep returning the last published UIA
         // value until it repaints. Accept that value or our last write,
         // but stop on a different value or a different field.
-        if self.field != current.field
-            || (self.value != current.value && self.observed != current.value)
-        {
+        let delayed = !self.selected
+            && self.value.starts_with(&current.value)
+            && (!self.value.starts_with(&self.observed)
+                || current.value.len() >= self.observed.len());
+        if self.field != current.field || (self.observed != current.value && !delayed) {
             return Err("The field changed. Click it again before typing.".into());
         }
         self.observed = current.value;
@@ -335,6 +337,10 @@ mod tests {
         replacement.insert(&field, "A").unwrap();
         replacement.insert(&field, "B").unwrap();
         assert_eq!(replacement.value, "AB");
+        let mut lagging = field.clone();
+        lagging["value"] = json!("A");
+        replacement.insert(&lagging, "C").unwrap();
+        assert_eq!(replacement.value, "ABC");
     }
 
     #[test]
