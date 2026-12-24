@@ -961,6 +961,16 @@ impl PluginManager {
     pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
         let rows = self.composed_profile_rows()?;
         let inventory = self.inventory_entries();
+        // The Windows desktop supplies ui-cua in its embedded Web bundle.
+        // The installed npm bundle has no corresponding declaration. Only
+        // accept the unique built-in entry, never a conflicting profile row.
+        #[cfg(windows)]
+        let desktop_cua = std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").is_some()
+            && inventory.iter().filter(|item| {
+                item.entry_id.rsplit(':').next() == Some("ui-cua")
+            }).count() == 1;
+        #[cfg(not(windows))]
+        let desktop_cua = false;
         Ok(inventory
             .into_iter()
             .map(|mut entry| {
@@ -976,6 +986,15 @@ impl PluginManager {
                 if self.config.protected_plugins.contains(&entry.module_name) {
                     entry.read_only_reason = Some(ReadOnlyReason::ManagementRequired);
                     entry.patch_id = None;
+                } else if desktop_cua && runtime_id == "ui-cua"
+                    && entry.module_name == "@deepseek-ai/dsh-cua"
+                    && candidates.len() <= 1
+                    && candidates.first().is_none_or(|row| {
+                        row.get("name").is_none_or(|name| name == &entry.module_name)
+                    })
+                {
+                    entry.patch_id = Some(runtime_id.into());
+                    entry.read_only_reason = None;
                 } else if candidates.len() != 1
                     || candidates[0].get("name").and_then(Value::as_str)
                         != Some(entry.module_name.as_str())
@@ -4192,6 +4211,7 @@ print("added dsh-plugin-bad")
 
     // ---- Oracle-parity tests: install lifecycle (items 1-3) ----
 
+    #[cfg(unix)]
     fn write_executable(root: &tempfile::TempDir, name: &str, body: &str) -> std::path::PathBuf {
         use std::os::unix::fs::PermissionsExt;
         let script = root.path().join(name);
@@ -4205,6 +4225,7 @@ print("added dsh-plugin-bad")
     const NOOP_PNPM: &str = "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n";
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn hmr_reinstall_is_refused_before_pnpm_runs() {
         let (root, mut config) = fixture();
         config.hmr = true;
@@ -4266,6 +4287,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn successful_run_without_dependency_change_is_ambiguous_and_restored() {
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
@@ -4291,6 +4313,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn run_that_drops_dependencies_is_ambiguous_and_restores_them() {
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
@@ -4319,6 +4342,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn repeated_installation_without_hmr_uses_the_saved_dependency() {
         let (root, mut config) = fixture();
         config.hmr = false;
@@ -4365,6 +4389,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn failed_run_restores_manifest_and_lockfile_across_registry_attempts() {
         let (root, mut config) = fixture();
         // Two public registries answer in order, so the run happens twice.
@@ -4428,6 +4453,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn preexisting_lockfile_bytes_survive_a_failed_run() {
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
@@ -4457,6 +4483,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn cancelling_a_run_restores_the_profile_files() {
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
@@ -4596,6 +4623,7 @@ print("added dsh-plugin-bad")
         }
     }
 
+    #[cfg(unix)]
     fn git_probe_fixture() -> (tempfile::TempDir, PluginManagerConfig, std::path::PathBuf) {
         let (root, mut config) = fixture();
         let log = root.path().join("argv.json");
@@ -4609,6 +4637,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn self_hosted_git_installs_over_ssh_when_only_ssh_reads() {
         let (_root, config, log) = git_probe_fixture();
         let probe = Arc::new(MappingProbe {
@@ -4638,6 +4667,7 @@ print("added dsh-plugin-bad")
     }
 
     #[dsh_prelude::tokio::test]
+    #[cfg(unix)]
     async fn self_hosted_git_keeps_https_when_https_reads() {
         let (_root, config, log) = git_probe_fixture();
         let probe = Arc::new(MappingProbe {

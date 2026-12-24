@@ -300,7 +300,10 @@ pub fn compose(
 /// inside a Loader group gated on the `cuaEnabled` service the `ui-cua` row
 /// provides; DSH composes them as plain rows, and each composition of a
 /// profile tree applies this gate.
-const COMPUTER_USE_ROWS: [&str; 2] = ["cua-provider-registry", "cua-macos"];
+#[cfg(not(windows))]
+const COMPUTER_USE_ROWS: &[&str] = &["cua-provider-registry", "cua-macos"];
+#[cfg(windows)]
+const COMPUTER_USE_ROWS: &[&str] = &["cua-provider-registry", "cua-macos", "cua-windows"];
 
 /// Disable [`COMPUTER_USE_ROWS`] when Computer Use is switched off: the
 /// composed `ui-cua` row sets `enabled: false`, or the row itself is disabled.
@@ -350,12 +353,16 @@ mod tests {
             json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua"}),
             json!({"id": "cua-provider-registry", "name": "@deepseek-ai/dsh-computer-use"}),
             json!({"id": "cua-macos", "name": "@deepseek-ai/dsh-cua-macos"}),
+            #[cfg(windows)]
+            json!({"id": "cua-windows", "name": "@deepseek-ai/dsh-cua-windows"}),
         ];
         let on = compose(rows.clone(), Vec::new(), |_, _| {}).unwrap();
         assert!(on.entries[1].get("disabled").is_none());
         let off = compose(rows, vec![json!({"id": "ui-cua", "config": {"enabled": false}})], |_, _| {}).unwrap();
         assert_eq!(off.entries[1]["disabled"], json!(true));
         assert_eq!(off.entries[2]["disabled"], json!(true));
+        #[cfg(windows)]
+        assert_eq!(off.entries[3]["disabled"], json!(true));
         let removed = compose(
             vec![
                 json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua", "config": {"enabled": true}}),

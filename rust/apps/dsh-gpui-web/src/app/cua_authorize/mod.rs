@@ -664,11 +664,16 @@ impl Hero {
         let observed = system.value.clone();
         let application = model::launch_application(&system).cloned();
 
-        // Guidance and the oracle's Windows helper instructions.
+        // The native Windows installer already contains the helper.
         let mut guidance: Vec<AnyElement> = vec![body(copy(locale, locales::keys::PREVIEW_NOTICE), cx)];
+        #[cfg(not(windows))]
         if windows {
             guidance.push(body(copy(locale, locales::keys::WINDOWS_HELPER_BUILD), cx));
             guidance.push(body(copy(locale, locales::keys::WINDOWS_HELPER_PATH), cx));
+        }
+        #[cfg(windows)]
+        if windows {
+            guidance.push(body(copy(locale, "windowsLiveView"), cx));
         }
 
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -754,9 +759,23 @@ impl Hero {
             }
         }
 
+        #[cfg(not(windows))]
         if windows {
             // Without the engine row the first separator has nothing above it.
             rows.remove(0);
+        }
+        #[cfg(windows)]
+        if windows {
+            let status = if system.error.is_none() && observed.is_some() {
+                copy(locale, locales::keys::AVAILABLE)
+            } else {
+                copy(locale, locales::keys::UNKNOWN)
+            };
+            rows.insert(0, permission_row(
+                body(copy(locale, locales::keys::ENGINE_TITLE), cx),
+                status_text(status, cx),
+                cx,
+            ));
         }
 
         let hint = match observed {

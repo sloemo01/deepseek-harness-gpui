@@ -128,6 +128,22 @@ pub fn get_with(locale: Locale, key: &'static str, args: &[(&str, &str)]) -> Str
 
 /// Every message of every shipped locale.
 const TABLE: &[(&str, &str, &str)] = &[
+    #[cfg(windows)]
+    ("en", "windowsLiveView", "Open Live View from a computer-use step. Take Over pauses the agent so you can click, drag, scroll or type in the approved window. Resume returns control to the agent. Stop ends the task."),
+    #[cfg(windows)]
+    ("zh", "windowsLiveView", "从电脑操作步骤打开实时视图。接管会暂停智能体，让你在已授权的窗口中点击、拖动、滚动或输入文字。继续会将控制权交还给智能体。停止会结束任务。"),
+    #[cfg(windows)]
+    ("ja", "windowsLiveView", "コンピューター操作のステップからライブビューを開きます。操作を引き継ぐとエージェントが一時停止し、許可したウィンドウでクリック、ドラッグ、スクロール、文字入力ができます。再開で操作をエージェントに戻し、停止でタスクを終了します。"),
+    #[cfg(windows)]
+    ("de", "windowsLiveView", "Öffnen Sie die Live-Ansicht in einem Schritt der Computersteuerung. Übernehmen pausiert den Agenten. Sie können im freigegebenen Fenster klicken, ziehen, scrollen und tippen. Fortsetzen gibt die Kontrolle zurück. Stopp beendet die Aufgabe."),
+    #[cfg(windows)]
+    ("es", "windowsLiveView", "Abre la vista en directo desde un paso de uso del ordenador. Tomar el control pausa al agente para que puedas hacer clic, arrastrar, desplazarte o escribir en la ventana autorizada. Reanudar devuelve el control al agente. Detener termina la tarea."),
+    #[cfg(windows)]
+    ("fr", "windowsLiveView", "Ouvrez la vue en direct depuis une étape de contrôle de l’ordinateur. Prendre la main met l’agent en pause pour vous permettre de cliquer, glisser, faire défiler ou saisir du texte dans la fenêtre autorisée. Reprendre rend la main à l’agent. Arrêter termine la tâche."),
+    #[cfg(windows)]
+    ("pt", "windowsLiveView", "Abra a visualização ao vivo em uma etapa de uso do computador. Assumir o controle pausa o agente para que você possa clicar, arrastar, rolar ou digitar na janela autorizada. Retomar devolve o controle ao agente. Parar encerra a tarefa."),
+    #[cfg(windows)]
+    ("ru", "windowsLiveView", "Откройте трансляцию из шага управления компьютером. Перехват управления приостанавливает агента и позволяет нажимать, перетаскивать, прокручивать и вводить текст в разрешённом окне. Возобновление возвращает управление агенту. Остановка завершает задачу."),
     ("en", "computerUse", r#"Computer use"#),
     ("en", "computerUseDescription", r#"Allow the agent to directly control applications on your computer."#),
     ("en", "enableComputerUse", r#"Enable computer use"#),
