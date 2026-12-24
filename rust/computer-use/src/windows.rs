@@ -193,6 +193,7 @@ async fn handle(
                 return Err("A preview needs a specific window.".into());
             }
             if args.get("dsh_live_frame").is_some()
+                || args.get("dsh_live_preview").is_some()
                 || args.get("dsh_live_field").is_some()
                 || args.get("dsh_live_press").is_some()
                 || args["session"] == "dsh-live"
@@ -244,6 +245,9 @@ async fn handle(
                 return Err(reason.message().to_owned());
             }
             let mut arguments = args.clone();
+            if preview && platform_windows::input::is_chromium_target_window(args["window_id"].as_u64().unwrap_or_default()) {
+                arguments["dsh_live_preview"] = json!(true);
+            }
             // The Windows driver returns native PNGs and has no format selector.
             if tool == "get_window_state" && arguments["screenshot_format"] == "jpeg" {
                 arguments.as_object_mut().expect("object with format").remove("screenshot_format");
@@ -252,9 +256,10 @@ async fn handle(
                 .call_tool(tool.to_owned(), arguments.to_string())
                 .await
                 .map_err(|error| error.to_string())?;
-            let response: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
+            let mut response: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
             if preview {
                 frames.record(args, &response);
+                frames.mark_click(args, &mut response);
             }
             Ok(response)
         }

@@ -395,6 +395,7 @@ impl Tool for GetWindowStateTool {
                 "pid":{"type":"integer","description":"Process ID from `list_apps`."},
                 "window_id":{"type":"integer","description":"HWND of the target window. Must belong to `pid`. Enumerate via `list_windows` or read from `launch_app`'s `windows` array."},
                 "capture_mode": cua_driver_core::capture_mode::capture_mode_schema(),
+                "dsh_live_preview":{"type":"boolean","description":"Prefer window compositor frames for Live View."},
                 "include_accessibility_tree":{"type":"boolean","description":"Default true — walk the UIA tree and return it (per `tree_format`) alongside the screenshot. Set false to SKIP the UIA walk entirely and return just the screenshot plus window metadata (window_bounds, app_name, window_title) — the capture-only path for a live window preview / picture-in-picture. Mirrors include_screenshot. Setting BOTH include_accessibility_tree:false AND include_screenshot:false is an error (nothing to return)."},
                 "include_screenshot":{"type":"boolean","description":"Default true — returns a grounding screenshot alongside the tree. Set false to skip the grab and return tree only (the cheap path for re-indexing before an element ax action)."},
                 "screenshot_out_file":{"type":"string","description":"When set, write the PNG to this file path instead of embedding base64 in the response. The structured output will contain `screenshot_file_path` instead."},
@@ -612,6 +613,7 @@ impl Tool for GetWindowStateTool {
                 }
             }
         };
+        let live_preview = args["dsh_live_preview"] == true;
         let read_pixels = move || -> anyhow::Result<_> {
             // Capture screenshot AND any error message so the response can
             // surface *why* there's no image (the iconic-window guard from
@@ -622,7 +624,12 @@ impl Tool for GetWindowStateTool {
             // upstream agents saw an empty response with no signal.
             let mut frame = None;
             let (screenshot, screenshot_err, composited) = if do_shot {
-                match crate::capture::screenshot_window_bytes_with_source(hwnd) {
+                let capture = if live_preview {
+                    crate::capture::live_window_bytes(hwnd)
+                } else {
+                    crate::capture::screenshot_window_bytes_with_source(hwnd)
+                };
+                match capture {
                     Ok((raw, source, geometry)) => {
                         let (native_w, native_h) = crate::capture::png_dimensions_pub(&raw)?;
                         // Preserve the exact source crop. DWM can inset both

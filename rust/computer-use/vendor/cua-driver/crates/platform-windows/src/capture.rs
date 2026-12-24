@@ -555,6 +555,18 @@ pub(crate) fn screenshot_window_bytes_with_source(
     Ok((bytes, source, geometry))
 }
 
+/// For Live View, prefer the compositor surface over PrintWindow. A browser
+/// can paint a valid title bar while leaving an old page in its GDI bitmap.
+pub(crate) fn live_window_bytes(
+    hwnd: u64,
+) -> Result<(Vec<u8>, CaptureSource, Option<FrameGeometry>)> {
+    if let Ok((pixels, width, height, geometry)) = screenshot_window_via_wgc_checked(hwnd) {
+        let bytes = cua_driver_core::image_utils::encode_bgra_to_png(&pixels, width, height)?;
+        return Ok((bytes, CaptureSource::Window, Some(geometry)));
+    }
+    screenshot_window_bytes_with_source(hwnd)
+}
+
 /// Capture the final input point against the exact source frame. WGC frame
 /// dimensions must agree with the window geometry before accepting an origin.
 pub(crate) fn screenshot_window_click_target(

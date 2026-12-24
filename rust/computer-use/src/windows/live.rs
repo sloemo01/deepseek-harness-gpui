@@ -1,9 +1,13 @@
 //! The viewer sends fractions of the last displayed image. The Windows SDK
 //! expects bitmap pixels for the window that supplied that image.
+use base64::{Engine, engine::general_purpose::STANDARD};
 use cua_driver_sdk::CuaDriver;
 use platform_windows::{input, win32::edit};
 use serde_json::{Value, json};
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 type Window = (u32, u64);
 type Size = [u32; 2];
@@ -14,6 +18,7 @@ pub(super) struct Frames {
     // The last successful manual click, never an agent-selected field.
     clicked: Option<(Window, [f64; 2])>,
     replacement: Option<Replacement>,
+    pulse: Option<(Window, [f64; 2], Instant)>,
 }
 
 // Some browser controls acknowledge Select() but leave the caret in place.
@@ -67,6 +72,41 @@ impl Frames {
     pub(super) fn clear_click(&mut self) {
         self.clicked = None;
         self.replacement = None;
+        self.pulse = None;
+    }
+
+    /// Mark only the transient preview, never the agent's screenshot.
+    pub(super) fn mark_click(&mut self, args: &Value, response: &mut Value) {
+        let Some((target, point, at)) = self.pulse else {
+            return;
+        };
+        if at.elapsed() >= Duration::from_millis(650) {
+            self.pulse = None;
+            return;
+        }
+        if window(args) != Some(target) {
+            return;
+        }
+        let Some(&[width, height]) = self.sizes.get(&target) else {
+            return;
+        };
+        let Some(image) = response["content"]
+            .as_array_mut()
+            .and_then(|blocks| blocks.iter_mut().find(|block| block["type"] == "image"))
+        else {
+            return;
+        };
+        let Some(data) = image["data"].as_str() else {
+            return;
+        };
+        let Ok(png) = STANDARD.decode(data) else {
+            return;
+        };
+        let x = point[0] * f64::from(width);
+        let y = point[1] * f64::from(height);
+        if let Ok(marked) = cua_driver_core::image_utils::crosshair_png_bytes(&png, x, y) {
+            image["data"] = json!(STANDARD.encode(marked));
+        }
     }
 
     pub(super) fn record(&mut self, args: &Value, response: &Value) {
@@ -159,13 +199,12 @@ impl Frames {
         let result = run(driver, action, &input).await?;
         if result["isError"] != true {
             if tool == "click" {
-                self.clicked = Some((
-                    target,
-                    [
-                        args["x"].as_f64().ok_or("Missing click X coordinate.")?,
-                        args["y"].as_f64().ok_or("Missing click Y coordinate.")?,
-                    ],
-                ));
+                let point = [
+                    args["x"].as_f64().ok_or("Missing click X coordinate.")?,
+                    args["y"].as_f64().ok_or("Missing click Y coordinate.")?,
+                ];
+                self.clicked = Some((target, point));
+                self.pulse = Some((target, point, Instant::now()));
             } else if tool == "type_text" || select_all {
                 self.clicked = point.map(|p| (target, p));
                 self.replacement = replacement;
@@ -289,6 +328,31 @@ fn field_at(state: &Value, point: [f64; 2]) -> Option<&Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn click_marker_is_temporary_and_only_on_its_own_preview() {
+        let mut frames = Frames::default();
+        let args = json!({"pid":7,"window_id":70});
+        let png =
+            cua_driver_core::image_utils::encode_rgba_to_png(&[255; 64 * 64 * 4], 64, 64).unwrap();
+        let original = json!({
+            "structuredContent":{"screenshot_frame_valid":true,"screenshot_width":64,"screenshot_height":64},
+            "content":[{"type":"image","data":STANDARD.encode(png)}]
+        });
+        frames.record(&args, &original);
+        frames.pulse = Some(((7, 70), [0.5, 0.5], Instant::now()));
+        let mut preview = original.clone();
+        frames.mark_click(&json!({"pid":7,"window_id":71}), &mut preview);
+        assert_eq!(preview, original);
+        frames.mark_click(&args, &mut preview);
+        assert_ne!(preview["content"], original["content"]);
+        assert_eq!(preview["structuredContent"], original["structuredContent"]);
+        frames.pulse = Some(((7, 70), [0.5, 0.5], Instant::now() - Duration::from_secs(1)));
+        let mut next = original.clone();
+        frames.mark_click(&args, &mut next);
+        assert_eq!(next, original);
+        assert!(frames.pulse.is_none());
+    }
 
     #[test]
     fn a_field_must_be_unique_and_under_the_click() {
