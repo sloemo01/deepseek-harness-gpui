@@ -538,12 +538,11 @@ impl PluginManager {
     pub fn refresh_tier_index(
         &self,
     ) -> Result<dsh_host_plugin_inventory::tier_index::TierIndex, String> {
-        let bundles = self.list_bundles()?;
-        let enabled = |name: &str| {
-            bundles
-                .iter()
-                .any(|bundle| bundle.name == name && bundle.enabled)
-        };
+        // BundleInfo.enabled is exactly membership in the selected manifest
+        // list. Indexing only needs that bit, not every package's metadata,
+        // compatibility checks, published versions and live rows.
+        let selected = read_profile_manifest("dsh", &self.config.profile_dir)?.bundles();
+        let enabled = |name: &str| selected.iter().any(|bundle| bundle == name);
         dsh_host_plugin_inventory::tier_index::refresh(&self.config.profile_dir, &enabled)
             .map_err(|error| error.to_string())
     }
@@ -1699,29 +1698,29 @@ impl PluginManager {
         entry_id: &str,
         enabled: bool,
     ) -> Result<ChangeResult, String> {
-        let inventory = self.list_plugins().unwrap_or_default();
-        let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
-            return Ok(self.failed_result(
-                ChangeStage::Enable,
-                entry_id,
-                ManagementError::new(ManagementErrorCode::UnknownPlugin),
-            ));
-        };
-        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
-            return Ok(self.failed_result(
-                ChangeStage::Enable,
-                entry_id,
-                ManagementError::new(ManagementErrorCode::ManagementRequired),
-            ));
-        }
-        let Some(patch_id) = entry.patch_id.clone() else {
-            return Ok(self.failed_result(
-                ChangeStage::Enable,
-                entry_id,
-                ManagementError::new(ManagementErrorCode::Unaddressable),
-            ));
-        };
         self.locked(|| async {
+            let inventory = self.list_plugins().unwrap_or_default();
+            let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+                return Ok(self.failed_result(
+                    ChangeStage::Enable,
+                    entry_id,
+                    ManagementError::new(ManagementErrorCode::UnknownPlugin),
+                ));
+            };
+            if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+                return Ok(self.failed_result(
+                    ChangeStage::Enable,
+                    entry_id,
+                    ManagementError::new(ManagementErrorCode::ManagementRequired),
+                ));
+            }
+            let Some(patch_id) = entry.patch_id.clone() else {
+                return Ok(self.failed_result(
+                    ChangeStage::Enable,
+                    entry_id,
+                    ManagementError::new(ManagementErrorCode::Unaddressable),
+                ));
+            };
             match write_plugin_enabled(
                 &self.profile_patch_context(),
                 &patch_id,
@@ -1749,8 +1748,7 @@ impl PluginManager {
                     if result.application == ChangeApplication::Applied
                         && self.hmr.is_some()
                         && self
-                            .list_plugins()
-                            .unwrap_or_default()
+                            .inventory_entries()
                             .iter()
                             .find(|entry| entry.entry_id == entry_id)
                             .map(|entry| entry.enabled)

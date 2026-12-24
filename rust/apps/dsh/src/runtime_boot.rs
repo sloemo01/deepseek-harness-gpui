@@ -369,8 +369,11 @@ fn compose_directory_profile(
         .map_err(|message| anyhow!(message))?;
     let manifest =
         app_boot::read_profile_manifest("dsh", dir).map_err(|message| anyhow!(message))?;
-    std::fs::write(profile.dir.join("cordis.yml"), PROFILE_ROOT_CONFIG)
-        .with_context(|| format!("write {}", profile.dir.join("cordis.yml").display()))?;
+    let root = profile.dir.join("cordis.yml");
+    if std::fs::read_to_string(&root).as_deref().ok() != Some(PROFILE_ROOT_CONFIG) {
+        std::fs::write(&root, PROFILE_ROOT_CONFIG)
+            .with_context(|| format!("write {}", root.display()))?;
+    }
 
     let mut labels = Vec::new();
     let mut patches = Vec::new();
@@ -421,7 +424,24 @@ fn compose_directory_profile(
                     continue;
                 }
                 let path = install_anchor.join(&bundle).join(file);
-                push(bundle.clone(), None, include::parse_patch(content, &path)?);
+                #[cfg(windows)]
+                let values = {
+                    // Only immutable layers are shared. User edits, overlays
+                    // and the installed preset files are re-read on every reload.
+                    static LAYERS: std::sync::OnceLock<std::sync::Mutex<HashMap<PathBuf, Vec<serde_json::Value>>>> =
+                        std::sync::OnceLock::new();
+                    let mut cache = LAYERS.get_or_init(Default::default).lock().unwrap();
+                    if let Some(values) = cache.get(&path) {
+                        values.clone()
+                    } else {
+                        let values = include::parse_patch(content, &path)?;
+                        cache.insert(path, values.clone());
+                        values
+                    }
+                };
+                #[cfg(not(windows))]
+                let values = include::parse_patch(content, &path)?;
+                push(bundle.clone(), None, values);
             }
         } else if let Some(values) = layers.remove(&bundle) {
             push(bundle, None, values);

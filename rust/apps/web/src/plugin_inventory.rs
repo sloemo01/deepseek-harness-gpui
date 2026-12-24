@@ -571,7 +571,7 @@ fn bundle_declared_rows(bundle: &str, live: &HashMap<String, Value>) -> (Vec<Val
     }
     let mut inserted = Vec::new();
     let mut override_ids = Vec::new();
-    for patches in parse_embedded_bundle(bundle).unwrap_or_default() {
+    for patches in embedded_bundle_layers(bundle).unwrap_or_default() {
         for patch in patches {
             if let Some(insert) = patch.get("insert").and_then(Value::as_array) {
                 inserted.extend(leaf_rows(insert));
