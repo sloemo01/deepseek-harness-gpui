@@ -115,4 +115,25 @@ The web build and GPUI plugin build produce distinct assets. Build `apps/web` an
 - An isolated Windows run received HTTP 200 in WebView2 for the authenticated plugin document. The genuine full client reported usable after 12,902 ms on screen, then took over the native window. The mode was selected using `DSH_NATIVE_PLUGIN_CLIENT=full`.
 - Ctrl+T opened the native Browser tab. Its localhost fixture requested an image referenced in the served HTML, confirming that the embedded page loaded and parsed the document. Replay shots export a separate capture of visible WebView2 content.
 - I opened the fixture workspace's HTML file from the Files panel and captured its rendered text through WebView2. The original full page capture shows its first-run Preview Notice inside the WebView2 surface.
-- The ten-plugin behavior comparison is still in progress.
+
+### Bundled plugin comparison
+
+On Windows, I ran the published `@deepseek-ai/dsh-web-frontend` 0.2.3-alpha.2 entry page and the full client in the GPUI plugin runtime against two isolated desktop profiles with the same local test provider. A test script in disposable copies of the distributions operated the original client controls and collected the resulting labels and checks on loopback. Both runs completed all 13 checks. The Windows Host and original client were live in both cases. The reference was the published frontend, without a separate Electron process.
+
+Each row below covers an installed `@deepseek-ai/dsh-client-ui-` plugin. The same result appeared in both runs.
+
+| Package suffix | Observed behavior |
+| --- | --- |
+| `session` | New Session returned to the composer with the preset control. |
+| `sidebar` | Collapse sidebar changed to Open sidebar. Reopening restored the original control. |
+| `model-selection` | The model menu showed DeepSeek-V4.1-Flash and High effort. |
+| `permission-presets` | The access menu listed Read Only, Workspace Write and Full access. The test left the policy at Workspace Write. |
+| `commands` | The composer actions offered File, Goal and Plan. |
+| `settings-general` | The account menu opened Settings. General offered Light, Dark and System. |
+| `settings-models` | Models exposed Add model provider. The first-run Preview Notice could be dismissed in the test profile. |
+| `agent-preset` | Agent presets opened with the stock presets available. |
+| `shortcuts` | Edit shortcuts exposed the New Session binding. |
+| `plugin-manager` | Plugins opened the page containing About plugins. |
+| `schedule` | Automation tasks showed the Paused filter and New automation task. |
+
+These are checks of the bundled client plugins. The third-party marketplace matrix, Electron-specific integration and background overlays remain unverified. The native Browser and HTML preview were tested separately. The Windows Browser carrier currently suppresses popup windows and lacks the macOS annotator.
