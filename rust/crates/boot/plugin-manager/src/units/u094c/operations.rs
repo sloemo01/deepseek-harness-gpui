@@ -1335,7 +1335,7 @@ mod tests {
 
     #[test]
     fn anchors_only_relative_path_specs() {
-        assert_eq!(anchor_path_spec("../x", Path::new("/a/b")), "/a/x");
+        assert_eq!(anchor_path_spec("../x", Path::new("/a/b")), "/a/x".replace('/', std::path::MAIN_SEPARATOR_STR));
     }
 
     #[test]

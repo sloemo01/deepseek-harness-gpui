@@ -345,7 +345,7 @@ mod tests {
         assert_eq!(dependency_spec("x", "^1", Path::new("/p"), None), "x@^1");
         assert_eq!(
             dependency_spec("x", "file:../x", Path::new("/p"), None),
-            "file:/x"
+            format!("file:{}x", std::path::MAIN_SEPARATOR)
         );
         assert_eq!(
             dependency_spec("x", "https://user:pw@host/x.tgz", Path::new("/p"), None),

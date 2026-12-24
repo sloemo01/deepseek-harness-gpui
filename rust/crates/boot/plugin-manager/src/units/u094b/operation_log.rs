@@ -197,7 +197,7 @@ mod tests {
             match change {
                 "enable" => manager.set_bundle_enabled("dsh-one", true).await,
                 "unknown row" => manager.set_plugin_enabled("no-such-row", false).await,
-                "path" => manager.install_bundle("/private/secret-place", None).await,
+                "path" => manager.install_bundle(root.path().join("secret-place").to_str().unwrap(), None).await,
                 "exemption" => manager.set_version_exemption("dsh-one@1.2.0", "0.0.0", true, None).await,
                 _ => manager.remove_bundle("not installed").await,
             }

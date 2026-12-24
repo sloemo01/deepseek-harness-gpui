@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(expand_candidate("${NO}/a", &internals()), None);
         assert_eq!(
             expand_candidate("~/x", &internals()).as_deref(),
-            Some("/home/u/x")
+            Some(internals().home.join("x").to_str().unwrap())
         );
     }
     #[test]

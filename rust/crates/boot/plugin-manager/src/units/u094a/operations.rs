@@ -168,7 +168,7 @@ mod tests {
     fn anchors_relative_path_specs() {
         assert_eq!(
             anchor_path_spec("file:../x", std::path::Path::new("/a/b")),
-            "file:/a/x"
+            "file:/a/x".replace('/', std::path::MAIN_SEPARATOR_STR)
         );
         assert_eq!(
             anchor_path_spec("name", std::path::Path::new("/a/b")),

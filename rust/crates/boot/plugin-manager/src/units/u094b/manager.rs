@@ -3841,7 +3841,7 @@ mod tests {
     fn platform_errors_preserve_order_and_distinguish_malformed_metadata() {
         let host = crate::units::u094c::run_tree::node_platform();
         assert!(platform_error(Some(&serde_json::json!([host]))).is_none());
-        let names = if host == "darwin" { ["linux", "freebsd"] } else { ["darwin", "win32"] };
+        let names = if host == "darwin" || host == "win32" { ["linux", "freebsd"] } else { ["darwin", "win32"] };
         let error = platform_error(Some(&serde_json::json!(names))).unwrap();
         assert_eq!(serde_json::to_value(error).unwrap(), serde_json::json!({
             "code": "unsupported-platform", "platforms": names

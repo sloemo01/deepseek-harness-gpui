@@ -1003,7 +1003,7 @@ mod tests {
                 request(
                     "POST",
                     OPEN_PATH,
-                    &format!("{{\"app\":\"cursor\",\"path\":\"{}/nope\"}}", fixture.root.display()),
+                    &serde_json::json!({"app":"cursor","path":fixture.root.join("nope")}).to_string(),
                 ),
                 Some(owner()),
             )
@@ -1011,7 +1011,7 @@ mod tests {
         assert_eq!(absent.status, 404);
         assert_eq!(
             body(&absent)["message"],
-            format!("directory does not exist: {}/nope", fixture.root.display())
+            format!("directory does not exist: {}", fixture.root.join("nope").display())
         );
         // A POST to the open route is not refused with 405, unlike the two GET routes.
         let launched = state
@@ -1019,7 +1019,7 @@ mod tests {
                 request(
                     "POST",
                     OPEN_PATH,
-                    &format!("{{\"app\":\"cursor\",\"path\":\"{workspace}\"}}"),
+                    &serde_json::json!({"app":"cursor","path":workspace}).to_string(),
                 ),
                 Some(owner()),
             )
