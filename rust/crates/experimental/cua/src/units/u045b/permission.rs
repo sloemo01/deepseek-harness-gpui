@@ -268,6 +268,27 @@ impl CuaPermissionStore {
         }
     }
 
+    /// Only session approvals that are not already represented by a saved
+    /// grant or refusal. The application id is the existing revocation key.
+    #[cfg(windows)]
+    pub fn session_grants(&self) -> Vec<CuaApplicationGrant> {
+        let state = self.state();
+        state.applications.values()
+            .filter(|app| app.always.is_none() && app.always_deny.is_none())
+            .filter_map(|app| {
+                let mut allowed = None;
+                for session in app.sessions.values() {
+                    match session.decision {
+                        CuaAccessDecision::Deny => return None,
+                        CuaAccessDecision::Allow => allowed = Some(&session.identity),
+                        CuaAccessDecision::Ask => {}
+                    }
+                }
+                allowed.cloned()
+            })
+            .collect()
+    }
+
     /// Read the live consent generation for one session/application pair.
     pub fn observe(&self, id: &str, session_id: &str) -> (u64, Option<CuaSessionDecision>, bool) {
         let state = self.state();

@@ -282,6 +282,11 @@ impl ApplicationAccess {
         self.store.status()
     }
 
+    #[cfg(windows)]
+    pub(super) fn session_grants(&self) -> Vec<CuaApplicationGrant> {
+        self.store.session_grants()
+    }
+
     /// Remove saved and chat decisions and stop calls in progress.
     ///
     /// # Errors
@@ -871,6 +876,29 @@ pub(crate) mod tests {
             Ok(json!({"answers":[{"id":"cua-system-input","selected":["Allow this window for 10 minutes"]}]}))
         }).await;
         assert_eq!(code(unoffered.map(drop)), "FOREGROUND_NOT_APPROVED");
+    }
+
+    #[tokio::test]
+    #[cfg(windows)]
+    async fn windows_session_permissions_are_visible_and_revocable() {
+        let (access, _) = access("windows-session");
+        let mut app = notes();
+        app.bundle_id = None;
+        app.path = Some(r"C:\Fixture\Editor.exe".into());
+        app.pid = Some(124);
+        for session in ["one", "two"] {
+            access.admit(session, &app, |_| async {
+                Ok(json!({"answers":[{"id":QUESTION,"selected":[SESSION]}]}))
+            }).await.unwrap();
+        }
+        assert_eq!(access.session_grants(), vec![app.grant()]);
+        assert!(access.status().allowed_apps.is_empty());
+        access.revoke(&app.id()).unwrap();
+        assert!(access.session_grants().is_empty());
+        assert!(access.denied("one", &app));
+        assert!(access.denied("two", &app));
+        access.retry(&app.id()).unwrap();
+        assert!(access.session_grants().is_empty());
     }
 
     #[tokio::test]

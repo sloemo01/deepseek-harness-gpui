@@ -2246,11 +2246,17 @@ impl ComputerUse {
                 .map(|grant| json!({ "id": grant.id, "name": grant.name, "executablePath": grant.executable_path }))
                 .collect::<Vec<_>>()
         };
-        json!({
+        #[allow(unused_mut)]
+        let mut result = json!({
             "allowedApps": grants(&status.allowed_apps),
             "blockedApps": grants(&status.blocked_apps),
             "persistentAvailable": status.persistent_available,
-        })
+        });
+        #[cfg(windows)]
+        {
+            result["sessionGrants"] = json!(grants(&self.access.session_grants()));
+        }
+        result
     }
 
     /// Icons of those applications, by path.
@@ -2260,6 +2266,10 @@ impl ComputerUse {
     pub async fn application_icons(&self) -> Result<Value, String> {
         let status = self.access.status();
         let mut arguments = vec!["icons"];
+        #[cfg(windows)]
+        let session = self.access.session_grants();
+        #[cfg(windows)]
+        arguments.extend(session.iter().filter_map(|grant| grant.executable_path.as_deref()));
         arguments.extend(
             status
                 .allowed_apps
@@ -2270,6 +2280,8 @@ impl ComputerUse {
         if arguments.len() == 1 {
             return Ok(json!({}));
         }
+        arguments[1..].sort_unstable();
+        arguments.dedup();
         self.helper.once(&arguments).await
     }
 

@@ -528,7 +528,7 @@ fn application_row(
     let image = icon.and_then(|icon| decode_icon(icon));
     let id = application.id.clone();
     let mut button = row_action(
-        SharedString::from(format!("cua-app-action-{index}")),
+        SharedString::from(format!("cua-app-action-{index}-{id}")),
         ButtonVariant::Outline,
         disabled,
         label,
@@ -817,13 +817,18 @@ impl Hero {
         match &apps {
             None => app_body.push(body(copy(locale, locales::keys::NO_APPS), cx)),
             Some(apps) => {
-                if apps.allowed_apps.is_empty() && apps.blocked_apps.is_empty() {
+                if apps.allowed_apps.is_empty() && apps.blocked_apps.is_empty() && apps.session_grants.is_empty() {
                     app_body.push(body(copy(locale, locales::keys::NO_APPS), cx));
                 }
-                if !apps.allowed_apps.is_empty() {
+                for (title, entries) in [
+                    (locales::keys::ALLOWED_APPS, &apps.allowed_apps),
+                    ("sessionGrants", &apps.session_grants),
+                ] {
+                    if entries.is_empty() {
+                        continue;
+                    }
                     let icons = icons.value.as_ref();
-                    let rows: Vec<AnyElement> = apps
-                        .allowed_apps
+                    let rows: Vec<AnyElement> = entries
                         .iter()
                         .enumerate()
                         .map(|(index, app)| {
@@ -834,7 +839,7 @@ impl Hero {
                                     .as_ref()
                                     .and_then(|path| icons.and_then(|icons| icons.get(path))),
                                 copy(locale, locales::keys::REVOKE),
-                                busy || !apps.persistent_available,
+                                busy || (title == locales::keys::ALLOWED_APPS && !apps.persistent_available),
                                 |hero, id, window, cx| {
                                     hero.perform_cua_action(CuaAction::Revoke(id), window, cx)
                                 },
@@ -842,7 +847,7 @@ impl Hero {
                             )
                         })
                         .collect();
-                    app_body.push(group(copy(locale, locales::keys::ALLOWED_APPS), rows, cx));
+                    app_body.push(group(copy(locale, title), rows, cx));
                 }
                 if !apps.blocked_apps.is_empty() {
                     let rows: Vec<AnyElement> = apps

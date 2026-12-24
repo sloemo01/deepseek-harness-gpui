@@ -128,6 +128,14 @@ pub fn get_with(locale: Locale, key: &'static str, args: &[(&str, &str)]) -> Str
 
 /// Every message of every shipped locale.
 const TABLE: &[(&str, &str, &str)] = &[
+    ("en", "sessionGrants", "Allowed for individual sessions"),
+    ("zh", "sessionGrants", "已获单次会话授权的应用"),
+    ("ja", "sessionGrants", "個別のセッションで許可されたアプリ"),
+    ("fr", "sessionGrants", "Applications autorisées pour certaines sessions"),
+    ("de", "sessionGrants", "Für einzelne Sitzungen zugelassene Apps"),
+    ("es", "sessionGrants", "Aplicaciones permitidas en sesiones concretas"),
+    ("pt", "sessionGrants", "Aplicativos permitidos para sessões individuais"),
+    ("ru", "sessionGrants", "Приложения, разрешённые для отдельных сеансов"),
     ("en", "windowsEngineUse", "Runs the Windows helper for approved applications."),
     ("en", "windowsCaptureUse", "Provides the image for Live View."),
     ("en", "windowsBackground", "Take Over sends input in the background. Some controls may refuse it."),
@@ -811,6 +819,7 @@ mod tests {
 
     /// Keys declared in [`keys`], for the completeness test.
     const ALL_KEYS: &[&str] = &[
+        "sessionGrants",
         #[cfg(windows)]
         "windowsLiveView",
         "windowsEngineUse",

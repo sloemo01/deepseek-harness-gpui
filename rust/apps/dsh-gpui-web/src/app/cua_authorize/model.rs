@@ -53,6 +53,7 @@ pub(super) struct ApplicationGrant {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct ApplicationState {
     pub allowed_apps: Vec<ApplicationGrant>,
+    pub session_grants: Vec<ApplicationGrant>,
     pub blocked_apps: Vec<ApplicationGrant>,
     pub persistent_available: bool,
 }
@@ -197,6 +198,7 @@ fn grants(value: Option<&Value>) -> Result<Vec<ApplicationGrant>, String> {
 pub(super) fn parse_applications(value: &Value) -> Result<ApplicationState, String> {
     Ok(ApplicationState {
         allowed_apps: grants(value.get("allowedApps"))?,
+        session_grants: value.get("sessionGrants").map(|v| grants(Some(v))).transpose()?.unwrap_or_default(),
         blocked_apps: grants(value.get("blockedApps"))?,
         persistent_available: flag(value, "persistentAvailable")
             .ok_or_else(|| unreadable("application access"))?,
