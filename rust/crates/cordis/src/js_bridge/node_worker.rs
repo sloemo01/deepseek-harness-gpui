@@ -5518,6 +5518,18 @@ function withKnownFields(target, fields) {
   return target;
 }
 
+// Node reports EISDIR for a verbatim drive root. A plugin walking up a
+// non-Git workspace to look for .git then fails at the root. Use the normal
+// DOS spelling of ordinary drive paths in the mirror. Node adds its own
+// long-path prefix for filesystem operations. Keep special names and UNC paths.
+function nodeDirectory(cwd) {
+  if (process.platform === 'win32' && typeof cwd === 'string'
+      && /^\\\\\?\\[A-Za-z]:\\/.test(cwd) && !/[. ](?:\\|$)/.test(cwd)) {
+    return cwd.slice(4);
+  }
+  return cwd;
+}
+
 function mirrorSessionFacts(agentId, invocation) {
   const agent = mirrorAgent(agentId);
   const session = agent.session;
@@ -5530,7 +5542,7 @@ function mirrorSessionFacts(agentId, invocation) {
     parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
     delegationDepth: (bornWithoutDepth.has(agentId) ? invocation.delegationDepth || undefined : invocation.delegationDepth)
       ?? facts.delegationDepth ?? session.header.delegationDepth,
-    cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
+    cwd: nodeDirectory(invocation.sessionCwd ?? facts.cwd ?? session.header.cwd),
   });
   refoldAfterHeader(session, before);
   return { agent, session };
@@ -6244,7 +6256,7 @@ function noteRequestHeader(agent, header) {
 const headerFacts = (facts) => ({
   parentSession: facts.parentSessionId,
   delegationDepth: facts.delegationDepth,
-  cwd: facts.cwd,
+  cwd: nodeDirectory(facts.cwd),
   origin: facts.isSubagent ? 'subagent' : undefined,
 });
 
@@ -10229,7 +10241,7 @@ function makeWorkingDirectoryProjection(scope) {
     defaultDirectory,
     get(session) {
       // The tool-call fact covers a mirror without the Session's log.
-      return lastRootMove(session)?.cwd ?? session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+      return nodeDirectory(lastRootMove(session)?.cwd ?? session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory);
     },
     // rc.3 `workingDirectoryHost`: the execution host of the last root move,
     // `undefined` when the Session runs on this machine.
@@ -10237,8 +10249,8 @@ function makeWorkingDirectoryProjection(scope) {
       const host = lastRootMove(session)?.host;
       return host === undefined || host === null ? undefined : { id: host.id, cwd: host.cwd };
     },
-    ensure(agent, signal) {
-      return call('ensure', agent, {}, signal);
+    async ensure(agent, signal) {
+      return nodeDirectory(await call('ensure', agent, {}, signal));
     },
     set(agent, path, signal) {
       return call('set', agent, { path }, signal);
@@ -16501,7 +16513,7 @@ async function handleInvoke(params) {
           applyAgentFacts(live);
           agent = mirrorAgent(live.id);
           agent.session.id = sessionFacts.id;
-          agent.session.workingDirectory = sessionFacts.workingDirectory;
+          agent.session.workingDirectory = nodeDirectory(sessionFacts.workingDirectory);
           agent.session.header.id = sessionFacts.header?.id;
           agent.session.turnBoundary = sessionFacts.turnBoundary ?? undefined;
         } else {
