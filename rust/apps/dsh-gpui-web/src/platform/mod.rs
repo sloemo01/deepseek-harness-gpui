@@ -62,8 +62,11 @@ pub(crate) use file_events::*;
 #[cfg(target_arch = "wasm32")]
 #[path = "browser_frames_web.rs"]
 mod browser_frames;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", windows)))]
 #[path = "browser_frames_native.rs"]
+mod browser_frames;
+#[cfg(windows)]
+#[path = "browser_frames_windows.rs"]
 mod browser_frames;
 pub(crate) use browser_frames::*;
 

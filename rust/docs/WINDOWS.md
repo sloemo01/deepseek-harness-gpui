@@ -104,3 +104,15 @@ The desktop Host adds the Windows machine and user PATH entries. The Windows ter
 - The first in-app shell attempt refused every command because the grant backend was missing from the Host. The next attempt found a bare `pwsh` in the restricted runner's command on a machine with Windows PowerShell 5.1. The Windows desktop now connects the native grant implementation and resolves PowerShell before wrapping the command.
 - In the native window, the localhost model fixture called the file writer, searched the resulting file using the grep tool, and wrote a separate file through restricted PowerShell. Its PowerShell write to a sibling directory reported the expected permission refusal with exit code 4. The outside file was absent.
 - The Windows x64 locked check and the Host and ACL runner builds passed. The interactive terminal and approval-card checks are separate from the agent tool results.
+
+## Step 5 · Plugin surfaces and Browser
+
+The native window hosts WebView2 child surfaces. The original client runs through the existing plugin-runtime and surface pages. The authenticated plugin client, Browser pane, and HTML preview use separate WebView2 data directories below the GPUI profile. The plugin channel accepts messages from the exact Host origin and runtime document. The browser profile has no desktop credential. A preview authenticates its specific Host route and uses that route's sandboxed document.
+
+The web build and GPUI plugin build produce distinct assets. Build `apps/web` and its `vite.gpui-bridge.config.ts` target using the existing workspace packaging instructions. Copy the web distribution to `web-dist` beside `dsh.exe`, then copy the contents of `dist-gpui-bridge` to `web-dist/gpui`. `DSH_WEB_DIST` can point a development run at the assembled directory. Serving the published web distribution alone leaves the plugin runtime document absent.
+
+- The Windows x64 locked check and native build passed with the WebView2 COM bindings. The live app used the installed Evergreen runtime. The unauthenticated route check returned HTTP 401 for the plugin and static-preview documents, and HTTP 200 for the compiled plugin JavaScript.
+- An isolated Windows run received HTTP 200 in WebView2 for the authenticated plugin document. The genuine full client reported usable after 12,902 ms on screen, then took over the native window. The mode was selected using `DSH_NATIVE_PLUGIN_CLIENT=full`.
+- Ctrl+T opened the native Browser tab. Its localhost fixture requested an image referenced in the served HTML, confirming that the embedded page loaded and parsed the document. Replay shots export a separate capture of visible WebView2 content.
+- I opened the fixture workspace's HTML file from the Files panel and captured its rendered text through WebView2. The original full page capture shows its first-run Preview Notice inside the WebView2 surface.
+- The ten-plugin behavior comparison is still in progress.

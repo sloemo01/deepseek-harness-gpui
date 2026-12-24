@@ -795,6 +795,10 @@ pub(crate) fn plugins_changed() {
 /// The Host may have another index now. A window that still starts reads it on
 /// its own, once the content is there.
 pub(crate) fn look_again() {
+    #[cfg(windows)]
+    if MOUNT_WANTED.load(Ordering::Relaxed) && host_parts().is_some() {
+        ensure_mounted();
+    }
     if BOOTSTRAP_STARTED.load(Ordering::Relaxed) {
         plugins_changed();
     }
@@ -848,6 +852,10 @@ fn first_frame_presented() {
     }
     log::debug!("plugin bridge: first frame presented");
     crate::platform::with_app(|cx| {
+        #[cfg(windows)]
+        if MOUNT_WANTED.load(Ordering::Relaxed) || page_called_for() {
+            ensure_mounted();
+        }
         for window in cx.windows() {
             let _ = window.update(cx, |_, window, _| window.refresh());
         }
@@ -863,13 +871,6 @@ pub(crate) fn observe_first_frame(window: &mut gpui::Window) {
 }
 
 /// Mount the hidden runtime web view once.
-#[cfg(windows)]
-pub(crate) fn ensure_mounted() {
-    static REPORTED: std::sync::Once = std::sync::Once::new();
-    REPORTED.call_once(|| log::warn!("plugin pages are not available on Windows yet"));
-}
-
-#[cfg(not(windows))]
 pub(crate) fn ensure_mounted() {
     if !page_allowed() {
         MOUNT_WANTED.store(true, Ordering::Relaxed);
@@ -913,11 +914,25 @@ pub(crate) fn ensure_mounted() {
             deferral.settings.len(),
             deferral.idle.len()
         );
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", windows)))]
         let page = {
             let origin = url::Url::parse(&host).expect("Host origin");
             let shell = full.then(|| page_host::shell(cx));
             PageView::host_overlay(origin, RUNTIME_PAGE, sender, bridge, cx, &cookie, shell)
+        };
+        #[cfg(windows)]
+        let page = {
+            let Ok(origin) = url::Url::parse(&host) else { return };
+            match PageView::host_overlay(origin, RUNTIME_PAGE, sender, bridge, cx, &cookie) {
+                Ok(page) => page,
+                Err(error) => {
+                    log::warn!("plugin bridge: WebView2 mount failed: {error}");
+                    if full {
+                        full_page::fail(Failure::Unusable, None);
+                    }
+                    return;
+                }
+            }
         };
         #[cfg(target_arch = "wasm32")]
         let page = {
@@ -1213,6 +1228,15 @@ fn drain_runtime() {
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn capture_webview(dir: &std::path::Path, name: &str) {
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            runtime.page.borrow().capture(dir.join(format!("{name}-plugin.png")));
+        }
+    });
+}
+
 /// Interval of the reply pump.
 const PUMP: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -1463,7 +1487,7 @@ fn fingerprint() -> u64 {
 }
 
 /// The page's process ended, and its content with it.
-#[cfg(not(any(target_arch = "wasm32", windows)))]
+#[cfg(not(target_arch = "wasm32"))]
 fn page_ended() {
     /// Times it may end within `WINDOW` milliseconds and be mounted again; past
     /// that a plugin most likely ends it each time.
@@ -1488,15 +1512,9 @@ fn page_ended() {
     }
 }
 
-#[cfg(windows)]
-fn runtime_event(event: Event) {
-    match event {}
-}
-
-#[cfg(not(windows))]
 fn runtime_event(event: Event) {
     match event {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", windows)))]
         Event::PolicyInstalled(installed) => {
             RUNTIME.with_borrow(|slot| {
                 if let Some(runtime) = slot.as_ref() {
@@ -1539,7 +1557,7 @@ fn runtime_event(event: Event) {
                 _ => {}
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", windows)))]
         _ => {}
     }
 }

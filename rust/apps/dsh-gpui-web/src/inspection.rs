@@ -185,6 +185,11 @@ fn shot_name(name: &str) -> gpui::Result<&str> {
 fn frame(window: &mut AsyncWindowContext, dir: &Path, name: &str) -> gpui::Result<()> {
     window.update(|window, cx| {
         window.draw(cx).clear();
+        #[cfg(windows)]
+        {
+            crate::platform::plugin_bridge::capture_webview(dir, name);
+            crate::platform::capture_browser_pages(dir, name);
+        }
         window.capture_frame_png(&dir.join(format!("{name}.png")))
     })?
 }
