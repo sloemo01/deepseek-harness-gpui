@@ -36,7 +36,6 @@ The JSONL store and session list index use one Win32 file identity implementatio
 | Plugin pages | The mount entry point logs `plugin pages are not available on Windows yet` once. No page or bridge session is created. This also covers the original full-page client hosted in the native window. | `apps/dsh-gpui-web/src/platform/plugin_bridge.rs`, `plugin_frame_windows.rs`. Replace with a WebView2 carrier in step 5. |
 | Codex subscription subtasks | Runtime installation and launch are unavailable. Preparation fails before a CLI probe or account lookup. | `crates/experimental/codex-subscription/src/subtasks.rs`. Restore when Windows process-tree supervision is available. |
 | Agent terminal projection | The Windows Host skips the macOS terminal projection registration and reports it as unavailable. | `apps/web/src/backend.rs`. Wire the Windows terminal and verify shell behavior in step 4. |
-| Computer-use access RPCs | After the existing ownership check, the native access endpoints return `Computer use is not available on Windows yet`. | `apps/web/src/backend/cua_access.rs`. Add the supported Windows provider in step 7. |
 
 ### Existing platform gaps
 
@@ -49,7 +48,7 @@ These limitations were also present at the compile milestone.
 | Voice and system images | Voice selects `voice_none.rs`. The system image decoder returns `None`. |
 | Desktop integration | The native platform lacks Windows reduced-motion and forced-colors settings, macOS-style background window handling and system edit dispatch. The Windows desktop interactions in step 6 require runtime checks. |
 | Shell startup and profile | The desktop login-shell code has no Windows account-shell lookup. Windows still needs registry-derived PATH handling, PowerShell and Git Bash selection, and a profile rooted at `%APPDATA%\DeepSeek Harness GPUI`. |
-| Computer use and Live View | The trycua helper workspace lacks `platform-windows`. The macOS capture bridge and stop key are unavailable. |
+| Computer use and Live View | The Windows helper supports background input and stills. Foreground gestures, manual takeover, the global stop key, window parking and application icons are unavailable. |
 | Runtime and installer | Windows Node add-ons, the per-user installer and WebView2 detection, Windows-protected credential storage, and the test-model launch flow still need Windows integration and validation. |
 
 ## Step 2 · Native first window
@@ -147,3 +146,25 @@ The main window registers the supplied Windows tray icon. Closing it hides the w
 - In an isolated Windows launch, the Shell accepted the tray icon. Ctrl+Alt+Comma opened General settings, Ctrl+T opened Browser, Ctrl+Alt+P opened Files, and Ctrl+Q ended the app and Host. The native clipboard was not used in these checks.
 - The window-local replay inserted Chinese and Japanese text into the composer and dropped a file named `测试 日本語.txt`. The native frame showed the text and the file reference together. This exercised the GPUI input and drop handlers. Live IME candidates and drag from Explorer need an interactive desktop check.
 - The locked Windows x64 check passed. The system's snap flyout, tray menu, notification delivery, picker dialogs, sleep and wake, and a mixed-scale monitor transition still need live verification. The current display reported scale 1. The 150% and 200% comparisons and hardware mouse wheel remain deferred.
+
+## Step 7 · Computer use
+
+The separate helper workspace now includes trycua's Windows platform at
+`cua-driver-rs-v0.81.1` (`feb50f0db82006a4253d083696acafbe4ed3af5b`).
+The native Host registers the Windows provider under the existing bundle
+name. A new profile includes the bundle when both the package and helper are
+present. Existing profiles retain their choices. The Host checks the
+interactive desktop and asks for application access before the first read.
+Windows input is restricted to background delivery with a process and
+window ID. DSH's own windows are excluded. Live View uses the owner-only
+follow stream and a separate, capture-only request for the selected window.
+
+- Built the Windows helper and desktop with the locked dependency sets.
+  A disposable Windows Forms fixture returned seven accessibility elements
+  and a 10,226-byte PNG. The fixture confirmed that it was in the background
+  and received the test text. The independent preview request returned a
+  440 × 220 PNG without walking the accessibility tree. The saved tree omits
+  transient element and capture identifiers.
+- The Windows driver returns PNGs and rejects a JPEG format argument.
+  The helper now translates the shared capture request accordingly.
+  The approval panel reads the actual Windows session and capture status.

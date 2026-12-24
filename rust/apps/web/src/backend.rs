@@ -10699,7 +10699,7 @@ mod archive_admission;
 #[cfg(any(target_os = "macos", windows))]
 mod cua_access;
 mod cua_ptc;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod live_view;
 
 /// Serve [`JS_REMOTE_METHODS`] from the Services the JS worker hosts. An
@@ -10950,11 +10950,7 @@ pub fn compose_desktop_dispatcher_with_backend(
     let import_ready = backend.chat_import_ready.clone();
     let mut dispatcher = finish_dispatcher(dispatcher, backend, web_bridge.clone());
     cua_ptc::register(&mut dispatcher);
-    #[cfg(windows)]
-    if let Some(services) = &services {
-        cua_access::register(&mut dispatcher, services);
-    }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     if let Some(services) = services {
         cua_access::register(&mut dispatcher, &services);
         live_view::register(&mut dispatcher, &services);

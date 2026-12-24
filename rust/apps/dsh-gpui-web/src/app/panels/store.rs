@@ -149,7 +149,7 @@ impl SavedPane {
                     wrap: *wrap,
                 },
                 // Live state is never stored; a restart shows no viewer.
-                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
                 Tab::Live(_) => continue,
                 // The panel belongs to the open Session; it opens again from the dock.
                 Tab::Timeline(_) => continue,

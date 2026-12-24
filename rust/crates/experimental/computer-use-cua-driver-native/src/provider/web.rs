@@ -524,7 +524,7 @@ async fn take_stills(
 }
 
 async fn still(provider: &ComputerUse, ask: Ask) -> Result<(u32, u32, String), String> {
-    let request = json!({ "method": "call", "tool": "get_window_state", "arguments": {
+    let request = json!({ "method": if cfg!(windows) { "preview" } else { "call" }, "tool": "get_window_state", "arguments": {
         "session": SESSION,
         "pid": ask.pid,
         "window_id": ask.window_id,

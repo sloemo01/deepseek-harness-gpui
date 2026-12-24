@@ -167,14 +167,20 @@ async fn handle(driver: &Arc<CuaDriver>, request: &Value) -> Result<Value, Strin
         }
         Some("application") => application(request),
         Some("window_info") => Ok(window_info(request)),
-        Some("call") => {
+        Some("call" | "preview") => {
             let tool = request["tool"]
                 .as_str()
                 .ok_or("A call must name its tool.")?;
             let args = &request["arguments"];
+            let preview = request["method"] == "preview";
+            if preview && (tool != "get_window_state" || args["session"] != "dsh-web-view"
+                || !args["pid"].is_u64() || !args["window_id"].is_u64()) {
+                return Err("A preview needs a specific window.".into());
+            }
             if args.get("dsh_live_frame").is_some()
                 || args.get("dsh_live_press").is_some()
                 || args["session"] == "dsh-live"
+                || (!preview && args["session"] == "dsh-web-view")
                 || args.get("screenshot_out_file").is_some()
             {
                 return Err("This request contains fields reserved for the desktop.".into());
@@ -220,8 +226,13 @@ async fn handle(driver: &Arc<CuaDriver>, request: &Value) -> Result<Value, Strin
             if let Some(reason) = diagnostics::desktop_unavailable() {
                 return Err(reason.message().to_owned());
             }
+            let mut arguments = args.clone();
+            // The Windows driver returns native PNGs and has no format selector.
+            if tool == "get_window_state" && arguments["screenshot_format"] == "jpeg" {
+                arguments.as_object_mut().expect("object with format").remove("screenshot_format");
+            }
             let result = driver
-                .call_tool(tool.to_owned(), args.to_string())
+                .call_tool(tool.to_owned(), arguments.to_string())
                 .await
                 .map_err(|error| error.to_string())?;
             serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())

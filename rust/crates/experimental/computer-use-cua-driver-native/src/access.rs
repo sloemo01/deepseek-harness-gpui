@@ -84,7 +84,9 @@ pub fn first_use_question() -> Value {
     json!({"questions":[{
         "id":"cua-first-use",
         "question":"New feature: computer use",
-        "detail":concat!(
+        "detail":if cfg!(windows) {
+            "DeepSeek Harness can operate approved desktop apps on an unlocked Windows desktop. You will be asked before an app is accessed. Input runs in the background where supported. Press Stop in the conversation to end operations. Manage access in Plugins → Computer use."
+        } else { concat!(
             "DeepSeek Harness can now operate desktop apps for you. ",
             "Computer use needs the Accessibility and Screen Recording permissions. ",
             "Open Plugin settings and grant them before you start. ",
@@ -92,7 +94,7 @@ pub fn first_use_question() -> Value {
             "actions run in the background whenever possible without taking over your mouse or keyboard unless you allow it, ",
             "and pressing Stop in the conversation stops all operations. ",
             "In Plugins → Computer use, you can turn this feature on or off and configure app permissions and preferences."
-        ),
+        ) },
         "options":[{"label":"Got it"}]
     }]})
 }

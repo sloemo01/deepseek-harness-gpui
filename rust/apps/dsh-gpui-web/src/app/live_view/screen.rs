@@ -95,26 +95,26 @@ struct Sizing {
 
 const SETTLE: Duration = Duration::from_millis(250);
 /// The first frame's long edge, before the pane has been laid out.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub(super) const FIRST_EDGE: u32 = 2048;
 
 /// Long-edge ceilings: a 1440p-class frame in the chat row, up to the bridge
 /// limit when the view is expanded or docked.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub(super) const ROW_EDGE: u32 = 2560;
 
 /// Frames are captured this much larger than they are shown, so text stays
 /// sharp after scaling. The window's own pixel size is still the limit.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 const OVERSAMPLE: f32 = 1.5;
 
 // A page's pictures are packed, sent and unpacked, so they have the size
 // they are shown at and no more.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) const FIRST_EDGE: u32 = 1408;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) const ROW_EDGE: u32 = 1600;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 const OVERSAMPLE: f32 = 1.;
 
 /// Frames per second while the person watches, and while they drive the
@@ -122,15 +122,15 @@ const OVERSAMPLE: f32 = 1.;
 const WATCHING_RATE: u32 = 30;
 const DRIVING_RATE: u32 = 60;
 /// How often the view polls for a frame at those rates.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub(super) const POLL_WATCHING: Duration = Duration::from_millis(33);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub(super) const POLL_DRIVING: Duration = Duration::from_millis(16);
 // A page is told of each picture, so it looks by itself only now and then:
 // whether it is still in sight and the first picture came.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) const POLL_WATCHING: Duration = Duration::from_millis(500);
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) const POLL_DRIVING: Duration = Duration::from_millis(250);
 pub(super) const LARGE_EDGE: u32 = MAX_EDGE;
 
@@ -404,7 +404,7 @@ impl Screen {
         }
         // The browser takes the keyboard and pointer away without key and
         // button releases, for another tab or application.
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         if !window.is_window_active() {
             self.release_held(window, cx);
         }
@@ -414,7 +414,7 @@ impl Screen {
             if let Some(edge) = self.size.settle(edge_for(shown * OVERSAMPLE, self.ceiling), Instant::now())
                 && let Some(capture) = &mut self.capture
             {
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(not(any(windows, target_arch = "wasm32")))]
                 eprintln!("DSH live view: frame edge {edge} px for {shown:.0} px shown");
                 capture.resize(edge);
             }

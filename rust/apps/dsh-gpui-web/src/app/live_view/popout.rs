@@ -21,7 +21,7 @@ use gpui::{Bounds, TitlebarOptions, WindowBounds, WindowKind, WindowOptions, poi
 /// What holds the open pop-out.
 #[cfg(target_os = "macos")]
 pub(super) type Handle = AnyWindowHandle;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) type Handle = Entity<PopOut>;
 
 #[cfg(target_os = "macos")]
@@ -39,7 +39,7 @@ const INSET: f32 = 16.;
 /// Room on the left of the toolbar for the window buttons.
 #[cfg(target_os = "macos")]
 const TRAFFIC_LIGHTS: f32 = 72.;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 const TRAFFIC_LIGHTS: f32 = 12.;
 const BAR: f32 = 36.;
 /// Height of the message box row under the picture.
@@ -54,12 +54,12 @@ pub(super) struct PopOut {
     shown: Option<(String, Entity<Screen>)>,
     message: Entity<TextInput>,
     _events: Subscription,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(windows, target_arch = "wasm32"))]
     pub(super) place: super::place::Place,
 }
 
 /// Show the chat's picture in a panel of the page.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(super) fn open(session: String, screen: Entity<Screen>, window: &mut Window, cx: &mut Context<Hero>) -> Handle {
     let hero = cx.entity().downgrade();
     let main = window.window_handle();
@@ -163,7 +163,7 @@ impl PopOut {
             shown: None,
             message,
             _events: events,
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(any(windows, target_arch = "wasm32"))]
             place: Default::default(),
         }
     }
@@ -224,11 +224,11 @@ impl Render for PopOut {
         };
         #[cfg(target_os = "macos")]
         let band = super::super::shell::window_drag_band(BAR);
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         let band = super::page::drag_band(BAR, cx);
         #[cfg(target_os = "macos")]
         let handles = None::<gpui::AnyElement>;
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         let handles = super::page::handles(cx);
         let toolbar = div()
             .relative()

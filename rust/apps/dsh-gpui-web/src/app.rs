@@ -57,7 +57,7 @@ mod clip;
 mod composer;
 mod composer_preset;
 mod computer_use;
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
 mod live_view;
 mod composer_files;
 mod connection;
@@ -279,15 +279,15 @@ pub(crate) struct Hero {
     /// Transcript selection action state.
     selection_quotes: quotes::SelectionState,
     turn: Turn,
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
     live_view: Option<live_view::LiveView>,
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
     live_prefs: live_view::Prefs,
     /// A view that ended without the person closing it, to reopen quietly.
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
     live_resume: Option<live_view::Resume>,
     /// Redraws the page when the followed chat's window changes on the Mac.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(windows, target_arch = "wasm32"))]
     live_changes: Option<gpui::Task<()>>,
     #[cfg(target_os = "macos")]
     compact: live_view::compact::Compact,
@@ -793,13 +793,13 @@ impl Hero {
             drafts: Default::default(),
             selection_quotes: Default::default(),
             turn: Turn::new(),
-            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
             live_view: None,
-            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
             live_prefs: Default::default(),
-            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
             live_resume: None,
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(any(windows, target_arch = "wasm32"))]
             live_changes: None,
             #[cfg(target_os = "macos")]
             compact,
@@ -1353,9 +1353,9 @@ impl Hero {
 
 impl Render for Hero {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         self.follow_live_view(cx);
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
         self.check_live_view(window, cx);
         if self.text_fixture {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
@@ -1456,9 +1456,9 @@ impl Render for Hero {
         let bottom = plugin_bridge::has_slot("shell.bottom")
             .then(|| plugin_bridge::measure("shell-bottom").map_or(1.0, |(_, height)| height.max(1.0)));
         let wallpaper = crate::platform::plugin_theme::wallpaper(cx);
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         let live_panel = self.live_panel(window, cx);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(windows, target_arch = "wasm32")))]
         let live_panel = None::<gpui::AnyElement>;
         {
             let hero = cx.weak_entity();

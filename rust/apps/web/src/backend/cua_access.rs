@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 use dsh_boot_app_boot::units::u093a::{COMPUTER_USE, ComputerUse};
 use dsh_cordis::WeakServices;
 use serde_json::Value;
@@ -29,7 +29,7 @@ const METHODS: [(&str, &[&str]); 7] = [
     ("retryApproval", &["id"]),
 ];
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 fn permission(args: &[Value]) -> Result<&str, RemoteFailure> {
     match args {
         [Value::String(name), Value::String(locale)]
@@ -41,7 +41,7 @@ fn permission(args: &[Value]) -> Result<&str, RemoteFailure> {
 
 /// Opening the settings pane does not imply consent. Read the same provider's
 /// current observations, even if the selected permission is still denied.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 async fn request_and_observe<'a, R, S>(
     args: &'a [Value],
     request: impl FnOnce(&'a str) -> R,
@@ -55,7 +55,7 @@ where
     observe().await.map_err(internal)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 async fn answer(provider: &ComputerUse, method: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
     let text = || {
         args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected a text argument"))
@@ -86,17 +86,12 @@ pub(super) fn register(dispatcher: &mut TypertGatewayDispatcher, services: &Weak
             let services = services.clone();
             Box::pin(async move {
                 require_js_remote_owner(&format!("{NAMESPACE}/{method}"), &invocation)?;
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 {
                     let provider = services
                         .get::<ComputerUse>(COMPUTER_USE)
                         .ok_or_else(|| internal("Computer use is switched off."))?;
                     answer(&provider, method, &args).await
-                }
-                #[cfg(windows)]
-                {
-                    let _ = (services, args);
-                    Err(internal("Computer use is not available on Windows yet"))
                 }
             })
         });

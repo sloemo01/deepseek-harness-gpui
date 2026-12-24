@@ -9,8 +9,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::{JsCast as _, JsValue, closure::Closure};
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen_futures::JsFuture;
+#[cfg(target_arch = "wasm32")]
 use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 
 /// The provider's own types and wire form.
@@ -123,12 +126,14 @@ fn changed() {
 /// Call `hook` when a followed chat's window changed.
 pub(crate) fn on_change(hook: impl Fn() + 'static) {
     STATE.with_borrow_mut(|state| state.changed = Some(Rc::new(hook)));
+    #[cfg(target_arch = "wasm32")]
     let_go_when_left();
 }
 
 /// End every channel when the person leaves the page. The browser may keep a
 /// left page and its connection, but runs none of its timers, so the Mac
 /// would go on taking pictures and keep the window for it.
+#[cfg(target_arch = "wasm32")]
 fn let_go_when_left() {
     thread_local! {
         static LEFT: Cell<bool> = const { Cell::new(false) };
@@ -188,7 +193,12 @@ fn hear(session: &str, mut said: Value) {
         if let Some(pictures) = with_link(session, |link| link.pictures.clone()).flatten()
             && picture["watch"] == pictures.id
         {
+            #[cfg(target_arch = "wasm32")]
             wasm_bindgen_futures::spawn_local(async move { pictures.take(picture).await });
+            #[cfg(windows)]
+            super::with_app(move |cx| {
+                cx.spawn(async move |_| pictures.take(picture).await).detach();
+            });
         }
         return;
     }
@@ -204,7 +214,7 @@ fn hear(session: &str, mut said: Value) {
     let can = |name: &str| said["can"][name] == true;
     let can = Rollout {
         preview: can("preview"),
-        manual: can("manual"),
+        manual: can("manual") && !cfg!(windows),
         follow: can("follow"),
         stream: can("stream"),
     };
@@ -320,6 +330,7 @@ impl Pictures {
 }
 
 /// Decode a JPEG with the browser, off the page's thread.
+#[cfg(target_arch = "wasm32")]
 async fn decode(data: &str) -> Result<Frame, JsValue> {
     thread_local! {
         static CANVAS: RefCell<Option<(OffscreenCanvas, OffscreenCanvasRenderingContext2d)>> = const { RefCell::new(None) };
@@ -356,6 +367,17 @@ async fn decode(data: &str) -> Result<Frame, JsValue> {
     Ok(Frame { width, height, bgra })
 }
 
+#[cfg(windows)]
+async fn decode(data: &str) -> Result<Frame, String> {
+    let bytes = super::base64_decode(data).ok_or("Invalid preview data")?;
+    let mut pixels = image::load_from_memory(&bytes).map_err(|error| error.to_string())?.into_rgba8();
+    let (width, height) = pixels.dimensions();
+    for pixel in pixels.pixels_mut() {
+        pixel.0.swap(0, 2);
+    }
+    Ok(Frame { width, height, bgra: pixels.into_raw() })
+}
+
 thread_local! {
     static WAITING: RefCell<Option<futures::channel::oneshot::Sender<()>>> = const { RefCell::new(None) };
     static ARRIVED: Cell<bool> = const { Cell::new(false) };
@@ -378,8 +400,14 @@ pub(crate) async fn arrival(executor: BackgroundExecutor, longest: Duration) {
     futures::future::select(waiting, Box::pin(executor.timer(longest))).await;
 }
 
+#[cfg(target_arch = "wasm32")]
 fn hidden() -> bool {
     web_sys::window().and_then(|window| window.document()).is_some_and(|document| document.hidden())
+}
+
+#[cfg(windows)]
+fn hidden() -> bool {
+    super::desktop_windows::hidden()
 }
 
 /// Pictures of a chat's window while a Live View shows it. The Mac captures

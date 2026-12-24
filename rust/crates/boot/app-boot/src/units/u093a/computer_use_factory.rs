@@ -28,7 +28,10 @@ use super::ptc_factories::ComposedImageAccess;
 use super::user_questions::{Unanswered, ask, ask_with_timeout, has_native_timeout_service};
 use super::{NativeFactory, Registry};
 
+#[cfg(target_os = "macos")]
 const NAME: &str = "@deepseek-ai/dsh-cua-macos";
+#[cfg(windows)]
+const NAME: &str = "@deepseek-ai/dsh-cua-windows";
 /// The same engine under the name of the original's separate plugin.
 const DRIVER: &str = "@deepseek-ai/dsh-experimental-computer-use-cua-driver-native";
 

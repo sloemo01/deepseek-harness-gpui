@@ -32,7 +32,7 @@ pub mod team;
 mod goal_tools;
 mod plan_factory;
 pub mod user_questions;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod computer_use_factory;
 mod presets;
 mod remote_connection;
@@ -120,7 +120,7 @@ pub use profile::{
     read_profile_manifest, remove_link_projections, report_skipped_bundles, resolve_bundle_dir,
     resolve_profile_dir, sanitize_profile, write_profile_manifest,
 };
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub use dsh_experimental_computer_use_cua_driver_native::provider::{
     ComputerUse, SERVICE as COMPUTER_USE,
 };
@@ -186,7 +186,7 @@ pub fn register_builtin_factories_without_ports(registry: &mut Registry) {
     jobs_factories::register_jobs_factories(registry);
     compaction_factories::register_compaction_factories(registry);
     plan_factory::register(registry);
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     computer_use_factory::register(registry);
     goal_factory::register(registry);
     team::register(registry);

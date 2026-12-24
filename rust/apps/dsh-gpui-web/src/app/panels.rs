@@ -185,7 +185,7 @@ pub(super) enum Tab {
     Terminal(Entity<TerminalPane>),
     Browser(Entity<BrowserPane>),
     /// The one Live View screen, docked. Closing the tab closes the viewer.
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
     Live(Entity<super::live_view::Screen>),
     /// Another session's chat.
     Chat(Entity<Hero>),
@@ -291,7 +291,7 @@ fn tab_for_plugins(pane: usize, tab: &Tab, cx: &App) -> Value {
             "browser",
             browser.read(cx).title().unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
         ),
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
         Tab::Live(screen) => (format!("live:{}", screen.entity_id()), "live-view", screen.read(cx).app().to_owned().into()),
         Tab::Chat(chat) => (format!("chat:{}", chat.entity_id()), "subagentchat", chat.read(cx).side_title(cx)),
         Tab::Changes { key, view } => (
@@ -1227,7 +1227,7 @@ impl Panels {
     }
 
     /// Show the Live View screen as the active tab of the selected pane.
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn open_live(&mut self, screen: Entity<super::live_view::Screen>) {
         self.drop_live_tabs();
         self.panes[self.selected].open(Tab::Live(screen), true);
@@ -1236,7 +1236,7 @@ impl Panels {
     /// Remove every Live View tab. Returns whether one was removed.
     pub(super) fn drop_live_tabs(&mut self) -> bool {
         let mut removed = false;
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
         for pane in &mut self.panes {
             while let Some(ix) = pane.tabs.iter().position(|tab| matches!(tab, Tab::Live(_))) {
                 pane.remove(ix);
@@ -1248,7 +1248,7 @@ impl Panels {
 
     /// Whether the dock is open with a Live View tab in front of its pane.
     pub(super) fn live_tab_showing(&self) -> bool {
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
         if self.open {
             let shown = if self.split {
                 &self.panes[..]
@@ -3641,7 +3641,7 @@ impl Hero {
                 panel.update(cx, |panel, _| panel.surface = Some(surface));
                 panel.into_any_element()
             }
-            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
             Some(Tab::Live(screen)) => screen.into_any_element(),
             Some(Tab::Chat(chat)) => chat.into_any_element(),
             Some(Tab::Changes { view, .. }) => view.into_any_element(),
@@ -3912,7 +3912,7 @@ impl Hero {
                         .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
                 ),
                 Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
-                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
                 Tab::Live(screen) => (
                     icon("eye-outline").size(16.0).into_any_element(),
                     SharedString::from(screen.read(cx).app().to_owned()),

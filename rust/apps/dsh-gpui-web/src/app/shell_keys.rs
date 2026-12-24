@@ -47,7 +47,7 @@ impl Hero {
                     } else if !modified && hero.focused_side_chat(window, cx).is_some() {
                         return;
                     }
-                    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
                     if hero.live_view_key(keystroke, window, cx) {
                         cx.stop_propagation();
                         return;

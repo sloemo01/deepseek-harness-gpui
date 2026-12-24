@@ -274,6 +274,8 @@ impl ComputerUse {
     pub fn tools(self: &Arc<Self>) -> Result<Vec<ToolDefinition>, HarnessError> {
         TOOLS
             .iter()
+            .filter(|tool| !cfg!(windows) || matches!(tool.name, "get_window_state" | "list_windows" | "click"
+                | "scroll" | "drag" | "press_key" | "type_text" | "set_value" | "select_text"))
             .filter(|tool| tool.name != PARK || crate::rollout::rollout().park)
             .map(|tool| self.tool(tool))
             .collect()
@@ -1208,6 +1210,19 @@ impl ComputerUse {
     }
 
     /// AX-only work does not require Screen Recording permission.
+    #[cfg(windows)]
+    async fn check_permissions(&self) -> Result<(), HarnessError> {
+        let status = self.helper.once(&["permissions"]).await.map_err(failed)?;
+        if status["captureAvailable"] != true || status["sessionLocked"] != false {
+            return Err(HarnessError::harness(
+                "Computer use requires an unlocked, interactive Windows desktop.".to_owned(),
+                PERMISSION_REQUIRED,
+            ));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
     async fn check_permissions(&self) -> Result<(), HarnessError> {
         if self.permitted.load(Ordering::Relaxed) {
             return Ok(());
@@ -2160,6 +2175,12 @@ impl ComputerUse {
     ///
     /// # Errors
     /// The helper did not answer.
+    #[cfg(windows)]
+    pub async fn system_status(&self) -> Result<Value, String> {
+        self.helper.once(&["permissions"]).await
+    }
+
+    #[cfg(not(windows))]
     pub async fn system_status(&self) -> Result<Value, String> {
         let status = self.helper.once(&["permissions"]).await?;
         let mut application = match status["application"]["path"].as_str() {
@@ -2231,6 +2252,13 @@ impl ComputerUse {
     ///
     /// # Errors
     /// The permission is unknown, or the helper or System Settings did not start.
+    #[cfg(windows)]
+    pub async fn request_permission(&self, _: &str) -> Result<(), String> {
+        // Windows reports desktop availability. There is no macOS-style prompt.
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
     pub async fn request_permission(&self, permission: &str) -> Result<(), String> {
         let pane = pane(permission)?;
         let status = self.helper.once(&["request", permission]).await?;
@@ -2241,6 +2269,12 @@ impl ComputerUse {
     ///
     /// # Errors
     /// The permission is unknown, or System Settings did not start.
+    #[cfg(windows)]
+    pub async fn open_settings(&self, _: &str) -> Result<(), String> {
+        Err("Windows has no per-app accessibility or recording permission pane.".into())
+    }
+
+    #[cfg(not(windows))]
     pub async fn open_settings(&self, permission: &str) -> Result<(), String> {
         open(pane(permission)?).await
     }
@@ -2443,6 +2477,12 @@ fn own_bundle() -> Option<PathBuf> {
 /// An agent that could click in DSH could answer its own permission questions.
 fn refuse_itself(application: &Application) -> Result<(), HarnessError> {
     let process = application.pid == Some(i64::from(std::process::id()));
+    #[cfg(windows)]
+    let process = process || application.path.as_deref().is_some_and(|path| {
+        Path::new(path).file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+            ["dsh-native.exe", "dsh.exe", "dsh-computer-use.exe"].iter().any(|dsh| name.eq_ignore_ascii_case(dsh))
+        })
+    });
     let bundle = own_bundle().and_then(|path| path.canonicalize().ok());
     let same = bundle.is_some() && bundle.as_deref() == application.path.as_deref().map(Path::new);
     if process || same {

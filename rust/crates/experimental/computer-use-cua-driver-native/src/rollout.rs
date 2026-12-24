@@ -142,7 +142,14 @@ impl Rollout {
 pub fn rollout() -> Rollout {
     static ROLLOUT: OnceLock<Rollout> = OnceLock::new();
     *ROLLOUT.get_or_init(|| {
-        std::env::var(VARIABLE).map_or_else(|_| Rollout::default(), |value| Rollout::parse(&value))
+        let flags = std::env::var(VARIABLE).map_or_else(|_| Rollout::default(), |value| Rollout::parse(&value));
+        #[cfg(windows)]
+        let flags = Rollout {
+            manual: false, foreground: false, grants: false, compact: false,
+            emergency_stop: false, glow: false, stream: false, park: false, live_press: false,
+            ..flags
+        };
+        flags
     })
 }
 

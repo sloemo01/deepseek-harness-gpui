@@ -175,6 +175,12 @@ pub(super) fn dispose() {
     drop(tray);
 }
 
+pub(super) fn hidden() -> bool {
+    TRAY.with_borrow(|slot| slot.as_ref().is_some_and(|tray| unsafe {
+        !IsWindowVisible(tray.data.hWnd).as_bool() || IsIconic(tray.data.hWnd).as_bool()
+    }))
+}
+
 pub(super) fn show(window: &Window) {
     if let Some(hwnd) = hwnd(window)
         && !unsafe { IsWindowVisible(hwnd).as_bool() }

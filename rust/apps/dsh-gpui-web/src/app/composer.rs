@@ -2518,9 +2518,9 @@ impl Hero {
         // shows only its toolbar so the card and the transcript keep room.
         let takeover = self.takeover(window, cx);
         let asking = takeover.is_some();
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
         let live_view = self.live_view_row(asking, window, cx);
-        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
         let live_view = None::<gpui::AnyElement>;
         let theme = cx.theme();
         let p = theme.palette;

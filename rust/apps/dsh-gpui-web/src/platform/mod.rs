@@ -32,10 +32,10 @@ pub(crate) mod live_capture;
 pub(crate) mod live {
     pub(crate) use dsh_experimental_computer_use_cua_driver_native::{live::*, rollout::rollout};
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", windows))]
 #[path = "live_web.rs"]
 pub(crate) mod live;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", windows))]
 pub(crate) use live as live_capture;
 
 #[cfg(target_os = "macos")]

@@ -31,6 +31,9 @@ const STOPPED: &str = "The computer use helper stopped. Take a new window snapsh
 
 /// Where the packaged application keeps the helper, next to `Contents/MacOS`.
 pub fn packaged_program(executable: &Path) -> Option<PathBuf> {
+    #[cfg(windows)]
+    return Some(executable.parent()?.join("dsh-computer-use.exe"));
+    #[cfg(not(windows))]
     Some(executable.parent()?.parent()?.join("Helpers/dsh-computer-use"))
 }
 
@@ -119,7 +122,20 @@ impl Helper {
                 command.env(name, value);
             }
         }
+        #[cfg(not(windows))]
         command.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+        #[cfg(windows)]
+        {
+            for name in ["SystemRoot", "TEMP", "TMP", "USERPROFILE"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+            if let Some(root) = std::env::var_os("SystemRoot") {
+                command.env("PATH", PathBuf::from(root).join("System32"));
+            }
+            command.creation_flags(0x08000000);
+        }
         for (name, value) in crate::rollout::rollout().helper_env() {
             command.env(name, value);
         }
@@ -350,7 +366,16 @@ async fn release_when_idle(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
+#[test]
+fn packaged_helper_is_beside_the_host() {
+    assert_eq!(
+        packaged_program(Path::new(r"C:\Program Files\DSH\dsh.exe")),
+        Some(PathBuf::from(r"C:\Program Files\DSH\dsh-computer-use.exe"))
+    );
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

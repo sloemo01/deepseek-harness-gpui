@@ -7,9 +7,9 @@
 #[cfg(target_os = "macos")]
 pub(super) mod compact;
 mod copy;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 mod page;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(windows, target_arch = "wasm32", test))]
 mod place;
 mod pointer;
 mod popout;
@@ -161,7 +161,7 @@ fn capture(_session: &str, target: &Target, window: &Window) -> Result<Capture, 
     Capture::start(host, target.pid, target.window_id, screen::FIRST_EDGE)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 fn capture(session: &str, target: &Target, _window: &Window) -> Result<Capture, String> {
     Capture::start(session, target, screen::FIRST_EDGE)
 }
@@ -554,7 +554,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let layout = self.live_prefs.layout;
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         let capture = capture(&session, &target, window)?;
         #[cfg(target_os = "macos")]
         let (capture, popout) = Self::host_capture(&session, &target, layout, window, cx)?;
@@ -576,7 +576,7 @@ impl Hero {
                 #[cfg(target_os = "macos")]
                 cx.background_executor().timer(every).await;
                 // A page learns of each picture as it arrives.
-                #[cfg(target_arch = "wasm32")]
+                #[cfg(any(windows, target_arch = "wasm32"))]
                 crate::platform::live_capture::arrival(cx.background_executor().clone(), every).await;
                 match owner.update_in(cx, |hero, window, cx| hero.poll_live_view(window, cx)) {
                     Ok(Some(next)) => every = next,
@@ -589,7 +589,7 @@ impl Hero {
             self.panels.open_live(screen.clone());
             self.sync_right_width(window);
         }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(windows, target_arch = "wasm32"))]
         let popout = (layout == Layout::Window).then(|| popout::open(session.clone(), screen.clone(), window, cx));
         #[cfg(target_os = "macos")]
         if let Some(popout) = popout {
@@ -707,6 +707,9 @@ impl Hero {
                 } else if action == Label::Permissions && failure == Some(Failure::Permission) {
                     self.open_panel(super::pages::Panel::Plugins, window, cx);
                     if let Some(page) = self.pages.plugins() {
+                        #[cfg(windows)]
+                        page.update(cx, |page, cx| page.show_computer_use(cx));
+                        #[cfg(not(windows))]
                         page.update(cx, |page, cx| page.show_cua_bundle(cx));
                     }
                 }

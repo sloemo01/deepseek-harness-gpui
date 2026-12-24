@@ -734,6 +734,11 @@ async fn manual_input_is_window_bound_pauses_agent_and_requires_a_new_read_on_re
     drop(call);
     assert!(!live::take_over(session, &view)); // not a single frame yet
     live::frame(session, &view, 960, 540);
+    if cfg!(windows) {
+        assert!(!live::take_over(session, &view));
+        assert!(!live::target(session).unwrap().paused);
+        return;
+    }
     assert!(live::take_over(session, &view));
     let target = live::target(session).unwrap();
     assert!(target.paused);
@@ -811,6 +816,7 @@ async fn manual_input_is_window_bound_pauses_agent_and_requires_a_new_read_on_re
 }
 
 #[tokio::test]
+#[cfg(not(windows))]
 async fn a_chat_goes_on_when_the_window_a_person_took_over_is_closed() {
     let _live = LIVE.lock().await;
     let session = "test-live-closed";
@@ -888,6 +894,7 @@ async fn the_agent_pointer_reaches_only_the_viewed_window() {
 }
 
 #[tokio::test]
+#[cfg(not(windows))]
 async fn a_lasting_foreground_grant_ends_with_takeover_and_its_turn() {
     let _live = LIVE.lock().await;
     let session = "test-live-grants";
@@ -926,6 +933,7 @@ async fn a_lasting_foreground_grant_ends_with_takeover_and_its_turn() {
 }
 
 #[tokio::test]
+#[cfg(not(windows))]
 async fn full_control_covers_every_window_and_later_turns_until_stopped() {
     use crate::grants::Foreground;
     let _live = LIVE.lock().await;
@@ -2334,6 +2342,10 @@ async fn a_page_drives_the_window_in_order_and_only_after_its_own_takeover() {
     assert_eq!(heard(&mut page.down).await["picture"], json!({"watch":1,"width":960,"height":540,"data":"one"}));
     page.act("frame").await;
     page.input(live::Input::Raw(live::Raw::Text("early".into()))).await;
+    if cfg!(windows) {
+        assert_eq!(page.act("take_over").await["target"]["paused"], false);
+        return;
+    }
     assert_eq!(page.act("take_over").await["target"]["paused"], true);
     // Another page of the owner did not take over, so its input is dropped.
     other.input(live::Input::Raw(live::Raw::Text("other".into()))).await;
@@ -2430,6 +2442,7 @@ async fn a_failed_view_says_why() {
 }
 
 #[tokio::test]
+#[cfg(not(windows))]
 async fn a_page_that_goes_away_gives_the_window_back_and_a_bad_message_ends_it() {
     let _live = LIVE.lock().await;
     let session = "test-web-gone";
