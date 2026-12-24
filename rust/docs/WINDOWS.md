@@ -449,3 +449,30 @@ The desktop automation service timed out during application discovery
 on three attempts, including one after restarting its session. The live
 desktop checks listed above remain open. The machine reported one
 active display. The earlier chat tests used isolated profiles.
+
+### Live desktop checks on the installed app
+
+The Start menu shortcut opened the installed app on the default workspace.
+Window discovery succeeded on this run. The system caption buttons
+maximized, restored and minimized the window. Reactivating it restored
+the original size. The File action opened the Windows Open dialog.
+Escape dismissed it and returned to an empty composer.
+
+Closing the window hid it while the app, Host and Node continued
+running. Opening the shortcut again restored the same process and
+window. The app was left open on the new-session screen.
+
+The desktop tool rejected a drag beyond the window boundary and does
+not provide a hover action. The snap layout flyout and drag from
+Explorer remain unverified. The notification area was unavailable as
+a target, so the tray menu and notification delivery remain open.
+Windows reported one active monitor and English (India) and English
+(United States) input layouts. Live Chinese and Japanese IME composition,
+a mixed-scale monitor move and a system sleep/wake cycle remain open.
+
+The environment blocked the separate test-profile launch. The native
+filename field showed a caret while accessibility reported focus in
+Search. The dialog was cancelled without entering text or selecting a
+file. The earlier mixed-language and file-drop results used the GPUI
+replay. The 150% and 200% comparisons and physical mouse wheel remain
+deferred.
