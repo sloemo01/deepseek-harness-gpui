@@ -230,22 +230,43 @@ const PATH_COMPOSITE_BLEND: wgpu::BlendState = wgpu::BlendState {
     },
 };
 
-struct Pipelines {
-    quads: wgpu::RenderPipeline,
-    shadows: wgpu::RenderPipeline,
-    underlines: wgpu::RenderPipeline,
-    mono_sprites: wgpu::RenderPipeline,
-    simple_mono_sprites: wgpu::RenderPipeline,
-    poly_sprites: wgpu::RenderPipeline,
-    path_rasterization: wgpu::RenderPipeline,
-    paths: wgpu::RenderPipeline,
-    backdrop_copy: wgpu::RenderPipeline,
-    backdrop_reduce: wgpu::RenderPipeline,
-    backdrop_blur: wgpu::RenderPipeline,
-    backdrop_composite: wgpu::RenderPipeline,
+struct Pipelines<T = wgpu::RenderPipeline> {
+    quads: T,
+    shadows: T,
+    underlines: T,
+    mono_sprites: T,
+    simple_mono_sprites: T,
+    poly_sprites: T,
+    path_rasterization: T,
+    paths: T,
+    backdrop_copy: T,
+    backdrop_reduce: T,
+    backdrop_blur: T,
+    backdrop_composite: T,
     /// Draws a level of a picture's texture from the one above it.
-    picture_mip: wgpu::RenderPipeline,
-    present: wgpu::RenderPipeline,
+    picture_mip: T,
+    present: T,
+}
+
+impl<T> Pipelines<T> {
+    fn map<U>(self, mut f: impl FnMut(T) -> U) -> Pipelines<U> {
+        Pipelines {
+            quads: f(self.quads),
+            shadows: f(self.shadows),
+            underlines: f(self.underlines),
+            mono_sprites: f(self.mono_sprites),
+            simple_mono_sprites: f(self.simple_mono_sprites),
+            poly_sprites: f(self.poly_sprites),
+            path_rasterization: f(self.path_rasterization),
+            paths: f(self.paths),
+            backdrop_copy: f(self.backdrop_copy),
+            backdrop_reduce: f(self.backdrop_reduce),
+            backdrop_blur: f(self.backdrop_blur),
+            backdrop_composite: f(self.backdrop_composite),
+            picture_mip: f(self.picture_mip),
+            present: f(self.present),
+        }
+    }
 }
 
 struct Layouts {
@@ -513,6 +534,8 @@ impl SceneRenderer {
                 step_mode: spec.step_mode,
                 attributes: &spec.attributes,
             })];
+            #[cfg(windows)]
+            super::mark_launch_event(spec.name);
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(spec.name),
                 layout: Some(spec.layout),
@@ -604,14 +627,15 @@ impl SceneRenderer {
         path_attributes.push((Float32x4, offset_of!(PathRasterizationVertex, bounds)));
 
         let pipelines = Pipelines {
-            quads: pipeline(instanced(
+            // Describe the pipelines before starting the expensive DX12 work.
+            quads: instanced(
                 "quad",
                 &plain_layout,
                 size_of::<Quad>(),
                 &quad_attributes,
                 NORMAL_BLEND,
-            )),
-            shadows: pipeline(instanced(
+            ),
+            shadows: instanced(
                 "shadow",
                 &plain_layout,
                 size_of::<Shadow>(),
@@ -627,8 +651,8 @@ impl SceneRenderer {
                     (Uint32, offset_of!(Shadow, inset)),
                 ],
                 NORMAL_BLEND,
-            )),
-            underlines: pipeline(instanced(
+            ),
+            underlines: instanced(
                 "underline",
                 &plain_layout,
                 size_of::<Underline>(),
@@ -640,8 +664,8 @@ impl SceneRenderer {
                     (Uint32, offset_of!(Underline, wavy)),
                 ],
                 NORMAL_BLEND,
-            )),
-            mono_sprites: pipeline(instanced(
+            ),
+            mono_sprites: instanced(
                 "mono_sprite",
                 &texture_layout,
                 size_of::<MonochromeSprite>(),
@@ -673,8 +697,8 @@ impl SceneRenderer {
                     (Float32x4, offset_of!(MonochromeSprite, glyph_edge_fade)),
                 ],
                 NORMAL_BLEND,
-            )),
-            simple_mono_sprites: pipeline(instanced(
+            ),
+            simple_mono_sprites: instanced(
                 "mono_sprite_simple",
                 &texture_layout,
                 size_of::<SimpleMonochromeSprite>(),
@@ -685,8 +709,8 @@ impl SceneRenderer {
                     (Sint32x4, offset_of!(SimpleMonochromeSprite, tile_bounds)),
                 ],
                 NORMAL_BLEND,
-            )),
-            poly_sprites: pipeline(instanced(
+            ),
+            poly_sprites: instanced(
                 "poly_sprite",
                 &texture_layout,
                 size_of::<PolychromeSprite>(),
@@ -701,8 +725,8 @@ impl SceneRenderer {
                     (Float32x4, offset_of!(PolychromeSprite, glyph_edge_fade)),
                 ],
                 NORMAL_BLEND,
-            )),
-            path_rasterization: pipeline(Spec {
+            ),
+            path_rasterization: Spec {
                 name: "path_raster",
                 vertex: None,
                 layout: &plain_layout,
@@ -713,8 +737,8 @@ impl SceneRenderer {
                 format: TARGET_FORMAT,
                 blend: Some(PREMULTIPLIED_BLEND),
                 samples: path_samples,
-            }),
-            paths: pipeline(instanced(
+            },
+            paths: instanced(
                 "path",
                 &texture_layout,
                 size_of::<PathSprite>(),
@@ -723,42 +747,50 @@ impl SceneRenderer {
                     (Float32x2, offset_of!(PathSprite, slot)),
                 ],
                 PATH_COMPOSITE_BLEND,
-            )),
-            backdrop_copy: pipeline(fullscreen(
+            ),
+            backdrop_copy: fullscreen(
                 "backdrop_copy",
                 &backdrop_layout,
                 surface_format,
                 None,
-            )),
-            backdrop_reduce: pipeline(fullscreen(
+            ),
+            backdrop_reduce: fullscreen(
                 "backdrop_reduce",
                 &backdrop_layout,
                 surface_format,
                 None,
-            )),
-            backdrop_blur: pipeline(fullscreen(
+            ),
+            backdrop_blur: fullscreen(
                 "backdrop_blur",
                 &backdrop_layout,
                 surface_format,
                 None,
-            )),
-            backdrop_composite: pipeline(fullscreen(
+            ),
+            backdrop_composite: fullscreen(
                 "backdrop_composite",
                 &backdrop_layout,
                 surface_format,
                 Some(NORMAL_BLEND),
-            )),
-            picture_mip: pipeline(Spec {
+            ),
+            picture_mip: Spec {
                 vertex: None,
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 ..fullscreen("present", &texture_layout, wgpu::TextureFormat::Rgba8Unorm, None)
-            }),
-            present: pipeline(Spec {
+            },
+            present: Spec {
                 vertex: None,
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 ..fullscreen("present", &texture_layout, surface_format, None)
-            }),
+            },
         };
+
+        #[cfg(windows)]
+        let pipelines = std::thread::scope(|scope| {
+            let jobs = pipelines.map(|spec| scope.spawn(move || pipeline(spec)));
+            jobs.map(|job| job.join().expect("DX12 pipeline creation failed"))
+        });
+        #[cfg(not(windows))]
+        let pipelines = pipelines.map(pipeline);
 
         let sampler = |filter, address_mode| {
             device.create_sampler(&wgpu::SamplerDescriptor {

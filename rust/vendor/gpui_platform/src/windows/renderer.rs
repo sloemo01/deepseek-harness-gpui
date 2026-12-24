@@ -21,6 +21,7 @@ impl WindowsRenderer {
     /// Called after CreateWindowExW succeeds and before the window is shown.
     pub(crate) fn new(hwnd: HWND) -> Result<Self> {
         let hwnd_raw = NonZeroIsize::new(hwnd.0 as isize).context("missing Win32 window handle")?;
+        crate::gpu_renderer::mark_launch_event("windows.gpu.instance");
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::DX12,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -34,6 +35,7 @@ impl WindowsRenderer {
             })
         }
         .context("create the Win32 DX12 presentation surface")?;
+        crate::gpu_renderer::mark_launch_event("windows.gpu.adapter");
         let gpu = pollster::block_on(GpuRenderer::new(&instance, surface, client_size(hwnd)?))
             .context("initialize the Windows DX12 renderer")?;
         log::info!("gpui renderer: wgpu {}", gpu.describe());
@@ -44,6 +46,7 @@ impl WindowsRenderer {
             .filter(|path| !path.is_empty())
             .and_then(|path| std::fs::File::create(path).ok())
             .map(std::io::BufWriter::new);
+        crate::gpu_renderer::mark_launch_event("windows.gpu.ready");
         Ok(Self { gpu, atlas: Arc::new(WebAtlas::new()), preview_frame, timings })
     }
 

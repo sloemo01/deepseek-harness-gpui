@@ -87,6 +87,8 @@ impl GpuRenderer {
             required_limits.max_storage_buffer_binding_size =
                 adapter.limits().max_storage_buffer_binding_size;
         }
+        #[cfg(windows)]
+        mark_launch_event("windows.gpu.device");
         let (device, queue) = adapter
             .request_device(&::wgpu::DeviceDescriptor {
                 label: Some("gpui"),
@@ -124,7 +126,11 @@ impl GpuRenderer {
             view_formats: Vec::new(),
             color_space: ::wgpu::SurfaceColorSpace::Auto,
         };
+        #[cfg(windows)]
+        mark_launch_event("windows.gpu.surface");
         surface.configure(&device, &config);
+        #[cfg(windows)]
+        mark_launch_event("windows.gpu.scene");
         let scene = scene_renderer::SceneRenderer::new(&device, &adapter, format);
         Ok(Self {
             scene,
