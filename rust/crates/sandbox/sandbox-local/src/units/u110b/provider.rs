@@ -204,6 +204,42 @@ impl AclGrantFactory for UnavailableAclGrantFactory {
     }
 }
 
+#[cfg(windows)]
+struct NativeAclGrantFactory;
+
+#[cfg(windows)]
+impl AclGrantFactory for NativeAclGrantFactory {
+    fn create(&self, write_sid: &str) -> Result<Box<dyn AclWriteGrant>, String> {
+        dsh_sandbox_sandbox_windows_acl::units::u108c::native_write_grant(write_sid)
+            .map(|grant| Box::new(grant) as Box<dyn AclWriteGrant>)
+            .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(windows)]
+impl AclWriteGrant
+    for dsh_sandbox_sandbox_windows_acl::units::u108c::AclWriteGrant<
+        dsh_sandbox_sandbox_windows_acl::units::u108b::windows_backend::WindowsBackend,
+    >
+{
+    fn add(&mut self, path: &Path, standing: bool) -> Result<(), String> {
+        self.add(path.to_string_lossy().into_owned(), standing)
+            .map_err(|error| error.to_string())
+    }
+
+    fn dispose(&mut self) -> Result<(), String> {
+        self.dispose().map_err(|error| error.to_string())
+    }
+}
+
+fn default_acl_grant_factory() -> Arc<dyn AclGrantFactory> {
+    #[cfg(windows)]
+    if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref() == Some(OsStr::new("1")) {
+        return Arc::new(NativeAclGrantFactory);
+    }
+    Arc::new(UnavailableAclGrantFactory)
+}
+
 /// Test hook and platform-integration seam mirroring the oracle's `internals`.
 /// Function fields are process-wide integration points, not environment-driven
 /// runtime configuration.
@@ -941,7 +977,7 @@ impl LocalSandboxProvider {
             .internals
             .acl_grant_factory
             .clone()
-            .unwrap_or_else(|| Arc::new(UnavailableAclGrantFactory));
+            .unwrap_or_else(default_acl_grant_factory);
         {
             let mut state = self.state_lock();
             if !state.workspace_grants.contains_key(&workspace_key) {
@@ -1247,7 +1283,7 @@ fn default_windows_acl_runner() -> OsString {
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("/"))
-        .join("windows-acl-runner")
+        .join(if cfg!(windows) { "windows-acl-runner.exe" } else { "windows-acl-runner" })
         .into_os_string()
 }
 

@@ -314,6 +314,28 @@ fn incompatible_plugin(
     }
 }
 
+fn package_command(command: &str, _env: &BTreeMap<String, String>) -> Command {
+    #[cfg(windows)]
+    if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+        == Some(std::ffi::OsStr::new("1"))
+    {
+        // CreateProcess searches executables. Resolve command shims first so
+        // Rust can launch a .cmd entry with its Windows argument handling.
+        let executable = Path::new(command);
+        if executable.components().count() == 1
+            && executable.extension().is_none()
+            && let Some((_, path)) = _env.iter().find(|(key, _)| key.eq_ignore_ascii_case("PATH"))
+            && let Some(program) = std::env::split_paths(path)
+                .filter(|entry| entry.is_absolute())
+                .flat_map(|entry| ["exe", "cmd"].map(|extension| entry.join(executable).with_extension(extension)))
+                .find(|candidate| candidate.is_file())
+        {
+            return Command::new(program);
+        }
+    }
+    Command::new(command)
+}
+
 async fn execute_view(
     dir: &Path,
     command: &str,
@@ -322,7 +344,7 @@ async fn execute_view(
     args: &[String],
     timeout_ms: u64,
 ) -> std::io::Result<std::process::Output> {
-    let mut process = Command::new(command);
+    let mut process = package_command(command, env);
     process
         .args(prefix)
         .args(args)
@@ -447,7 +469,7 @@ async fn run_captured_process(
     log_file: Arc<Mutex<fs::File>>,
 ) -> Result<(SpawnedRun, CapturedOutput, bool), String> {
     let cli = options.execution == "cli";
-    let mut process = Command::new(command);
+    let mut process = package_command(command, environment);
     process
         .args(prefix)
         .args(args)

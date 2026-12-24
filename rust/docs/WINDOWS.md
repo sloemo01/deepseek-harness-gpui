@@ -93,3 +93,14 @@ The native shell starts the console-free Host over a local named pipe restricted
 - The normal Quit action removed the observed app, Host and Node worker. Restarting with the same isolated profile reopened the persisted transcript without another model request.
 - The Windows Host uses bundled IANA data for client time zones and recurrence. The machine's `Asia/Calcutta` passed prompt admission. The time suite passed 36 of 37 cases. The bundled database returned a different October 2026 Casablanca offset from the stored oracle fixture.
 - The model test used a Git workspace. A non-Git test workspace reached session creation, then failed when the instructions plugin probed the missing `C:\.git` marker.
+
+## Step 4 · Windows tools
+
+Build `windows-acl-runner.exe` with `cargo build --locked -p dsh-sandbox-sandbox-windows-acl --bin windows-acl-runner` and keep it beside `dsh.exe`. The native desktop Host uses it for the restricted process. The Host owns the write grants for approved workspace and temporary directories.
+
+The desktop Host adds the Windows machine and user PATH entries. The Windows terminal uses the existing PowerShell resolver, and requests for Bash prefer Git for Windows when installed. Plugin package commands can resolve executable and Windows command shims. Worker plugins cannot answer desktop approval requests or change the desktop approval policy.
+
+- A standalone runner test used a PowerShell child in an isolated Git workspace. Its write inside the workspace succeeded, its write to a sibling directory failed, and the sibling file was absent.
+- The first in-app shell attempt refused every command because the grant backend was missing from the Host. The next attempt found a bare `pwsh` in the restricted runner's command on a machine with Windows PowerShell 5.1. The Windows desktop now connects the native grant implementation and resolves PowerShell before wrapping the command.
+- In the native window, the localhost model fixture called the file writer, searched the resulting file using the grep tool, and wrote a separate file through restricted PowerShell. Its PowerShell write to a sibling directory reported the expected permission refusal with exit code 4. The outside file was absent.
+- The Windows x64 locked check and the Host and ACL runner builds passed. The interactive terminal and approval-card checks are separate from the agent tool results.

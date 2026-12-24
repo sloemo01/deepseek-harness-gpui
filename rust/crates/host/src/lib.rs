@@ -15,6 +15,8 @@ pub mod shutdown;
 pub mod supervisor;
 #[cfg(windows)]
 pub mod windows;
+#[cfg(windows)]
+pub mod windows_environment;
 
 #[cfg(feature = "server")]
 pub mod rpc;

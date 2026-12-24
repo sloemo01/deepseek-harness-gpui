@@ -569,6 +569,12 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
             )));
         }
         if service == "approval/setPolicy" {
+            #[cfg(windows)]
+            if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+                == Some(std::ffi::OsStr::new("1"))
+            {
+                return Err("plugins cannot change the desktop approval policy".into());
+            }
             let Some(approval) = &self.approval else {
                 return Ok(None);
             };

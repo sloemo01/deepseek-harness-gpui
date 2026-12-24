@@ -136,6 +136,9 @@ libc = "0.2"
 portable-pty = "0.9.0"
 notify = "8"
 
+[target.'cfg(windows)'.dependencies]
+dsh-shell-pwsh-local = { path = "../../crates/shell/pwsh-local" }
+
 [dev-dependencies]
 dsh-sandbox-sandbox-local = { path = "../../crates/sandbox/sandbox-local" }
 tokio = { workspace = true, features = ["test-util"] }

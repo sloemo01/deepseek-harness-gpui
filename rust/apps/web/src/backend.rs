@@ -5590,8 +5590,11 @@ impl BrowserBackend {
             agent_terminals::connect(&backend, services);
         }
         #[cfg(windows)]
-        if booted.is_some() {
-            tracing::info!("agent terminal projection is not available on Windows yet");
+        if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+            == Some(std::ffi::OsStr::new("1"))
+            && let Some(services) = &booted
+        {
+            agent_terminals::connect(&backend, services);
         }
         if let (Some(owner), Some(services)) = (&backend.session_auto_resume, &booted) {
             resume_projection::connect(services, owner.clone()).await?;
@@ -10690,7 +10693,7 @@ mod original_settings;
 use original_settings::SettingsEdit;
 mod session_export;
 pub(crate) mod chat_import;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod agent_terminals;
 mod archive_admission;
 #[cfg(any(target_os = "macos", windows))]

@@ -1575,7 +1575,15 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             tracing::warn!("no JS tool mirror is composed; agent.ctx tools stay worker-only");
         }
     }
-    app_boot::approval_answers::install_approval_answers(&node_bridge, &booted.runtime);
+    #[cfg(windows)]
+    let desktop_answers_only = options.profile_name == "desktop"
+        && std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+            == Some(std::ffi::OsStr::new("1"));
+    #[cfg(not(windows))]
+    let desktop_answers_only = false;
+    if !desktop_answers_only {
+        app_boot::approval_answers::install_approval_answers(&node_bridge, &booted.runtime);
+    }
     app_boot::directory_access::install_directory_access(&node_bridge, &booted.runtime);
     app_boot::host_events::install_host_events(&node_bridge, &booted.runtime);
     if let Some(loader) = booted

@@ -93,6 +93,7 @@ fn launch() -> anyhow::Result<()> {
             project_dir.clone().into_os_string(),
         ],
         env: vec![
+            ("PATH".into(), dsh_host::windows_environment::desktop_path()?),
             // Config expressions can resolve packaged dependencies through
             // CommonJS from the separate, writable profile directory.
             ("NODE_PATH".into(), runtime_dir.join("node_modules").into_os_string()),

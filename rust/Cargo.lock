@@ -2501,6 +2501,7 @@ dependencies = [
  "dsh-session-session-title",
  "dsh-session-session-title-first-prompt-llm",
  "dsh-settings-settings",
+ "dsh-shell-pwsh-local",
  "dsh-skill-skill",
  "dsh-skill-skill-filesystem",
  "dsh-skill-skill-office",

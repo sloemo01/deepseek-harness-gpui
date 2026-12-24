@@ -88,6 +88,19 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
     ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
         Self::cancellation_error(cancellation)?;
         let environment = local_terminal_environment();
+        #[cfg(windows)]
+        let environment = if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+            == Some(std::ffi::OsStr::new("1"))
+        {
+            let mut environment = environment;
+            let path = dsh_shell_pwsh_local::units::u108c::resolve_current_pwsh_path(None);
+            if Path::new(&path).is_absolute() {
+                environment.default_shell = Some(path);
+            }
+            environment
+        } else {
+            environment
+        };
         Ok(SubprocessTerminalEnvironment {
             platform: match environment.platform {
                 SubprocessTerminalPlatform::Windows => SubprocessPlatform::Windows,
@@ -118,6 +131,14 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
             return Err(ShellResolutionError::Transport(format!(
                 "subprocess-local: command {executable:?} is a relative path; use an absolute path or a bare PATH name"
             )));
+        }
+        #[cfg(windows)]
+        if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+            == Some(std::ffi::OsStr::new("1"))
+            && (executable.eq_ignore_ascii_case("bash") || executable.eq_ignore_ascii_case("bash.exe"))
+            && let Some(path) = dsh_host::windows_environment::git_bash()
+        {
+            return Ok(Some(path.to_string_lossy().into_owned()));
         }
         let path_env = std::env::var_os("PATH").unwrap_or_default();
         let host_cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));

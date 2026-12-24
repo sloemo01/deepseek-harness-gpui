@@ -60,6 +60,18 @@ pub struct PwshExecutor {
 
 impl PwshExecutor {
     pub fn new(config: ShellConfig, subprocess: Arc<dyn ExecutionProvider>) -> Self {
+        // Resolve before the sandbox wraps argv. The restricted runner must
+        // receive the same executable as the regular PowerShell executor.
+        #[cfg(windows)]
+        let config = if config.program == "pwsh"
+            && std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref() == Some(OsStr::new("1"))
+        {
+            let mut config = config;
+            config.program = resolve_current_pwsh_path(None).into();
+            config
+        } else {
+            config
+        };
         Self { config, subprocess }
     }
 
