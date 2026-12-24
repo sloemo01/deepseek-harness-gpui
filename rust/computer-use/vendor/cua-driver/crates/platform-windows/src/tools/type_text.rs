@@ -74,6 +74,7 @@ impl Tool for TypeTextTool {
                     "pid":{"type":"integer","description":"Target process ID."},
                     "text":{"type":"string","description":"Text to insert at the focused element's cursor."},
                     "literal":{"type":"boolean","description":"Type text exactly as given; by default a trailing run of unbalanced agent-protocol closing tags is dropped."},
+                    "dsh_live_field":{"type":"boolean","description":"Use only the selected Live View edit control."},
                     "window_id":{"type":"integer","description":"HWND of the target window. Omit when element_token is supplied (the token carries it)."},
                     "element_token":{"type":"string","pattern":"^s[0-9a-f]{8}:[0-9]+$","description":"Opaque element handle from get_window_state. When supplied, type_text writes through UIA ValuePattern and reads that exact element back by handle. The text replaces the element's selection or goes in at its caret, read through TextPattern; if the field already holds text and neither can be read, the text is appended and the result is unverifiable. The shared ActionResult is confirmed only when the complete expected value is synchronously visible. If SetValue succeeds but read-back is stale or unavailable, the result is unverifiable with no escalation; take a fresh snapshot before retrying because deferred providers may publish only after this call returns."},
                     "x":{"type":"number","description":"Window-local screenshot-pixel X of the field to type into — the element px action form. Pass x,y (no element_token) and the tool pixel-clicks there to establish real renderer focus, then types. Use for Chromium/Electron inputs the UIA/WM_CHAR path can't reach. Read straight off the get_window_state PNG, same convention as click."},
@@ -285,7 +286,15 @@ impl Tool for TypeTextTool {
         // Refuse known background drops before the final WM_CHAR path. WPF is
         // conditional: indexed text still has a working UIA ValuePattern route,
         // while unindexed text would be posted to the top-level and disappear.
+        // Live View has already matched the person's click to a single
+        // editable, non-password control. Use its exact ValuePattern only.
+        // Never fall through to keyboard messages for this browser route.
+        let browser_edit = delivery.is_background()
+            && args["dsh_live_field"] == true
+            && crate::input::is_chromium_target_window(hwnd)
+            && admitted.as_ref().is_some_and(|element| element.is_uia());
         if delivery.is_background()
+            && !browser_edit
             && ((admitted
                 .as_ref()
                 .is_some_and(|element| element.in_web_content)
@@ -484,6 +493,11 @@ impl Tool for TypeTextTool {
                                 &text_for_uia,
                             );
                             let status = vp.SetValue(&BSTR::from(insertion.value.as_str()));
+                            if browser_edit && status.is_ok() {
+                                // A ValuePattern write can leave all the text selected.
+                                // Collapse it so the next key does not replace this one.
+                                let _ = select_edit_range(&elem, true);
+                            }
                             (current, insertion, status)
                         })
                     });
@@ -610,7 +624,7 @@ impl Tool for TypeTextTool {
         //    background. Prefer supplying an element_index (path 1, UIA SetValue —
         //    never raises); otherwise surface background_unavailable so the agent
         //    escalates to delivery_mode:"foreground".
-        if elem_idx.is_none() && crate::input::delivery::is_wpf_target_window(hwnd) {
+        if browser_edit || (elem_idx.is_none() && crate::input::delivery::is_wpf_target_window(hwnd)) {
             return crate::input::delivery::background_unavailable_error(
                 hwnd,
                 EventKind::TextInput,
@@ -1274,9 +1288,28 @@ fn plan_value_insertion(
     }
 }
 
+/// Select the entire edit or place the caret at its end without focusing it.
+pub(super) fn select_edit_range(
+    elem: &windows::Win32::UI::Accessibility::IUIAutomationElement,
+    collapse: bool,
+) -> windows::core::Result<()> {
+    use windows::core::Interface;
+    use windows::Win32::UI::Accessibility::{
+        IUIAutomationTextPattern, TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start,
+        UIA_TextPatternId,
+    };
+    unsafe {
+        let pattern: IUIAutomationTextPattern = elem.GetCurrentPattern(UIA_TextPatternId)?.cast()?;
+        let range = pattern.DocumentRange()?;
+        if collapse {
+            range.MoveEndpointByRange(TextPatternRangeEndpoint_Start, &range, TextPatternRangeEndpoint_End)?;
+        }
+        range.Select()
+    }
+}
+
 /// Split a UIA element's text at its single selection (or caret) into
-/// `(before, selected, after)` through TextPattern. `None` when the element has
-/// no TextPattern or does not report exactly one selection range.
+/// `(before, selected, after)` through TextPattern.
 fn read_text_selection_split(
     elem: &windows::Win32::UI::Accessibility::IUIAutomationElement,
 ) -> Option<(String, String, String)> {

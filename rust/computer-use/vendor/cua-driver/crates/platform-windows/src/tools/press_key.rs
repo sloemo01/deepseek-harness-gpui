@@ -128,6 +128,7 @@ impl Tool for PressKeyTool {
                     "pid":{"type":"integer","description":"Target process ID."},
                     "key":{"type":"string","description":"Key name (return, tab, escape, up, down, left, right, space, delete, home, end, pageup, pagedown, f1-f12, letter, digit)."},
                     "modifiers":{"type":"array","items":{"type":"string"},"description":"Optional modifier names held while the key is pressed (ctrl/shift/alt/win)."},
+                    "dsh_live_field":{"type":"boolean","description":"Use only the selected Live View edit control."},
                     "element_token": cua_driver_core::tool_schema::element_token_schema(),
                     "x":{"type":"number","description":"Window-local screenshot-pixel X — the element px action form: pixel-click there to focus, then send the key. Use when the key must go to a Chromium/Electron surface the UIA path can't focus. Pass with y, no element_token."},
                     "y":{"type":"number","description":"Window-local screenshot-pixel Y (see x)."},
@@ -257,6 +258,31 @@ impl Tool for PressKeyTool {
             }
         };
 
+        if delivery.is_background() && args["dsh_live_field"] == true
+            && key == "a" && mods.as_slice() == ["ctrl"]
+        {
+            let Some(element) = admitted.as_ref().filter(|element| element.is_uia()) else {
+                return ToolResult::error("The selected field is unavailable.");
+            };
+            if let Some(refusal) = super::impl_::refuse_if_disabled(pid, &admitted, "press_key").await {
+                return refusal;
+            }
+            let element = element.clone();
+            let selected = spawn_blocking(move || {
+                use windows::core::Interface;
+                use windows::Win32::UI::Accessibility::IUIAutomationElement;
+                let elem = std::mem::ManuallyDrop::new(unsafe {
+                    IUIAutomationElement::from_raw(element.as_ptr() as *mut _)
+                });
+                crate::uia::fg_bypass::run_with_uwp_bypass(hwnd as isize, || {
+                    super::type_text::select_edit_range(&elem, false)
+                })
+            }).await;
+            return match selected {
+                Ok(Ok(())) => ToolResult::text("Selected the text in the clicked field."),
+                _ => ToolResult::error("The field cannot select text in the background."),
+            };
+        }
         // Classify known background drops before touching UIA focus. Focusing
         // first made an honest Chromium refusal transiently activate the target.
         let event_kind = if mods.is_empty() {

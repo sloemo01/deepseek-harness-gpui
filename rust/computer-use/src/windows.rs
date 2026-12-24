@@ -174,15 +174,10 @@ async fn handle(
         Some("window_info") => Ok(window_info(request)),
         Some("live") => {
             let tool = request["tool"].as_str().ok_or("Missing Live View tool.")?;
-            let arguments = frames.arguments(tool, &request["arguments"])?;
             if let Some(reason) = diagnostics::desktop_unavailable() {
                 return Err(reason.message().to_owned());
             }
-            let result = driver
-                .call_tool(tool.to_owned(), arguments.to_string())
-                .await
-                .map_err(|error| error.to_string())?;
-            serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())
+            frames.deliver(driver, tool, &request["arguments"]).await
         }
         Some("call" | "preview") => {
             let tool = request["tool"]
@@ -190,13 +185,18 @@ async fn handle(
                 .ok_or("A call must name its tool.")?;
             let args = &request["arguments"];
             let preview = request["method"] == "preview";
+            if !preview {
+                frames.clear_click();
+            }
             if preview && (tool != "get_window_state" || args["session"] != "dsh-web-view"
                 || !args["pid"].is_u64() || !args["window_id"].is_u64()) {
                 return Err("A preview needs a specific window.".into());
             }
             if args.get("dsh_live_frame").is_some()
+                || args.get("dsh_live_field").is_some()
                 || args.get("dsh_live_press").is_some()
                 || args["session"] == "dsh-live"
+                || args["session"] == "dsh-live-field"
                 || (!preview && args["session"] == "dsh-web-view")
                 || args.get("screenshot_out_file").is_some()
             {

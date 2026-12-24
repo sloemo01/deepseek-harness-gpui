@@ -96,6 +96,16 @@ pub fn edit_for_window(raw: isize) -> Option<Edit> {
     })
 }
 
+/// Select the contents of an editable control without activating its window.
+pub fn select_all(edit: Edit) -> anyhow::Result<()> {
+    if edit.read_only {
+        anyhow::bail!("the edit control is read-only");
+    }
+    send(edit.hwnd, EM_SETSEL, 0, -1)
+        .ok_or_else(|| anyhow::anyhow!("the edit control did not answer EM_SETSEL"))?;
+    Ok(())
+}
+
 /// Replace the edit's whole text with `value`, as described in the module
 /// docs. A read-only edit is refused without sending anything.
 pub fn set_value(edit: Edit, value: &str) -> anyhow::Result<EditWrite> {
@@ -110,8 +120,7 @@ pub fn set_value(edit: Edit, value: &str) -> anyhow::Result<EditWrite> {
         });
     }
     let wide_text = wide(&text);
-    send(edit.hwnd, EM_SETSEL, 0, -1)
-        .ok_or_else(|| anyhow::anyhow!("the edit control did not answer EM_SETSEL"))?;
+    select_all(edit)?;
     send(edit.hwnd, EM_REPLACESEL, 1, wide_text.as_ptr() as isize)
         .ok_or_else(|| anyhow::anyhow!("the edit control did not answer EM_REPLACESEL"))?;
     Ok(EditWrite {

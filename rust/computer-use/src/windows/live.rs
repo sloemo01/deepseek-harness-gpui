@@ -1,13 +1,19 @@
 //! The viewer sends fractions of the last displayed image. The Windows SDK
 //! expects bitmap pixels for the window that supplied that image.
+use cua_driver_sdk::CuaDriver;
+use platform_windows::{input, win32::edit};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 type Window = (u32, u64);
 type Size = [u32; 2];
 
 #[derive(Default)]
-pub(super) struct Frames(HashMap<Window, Size>);
+pub(super) struct Frames {
+    sizes: HashMap<Window, Size>,
+    // The last successful manual click, never an agent-selected field.
+    clicked: Option<(Window, [f64; 2])>,
+}
 
 fn window(args: &Value) -> Option<Window> {
     let pid = u32::try_from(args["pid"].as_u64()?).ok()?;
@@ -16,31 +22,110 @@ fn window(args: &Value) -> Option<Window> {
 }
 
 impl Frames {
+    pub(super) fn clear_click(&mut self) {
+        self.clicked = None;
+    }
+
     pub(super) fn record(&mut self, args: &Value, response: &Value) {
         let Some(target) = window(args) else { return };
-        self.0.remove(&target);
+        let previous = self.sizes.remove(&target);
         let data = &response["structuredContent"];
-        if response["isError"] == true || data["screenshot_frame_valid"] != true {
-            return;
-        }
         let dimension = |key: &str| {
-            data[key].as_u64().filter(|&n| (1..=4096).contains(&n)).map(|n| n as u32)
+            data[key]
+                .as_u64()
+                .filter(|&n| (1..=4096).contains(&n))
+                .map(|n| n as u32)
         };
-        if let (Some(w), Some(h)) = (dimension("screenshot_width"), dimension("screenshot_height")) {
-            if self.0.len() >= 64 {
-                self.0.clear();
+        let size = dimension("screenshot_width")
+            .zip(dimension("screenshot_height"))
+            .map(|(w, h)| [w, h])
+            .filter(|_| response["isError"] != true && data["screenshot_frame_valid"] == true);
+        if (size.is_none() || previous != size) && self.clicked.is_some_and(|(id, _)| id == target)
+        {
+            self.clicked = None;
+        }
+        if let Some(size) = size {
+            if self.sizes.len() >= 64 {
+                self.sizes.clear();
+                self.clicked = None;
             }
-            self.0.insert(target, [w, h]);
+            self.sizes.insert(target, size);
         }
     }
 
-    pub(super) fn arguments(&self, tool: &str, args: &Value) -> Result<Value, String> {
+    pub(super) async fn deliver(
+        &mut self,
+        driver: &CuaDriver,
+        tool: &str,
+        args: &Value,
+    ) -> Result<Value, String> {
+        let mut input = self.arguments(tool, args)?;
+        let target = window(args).ok_or("Invalid target.")?;
+        let point = self
+            .clicked
+            .take()
+            .filter(|(id, _)| *id == target)
+            .map(|(_, point)| point);
+        let select_all =
+            tool == "press_key" && input["key"] == "a" && input["modifiers"] == json!(["ctrl"]);
+        if select_all
+            && point.is_some()
+            && let Some(hwnd) =
+                input::wait_for_focused_descendant(target.1, Duration::from_millis(25))
+            && let Some(edit) = edit::edit_for_window(hwnd as isize)
+        {
+            if let Some(reason) = input::post_message_blocked_by_uipi(hwnd) {
+                return Err(reason);
+            }
+            edit::select_all(edit).map_err(|error| error.to_string())?;
+            self.clicked = point.map(|p| (target, p));
+            return Ok(json!({"isError":false,"structuredContent":{"route":"accessibility"}}));
+        }
+        if (tool == "type_text" || select_all)
+            && let Some(point) = point
+            && (input::is_chromium_target_window(target.1)
+                || input::delivery::is_wpf_target_window(target.1))
+        {
+            let query = json!({
+                "session":"dsh-live-field", "pid":target.0, "window_id":target.1,
+                "include_screenshot":false, "include_accessibility_tree":true,
+                "tree_format":"elements", "max_elements":1000
+            });
+            let state = run(driver, "get_window_state", &query).await?;
+            let token = field_at(&state, point).ok_or("This field cannot accept background typing. Click an editable application control in Live View.")?;
+            input["session"] = query["session"].clone();
+            input["element_token"] = json!(token);
+            input["dsh_live_field"] = json!(true);
+        }
+        let result = run(driver, tool, &input).await?;
+        if result["isError"] != true {
+            if tool == "click" {
+                self.clicked = Some((
+                    target,
+                    [
+                        args["x"].as_f64().ok_or("Missing click X coordinate.")?,
+                        args["y"].as_f64().ok_or("Missing click Y coordinate.")?,
+                    ],
+                ));
+            } else if tool == "type_text" || select_all {
+                self.clicked = point.map(|p| (target, p));
+            }
+        }
+        Ok(result)
+    }
+
+    fn arguments(&self, tool: &str, args: &Value) -> Result<Value, String> {
         let target = window(args).ok_or("Live View needs a specific process and window.")?;
-        if args["session"] != "dsh-live" || args["delivery_mode"] != "background"
-            || args["post_action_wait"] != "none" {
+        if args["session"] != "dsh-live"
+            || args["delivery_mode"] != "background"
+            || args["post_action_wait"] != "none"
+        {
             return Err("Invalid Live View delivery.".into());
         }
-        let size = self.0.get(&target).ok_or("The target has no current Live View image.")?;
+        let size = self
+            .sizes
+            .get(&target)
+            .ok_or("The target has no current Live View image.")?;
         let fields: &[&str] = match tool {
             "click" => &["x", "y"],
             "drag" => &["from_x", "from_y", "to_x", "to_y", "duration_ms"],
@@ -50,11 +135,20 @@ impl Frames {
             _ => return Err("This action is unavailable in Windows Live View.".into()),
         };
         let pointer = matches!(tool, "click" | "drag" | "scroll");
-        let common = ["session", "delivery_mode", "post_action_wait", "pid", "window_id"];
-        if args.as_object().is_none_or(|map| map.keys().any(|key| {
-            !common.contains(&key.as_str()) && !fields.contains(&key.as_str())
-                && !(pointer && key == "dsh_live_frame")
-        })) {
+        let common = [
+            "session",
+            "delivery_mode",
+            "post_action_wait",
+            "pid",
+            "window_id",
+        ];
+        if args.as_object().is_none_or(|map| {
+            map.keys().any(|key| {
+                !common.contains(&key.as_str())
+                    && !fields.contains(&key.as_str())
+                    && !(pointer && key == "dsh_live_frame")
+            })
+        }) {
             return Err("Unexpected Live View arguments.".into());
         }
         if pointer && args["dsh_live_frame"] != json!(size) {
@@ -72,7 +166,9 @@ impl Frames {
         }
         for &key in fields {
             if matches!(key, "x" | "y" | "from_x" | "from_y" | "to_x" | "to_y") {
-                let fraction = args[key].as_f64().filter(|n| (0.0..1.0).contains(n))
+                let fraction = args[key]
+                    .as_f64()
+                    .filter(|n| (0.0..1.0).contains(n))
                     .ok_or("Live View point outside the image.")?;
                 let edge = size[usize::from(key.ends_with('y'))];
                 input[key] = json!((fraction * f64::from(edge)).floor() as u32);
@@ -84,9 +180,75 @@ impl Frames {
     }
 }
 
+async fn run(driver: &CuaDriver, tool: &str, input: &Value) -> Result<Value, String> {
+    let result = driver
+        .call_tool(tool.to_owned(), input.to_string())
+        .await
+        .map_err(|error| error.to_string())?;
+    serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())
+}
+
+// Only an unambiguous, non-password edit under the person's click qualifies.
+// The SDK reports control bounds in screen coordinates, even when occluded.
+fn field_at(state: &Value, point: [f64; 2]) -> Option<&str> {
+    let data = &state["structuredContent"];
+    if state["isError"] == true {
+        return None;
+    }
+    let bounds = &data["window_bounds"];
+    let x = bounds["x"].as_f64()? + point[0] * bounds["width"].as_f64()?;
+    let y = bounds["y"].as_f64()? + point[1] * bounds["height"].as_f64()?;
+    let mut fields = data["elements"].as_array()?.iter().filter_map(|element| {
+        if element["role"] != "Edit"
+            || element["is_password"] != false
+            || element["enabled"] != true
+            || !element["actions"]
+                .as_array()?
+                .iter()
+                .any(|action| action == "set_value")
+        {
+            return None;
+        }
+        let rect = &element["frame"];
+        let left = rect["x"].as_f64()?;
+        let top = rect["y"].as_f64()?;
+        if x < left
+            || x >= left + rect["w"].as_f64()?
+            || y < top
+            || y >= top + rect["h"].as_f64()?
+        {
+            return None;
+        }
+        element["element_token"].as_str()
+    });
+    let field = fields.next()?;
+    fields.next().is_none().then_some(field)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_must_be_unique_and_under_the_click() {
+        let mut state = json!({"structuredContent":{
+            "window_bounds":{"x":-200,"y":80,"width":800,"height":400},
+            "elements":[{"role":"Edit","is_password":false,"enabled":true,
+                "frame":{"x":-100,"y":120,"w":300,"h":30},
+                "element_token":"s00000001:1","actions":["set_value"]}]
+        }});
+        let point = [0.25, 0.125];
+        assert_eq!(field_at(&state, point), Some("s00000001:1"));
+        assert_eq!(field_at(&state, [0.5, 0.125]), None);
+        let mut protected = state.clone();
+        protected["structuredContent"]["elements"][0]["is_password"] = json!(true);
+        assert_eq!(field_at(&protected, point), None);
+        let elements = state["structuredContent"]["elements"]
+            .as_array_mut()
+            .unwrap();
+        elements.push(elements[0].clone());
+        assert_eq!(field_at(&state, point), None);
+    }
 
     #[test]
     fn a_click_uses_the_displayed_bitmap_and_cannot_change_target() {
@@ -95,8 +257,11 @@ mod tests {
             "post_action_wait":"none","pid":7,"window_id":70,"dsh_live_frame":[440,220],
             "x":0.25,"y":0.5});
         assert!(frames.arguments("click", &input).is_err());
-        frames.record(&input, &json!({"structuredContent":{"screenshot_frame_valid":true,
-            "screenshot_width":440, "screenshot_height":220}}));
+        frames.record(
+            &input,
+            &json!({"structuredContent":{"screenshot_frame_valid":true,
+            "screenshot_width":440, "screenshot_height":220}}),
+        );
         let click = frames.arguments("click", &input).unwrap();
         assert_eq!(click["x"], 110);
         assert_eq!(click["y"], 110);
@@ -104,9 +269,13 @@ mod tests {
         assert_eq!(click["session"], "dsh-web-view");
         assert!(click.get("post_action_wait").is_none());
         for (key, value) in [
-            ("window_id", json!(71)), ("pid", json!(8)), ("x", json!(1.0)),
-            ("dsh_live_frame", json!([880,440])), ("delivery_mode", json!("foreground")),
-            ("scope", json!("desktop")), ("element_token", json!("other")),
+            ("window_id", json!(71)),
+            ("pid", json!(8)),
+            ("x", json!(1.0)),
+            ("dsh_live_frame", json!([880, 440])),
+            ("delivery_mode", json!("foreground")),
+            ("scope", json!("desktop")),
+            ("element_token", json!("other")),
         ] {
             let mut changed = input.clone();
             changed[key] = value;
@@ -114,7 +283,9 @@ mod tests {
         }
         assert!(frames.arguments("launch_app", &input).is_err());
         let mut text = input.clone();
-        text.as_object_mut().unwrap().retain(|key, _| !matches!(key.as_str(), "x" | "y" | "dsh_live_frame"));
+        text.as_object_mut()
+            .unwrap()
+            .retain(|key, _| !matches!(key.as_str(), "x" | "y" | "dsh_live_frame"));
         text["text"] = json!("hello</tool>");
         let text = frames.arguments("type_text", &text).unwrap();
         assert_eq!(text["literal"], true);
