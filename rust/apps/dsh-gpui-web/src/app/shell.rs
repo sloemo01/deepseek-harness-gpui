@@ -1007,7 +1007,7 @@ impl Hero {
             )
             .child(truncated(cx.t(ns::SIDEBAR, "session.new")).opacity(enter_opacity))
             .when(cfg!(windows), |button| button.child(
-                hint("new-session-shortcut", cx.t(ns::SIDEBAR, "session.new.label"), Side::Bottom)
+                hint("new-session-shortcut", cx.t(ns::SIDEBAR, "session.new.label"), Side::Right)
                     .keys(super::shortcuts_web::keys("session.new"))
                     .delay(350),
             ))

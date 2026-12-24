@@ -98,8 +98,8 @@ impl Permission {
 enum CuaAction {
     Request(Permission),
     OpenSettings(Permission),
-    Revoke(String),
-    RetryApproval(String),
+    Revoke(Vec<String>),
+    RetryApproval(Vec<String>),
 }
 
 impl CuaAction {
@@ -112,13 +112,15 @@ impl CuaAction {
         }
     }
 
-    fn arguments(&self, locale: Locale) -> Value {
+    fn arguments(&self, locale: Locale) -> Vec<Value> {
         match self {
-            Self::Request(permission) | Self::OpenSettings(permission) => json!({
+            Self::Request(permission) | Self::OpenSettings(permission) => vec![json!({
                 "permission": permission.wire(),
                 "locale": locale.code(),
-            }),
-            Self::Revoke(id) | Self::RetryApproval(id) => json!({ "id": id }),
+            })],
+            Self::Revoke(ids) | Self::RetryApproval(ids) => {
+                ids.iter().map(|id| json!({"id":id})).collect()
+            }
         }
     }
 
@@ -514,21 +516,38 @@ fn windows_rows(
     ]
 }
 
+/// Windows identifies a session grant by process. Use one row per executable
+/// within each decision group, keeping every original revocation key.
+fn grouped_apps(entries: &[ApplicationGrant]) -> Vec<(&ApplicationGrant, Vec<String>)> {
+    let mut groups = Vec::<(&ApplicationGrant, Vec<String>)>::new();
+    let mut paths = std::collections::HashMap::new();
+    for app in entries {
+        if cfg!(windows) && let Some(path) = app.executable_path.as_ref().filter(|p| !p.is_empty()) {
+            let index = *paths.entry(path).or_insert(groups.len());
+            if let Some((_, ids)) = groups.get_mut(index) {
+                ids.push(app.id.clone());
+                continue;
+            }
+        }
+        groups.push((app, vec![app.id.clone()]));
+    }
+    groups
+}
+
 /// One application row: icon, name, and the row's action.
 fn application_row(
-    index: usize,
     application: &ApplicationGrant,
+    ids: Vec<String>,
     icon: Option<&String>,
     label: SharedString,
     disabled: bool,
-    action: fn(&mut Hero, String, &mut Window, &mut Context<Hero>),
+    action: fn(&mut Hero, Vec<String>, &mut Window, &mut Context<Hero>),
     cx: &mut Context<Hero>,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let image = icon.and_then(|icon| decode_icon(icon));
-    let id = application.id.clone();
     let mut button = row_action(
-        SharedString::from(format!("cua-app-action-{index}-{id}")),
+        SharedString::from(format!("cua-app-action-{}", application.id)),
         ButtonVariant::Outline,
         disabled,
         label,
@@ -536,7 +555,7 @@ fn application_row(
     );
     if !disabled {
         button = button.on_click(cx.listener(move |hero, _, window, cx| {
-            action(hero, id.clone(), window, cx);
+            action(hero, ids.clone(), window, cx);
             cx.notify();
         }));
     }
@@ -828,13 +847,12 @@ impl Hero {
                         continue;
                     }
                     let icons = icons.value.as_ref();
-                    let rows: Vec<AnyElement> = entries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, app)| {
+                    let rows: Vec<AnyElement> = grouped_apps(entries)
+                        .into_iter()
+                        .map(|(app, ids)| {
                             application_row(
-                                index,
                                 app,
+                                ids,
                                 app.executable_path
                                     .as_ref()
                                     .and_then(|path| icons.and_then(|icons| icons.get(path))),
@@ -850,14 +868,12 @@ impl Hero {
                     app_body.push(group(copy(locale, title), rows, cx));
                 }
                 if !apps.blocked_apps.is_empty() {
-                    let rows: Vec<AnyElement> = apps
-                        .blocked_apps
-                        .iter()
-                        .enumerate()
-                        .map(|(index, app)| {
+                    let rows: Vec<AnyElement> = grouped_apps(&apps.blocked_apps)
+                        .into_iter()
+                        .map(|(app, ids)| {
                             application_row(
-                                index,
                                 app,
+                                ids,
                                 app.executable_path.as_ref().and_then(|path| icons.value.as_ref()?.get(path)),
                                 copy(locale, locales::keys::RETRY_APPROVAL),
                                 busy,
@@ -1081,7 +1097,12 @@ impl Hero {
             self.open_cua_guide(permission, locale, window, cx);
         }
         cx.spawn_in(window, async move |hero, cx| {
-            let result = transport::call(endpoint, arguments).await;
+            let mut result = Ok(());
+            for args in arguments {
+                if let Err(error) = transport::call(endpoint, args).await {
+                    result = Err(error);
+                }
+            }
             let _ = hero.update_in(cx, |hero, window, cx| {
                 // The outcome toast is shell-wide (oracle `cua-permission-outcome`
                 // overlay): a refresh that started meanwhile supersedes the
@@ -1269,23 +1290,44 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    fn application_actions_group_only_matching_executable_paths() {
+        let app = |id: &str, path: Option<&str>| ApplicationGrant {
+            id: id.into(),
+            name: "Editor".into(),
+            executable_path: path.map(str::to_owned),
+        };
+        let entries = [
+            app("first", Some(r"C:\Editor.exe")),
+            app("second", Some(r"C:\Editor.exe")),
+            app("third", Some(r"D:\Editor.exe")),
+            app("fourth", None),
+            app("fifth", None),
+        ];
+        let rows = grouped_apps(&entries);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].1, ["first", "second"]);
+        assert_eq!(rows[1].1, ["third"]);
+    }
+
+    #[test]
     fn permission_actions_carry_the_wire_name_and_the_client_language() {
         let locale = Locale::Ru;
         assert_eq!(
             CuaAction::Request(Permission::Accessibility).arguments(locale),
-            json!({"permission": "accessibility", "locale": "ru"})
+            vec![json!({"permission": "accessibility", "locale": "ru"})]
         );
         assert_eq!(
             CuaAction::OpenSettings(Permission::ScreenRecording).arguments(locale),
-            json!({"permission": "screenRecording", "locale": "ru"})
+            vec![json!({"permission": "screenRecording", "locale": "ru"})]
         );
         assert_eq!(
-            CuaAction::Revoke("com.example.app".into()).arguments(locale),
-            json!({"id": "com.example.app"})
+            CuaAction::Revoke(vec!["one".into(), "two".into()]).arguments(locale),
+            vec![json!({"id": "one"}), json!({"id": "two"})]
         );
         assert_eq!(
-            CuaAction::RetryApproval("com.example.app".into()).arguments(locale),
-            json!({"id": "com.example.app"})
+            CuaAction::RetryApproval(vec!["com.example.app".into()]).arguments(locale),
+            vec![json!({"id": "com.example.app"})]
         );
     }
 
@@ -1296,9 +1338,9 @@ mod tests {
             CuaAction::OpenSettings(Permission::ScreenRecording).toast(),
             "opened"
         );
-        assert_eq!(CuaAction::Revoke("a".into()).toast(), "revoked");
-        assert_eq!(CuaAction::RetryApproval("a".into()).toast(), "retryAllowed");
-        assert!(CuaAction::Revoke("a".into()).success_tone());
+        assert_eq!(CuaAction::Revoke(vec!["a".into()]).toast(), "revoked");
+        assert_eq!(CuaAction::RetryApproval(vec!["a".into()]).toast(), "retryAllowed");
+        assert!(CuaAction::Revoke(vec!["a".into()]).success_tone());
         assert!(!CuaAction::Request(Permission::Accessibility).success_tone());
     }
 
