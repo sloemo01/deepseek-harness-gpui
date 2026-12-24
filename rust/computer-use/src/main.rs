@@ -18,7 +18,15 @@ fn main() {
     std::process::exit(macos::main());
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod windows;
+
+#[cfg(windows)]
+fn main() {
+    std::process::exit(windows::main());
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn main() {
     eprintln!("dsh-computer-use runs on macOS only");
     std::process::exit(1);

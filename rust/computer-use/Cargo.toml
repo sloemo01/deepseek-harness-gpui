@@ -19,6 +19,16 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[target.'cfg(windows)'.dependencies]
+base64 = { workspace = true }
+cua-driver-core = { path = "vendor/cua-driver/crates/cua-driver-core", default-features = false }
+cua-driver-sdk = { path = "vendor/cua-driver/crates/cua-driver-sdk" }
+cursor-overlay = { path = "vendor/cua-driver/crates/cursor-overlay" }
+platform-windows = { path = "vendor/cua-driver/crates/platform-windows" }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 base64 = { workspace = true }
 cua-driver-core = { path = "vendor/cua-driver/crates/cua-driver-core" }

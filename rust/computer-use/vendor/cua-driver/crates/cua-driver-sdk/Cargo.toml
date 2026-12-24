@@ -25,6 +25,10 @@ uuid = { workspace = true }
 cursor-overlay = { path = "../cursor-overlay" }
 cua-cursor-motion = { path = "../cua-cursor-motion" }
 
+[target.'cfg(windows)'.dependencies]
+platform-windows = { path = "../platform-windows" }
+windows = { version = "0.61", features = ["Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 platform-macos = { path = "../platform-macos" }
 core-foundation = "0.10"

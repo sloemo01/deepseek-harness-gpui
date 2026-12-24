@@ -879,6 +879,7 @@ dependencies = [
  "cua-driver-core",
  "cursor-overlay",
  "platform-macos",
+ "platform-windows",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -886,6 +887,7 @@ dependencies = [
  "tracing",
  "uniffi",
  "uuid",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -975,8 +977,10 @@ dependencies = [
  "cursor-overlay",
  "objc2 0.5.2",
  "platform-macos",
+ "platform-windows",
  "serde_json",
  "tokio",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -2490,6 +2494,31 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "platform-windows"
+version = "0.81.1"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64",
+ "clipboard-rs",
+ "cua-driver-contract",
+ "cua-driver-core",
+ "cursor-overlay",
+ "getrandom 0.4.2",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tiny-skia",
+ "tokio",
+ "tracing",
+ "uuid",
+ "windows 0.61.3",
  "zeroize",
 ]
 
