@@ -696,7 +696,7 @@ impl PlatformWindow for WindowsWindow {
 
                 // Windows grants foreground permission to a user-started
                 // process, which can pass it to an already running instance.
-                unsafe { SetForegroundWindow(hwnd) };
+                let _ = unsafe { SetForegroundWindow(hwnd) };
             })
             .detach();
     }

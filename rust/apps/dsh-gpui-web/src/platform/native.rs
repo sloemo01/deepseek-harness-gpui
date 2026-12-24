@@ -55,14 +55,25 @@ pub(crate) fn reduced_motion() -> bool {
     reduced
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub(crate) fn reduced_motion() -> bool {
+    super::desktop_windows::preferences().0
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn reduced_motion() -> bool {
     false
 }
 
 /// TODO(native): read NSWorkspace accessibilityDisplayShouldIncreaseContrast.
+#[cfg(not(windows))]
 pub(crate) fn forced_colors() -> bool {
     false
+}
+
+#[cfg(windows)]
+pub(crate) fn forced_colors() -> bool {
+    super::desktop_windows::preferences().1
 }
 
 pub(crate) fn now_ms() -> Option<f64> {
@@ -105,6 +116,8 @@ pub(crate) fn install(cx: &mut gpui::App) {
     install_app_menu(cx);
     let _ = previous_quit_at();
     cx.on_app_quit(|_| {
+        #[cfg(windows)]
+        super::desktop_windows::dispose();
         record_quit_at();
         flush_storage();
         // Release the app handle while thread locals are still alive, so
@@ -138,6 +151,8 @@ const LEFT_FULL_SCREEN: &str = "NSWindowDidExitFullScreenNotification";
 /// running, as the original does. [`show_main_window`] brings it back.
 pub(crate) fn keep_main_window(window: &mut gpui::Window, cx: &mut gpui::App) {
     MAIN_WINDOW.set(Some(window.window_handle()));
+    #[cfg(windows)]
+    super::desktop_windows::install(window, cx);
     #[cfg(target_os = "macos")]
     window.on_window_should_close(cx, |window, cx| {
         let Some(window) = ns_window(window) else { return true };
@@ -153,6 +168,8 @@ pub(crate) fn keep_main_window(window: &mut gpui::Window, cx: &mut gpui::App) {
 pub(crate) fn show_main_window(cx: &mut gpui::App) {
     let Some(main) = MAIN_WINDOW.get() else { return };
     let _ = main.update(cx, |_, window, cx| {
+        #[cfg(windows)]
+        super::desktop_windows::show(window);
         #[cfg(target_os = "macos")]
         if let Some(window) = ns_window(window) {
             cx.spawn(async move |_| bring_back(window)).detach();
@@ -275,6 +292,11 @@ fn ns_string(text: &str) -> *mut Object {
 fn install_app_menu(cx: &mut gpui::App) {
     use gpui::{KeyBinding, Menu, MenuItem, OsAction};
     cx.on_action(|_: &QuitApp, cx| cx.quit());
+    #[cfg(windows)]
+    cx.bind_keys([
+        KeyBinding::new("ctrl-q", QuitApp, None),
+        KeyBinding::new("ctrl-m", MinimizeWindow, None),
+    ]);
     cx.on_action(|_: &UseNativeInterface, cx| super::plugin_bridge::use_native_interface(cx));
     cx.on_action(|_: &UseOriginalInterface, cx| super::plugin_bridge::use_original_interface(cx));
     cx.on_action(|_: &HideApp, cx| cx.hide());

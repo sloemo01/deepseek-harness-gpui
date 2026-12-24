@@ -137,3 +137,13 @@ Each row below covers an installed `@deepseek-ai/dsh-client-ui-` plugin. The sam
 | `schedule` | Automation tasks showed the Paused filter and New automation task. |
 
 These are checks of the bundled client plugins. The third-party marketplace matrix, Electron-specific integration and background overlays remain unverified. The native Browser and HTML preview were tested separately. The Windows Browser carrier currently suppresses popup windows and lacks the macOS annotator.
+
+## Step 6 · Desktop behavior
+
+The Windows window uses a system caption. The transparent frame left all three caption controls absent in the initial GPUI window. The ordinary Windows frame lets the system handle the buttons, hit testing and maximize hover. The macOS and browser frames keep their existing settings.
+
+The main window registers the supplied Windows tray icon. Closing it hides the window while the tray is available. Open, a second launch, and notification clicks use the same activation path. Quit and Ctrl+Q end the desktop session. If the tray cannot be registered the window can close normally. The app refreshes its windows after a power resume and reads the system animation and contrast settings. The new native file dialogs select filesystem paths and release the Shell's allocated strings. Maximized DPI changes now use the client rectangle for drawing.
+
+- In an isolated Windows launch, the Shell accepted the tray icon. Ctrl+Alt+Comma opened General settings, Ctrl+T opened Browser, Ctrl+Alt+P opened Files, and Ctrl+Q ended the app and Host. The native clipboard was not used in these checks.
+- The window-local replay inserted Chinese and Japanese text into the composer and dropped a file named `测试 日本語.txt`. The native frame showed the text and the file reference together. This exercised the GPUI input and drop handlers. Live IME candidates and drag from Explorer need an interactive desktop check.
+- The locked Windows x64 check passed. The system's snap flyout, tray menu, notification delivery, picker dialogs, sleep and wake, and a mixed-scale monitor transition still need live verification. The current display reported scale 1. The 150% and 200% comparisons and hardware mouse wheel remain deferred.

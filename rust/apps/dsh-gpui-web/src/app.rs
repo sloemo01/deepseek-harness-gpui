@@ -1939,7 +1939,7 @@ pub(crate) fn main_window_options(cx: &mut App) -> WindowOptions {
         window_min_size: Some(gpui::size(gpui::px(min_width), gpui::px(min_height))),
         titlebar: Some(gpui::TitlebarOptions {
             title: Some("DSH".into()),
-            appears_transparent: true,
+            appears_transparent: !cfg!(windows),
             traffic_light_position: Some(gpui::point(gpui::px(16.0), gpui::px(18.0))),
         }),
         ..WindowOptions::default()

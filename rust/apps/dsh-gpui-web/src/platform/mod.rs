@@ -12,6 +12,8 @@ pub(crate) use web::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+#[cfg(windows)]
+pub(crate) mod desktop_windows;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::*;
 

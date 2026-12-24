@@ -1691,6 +1691,12 @@ impl Hero {
         let opened = matches!(frame, SessionFollowFrame::Snapshot { .. });
         let ended = matches!(&frame, SessionFollowFrame::Event { event }
             if event.event_type == "turn/end");
+        #[cfg(windows)]
+        if matches!(&frame, SessionFollowFrame::Event { event }
+            if ended && event.data.pointer("/reason/kind").and_then(Value::as_str) == Some("completed"))
+        {
+            crate::platform::desktop_windows::completed(cx);
+        }
         let sidebar_turn = match &frame {
             SessionFollowFrame::Event { event } if event.event_type == "turn/start" || ended => {
                 Some((event.time, !ended))

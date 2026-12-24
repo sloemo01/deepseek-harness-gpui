@@ -36,6 +36,14 @@ impl WindowsWindowInner {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        // With a system caption, let Windows handle the non-client controls,
+        // including the maximize hover that opens the Windows 11 snap menu.
+        if !self.hide_title_bar && matches!(msg,
+            WM_NCHITTEST | WM_NCMOUSEMOVE | WM_NCLBUTTONDOWN | WM_NCLBUTTONUP | WM_NCLBUTTONDBLCLK
+            | WM_NCRBUTTONDOWN | WM_NCRBUTTONUP | WM_NCMBUTTONDOWN | WM_NCMBUTTONUP
+        ) {
+            return unsafe { DefWindowProcW(handle, msg, wparam, lparam) };
+        }
         let handled = match msg {
             WM_ACTIVATE => self.handle_activate_msg(wparam),
             WM_CREATE => self.handle_create_msg(handle),
@@ -620,11 +628,10 @@ impl WindowsWindowInner {
 
     fn handle_ime_position(&self, handle: HWND) -> Option<isize> {
         unsafe {
-            let ctx = ImmGetContext(handle);
-
             let Some(caret_position) = self.retrieve_caret_position() else {
                 return Some(0);
             };
+            let ctx = ImmGetContext(handle);
             {
                 let config = COMPOSITIONFORM {
                     dwStyle: CFS_POINT,
@@ -801,7 +808,11 @@ impl WindowsWindowInner {
         // When maximized, SetWindowPos doesn't send WM_SIZE, so we need to manually
         // update the size and call the resize callback
         if is_maximized {
-            let device_size = size(DevicePixels(width), DevicePixels(height));
+            let mut client = RECT::default();
+            if unsafe { GetClientRect(handle, &mut client) }.is_err() {
+                return Some(0);
+            }
+            let device_size = size(DevicePixels(client.right), DevicePixels(client.bottom));
             self.handle_size_change(device_size, new_scale_factor);
         }
 
