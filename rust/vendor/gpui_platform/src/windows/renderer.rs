@@ -14,6 +14,7 @@ pub(crate) struct WindowsRenderer {
     gpu: GpuRenderer,
     atlas: Arc<WebAtlas>,
     preview_frame: Option<PathBuf>,
+    timings: Option<std::io::BufWriter<std::fs::File>>,
 }
 
 impl WindowsRenderer {
@@ -39,12 +40,24 @@ impl WindowsRenderer {
         let preview_frame = std::env::var_os("DSH_WINDOWS_PREVIEW_FRAME")
             .filter(|path| !path.is_empty())
             .map(PathBuf::from);
-        Ok(Self { gpu, atlas: Arc::new(WebAtlas::new()), preview_frame })
+        let timings = std::env::var_os("DSH_WINDOWS_FRAME_TRACE")
+            .filter(|path| !path.is_empty())
+            .and_then(|path| std::fs::File::create(path).ok())
+            .map(std::io::BufWriter::new);
+        Ok(Self { gpu, atlas: Arc::new(WebAtlas::new()), preview_frame, timings })
     }
 
     pub(crate) fn draw(&mut self, scene: &Scene, hwnd: HWND) -> Result<()> {
         let size = client_size(hwnd)?;
+        let start = self.timings.as_ref().map(|_| std::time::Instant::now());
         self.gpu.draw(scene, &self.atlas, size);
+        if let (Some(log), Some(start)) = (&mut self.timings, start) {
+            use std::io::Write as _;
+            let duration = start.elapsed();
+            let time = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            let _ = writeln!(log, "{},{}", time.as_micros(), duration.as_micros());
+        }
         if size.width.0 > 0 && size.height.0 > 0
             && let Some(path) = self.preview_frame.take()
         {
