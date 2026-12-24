@@ -193,22 +193,48 @@ follow stream and a separate, capture-only request for the selected window.
 - The Windows driver returns PNGs and rejects a JPEG format argument.
   The helper now translates the shared capture request accordingly.
   The approval panel reads the actual Windows session and capture status.
-- The native provider suite passed 136 tests with one ignored. Windows
-  checks refusal of manual takeover. Tests that need foreground controls
-  run on platforms supporting those controls.
+- The native provider suite passed 137 tests with one ignored. It checks
+  that manual control belongs to the viewer who took over, excludes
+  agent actions while paused and requires a fresh read after Resume.
 - The optimized desktop registered eight computer-use tools with the
   test model. The application approval card named the isolated test
   executable. A session-only grant through the desktop UI returned both
   the fixture's accessibility text and an image to the test model. The
   eye button opened the same fixture inside the native chat. These checks
   used the optimized desktop and the development build of the helper.
-  The Windows toolbar hides Take Over because the Windows provider
-  currently supports viewing and background agent input only.
 
 The optimized Windows helper also passed the native chat test using the
 background Windows Forms fixture. The desktop showed the application
 approval card. The session-only grant returned the fixture's accessibility
 text and an image to the test model. Live View displayed the fixture.
+
+### Windows Computer Use controls
+
+The desktop uses its embedded `ui-cua` row for the Computer Use switch.
+Switching it off disables the Windows provider and the registry. A new
+session in the reopened test profile offered zero computer-use tools
+with the switch off and all eight after switching it back on.
+
+The toolbar follows the Host's manual-control capability. Take Over
+pauses the agent at an action boundary. The Windows helper checks the
+process, window and preview dimensions and uses the preview session to
+map the click to bitmap pixels. Resume returns control to the agent.
+The release helper delivered a click and text to a disposable background
+window and rejected a different window ID and an ordinary tool request
+using reserved Live View arguments. Foreground gestures, raw input
+streaming, window parking and the global stop key remain unavailable.
+
+The first replay timed out during concurrent builds. The Host finished
+plugin activation after the replay deadline. Running the release checks
+separately from compilation completed the startup and replay using the
+existing deadline.
+
+In the optimized desktop, the test model opened the background fixture
+in Live View. Take Over displayed Resume, and a click followed by typing
+changed the fixture's text from `Sample only` to `Sample onlyXY`.
+Resume restored Take Over. The fixture recorded the change independently
+of the preview. The installed desktop, Host and helper were then updated
+from the verified binaries and DSH restarted from its Start menu shortcut.
 
 ## Step 8 · Per-user setup
 
