@@ -1,4 +1,4 @@
-//! The eight native UI locales. Kept local to this macOS-only control.
+//! The eight native UI locales.
 use dsh_ui_prelude::{Catalog, Locale};
 use gpui::App;
 
@@ -32,6 +32,20 @@ pub(super) enum Label {
     PermissionRequired,
     Unavailable,
     DisplayFailed,
+}
+
+#[cfg(windows)]
+pub(super) fn typed(cx: &App) -> &'static str {
+    match cx.global::<Catalog>().locale() {
+        Locale::Zh => "已输入",
+        Locale::Ja => "入力済み",
+        Locale::Es => "Escrito",
+        Locale::Fr => "Saisi",
+        Locale::De => "Eingegeben",
+        Locale::Ru => "Введено",
+        Locale::Pt => "Digitado",
+        _ => "You typed",
+    }
 }
 
 impl Label {

@@ -115,8 +115,57 @@ struct View {
 
 struct Manual {
     tx: mpsc::Sender<Input>,
+    #[cfg(windows)]
+    feedback: Feedback,
     // Dropping this lane must also cancel the helper request already in flight.
     _cancel: oneshot::Sender<()>,
+}
+
+// A covered Chromium window can accept input without repainting. Keep only
+// the recent manual actions, scoped to the lifetime of this input lane.
+#[cfg(windows)]
+#[derive(Default)]
+struct Feedback {
+    point: Option<[f64; 2]>,
+    typed: String,
+    at: Option<Instant>,
+}
+
+#[cfg(windows)]
+impl Feedback {
+    fn delivered(&mut self, request: &Value, answer: &Value) {
+        let args = &request["arguments"];
+        match request["tool"].as_str() {
+            Some("click" | "drag" | "scroll") => {
+                let (x, y) = if request["tool"] == "drag" { ("to_x", "to_y") } else { ("x", "y") };
+                self.point = args[x].as_f64().zip(args[y].as_f64()).map(|(x, y)| [x, y]);
+                self.typed.clear();
+            }
+            Some("type_text") if answer["dsh_live_edit"] == true => {
+                if self.at.is_some_and(|at| at.elapsed() > Duration::from_secs(4)) {
+                    self.typed.clear();
+                }
+                self.typed.push_str(args["text"].as_str().unwrap_or_default());
+                if let Some((start, _)) = self.typed.char_indices().rev().nth(79) {
+                    self.typed.drain(..start);
+                }
+            }
+            _ => self.typed.clear(),
+        }
+        self.at = Some(Instant::now());
+    }
+}
+
+#[cfg(windows)]
+pub(super) fn feedback(session: &str, target: &Target) -> Option<Value> {
+    let mut chats = CHATS.lock().unwrap();
+    let chat = chats.get_mut(session).filter(|c| c.matches(target) && c.paused.is_some())?;
+    let feedback = &mut chat.manual.as_mut()?.feedback;
+    if feedback.at?.elapsed() > Duration::from_secs(4) {
+        *feedback = Feedback::default();
+        return None;
+    }
+    Some(json!({"point": feedback.point, "typed": feedback.typed}))
 }
 
 struct Chat {
@@ -589,6 +638,8 @@ pub fn take_over(session: &str, target: &Target) -> bool {
         let (cancel, closed) = oneshot::channel();
         c.manual = Some(Manual {
             tx,
+            #[cfg(windows)]
+            feedback: Feedback::default(),
             _cancel: cancel,
         });
         c.runtime
@@ -1003,6 +1054,8 @@ async fn deliver_one(
     let started = Instant::now();
     let mut tool = "invalid";
     let mut path = String::new();
+    #[cfg(windows)]
+    let mut delivered = None;
     let operation = provider.access.during(session, &app, async {
         // Resolve the app again after handoff, just like a permission
         // question. Window reuse by another process must fail closed.
@@ -1062,6 +1115,8 @@ async fn deliver_one(
                 .find(|known| *known == name)
                 .unwrap_or("invalid");
             check().await?;
+            #[cfg(windows)]
+            let receipt = request.clone();
             let answer = provider.helper.request(request).await.map_err(failed)?;
             path = route(&answer).to_owned();
             // A Live View click on a page spot with nothing to press sent no
@@ -1073,6 +1128,10 @@ async fn deliver_one(
                 || !answer["structuredContent"]["user_disturbance"].is_null()
             {
                 return Err(interrupted());
+            }
+            #[cfg(windows)]
+            {
+                delivered = Some((receipt, answer));
             }
         }
         Ok(())
@@ -1111,6 +1170,14 @@ async fn deliver_one(
         // A failed focus click must not be followed by queued text.
         c.manual = None;
         return false;
+    }
+    #[cfg(windows)]
+    if let Some((request, answer)) = delivered
+        && closed.try_recv() == Err(oneshot::error::TryRecvError::Empty)
+        && c.matches(target)
+        && let Some(lane) = &mut c.manual
+    {
+        lane.feedback.delivered(&request, &answer);
     }
     true
 }
@@ -1182,6 +1249,28 @@ fn packet(target: &Target, size: [u32; 2], event: Input) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn feedback_only_shows_acknowledged_text_and_clears_on_new_input() {
+        let mut feedback = Feedback::default();
+        let click = json!({"tool":"click", "arguments":{"x":0.25,"y":0.75}});
+        feedback.delivered(&click, &json!({}));
+        assert_eq!(feedback.point, Some([0.25, 0.75]));
+        let text = json!({"tool":"type_text", "arguments":{"text":"é"}});
+        feedback.delivered(&text, &json!({}));
+        assert!(feedback.typed.is_empty());
+        let edit = json!({"dsh_live_edit":true});
+        for _ in 0..100 {
+            feedback.delivered(&text, &edit);
+        }
+        assert_eq!(feedback.typed, "é".repeat(80));
+        feedback.delivered(&click, &json!({}));
+        assert!(feedback.typed.is_empty());
+        feedback.delivered(&text, &edit);
+        feedback.delivered(&json!({"tool":"press_key"}), &json!({}));
+        assert!(feedback.typed.is_empty());
+    }
 
     #[test]
     fn the_delivery_log_names_the_published_route() {

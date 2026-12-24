@@ -256,10 +256,9 @@ async fn handle(
                 .call_tool(tool.to_owned(), arguments.to_string())
                 .await
                 .map_err(|error| error.to_string())?;
-            let mut response: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
+            let response: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
             if preview {
                 frames.record(args, &response);
-                frames.mark_click(args, &mut response);
             }
             Ok(response)
         }

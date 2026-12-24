@@ -740,7 +740,15 @@ impl Render for Screen {
         let rect = self.rect.clone();
         // The agent's aim in this window, hidden while the person drives or
         // the agent works in another window. It moves directly to each aim.
-        let pointer = self.target.pointer.filter(|_| !self.manual && self.elsewhere.is_none());
+        let pointer = self.target.pointer.filter(|_| !self.manual && self.elsewhere.is_none())
+            .map(|p| [p.x, p.y]);
+        #[cfg(windows)]
+        let feedback = (self.manual && self.elsewhere.is_none())
+            .then(|| live::feedback(&self.session, &self.target)).flatten();
+        #[cfg(windows)]
+        let pointer = feedback.as_ref().map(|(point, _)| *point).or(pointer);
+        #[cfg(windows)]
+        let manual_pointer = feedback.is_some();
         // Windows drops the lane after a refused action. A fresh click in
         // the paused image must be able to start a new lane. Never replay
         // the failed action or the keys that were queued behind it.
@@ -804,9 +812,17 @@ impl Render for Screen {
                             rect.set(Some(fit));
                             if let Some(aim) = pointer {
                                 let at = gpui::point(
-                                    fit.origin.x + fit.size.width * aim.x as f32,
-                                    fit.origin.y + fit.size.height * aim.y as f32,
+                                    fit.origin.x + fit.size.width * aim[0] as f32,
+                                    fit.origin.y + fit.size.height * aim[1] as f32,
                                 );
+                                #[cfg(windows)]
+                                if manual_pointer {
+                                    window.paint_quad(gpui::quad(
+                                        gpui::Bounds::new(at - gpui::point(px(12.), px(12.)), gpui::size(px(24.), px(24.))),
+                                        px(6.), gpui::transparent_black(), px(2.),
+                                        gpui::rgb(0x4d6bfe), gpui::BorderStyle::Solid,
+                                    ));
+                                }
                                 super::pointer::paint(at, window);
                             }
                         },
@@ -814,6 +830,25 @@ impl Render for Screen {
                     .absolute()
                     .inset_0(),
                 )
+                .when_some({
+                    #[cfg(windows)]
+                    let text = feedback.filter(|(_, text)| !text.is_empty());
+                    #[cfg(not(windows))]
+                    let text: Option<([f64; 2], String)> = None;
+                    text
+                }, |body, (point, text)| {
+                    #[cfg(windows)]
+                    let label = super::copy::typed(cx);
+                    #[cfg(not(windows))]
+                    let label = "";
+                    body.child(div().absolute().left(px(12.)).right(px(12.))
+                        .when(point[1] > 0.6, |d| d.top(px(12.)))
+                        .when(point[1] <= 0.6, |d| d.bottom(px(12.)))
+                        .flex().items_center().gap(px(8.)).px(px(10.)).py(px(6.))
+                        .rounded(px(8.)).bg(gpui::rgba(0x16171aee)).text_color(gpui::white())
+                        .text_size(px(13.)).child(div().flex_none().text_color(gpui::rgb(0xb3c3ff)).child(label))
+                        .child(div().min_w_0().truncate().child(text)))
+                })
             })
     }
 }

@@ -40,6 +40,8 @@ struct Link {
     /// When the channel failed; it is opened again after [`RETRY`].
     lost: Option<Instant>,
     target: Option<Target>,
+    #[cfg(windows)]
+    feedback: Option<([f64; 2], String)>,
     /// The last command sent, and what the target will be once it is done.
     sent: u64,
     ahead: Option<(u64, Ahead)>,
@@ -179,6 +181,8 @@ pub(crate) fn follow(sessions: &[String]) {
 fn lose(session: &str, retry: bool) {
     let pictures = with_link(session, |link| {
         link.target = None;
+        #[cfg(windows)]
+        { link.feedback = None; }
         link.lost = retry.then(Instant::now);
         link.pictures.take()
     });
@@ -226,6 +230,13 @@ fn hear(session: &str, mut said: Value) {
     let differs = with_link(session, |link| {
         let before = link.shown();
         link.target = Target::parse(&said["target"]);
+        #[cfg(windows)]
+        {
+            let point = &said["feedback"]["point"];
+            link.feedback = point[0].as_f64().zip(point[1].as_f64()).map(|(x, y)| {
+                ([x, y], said["feedback"]["typed"].as_str().unwrap_or_default().to_owned())
+            });
+        }
         if link.ahead.is_some_and(|(n, _)| said["seen"].as_u64().is_some_and(|seen| seen >= n)) {
             link.ahead = None;
         }
@@ -243,6 +254,17 @@ pub(crate) fn rollout() -> Rollout {
 /// The window the agent of `session` works in, if its turn uses one.
 pub(crate) fn target(session: &str) -> Option<Target> {
     STATE.with_borrow(|state| state.links.get(session)?.shown())
+}
+
+#[cfg(windows)]
+pub(crate) fn feedback(session: &str, target: &Target) -> Option<([f64; 2], String)> {
+    with_link(session, |link| {
+        let shown = link.shown()?;
+        if !shown.paused || shown.input_failed || shown.generation != target.generation {
+            return None;
+        }
+        link.feedback.clone()
+    }).flatten()
 }
 
 pub(crate) fn take_over(session: &str, target: &Target) -> bool {

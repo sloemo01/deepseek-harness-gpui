@@ -202,11 +202,18 @@ impl Follower {
         {
             target.busy = false;
         }
-        let told = json!({
+        #[allow(unused_mut)]
+        let mut told = json!({
             "target": target.as_ref().map(Target::json),
             "seen": self.seen,
             "can": { "preview": flags.preview && on, "manual": flags.manual, "follow": flags.follow, "stream": flags.stream },
         });
+        #[cfg(windows)]
+        if let Some(target) = target.as_ref().filter(|target| self.took == Some(target.generation))
+            && let Some(feedback) = live::feedback(&self.session, target)
+        {
+            told["feedback"] = feedback;
+        }
         if self.told.as_ref() == Some(&told) {
             return Ok(());
         }
