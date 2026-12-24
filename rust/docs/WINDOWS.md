@@ -276,3 +276,8 @@ Node 22.22.0 returned EISDIR for the verbatim drive root during a plugin's
 upward search. The Node session mirror now uses ordinary drive paths for
 normal Windows directories, preserving special names and UNC paths. A
 test of the updated worker in an isolated cache streamed the expected reply.
+The rebuilt release also passed with a new, empty profile. Its default
+workspace was inside the GPUI data folder and had no Git marker. The test
+model streamed its reply in two seconds. After Quit and a second launch,
+opening the saved session showed the same reply. The desktop and Host
+processes exited after the second Quit.
