@@ -56,7 +56,7 @@ impl PluginManager {
     pub async fn set_plugin_enabled(&self, entry_id: &str, enabled: bool) -> Result<ChangeResult, String> {
         let mut facts = self.operation(PluginChangeReason::Plugin, ChangeStage::Enable, Some(enabled));
         if entry_id.encode_utf16().count() <= 256 {
-            let row = self.inventory_entries().into_iter().find(|entry| entry.entry_id == entry_id);
+            let row = self.inventory_state().into_iter().find(|entry| entry.entry_id == entry_id);
             facts.version = row.as_ref().and_then(|row| self.module_version(&row.module_name));
             facts.target = row.map(|row| row.entry_id);
         }

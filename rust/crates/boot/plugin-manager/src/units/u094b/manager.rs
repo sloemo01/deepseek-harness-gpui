@@ -956,10 +956,22 @@ impl PluginManager {
         }
     }
 
+    /// Switch validation and live row matching only need the Loader entries.
+    /// Reading each module's localized metadata can involve several files.
+    pub(super) fn inventory_state(&self) -> Vec<PluginInfo> {
+        match &self.inventory_facade {
+            Some(facade) => facade.plugin_state(),
+            None => self.inventory_entries(),
+        }
+    }
+
     /// Read current plugins with oracle management patch addressing.
     pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
+        self.addressable_plugins(self.inventory_entries())
+    }
+
+    fn addressable_plugins(&self, inventory: Vec<PluginInfo>) -> Result<Vec<PluginInfo>, String> {
         let rows = self.composed_profile_rows()?;
-        let inventory = self.inventory_entries();
         // The Windows desktop supplies ui-cua in its embedded Web bundle.
         // The installed npm bundle has no corresponding declaration. Only
         // accept the unique built-in entry, never a conflicting profile row.
@@ -1015,7 +1027,7 @@ impl PluginManager {
     /// Live Loader entry ids keyed by tree-local runtime id, read once per
     /// listing because each inventory read resolves every entry's metadata.
     fn live_entry_ids(&self) -> HashMap<String, PluginEntryId> {
-        self.inventory_entries()
+        self.inventory_state()
             .into_iter()
             .map(|entry| {
                 let runtime_id = entry
@@ -1699,7 +1711,7 @@ impl PluginManager {
         enabled: bool,
     ) -> Result<ChangeResult, String> {
         self.locked(|| async {
-            let inventory = self.list_plugins().unwrap_or_default();
+            let inventory = self.addressable_plugins(self.inventory_state()).unwrap_or_default();
             let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
                 return Ok(self.failed_result(
                     ChangeStage::Enable,
@@ -1748,7 +1760,7 @@ impl PluginManager {
                     if result.application == ChangeApplication::Applied
                         && self.hmr.is_some()
                         && self
-                            .inventory_entries()
+                            .inventory_state()
                             .iter()
                             .find(|entry| entry.entry_id == entry_id)
                             .map(|entry| entry.enabled)
@@ -3028,6 +3040,10 @@ pub struct PluginManagerProfileContext {
 /// authority.
 pub trait PluginInventoryFacade: Send + Sync {
     fn plugin_inventory(&self) -> Vec<PluginInfo>;
+
+    fn plugin_state(&self) -> Vec<PluginInfo> {
+        self.plugin_inventory()
+    }
 }
 
 /// Loader-backed inventory projection. The Loader service already owns the
@@ -3041,6 +3057,16 @@ struct LoaderPluginInventoryFacade {
 
 impl PluginInventoryFacade for LoaderPluginInventoryFacade {
     fn plugin_inventory(&self) -> Vec<PluginInfo> {
+        self.entries(true)
+    }
+
+    fn plugin_state(&self) -> Vec<PluginInfo> {
+        self.entries(false)
+    }
+}
+
+impl LoaderPluginInventoryFacade {
+    fn entries(&self, with_metadata: bool) -> Vec<PluginInfo> {
         let entries = self.loader.entries();
         let disabled_groups = entries
             .iter()
@@ -3057,6 +3083,7 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
                 let meta = self
                     .packages
                     .as_ref()
+                    .filter(|_| with_metadata)
                     .zip(self.parent_url.as_deref())
                     .and_then(|(packages, parent)| packages.meta_of(&entry.name, parent))
                     .and_then(|meta| serde_json::to_value(meta).ok());
