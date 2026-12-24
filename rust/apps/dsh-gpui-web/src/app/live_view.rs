@@ -779,13 +779,18 @@ impl Hero {
                 hero.live_action(label, &session, &expected, window, cx);
             })
         };
-        let text_button = |label: Label, kind: ButtonKind, enabled: bool| {
+        let text_button = |action: Label, kind: ButtonKind, enabled: bool| {
+            let label = if cfg!(windows) && action == Label::TakeOver && target.paused && target.input_failed {
+                Label::Retry
+            } else {
+                action
+            };
             button(
-                ("live-view-button", label as usize),
+                ("live-view-button", action as usize),
                 kind,
                 ButtonSize::Small,
                 label.text(cx),
-                enabled.then(|| act(label)),
+                enabled.then(|| act(action)),
                 cx,
             )
         };

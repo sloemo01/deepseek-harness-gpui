@@ -741,6 +741,10 @@ impl Render for Screen {
         // The agent's aim in this window, hidden while the person drives or
         // the agent works in another window. It moves directly to each aim.
         let pointer = self.target.pointer.filter(|_| !self.manual && self.elsewhere.is_none());
+        // Windows drops the lane after a refused action. A fresh click in
+        // the paused image must be able to start a new lane. Never replay
+        // the failed action or the keys that were queued behind it.
+        let retry = cfg!(windows) && self.target.paused && self.target.input_failed;
         div()
             .id("live-view-screen")
             .relative()
@@ -750,7 +754,7 @@ impl Render for Screen {
             .flex()
             .items_center()
             .justify_center()
-            .when(self.manual, |body| {
+            .when(self.manual || retry, |body| {
                 body.track_focus(&self.focus)
                     // Don't let GPUI auto-focus this whole div. Only the actual image
                     // can receive focus, never a click in its letterboxing.
@@ -762,6 +766,9 @@ impl Render for Screen {
                         }
                     }))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::up))
+            })
+            .when(self.manual, |body| {
+                body
                     .on_mouse_up_out(
                         MouseButton::Left,
                         cx.listener(|screen, event: &MouseUpEvent, window, cx| {

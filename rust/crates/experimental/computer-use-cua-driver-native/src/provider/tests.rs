@@ -2320,6 +2320,44 @@ async fn working(provider: &Arc<ComputerUse>, session: &str) -> Arc<Agent> {
 }
 
 #[cfg(windows)]
+#[tokio::test]
+async fn a_refused_shortcut_drops_queued_keys_and_allows_a_fresh_takeover() {
+    let _live = LIVE.lock().await;
+    let session = "test-windows-manual-retry";
+    let mut replay = Replay::new(|_, _| Value::Null);
+    let calls = replay.calls.clone();
+    let requests = calls.clone();
+    replay.provider.helper.respond = Some(Box::new(move |request| {
+        let result = match request["method"].as_str() {
+            Some("application") => json!({"name":"Test","pid":7}),
+            Some("live") if request["tool"] == "press_key" => json!({
+                "isError":true, "structuredContent":{"code":"background_unavailable","effect":"refused"}
+            }),
+            Some("live") => json!({"isError":false}),
+            _ => panic!("unexpected manual request"),
+        };
+        requests.lock().unwrap().push(request);
+        Ok(result)
+    }));
+    let provider = Arc::new(replay.provider);
+    let _agent = working(&provider, session).await;
+    let view = live::target(session).unwrap();
+    live::frame(session, &view, 960, 540);
+    assert!(live::take_over(session, &view));
+    assert!(live::input(session, &view, live::Input::Key {
+        key: "a".into(), modifiers: vec!["ctrl".into()],
+    }));
+    live::input(session, &view, live::Input::Text("discard".into()));
+    until("the shortcut fails", || live::target(session).unwrap().input_failed).await;
+    assert!(live::target(session).unwrap().paused);
+    assert_eq!(typed(&calls), "");
+    assert!(live::take_over(session, &view));
+    assert!(live::input(session, &view, live::Input::Text("fresh".into())));
+    until("new input arrives", || typed(&calls) == "fresh").await;
+    assert!(live::resume(session, &view));
+}
+
+#[cfg(windows)]
 fn typed(calls: &Mutex<Vec<Value>>) -> String {
     calls.lock().unwrap().iter()
         .filter(|call| call["method"] == "live" && call["tool"] == "type_text")

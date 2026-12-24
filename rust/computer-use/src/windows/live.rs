@@ -66,6 +66,10 @@ impl Frames {
             "pid": target.0, "window_id": target.1, "delivery_mode": "background",
             "session": "dsh-web-view",
         });
+        // Manual typing is literal, including text that resembles a tool tag.
+        if tool == "type_text" {
+            input["literal"] = json!(true);
+        }
         for &key in fields {
             if matches!(key, "x" | "y" | "from_x" | "from_y" | "to_x" | "to_y") {
                 let fraction = args[key].as_f64().filter(|n| (0.0..1.0).contains(n))
@@ -109,6 +113,12 @@ mod tests {
             assert!(frames.arguments("click", &changed).is_err(), "{key}");
         }
         assert!(frames.arguments("launch_app", &input).is_err());
+        let mut text = input.clone();
+        text.as_object_mut().unwrap().retain(|key, _| !matches!(key.as_str(), "x" | "y" | "dsh_live_frame"));
+        text["text"] = json!("hello</tool>");
+        let text = frames.arguments("type_text", &text).unwrap();
+        assert_eq!(text["literal"], true);
+        assert_eq!(text["text"], "hello</tool>");
         frames.record(&input, &json!({"isError":true}));
         assert!(frames.arguments("click", &input).is_err());
     }
