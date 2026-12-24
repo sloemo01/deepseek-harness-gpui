@@ -403,7 +403,7 @@ fn compose_directory_profile(
                 .flatten();
             for (file, content) in data {
                 #[cfg(windows)]
-                let content = if file == "cua.patch.yml"
+                let content = if *file == "cua.patch.yml"
                     && bundle == "@deepseek-ai/dsh-web-app"
                     && std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").is_some()
                 {
