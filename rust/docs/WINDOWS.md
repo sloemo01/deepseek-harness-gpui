@@ -152,8 +152,9 @@ The main window registers the supplied Windows tray icon. Closing it hides the w
 The separate helper workspace now includes trycua's Windows platform at
 `cua-driver-rs-v0.81.1` (`feb50f0db82006a4253d083696acafbe4ed3af5b`).
 The native Host registers the Windows provider under the existing bundle
-name. A new profile includes the bundle when both the package and helper are
-present. Existing profiles retain their choices. The Host checks the
+name. The Windows Web composition selects its own provider rows. The
+profile loader migrates the old optional bundle to the `ui-cua` setting.
+Existing profiles retain their choices. The Host checks the
 interactive desktop and asks for application access before the first read.
 Windows input is restricted to background delivery with a process and
 window ID. DSH's own windows are excluded. Live View uses the owner-only
@@ -168,3 +169,29 @@ follow stream and a separate, capture-only request for the selected window.
 - The Windows driver returns PNGs and rejects a JPEG format argument.
   The helper now translates the shared capture request accordingly.
   The approval panel reads the actual Windows session and capture status.
+- The native provider suite passed 136 tests with one ignored. Windows
+  checks refusal of manual takeover. Tests that need foreground controls
+  run on platforms supporting those controls.
+
+## Step 8 · Per-user setup
+
+The Windows setup script is in `apps/dsh-gpui-web/tools/windows`. It uses
+NSIS 3.13, Windows SDK redistributables, the x64 Node runtime, packaged
+plugins and the two web builds. The desktop looks for its packaged Node
+executable beside the Host. The Windows native application uses the GUI
+subsystem. New native profiles use the GPUI data directory for the default
+workspace, keeping the default path separate from the original application.
+Existing workspace records are retained.
+
+Setup checks the Evergreen WebView2 version in the documented machine and
+user registry locations. The default directory is
+`%LOCALAPPDATA%\Programs\DeepSeek Harness GPUI`. Setup requests no elevation.
+The Start menu shortcut and uninstall registration are per-user. Setup
+refuses to overwrite an existing installation. Uninstall asks before
+deleting profile data and keeps it by default, including in silent mode.
+
+The isolated installer test used a disposable payload and skipped shortcut
+and registry registration. Setup and silent removal both exited with code 0.
+The program directory was removed and the fixture data survived. The build
+supports signing via a certificate store thumbprint. Without a certificate
+Windows may show a SmartScreen warning.

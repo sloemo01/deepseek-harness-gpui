@@ -7063,6 +7063,14 @@ impl BrowserBackend {
             .as_ref()
             .is_some_and(|id| self.workspace.get(id).is_some());
         let documents_directory = self.documents_directory.clone();
+        #[cfg(windows)]
+        let documents_directory = documents_directory.or_else(|| {
+            if std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").is_some() {
+                std::env::var("DSH_HOME").ok()
+            } else {
+                None
+            }
+        });
         let lookup_timeout = self.documents_lookup_timeout;
         let resolver_signal = lookup_signal.clone();
         let workspace = self

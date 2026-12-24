@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Native DSH: the browser client's GPUI UI in a macOS window, backed by the
 //! same supervised Host the desktop shells use.
 

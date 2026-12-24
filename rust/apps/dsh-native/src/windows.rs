@@ -81,10 +81,25 @@ fn launch() -> anyhow::Result<()> {
         return Ok(());
     };
     let runtime_dir = desktop_runtime::discover_runtime_dir();
+    let bundled_node = runtime_dir.join("node.exe");
+    let mut host_env = vec![
+        ("PATH".into(), dsh_host::windows_environment::desktop_path()?),
+        // Config expressions can resolve packaged dependencies through
+        // CommonJS from the separate, writable profile directory.
+        ("NODE_PATH".into(), runtime_dir.join("node_modules").into_os_string()),
+        ("DSH_DESKTOP_RUNTIME_DIR".into(), runtime_dir.clone().into_os_string()),
+    ];
+    if std::env::var_os("DSH_NODE_EXECUTABLE").is_none() && bundled_node.is_file() {
+        host_env.push(("DSH_NODE_EXECUTABLE".into(), bundled_node.into_os_string()));
+    }
     let project_dir = profile_root.join("profiles").join("desktop");
     let program = std::env::var_os("DSH_DESKTOP_HOST")
         .map(PathBuf::from)
         .unwrap_or(std::env::current_exe()?.with_file_name("dsh.exe"));
+    host_env.extend([
+        ("DSH_DESKTOP_PROJECT_DIR".into(), project_dir.clone().into_os_string()),
+        ("DSH_WEB_STATE_DIR".into(), project_dir.join("desktop-backend").into_os_string()),
+    ]);
     let launch = HostLaunch {
         program: program.canonicalize()?,
         args: vec![
@@ -92,15 +107,7 @@ fn launch() -> anyhow::Result<()> {
             runtime_dir.clone().into_os_string(),
             project_dir.clone().into_os_string(),
         ],
-        env: vec![
-            ("PATH".into(), dsh_host::windows_environment::desktop_path()?),
-            // Config expressions can resolve packaged dependencies through
-            // CommonJS from the separate, writable profile directory.
-            ("NODE_PATH".into(), runtime_dir.join("node_modules").into_os_string()),
-            ("DSH_DESKTOP_RUNTIME_DIR".into(), runtime_dir.into_os_string()),
-            ("DSH_DESKTOP_PROJECT_DIR".into(), project_dir.clone().into_os_string()),
-            ("DSH_WEB_STATE_DIR".into(), project_dir.join("desktop-backend").into_os_string()),
-        ],
+        env: host_env,
         cwd: Some(project_dir.clone()),
     };
     let backend = BackendController::new(
