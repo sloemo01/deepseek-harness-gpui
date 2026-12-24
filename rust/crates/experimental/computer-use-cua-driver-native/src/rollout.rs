@@ -145,7 +145,7 @@ pub fn rollout() -> Rollout {
         let flags = std::env::var(VARIABLE).map_or_else(|_| Rollout::default(), |value| Rollout::parse(&value));
         #[cfg(windows)]
         let flags = Rollout {
-            manual: false, foreground: false, grants: false, compact: false,
+            foreground: false, grants: false, compact: false,
             emergency_stop: false, glow: false, stream: false, park: false, live_press: false,
             ..flags
         };

@@ -734,11 +734,6 @@ async fn manual_input_is_window_bound_pauses_agent_and_requires_a_new_read_on_re
     drop(call);
     assert!(!live::take_over(session, &view)); // not a single frame yet
     live::frame(session, &view, 960, 540);
-    if cfg!(windows) {
-        assert!(!live::take_over(session, &view));
-        assert!(!live::target(session).unwrap().paused);
-        return;
-    }
     assert!(live::take_over(session, &view));
     let target = live::target(session).unwrap();
     assert!(target.paused);
@@ -766,8 +761,8 @@ async fn manual_input_is_window_bound_pauses_agent_and_requires_a_new_read_on_re
         assert_eq!(args["window_id"], 70);
         assert_eq!(args["pid"], 7);
         assert_eq!(args["dsh_live_frame"], json!([960, 540]));
-        // Default switches: a click asks for the accessibility press.
-        assert_eq!(args["dsh_live_press"], true);
+        // Windows uses a background click without the Mac accessibility press.
+        assert_eq!(args.get("dsh_live_press").is_some(), !cfg!(windows));
         assert_eq!(args["post_action_wait"], "none");
         assert_eq!(args["session"], "dsh-live");
     }
@@ -2260,6 +2255,8 @@ fn followed(shot: impl Fn(usize) -> Value + Send + Sync + 'static) -> (Arc<Compu
         let answer = match call["method"].as_str() {
             Some("application") => json!({"name":"Test","pid":7}),
             Some("stream") => json!({"buttons":true}),
+            #[cfg(windows)]
+            Some("live") => json!({"isError":false}),
             _ => shot(shots.fetch_add(1, Ordering::SeqCst)),
         };
         requests.lock().unwrap().push(call);
@@ -2284,6 +2281,15 @@ async fn working(provider: &Arc<ComputerUse>, session: &str) -> Arc<Agent> {
     agent
 }
 
+#[cfg(windows)]
+fn typed(calls: &Mutex<Vec<Value>>) -> String {
+    calls.lock().unwrap().iter()
+        .filter(|call| call["method"] == "live" && call["tool"] == "type_text")
+        .filter_map(|call| call["arguments"]["text"].as_str())
+        .collect()
+}
+
+#[cfg(not(windows))]
 fn typed(calls: &Mutex<Vec<Value>>) -> String {
     let calls = calls.lock().unwrap();
     let events = calls.iter().filter_map(|call| call["events"].as_array()).flatten();
@@ -2342,11 +2348,16 @@ async fn a_page_drives_the_window_in_order_and_only_after_its_own_takeover() {
     assert_eq!(heard(&mut page.down).await["picture"], json!({"watch":1,"width":960,"height":540,"data":"one"}));
     page.act("frame").await;
     page.input(live::Input::Raw(live::Raw::Text("early".into()))).await;
+    assert_eq!(page.act("take_over").await["target"]["paused"], true);
     if cfg!(windows) {
-        assert_eq!(page.act("take_over").await["target"]["paused"], false);
+        other.input(live::Input::Text("other".into())).await;
+        page.input(live::Input::Text("owner".into())).await;
+        until("the owner's text arrives", || typed(&calls) == "owner").await;
+        assert_eq!(page.act("resume").await["target"]["paused"], false);
+        page.input(live::Input::Text("late".into())).await;
+        assert_eq!(typed(&calls), "owner");
         return;
     }
-    assert_eq!(page.act("take_over").await["target"]["paused"], true);
     // Another page of the owner did not take over, so its input is dropped.
     other.input(live::Input::Raw(live::Raw::Text("other".into()))).await;
     let word: String = ('a'..='z').cycle().take(200).collect();
@@ -2442,7 +2453,6 @@ async fn a_failed_view_says_why() {
 }
 
 #[tokio::test]
-#[cfg(not(windows))]
 async fn a_page_that_goes_away_gives_the_window_back_and_a_bad_message_ends_it() {
     let _live = LIVE.lock().await;
     let session = "test-web-gone";

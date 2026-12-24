@@ -598,6 +598,10 @@ pub fn take_over(session: &str, target: &Target) -> bool {
 }
 
 pub fn input(session: &str, target: &Target, input: Input) -> bool {
+    #[cfg(windows)]
+    if matches!(input, Input::Raw(_)) {
+        return false;
+    }
     let mut chats = CHATS.lock().unwrap();
     let Some(c) = chats
         .get_mut(session)

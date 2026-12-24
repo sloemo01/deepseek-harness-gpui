@@ -9,6 +9,7 @@ use std::{
 use cua_driver_sdk::{CuaDriver, DriverHostOptions};
 use platform_windows::{diagnostics, win32};
 use serde_json::{Value, json};
+mod live;
 use windows::{
     Win32::{
         Foundation::{CloseHandle, HANDLE},
@@ -156,7 +157,11 @@ fn window_info(request: &Value) -> Value {
     json!({"windows":known,"top":top})
 }
 
-async fn handle(driver: &Arc<CuaDriver>, request: &Value) -> Result<Value, String> {
+async fn handle(
+    driver: &Arc<CuaDriver>,
+    frames: &mut live::Frames,
+    request: &Value,
+) -> Result<Value, String> {
     match request["method"].as_str() {
         Some("tools") => {
             let tools = driver
@@ -167,6 +172,18 @@ async fn handle(driver: &Arc<CuaDriver>, request: &Value) -> Result<Value, Strin
         }
         Some("application") => application(request),
         Some("window_info") => Ok(window_info(request)),
+        Some("live") => {
+            let tool = request["tool"].as_str().ok_or("Missing Live View tool.")?;
+            let arguments = frames.arguments(tool, &request["arguments"])?;
+            if let Some(reason) = diagnostics::desktop_unavailable() {
+                return Err(reason.message().to_owned());
+            }
+            let result = driver
+                .call_tool(tool.to_owned(), arguments.to_string())
+                .await
+                .map_err(|error| error.to_string())?;
+            serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())
+        }
         Some("call" | "preview") => {
             let tool = request["tool"]
                 .as_str()
@@ -235,7 +252,11 @@ async fn handle(driver: &Arc<CuaDriver>, request: &Value) -> Result<Value, Strin
                 .call_tool(tool.to_owned(), arguments.to_string())
                 .await
                 .map_err(|error| error.to_string())?;
-            serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())
+            let response: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
+            if preview {
+                frames.record(args, &response);
+            }
+            Ok(response)
         }
         _ => Err("This desktop request is unavailable on Windows.".into()),
     }
@@ -255,6 +276,7 @@ fn serve() -> Result<(), String> {
     .map_err(|error| error.to_string())?;
     let runtime = tokio::runtime::Runtime::new().map_err(|error| error.to_string())?;
     let mut output = std::io::stdout().lock();
+    let mut frames = live::Frames::default();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let Ok(request) = serde_json::from_str::<Value>(&line) else {
@@ -263,7 +285,7 @@ fn serve() -> Result<(), String> {
         let Some(id) = request["id"].as_u64() else {
             continue;
         };
-        let reply = match runtime.block_on(handle(&driver, &request)) {
+        let reply = match runtime.block_on(handle(&driver, &mut frames, &request)) {
             Ok(result) => json!({"id":id, "result":result}),
             Err(error) => json!({"id":id, "error":error}),
         };
