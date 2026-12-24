@@ -297,12 +297,16 @@ impl TerminalHostRuntime for LocalTerminalRuntime {
 type OutputReceiver = mpsc::Receiver<Result<Vec<u8>, String>>;
 type OutputSender = mpsc::Sender<Result<Vec<u8>, String>>;
 type SharedOutcome = Result<SubprocessOutcome, String>;
+#[cfg(windows)]
+type PtyWriter = Arc<Mutex<Box<dyn Write + Send>>>;
+#[cfg(not(windows))]
+type PtyWriter = Mutex<Box<dyn Write + Send>>;
 
 /// One local PTY process adapted to the controller's process primitive.
 struct PortablePtyProcess {
     pid: u32,
     master: Mutex<Box<dyn MasterPty + Send>>,
-    writer: Mutex<Box<dyn Write + Send>>,
+    writer: PtyWriter,
     output: tokio::sync::Mutex<OutputReceiver>,
     outcome: watch::Receiver<Option<SharedOutcome>>,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
@@ -425,11 +429,23 @@ impl PortablePtyProcess {
             .take_writer()
             .map_err(|error| error.to_string())?;
         let (output_sender, output_receiver) = mpsc::channel(32);
-        std::thread::spawn(move || read_terminal_output(reader, output_sender));
+        let writer = Mutex::new(writer);
+        #[cfg(windows)]
+        let writer = Arc::new(writer);
+        #[cfg(windows)]
+        let startup_writer = writer.clone();
+        std::thread::spawn(move || {
+            read_terminal_output(
+                reader,
+                output_sender,
+                #[cfg(windows)]
+                startup_writer,
+            )
+        });
         Ok(Self {
             pid,
             master: Mutex::new(pair.master),
-            writer: Mutex::new(writer),
+            writer,
             output: tokio::sync::Mutex::new(output_receiver),
             outcome,
             killer: Mutex::new(killer),
@@ -529,7 +545,58 @@ impl PortablePtyProcess {
     }
 }
 
-fn read_terminal_output(mut reader: Box<dyn Read + Send>, output: OutputSender) {
+/// ConPTY can ask for the cursor position before starting the child. Return
+/// None for that initial query and preserve ordinary output byte for byte.
+#[cfg(windows)]
+fn conpty_startup(reader: &mut dyn Read) -> std::io::Result<Option<Vec<u8>>> {
+    const QUERY: &[u8] = b"\x1b[6n";
+    let mut prefix = Vec::with_capacity(QUERY.len());
+    for expected in QUERY {
+        let mut byte = [0];
+        loop {
+            match reader.read(&mut byte) {
+                Ok(0) => return Ok(Some(prefix)),
+                Ok(_) => break,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        prefix.push(byte[0]);
+        if byte[0] != *expected {
+            return Ok(Some(prefix));
+        }
+    }
+    Ok(None)
+}
+
+fn read_terminal_output(
+    mut reader: Box<dyn Read + Send>,
+    output: OutputSender,
+    #[cfg(windows)] writer: PtyWriter,
+) {
+    #[cfg(windows)]
+    {
+        // Never hold the input lock while waiting for the child's first byte.
+        match conpty_startup(&mut *reader) {
+            Ok(Some(prefix)) => {
+                if !prefix.is_empty() && output.blocking_send(Ok(prefix)).is_err() {
+                    return;
+                }
+            }
+            Ok(None) => {
+                let mut writer = writer.lock().expect("terminal writer poisoned");
+                if let Err(error) = writer.write_all(b"\x1b[1;1R").and_then(|_| writer.flush()) {
+                    let _ = output.blocking_send(Err(error.to_string()));
+                    return;
+                }
+            }
+            Err(error) => {
+                let _ = output.blocking_send(Err(error.to_string()));
+                return;
+            }
+        }
+        drop(writer);
+    }
     let mut buffer = [0u8; 8192];
     loop {
         match reader.read(&mut buffer) {
@@ -813,6 +880,20 @@ mod tests {
             absolutize_path(Path::new("/opt/../bin"), Path::new("/host/work")),
             PathBuf::from("/bin")
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn conpty_answers_only_the_initial_cursor_query() {
+        let mut input = &b"\x1b[6nprompt"[..];
+        assert!(conpty_startup(&mut input).unwrap().is_none());
+        assert_eq!(input, b"prompt");
+        for bytes in [&b"\x1b[2Jtext"[..], &b"\x1b["[..], &b"prompt"[..]] {
+            let mut input = bytes;
+            let mut prefix = conpty_startup(&mut input).unwrap().unwrap();
+            prefix.extend(input);
+            assert_eq!(prefix, bytes);
+        }
     }
 
     #[test]
