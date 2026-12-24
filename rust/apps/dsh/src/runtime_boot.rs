@@ -403,6 +403,15 @@ fn compose_directory_profile(
                 .flatten();
             for (file, content) in data {
                 #[cfg(windows)]
+                let content = if file == "cua.patch.yml"
+                    && bundle == "@deepseek-ai/dsh-web-app"
+                    && std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").is_some()
+                {
+                    include_str!("windows_cua.patch.yml")
+                } else {
+                    content
+                };
+                #[cfg(windows)]
                 if let Some(layer) = windows_web_layer.filter(|_| file.starts_with("presets/")) {
                     let path = layer.package_dir.join(file);
                     if layer.patch_paths.contains(&path) {

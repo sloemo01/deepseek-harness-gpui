@@ -142,19 +142,6 @@ pub fn ensure_project_profile(project_dir: &Path) -> io::Result<()> {
             "@deepseek-ai/dsh-web-app"
         ] } }
     });
-    #[cfg(windows)]
-    let manifest = {
-        let mut manifest = manifest;
-        let runtime = discover_runtime_dir();
-        if runtime.join("node_modules/@deepseek-ai/dsh-cua-bundle/package.json").is_file()
-            && std::env::current_exe()?.with_file_name("dsh-computer-use.exe").is_file()
-        {
-            manifest["dsh"]["profile"]["bundles"].as_array_mut()
-                .expect("desktop bundles are an array")
-                .push(json!("@deepseek-ai/dsh-cua-bundle"));
-        }
-        manifest
-    };
     let manifest = format!("{}\n", serde_json::to_string_pretty(&manifest)?);
     write_missing(&project_dir.join(PROJECT_MANIFEST), manifest.as_bytes())?;
     write_missing(&project_dir.join(PROJECT_WORKSPACE), WORKSPACE.as_bytes())?;
