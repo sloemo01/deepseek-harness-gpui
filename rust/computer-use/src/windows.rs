@@ -9,6 +9,7 @@ use std::{
 use cua_driver_sdk::{CuaDriver, DriverHostOptions};
 use platform_windows::{diagnostics, win32};
 use serde_json::{Value, json};
+mod icons;
 mod live;
 use windows::{
     Win32::{
@@ -311,7 +312,14 @@ pub fn main() -> i32 {
             0
         }
         Some("icons") => {
-            println!("{{}}");
+            use base64::{Engine, engine::general_purpose::STANDARD};
+            let mut icons = serde_json::Map::new();
+            for path in std::env::args().skip(2) {
+                if let Some(png) = icons::executable_png(&path) {
+                    icons.insert(path, json!(format!("data:image/png;base64,{}", STANDARD.encode(png))));
+                }
+            }
+            println!("{}", Value::Object(icons));
             0
         }
         Some("serve") => match serve() {

@@ -5771,10 +5771,12 @@ dependencies = [
  "dsh-host-webserver",
  "dsh-prelude",
  "dsh-subprocess-subprocess",
+ "image",
  "serde",
  "serde_json",
  "tokio",
  "tokio-util",
+ "windows 0.61.3",
 ]
 
 [[package]]

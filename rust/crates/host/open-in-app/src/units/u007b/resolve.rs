@@ -12,6 +12,10 @@ use std::sync::{Arc, Mutex};
 
 use dsh_prelude::serde_json::Value;
 
+#[cfg(windows)]
+#[path = "../../../../../../computer-use/src/windows/icons.rs"]
+mod icons;
+
 use super::{
     OpenInAppApp, OpenInAppIconSource, OpenInAppInternals, OpenInAppLocator, OpenInAppPlatform,
     OpenInAppPlatformSpec, OpenInAppResolvedLaunch, expand_candidate, is_dir, open_in_app_catalog,
@@ -480,8 +484,14 @@ impl IconExtractor {
         let icon = resolved.icon.as_ref()?;
         let bytes = match icon {
             OpenInAppIconSource::AppBundle { path } => self.bundle_icon(path).await?,
-            // The Windows associated-icon extraction needs a PowerShell host
-            // surface this crate does not own; the route answers 404 there.
+            #[cfg(windows)]
+            OpenInAppIconSource::Executable { path } => {
+                let path = path.clone();
+                let task = tokio::task::spawn_blocking(move || icons::executable_png(&path));
+                tokio::time::timeout(std::time::Duration::from_millis(self.icon_timeout_ms), task)
+                    .await.ok()?.ok()??
+            }
+            #[cfg(not(windows))]
             OpenInAppIconSource::Executable { .. } => return None,
         };
         Some(ExtractedIcon {

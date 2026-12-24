@@ -975,6 +975,7 @@ dependencies = [
  "cua-driver-core",
  "cua-driver-sdk",
  "cursor-overlay",
+ "image",
  "objc2 0.5.2",
  "platform-macos",
  "platform-windows",

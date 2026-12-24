@@ -14,6 +14,11 @@ use dsh_host_open_in_app::units::u007b::{
 };
 use serde_json::{Value, json};
 
+#[cfg(windows)]
+use dsh_host_open_in_app::units::u007b::{
+    IconExtractor, OpenInAppHooks, read_registry_view, resolve_launch, resolve_with_view,
+};
+
 const ICON_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Icon data URLs by bundle path; `None` records a bundle without a usable icon.
@@ -23,29 +28,34 @@ async fn resolve(
     app: &OpenInAppApp,
     internals: &OpenInAppInternals,
 ) -> Option<OpenInAppResolvedLaunch> {
-    let spec = app.platforms.get(&internals.platform)?;
-    for locator in &spec.locators {
-        let Some(launch) = resolve_locator(locator, internals, &HashMap::new(), &[]).await else {
-            continue;
-        };
-        let bundle = match (locator, &launch) {
-            (OpenInAppLocator::Fixed { icon_path, .. }, _) => Some(icon_path.clone()),
-            // Xcode launches through `xed`, whose argv carries only the path, so
-            // its bundle comes from the selected developer directory instead.
-            (OpenInAppLocator::Xcode, _) => developer_bundle().await,
-            (
-                OpenInAppLocator::App { .. },
-                dsh_host_open_in_app::units::u007b::OpenInAppLaunch::Argv { args, .. },
-            ) => args.get(1).cloned(),
-            _ => None,
-        };
-        return Some(OpenInAppResolvedLaunch {
-            launch,
-            fallback_launch: None,
-            icon: bundle.map(|path| OpenInAppIconSource::AppBundle { path }),
-        });
+    #[cfg(windows)]
+    return resolve_launch(app, &OpenInAppHooks::process(internals.clone()), internals, 1500).await;
+    #[cfg(not(windows))]
+    {
+        let spec = app.platforms.get(&internals.platform)?;
+        for locator in &spec.locators {
+            let Some(launch) = resolve_locator(locator, internals, &HashMap::new(), &[]).await else {
+                continue;
+            };
+            let bundle = match (locator, &launch) {
+                (OpenInAppLocator::Fixed { icon_path, .. }, _) => Some(icon_path.clone()),
+                // Xcode launches through `xed`, whose argv carries only the path, so
+                // its bundle comes from the selected developer directory instead.
+                (OpenInAppLocator::Xcode, _) => developer_bundle().await,
+                (
+                    OpenInAppLocator::App { .. },
+                    dsh_host_open_in_app::units::u007b::OpenInAppLaunch::Argv { args, .. },
+                ) => args.get(1).cloned(),
+                _ => None,
+            };
+            return Some(OpenInAppResolvedLaunch {
+                launch,
+                fallback_launch: None,
+                icon: bundle.map(|path| OpenInAppIconSource::AppBundle { path }),
+            });
+        }
+        None
     }
-    None
 }
 
 /// The Xcode bundle the selected developer directory names, as `xcode-select`
@@ -142,13 +152,37 @@ async fn bundle_icon(bundle: &str) -> Option<String> {
 /// into localized text; `catalog` marks such entries.
 pub async fn applications() -> Value {
     let internals = OpenInAppInternals::default();
+    #[cfg(windows)]
+    let hooks = OpenInAppHooks::process(internals.clone());
+    #[cfg(windows)]
+    let registry = read_registry_view(&hooks, &internals, 1500).await;
+    #[cfg(windows)]
+    let extractor = IconExtractor::new(hooks.clone(), ICON_TIMEOUT.as_millis() as u64);
     let mut rows = Vec::new();
     for app in open_in_app_catalog() {
-        let Some(resolved) = resolve(&app, &internals).await else {
+        #[cfg(windows)]
+        let resolved = resolve_with_view(&app, &hooks, &internals, &registry, 1500).await;
+        #[cfg(not(windows))]
+        let resolved = resolve(&app, &internals).await;
+        let Some(resolved) = resolved else {
             continue;
         };
         let icon = match &resolved.icon {
             Some(OpenInAppIconSource::AppBundle { path }) => bundle_icon(path).await,
+            #[cfg(windows)]
+            Some(OpenInAppIconSource::Executable { path }) => {
+                let key = PathBuf::from(path);
+                let cached = ICONS.lock().unwrap().get(&key).cloned();
+                if let Some(icon) = cached {
+                    icon
+                } else {
+                    let icon = extractor.extract(&app, &resolved).await.map(|image| {
+                        format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(image.bytes))
+                    });
+                    ICONS.lock().unwrap().insert(key, icon.clone());
+                    icon
+                }
+            }
             _ => None,
         };
         rows.push(json!({

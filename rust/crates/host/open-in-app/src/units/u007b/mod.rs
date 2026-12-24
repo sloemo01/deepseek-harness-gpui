@@ -220,19 +220,33 @@ pub fn open_in_app_catalog() -> Vec<OpenInAppApp> {
         ),
     ];
     let mut gui = |id: &str, mac: &[&str], cli_name: &str, exe: &str, record: &str| {
+        let mut win = vec![
+            install_record(record, Some(exe), &[]),
+            OpenInAppLocator::AppPaths { exe: exe.into(), args: vec![] },
+        ];
+        let directory = match id {
+            "vscode" => "Microsoft VS Code",
+            "vscodeinsiders" => "Microsoft VS Code Insiders",
+            "cursor" => "cursor",
+            "windsurf" => "Windsurf",
+            "sublimetext" => "Sublime Text",
+            "zed" => "Zed",
+            _ => "",
+        };
+        if !directory.is_empty() {
+            win.push(OpenInAppLocator::File {
+                candidates: ["${LOCALAPPDATA}/Programs", "${ProgramFiles}", "${ProgramFiles(x86)}"]
+                    .map(|root| format!("{root}/{directory}/{exe}")).to_vec(),
+                args: vec![],
+            });
+        }
         rows.push(app(
             id,
             &[
                 (OpenInAppPlatform::Darwin, mac_app(mac)),
                 (
                     OpenInAppPlatform::Win32,
-                    spec(vec![
-                        install_record(record, Some(exe), &[]),
-                        OpenInAppLocator::AppPaths {
-                            exe: exe.into(),
-                            args: vec![],
-                        },
-                    ]),
+                    spec(win),
                 ),
                 (
                     OpenInAppPlatform::Linux,
@@ -517,7 +531,13 @@ pub fn expand_candidate(template: &str, internals: &OpenInAppInternals) -> Optio
         let tail = &rest[start + 2..];
         let end = tail.find('}')?;
         let name = &tail[..end];
-        out.push_str(internals.env.get(name)?);
+        let value = internals.env.get(name).or_else(|| {
+            if internals.platform != OpenInAppPlatform::Win32 {
+                return None;
+            }
+            internals.env.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, v)| v)
+        })?;
+        out.push_str(value);
         rest = &tail[end + 1..];
     }
     out.push_str(rest);
