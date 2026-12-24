@@ -19406,7 +19406,10 @@ export function apply(ctx, config) {
         let file = root.canonicalize().unwrap().join("file.txt");
         std::fs::write(&file, "text").unwrap();
         let link = root.canonicalize().unwrap().join("link.txt");
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&file, &link).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(&file, &link).unwrap();
         assert!(invoke(&dispatcher, "desktopFiles", "canOpen", json!({})).await.unwrap().is_boolean());
         for path in [link.to_str().unwrap(), ""] {
             let opened = invoke(&dispatcher, "desktopFiles", "open", json!({ "request": { "path": path } })).await;

@@ -135,8 +135,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         std::fs::write(root.join("file.txt"), "text").unwrap();
-        std::os::unix::fs::symlink(root.join("file.txt"), root.join("link.txt")).unwrap();
-        std::os::unix::fs::symlink(&root, root.join("folder")).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("file.txt"), root.join("link.txt")).unwrap();
+            std::os::unix::fs::symlink(&root, root.join("folder")).unwrap();
+        }
+        #[cfg(windows)]
+        {
+            std::os::windows::fs::symlink_file(root.join("file.txt"), root.join("link.txt")).unwrap();
+            std::os::windows::fs::symlink_dir(&root, root.join("folder")).unwrap();
+        }
         let ask = |name: &str| host_path(root.join(name).to_str().unwrap());
         assert_eq!(ask("file.txt").as_deref().ok(), root.join("file.txt").to_str());
         assert_eq!(ask("missing/file.txt").as_deref().ok(), root.join("missing/file.txt").to_str());
@@ -147,10 +155,18 @@ mod tests {
 
     #[test]
     fn host_paths_are_absolute_and_normalized() {
+        #[cfg(unix)]
         assert_eq!(
             verified_path("/work/./notes/../plan.md").as_deref().ok(),
             Some("/work/plan.md")
         );
+        #[cfg(windows)]
+        {
+            let root = tempfile::tempdir().unwrap();
+            let input = root.path().join(r"notes\..\plan.md");
+            let expected = root.path().join("plan.md");
+            assert_eq!(verified_path(input.to_str().unwrap()).as_deref().ok(), expected.to_str());
+        }
         assert_eq!(
             verified_path("").map_err(|error| error.code.to_string()),
             Err("gateway/bad-request".to_owned())
