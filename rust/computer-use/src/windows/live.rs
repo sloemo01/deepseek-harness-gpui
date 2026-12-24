@@ -13,6 +13,46 @@ pub(super) struct Frames {
     sizes: HashMap<Window, Size>,
     // The last successful manual click, never an agent-selected field.
     clicked: Option<(Window, [f64; 2])>,
+    replacement: Option<Replacement>,
+}
+
+// Some browser controls acknowledge Select() but leave the caret in place.
+// Honor Ctrl+A only on the same field, and only while its value still matches.
+struct Replacement {
+    field: Value,
+    value: String,
+    observed: String,
+    selected: bool,
+}
+
+impl Replacement {
+    fn selected(field: &Value) -> Self {
+        Self {
+            field: json!([field["frame"], field["label"], field["automation_id"]]),
+            value: field["value"].as_str().unwrap_or_default().to_owned(),
+            observed: field["value"].as_str().unwrap_or_default().to_owned(),
+            selected: true,
+        }
+    }
+
+    fn insert(&mut self, field: &Value, text: &str) -> Result<(), String> {
+        let current = Self::selected(field);
+        // An occluded browser may keep returning the last published UIA
+        // value until it repaints. Accept that value or our last write,
+        // but stop on a different value or a different field.
+        if self.field != current.field
+            || (self.value != current.value && self.observed != current.value)
+        {
+            return Err("The field changed. Click it again before typing.".into());
+        }
+        self.observed = current.value;
+        if self.selected {
+            self.value.clear();
+            self.selected = false;
+        }
+        self.value.push_str(text);
+        Ok(())
+    }
 }
 
 fn window(args: &Value) -> Option<Window> {
@@ -24,6 +64,7 @@ fn window(args: &Value) -> Option<Window> {
 impl Frames {
     pub(super) fn clear_click(&mut self) {
         self.clicked = None;
+        self.replacement = None;
     }
 
     pub(super) fn record(&mut self, args: &Value, response: &Value) {
@@ -42,12 +83,12 @@ impl Frames {
             .filter(|_| response["isError"] != true && data["screenshot_frame_valid"] == true);
         if (size.is_none() || previous != size) && self.clicked.is_some_and(|(id, _)| id == target)
         {
-            self.clicked = None;
+            self.clear_click();
         }
         if let Some(size) = size {
             if self.sizes.len() >= 64 {
                 self.sizes.clear();
-                self.clicked = None;
+                self.clear_click();
             }
             self.sizes.insert(target, size);
         }
@@ -61,6 +102,8 @@ impl Frames {
     ) -> Result<Value, String> {
         let mut input = self.arguments(tool, args)?;
         let target = window(args).ok_or("Invalid target.")?;
+        let mut replacement = self.replacement.take();
+        let mut action = tool;
         let point = self
             .clicked
             .take()
@@ -92,12 +135,26 @@ impl Frames {
                 "tree_format":"elements", "max_elements":1000
             });
             let state = run(driver, "get_window_state", &query).await?;
-            let token = field_at(&state, point).ok_or("This field cannot accept background typing. Click an editable application control in Live View.")?;
+            let field = field_at(&state, point).ok_or("This field cannot accept background typing. Click an editable application control in Live View.")?;
             input["session"] = query["session"].clone();
-            input["element_token"] = json!(token);
+            input["element_token"] = field["element_token"].clone();
             input["dsh_live_field"] = json!(true);
+            if input::is_chromium_target_window(target.1) {
+                if select_all || (replacement.is_none() && field["value"].is_null()) {
+                    replacement = Some(Replacement::selected(field));
+                }
+                if !select_all && let Some(edit) = &mut replacement {
+                    edit.insert(field, input["text"].as_str().ok_or("Missing text.")?)?;
+                    action = "set_value";
+                    input = json!({
+                        "pid":target.0, "window_id":target.1, "delivery_mode":"background",
+                        "session":query["session"], "element_token":field["element_token"],
+                        "value":edit.value
+                    });
+                }
+            }
         }
-        let result = run(driver, tool, &input).await?;
+        let result = run(driver, action, &input).await?;
         if result["isError"] != true {
             if tool == "click" {
                 self.clicked = Some((
@@ -109,6 +166,7 @@ impl Frames {
                 ));
             } else if tool == "type_text" || select_all {
                 self.clicked = point.map(|p| (target, p));
+                self.replacement = replacement;
             }
         }
         Ok(result)
@@ -190,7 +248,7 @@ async fn run(driver: &CuaDriver, tool: &str, input: &Value) -> Result<Value, Str
 
 // Only an unambiguous, non-password edit under the person's click qualifies.
 // The SDK reports control bounds in screen coordinates, even when occluded.
-fn field_at(state: &Value, point: [f64; 2]) -> Option<&str> {
+fn field_at(state: &Value, point: [f64; 2]) -> Option<&Value> {
     let data = &state["structuredContent"];
     if state["isError"] == true {
         return None;
@@ -219,7 +277,8 @@ fn field_at(state: &Value, point: [f64; 2]) -> Option<&str> {
         {
             return None;
         }
-        element["element_token"].as_str()
+        element["element_token"].as_str()?;
+        Some(element)
     });
     let field = fields.next()?;
     fields.next().is_none().then_some(field)
@@ -238,7 +297,10 @@ mod tests {
                 "element_token":"s00000001:1","actions":["set_value"]}]
         }});
         let point = [0.25, 0.125];
-        assert_eq!(field_at(&state, point), Some("s00000001:1"));
+        assert_eq!(
+            field_at(&state, point).unwrap()["element_token"],
+            "s00000001:1"
+        );
         assert_eq!(field_at(&state, [0.5, 0.125]), None);
         let mut protected = state.clone();
         protected["structuredContent"]["elements"][0]["is_password"] = json!(true);
@@ -248,6 +310,31 @@ mod tests {
             .unwrap();
         elements.push(elements[0].clone());
         assert_eq!(field_at(&state, point), None);
+    }
+
+    #[test]
+    fn replacement_is_bound_to_the_original_field_and_its_current_value() {
+        let mut field = json!({"label":"Note","frame":{"x":80},"value":"old"});
+        let mut replacement = Replacement::selected(&field);
+        replacement.insert(&field, "A").unwrap();
+        assert_eq!(replacement.value, "A");
+        field["value"] = json!("A");
+        replacement.insert(&field, "B").unwrap();
+        assert_eq!(replacement.value, "AB");
+        field["value"] = json!("different");
+        assert!(replacement.insert(&field, "C").is_err());
+        field["value"] = json!("AB");
+        field["frame"]["x"] = json!(100);
+        assert!(replacement.insert(&field, "C").is_err());
+    }
+
+    #[test]
+    fn a_delayed_accessibility_update_does_not_drop_the_next_character() {
+        let field = json!({"label":"Note","frame":{"x":80},"value":"old"});
+        let mut replacement = Replacement::selected(&field);
+        replacement.insert(&field, "A").unwrap();
+        replacement.insert(&field, "B").unwrap();
+        assert_eq!(replacement.value, "AB");
     }
 
     #[test]
