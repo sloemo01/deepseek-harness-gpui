@@ -51,3 +51,29 @@ These limitations also apply to the Windows build. They are outside the temporar
 | Shell startup and profile | The desktop login-shell code has no Windows account-shell lookup. Windows still needs registry-derived PATH handling, PowerShell and Git Bash selection, and a profile rooted at `%APPDATA%\DeepSeek Harness GPUI`. |
 | Computer use and Live View | The trycua helper workspace lacks `platform-windows`. The macOS capture bridge and stop key are unavailable. |
 | Runtime and installer | Windows Node add-ons, the per-user installer and WebView2 detection, Windows-protected credential storage, and the test-model launch flow still need Windows integration and validation. |
+
+## Step 2 · Native first window
+
+`dsh-native --window-preview` opens the shared DSH first-run screen in a native Win32 window. `--light` and `--dark` select the preview appearance for this process. Preview preferences go to `%APPDATA%\DeepSeek Harness GPUI\window-preview`.
+
+The Windows backend in `vendor/gpui_platform/src/windows/` uses GPUI's Win32 window and input code and DSH's existing wgpu renderer with DirectX 12. Shared text uses the browser's Rust shaper and rasterizer with installed Windows fonts. `DSH_SHARED_TEXT=0` selects DirectWrite for comparison while the window continues to present through DX12. The lockfile ties `gpu-allocator 0.28.0` to the same `windows 0.62.2` bindings as wgpu; binding version `0.54.0` produced mismatched Direct3D 12 types.
+
+### Windows evidence
+
+- The locked Windows x64 check and build passed. Live preview runs reported `Dx12 Intel(R) UHD Graphics (Bgra8Unorm)` and window scale `1`.
+- GPUI captured the first 1280 × 820 client frame in light and dark with shared text, and in light with DirectWrite. Shared text and DirectWrite had comparable layout and legibility at 100% in these captures. Shared text remains the preview default pending the 150% and 200% comparison.
+- One light, one dark, and one DirectWrite preview run presented their first frame after 7,053 ms, 2,854 ms, and 3,668 ms respectively. These individual debug runs include shader initialization and do not establish launch-time parity.
+- `cargo test --locked -p gpui_platform --lib` passed 13 tests, including DX12 readback of blur, glyphs, paths, and underlines. The system-font raster test exercised 100%, 150%, and 200% glyph scales. The Win32 clipboard smoke test requires an isolated desktop session and is ignored by default.
+- The live app replay in `apps/dsh-gpui-web/tools/scenarios/windows-first-window.json` inserted a 24-line draft in an isolated preview profile. A scroll changed the first visible line from 11 to 01, and the presentation trace recorded the next frame 14 ms after dispatch. The rendered More menu produced a blurred level-3 backdrop in the DX12 log. These checks exercised GPUI's window-local event path.
+- The archive's older Mac home capture is `apps/dsh-gpui-web/docs/architecture/visual-delta-audit/native-cs-home.png`. It shows the same sidebar, hero and composer regions. Its version, viewport and initialized workspace differ from the disconnected first-run preview.
+
+Run the replay from `rust/` on a display large enough for a 1280 × 820 preview.
+
+```powershell
+$env:DSH_NATIVE_REPLAY = (Resolve-Path 'apps/dsh-gpui-web/tools/scenarios/windows-first-window.json').Path
+$env:DSH_NATIVE_FRAME_DIR = Join-Path $env:TEMP 'dsh-windows-first-window'
+$env:DSH_REPLAY_AT_ONCE = '1'
+cargo run --locked -p dsh-native -- --window-preview --light
+```
+
+Step 2 still needs matched Mac first-run captures, live 150% and 200% Windows typography comparisons, and native wheel input validation. The local desktop automation did not have access to Display Settings or the DSH test window.

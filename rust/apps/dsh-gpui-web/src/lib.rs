@@ -11,7 +11,7 @@ mod app;
 mod bootstrap;
 #[cfg(all())]
 mod diagnostics;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod inspection;
 #[cfg(not(target_arch = "wasm32"))]
 mod launch_trace;

@@ -59,6 +59,58 @@ wgpu = { version = "31", default-features = false, features = ["std", "metal", "
 [target.'cfg(target_os = "macos")'.build-dependencies]
 bindgen = "0.71"
 
+[target.'cfg(windows)'.dependencies]
+flume = "0.11"
+fontdb = { version = "0.23", default-features = false, features = ["fs"] }
+pollster = "0.2"
+rand = "0.9"
+rustybuzz = "0.20"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout", "variable-fonts", "glyph-names"] }
+unicode-segmentation = "1.10"
+wgpu = { version = "31", default-features = false, features = ["std", "dx12", "wgsl"] }
+windows-core = "0.61"
+windows-registry = "0.5"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.61"
+features = [
+    "Storage_Search",
+    "Storage_Streams",
+    "System_Threading",
+    "UI_ViewManagement",
+    "Wdk_System_SystemServices",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Security",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Performance",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+]
+
 # Web backend (src/web). See ../GPUI-WASM-PLAN.md.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { version = "31", default-features = false, features = ["std", "webgpu", "webgl", "wgsl"] }

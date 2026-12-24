@@ -580,12 +580,12 @@ pub(crate) fn set_turn_rail(build: impl FnOnce() -> serde_json::Value) {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn set_turn_rail(_: impl FnOnce() -> serde_json::Value) {}
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn install_global_hook(window: gpui::AsyncWindowContext) {
     crate::inspection::install(window, report, || BACKEND_READY.get());
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "macos", windows)))]
 pub(crate) fn install_global_hook(_: gpui::AsyncWindowContext) {}
 
 /// Installs `window.dshGpui.report()`, which smoke tests poll.

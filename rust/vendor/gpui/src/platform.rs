@@ -100,16 +100,31 @@ type PlatformScreenCaptureFrame = ();
 #[doc(hidden)]
 pub type PlatformFactory = fn(headless: bool) -> Rc<dyn Platform>;
 
-#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+#[cfg(any(target_arch = "wasm32", target_os = "macos", windows))]
 static PLATFORM_FACTORY: std::sync::OnceLock<PlatformFactory> = std::sync::OnceLock::new();
 
 /// Set the platform [`Application`](crate::Application) runs on. The macOS and
 /// browser platforms are in `gpui_platform`, whose `install` calls this; a
 /// second call does nothing.
-#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+#[cfg(any(target_arch = "wasm32", target_os = "macos", windows))]
 #[doc(hidden)]
 pub fn set_platform_factory(factory: PlatformFactory) {
     let _ = PLATFORM_FACTORY.set(factory);
+}
+
+#[cfg(all(windows, feature = "screen-capture"))]
+#[doc(hidden)]
+pub fn windows_screen_sources(
+    executor: &ForegroundExecutor,
+) -> futures::channel::oneshot::Receiver<anyhow::Result<Vec<Rc<dyn ScreenCaptureSource>>>> {
+    scap_screen_capture::scap_screen_sources(executor)
+}
+
+#[cfg(windows)]
+#[doc(hidden)]
+pub fn windows_directwrite_text_system() -> anyhow::Result<std::sync::Arc<dyn PlatformTextSystem>> {
+    let devices = DirectXDevices::new()?;
+    Ok(std::sync::Arc::new(DirectWriteTextSystem::new(&devices)?))
 }
 
 /// Whether the app runs on macOS, where Command is the shortcut modifier. A
@@ -186,7 +201,10 @@ pub fn guess_compositor() -> &'static str {
 }
 
 #[cfg(target_os = "windows")]
-pub(crate) fn current_platform(_headless: bool) -> Rc<dyn Platform> {
+pub(crate) fn current_platform(headless: bool) -> Rc<dyn Platform> {
+    if let Some(factory) = PLATFORM_FACTORY.get() {
+        return factory(headless);
+    }
     Rc::new(
         WindowsPlatform::new()
             .inspect_err(|err| show_error("Failed to launch", err.to_string()))
@@ -556,7 +574,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_close(&self, callback: Box<dyn FnOnce()>);
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>);
     fn draw(&self, scene: &Scene);
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     fn capture_frame_png(&self, _scene: &Scene, _path: &std::path::Path) -> anyhow::Result<()> {
         anyhow::bail!("frame capture is unavailable on this platform window")
     }

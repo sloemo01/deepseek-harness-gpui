@@ -2102,7 +2102,7 @@ impl SceneRenderer {
 
 /// Draws underlines offscreen and reads the pixels back: no app scenario
 /// draws one yet, so this is what checks the underline pipeline.
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, any(target_os = "macos", windows)))]
 mod tests {
     use super::*;
     use crate::{ContentMask, hsla, point, size};
@@ -2176,11 +2176,16 @@ mod tests {
         copies: bool,
     ) -> Option<Vec<u8>> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            #[cfg(target_os = "macos")]
             backends: wgpu::Backends::METAL,
+            #[cfg(windows)]
+            backends: wgpu::Backends::DX12,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         let adapter =
             futures::executor::block_on(instance.request_adapter(&Default::default())).ok()?;
+        #[cfg(windows)]
+        eprintln!("renderer test adapter: {:?}", adapter.get_info().backend);
         let (device, queue) =
             futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 required_features,

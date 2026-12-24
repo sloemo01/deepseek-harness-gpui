@@ -1,0 +1,13 @@
+[
+  {"wait":800},
+  {"click":[545,426]},
+  {"type":"Windows preview row 01\nWindows preview row 02\nWindows preview row 03\nWindows preview row 04\nWindows preview row 05\nWindows preview row 06\nWindows preview row 07\nWindows preview row 08\nWindows preview row 09\nWindows preview row 10\nWindows preview row 11\nWindows preview row 12\nWindows preview row 13\nWindows preview row 14\nWindows preview row 15\nWindows preview row 16\nWindows preview row 17\nWindows preview row 18\nWindows preview row 19\nWindows preview row 20\nWindows preview row 21\nWindows preview row 22\nWindows preview row 23\nWindows preview row 24"},
+  {"wait":400},
+  {"shot":"composer-before-scroll"},
+  {"scroll":[650,450,20]},
+  {"wait":320},
+  {"shot":"composer-after-scroll"},
+  {"click":[63,794]},
+  {"wait":320},
+  {"shot":"more-menu"}
+]

@@ -162,6 +162,16 @@ impl GpuRenderer {
         )
     }
 
+    #[cfg(windows)]
+    pub(crate) fn windows_gpu_specs(&self) -> crate::GpuSpecs {
+        crate::GpuSpecs {
+            is_software_emulated: self.adapter_info.device_type == ::wgpu::DeviceType::Cpu,
+            device_name: self.adapter_info.name.clone(),
+            driver_name: self.adapter_info.driver.clone(),
+            driver_info: self.adapter_info.driver_info.clone(),
+        }
+    }
+
     /// Counters for the latest frame, as the WebGL2 renderer reports them.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn stats(&self, atlas: &atlas::WebAtlas) -> crate::web::RendererStats {
@@ -273,7 +283,7 @@ impl GpuRenderer {
         }
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn capture_frame_png(
         &mut self,
         scene: &Scene,

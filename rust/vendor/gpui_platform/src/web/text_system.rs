@@ -1,3 +1,4 @@
+#[cfg(not(windows))]
 use super::browser_glyphs::BrowserGlyphs;
 use crate::{
     Bounds, DevicePixels, Font, FontFeatures, FontId, FontMetrics, FontRun, FontStyle, FontWeight,
@@ -20,13 +21,13 @@ pub(crate) const DEFAULT_FAMILY: &str = "Inter";
 /// `fontdb` for family/weight/style matching, `rustybuzz` for shaping, and
 /// `ttf-parser` outlines filled into a `tiny-skia` mask for coverage.
 ///
-/// Fonts come only from [`PlatformTextSystem::add_fonts`]. Registered bytes
-/// are held for the life of the page (gpui never unregisters fonts), so faces
-/// borrow them as `'static` and are parsed once per [`FontId`]. Text they do not
-/// cover is drawn by the browser and carries [`BROWSER_FONT`].
+/// Registered font bytes are held for the lifetime of the app, so faces
+/// borrow them as `'static` and are parsed once per [`FontId`]. Browser builds
+/// let the browser draw uncovered text. Windows tries installed font families.
 pub(crate) struct WebTextSystem(RwLock<WebTextSystemState>);
 
 /// Stands for whichever system font the browser picks for a cluster.
+#[cfg(not(windows))]
 const BROWSER_FONT: FontId = FontId(usize::MAX);
 
 struct LoadedFace {
@@ -72,7 +73,12 @@ struct WebTextSystemState {
     path_builder: Option<tiny_skia::PathBuilder>,
     shape_buffer: Option<rustybuzz::UnicodeBuffer>,
     coverage_scratch: Vec<u8>,
+    #[cfg(not(windows))]
     browser_glyphs: BrowserGlyphs,
+    #[cfg(windows)]
+    system_faces: HashMap<fontdb::ID, (&'static [u8], u32)>,
+    #[cfg(windows)]
+    fallback_fonts: HashMap<(FontId, String), FontId>,
 }
 
 impl WebTextSystem {
@@ -86,8 +92,23 @@ impl WebTextSystem {
             path_builder: Some(tiny_skia::PathBuilder::new()),
             shape_buffer: Some(rustybuzz::UnicodeBuffer::new()),
             coverage_scratch: Vec::new(),
+            #[cfg(not(windows))]
             browser_glyphs: BrowserGlyphs::default(),
+            #[cfg(windows)]
+            system_faces: HashMap::default(),
+            #[cfg(windows)]
+            fallback_fonts: HashMap::default(),
         }))
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn with_system_fonts() -> Self {
+        let text = Self::new();
+        let mut state = text.0.write();
+        state.db.load_system_fonts();
+        state.default_family = "Segoe UI".into();
+        drop(state);
+        text
     }
 
     /// Overrides the family used for `.SystemUIFont` and unknown families.
@@ -122,7 +143,10 @@ fn fontdb_style(style: FontStyle) -> fontdb::Style {
 #[derive(Clone, Copy, PartialEq)]
 enum Drawn {
     Face,
+    #[cfg(not(windows))]
     Browser,
+    #[cfg(windows)]
+    Fallback(FontId),
     /// One control character: a tab widens the line, any other takes no room.
     Control,
 }
@@ -192,6 +216,7 @@ impl WebTextSystemState {
         if let Some(font_id) = self.face_by_key.get(&key) {
             return Ok(*font_id);
         }
+        #[cfg(not(windows))]
         let (data, index) = self
             .db
             .with_face_data(db_id, |data, index| (data.as_ptr(), data.len(), index))
@@ -201,6 +226,19 @@ impl WebTextSystemState {
                 (unsafe { std::slice::from_raw_parts(ptr, len) }, index)
             })
             .context("font face vanished from the database")?;
+        #[cfg(windows)]
+        let (data, index) = if let Some(face) = self.system_faces.get(&db_id) {
+            *face
+        } else {
+            // File-backed fontdb data is borrowed only for the callback. Keep
+            // one owned copy per chosen face for rustybuzz's cached layout.
+            let face = self.db.with_face_data(db_id, |data, index| {
+                let bytes: &'static [u8] = Box::leak(data.into());
+                (bytes, index)
+            }).context("font face vanished from the database")?;
+            self.system_faces.insert(db_id, face);
+            face
+        };
         let face = rustybuzz::Face::from_slice(data, index)
             .ok_or_else(|| anyhow!("font face {db_id:?} could not be parsed"))?;
         let font_id = FontId(self.faces.len());
@@ -280,7 +318,34 @@ impl WebTextSystemState {
             })
     }
 
+    #[cfg(windows)]
+    fn fallback_font(&mut self, font_id: FontId, cluster: &str) -> FontId {
+        let key = (font_id, cluster.to_owned());
+        if let Some(&fallback) = self.fallback_fonts.get(&key) {
+            return fallback;
+        }
+        let requested = &self.faces[font_id.0];
+        let mut font = crate::font("Segoe UI");
+        font.weight = FontWeight(requested.weight as f32);
+        font.style = if requested.slanted { FontStyle::Italic } else { FontStyle::Normal };
+        let preferred = ["Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", "Microsoft YaHei UI",
+            "Yu Gothic UI", "Malgun Gothic", "Arial"];
+        let id = preferred.into_iter().filter_map(|family| self.query(family, &font))
+            .chain(self.db.faces().map(|info| info.id))
+            .find(|&id| self.db.with_face_data(id, |data, index| {
+                ttf_parser::Face::parse(data, index).is_ok_and(|face| {
+                    cluster.chars().filter(|ch| !matches!(ch, '\u{200C}' | '\u{200D}' | '\u{FE0E}' | '\u{FE0F}'))
+                        .all(|ch| face.glyph_index(ch).is_some())
+                })
+            }).unwrap_or(false));
+        let fallback = id.and_then(|id| self.load_face(id, &font.features, fontdb_weight(font.weight).0,
+            font.style != FontStyle::Normal).ok()).unwrap_or(font_id);
+        self.fallback_fonts.insert(key, fallback);
+        fallback
+    }
+
     /// Appends browser-drawn glyphs for text `font_id` does not cover.
+    #[cfg(not(windows))]
     fn push_browser_glyphs(
         &mut self,
         text: &str,
@@ -377,7 +442,10 @@ impl WebTextSystemState {
                     } else if self.covers(run.font_id, cluster) {
                         Drawn::Face
                     } else {
-                        Drawn::Browser
+                        #[cfg(not(windows))]
+                        { Drawn::Browser }
+                        #[cfg(windows)]
+                        { Drawn::Fallback(self.fallback_font(run.font_id, cluster)) }
                     };
                     let end = index + cluster.len();
                     match spans.last_mut() {
@@ -396,11 +464,17 @@ impl WebTextSystemState {
                         );
                         run.font_id
                     }
+                    #[cfg(not(windows))]
                     Drawn::Browser => {
                         x += self.push_browser_glyphs(
                             span_text, span_offset, run.font_id, font_size, x, &mut scratch,
                         );
                         BROWSER_FONT
+                    }
+                    #[cfg(windows)]
+                    Drawn::Fallback(font_id) => {
+                        x += self.shape_into(span_text, span_offset, font_id, font_size, x, &mut scratch);
+                        font_id
                     }
                     // A space stands in for it, so its place can be found.
                     Drawn::Control => {
@@ -434,6 +508,7 @@ impl WebTextSystemState {
     }
 
     fn raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
+        #[cfg(not(windows))]
         if params.font_id == BROWSER_FONT {
             let glyph = self
                 .browser_glyphs
@@ -486,6 +561,7 @@ impl WebTextSystemState {
         if width > limit || height > limit {
             anyhow::bail!("glyph bounds exceed the atlas tile size: {width}×{height}");
         }
+        #[cfg(not(windows))]
         if params.font_id == BROWSER_FONT {
             let glyph = self
                 .browser_glyphs
@@ -598,6 +674,7 @@ impl PlatformTextSystem for WebTextSystem {
     }
 
     fn font_metrics(&self, font_id: FontId) -> FontMetrics {
+        #[cfg(not(windows))]
         if font_id == BROWSER_FONT {
             // Wide enough that painting never culls a fallback glyph.
             return FontMetrics {
@@ -688,6 +765,31 @@ impl PlatformTextSystem for WebTextSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_system_faces_rasterize_at_each_display_scale() {
+        let text = WebTextSystem::with_system_fonts();
+        let id = text.font_id(&gpui::font("Segoe UI")).unwrap();
+        let glyph_id = text.glyph_for_char(id, 'A').unwrap();
+        let mut prior = Size::<DevicePixels>::default();
+        for scale in [1.0, 1.5, 2.0] {
+            let params = RenderGlyphParams {
+                font_id: id,
+                glyph_id,
+                font_size: px(18.0),
+                subpixel_variant: point(0, 0),
+                scale_factor: scale,
+                is_emoji: false,
+            };
+            let bounds = text.glyph_raster_bounds(&params).unwrap();
+            let (size, coverage) = text.rasterize_glyph(&params, bounds).unwrap();
+            assert!(size.width.0 > prior.width.0 && size.height.0 > prior.height.0);
+            assert_eq!(coverage.len(), (size.width.0 * size.height.0) as usize);
+            assert!(coverage.iter().any(|&sample| sample != 0));
+            prior = size;
+        }
+    }
 
     #[test]
     fn a_tab_reaches_the_next_stop_and_other_controls_take_no_room() {

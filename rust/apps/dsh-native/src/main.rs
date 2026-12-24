@@ -6,12 +6,13 @@
 #[allow(dead_code)]
 mod launch;
 
+#[cfg(windows)]
+mod windows_preview;
+
 /// Writes `log` records to stderr, which the app bundle sends to its log.
 /// `DSH_LOG` picks the level (`error`, `warn`, `info`, `debug`; default `warn`).
-#[cfg(not(windows))]
 struct StderrLogger;
 
-#[cfg(not(windows))]
 impl log::Log for StderrLogger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.level() <= log::max_level()
@@ -63,8 +64,7 @@ fn enter_launch_script() {
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
-    eprintln!("dsh-native: desktop startup is not available on Windows yet");
-    std::process::ExitCode::FAILURE
+    windows_preview::run()
 }
 
 #[cfg(not(windows))]

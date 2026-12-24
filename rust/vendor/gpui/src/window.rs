@@ -1640,7 +1640,7 @@ impl Window {
     }
 
     /// Save the current rendered scene at native device resolution.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub fn capture_frame_png(&self, path: &std::path::Path) -> anyhow::Result<()> {
         self.platform_window.capture_frame_png(&self.rendered_frame.scene, path)
     }
@@ -4486,7 +4486,7 @@ impl Window {
     }
 
     /// Insert committed text through the window's focused text input handler.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub fn dispatch_text_input(&mut self, input: &str, cx: &mut App) -> bool {
         let Some(mut handler) = self.platform_window.take_input_handler() else {
             return false;
