@@ -128,6 +128,30 @@ pub fn get_with(locale: Locale, key: &'static str, args: &[(&str, &str)]) -> Str
 
 /// Every message of every shipped locale.
 const TABLE: &[(&str, &str, &str)] = &[
+    ("en", "windowsEngineUse", "Runs the Windows helper for approved applications."),
+    ("en", "windowsCaptureUse", "Provides the image for Live View."),
+    ("en", "windowsBackground", "Take Over sends input in the background. Some controls may refuse it."),
+    ("zh", "windowsEngineUse", "为已授权的应用运行 Windows 助手。"),
+    ("zh", "windowsCaptureUse", "为实时视图提供窗口画面。"),
+    ("zh", "windowsBackground", "接管时在后台发送输入。部分控件可能拒绝输入。"),
+    ("ja", "windowsEngineUse", "許可したアプリで Windows ヘルパーを実行します。"),
+    ("ja", "windowsCaptureUse", "ライブビューにウィンドウの映像を表示します。"),
+    ("ja", "windowsBackground", "操作を引き継ぐと、バックグラウンドで入力を送信します。一部の操作は拒否されることがあります。"),
+    ("de", "windowsEngineUse", "Startet die Windows-Hilfe für freigegebene Apps."),
+    ("de", "windowsCaptureUse", "Liefert das Bild für die Live-Ansicht."),
+    ("de", "windowsBackground", "Beim Übernehmen werden Eingaben im Hintergrund gesendet. Manche Steuerelemente lehnen sie ab."),
+    ("fr", "windowsEngineUse", "Exécute l’assistant Windows pour les applications autorisées."),
+    ("fr", "windowsCaptureUse", "Fournit l’image de la vue en direct."),
+    ("fr", "windowsBackground", "La prise en main envoie les actions en arrière-plan. Certains contrôles peuvent les refuser."),
+    ("es", "windowsEngineUse", "Ejecuta el asistente de Windows para las aplicaciones autorizadas."),
+    ("es", "windowsCaptureUse", "Proporciona la imagen de la vista en directo."),
+    ("es", "windowsBackground", "Al tomar el control, las acciones se envían en segundo plano. Algunos controles pueden rechazarlas."),
+    ("pt", "windowsEngineUse", "Executa o assistente do Windows para os aplicativos autorizados."),
+    ("pt", "windowsCaptureUse", "Fornece a imagem da visualização ao vivo."),
+    ("pt", "windowsBackground", "Ao assumir o controle, as ações são enviadas em segundo plano. Alguns controles podem recusá-las."),
+    ("ru", "windowsEngineUse", "Запускает помощник Windows для разрешённых приложений."),
+    ("ru", "windowsCaptureUse", "Передаёт изображение окна для трансляции."),
+    ("ru", "windowsBackground", "При перехвате управления ввод передаётся в фоновом режиме. Некоторые элементы могут его отклонить."),
     #[cfg(windows)]
     ("en", "windowsLiveView", "Open Live View from a computer-use step. Take Over pauses the agent so you can click, drag, scroll or type in the approved window. Resume returns control to the agent. Stop ends the task."),
     #[cfg(windows)]
@@ -787,6 +811,11 @@ mod tests {
 
     /// Keys declared in [`keys`], for the completeness test.
     const ALL_KEYS: &[&str] = &[
+        #[cfg(windows)]
+        "windowsLiveView",
+        "windowsEngineUse",
+        "windowsCaptureUse",
+        "windowsBackground",
         keys::COMPUTER_USE,
         keys::COMPUTER_USE_DESCRIPTION,
         keys::ENABLE_COMPUTER_USE,

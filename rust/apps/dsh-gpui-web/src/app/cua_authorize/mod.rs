@@ -269,8 +269,9 @@ fn permission_row(left: impl IntoElement, right: impl IntoElement, cx: &App) -> 
         .text_size(px(13.0))
         .line_height(px(20.8))
         .text_color(cx.theme().palette.alias_label_primary)
-        .child(div().flex_1().min_w(px(140.0)).flex().flex_col().gap(px(2.0)).child(left))
-        .child(div().flex_none().w(px(168.0)).flex().justify_end().child(right))
+        .child(div().flex_1().min_w(px(140.0)).flex().flex_col().gap(px(4.0)).child(left))
+        .child(div().flex_none().when(!cfg!(windows), |d| d.w(px(168.0)))
+            .flex().justify_end().child(right))
         .into_any_element()
 }
 
@@ -482,6 +483,7 @@ fn windows_rows(
             div()
                 .flex()
                 .flex_col()
+                .gap(px(4.0))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
@@ -491,17 +493,17 @@ fn windows_rows(
             status(model::windows_desktop_status(*session_locked, uncertain)),
             cx,
         ),
-        separator(cx),
         permission_row(
             div()
                 .flex()
                 .flex_col()
+                .gap(px(4.0))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
                         .child(copy(locale, locales::keys::WINDOWS_CAPTURE)),
                 )
-                .child(body(copy(locale, locales::keys::SCREEN_RECORDING_USE), cx)),
+                .child(body(copy(locale, "windowsCaptureUse"), cx)),
             status(model::windows_capture_status(
                 *session_locked,
                 *capture_available,
@@ -772,7 +774,9 @@ impl Hero {
                 copy(locale, locales::keys::UNKNOWN)
             };
             rows.insert(0, permission_row(
-                body(copy(locale, locales::keys::ENGINE_TITLE), cx),
+                div().flex().flex_col().gap(px(4.0))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(copy(locale, locales::keys::ENGINE_TITLE)))
+                    .child(body(copy(locale, "windowsEngineUse"), cx)),
                 status_text(status, cx),
                 cx,
             ));
@@ -780,7 +784,7 @@ impl Hero {
 
         let hint = match observed {
             Some(SystemPermissionState::Windows { elevated, .. }) => {
-                let mut text = copy(locale, locales::keys::WINDOWS_INSTRUCTIONS).to_string();
+                let mut text = copy(locale, "windowsBackground").to_string();
                 text.push(' ');
                 text.push_str(&locales::get(
                     locale,
@@ -849,7 +853,7 @@ impl Hero {
                             application_row(
                                 index,
                                 app,
-                                None,
+                                app.executable_path.as_ref().and_then(|path| icons.value.as_ref()?.get(path)),
                                 copy(locale, locales::keys::RETRY_APPROVAL),
                                 busy,
                                 |hero, id, window, cx| {
@@ -919,7 +923,7 @@ impl Hero {
                     .flex_col()
                     .gap(px(12.0))
                     .child(heading(copy(locale, locales::keys::APPLICATIONS_TITLE), cx))
-                    .child(card(cx).child(div().flex().flex_col().p(px(16.0)).children(app_body))),
+                    .child(card(cx).child(div().flex().flex_col().gap(px(16.0)).p(px(16.0)).children(app_body))),
             )
             .into_any_element()
     }
@@ -1145,7 +1149,7 @@ fn group(title: SharedString, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .gap(px(4.0))
+        .gap(px(6.0))
         .child(
             div()
                 .text_size(px(13.0))
@@ -1154,7 +1158,9 @@ fn group(title: SharedString, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
                 .text_color(cx.theme().palette.alias_label_secondary)
                 .child(title),
         )
-        .children(rows)
+        .children(rows.into_iter().enumerate().map(|(index, row)| {
+            div().when(index != 0, |d| d.child(separator(cx))).child(row)
+        }))
         .into_any_element()
 }
 

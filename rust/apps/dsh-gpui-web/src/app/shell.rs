@@ -37,7 +37,7 @@ pub(super) const PILL_RADIUS: f32 = 16.0;
 /// Whether the sidebars float as rounded pills, as on the macOS frame and in a
 /// browser. Elsewhere they are plain columns.
 fn floats() -> bool {
-    crate::platform::darwin_frame() || cfg!(target_arch = "wasm32")
+    crate::platform::darwin_frame() || cfg!(any(windows, target_arch = "wasm32"))
 }
 
 /// Whether a window too narrow for a sidebar holds the sidebar's buttons in its
@@ -1006,7 +1006,12 @@ impl Hero {
                     .color(p.alias_label_primary),
             )
             .child(truncated(cx.t(ns::SIDEBAR, "session.new")).opacity(enter_opacity))
-            .child(
+            .when(cfg!(windows), |button| button.child(
+                hint("new-session-shortcut", cx.t(ns::SIDEBAR, "session.new.label"), Side::Bottom)
+                    .keys(super::shortcuts_web::keys("session.new"))
+                    .delay(350),
+            ))
+            .when(!cfg!(windows), |button| button.child(
                 shortcut_keys(super::shortcuts_web::keys("session.new"), cx)
                     .absolute()
                     .right(px(sb::NEW_SESSION_PADDING_X))
@@ -1015,7 +1020,7 @@ impl Hero {
                     .font_weight(FontWeight::NORMAL)
                     .invisible()
                     .group_hover("new-session", |s| s.visible()),
-            )
+            ))
     }
 
     fn workspace_section(&mut self, enter_opacity: f32, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
