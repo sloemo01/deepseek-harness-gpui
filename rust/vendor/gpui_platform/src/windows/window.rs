@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
     rc::{Rc, Weak},
     str::FromStr,
-    sync::{Arc, Once},
+    sync::{Arc, Once, atomic::{AtomicBool, Ordering}},
     time::{Duration, Instant},
 };
 
@@ -62,6 +62,7 @@ pub struct WindowsWindowState {
 
 pub(crate) struct WindowsWindowInner {
     hwnd: HWND,
+    pub(super) resting: Arc<AtomicBool>,
     pub(super) this: Weak<Self>,
     drop_target_helper: IDropTargetHelper,
     pub(crate) state: RefCell<WindowsWindowState>,
@@ -214,6 +215,7 @@ impl WindowsWindowInner {
 
         Ok(Rc::new_cyclic(|this| Self {
             hwnd,
+            resting: Arc::new(AtomicBool::new(false)),
             this: this.clone(),
             drop_target_helper: context.drop_target_helper.clone(),
             state,
@@ -763,6 +765,21 @@ impl PlatformWindow for WindowsWindow {
 
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
         self.0.state.borrow_mut().callbacks.request_frame = Some(callback);
+    }
+
+    fn rest_frames(&self) {
+        self.0.resting.store(true, Ordering::Release);
+    }
+
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let window = Rc::downgrade(&self.0);
+        Some(Rc::new(move || {
+            if let Some(window) = window.upgrade() {
+                window.resting.store(false, Ordering::Release);
+                // Wake a quiet window even if the display thread just skipped it.
+                unsafe { RedrawWindow(Some(window.hwnd), None, None, RDW_INVALIDATE) }.ok().log_err();
+            }
+        }))
     }
 
     fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>) {

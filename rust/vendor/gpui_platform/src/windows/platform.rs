@@ -3,7 +3,7 @@ use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
     rc::{Rc, Weak},
-    sync::Arc,
+    sync::{Arc, atomic::{AtomicBool, Ordering}},
 };
 
 use ::util::{ResultExt, paths::SanitizedPath};
@@ -27,9 +27,22 @@ use ::windows::{
 
 use crate::*;
 
+struct FrameWindow {
+    hwnd: SafeHwnd,
+    resting: Arc<AtomicBool>,
+}
+
+impl FrameWindow {
+    fn as_raw(&self) -> HWND {
+        self.hwnd.as_raw()
+    }
+}
+
+type WindowsList = RwLock<SmallVec<[FrameWindow; 4]>>;
+
 pub(crate) struct WindowsPlatform {
     inner: Rc<WindowsPlatformInner>,
-    raw_window_handles: Arc<RwLock<SmallVec<[SafeHwnd; 4]>>>,
+    raw_window_handles: Arc<WindowsList>,
     // The below members will never change throughout the entire lifecycle of the app.
     icon: HICON,
     background_executor: BackgroundExecutor,
@@ -42,7 +55,7 @@ pub(crate) struct WindowsPlatform {
 
 struct WindowsPlatformInner {
     state: RefCell<WindowsPlatformState>,
-    raw_window_handles: std::sync::Weak<RwLock<SmallVec<[SafeHwnd; 4]>>>,
+    raw_window_handles: std::sync::Weak<WindowsList>,
     // The below members will never change throughout the entire lifecycle of the app.
     validation_number: usize,
     main_receiver: flume::Receiver<Runnable>,
@@ -240,6 +253,9 @@ impl WindowsPlatform {
                         break;
                     };
                     for hwnd in all_windows.read().iter() {
+                        if hwnd.resting.load(Ordering::Acquire) {
+                            continue;
+                        }
                         unsafe {
                             let _ = RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE);
                         }
@@ -390,7 +406,10 @@ impl Platform for WindowsPlatform {
     ) -> Result<Box<dyn PlatformWindow>> {
         let window = WindowsWindow::new(handle, options, self.generate_creation_info())?;
         let handle = window.get_raw_handle();
-        self.raw_window_handles.write().push(handle.into());
+        self.raw_window_handles.write().push(FrameWindow {
+            hwnd: handle.into(),
+            resting: window.0.resting.clone(),
+        });
 
         Ok(Box::new(window))
     }
@@ -783,7 +802,7 @@ pub(crate) struct WindowCreationInfo {
 
 struct PlatformWindowCreateContext {
     inner: Option<Result<Rc<WindowsPlatformInner>>>,
-    raw_window_handles: std::sync::Weak<RwLock<SmallVec<[SafeHwnd; 4]>>>,
+    raw_window_handles: std::sync::Weak<WindowsList>,
     validation_number: usize,
     main_receiver: Option<flume::Receiver<Runnable>>,
 }
