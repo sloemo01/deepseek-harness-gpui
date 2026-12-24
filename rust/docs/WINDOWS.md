@@ -104,6 +104,24 @@ The desktop Host adds the Windows machine and user PATH entries. The Windows ter
 - In the native window, the localhost model fixture called the file writer, searched the resulting file using the grep tool, and wrote a separate file through restricted PowerShell. Its PowerShell write to a sibling directory reported the expected permission refusal with exit code 4. The outside file was absent.
 - The Windows x64 locked check and the Host and ACL runner builds passed. The interactive terminal and approval-card checks are separate from the agent tool results.
 
+### Windows terminal and long paths
+
+Ctrl+Backquote opened the PowerShell tab on an existing session. On
+Windows build 26300 the child stayed idle and the tab was blank. A
+standalone ConPTY fixture received just the four-byte cursor position
+request. Answering it with row 1, column 1 let the fixture start. The
+Windows reader now handles this initial request across split reads and
+forwards ordinary output unchanged. The regression check covers ordinary
+text, another escape sequence and an incomplete prefix.
+
+In a new isolated profile, the test model wrote and searched a file
+whose full path was 333 characters long. The file contained the expected
+25 bytes. The restricted PowerShell process wrote a separate marker in
+the default workspace. Its sibling write was refused with exit code 4.
+The test verified the contents of the marker and the absence of the
+outside file. An earlier attempt used the GPUI data root as the working
+directory. The sandbox refused that write too.
+
 ## Step 5 · Plugin surfaces and Browser
 
 The native window hosts WebView2 child surfaces. The original client runs through the existing plugin-runtime and surface pages. The authenticated plugin client, Browser pane, and HTML preview use separate WebView2 data directories below the GPUI profile. The plugin channel accepts messages from the exact Host origin and runtime document. The browser profile has no desktop credential. A preview authenticates its specific Host route and uses that route's sandboxed document.
@@ -147,6 +165,12 @@ The main window registers the supplied Windows tray icon. Closing it hides the w
 - The window-local replay inserted Chinese and Japanese text into the composer and dropped a file named `测试 日本語.txt`. The native frame showed the text and the file reference together. This exercised the GPUI input and drop handlers. Live IME candidates and drag from Explorer need an interactive desktop check.
 - The locked Windows x64 check passed. The system's snap flyout, tray menu, notification delivery, picker dialogs, sleep and wake, and a mixed-scale monitor transition still need live verification. The current display reported scale 1. The 150% and 200% comparisons and hardware mouse wheel remain deferred.
 
+The installed app registered its tray icon. A second launch against its
+isolated profile returned 0 while the first process retained its window
+handle. Ctrl+Q closed the owner. One active monitor was available. This
+check covered ownership and activation delivery. Foreground restoration
+and the snap flyout require observation on an interactive desktop.
+
 ## Step 7 · Computer use
 
 The separate helper workspace now includes trycua's Windows platform at
@@ -180,6 +204,11 @@ follow stream and a separate, capture-only request for the selected window.
   used the optimized desktop and the development build of the helper.
   The Windows toolbar hides Take Over because the Windows provider
   currently supports viewing and background agent input only.
+
+The optimized Windows helper also passed the native chat test using the
+background Windows Forms fixture. The desktop showed the application
+approval card. The session-only grant returned the fixture's accessibility
+text and an image to the test model. Live View displayed the fixture.
 
 ## Step 8 · Per-user setup
 
@@ -217,6 +246,16 @@ compiled from the archive. The Windows package tree includes native
 bindings for node-pty, sharp, koffi, sherpa-onnx, LibreOffice and
 node-addon-require-builtin. The published node-addon-system 0.1.2 offers
 POSIX flock and Linux Landlock. Windows uses its native mutex and ACL runner.
+
+The original optimized setup was tested at its normal per-user location
+with no previous installation or GPUI profile present. Setup returned 0.
+The four installed executables matched the staged SHA-256 hashes. The
+Start menu shortcut targeted the installed native executable, and the
+uninstall entry pointed at its directory. The installed app started its
+sibling Host, Node and plugins, streamed a localhost reply, and reopened
+the saved chat. The test used a separate APPDATA directory. Silent
+uninstall returned 0 and removed the installation directory, shortcut
+and registry entry. The isolated test data survived.
 
 ## Step 9 · Performance
 
@@ -281,3 +320,115 @@ workspace was inside the GPUI data folder and had no Git marker. The test
 model streamed its reply in two seconds. After Quit and a second launch,
 opening the saved session showed the same reply. The desktop and Host
 processes exited after the second Quit.
+
+### Windows launch follow-up
+
+The first per-user test used the original optimized installer. A fresh
+profile took 3.020 seconds to present the first frame and 61.264 seconds
+to reconcile the sidebar with the backend. Two warm starts took 2.893
+and 2.864 seconds for the first frame, and 10.587 and 9.540 seconds for
+the sidebar. Those measurements include the actual plugin runtime.
+
+Windows DX12 now creates the fourteen render pipelines concurrently.
+The new launch trace marks adapter selection, device creation, surface
+configuration, scene setup and Host activation. The Windows renderer
+suite passed 13 tests with one ignored. Both light and dark previews
+rendered on the revised application.
+
+Three alternating runs used the same profile, Host executable, runtime
+and DXC libraries. The Host rebuild was running in the background.
+Times in milliseconds are measured from process start except for the
+scene interval, which covers scene construction through renderer readiness.
+
+| Renderer | First frame | Scene interval | Live sidebar |
+| --- | ---: | ---: | ---: |
+| Sequential, median | 2,991 | 732 | 12,689 |
+| Concurrent, median | 2,284 | 348 | 11,199 |
+
+The median first frame arrived 707 ms sooner. The three individual
+pairs were 3,663 / 2,304 ms, 2,991 / 2,284 ms and 2,846 / 2,273 ms.
+Adapter selection still takes a substantial part of startup.
+
+The control channel previously changed the cache key each time the shell
+created a new named pipe or had a new process ID. The Windows profile
+fingerprint now excludes those two process-specific variables. It still
+includes the runtime directory, profile configuration and plugin inputs.
+This allows the early session list to reuse a verified index while the
+Host starts the plugins.
+
+The Host regression test passed. The first run of the new binary
+rebuilt its index and showed the sidebar at 11.788 seconds. Three
+reopens kept the same fingerprint and showed the reconciled sidebar
+within 1 ms of the first frame. Their first-frame times were 9.906,
+4.918 and 2.510 seconds during compilation. Plugin activation finished
+at 31.214, 21.366 and 9.394 seconds respectively. A subsequent terminal
+launch after compilation presented the first frame at 2.088 seconds and
+the sidebar at 2.089 seconds. Plugins finished at 9.510 seconds.
+Opening the PowerShell pane displayed the prompt for the isolated
+default workspace. The prompt included the Windows extended path prefix.
+
+The earlier sidebar allows a user to inspect saved chats while the
+worker starts. A new model request still needs the active runtime.
+The initial profile launch includes plugin discovery and cache creation.
+
+### Revised installer
+
+The release binaries were built with locked, offline Cargo dependencies.
+The Windows test build exposed three Unix-only symlink calls in the
+desktop-file tests. The tests now use the Windows file and directory
+link APIs and a platform-native absolute path. The locked offline check
+for the native app, Host and web backend, including test targets, passed.
+The symlink cases require permission to create symbolic links to run.
+
+The rebuilt x64 installer is 270,566,275 bytes. All four staged
+executables matched the release binaries. The unsigned setup has SHA-256
+`7110EC402365B095A1364B272C2B164C9031266C9F411085B3E911A6146B394B`.
+Windows may display a SmartScreen warning.
+
+The revised setup returned 0 at its normal per-user location. The
+shortcut and uninstall entry pointed to the correct installation.
+Installed SHA-256 values matched the staged executables, Node, DXC,
+DXIL, the web entry page and the DSH package manifest. The application
+used its installed runtime and an isolated APPDATA directory. The
+localhost test model streamed a reply, and Quit followed by reopening
+restored the transcript. The PowerShell pane displayed its prompt.
+
+The following times are milliseconds after process start. The backend
+column records the authenticated Host listener. The sidebar column
+records a presented frame containing a reconciled session list. Plugin
+activation is a separate milestone.
+
+| Installed launch | First frame | Backend | Sidebar | Plugins ready |
+| --- | ---: | ---: | ---: | ---: |
+| Fresh profile | 2,917 | 789 | 61,538 | 59,326 |
+| First reopen after chat | 1,851 | 209 | 9,011 | 8,924 |
+| Warm 1 | 1,927 | 219 | 1,928 | 8,654 |
+| Warm 2 | 2,002 | 222 | 2,003 | 8,664 |
+| Warm 3 | 1,659 | 203 | 1,659 | 8,346 |
+
+The warm median was 1.927 seconds to the first frame and 1.928 seconds
+to the sidebar. The first reopen still waited for plugin startup. On
+the three subsequent launches, the verified list appeared with the
+first frame. First-use startup remains slow. On the fresh profile,
+13.811 seconds elapsed before plugin activation began and another
+45.515 seconds elapsed before it finished. This machine still takes
+longer than the archived Mac reference.
+
+The installed computer-use helper returned both accessibility text and
+the image of the background test window after a session-only grant.
+Live View showed that window. The installed GPUI input and drop handlers
+displayed Chinese and Japanese text and a file with a multilingual
+name. Light and dark previews matched the pre-install PNGs byte for
+byte. Each of the eight application runs exited with code 0.
+
+The archived Mac reference remains the comparison point. The 150% and
+200% display comparisons and physical mouse wheel are deferred. The
+machine had one active display and desktop automation lacked access to
+the test window. Live IME composition, dragging from Explorer, native
+picker interactions, the snap flyout, tray menu, notification delivery,
+mixed-scale monitor moves and a system sleep/wake cycle remain unverified.
+
+The revised uninstaller returned 0. The per-user application directory,
+shortcut and uninstall registry entry were gone. Both isolated session
+logs retained their pre-uninstall hashes. The test installation was
+removed and the isolated profile remains in the local test workspace.
