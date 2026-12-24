@@ -57,6 +57,9 @@ impl WindowsRenderer {
             let time = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
             let _ = writeln!(log, "{},{}", time.as_micros(), duration.as_micros());
+            // The desktop can exit directly with the window still owned by GPUI.
+            // Flush opt-in samples so the final scroll survives that exit path.
+            let _ = log.flush();
         }
         if size.width.0 > 0 && size.height.0 > 0
             && let Some(path) = self.preview_frame.take()
