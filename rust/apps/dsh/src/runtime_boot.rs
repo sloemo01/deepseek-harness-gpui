@@ -946,6 +946,14 @@ async fn permission_preset_composition(
 /// launch and never reach the composition, so they stay out of the
 /// composition fingerprint.
 fn client_only_variable(name: &str) -> bool {
+    // The shell creates a fresh control pipe and has a different PID on
+    // every launch. Neither changes the profile or its cached session list.
+    #[cfg(windows)]
+    if name.eq_ignore_ascii_case("DSH_DESKTOP_CONTROL_PIPE")
+        || name.eq_ignore_ascii_case("DSH_DESKTOP_CONTROL_PARENT")
+    {
+        return true;
+    }
     name == "DSH_LAUNCH_TRACE"
         || name == WORKER_IDLE_STOP_ENV
         || name == WORKER_IDLE_SECS_ENV
@@ -1184,13 +1192,29 @@ impl JsHostServiceHandler for WorkerCrashMarker {
 
 /// Compose and activate one profile. Startup failure is loud and the partially
 /// mounted tree is unwound by the loader before this returns an error.
+#[cfg(windows)]
+fn mark_boot(event: &str) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("DSH_LAUNCH_TRACE") else { return };
+    let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(path) else { return };
+    let time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let _ = writeln!(file, "{{\"event\":\"{event}\",\"time\":{time}}}");
+}
+
 pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     ensure!(
         !options.profile_name.is_empty(),
         "profile boot requires a profile name"
     );
     tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
+    #[cfg(windows)]
+    mark_boot("host.compose");
     let composition = compose(&options)?;
+    #[cfg(windows)]
+    mark_boot("host.composed");
     report_skipped_bundles(&composition);
     let live_profile = DesktopLiveProfile {
         options: options.clone(),
@@ -1238,6 +1262,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             "profile boot: activation demanded"
         );
     }
+    #[cfg(windows)]
+    mark_boot("host.activate");
     let scope = EvalScope {
         env: environment.values(),
         cwd: Some(options.cwd.clone()),
@@ -1410,6 +1436,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     }
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
+    #[cfg(windows)]
+    mark_boot("host.permissions");
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
     if let Some(presets) = &permission_presets {
         match crate::desktop_remote::starting_permission_service(presets.clone(), options.saved_settings.as_deref()) {
@@ -1486,6 +1514,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     if options.profile_directory.is_some() {
         providers.push(&app_boot::telemetry_stand_ins::TelemetryStandIns);
     }
+    #[cfg(windows)]
+    mark_boot("host.plugins");
     let booted = boot_with(
         composition,
         &registry,
@@ -1497,6 +1527,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &providers,
     )
     .await;
+    #[cfg(windows)]
+    mark_boot("host.plugins.ready");
     let mut booted = match booted {
         Ok(booted) => {
             tracing::info!(
@@ -1858,6 +1890,15 @@ mod tests {
         .await
         .expect("permission service facts evaluate")
         .expect("embedded base profile composes permission service facts")
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn desktop_control_channel_does_not_invalidate_the_profile_index() {
+        assert!(client_only_variable("DSH_DESKTOP_CONTROL_PIPE"));
+        assert!(client_only_variable("dsh_desktop_control_parent"));
+        assert!(!client_only_variable("DSH_DESKTOP_CONTROL"));
+        assert!(!client_only_variable("DSH_DESKTOP_RUNTIME_DIR"));
     }
 
     /// The desktop Host boots its plugins with the settings saved from the app.
