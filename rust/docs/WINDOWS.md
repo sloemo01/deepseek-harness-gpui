@@ -432,3 +432,20 @@ The revised uninstaller returned 0. The per-user application directory,
 shortcut and uninstall registry entry were gone. Both isolated session
 logs retained their pre-uninstall hashes. The test installation was
 removed and the isolated profile remains in the local test workspace.
+
+### Per-user installation
+
+The same verified setup was subsequently installed for the current Windows
+user and left installed. Setup returned 0. The Start menu shortcut
+**DeepSeek Harness GPUI** points to the installed native executable.
+The per-user uninstall entry reports version 0.3.0-rc.4.
+
+The full SHA-256 comparison matched all 115,402 packaged files against
+the local build. This includes 9 top-level files, 115,067 runtime files
+and 326 web assets. The two Windows Host tests for single-instance
+activation and process cleanup passed again.
+
+The desktop automation service timed out during application discovery
+on three attempts, including one after restarting its session. The live
+desktop checks listed above remain open. The machine reported one
+active display. The earlier chat tests used isolated profiles.
