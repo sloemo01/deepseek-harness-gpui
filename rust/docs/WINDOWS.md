@@ -26,9 +26,9 @@ The JSONL store and session list index use one Win32 file identity implementatio
 - `cargo build --locked -p dsh-native` passed with Cargo offline in 16 minutes 41 seconds. Running the Windows executable printed `dsh-native: desktop startup is not available on Windows yet` and returned exit code `1`.
 - The graphical startup, profile boot, chat, plugin and installer paths still require Windows integration and real application tests.
 
-### Temporary Windows stubs
+### Temporary Windows stubs at step 1
 
-| Area | Current Windows behavior | Where to replace it |
+| Area | Behavior at the compile milestone | Where to replace it |
 | --- | --- | --- |
 | Native startup | `dsh-native` writes `desktop startup is not available on Windows yet` to stderr and exits with code 1 before opening a profile. | `apps/dsh-native/src/main.rs`. Wire the first window in step 2 and the normal desktop launch in step 3. |
 | Desktop Host entry point | `dsh desktop-host` reports that the control channel is unavailable. The embedded Unix launcher is excluded from the Windows executable. | `apps/dsh/src/desktop_windows.rs`, `apps/dsh-gpui/src/launch.rs`. Add the same-user named-pipe transport in step 3. |
@@ -40,7 +40,7 @@ The JSONL store and session list index use one Win32 file identity implementatio
 
 ### Existing platform gaps
 
-These limitations also apply to the Windows build. They are outside the temporary adapters above.
+These limitations were also present at the compile milestone.
 
 | Area | Missing Windows behavior |
 | --- | --- |
@@ -76,4 +76,20 @@ $env:DSH_REPLAY_AT_ONCE = '1'
 cargo run --locked -p dsh-native -- --window-preview --light
 ```
 
-Step 2 still needs matched Mac first-run captures, live 150% and 200% Windows typography comparisons, and native wheel input validation. The local desktop automation did not have access to Display Settings or the DSH test window.
+The archived Mac capture is the current comparison reference. Live 150% and 200% Windows typography comparisons and native mouse-wheel input are pending. The local desktop automation did not have access to Display Settings or the DSH test window.
+
+## Step 3 · Host and profile
+
+Run the Windows build with the sibling `dsh.exe` and the Windows Node plugin runtime. Development can point `DSH_DESKTOP_RUNTIME_DIR` at a directory containing the installed Node packages and set `DSH_NODE_EXECUTABLE` to the intended Node binary. The normal Windows launch creates its profile, session state and preferences under `%APPDATA%\DeepSeek Harness GPUI`. Telemetry is disabled at launch. Managed credential documents use the current user's DPAPI keys and a separate `.dpapi` extension.
+
+The native shell starts the console-free Host over a local named pipe restricted to the current user. Both ends check the peer PID before exchanging desktop credentials. The Host joins a kill-on-close Job Object before profile startup. A per-profile mutex keeps one owner, and a second launch asks that owner to show its window.
+
+- An isolated launch with an empty runtime verified that `dsh-native.exe` started `dsh.exe`, completed the control authentication, received the loopback Host origin, and presented the GPUI window. The Host then exited during profile boot.
+- A second isolated launch against the same profile exited with the first shell still running.
+- The Windows DPAPI test encrypted and read back a fixture document and rejected plaintext as a protected document.
+- The Windows Host tests confirmed activation delivery to the first owner and Job Object cleanup of a child and its descendant.
+- The package runtime was installed locally from the locked dependency tree and exercised with Node 22.22.0. The worker started after its ESM loader argument was converted to a file URL. CommonJS resolution includes the packaged modules, and the Windows Host takes Agent presets from the installed web bundle.
+- In the native Windows window, the stock Standard preset sent a message to a localhost DeepSeek Messages mock and rendered its streamed reply. The UI reported completion in 2 seconds. The first frame and the authenticated Host origin arrived after 4.47 seconds and 2.02 seconds in that debug run.
+- The normal Quit action removed the observed app, Host and Node worker. Restarting with the same isolated profile reopened the persisted transcript without another model request.
+- The Windows Host uses bundled IANA data for client time zones and recurrence. The machine's `Asia/Calcutta` passed prompt admission. The time suite passed 36 of 37 cases. The bundled database returned a different October 2026 Casablanca offset from the stored oracle fixture.
+- The model test used a Git workspace. A non-Git test workspace reached session creation, then failed when the instructions plugin probed the missing `C:\.git` marker.

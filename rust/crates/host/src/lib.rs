@@ -13,6 +13,8 @@ pub mod lifecycle;
 pub mod login_shell;
 pub mod shutdown;
 pub mod supervisor;
+#[cfg(windows)]
+pub mod windows;
 
 #[cfg(feature = "server")]
 pub mod rpc;

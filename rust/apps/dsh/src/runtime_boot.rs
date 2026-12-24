@@ -393,7 +393,24 @@ fn compose_directory_profile(
     for bundle in manifest.bundles() {
         if let Some(data) = embedded_bundle_patches(&bundle) {
             layers.remove(&bundle);
+            // The native Host keeps its own service wiring. The Windows
+            // package supplies the presets that match its installed plugins.
+            #[cfg(windows)]
+            let windows_web_layer = (bundle == "@deepseek-ai/dsh-web-app"
+                && std::env::var_os("DSH_WINDOWS_NATIVE_DESKTOP").as_deref()
+                    == Some(std::ffi::OsStr::new("1")))
+                .then(|| profile.layers.iter().find(|layer| layer.package_name == bundle))
+                .flatten();
             for (file, content) in data {
+                #[cfg(windows)]
+                if let Some(layer) = windows_web_layer.filter(|_| file.starts_with("presets/")) {
+                    let path = layer.package_dir.join(file);
+                    if layer.patch_paths.contains(&path) {
+                        let values = include::read_patch(&path, false)?;
+                        push(bundle.clone(), Some(path), values);
+                    }
+                    continue;
+                }
                 let path = install_anchor.join(&bundle).join(file);
                 push(bundle.clone(), None, include::parse_patch(content, &path)?);
             }

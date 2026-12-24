@@ -1,12 +1,12 @@
 //! IANA time-zone lookup backed by the host platform's tzdata.
 
-use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::path::Path;
-use std::sync::OnceLock;
+use std::collections::HashSet;
+#[cfg(not(windows))]
+use std::{collections::HashMap, fs, path::Path, sync::OnceLock};
 
 use crate::units::u078b::calendar::{Date, DateTime, days_in_month};
 
+#[cfg(not(windows))]
 const ZONEINFO: &str = "/usr/share/zoneinfo";
 
 #[derive(Debug, Clone)]
@@ -529,6 +529,7 @@ pub fn valid_zone_shape(value: &str) -> bool {
     count >= 2
 }
 
+#[cfg(not(windows))]
 fn read_zone_links() -> Option<(HashSet<String>, HashMap<String, String>)> {
     let text = fs::read_to_string(Path::new(ZONEINFO).join("tzdata.zi")).ok()?;
     let mut zones = HashSet::new();
@@ -544,6 +545,7 @@ fn read_zone_links() -> Option<(HashSet<String>, HashMap<String, String>)> {
     Some((zones, links))
 }
 
+#[cfg(not(windows))]
 fn zone_links() -> Option<&'static (HashSet<String>, HashMap<String, String>)> {
     static LINKS: OnceLock<Option<(HashSet<String>, HashMap<String, String>)>> = OnceLock::new();
     LINKS.get_or_init(read_zone_links).as_ref()
@@ -563,23 +565,31 @@ pub fn canonical_zone(value: &str) -> Option<String> {
     if !valid_zone_shape(value) {
         return None;
     }
-    let (zones, links) = zone_links()?;
-    let exact = if zones.contains(value) || links.contains_key(value) {
-        Some(value.to_owned())
-    } else {
-        let folded = value.to_ascii_lowercase();
-        zones
-            .iter()
-            .chain(links.keys())
-            .find(|name| name.to_ascii_lowercase() == folded)
-            .cloned()
-    }?;
+    #[cfg(windows)]
+    let (exact, _) = jiff_tzdb::get(value)?;
+    #[cfg(not(windows))]
+    let exact = {
+        let (zones, links) = zone_links()?;
+        if zones.contains(value) || links.contains_key(value) {
+            Some(value.to_owned())
+        } else {
+            let folded = value.to_ascii_lowercase();
+            zones
+                .iter()
+                .chain(links.keys())
+                .find(|name| name.to_ascii_lowercase() == folded)
+                .cloned()
+        }?
+    };
+    #[cfg(not(windows))]
+    let exact = exact.as_str();
     if exact == "Factory" {
         return None;
     }
-    Some(icu_alias(&exact).unwrap_or(&exact).to_owned())
+    Some(icu_alias(exact).unwrap_or(exact).to_owned())
 }
 
+#[cfg(not(windows))]
 fn tzdata_zone_name(zone: &str) -> Option<String> {
     let (zones, links) = zone_links()?;
     let mut name = zone.to_owned();
@@ -604,9 +614,16 @@ fn load_zone(zone: &str) -> Option<Tzif> {
     if !valid_zone_shape(zone) || zone.split('/').any(|part| part == "..") {
         return None;
     }
-    let file_zone = tzdata_zone_name(zone).unwrap_or_else(|| zone.to_owned());
-    let bytes = fs::read(Path::new(ZONEINFO).join(file_zone)).ok()?;
-    parse_tzif(&bytes)
+    #[cfg(windows)]
+    let (_, bytes) = jiff_tzdb::get(zone)?;
+    #[cfg(not(windows))]
+    let owned_bytes = {
+        let file_zone = tzdata_zone_name(zone).unwrap_or_else(|| zone.to_owned());
+        fs::read(Path::new(ZONEINFO).join(file_zone)).ok()?
+    };
+    #[cfg(not(windows))]
+    let bytes = owned_bytes.as_slice();
+    parse_tzif(bytes)
 }
 
 #[derive(Debug, Clone)]

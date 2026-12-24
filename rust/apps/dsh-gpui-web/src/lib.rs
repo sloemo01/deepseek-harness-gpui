@@ -34,6 +34,8 @@ pub use launch_trace::mark;
 pub use app::run_native;
 #[cfg(not(target_arch = "wasm32"))]
 pub use bootstrap::run_native_bootstrapped;
+#[cfg(windows)]
+pub use bootstrap::run_windows_bootstrapped;
 
 #[cfg(test)]
 mod page_clock_tests;

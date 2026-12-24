@@ -16,6 +16,27 @@ pub fn run_native_bootstrapped(
     profile_dir: std::path::PathBuf,
     on_quit: impl FnOnce() + 'static,
 ) {
+    run(wait, runtime, profile_dir, on_quit, None);
+}
+
+#[cfg(windows)]
+pub fn run_windows_bootstrapped(
+    wait: impl std::future::Future<Output = Result<(String, String), String>> + Send + 'static,
+    runtime: tokio::runtime::Handle,
+    profile_dir: std::path::PathBuf,
+    on_quit: impl FnOnce() + 'static,
+    activations: tokio::sync::mpsc::Receiver<()>,
+) {
+    run(wait, runtime, profile_dir, on_quit, Some(activations));
+}
+
+fn run(
+    wait: impl std::future::Future<Output = Result<(String, String), String>> + Send + 'static,
+    runtime: tokio::runtime::Handle,
+    profile_dir: std::path::PathBuf,
+    on_quit: impl FnOnce() + 'static,
+    activations: Option<tokio::sync::mpsc::Receiver<()>>,
+) {
     crate::fonts::prewarm();
     dsh_ui_prelude::assets::prewarm_brand_fonts();
     crate::mark("gpui.app.start");
@@ -34,6 +55,16 @@ pub fn run_native_bootstrapped(
             crate::mark("init.ui");
             crate::transport::prepare(runtime.clone(), cx.foreground_executor().clone());
             crate::mark("init.transport");
+            if let Some(mut activations) = activations {
+                cx.spawn(async move |cx| {
+                    while activations.recv().await.is_some() {
+                        if cx.update(crate::platform::show_main_window).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .detach();
+            }
             let on_quit = std::cell::RefCell::new(Some(on_quit));
             cx.on_app_quit(move |_| {
                 if let Some(on_quit) = on_quit.borrow_mut().take() {

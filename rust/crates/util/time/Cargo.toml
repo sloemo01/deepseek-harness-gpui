@@ -9,3 +9,6 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 serde = { workspace = true }
 chrono.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+jiff-tzdb = "1"

@@ -83,10 +83,6 @@ async fn run(
     report: fn() -> String,
     ready: fn() -> bool,
 ) -> gpui::Result<()> {
-    #[cfg(windows)]
-    if options.tree.is_some() {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, "element tree capture is not available on Windows yet").into());
-    }
     let steps = match &options.replay {
         Some(path) => {
             let input = std::fs::File::open(path)
@@ -152,16 +148,11 @@ async fn run(
             .await;
     }
     window.update(|window, cx| -> gpui::Result<()> {
-        #[cfg(target_os = "macos")]
         if let Some(path) = &options.tree {
             let tree = window.inspect_element_tree(cx);
             std::fs::write(path, serde_json::to_vec(&tree)?)
                 .map_err(|error| path_error("write tree", path, error))?;
         } else if options.snap.is_some() || options.frames.is_some() {
-            window.draw(cx).clear();
-        }
-        #[cfg(windows)]
-        if options.snap.is_some() || options.frames.is_some() {
             window.draw(cx).clear();
         }
         if let Some(path) = &options.snap {

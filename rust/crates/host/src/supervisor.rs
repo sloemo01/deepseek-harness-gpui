@@ -178,17 +178,16 @@ pub struct HostProcess {
 }
 
 impl HostProcess {
-    /// Spawn the child. The control socket is installed at
-    /// [`control::transport::CHILD_CONTROL_FD`]; stdout is inherited and stderr
-    /// is retained (bounded) for exit diagnostics.
-    #[cfg(unix)]
-    pub fn spawn(
+    /// Spawn the child with a private control channel and bounded exit diagnostics.
+    #[cfg(any(unix, windows))]
+    pub async fn spawn(
         launch: &HostLaunch,
         generation: Generation,
         on_failure: Option<FailureSink>,
     ) -> Result<Self, HostFailure> {
         let secret = DesktopSecret::generate()
             .map_err(|error| HostFailure::Spawn(format!("desktop credential: {error}")))?;
+        #[cfg(unix)]
         let (parent, child_end) = control::transport::pair()
             .map_err(|error| HostFailure::Spawn(format!("control channel: {error}")))?;
         let mut command = tokio::process::Command::new(&launch.program);
@@ -204,17 +203,54 @@ impl HostProcess {
         if let Some(cwd) = &launch.cwd {
             command.current_dir(cwd);
         }
+        #[cfg(unix)]
         control::transport::inherit(&mut command, &child_end);
+        #[cfg(windows)]
+        let (parent, job) = (|| -> std::io::Result<_> {
+            Ok((crate::windows::shell_control(&mut command)?, crate::windows::HostJob::new()?))
+        })()
+        .map_err(|error| HostFailure::Spawn(format!("desktop Host isolation: {error}")))?;
         let mut child = command
             .spawn()
             .map_err(|error| HostFailure::Spawn(format!("dsh desktop host: {error}")))?;
-        drop(child_end);
-        parent
-            .set_nonblocking(true)
-            .map_err(|error| HostFailure::Spawn(error.to_string()))?;
-        let parent = tokio::net::UnixStream::from_std(parent)
-            .map_err(|error| HostFailure::Spawn(error.to_string()))?;
-        let (read, mut write) = parent.into_split();
+        #[cfg(unix)]
+        let (read, mut write) = {
+            drop(child_end);
+            parent
+                .set_nonblocking(true)
+                .map_err(|error| HostFailure::Spawn(error.to_string()))?;
+            tokio::net::UnixStream::from_std(parent)
+                .map_err(|error| HostFailure::Spawn(error.to_string()))?
+                .into_split()
+        };
+        #[cfg(windows)]
+        let (read, mut write) = {
+            job.assign(&child)
+                .map_err(|error| HostFailure::Spawn(format!("desktop Host job: {error}")))?;
+            let pid = child.id().expect("newly spawned Host");
+            tokio::select! {
+                result = tokio::time::timeout(Duration::from_secs(10), crate::windows::accept_host(&parent, pid)) => {
+                    result
+                        .map_err(|_| HostFailure::Spawn("desktop Host did not connect to its pipe".into()))?
+                        .map_err(|error| HostFailure::Spawn(format!("desktop Host pipe: {error}")))?;
+                }
+                status = child.wait() => {
+                    drop(job);
+                    let mut diagnostic = Vec::new();
+                    if let Some(stderr) = child.stderr.take() {
+                        let _ = tokio::time::timeout(
+                            Duration::from_secs(1),
+                            stderr.take(MAX_HOST_DIAGNOSTIC_BYTES as u64).read_to_end(&mut diagnostic),
+                        ).await;
+                    }
+                    return Err(HostFailure::Exited {
+                        code: status.ok().and_then(|status| status.code()),
+                        stderr: String::from_utf8_lossy(&diagnostic).into_owned(),
+                    });
+                }
+            }
+            tokio::io::split(parent)
+        };
         let (outbound, mut frames) = byte_bounded_channel(MAX_HOST_CONTROL_OUTBOUND_BYTES);
         let (signals, mut kills) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
@@ -249,9 +285,18 @@ impl HostProcess {
             let status = loop {
                 tokio::select! {
                     status = child.wait() => break status.ok(),
-                    Some(signal) = kills.recv() => send_signal(&mut child, signal),
+                    Some(signal) = kills.recv() => {
+                        #[cfg(unix)]
+                        send_signal(&mut child, signal);
+                        #[cfg(windows)]
+                        if job.terminate().is_err() || signal == KillSignal::Kill {
+                            let _ = child.start_kill();
+                        }
+                    }
                 }
             };
+            #[cfg(windows)]
+            drop(job);
             let _ = reader.await;
             if let Some(collector) = collector {
                 let _ = collector.await;
@@ -596,8 +641,8 @@ impl Shared {
     }
 }
 
-#[cfg(unix)]
-async fn read_events(shared: Weak<Shared>, mut reader: BufReader<tokio::net::unix::OwnedReadHalf>) {
+#[cfg(any(unix, windows))]
+async fn read_events(shared: Weak<Shared>, mut reader: BufReader<impl tokio::io::AsyncRead + Unpin>) {
     let mut frame = Vec::new();
     loop {
         let read = control::read_frame(&mut reader, &mut frame).await;
@@ -661,6 +706,12 @@ fn send_signal(child: &mut tokio::process::Child, signal: KillSignal) {
 fn unknown_status() -> ExitStatus {
     use std::os::unix::process::ExitStatusExt;
     ExitStatus::from_raw(1 << 8)
+}
+
+#[cfg(windows)]
+fn unknown_status() -> ExitStatus {
+    use std::os::windows::process::ExitStatusExt;
+    ExitStatus::from_raw(1)
 }
 
 /// Backend availability presented by the shell.
@@ -967,22 +1018,15 @@ impl ProcessBackend {
 
 #[async_trait]
 impl BackendHost for ProcessBackend {
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     async fn start(&self) -> Result<(), HostFailure> {
         let process = self
             .process
             .get_or_try_init(|| async {
-                HostProcess::spawn(&self.launch, self.generation, Some(self.on_failure.clone()))
+                HostProcess::spawn(&self.launch, self.generation, Some(self.on_failure.clone())).await
             })
             .await?;
         process.ready().await.map(drop)
-    }
-
-    #[cfg(windows)]
-    async fn start(&self) -> Result<(), HostFailure> {
-        Err(HostFailure::Spawn(
-            "the desktop Host control channel is not available on Windows yet".into(),
-        ))
     }
 
     #[cfg(not(any(unix, windows)))]

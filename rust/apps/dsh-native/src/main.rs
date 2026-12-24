@@ -7,7 +7,7 @@
 mod launch;
 
 #[cfg(windows)]
-mod windows_preview;
+mod windows;
 
 /// Writes `log` records to stderr, which the app bundle sends to its log.
 /// `DSH_LOG` picks the level (`error`, `warn`, `info`, `debug`; default `warn`).
@@ -64,7 +64,7 @@ fn enter_launch_script() {
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
-    windows_preview::run()
+    windows::run()
 }
 
 #[cfg(not(windows))]

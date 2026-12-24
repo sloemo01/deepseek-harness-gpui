@@ -25,6 +25,9 @@ use yaml_edit::{Mapping, ScalarValue, YamlFile};
 use yaml_rust2::{Yaml, YamlLoader};
 
 pub const CREDENTIALS_FILENAME: &str = ".credentials.yaml";
+#[cfg(windows)]
+#[path = "dpapi.rs"]
+mod dpapi;
 pub const DOCUMENT_VERSION: u64 = 1;
 pub const DOCUMENT_LOCK_WAIT_MS: u64 = 30_000;
 const GROUP_OTHER_BITS: u32 = 0o077;
@@ -70,6 +73,15 @@ pub fn resolve_spec(config: &Config) -> ResolvedSpec {
         .as_deref()
         .map(PathBuf::from)
         .unwrap_or_else(|| resolve_dsh_home(config.dsh_home.as_deref()).join(CREDENTIALS_FILENAME));
+    #[cfg(windows)]
+    let filename = if std::env::var_os("DSH_WINDOWS_PROTECT_CREDENTIALS").as_deref()
+        == Some(std::ffi::OsStr::new("1"))
+        && !dpapi::protected_path(&filename)
+    {
+        filename.with_added_extension(dpapi::EXTENSION)
+    } else {
+        filename
+    };
     ResolvedSpec {
         filename: absolutize(&filename),
         watch: config.watch.unwrap_or(true),
@@ -1140,7 +1152,18 @@ async fn write_file_atomic(filename: &Path, text: &str) -> LocalResult<()> {
         }
     }
     let temp = filename.with_extension(format!("tmp-{}", std::process::id()));
-    tokio::fs::write(&temp, text).await?;
+    #[cfg(windows)]
+    let protected;
+    #[cfg(windows)]
+    let bytes = if dpapi::protected_path(filename) {
+        protected = dpapi::protect(text.as_bytes())?;
+        protected.as_slice()
+    } else {
+        text.as_bytes()
+    };
+    #[cfg(not(windows))]
+    let bytes = text.as_bytes();
+    tokio::fs::write(&temp, bytes).await?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1151,6 +1174,22 @@ async fn write_file_atomic(filename: &Path, text: &str) -> LocalResult<()> {
         return Err(error.into());
     }
     Ok(())
+}
+
+async fn read_document(filename: &Path) -> LocalResult<Option<String>> {
+    #[cfg(windows)]
+    if dpapi::protected_path(filename) {
+        return match tokio::fs::read(filename).await {
+            Ok(bytes) => dpapi::unprotect(&bytes).map(Some).map_err(Into::into),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        };
+    }
+    match tokio::fs::read_to_string(filename).await {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn parse_dotenv(text: &str) -> HashMap<String, String> {
@@ -1214,11 +1253,7 @@ impl LocalCredentialProvider {
     pub async fn open(config: Config) -> LocalResult<Self> {
         let spec = resolve_spec(&config);
         assert_owner_only(&spec.filename).await?;
-        let text = match tokio::fs::read_to_string(&spec.filename).await {
-            Ok(text) => Some(text),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error.into()),
-        };
+        let text = read_document(&spec.filename).await?;
         let text = match text.as_deref().and_then(render_flat_layout_migration) {
             Some(migrated) => {
                 write_file_atomic(&spec.filename, &migrated).await?;
@@ -1263,11 +1298,7 @@ impl LocalCredentialProvider {
     /// integration watchers should retain the last good snapshot and warn.
     pub async fn reload(&self) -> LocalResult<Vec<CredentialStoreEvent>> {
         assert_owner_only(&self.spec.filename).await?;
-        let text = match tokio::fs::read_to_string(&self.spec.filename).await {
-            Ok(text) => Some(text),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error.into()),
-        };
+        let text = read_document(&self.spec.filename).await?;
         let document = match &text {
             None => CredentialsDocument::default(),
             Some(text) => {

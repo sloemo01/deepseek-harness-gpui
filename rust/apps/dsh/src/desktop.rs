@@ -29,16 +29,26 @@ use dsh_host::{
 };
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use std::path::{Path, PathBuf};
-use std::{io, process::ExitCode, sync::Arc};
+#[cfg(unix)]
+use std::io;
+use std::{process::ExitCode, sync::Arc};
 use tokio::{
     io::BufReader,
-    net::unix::{OwnedReadHalf, OwnedWriteHalf},
     sync::{Mutex, oneshot},
 };
 use axum::http::{HeaderMap, Method, Uri};
 use uuid::Uuid;
 
 const DESKTOP_PEER: &str = "desktop-owner";
+
+#[cfg(unix)]
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+#[cfg(windows)]
+type ControlClient = tokio::net::windows::named_pipe::NamedPipeClient;
+#[cfg(windows)]
+type OwnedReadHalf = tokio::io::ReadHalf<ControlClient>;
+#[cfg(windows)]
+type OwnedWriteHalf = tokio::io::WriteHalf<ControlClient>;
 
 /// Peer of every browser session, apart from the app's own window.
 const BROWSER_PEER: &str = "desktop-browser";
@@ -282,6 +292,7 @@ async fn wait_for_boot(
     }
 }
 
+#[cfg(unix)]
 fn validate_control_socket(fd: i32) -> io::Result<()> {
     let mut stat = unsafe { std::mem::zeroed::<libc::stat>() };
     if unsafe { libc::fstat(fd, &mut stat) } != 0 {
@@ -314,6 +325,7 @@ fn validate_control_socket(fd: i32) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
 pub async fn run(
     signals: crate::Signals,
     runtime_dir: Option<PathBuf>,
@@ -336,9 +348,21 @@ pub async fn run(
     run_with_control(stream, signals, runtime_dir, project_dir, Vec::new()).await
 }
 
+#[cfg(windows)]
+pub async fn run(
+    signals: crate::Signals,
+    runtime_dir: Option<PathBuf>,
+    project_dir: Option<PathBuf>,
+) -> anyhow::Result<ExitCode> {
+    let stream = dsh_host::windows::host_control()
+        .map_err(|error| anyhow::anyhow!("desktop control channel is unavailable: {error}"))?;
+    run_control_halves(tokio::io::split(stream), signals, runtime_dir, project_dir, Vec::new()).await
+}
+
 /// Run the desktop Host over an already connected control stream. Embedding
 /// shells use the same lifecycle protocol without paying for a second host
 /// executable; the wire protocol the UI consumes remains loopback HTTP.
+#[cfg(unix)]
 pub async fn run_with_control(
     stream: tokio::net::UnixStream,
     signals: crate::Signals,
@@ -346,7 +370,16 @@ pub async fn run_with_control(
     project_dir: Option<PathBuf>,
     environment_overrides: Vec<(String, String)>,
 ) -> anyhow::Result<ExitCode> {
-    let (read, write) = stream.into_split();
+    run_control_halves(stream.into_split(), signals, runtime_dir, project_dir, environment_overrides).await
+}
+
+async fn run_control_halves(
+    (read, write): (OwnedReadHalf, OwnedWriteHalf),
+    signals: crate::Signals,
+    runtime_dir: Option<PathBuf>,
+    project_dir: Option<PathBuf>,
+    environment_overrides: Vec<(String, String)>,
+) -> anyhow::Result<ExitCode> {
     let events = Arc::new(Events(Mutex::new(write)));
     let mut reader = BufReader::new(read);
     events
@@ -784,6 +817,12 @@ pub async fn run_with_control(
             eprintln!("dsh desktop host: plugins were not told the app's address: {error}");
         }
         let config = web_app.startup_config();
+        #[cfg(windows)]
+        let config = {
+            let mut config = config;
+            config.print_url = false;
+            config
+        };
         Some(crate::startup_surface::publish_startup_surface(
             &runtime.booted.runtime,
             &config,

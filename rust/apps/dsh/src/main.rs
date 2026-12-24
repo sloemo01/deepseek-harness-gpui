@@ -5,7 +5,7 @@ use dsh::runtime_boot::{
     install_anchor,
 };
 use dsh::{Signals, finish, init_tracing, startup_surface};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use dsh::desktop;
 use dsh_app_cli::units::u019a::{
     VersionCommand, allow_version_warning, dsh_help, initialize_profile_from_default,
@@ -77,7 +77,9 @@ async fn main() -> anyhow::Result<ExitCode> {
             init_tracing();
             #[cfg(unix)]
             return desktop::run(Signals::install()?, runtime_dir, project_dir).await;
-            #[cfg(not(unix))]
+            #[cfg(windows)]
+            return desktop::run(Signals::disabled(), runtime_dir, project_dir).await;
+            #[cfg(not(any(unix, windows)))]
             anyhow::bail!("desktop-host is not supported on this platform");
         }
     }

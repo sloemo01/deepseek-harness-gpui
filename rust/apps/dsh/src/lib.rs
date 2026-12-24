@@ -1,7 +1,6 @@
 //! Host runtime surfaces shared by the `dsh` executable and embedded desktop shells.
 
 pub mod crashing_plugins;
-#[cfg_attr(windows, path = "desktop_windows.rs")]
 pub mod desktop;
 pub mod desktop_remote;
 pub mod runtime_boot;
@@ -45,6 +44,8 @@ pub struct Signals {
     interrupt: Option<tokio::signal::unix::Signal>,
     #[cfg(unix)]
     terminate: Option<tokio::signal::unix::Signal>,
+    #[cfg(windows)]
+    enabled: bool,
 }
 
 impl Signals {
@@ -57,7 +58,9 @@ impl Signals {
                 terminate: Some(signal(SignalKind::terminate())?),
             })
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        return Ok(Self { enabled: true });
+        #[cfg(not(any(unix, windows)))]
         Ok(Self {})
     }
 
@@ -71,7 +74,9 @@ impl Signals {
                 terminate: None,
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        return Self { enabled: false };
+        #[cfg(not(any(unix, windows)))]
         Self {}
     }
 
@@ -88,6 +93,10 @@ impl Signals {
         }
         #[cfg(not(unix))]
         {
+            #[cfg(windows)]
+            if !self.enabled {
+                return std::future::pending().await;
+            }
             if let Err(error) = tokio::signal::ctrl_c().await {
                 tracing::error!(%error, "could not receive a shutdown signal");
                 return 1;

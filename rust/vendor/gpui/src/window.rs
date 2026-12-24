@@ -1000,7 +1000,7 @@ impl PaintRecording {
 /// Holds the state for a specific window.
 pub struct Window {
     pub(crate) handle: AnyWindowHandle,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) inspection_tree: Option<(Vec<serde_json::Value>, Vec<usize>)>,
     pub(crate) invalidator: WindowInvalidator,
     frames: Rc<FrameClock>,
@@ -1440,7 +1440,7 @@ impl Window {
 
         Ok(Window {
             handle,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             inspection_tree: None,
             invalidator,
             frames,
@@ -1631,7 +1631,7 @@ impl Window {
 
     /// Redraw and return the full prepaint element tree in traversal order.
     /// Each element's parent is an index into the returned array.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub fn inspect_element_tree(&mut self, cx: &mut App) -> Vec<serde_json::Value> {
         self.inspection_tree = Some((Vec::new(), Vec::new()));
         self.refresh();

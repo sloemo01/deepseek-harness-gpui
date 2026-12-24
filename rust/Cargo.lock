@@ -4376,6 +4376,7 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+ "windows-sys 0.61.2",
  "yaml-edit",
  "yaml-rust2",
 ]
@@ -5674,6 +5675,7 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7741,6 +7743,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "dsh-prelude",
+ "jiff-tzdb",
  "serde",
 ]
 

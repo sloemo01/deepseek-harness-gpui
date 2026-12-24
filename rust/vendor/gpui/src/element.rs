@@ -421,7 +421,7 @@ impl<E: Element> Drawable<E> {
 
                 let bounds = window.layout_bounds(layout_id);
                 let node_id = window.next_frame.dispatch_tree.push_node();
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 if let Some((nodes, parents)) = &mut window.inspection_tree {
                     let index = nodes.len();
                     nodes.push(serde_json::json!({
@@ -444,7 +444,7 @@ impl<E: Element> Drawable<E> {
                     cx,
                 );
                 window.next_frame.dispatch_tree.pop_node();
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 if let Some((_, parents)) = &mut window.inspection_tree {
                     parents.pop();
                 }

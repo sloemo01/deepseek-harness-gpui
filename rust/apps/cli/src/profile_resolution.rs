@@ -1318,8 +1318,12 @@ fn bridge_config_with_loader(loader: Option<&Path>) -> NodeJsBridgeConfig {
         config.node_bin = PathBuf::from(node);
     }
     if let Some(loader) = loader {
+        #[cfg(windows)]
+        let import = file_url(loader);
+        #[cfg(not(windows))]
+        let import = loader.to_string_lossy().into_owned();
         config.node_args.push("--import".into());
-        config.node_args.push(loader.to_string_lossy().into_owned());
+        config.node_args.push(import);
     }
     config
 }
