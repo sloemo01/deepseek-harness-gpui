@@ -3552,6 +3552,75 @@ mod host_payload_tests {
         assert!(matches!(open(PluginsTarget::List), View::List));
     }
 
+    #[gpui::test]
+    fn the_subagent_page_keeps_to_its_column(cx: &mut gpui::TestAppContext) {
+        keeps_to_its_column(dsh_ui_prelude::Locale::En, cx);
+    }
+
+    #[gpui::test]
+    fn the_subagent_page_keeps_to_its_column_in_german(cx: &mut gpui::TestAppContext) {
+        keeps_to_its_column(dsh_ui_prelude::Locale::De, cx);
+    }
+
+    /// Some texts of the page are wider than the column, which has a widest size.
+    fn keeps_to_its_column(locale: dsh_ui_prelude::Locale, cx: &mut gpui::TestAppContext) {
+        const DEPTH: &str = "plugin-config-subagent-depth";
+        const CAPACITY: &str = "plugin-config-subagent-capacity";
+        let settings = [
+            json!({ "ns": subagent_card::SUBAGENT_NS, "revision": 1,
+                "value": { "maxDepth": 1, "maxActiveSubagents": 5000 },
+                "base": { "maxDepth": 1, "maxActiveSubagents": 8 },
+                "user": { "maxActiveSubagents": 5000 } }),
+            json!({ "ns": subagent_card::SUBAGENT_MODEL_SELECTION_NS, "revision": 1,
+                "value": { "enabled": true, "allowedModels": [{ "provider": "a", "model": "b" }] },
+                "base": {}, "user": {} }),
+        ];
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, locale);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| crate::app::Hero::new(window, cx));
+        let target = PluginsTarget::Item(subagent_card::ENTRY_ID.into());
+        cx.update(|window, cx| hero.update(cx, |hero, cx| hero.open_plugins_at(target, window, cx)));
+        let page = hero.read_with(cx, |hero, _| hero.pages.plugins().expect("the page").clone());
+        page.update(cx, |page, cx| {
+            page.manager = Manager::new(None, || RequestId("1".into()), str::cmp);
+            let started = page.manager.act(Action::Load, 0);
+            let [Effect::ReadInventory(ticket)] = started.as_slice() else { panic!("{started:?}") };
+            page.manager.receive(Event::Inventory(*ticket, Ok(true)), 1);
+            page.manager.receive(Event::Packages(*ticket, Ok(Default::default())), 2);
+            page.apply_settings_directory(&settings, true, cx);
+        });
+        for width in [900., 1280., 1500., 1806.] {
+            cx.simulate_resize(gpui::size(px(width), px(1400.)));
+            cx.run_until_parked();
+            let mut at = |name: &'static str| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+            let column = at("plugin-page-column");
+            assert!(column.size.width <= px(960.));
+            let (depth, capacity) = (at(DEPTH), at(CAPACITY));
+            assert_eq!((depth.left(), capacity.right()), (column.left(), column.right()), "{locale:?} {width}");
+            let switch = at("subagent-model-permission");
+            for part in [switch, at("subagent-model-selection-models")] {
+                assert_eq!((part.left(), part.right()), (column.left(), column.right()), "{locale:?} {width}");
+            }
+            let hint = at("subagent-default-text");
+            assert!(hint.bottom() <= switch.top(), "{locale:?} {width}: {hint:?} runs into {switch:?}");
+            for (button, help) in [
+                ("plugin-config-subagent-depth-help-button", "plugin-config-subagent-depth-help"),
+                ("plugin-config-subagent-capacity-help-button", "plugin-config-subagent-capacity-help"),
+            ] {
+                let button = cx.debug_bounds(button).expect("the button").center();
+                cx.simulate_click(button, gpui::Modifiers::default());
+                let (help, hint) = (cx.debug_bounds(help).expect("the help"), cx.debug_bounds("subagent-default-text"));
+                assert!(help.bottom() <= hint.expect("the text below").top(), "{locale:?} {width}: {help:?}");
+                cx.simulate_click(button, gpui::Modifiers::default());
+            }
+            let limit = page.read_with(cx, |page, _| page.subagent_limits.state().max_active_subagents);
+            assert_eq!((limit.text.as_str(), limit.overridden), ("5000", true));
+        }
+    }
+
     #[test]
     fn set_plugin_enabled_args_uses_oracle_id_key() {
         assert_eq!(
