@@ -107,6 +107,11 @@ impl EventData {
         }
         fit(value).into()
     }
+
+    /// The payload, held once for all logs that contain an equal one.
+    pub fn shared(self) -> Self {
+        Self(dsh_prelude::shared::shared_value(self.0))
+    }
 }
 
 impl std::ops::Deref for EventData {

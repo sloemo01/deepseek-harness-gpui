@@ -193,8 +193,8 @@ fn tool_definition(tool: Arc<dyn Tool>) -> ToolDefinition {
     let execute_tool = tool;
     ToolDefinition {
         name: schema.name,
-        description: schema.description,
-        parameters: schema.parameters,
+        description: schema.description.into(),
+        parameters: schema.parameters.into(),
         defer_loading: schema.defer_loading,
         timeout_ms: None,
         output: ToolOutputDefinition {

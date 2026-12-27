@@ -114,8 +114,8 @@ pub trait FixtureToolDefinition: Send + Sync {
         ToolSchema {
             defer_loading: self.defer_loading().then_some(true),
             name: self.name().to_owned(),
-            description: self.description().to_owned(),
-            parameters,
+            description: self.description().into(),
+            parameters: parameters.into(),
         }
     }
 }

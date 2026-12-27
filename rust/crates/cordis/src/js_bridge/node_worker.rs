@@ -6965,6 +6965,14 @@ async function hostRequest(service, params, signal, abort = 'tools/abortHost') {
     signal?.removeEventListener?.('abort', stop);
   }
 }
+// What the Host says about its tools, one object for all agents it says the
+// same of.
+const nativeToolFacts = new Map();
+function sharedToolFacts(facts) {
+  const text = JSON.stringify(facts);
+  if (!nativeToolFacts.has(text)) nativeToolFacts.set(text, facts);
+  return nativeToolFacts.get(text);
+}
 // A catalog of a `layer`, not of an agent, runs a tool for the agent its caller
 // names.
 function applyNativeToolCatalog(catalog, list, layer) {
@@ -6973,17 +6981,21 @@ function applyNativeToolCatalog(catalog, list, layer) {
   const next = new Map();
   const place = () => layer ?? { scopeKey: agentFactsById.get(catalog)?.scopeKey };
   const outputOf = (name) => {
-    const outputs = nativeToolOutputs.get(catalog) ?? hostRowsSync('tools/outputs', place());
-    if (outputs) nativeToolOutputs.set(catalog, outputs);
+    let outputs = nativeToolOutputs.get(catalog);
+    if (!outputs) {
+      outputs = hostRowsSync('tools/outputs', place());
+      if (outputs) nativeToolOutputs.set(catalog, outputs = sharedToolFacts(outputs));
+    }
     return outputs?.[name];
   };
   for (const entry of list) {
     if (!entry || typeof entry.name !== 'string') continue;
     const name = entry.name;
-    const description = typeof entry.description === 'string' ? entry.description : '';
-    const parameters = entry.parameters ?? {};
+    const { description, parameters } = sharedToolFacts({
+      description: typeof entry.description === 'string' ? entry.description : '', parameters: entry.parameters ?? {},
+    });
     const old = previous.get(name);
-    if (old !== undefined && old.description === description && JSON.stringify(old.parameters) === JSON.stringify(parameters)) {
+    if (old !== undefined && old.description === description && old.parameters === parameters) {
       next.set(name, old);
       continue;
     }
@@ -20715,6 +20727,33 @@ try {
 } catch (error) { console.error(error?.stack ?? error); process.exit(1); }
 "#,
             "agent-at-once-passed",
+        );
+    }
+
+    #[test]
+    fn agents_with_the_same_host_tools_hold_their_texts_once() {
+        run_worker_module_driver(
+            "shared-tool-texts",
+            r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const list = (required) => JSON.parse(JSON.stringify([{ name: 'read', description: 'Read a file', parameters: { type: 'object', required } }]));
+  hostRowsSync = (op) => op === 'tools/outputs' ? { read: { schema: { type: 'string' } } } : null;
+  for (const agent of ['one', 'two']) applyNativeToolCatalog(agent, list(['path']));
+  const read = (agent) => nativeToolCatalog.get(agent).get('read');
+  assert.notEqual(read('one'), read('two'));
+  assert.equal(read('one').parameters, read('two').parameters);
+  assert.equal(read('one').output.schema, read('two').output.schema);
+
+  const kept = read('one');
+  applyNativeToolCatalog('one', list(['path']));
+  assert.equal(read('one'), kept);
+  applyNativeToolCatalog('one', list(['path', 'limit']));
+  assert.deepEqual([read('one').parameters.required, read('two').parameters.required], [['path', 'limit'], ['path']]);
+  console.log('shared-tool-texts-passed'); process.exit(0);
+} catch (error) { console.error(error?.stack ?? error); process.exit(1); }
+"#,
+            "shared-tool-texts-passed",
         );
     }
 

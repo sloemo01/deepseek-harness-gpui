@@ -1,5 +1,6 @@
 //! Canonical provider-neutral LLM vocabulary and exact JSON wire shapes.
 
+use dsh_prelude::shared::{SharedObject, SharedText};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -865,8 +866,8 @@ pub struct ToolSchema {
     #[serde(skip_serializing_if = "Option::is_none", rename = "deferLoading")]
     pub defer_loading: Option<bool>,
     pub name: String,
-    pub description: String,
-    pub parameters: serde_json::Map<String, Value>,
+    pub description: SharedText,
+    pub parameters: SharedObject,
 }
 
 /// Ordered tool history since the last declaration reset.

@@ -193,6 +193,7 @@ mod tests {
                 .as_object()
                 .cloned()
                 .unwrap()
+                .into()
         );
         let output = definition.output.schema;
         assert_eq!(output["type"], "object");

@@ -17,6 +17,8 @@ pub use tracing;
 pub use uuid;
 pub use yaml_rust2;
 
+pub mod shared;
+
 /// `json` as text that a Node script reads as one line. Node's `readline` also
 /// ends a line at U+2028 and U+2029, which JSON allows inside its strings.
 pub fn node_line(json: String) -> String {

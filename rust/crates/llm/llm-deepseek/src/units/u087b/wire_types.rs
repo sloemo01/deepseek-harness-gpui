@@ -1,5 +1,6 @@
 //! DeepSeek's supported subset of the Anthropic Messages request protocol.
 
+use dsh_prelude::shared::{SharedObject, SharedText};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -108,8 +109,8 @@ pub struct WireOutputConfig {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct WireTool {
     pub name: String,
-    pub description: String,
-    pub input_schema: Map<String, Value>,
+    pub description: SharedText,
+    pub input_schema: SharedObject,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub defer_loading: Option<bool>,
 }

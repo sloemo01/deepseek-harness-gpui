@@ -54,6 +54,7 @@ use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
 use dsh_prelude::serde_json::{Map, Value, json};
+use dsh_prelude::shared::SharedJson;
 use dsh_prelude::tokio;
 use dsh_prelude::uuid::Uuid;
 use tokio_util::sync::CancellationToken;
@@ -2142,7 +2143,7 @@ impl TurnSession for LiveAgentTurnSession {
         Ok(())
     }
 
-    async fn tool_history(&self) -> Result<Option<Value>, Failure> {
+    async fn tool_history(&self) -> Result<Option<SharedJson>, Failure> {
         super::tool_history(&self.agent)
     }
 
@@ -2884,7 +2885,7 @@ impl ToolResolver for CanonicalToolResolver {
                 ToolDefinition {
                     name: schema.name,
                     description: schema.description,
-                    parameters: Value::Object(schema.parameters),
+                    parameters: schema.parameters.into(),
                     defer_loading: schema.defer_loading,
                 }
             })
@@ -4115,7 +4116,7 @@ mod tests {
         let definition = dsh_core_agent_loop::ToolDefinition {
             name: "write".into(),
             description: "Create or fully replace a UTF-8 text file.".into(),
-            parameters: compiled.clone(),
+            parameters: compiled.clone().into(),
             defer_loading: None,
         };
 

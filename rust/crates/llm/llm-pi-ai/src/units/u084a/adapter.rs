@@ -32,7 +32,8 @@ pub fn anthropic_tool_update_placeholder() -> ToolSchema {
         parameters: serde_json::Map::from_iter([
             ("type".into(), serde_json::Value::String("object".into())),
             ("properties".into(), serde_json::json!({})),
-        ]),
+        ])
+        .into(),
         defer_loading: None,
     }
 }

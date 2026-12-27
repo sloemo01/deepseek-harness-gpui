@@ -138,7 +138,7 @@ mod tests {
                 defer_loading: None,
                 name: "read".into(),
                 description: "Read".into(),
-                parameters: dsh_prelude::serde_json::Map::from_iter([("x".into(), json!(1))]),
+                parameters: dsh_prelude::serde_json::Map::from_iter([("x".into(), json!(1))]).into(),
             }]),
         };
         let same = canonical_header(&header);
