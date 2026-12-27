@@ -7223,12 +7223,21 @@ function makeInboxMirror(agentId) {
 
 // `agents/inbox`: the native pending queues of one live agent after a change;
 // `inserted` carries the message whose insertion raised the oracle's
-// `agent/inbox/inserted` event.
+// `agent/inbox/inserted` event. `appended` is the place of a message that came
+// alone, at the end of its queue.
 function applyAgentInbox(args) {
   if (!args || typeof args.agentId !== 'string') return;
   const view = inboxMirrorOf(args.agentId);
-  view.nextStep = Array.isArray(args.nextStep) ? args.nextStep : [];
-  view.nextTurn = Array.isArray(args.nextTurn) ? args.nextTurn : [];
+  const { appended } = args;
+  if (appended === undefined) {
+    view.nextStep = Array.isArray(args.nextStep) ? args.nextStep : [];
+    view.nextTurn = Array.isArray(args.nextTurn) ? args.nextTurn : [];
+  } else if (view[appended.queue].length === appended.at) {
+    view[appended.queue] = [...view[appended.queue], args.inserted];
+  } else if (view[appended.queue][appended.at]?.id !== args.inserted.id) {
+    const { nextStep, nextTurn } = hostRowsSync('agents/inboxNow', { agentId: args.agentId }) ?? view;
+    Object.assign(view, { nextStep, nextTurn });
+  }
   const inserted = args.inserted !== undefined && args.inserted !== null;
   const known = agentMirror.has(args.agentId) || (inserted && factsOfNewAgent(args.agentId).id === args.agentId);
   const agent = known ? mirrorAgent(args.agentId) : undefined;
@@ -22640,6 +22649,22 @@ try {
   stopInserted();
   if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1', 1]])) {
     throw new Error('tool calls must read the pushed inbox and receive agent/inbox/inserted');
+  }
+  {
+    // A message that comes alone, one the queue has already, and one whose
+    // predecessors never came.
+    const queue = () => inboxMirrorOf(live.id).nextStep.map((message) => message.id);
+    const append = (id, at) => applyPushEvent({ name: 'agents/inbox', args: { agentId: live.id, inserted: { id }, appended: { queue: 'nextStep', at } } });
+    const seen = [];
+    append('m2', 1); seen.push(queue());
+    append('m2', 1); seen.push(queue());
+    const ask = hostRowsSync;
+    hostRowsSync = (operation) => operation === 'agents/inboxNow' ? { nextStep: [{ id: 'm3' }, { id: 'm4' }, { id: 'm5' }, { id: 'm6' }], nextTurn: [] } : null;
+    append('m5', 4); seen.push(queue());
+    hostRowsSync = ask;
+    if (!sameJson(seen, [['m1', 'm2'], ['m1', 'm2'], ['m3', 'm4', 'm5', 'm6']])) {
+      throw new Error('a message that comes alone must take its place: ' + JSON.stringify(seen));
+    }
   }
   if (messageIdOf({ messageId: 'm1' }) !== 'm1') throw new Error('a delivery must return its message id');
   const settled = [];

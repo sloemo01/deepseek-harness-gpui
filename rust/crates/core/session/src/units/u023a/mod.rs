@@ -667,6 +667,13 @@ impl LiveSession {
             .clone()
     }
 
+    /// Read the committed events in place. `read` must not use this Session.
+    pub fn read_events<R>(&self, read: impl FnOnce(&[EventEnvelope]) -> R) -> R {
+        let inner = self.inner.read().expect("session lock poisoned");
+        let events = inner.events.read().expect("session events lock poisoned");
+        read(&events)
+    }
+
     /// The directory the Session works in: that of its last root move, else its
     /// original project. `None` when neither is recorded.
     pub fn working_directory(&self) -> Option<String> {

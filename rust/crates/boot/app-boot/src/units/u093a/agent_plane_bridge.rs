@@ -87,7 +87,7 @@ fn heard(agent: &dsh_core_agent::Agent) -> usize {
 /// plugin process that starts again hears of such an agent as resumed.
 fn has_own_turn(agent: &dsh_core_agent::Agent) -> bool {
     let own = agent.inherited_event_count().get() as usize;
-    agent.events_from(own).iter().any(|event| event.kind == "turn/start")
+    agent.session().read_events(|events| events.iter().skip(own).any(|event| event.kind == "turn/start"))
 }
 
 /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
@@ -147,6 +147,26 @@ pub(super) fn inbox_facts(
     })
 }
 
+/// `agents/inbox` for one change. A message at the end of its queue goes alone,
+/// with its place: a chat whose subagents all report during one turn would
+/// otherwise send every report as often as others follow it.
+fn inbox_change(agent: &dsh_core_agent::Agent, inserted: Option<&dsh_core_agent::UserMessage>) -> Value {
+    let state = agent.inbox_state();
+    let place = inserted.and_then(|message| {
+        [("nextStep", &state.next_step), ("nextTurn", &state.next_turn)]
+            .into_iter()
+            .find(|(_, queue)| queue.last().is_some_and(|last| last.id() == message.id()))
+    });
+    let (Some(message), Some((queue, messages))) = (inserted, place) else {
+        return inbox_facts(agent, inserted);
+    };
+    dsh_prelude::serde_json::json!({
+        "agentId": agent.id().to_string(),
+        "inserted": message.as_value(),
+        "appended": { "queue": queue, "at": messages.len() - 1 },
+    })
+}
+
 /// Mirror one live agent's inbox changes into the worker so bridged plugins
 /// read `agent.inbox` and receive `agent/inbox/inserted` outside pre-steps.
 /// They share the queue of the agents, so that the worker knows the agent
@@ -175,7 +195,7 @@ fn observe_agent_inbox(
         // Held from reading the inbox to queueing it, so that of two changes at
         // once the later reading is sent last.
         let queue = queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let _ = queue.send(MirrorChange::Inbox(inbox_facts(&agent, inserted.as_ref())));
+        let _ = queue.send(MirrorChange::Inbox(inbox_change(&agent, inserted.as_ref())));
     });
 }
 
@@ -552,6 +572,9 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
         }
         if service == "agents/cancel" {
             return Some(cancel_agent(&self.agents, params));
+        }
+        if service == "agents/inboxNow" {
+            return Some(Ok(live_agent(&self.agents, params).map_or(Value::Null, |agent| inbox_facts(&agent, None))));
         }
         if service == "agents/inboxChange" {
             return Some(change_inbox(&self.agents, params));
@@ -982,9 +1005,41 @@ enum MirrorChange {
     Inbox(dsh_prelude::serde_json::Value),
 }
 
-/// Send the worker the live agents and subagents now, and again after each
-/// change. One task reads and sends them, so an older list never arrives
-/// after a newer one.
+/// The changes heard since the last send. Each list holds every live agent or
+/// subagent, so one list stands for all of them.
+#[derive(Default)]
+struct PendingMirrors {
+    agents: bool,
+    subagents: bool,
+    created: std::collections::HashSet<String>,
+    inbox: Vec<Value>,
+    /// The worker has to know an agent before it hears of its messages.
+    inbox_of_created: Vec<Value>,
+}
+
+impl PendingMirrors {
+    fn add(&mut self, change: MirrorChange) {
+        match change {
+            MirrorChange::Agents(created) => {
+                self.agents = true;
+                self.created.extend(created.map(|id| id.to_string()));
+            }
+            MirrorChange::Subagents => self.subagents = true,
+            MirrorChange::Inbox(facts) => {
+                let of_created = facts["agentId"].as_str().is_some_and(|id| self.created.contains(id));
+                if of_created {
+                    self.inbox_of_created.push(facts);
+                } else {
+                    self.inbox.push(facts);
+                }
+            }
+        }
+    }
+}
+
+/// Send the worker the live agents and subagents now, and again after
+/// changes. One task reads and sends them, so an older list never arrives
+/// after a newer one. Changes that arrive while it sends share the next lists.
 fn follow_mirrors(
     bridge: Arc<NodeJsBridge>,
     agents: LiveAgentRegistry,
@@ -1008,29 +1063,36 @@ fn follow_mirrors(
             bridge.push_event("subagents/snapshot", snapshot).await;
         }
         while let Some(change) = changes.recv().await {
-            match change {
-                MirrorChange::Agents(created) => {
-                    if let Some(subagents) = subagents.upgrade().filter(|_| created.is_some()) {
-                        bridge.push_event("subagents/snapshot", subagents.mirror_snapshot()).await;
-                    }
-                    let roster: Vec<_> = agents
-                        .list()
-                        .iter()
-                        .map(|live| {
-                            if created.as_ref() == Some(&live.id()) {
-                                agent_facts_with_tools(live)
-                            } else {
-                                agent_facts(live)
-                            }
-                        })
-                        .collect();
-                    bridge.push_event("agents/snapshot", dsh_prelude::serde_json::json!(roster)).await;
-                }
-                MirrorChange::Subagents => {
-                    let Some(subagents) = subagents.upgrade() else { continue };
-                    bridge.push_event("subagents/snapshot", subagents.mirror_snapshot()).await;
-                }
-                MirrorChange::Inbox(facts) => bridge.push_event("agents/inbox", facts).await,
+            let mut pending = PendingMirrors::default();
+            pending.add(change);
+            while let Ok(change) = changes.try_recv() {
+                pending.add(change);
+            }
+            for facts in pending.inbox {
+                bridge.push_event("agents/inbox", facts).await;
+            }
+            if let Some(subagents) = subagents.upgrade().filter(|_| !pending.created.is_empty()) {
+                bridge.push_event("subagents/snapshot", subagents.mirror_snapshot()).await;
+            }
+            if pending.agents {
+                let roster: Vec<_> = agents
+                    .list()
+                    .iter()
+                    .map(|live| {
+                        if pending.created.contains(live.id().as_str()) {
+                            agent_facts_with_tools(live)
+                        } else {
+                            agent_facts(live)
+                        }
+                    })
+                    .collect();
+                bridge.push_event("agents/snapshot", dsh_prelude::serde_json::json!(roster)).await;
+            }
+            if let Some(subagents) = subagents.upgrade().filter(|_| pending.subagents) {
+                bridge.push_event("subagents/snapshot", subagents.mirror_snapshot()).await;
+            }
+            for facts in pending.inbox_of_created {
+                bridge.push_event("agents/inbox", facts).await;
             }
         }
     });
@@ -1514,10 +1576,57 @@ pub(super) mod tests {
     use dsh_core_agent::units::u031b::AgentOptions;
     use dsh_core_session::units::u023a::LiveSession;
 
+    #[test]
+    fn changes_that_pile_up_share_one_list_and_keep_every_message() {
+        let mut pending = PendingMirrors::default();
+        let inbox = |agent: &str, message: &str| MirrorChange::Inbox(json!({"agentId": agent, "inserted": message}));
+        for change in [
+            inbox("chat", "first"),
+            MirrorChange::Agents(Some(SessionId::from("child"))),
+            MirrorChange::Subagents,
+            inbox("child", "its task"),
+            MirrorChange::Agents(None),
+            inbox("chat", "second"),
+            MirrorChange::Agents(Some(SessionId::from("other"))),
+        ] {
+            pending.add(change);
+        }
+        assert!(pending.agents && pending.subagents);
+        assert_eq!(pending.created, std::collections::HashSet::from(["child", "other"].map(str::to_owned)));
+        let messages = |facts: &[Value]| facts.iter().map(|facts| facts["inserted"].clone()).collect::<Vec<_>>();
+        assert_eq!(messages(&pending.inbox), ["first", "second"]);
+        assert_eq!(messages(&pending.inbox_of_created), ["its task"], "the worker first hears of the child");
+    }
+
     fn live_agent(id: &str) -> Arc<Agent> {
         let session = LiveSession::new(SessionHeader::new(SessionId::from(id), 0), Vec::new())
             .expect("live session");
         Agent::compose(session, AgentOptions::default()).expect("live agent")
+    }
+
+    /// Subagents that report while their chat works: each report goes once, not
+    /// again with every later one.
+    #[test]
+    fn a_message_at_the_end_of_its_queue_goes_alone() {
+        use dsh_core_agent::{InboxTarget, UserMessage};
+        let agent = live_agent("busy-chat");
+        let message = |id: &str| UserMessage::from_value(json!({ "id": id, "role": "user", "content": id })).unwrap();
+        let (one, two, first) = (message("one"), message("two"), message("first"));
+        agent.inbox_append(InboxTarget::NextStep, one.clone()).unwrap();
+        agent.inbox_append(InboxTarget::NextStep, two.clone()).unwrap();
+        assert_eq!(
+            inbox_change(&agent, Some(&two)),
+            json!({
+                "agentId": "busy-chat",
+                "inserted": two.as_value(),
+                "appended": { "queue": "nextStep", "at": 1 },
+            })
+        );
+        agent.inbox_prepend(InboxTarget::NextStep, first.clone()).unwrap();
+        for (inserted, change) in [(Some(&first), inbox_change(&agent, Some(&first))), (None, inbox_change(&agent, None))] {
+            assert_eq!(change, inbox_facts(&agent, inserted));
+            assert_eq!(change["nextStep"].as_array().unwrap().len(), 3);
+        }
     }
 
     /// The worker that follows a crashed one learns which events are no news. A
