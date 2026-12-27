@@ -804,13 +804,32 @@ impl Seat {
         }
     }
 
+    /// The chat of the agent of Claude's own that has this id or was started by
+    /// this call.
+    fn chat_of(&self, agent: &str) -> Option<String> {
+        let shown = self.shown.lock();
+        let shown = shown.unwrap_or_else(|poisoned| poisoned.into_inner());
+        shown.get(agent).cloned()
+    }
+
+    /// Whose job a command is: the chat of the agent that runs it while that is
+    /// open, or this one.
+    fn owner_of(&self, work: &Work) -> String {
+        let agent = work.parent.as_deref().and_then(|call| self.chat_of(call));
+        let service = self
+            .chats
+            .backend()
+            .and_then(|backend| backend.settings.subagents());
+        let open = |id: &String| {
+            let service = service.as_ref();
+            service.is_some_and(|service| service.exact_live_by_id(id).is_ok())
+        };
+        agent.filter(open).unwrap_or_else(|| self.id.clone())
+    }
+
     /// The chat of the agent of Claude's own that asks, once it has the call.
     async fn asking_agent(&self, ask: &Ask) -> Option<Arc<Agent>> {
-        let id = {
-            let shown = self.shown.lock();
-            let shown = shown.unwrap_or_else(|poisoned| poisoned.into_inner());
-            shown.get(ask.agent.as_deref()?).cloned()?
-        };
+        let id = self.chat_of(ask.agent.as_deref()?)?;
         let service = self.chats.backend()?.settings.subagents()?;
         if ask.host().is_some() {
             return service.exact_live_by_id(&id).ok();
@@ -1192,7 +1211,8 @@ impl Host for Seat {
         let Some(jobs) = jobs else {
             return;
         };
-        if let Err(error) = claude_jobs::follow(&jobs, &self.id, self.chat(), work) {
+        let owner = self.owner_of(&work);
+        if let Err(error) = claude_jobs::follow(&jobs, &owner, self.chat(), work) {
             tracing::warn!("a command of Claude is not among the jobs: {error}");
         }
     }
