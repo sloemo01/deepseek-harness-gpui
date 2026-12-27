@@ -1,7 +1,7 @@
 //! Composer model control: the trigger, the picker under it (search, favourite
 //! and per-provider model lists, then a toolbar for speed, output detail and
-//! Agent teamwork over the effort slider), and the dialog that confirms leaving
-//! a Team.
+//! Agent teamwork, or ultracode in a chat with Claude, over the effort slider),
+//! and the dialog that confirms leaving a Team.
 //!
 //! The list keeps one keyboard row. [`View::picks`] lists its rows in display
 //! order, and both the keys and the painted rows take their model from it.
@@ -335,6 +335,9 @@ pub(super) struct ModelMenu {
     /// projection arrives so a draft's button does not vanish once its
     /// Session is created.
     team_target: Option<(String, bool)>,
+    /// Ultracode of the shown Session; `None` hides its button.
+    ultracode: Option<bool>,
+    pub(super) ultracode_change: super::ultracode::Change,
     disable: Option<Disable>,
     /// How high the page gets, while the keyboard of a phone still closes over the
     /// picker, or zero.
@@ -440,7 +443,9 @@ struct View<'a> {
     option: Option<&'a ModelOption>,
     /// The open list: favourites, then one section per provider.
     sections: Vec<Section>,
+    /// `None` in a chat with Claude, which has `ultracode` in its place.
     team: Option<bool>,
+    ultracode: Option<bool>,
     team_selectable: bool,
 }
 
@@ -469,12 +474,18 @@ impl<'a> View<'a> {
         } else {
             Vec::new()
         };
+        let claude = model.provider == super::claude_context::PROVIDER;
+        let offered = claude
+            && option
+                .and_then(|option| option.reasoning.as_ref())
+                .is_some_and(|info| super::ultracode::offered(info.efforts.iter().map(|effort| effort.id.as_str())));
         Some(Self {
             model,
             catalog,
             option,
             sections,
-            team: menu.team,
+            team: menu.team.filter(|_| !claude),
+            ultracode: menu.ultracode.filter(|_| offered),
             team_selectable: menu.team_selectable,
         })
     }
@@ -832,9 +843,10 @@ pub(super) fn chip(
     // The shortcut beside the chip already shows the speed.
     let fast = fast && shortcut.is_none();
     let team = view.team == Some(true);
+    let ultracode = view.ultracode == Some(true);
     let space = space
         - if fast { 17.0 } else { 0.0 }
-        - if team { 18.0 } else { 0.0 }
+        - if team || ultracode { 18.0 } else { 0.0 }
         - if shortcut.is_some() { 60.0 } else { 0.0 };
     // The side padding, the chevron and a gap before each item but the first.
     let wanted = 12.0
@@ -931,6 +943,13 @@ pub(super) fn chip(
                 .flex_none()
                 .path("picker/teamwork.svg")
                 .text_color(p.alias_brand_primary_new_colorprimary_new_color),
+        ))
+        .child(motion::row_mark(
+            "composer-ultracode-mark",
+            ultracode,
+            14.0,
+            4.0,
+            super::ultracode::mark().text_color(p.alias_brand_primary_new_colorprimary_new_color),
         ))
         .child(motion::turning_chevron(
             "composer-model",
@@ -1494,7 +1513,7 @@ fn scroller(state: &ModelMenu, height: f32, rows: Vec<AnyElement>, cx: &App) -> 
         .into_any_element()
 }
 
-/// The toolbar (speed, options, teamwork) and the effort
+/// The toolbar (speed, options, teamwork or ultracode) and the effort
 /// slider of a model with reasoning levels.
 fn controls(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -> Option<AnyElement> {
     let p = cx.theme().palette;
@@ -1505,6 +1524,10 @@ fn controls(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -
         .unwrap_or_default();
     if view.team.is_some() {
         tools.push(team_button(view, state, hero, cx));
+    }
+    if let Some(enabled) = view.ultracode {
+        let idle = !state.ultracode_change.saving() && view.team_selectable;
+        tools.push(super::ultracode::button(enabled, idle, hero, cx));
     }
     if levels.is_empty() && tools.is_empty() {
         return None;
@@ -1616,6 +1639,7 @@ impl Hero {
             quota: self.quota.clone(),
             codex: self.turn.codex_picker.clone(),
             team: self.team_mode(),
+            ultracode: self.ultracode_mode(),
             // A draft has no projections yet; `choose_team` creates its
             // Session and applies the choice once it exists.
             team_selectable: self.turn.session.is_none()

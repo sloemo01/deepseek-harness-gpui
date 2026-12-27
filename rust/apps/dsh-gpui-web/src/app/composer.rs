@@ -339,6 +339,8 @@ pub(super) struct Turn {
     pub(super) codex_picker: super::codex::picker::Picker,
     /// Agent teamwork chosen before the Session exists.
     pub(super) pending_team: Option<bool>,
+    /// Ultracode chosen before the Session exists.
+    pub(super) pending_ultracode: Option<bool>,
     /// `session/selectModel` calls in flight; a queued prompt waits for them.
     pub(super) selecting_model: usize,
     queued: Option<String>,
@@ -436,6 +438,7 @@ impl Turn {
             pending_model: None,
             codex_picker: Default::default(),
             pending_team: None,
+            pending_ultracode: None,
             selecting_model: 0,
             queued: None,
             opening_request: None,
@@ -1554,6 +1557,10 @@ impl Hero {
                         if let Some(enabled) = super::model_menu::team_on_create(pending, reused, default) {
                             this.save_team(session.session_id.clone(), enabled, pending.is_some(), window, cx);
                         }
+                        let pending = this.turn.pending_ultracode.take();
+                        if let Some(enabled) = super::model_menu::team_on_create(pending, reused, false) {
+                            this.save_ultracode(session.session_id.clone(), enabled, window, cx);
+                        }
                         this.start_uploads(window, cx);
                         this.watch_terminals(session.session_id.clone(), window, cx);
                         this.follow_session(session.session_id, window, cx);
@@ -1905,6 +1912,7 @@ impl Hero {
             || self.turn.codex_picker.saving
             || self.permission.saving.is_some()
             || self.team_saving()
+            || self.ultracode_saving()
         {
             return;
         }
@@ -2059,6 +2067,7 @@ impl Hero {
         self.turn.pending_plus_menu = false;
         self.turn.pending_model = None;
         self.turn.pending_team = None;
+        self.turn.pending_ultracode = None;
         self.permission.reset();
         self.turn.submission_phase = InputPhase::Plain;
         // A refused message leaves the running turn as it is.
@@ -2223,6 +2232,7 @@ impl Hero {
                         }
                         let team = values.agent_team.as_ref().map(|team| team.enabled);
                         this.settle_team_target(team, !this.turn.projections_dirty);
+                        this.settle_ultracode(values.claude_ultracode, !this.turn.projections_dirty);
                         *this.turn.projections.borrow_mut() = values;
                         this.sync_action_cards(cx);
                         this.sync_timeline(window, cx);

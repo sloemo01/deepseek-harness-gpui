@@ -2,7 +2,7 @@
 //! `claude -p --input-format stream-json --output-format stream-json`, one JSON
 //! value per line.
 
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::serde_json::{Map, Value, json};
 
 /// One message of Claude Code that a chat acts on.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +68,8 @@ pub struct Ask {
     pub tool: String,
     pub call: String,
     pub input: Value,
+    /// What the call does, as Claude Code puts it.
+    pub about: Option<String>,
     /// Permission changes that would spare the next question of this kind.
     pub suggestions: Vec<Value>,
     /// The answer may count for the whole session.
@@ -131,9 +133,11 @@ pub struct AgentNotice {
     pub call: String,
     /// What Claude calls it. Only the first notice says it.
     pub title: String,
-    /// What one of Claude's own agents was asked. `None` for a command. Only the
-    /// first notice says it.
+    /// What one of Claude's own agents was asked. `None` for a command or a
+    /// workflow. Only the first notice says it.
     pub prompt: Option<String>,
+    /// It runs agents after a plan that Claude wrote. Only the first notice says it.
+    pub workflow: bool,
     /// Claude does not wait for it.
     pub background: bool,
     /// `None` while it works.
@@ -457,6 +461,7 @@ fn agent(message: &Value, done: Option<AgentDone>) -> AgentNotice {
         call: text(&message["tool_use_id"]),
         title: text(&message["description"]),
         prompt: (message["task_type"] == "local_agent").then(|| text(&message["prompt"])),
+        workflow: message["task_type"] == "local_workflow",
         background: message["is_backgrounded"] != false,
         done,
     }
@@ -478,6 +483,7 @@ fn ask(message: &Value) -> Received {
         tool: text(&request["tool_name"]),
         call: text(&request["tool_use_id"]),
         input: request["input"].clone(),
+        about: request["description"].as_str().map(str::to_owned),
         suggestions: list(&request["permission_suggestions"]),
         standing: request["suppress_always_allow_rule"] != true,
         agent: request["agent_id"].as_str().map(str::to_owned),
@@ -647,8 +653,16 @@ pub fn stop_task(request: &str, id: &str) -> Value {
     control(request, json!({ "subtype": "stop_task", "task_id": id }))
 }
 
-pub fn set_effort(request: &str, effort: &str) -> Value {
-    set_settings(request, json!({ "effortLevel": effort }))
+/// Changes how hard Claude works. Without `ultracode`, a new `effort` turns it off.
+pub fn set_effort(request: &str, effort: Option<&str>, ultracode: Option<bool>) -> Value {
+    let mut settings = Map::new();
+    if let Some(effort) = effort {
+        settings.insert("effortLevel".to_owned(), effort.into());
+    }
+    if let Some(ultracode) = ultracode {
+        settings.insert("ultracode".to_owned(), ultracode.into());
+    }
+    set_settings(request, settings.into())
 }
 
 /// Changes the settings that count for this run of Claude Code only. Those that

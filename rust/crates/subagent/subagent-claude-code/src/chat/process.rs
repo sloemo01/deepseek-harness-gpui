@@ -64,6 +64,8 @@ pub struct Start {
     pub conversation: Conversation,
     pub model: String,
     pub effort: Option<String>,
+    /// `None` leaves it to the person's own settings.
+    pub ultracode: Option<bool>,
     pub permission_mode: String,
     /// The name of a tool server of the host. Its messages arrive as
     /// [`Received::ToolServer`], and its tools run without a question.
@@ -90,6 +92,9 @@ impl Start {
         }
         if let Some(effort) = &self.effort {
             options["effort"] = json!(effort);
+        }
+        if let Some(ultracode) = self.ultracode {
+            options["settings"] = json!({ "ultracode": ultracode });
         }
         match &self.conversation {
             Conversation::None | Conversation::Once => {

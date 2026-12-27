@@ -551,6 +551,28 @@ fn task_summary(block: &ToolCallBlock) -> String {
         .unwrap_or_default()
 }
 
+/// What a workflow says it does. DSH's own tool has that in an argument, that
+/// of Claude Code in the literal `meta` at the start of the script.
+fn workflow_about(args: &serde_json::Map<String, Value>) -> Option<String> {
+    if let Some(about) = args.get("meta").and_then(|meta| meta["description"].as_str()) {
+        return Some(about.to_owned());
+    }
+    let (_, meta) = args.get("script")?.as_str()?.split_once("meta")?;
+    let (_, rest) = meta.split_once("description")?;
+    let (_, value) = rest.split_once(':')?;
+    let mut value = value.trim_start().chars();
+    let quote = value.next().filter(|sign| "'\"`".contains(*sign))?;
+    let mut about = String::new();
+    while let Some(sign) = value.next() {
+        match sign {
+            '\\' => about.extend(value.next()),
+            _ if sign == quote => return Some(about).filter(|about| !about.is_empty()),
+            _ => about.push(sign),
+        }
+    }
+    None
+}
+
 /// Size of the text an edit or write carries, rounded up.
 fn kilobytes(block: &ToolCallBlock) -> Option<usize> {
     let lengths: Vec<usize> = ["content", "old_string", "new_string", "input"]
@@ -802,6 +824,12 @@ impl View {
                     details.expanded_summary = Some(row.summary.clone());
                 }
             }
+            "workflow" => {
+                let args = parsed_tool_call(block).map(|(_, args)| args);
+                if let Some(about) = args.as_ref().and_then(workflow_about) {
+                    row.summary = about;
+                }
+            }
             "wait_agent" => {
                 if let Some(summary) = row
                     .details
@@ -1047,6 +1075,31 @@ mod tests {
             },
         );
         View::derive(&call.0, None, "en", &keys, None)
+    }
+
+    #[test]
+    fn a_workflow_says_what_it_does_and_not_how_its_script_begins() {
+        let summary = |args: Value| {
+            let call = ToolCall::started("c1", "workflow", &args.to_string(), None, None);
+            View::derive(&call.0, None, "en", &keys, None).summary
+        };
+        let script = r#"export const meta = {
+  name: 'look',
+  description: 'Look at the parser\'s errors',
+}
+phase('Look')"#;
+        assert_eq!(
+            summary(serde_json::json!({ "script": script })),
+            "Look at the parser's errors"
+        );
+        let own = serde_json::json!({
+            "script": "phase('Look')", "meta": { "name": "look", "description": "Look around" },
+        });
+        assert_eq!(summary(own), "Look around");
+        // A saved workflow is called by its name.
+        assert_eq!(summary(serde_json::json!({ "name": "review" })), "review");
+        let without = serde_json::json!({ "script": "phase('Look')\nmore" });
+        assert_eq!(summary(without), "phase('Look')");
     }
 
     #[test]

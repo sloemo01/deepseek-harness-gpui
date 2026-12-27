@@ -80,10 +80,11 @@ pub const PROVIDER_LOGOS: &[(&str, &[u8])] = &[
     ("providers/zhipu.svg", include_bytes!("../assets/providers/zhipu.svg")),
 ];
 
-/// Model picker glyphs from the picker design: the teamwork mark and the
-/// favourite star, drawn as masks in the text colour.
+/// Model picker glyphs from the picker design: the marks of teamwork and
+/// ultracode and the favourite star, drawn as masks in the text colour.
 pub const PICKER_ICONS: &[(&str, &[u8])] = &[
     ("picker/teamwork.svg", include_bytes!("../assets/picker/teamwork.svg")),
+    ("picker/ultracode.svg", include_bytes!("../assets/picker/ultracode.svg")),
     ("picker/bolt.svg", include_bytes!("../assets/picker/bolt.svg")),
     ("picker/bolt-filled.svg", include_bytes!("../assets/picker/bolt-filled.svg")),
     ("picker/star.svg", include_bytes!("../assets/picker/star.svg")),
