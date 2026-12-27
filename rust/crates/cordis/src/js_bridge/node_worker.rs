@@ -18602,7 +18602,10 @@ async function handleInvokeAuthorizationFlow(params) {
   if (!flow) throw new Error(`unknown authorization flow ${callbackId}: the registering plugin has been disposed`);
   const controller = new AbortController();
   if (invocationId) activeInvocations.set(invocationId, controller);
-  const call = (op, extra) => hostServiceCall(`authorization/session/${op}`, { sessionId, ...extra });
+  // The Host answers each call on its own, so a later one could overtake a
+  // notice. The next call waits until the Host has taken the notice.
+  let told = Promise.resolve();
+  const call = (op, extra) => told.then(() => hostServiceCall(`authorization/session/${op}`, { sessionId, ...extra }));
   const session = {
     method,
     signal: controller.signal,
@@ -18610,7 +18613,7 @@ async function handleInvokeAuthorizationFlow(params) {
       return call('commit', { record: sanitizeJson(record) }).then(() => undefined);
     },
     notify(notice) {
-      call('notify', { notice: sanitizeJson(notice) }).catch(() => undefined);
+      told = call('notify', { notice: sanitizeJson(notice) }).catch(() => undefined);
     },
     prompt(prompt) {
       return call('prompt', { prompt: sanitizeJson(prompt) });

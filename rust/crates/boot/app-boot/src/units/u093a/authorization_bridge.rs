@@ -22,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialRecord};
 use dsh_prelude::serde_json::{self, Value, json};
 use dsh_prelude::tokio::sync::{mpsc, oneshot};
+use dsh_prelude::tokio::task::JoinHandle;
 
 const PREFIX: &str = "authorization/";
 
@@ -134,6 +135,7 @@ impl AuthorizationBridgeHandler {
                     bridge: self.bridge.clone(),
                     notify_id: str_param(&params, "notifyId")?.to_owned(),
                     prompt_id: str_param(&params, "promptId")?.to_owned(),
+                    told: Mutex::new(None),
                 });
                 let outcome = service.begin(key, method, interaction, Some(token)).await;
                 self.begins
@@ -247,6 +249,9 @@ struct JsInteraction {
     bridge: Weak<NodeJsBridge>,
     notify_id: String,
     prompt_id: String,
+    /// The last notice on its way to the plugin. What follows waits for it, so
+    /// a question never arrives before the notice that explains it.
+    told: Mutex<Option<JoinHandle<()>>>,
 }
 
 #[dsh_prelude::async_trait]
@@ -257,11 +262,16 @@ impl AuthorizationInteraction for JsInteraction {
         };
         let fn_id = self.notify_id.clone();
         let notice = serde_json::to_value(notice).map_err(|error| error.to_string())?;
-        dsh_prelude::tokio::spawn(async move {
+        let mut told = self.told.lock().expect("sign-in notice poisoned");
+        let earlier = told.take();
+        *told = Some(dsh_prelude::tokio::spawn(async move {
+            if let Some(earlier) = earlier {
+                let _ = earlier.await;
+            }
             let _ = bridge
                 .call_worker_function(&fn_id, vec![notice], Some(std::time::Duration::from_secs(10)))
                 .await;
-        });
+        }));
         Ok(())
     }
 
@@ -271,6 +281,10 @@ impl AuthorizationInteraction for JsInteraction {
         })?;
         let prompt = serde_json::to_value(prompt)
             .map_err(|error| AuthorizationError::new(error.to_string(), "PROMPT_FAILED"))?;
+        let told = self.told.lock().expect("sign-in notice poisoned").take();
+        if let Some(told) = told {
+            let _ = told.await;
+        }
         match bridge.call_worker_function(&self.prompt_id, vec![prompt], None).await {
             Ok(Value::String(answer)) => Ok(answer),
             Ok(other) => Err(AuthorizationError::new(
@@ -412,6 +426,7 @@ fn from_json<T: serde::de::DeserializeOwned>(value: Option<&Value>, what: &str) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_cordis::js_bridge::{EvalScope, EvalValue, JsPluginSpec};
     use dsh_cordis::{Context, Plugin};
     use dsh_credentials_credentials_local::units::u005b::{Config, LocalCredentialProvider};
 
@@ -428,6 +443,79 @@ mod tests {
             *self.1.lock().unwrap() = Some(ctx.weak_services());
             Ok(())
         }
+    }
+
+    /// A plugin's sign-in shows its notices before the question that follows
+    /// them, each time.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_question_never_overtakes_the_notices_before_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let credentials = LocalCredentialProvider::open(Config {
+            path: Some(temp.path().join("credentials.yaml").display().to_string()),
+            dsh_home: Some(temp.path().display().to_string()),
+            watch: Some(false),
+            debounce_ms: None,
+        })
+        .await
+        .expect("local credentials open");
+        let service = Arc::new(AuthorizationService::new(Arc::new(credentials)));
+        let mut runtime = dsh_cordis::Runtime::new();
+        let provider = ProvideAuthorization(service, Mutex::new(None));
+        runtime.mount(&provider).await.unwrap();
+        let bridge = Arc::new(NodeJsBridge::default());
+        bridge.add_host_service_handler(Arc::new(AuthorizationBridgeHandler::new(
+            provider.1.lock().unwrap().clone().unwrap(),
+            Arc::downgrade(&bridge),
+        )));
+        std::fs::write(
+            temp.path().join("steps.mjs"),
+            r#"
+export const inject = ['authorization'];
+export function apply(ctx) {
+  const key = 'probe/steps';
+  ctx.authorization.registerFlow({
+    key, label: 'Steps', methods: [{ id: 'token', label: 'Token' }],
+    async run(session) {
+      session.notify({ message: 'first' });
+      session.notify({ message: 'second' });
+      const code = await session.prompt({ kind: 'text', message: 'code' });
+      await session.commit({ kind: 'grant', payload: { code } });
+    },
+  });
+  globalThis.seen = [];
+  (async () => {
+    for (let round = 0; round < 60; round++) {
+      const shown = [];
+      await ctx.authorization.begin({ key, interaction: {
+        notify: (notice) => { shown.push(notice.message); },
+        prompt: async (prompt) => { shown.push(prompt.message); return 'x'; },
+      } });
+      globalThis.seen.push(shown.join(' '));
+    }
+  })().catch((error) => { globalThis.seen = [String(error)]; }).finally(() => { globalThis.finished = true; });
+}
+"#,
+        )
+        .unwrap();
+        let mut scope = EvalScope::new();
+        scope.service_names.push("authorization".into());
+        let spec = JsPluginSpec::new("steps", "./steps.mjs")
+            .with_base_url(temp.path().to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &scope).await.unwrap();
+        let read = async |expression: &str| bridge.eval_expression(expression, &EvalScope::new()).await.unwrap();
+        let finished = async {
+            while read("globalThis.finished === true").await != EvalValue::Value(json!(true)) {
+                dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        };
+        dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(30), finished)
+            .await
+            .expect("every sign-in ends");
+        assert_eq!(read("globalThis.seen.length").await, EvalValue::Value(json!(60)));
+        assert_eq!(
+            read("[...new Set(globalThis.seen)]").await,
+            EvalValue::Value(json!(["first second code"])),
+        );
     }
 
     /// A flow whose runner lived in a worker that exited is withdrawn from
