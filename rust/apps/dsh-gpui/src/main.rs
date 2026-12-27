@@ -5164,7 +5164,10 @@ impl HarnessShell {
                 }
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
                 // The native shell sets no prompt suggestion, so Tab never offers one.
-                InputBarEvent::AcceptSuggestion(_) => {}
+                InputBarEvent::AcceptSuggestion(_)
+                | InputBarEvent::Voice
+                | InputBarEvent::PointerEntered
+                | InputBarEvent::CancelActivity => {}
             },
         );
 
@@ -5793,7 +5796,7 @@ impl HarnessShell {
                 this.pending_trajectory_inspect_call_id = None;
                 this.trajectory_table.update(cx, |table, cx| {
                     let mut snapshot = table.snapshot().clone();
-                    snapshot.inspect_call_id = None;
+                    snapshot.inspect_target = None;
                     table.update_snapshot(snapshot, cx);
                 });
                 cx.notify();
@@ -8489,6 +8492,7 @@ impl HarnessShell {
             | AccountCommand::HoldQuota
             | AccountCommand::ReleaseQuota
             | AccountCommand::DismissQuota
+            | AccountCommand::UseOnPhone
             | AccountCommand::Track { .. } => {}
             AccountCommand::CompleteModelOnboarding => {
                 self.persist_setting("ui-settings-account", "modelOnboarding", json!(false));
@@ -9752,7 +9756,7 @@ impl HarnessShell {
         self.sync_live_trajectory(cx);
         self.trajectory_table.update(cx, |table, cx| {
             let mut snapshot = table.snapshot().clone();
-            snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+            snapshot.inspect_target = self.pending_trajectory_inspect_call_id.as_deref().map(Into::into);
             table.update_snapshot(snapshot, cx);
         });
         cx.notify();
@@ -9767,7 +9771,7 @@ impl HarnessShell {
             table.update_snapshot(
                 TrajectoryTableSnapshot {
                     turns,
-                    inspect_call_id: self.pending_trajectory_inspect_call_id.clone(),
+                    inspect_target: self.pending_trajectory_inspect_call_id.as_deref().map(Into::into),
                     string_wrapping_default: true,
                     ..TrajectoryTableSnapshot::default()
                 },
@@ -19253,7 +19257,6 @@ impl HarnessShell {
             uploads_pending: composer_uploads_pending,
             uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
             notice: None,
-            toast: None,
             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
             suggestion: None,
             suggestion_hint: Default::default(),
@@ -19266,6 +19269,7 @@ impl HarnessShell {
             text_input_min_height: 0.0,
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
+            ..Default::default()
         };
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
@@ -21428,7 +21432,7 @@ impl Render for HarnessShell {
             .account_ui
             .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
         root.child(account_overlay)
-            .child(dsh_ui_prelude::hint::overlay(false))
+            .child(dsh_ui_prelude::hint::overlay())
     }
 }
 

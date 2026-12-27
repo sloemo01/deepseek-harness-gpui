@@ -795,6 +795,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: subagent_card::ENTRY_ID.into(),
                     label: label(subagent_card::locales::lookup, "subagentTitle"),
+                    icon: None,
                 },
             ));
         }
@@ -804,6 +805,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: web_search_card::ENTRY_ID.into(),
                     label: label(web_search_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -813,6 +815,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: agent_loop_card::NAMESPACE.into(),
                     label: label(agent_loop_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -824,6 +827,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: shell_card::ENTRY_ID.into(),
                     label: label(shell_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
