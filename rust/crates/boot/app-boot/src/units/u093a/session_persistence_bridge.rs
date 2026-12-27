@@ -558,6 +558,9 @@ impl Plugin for SessionPersistenceBridgeProvider {
             },
         ));
         self.bridge.add_host_service_handler(Arc::new(
+            super::agent_plane_bridge::ApprovalPolicyBridgeHandler(ctx.weak_services()),
+        ));
+        self.bridge.add_host_service_handler(Arc::new(
             super::deepseek_auth_bridge::DeepSeekAuthBridgeHandler(ctx.weak_services()),
         ));
         self.bridge.add_host_service_handler(Arc::new(
