@@ -1,6 +1,6 @@
 //! Browser implementations of the platform API.
 
-use wasm_bindgen::{JsCast as _, JsValue};
+use wasm_bindgen::{JsCast as _, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
 pub(crate) use gpui_platform::web::{
@@ -503,6 +503,49 @@ pub(crate) fn home_screen() -> bool {
     media_matches("(display-mode: standalone)")
 }
 
+/// Ends after `ms` milliseconds.
+pub(crate) async fn sleep_ms(ms: i32) {
+    let wait = js_sys::Promise::new(&mut |done, _| {
+        if let Some(window) = web_sys::window() {
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&done, ms);
+        }
+    });
+    let _ = JsFuture::from(wait).await;
+}
+
+/// Whether the browser shows none of this page, as in a tab behind another.
+pub(crate) fn page_hidden() -> bool {
+    web_sys::window().and_then(|window| window.document()).is_some_and(|document| document.hidden())
+}
+
+/// Reports from [`watch_page`]; they end when this is dropped.
+pub(crate) struct PageWatch {
+    window: web_sys::Window,
+    document: web_sys::Document,
+    listener: Closure<dyn FnMut()>,
+}
+
+impl Drop for PageWatch {
+    fn drop(&mut self) {
+        let callback = self.listener.as_ref().unchecked_ref();
+        let _ = self.window.remove_event_listener_with_callback("focus", callback);
+        let _ = self.document.remove_event_listener_with_callback("visibilitychange", callback);
+    }
+}
+
+/// Tell `seen` whether the page is hidden, each time that changes and each time
+/// the browser window gets the focus.
+pub(crate) fn watch_page(mut seen: impl FnMut(bool) + 'static) -> Option<PageWatch> {
+    let window = web_sys::window()?;
+    let document = window.document()?;
+    let page = document.clone();
+    let listener = Closure::<dyn FnMut()>::new(move || seen(page.hidden()));
+    let callback = listener.as_ref().unchecked_ref();
+    let _ = window.add_event_listener_with_callback("focus", callback);
+    let _ = document.add_event_listener_with_callback("visibilitychange", callback);
+    Some(PageWatch { window, document, listener })
+}
+
 /// Whether a WebSocket to `url` opens within a few seconds.
 pub(crate) async fn opens_socket(url: &str) -> bool {
     const PATIENCE_MS: i32 = 4000;
@@ -552,6 +595,14 @@ pub(crate) async fn frame_rate() -> Option<f64> {
 pub(crate) fn open_url(url: &str) {
     if let Some(window) = web_sys::window() {
         let _ = window.open_with_url_and_target(url, "_blank");
+    }
+}
+
+/// Open an external URL in a new browser tab that cannot reach this page and is
+/// not told its address.
+pub(crate) fn open_url_apart(url: &str) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer");
     }
 }
 

@@ -1,5 +1,6 @@
 //! The boards of a page are its Host's. A page follows the board of the chat it
 //! shows and sends what the user does there, one act after the other.
+use crate::platform;
 use crate::transport::{self, Mux};
 use dsh_experimental_codex_sketch::{Act, Document, Error, Mirror, RunState, View, learn, unpack_all, wanted};
 use futures::{StreamExt as _, channel::{mpsc, oneshot}};
@@ -80,7 +81,7 @@ impl Board {
             lost: Cell::new(false),
             acts,
         });
-        wasm_bindgen_futures::spawn_local(Self::work(Arc::downgrade(&board), queue));
+        platform::spawn_local(Self::work(Arc::downgrade(&board), queue));
         board
     }
     /// Whether the Host has told of the board.
@@ -144,13 +145,8 @@ impl Board {
         self.lost.set(true);
         self.show();
         let board = Arc::downgrade(self);
-        wasm_bindgen_futures::spawn_local(async move {
-            let wait = js_sys::Promise::new(&mut |done, _| {
-                if let Some(window) = web_sys::window() {
-                    let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&done, RETRY_MS);
-                }
-            });
-            let _ = wasm_bindgen_futures::JsFuture::from(wait).await;
+        platform::spawn_local(async move {
+            platform::sleep_ms(RETRY_MS).await;
             if let Some(board) = board.upgrade().filter(|board| board.watch.borrow().is_none()) {
                 board.listen();
             }

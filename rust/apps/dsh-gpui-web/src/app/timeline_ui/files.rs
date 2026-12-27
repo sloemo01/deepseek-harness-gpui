@@ -159,74 +159,12 @@ pub(super) fn choose(language: &str, cx: &mut App) -> impl Future<Output = Selec
 #[cfg(target_arch = "wasm32")]
 mod browser {
     use super::*;
-    use futures::channel::oneshot;
-    use wasm_bindgen::{JsCast, closure::Closure};
-    use web_sys::{Event, HtmlInputElement};
-
-    // Own both event listeners through completion or task teardown. A new
-    // input each time means selecting the same file twice fires change twice.
-    struct Picker {
-        input: HtmlInputElement,
-        listener: Closure<dyn FnMut(Event)>,
-    }
-
-    impl Drop for Picker {
-        fn drop(&mut self) {
-            self.input.set_onchange(None);
-            let _ = self.input.remove_event_listener_with_callback(
-                "cancel",
-                self.listener.as_ref().unchecked_ref(),
-            );
-            self.input.remove();
-        }
-    }
-
-    fn open() -> Result<(Picker, oneshot::Receiver<bool>), Failure> {
-        let document = web_sys::window()
-            .and_then(|window| window.document())
-            .ok_or(Failure::Read)?;
-        let input = document
-            .create_element("input")
-            .map_err(|_| Failure::Read)?
-            .dyn_into::<HtmlInputElement>()
-            .map_err(|_| Failure::Read)?;
-        input.set_type("file");
-        input.set_accept(".json,application/json");
-        input.set_multiple(false);
-        input.set_hidden(true);
-        let (send, receive) = oneshot::channel();
-        let mut send = Some(send);
-        let listener = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
-            if let Some(send) = send.take() {
-                let _ = send.send(event.type_() == "change");
-            }
-        });
-        let picker = Picker { input, listener };
-        let callback = picker.listener.as_ref().unchecked_ref();
-        picker.input.set_onchange(Some(callback));
-        picker
-            .input
-            .add_event_listener_with_callback("cancel", callback)
-            .map_err(|_| Failure::Read)?;
-        document
-            .body()
-            .ok_or(Failure::Read)?
-            .append_child(&picker.input)
-            .map_err(|_| Failure::Read)?;
-        picker.input.click();
-        Ok((picker, receive))
-    }
 
     pub(super) fn choose() -> impl Future<Output = Result<Option<(String, String)>, Failure>> {
-        let opened = open(); // must run synchronously under the user's gesture
+        // Must run synchronously under the user's gesture.
+        let opened = platform::pick_file(".json,application/json");
         async move {
-            let (picker, result) = opened?;
-            if !result.await.map_err(|_| Failure::Read)? {
-                return Ok(None);
-            }
-            let file = picker.input.files().and_then(|files| files.get(0));
-            drop(picker);
-            let Some(file) = file else {
+            let Some(file) = opened.ok_or(Failure::Read)?.await else {
                 return Ok(None);
             };
             // A browser File is an immutable Blob. Check its size before ever

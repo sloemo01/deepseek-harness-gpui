@@ -28,7 +28,7 @@ struct Archive {
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone)]
 struct Archive {
-    file: web_sys::File,
+    file: crate::platform::File,
     metadata: ImportFile,
 }
 
@@ -426,58 +426,37 @@ async fn request_import(
     archive: Option<Archive>, client: Value, workspace: String, mut progress: mpsc::Sender<UploadProgress>, cancel: UploadCancellation,
 ) -> UploadAnswer {
     use dsh_experimental_deepseek_chat_import::units::u071c::{CANCELLED, CONNECTION_FAILED, NdjsonAnswerParser};
-    use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-    use web_sys::{XmlHttpRequest, ProgressEvent};
-    let result: Result<UploadAnswer, JsValue> = async {
-        let xhr = XmlHttpRequest::new()?;
-        let upload = xhr.upload()?;
-        let mut sender = progress.clone();
-        let report = Closure::<dyn FnMut(ProgressEvent)>::new(move |event: ProgressEvent| {
-            if event.length_computable() && event.total() > 0.0 {
-                let _ = sender.try_send(UploadProgress::Uploading { fraction: event.loaded() / event.total() });
-            }
-        });
-        let path = if archive.is_some() {
-            let params = web_sys::UrlSearchParams::new()?;
-            params.append("workspaceId", &workspace);
-            format!("api/deepseek-chat-import/archive?{}", params.to_string())
-        } else { "api/deepseek-chat-import/account".into() };
-        xhr.open_with_async("POST", &path, true)?;
-        xhr.set_request_header("content-type", if archive.is_some() { "application/octet-stream" } else { "application/json" })?;
-        let (tx, rx) = oneshot::channel();
-        let mut tx = Some(tx);
-        let end = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| { if let Some(tx) = tx.take() { let _ = tx.send(()); } });
-        let parser = std::rc::Rc::new(std::cell::RefCell::new(NdjsonAnswerParser::default()));
-        let read = {
-            let xhr = xhr.clone(); let parser = parser.clone(); let mut parsed: usize = 0;
-            move || {
-                if let Ok(Some(text)) = xhr.response_text() {
-                    let mut parser = parser.borrow_mut();
-                    let previous = parser.progress_revision();
-                    parser.push_bytes(&text.as_bytes()[parsed.min(text.len())..]);
-                    parsed = text.len();
-                    if previous != parser.progress_revision() && let Some(step) = parser.progress { let _ = progress.try_send(step); }
-                }
-            }
-        };
-        let read = std::rc::Rc::new(std::cell::RefCell::new(read));
-        let on_progress = { let read = read.clone(); Closure::<dyn FnMut(ProgressEvent)>::new(move |_| (read.borrow_mut())()) };
-        xhr.set_onprogress(Some(on_progress.as_ref().unchecked_ref()));
-        xhr.set_onloadend(Some(end.as_ref().unchecked_ref()));
-        let sent = if let Some(archive) = archive {
-            upload.set_onprogress(Some(report.as_ref().unchecked_ref()));
-            xhr.send_with_opt_blob(Some(&archive.file))
-        } else { xhr.send_with_opt_str(Some(&json!({"workspaceId":workspace,"client":client}).to_string())) };
-        if sent.is_ok() && matches!(futures::future::select(rx, Box::pin(cancel.wait())).await, futures::future::Either::Right(_)) { let _ = xhr.abort(); }
-        xhr.set_onprogress(None); xhr.set_onloadend(None); upload.set_onprogress(None);
-        sent?;
-        if cancel.is_cancelled() { return Ok(UploadAnswer::transport(CANCELLED)); }
-        if xhr.status()? != 200 { return Ok(UploadAnswer::transport(format!("HTTP {}",xhr.status()?))); }
-        (read.borrow_mut())();
-        let answer = parser.borrow_mut().finish();
-        Ok(answer)
-    }.await;
-    result.unwrap_or_else(|_| UploadAnswer::transport(CONNECTION_FAILED))
+    use crate::platform::{PostBody, post};
+    let mut sender = progress.clone();
+    let sent = move |fraction| { let _ = sender.try_send(UploadProgress::Uploading { fraction }); };
+    let parser = std::rc::Rc::new(std::cell::RefCell::new(NdjsonAnswerParser::default()));
+    let read = {
+        let parser = parser.clone();
+        let mut parsed = 0;
+        move |text: &str| {
+            let mut parser = parser.borrow_mut();
+            let previous = parser.progress_revision();
+            parser.push_bytes(&text.as_bytes()[parsed.min(text.len())..]);
+            parsed = text.len();
+            if previous != parser.progress_revision() && let Some(step) = parser.progress { let _ = progress.try_send(step); }
+        }
+    };
+    let status = match archive {
+        Some(archive) => {
+            let query = [("workspaceId", workspace.as_str())];
+            post("api/deepseek-chat-import/archive", &query, PostBody::File(archive.file), sent, read, cancel.wait()).await
+        }
+        None => {
+            let body = PostBody::Json(json!({"workspaceId":workspace,"client":client}).to_string());
+            post("api/deepseek-chat-import/account", &[], body, sent, read, cancel.wait()).await
+        }
+    };
+    match status {
+        None => UploadAnswer::transport(CONNECTION_FAILED),
+        Some(_) if cancel.is_cancelled() => UploadAnswer::transport(CANCELLED),
+        Some(200) => parser.borrow_mut().finish(),
+        Some(status) => UploadAnswer::transport(format!("HTTP {status}")),
+    }
 }
 
 #[cfg(test)]

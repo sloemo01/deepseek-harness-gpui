@@ -221,10 +221,7 @@ fn open_page(url: &str, cx: &mut App) {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = cx;
-        if let Some(window) = web_sys::window() {
-            let _ =
-                window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer");
-        }
+        crate::platform::open_url_apart(url);
     }
 }
 

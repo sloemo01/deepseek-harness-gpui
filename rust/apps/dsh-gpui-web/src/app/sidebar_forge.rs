@@ -219,10 +219,7 @@ impl SidebarForge {
 impl Hero {
     pub(super) fn sync_sidebar_forge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(target_arch = "wasm32")]
-        if web_sys::window()
-            .and_then(|w| w.document())
-            .is_some_and(|doc| doc.hidden())
-        {
+        if crate::platform::page_hidden() {
             self.sidebar_visibility(true, cx);
         }
         let Some(generation) = self.sidebar_forge.subscribe() else {
