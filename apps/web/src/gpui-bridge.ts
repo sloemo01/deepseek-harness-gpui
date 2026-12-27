@@ -21,7 +21,7 @@ import { createPortal } from 'react-dom'
 import { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import * as modulesClient from '@deepseek-ai/dsh-client-modules/client'
-import type { ClientModuleLoaderTarget, WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
+import type { ClientBundleRegistration, WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
 import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
@@ -363,10 +363,7 @@ function SettingsOutlet({ renderSlot }: OutletProps): ReactNode {
 
 /** Registered `settings.section` entries as navigation rows. */
 function sectionRows(ctx: Context): SectionRow[] {
-  const entries = (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section' as never) as unknown as {
-    options: { id?: string; order?: number; label?: string | (() => string) }
-  }[]
-  return entries
+  return (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section' as never)
     .map(({ options }) => ({
       id: options.id ?? '',
       label: typeof options.label === 'function' ? options.label() : options.label ?? options.id ?? '',
@@ -374,11 +371,6 @@ function sectionRows(ctx: Context): SectionRow[] {
     }))
     .filter(row => row.id !== '')
     .sort((a, b) => a.order - b.order)
-}
-
-interface PluginRegistration {
-  id: string
-  factory: unknown
 }
 
 type ModuleApply = (this: unknown, ctx: Context) => unknown
@@ -417,7 +409,7 @@ function wrapModuleContext(ctx: Context, module: string): Context {
 }
 
 /** Wrap a plugin export's apply path; Loader accepts the same object shape with one replaced function. */
-function wrapPluginExports(exports: unknown, module: string, seen = new WeakSet<object>()): unknown {
+function wrapPluginExports<T>(exports: T, module: string, seen = new WeakSet<object>()): T {
   const object = objectValue(exports)
   if (object === undefined || seen.has(object)) return exports
   seen.add(object)
@@ -429,23 +421,21 @@ function wrapPluginExports(exports: unknown, module: string, seen = new WeakSet<
     }
   }
   if ('default' in object) wrapped.default = wrapPluginExports(object.default, module, seen)
-  return wrapped
+  return wrapped as T
 }
 
 /** Wrap each market package factory; batch concatenation erases per-package script URLs in stack traces. */
-function wrapRegistration(registration: PluginRegistration, marketIds: ReadonlySet<string>): PluginRegistration {
+function wrapRegistration(registration: ClientBundleRegistration, marketIds: ReadonlySet<string>): ClientBundleRegistration {
   if (!marketIds.has(registration.id) || typeof registration.factory !== 'function') return registration
-  const factory = registration.factory as (require: unknown) => unknown
+  const { factory } = registration
   return {
     ...registration,
-    factory(require: unknown): unknown {
-      return wrapPluginExports(factory(require), registration.id)
-    },
+    factory: require => wrapPluginExports(factory(require), registration.id),
   }
 }
 
 /** Intercept live bundle registrations after the module system adopts the page-global facade. */
-function installProvenancePatch(graph: WebBootGraph): void {
+function markMarketRegistrations(graph: WebBootGraph): void {
   const marketIds = new Set(graph.entries.map(entry => entry.id).filter(id => !id.startsWith('@deepseek-ai/')))
   const load = registrationQueue.load.bind(registrationQueue)
   registrationQueue.load = registration => { load(wrapRegistration(registration, marketIds)) }
@@ -719,12 +709,12 @@ async function boot(ctx: Context): Promise<void> {
   const held = new Set([...deferral.inert, ...deferral.settings, ...deferral.idle])
   const graph = withoutHeld(slim.graph, held)
   const modules = createClientModuleSystem(
-    registrationQueue as unknown as ClientModuleLoaderTarget,
+    registrationQueue,
     { id: CLIENT_MODULES_ID, exports: modulesClient },
     { boot: graph, staticModules: getStaticModules() },
   )
   // Attribute every market half, held ones included, for when they wake.
-  installProvenancePatch(slim.graph)
+  markMarketRegistrations(slim.graph)
   await Promise.all(modules.manifest.plugins
     .filter(row => row.immediately)
     .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {
@@ -840,11 +830,11 @@ async function bootFullClient(ctx: Context): Promise<void> {
   installOverlayHitPush()
   const graph = await readGraph()
   const modules = createClientModuleSystem(
-    registrationQueue as unknown as ClientModuleLoaderTarget,
+    registrationQueue,
     { id: CLIENT_MODULES_ID, exports: modulesClient },
     { boot: graph, staticModules: getStaticModules() },
   )
-  installProvenancePatch(graph)
+  markMarketRegistrations(graph)
   await Promise.all(modules.manifest.plugins
     .filter(row => row.immediately)
     .map(row => modules.prefetch(row.id).catch((_prefetchError: unknown) => {

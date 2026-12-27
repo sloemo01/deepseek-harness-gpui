@@ -6,14 +6,14 @@
  * @module apps/web/src/gpui-bridge-queue
  */
 
-/** One queued bundle registration. */
-export interface QueuedRegistration { id: string; factory: unknown }
+import type { ClientModuleLoaderTarget } from '@deepseek-ai/dsh-client-modules/client'
 
 /** The queue-mode facade the module system adopts as its registration target. */
-export const registrationQueue = {
-  mode: 'queue' as string,
-  pendingQueue: [] as QueuedRegistration[],
-  load(registration: QueuedRegistration): void { this.pendingQueue.push(registration) },
+export const registrationQueue: ClientModuleLoaderTarget = {
+  mode: 'queue',
+  pendingQueue: [],
+  load(registration) { this.pendingQueue.push(registration) },
+  create() { throw new Error('plugin bridge: gpui-bridge.ts creates the module system') },
 }
 
 ;(globalThis as { __ModuleLoader__?: unknown }).__ModuleLoader__ = registrationQueue
