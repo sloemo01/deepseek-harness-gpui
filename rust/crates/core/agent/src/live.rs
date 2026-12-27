@@ -115,9 +115,9 @@ impl InboxTarget {
 ///
 /// The representation keeps the complete JSON object so the durable inbox is
 /// lossless; construction validates only the identity field the splice fold
-/// requires.
+/// requires. Clones share the object: every change of an inbox copies its list.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UserMessage(Value);
+pub struct UserMessage(Arc<Value>);
 
 impl UserMessage {
     /// Wrap one persisted message object. The value must be an object with a
@@ -133,18 +133,18 @@ impl UserMessage {
                 "inbox message must be an object with a string id".into(),
             ));
         }
-        Ok(Self(value))
+        Ok(Self(Arc::new(value)))
     }
 
     /// Create one identified user-role text message, mirroring the oracle's
     /// `createUserMessage({ content: [{ type: 'text', text }], source: { kind } })`.
     pub fn new_text(text: &str, source_kind: &str) -> Self {
-        Self(json!({
+        Self(Arc::new(json!({
             "id": Uuid::new_v4().to_string(),
             "role": "user",
             "content": [{ "type": "text", "text": text }],
             "source": { "kind": source_kind },
-        }))
+        })))
     }
 
     /// Stable message identity used by splice validation.
@@ -163,7 +163,7 @@ impl UserMessage {
 
     /// Consume into the complete message object.
     pub fn into_value(self) -> Value {
-        self.0
+        Arc::unwrap_or_clone(self.0)
     }
 }
 
@@ -218,7 +218,7 @@ impl InboxState {
         };
         let mut ids = std::collections::HashSet::new();
         for message in next_turn.iter().chain(next_step.iter()) {
-            if !ids.insert(message.id().to_owned()) {
+            if !ids.insert(message.id()) {
                 return Err(format!("message \"{}\" is already pending", message.id()));
             }
         }
@@ -741,9 +741,7 @@ impl Agent {
 
     fn model_selection_projection(&self) -> crate::units::u031b::ModelSelectionProjectionState {
         let mut projection = crate::units::u031b::ModelSelectionProjectionState::default();
-        for event in self.inner.session.events() {
-            projection.apply(&event);
-        }
+        self.inner.session.read_events(|events| events.iter().for_each(|event| projection.apply(event)));
         projection
     }
 
