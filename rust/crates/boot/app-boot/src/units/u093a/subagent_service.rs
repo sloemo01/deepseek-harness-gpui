@@ -2,10 +2,13 @@
 
 #[cfg(test)]
 mod fork_tests;
+mod places;
+#[cfg(test)]
+mod residency_tests;
 mod structured;
 mod worker_providers;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -125,6 +128,16 @@ impl ChildRecord {
         // Input a stopped or failed turn left behind waits for the next message
         // and is no work.
         !self.settled.load(Ordering::SeqCst) || self.agent.when_idle().now_or_never().is_none()
+    }
+
+    /// Whether [`NativeSubagentService::resume_child`] can bring the child back.
+    fn comes_back(&self) -> bool {
+        let own = self.agent.events_from(self.agent.inherited_event_count().get() as usize);
+        matches!(
+            fold_subagent_descriptor(&own),
+            Ok(Some(SubagentDescriptorData::Continuable(data)))
+                if data.persona.is_none() && data.tool_filter.is_none()
+        )
     }
 
     /// Output and stop reason of the work since `output_start`.
@@ -252,6 +265,20 @@ struct SubagentHost {
 
 type LeadElsewhere = Arc<dyn Fn(UserMessage) + Send + Sync>;
 
+/// A host that shows chats and unloads children that are done.
+pub trait ChildResidency: Send + Sync {
+    /// Whether a child without work has to stay loaded, as while its chat is open.
+    fn keeps(&self, child: &Agent) -> bool;
+    fn unloaded(&self, child: &SessionId);
+    /// Whether more subagents would slow the whole computer down.
+    fn short_of_memory(&self) -> bool {
+        false
+    }
+}
+
+/// How many results of unloaded children stay readable by id.
+const KEPT_RESULTS: usize = 256;
+
 /// Native activation-owned subagent service. Tree membership is keyed by the
 /// exact live `Arc<Agent>` allocations in the canonical registry; callers
 /// cannot forge ownership with only a session id.
@@ -273,6 +300,12 @@ pub struct NativeSubagentService {
     leads: Mutex<HashMap<SessionId, LeadElsewhere>>,
     names: SiblingNameReservations<String>,
     start_lock: dsh_prelude::tokio::sync::Mutex<()>,
+    /// Order messages to a child, its unloading and its return. A child uses
+    /// the lock its id hashes to, and nobody holds two.
+    child_locks: [dsh_prelude::tokio::sync::Mutex<()>; 64],
+    residency: OnceLock<Box<dyn ChildResidency>>,
+    kept_results: Mutex<VecDeque<(String, Value)>>,
+    places: places::Places,
     closing_roots: Mutex<Vec<std::sync::Weak<Agent>>>,
     observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
     run_observers: Mutex<Vec<RunObserver>>,
@@ -321,6 +354,10 @@ impl NativeSubagentService {
             leads: Mutex::new(HashMap::new()),
             names: SiblingNameReservations::default(),
             start_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+            child_locks: std::array::from_fn(|_| Default::default()),
+            residency: OnceLock::new(),
+            kept_results: Mutex::default(),
+            places: Default::default(),
             closing_roots: Mutex::new(Vec::new()),
             observers: Mutex::new(Vec::new()),
             run_observers: Mutex::new(Vec::new()),
@@ -343,6 +380,11 @@ impl NativeSubagentService {
                 composer,
             })
             .map_err(|_| "subagent host already bound".to_owned())
+    }
+
+    /// Unload children that are done from now on, as `residency` allows.
+    pub fn bind_residency(&self, residency: Box<dyn ChildResidency>) {
+        let _ = self.residency.set(residency);
     }
 
     /// Look up the profile's other services when a child starts.
@@ -436,6 +478,7 @@ impl NativeSubagentService {
             return;
         }
         self.publish_mutation();
+        self.places.freed.notify_waiters();
         let observers = self
             .limit_observers
             .lock()
@@ -670,6 +713,7 @@ impl NativeSubagentService {
         target_id: &str,
         content: Value,
     ) -> Result<String, String> {
+        let _child = self.child_lock(target_id).await;
         let target = self.member(&sender, target_id).await?;
         let message = create_agent_message(
             sender.id(),
@@ -698,6 +742,7 @@ impl NativeSubagentService {
         target_id: &str,
         selection: &ModelSelection,
     ) -> Result<(), String> {
+        let _child = self.child_lock(target_id).await;
         let target = self.member(sender, target_id).await?;
         target.select_model(selection).map_err(|error| error.to_string())
     }
@@ -826,6 +871,7 @@ impl NativeSubagentService {
         source: Value,
         steer: bool,
     ) -> Result<String, SubagentPromptError> {
+        let _child = self.child_lock(child_id).await;
         let child = self
             .live_child(&SessionId::from(child_id.to_owned()))
             .await?;
@@ -1040,6 +1086,84 @@ impl NativeSubagentService {
         }
     }
 
+    async fn child_lock(&self, child_id: &str) -> dsh_prelude::tokio::sync::MutexGuard<'_, ()> {
+        use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
+        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(child_id);
+        self.child_locks[hash as usize % self.child_locks.len()].lock().await
+    }
+
+    /// Unload every child that is done and that its host lets go.
+    pub async fn unload_finished(&self) {
+        let done: Vec<_> = {
+            let children = self.children.lock().expect("subagent children poisoned");
+            children.values().filter(|record| !record.has_work()).cloned().collect()
+        };
+        for record in done {
+            self.unload_done(record).await;
+        }
+    }
+
+    /// Unload a child that is done, as the TypeScript host does: save and close
+    /// its log and let go of its agent. The next message brings it back. Its
+    /// parent may have waited only for this child.
+    async fn unload_done(&self, record: Arc<ChildRecord>) {
+        let mut next = Some(record);
+        while let Some(record) = next {
+            if !self.unload(&record).await {
+                return;
+            }
+            next = self.record_of(&record.parent);
+        }
+    }
+
+    async fn unload(&self, record: &Arc<ChildRecord>) -> bool {
+        let Some(residency) = self.residency.get() else { return false };
+        let id = record.agent.id();
+        let _child = self.child_lock(id.as_str()).await;
+        if !self.may_unload(residency.as_ref(), record) || !record.comes_back() {
+            return false;
+        }
+        // Disposal drops what the log does not hold yet. The check follows
+        // again, since saving yields.
+        if let Err(error) = self.persistence().flush_session(&record.agent.session()).await {
+            eprintln!("[subagent] \"{id}\" stays loaded because it could not be saved: {error}");
+            return false;
+        }
+        let result = dsh_prelude::serde_json::to_value(record.result());
+        let starts = self.start_lock.lock().await;
+        if !self.may_unload(residency.as_ref(), record) {
+            return false;
+        }
+        if let Ok(result) = result {
+            let mut kept = self.kept_results.lock().expect("subagent results poisoned");
+            kept.retain(|(child, _)| child != id.as_str());
+            kept.push_back((id.to_string(), result));
+            let extra = kept.len().saturating_sub(KEPT_RESULTS);
+            kept.drain(..extra);
+        }
+        self.dispose_record(record);
+        drop(starts);
+        // The child can come back only once its log is closed.
+        if let Err(error) = self.persistence().close_session(&id).await {
+            eprintln!("[subagent] closing the log of \"{id}\" failed: {error}");
+        }
+        residency.unloaded(&id);
+        true
+    }
+
+    fn may_unload(&self, residency: &dyn ChildResidency, record: &Arc<ChildRecord>) -> bool {
+        let agent = &record.agent;
+        let leads = |parent: &Arc<Agent>| Arc::ptr_eq(parent, agent);
+        !record.shown
+            && !record.has_work()
+            && !*record.unreported.borrow()
+            && !agent.inbox_state().has_pending()
+            && self.record_of(agent).is_some_and(|current| Arc::ptr_eq(&current, record))
+            && !self.children.lock().expect("subagent children poisoned").values().any(|child| leads(&child.parent))
+            && !self.outside_children().iter().any(|child| leads(&child.parent))
+            && !residency.keeps(agent)
+    }
+
     /// Targeted recursive drain of selected creation branches under one parent.
     pub async fn drain_children(&self, parent: Arc<Agent>, ids: &[String]) -> Result<(), String> {
         if !self.exact_live(&parent) {
@@ -1080,9 +1204,18 @@ impl NativeSubagentService {
             .lock()
             .expect("subagent children poisoned")
             .get(child_id)
-            .cloned()
-            .ok_or_else(|| format!("subagent activation \"{child_id}\" is not resident"))?;
-        let mut value = record.settled_result().await?;
+            .cloned();
+        let mut value = match record {
+            Some(record) => record.settled_result().await?,
+            None => self
+                .kept_results
+                .lock()
+                .expect("subagent results poisoned")
+                .iter()
+                .find(|(child, _)| child == child_id)
+                .map(|(_, result)| result.clone())
+                .ok_or_else(|| format!("subagent activation \"{child_id}\" is not resident"))?,
+        };
         value["childId"] = json!(child_id);
         Ok(value)
     }
@@ -1232,9 +1365,8 @@ impl NativeSubagentService {
         json!({ "running": self.active_in_tree(root), "limit": self.max_active.load(Ordering::Relaxed) })
     }
 
-    /// Whether the tree of `agent` can take another working child now.
-    pub fn has_place(&self, agent: &Arc<Agent>) -> bool {
-        self.active_in_tree(&self.root_id_for(agent)) < self.max_active.load(Ordering::Relaxed)
+    fn max_active(&self) -> usize {
+        self.max_active.load(Ordering::Relaxed)
     }
 
     /// Whether this child has work left.
@@ -1802,7 +1934,9 @@ impl NativeSubagentService {
                 service.report_completion(&record);
             }
             record.unreported.send_replace(false);
+            service.places.freed.notify_waiters();
             service.announce_end(announced, &record.result());
+            service.unload_done(record).await;
         });
     }
 
@@ -2327,7 +2461,7 @@ pub(super) mod tests {
         }
     }
 
-    async fn settlement_notice(parent: &Arc<Agent>) -> Value {
+    pub(super) async fn settlement_notice(parent: &Arc<Agent>) -> Value {
         for _ in 0..500 {
             let notice = parent.events().into_iter().find_map(|event| {
                 event
@@ -2489,7 +2623,7 @@ pub(super) mod tests {
     }
 
     /// Answers "HOLD" only when it is stopped.
-    struct HoldModel;
+    pub(super) struct HoldModel;
 
     struct HoldPrepared(ModelRoute);
 

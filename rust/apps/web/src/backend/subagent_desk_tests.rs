@@ -237,14 +237,14 @@ async fn subagents_work_inside_one_chat_whose_own_model_never_runs() {
     // It is a subagent of the chat, not a chat of its own, and takes its sandbox from it.
     let service = desktop.backend.settings.subagents().unwrap();
     let rows = service.list_descendants(&chat).await.unwrap();
-    let child = desktop.agent(rows[0]["id"].as_str().unwrap());
-    assert_eq!(child.header().origin, Some(CoreOrigin::Subagent));
+    let id = rows[0]["id"].as_str().unwrap();
+    let (header, events) = desktop.backend.read_session(id).await.unwrap();
+    assert_eq!(header.origin, Some(CoreOrigin::Subagent));
     assert_eq!(
-        child.header().parent_session,
+        header.parent_session,
         Some(CoreSessionId::from(chat.as_str()))
     );
     let last = |kind: &str, key: &str| {
-        let events = child.events();
         events
             .iter()
             .rfind(|event| event.kind == kind)
@@ -253,7 +253,8 @@ async fn subagents_work_inside_one_chat_whose_own_model_never_runs() {
     assert_eq!(last("sandbox/mode", "mode"), Some(json!("workspace-write")));
     assert_eq!(last("approval/policy", "policy"), Some(json!("never")));
 
-    // More work with another model.
+    // More work with another model. Nobody has its chat open, so it is loaded
+    // for this work only.
     let sent = json!({ "name": "look-around", "message": "Go on", "model": "fixture/beta" });
     ask(&desk, &chat, "message_subagent", sent).await;
     let told = ask(
@@ -264,15 +265,24 @@ async fn subagents_work_inside_one_chat_whose_own_model_never_runs() {
     )
     .await;
     assert_eq!(named(&told, "look-around")["model"], "fixture/beta");
+    assert_eq!(named(&told, "look-around")["answer"], "done", "{told}");
     assert_eq!(
         desktop.model.0.lock().unwrap().last().unwrap()["model"],
         "beta"
     );
 
+    // It stays loaded while its chat is open.
+    let _open = desktop.backend.chat_residency.follow(id);
+    let sent = json!({ "name": "look-around", "message": "And this" });
+    ask(&desk, &chat, "message_subagent", sent).await;
+    let wait = json!({ "wait_seconds": 10 });
+    let told = ask(&desk, &chat, "check_subagents", wait).await;
+    assert_eq!(named(&told, "look-around")["state"], "finished", "{told}");
+
     // What a subagent says to its lead is kept for the caller.
     service
         .send_message(
-            child,
+            desktop.agent(id),
             &chat,
             json!([{ "type": "text", "text": "Which branch?" }]),
         )
