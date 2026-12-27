@@ -5,13 +5,22 @@
 //! management, bounded compression concurrency, and request-image variants.
 
 pub mod canonical_store;
+pub mod config;
+pub mod sweep;
+mod request_image;
+
+pub use config::{
+    Config, ConfigError, DEFAULT_REQUEST_IMAGE_BYTE_HEADROOM,
+    DEFAULT_REQUEST_IMAGE_MIN_SHRINK_FACTOR, RequestImageResizePolicy, ResolvedConfig,
+};
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
-use image::{DynamicImage, GenericImageView, ImageFormat};
+use image::metadata::Orientation;
+use image::{DynamicImage, GenericImageView, ImageDecoder as _, ImageFormat};
 use sha2::Digest;
 use tokio::sync::Semaphore;
 
@@ -123,7 +132,23 @@ pub struct DetectedImage {
     pub space: &'static str,
 }
 
-/// Fully decode source facts and enforce decoder admission limits.
+/// The picture in `data` turned the way its camera noted, and whether it was
+/// turned.
+pub(crate) fn decode_upright(
+    data: &[u8],
+    format: ImageFormat,
+) -> Result<(DynamicImage, bool), image::ImageError> {
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(data), format);
+    reader.no_limits();
+    let mut decoder = reader.into_decoder()?;
+    let turn = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut picture = DynamicImage::from_decoder(decoder)?;
+    picture.apply_orientation(turn);
+    Ok((picture, turn != Orientation::NoTransforms))
+}
+
+/// Fully decode source facts and enforce decoder admission limits. Width and
+/// height are those of the upright picture.
 pub fn detect_image(
     data: &[u8],
     max_pixels: u64,
@@ -142,7 +167,7 @@ pub fn detect_image(
             ));
         }
     };
-    let image = image::load_from_memory_with_format(data, format).map_err(|error| {
+    let (image, turned) = decode_upright(data, format).map_err(|error| {
         AttachmentError::admission(format!("The image could not be decoded: {error}"))
     })?;
     let (width, height) = image.dimensions();
@@ -175,9 +200,10 @@ pub fn detect_image(
         animated,
         has_alpha,
         // The image crate strips metadata through decode/re-encode; JPEG is the
-        // only common input whose original bytes may carry meaningful metadata.
-        carries_metadata: media_type == ImageMediaType::Jpeg
-            && data.windows(2).any(|w| w == [0xff, 0xe1]),
+        // only common input whose original bytes may carry meaningful metadata
+        // other than an orientation.
+        carries_metadata: turned
+            || media_type == ImageMediaType::Jpeg && data.windows(2).any(|w| w == [0xff, 0xe1]),
         depth: if image.color().channel_count() <= 4 {
             "uchar"
         } else {
@@ -331,18 +357,18 @@ pub fn normalize_image(
             height: detected.height,
         });
     }
-    let decoded = image::load_from_memory_with_format(data, detected.media_type.format()).map_err(
-        |error| {
-            AttachmentError::write(format!(
-                "The image could not be converted to the normalized form: {error}"
-            ))
-        },
-    )?;
+    let (decoded, _) = decode_upright(data, detected.media_type.format()).map_err(|error| {
+        AttachmentError::write(format!(
+            "The image could not be converted to the normalized form: {error}"
+        ))
+    })?;
     let (width, height) = initial_dimensions(detected, policy);
     let resized = if (width, height) == (detected.width, detected.height) {
         decoded
     } else {
-        decoded.resize(width, height, image::imageops::FilterType::Lanczos3)
+        // `resize` picks a size of its own inside the one it is given, and a
+        // read refuses a picture whose size is not the recorded one.
+        decoded.resize_exact(width, height, image::imageops::FilterType::Lanczos3)
     };
     // The persisted independent representation is lossless PNG when alpha is
     // present; otherwise the shared JPEG quality ladder applies. This mirrors
@@ -515,8 +541,9 @@ pub async fn save_file_verbatim(
     })
 }
 
+/// Normalization budget applied to a request image before it is delivered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RequestImageResizePolicy {
+pub struct RequestImageBudget {
     pub max_pixels: u64,
     pub max_dimension: u32,
     pub max_bytes: usize,
@@ -525,7 +552,7 @@ pub struct RequestImageResizePolicy {
 /// Stable request-variant id: transform version, source identity, and resize policy.
 pub fn request_image_variant_id(
     reference: &ImageAttachmentRef,
-    policy: RequestImageResizePolicy,
+    policy: RequestImageBudget,
 ) -> String {
     let input = format!(
         "{REQUEST_IMAGE_TRANSFORM_VERSION}\n{}\n{}\n{}\n{}\n{}",
@@ -542,7 +569,7 @@ pub fn request_image_variant_id(
 pub async fn read_request_image_file(
     root: &Path,
     reference: &ImageAttachmentRef,
-    policy: RequestImageResizePolicy,
+    policy: RequestImageBudget,
 ) -> Result<Vec<u8>, AttachmentError> {
     let normalized = read_image_file(root, reference).await?;
     let detected = detect_image(

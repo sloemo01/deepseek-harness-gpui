@@ -153,6 +153,7 @@ mod tests {
                 bytes: 1,
                 media_type: dsh_llm_llm::units::u085a::ImageMediaType::Png,
                 name: None,
+                coordinate_space: None,
                 original_dimensions: None,
             },
             offloaded: None,

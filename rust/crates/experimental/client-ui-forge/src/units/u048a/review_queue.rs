@@ -17,6 +17,14 @@ pub enum ReviewRecord {
     },
 }
 
+impl ReviewRecord {
+    pub fn selection(&self) -> &ReviewSelection {
+        match self {
+            Self::Agent { selection } | Self::Published { selection, .. } => selection,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReviewThread {
     Pending {
@@ -161,100 +169,96 @@ impl<S: KeyValueStore> ReviewQueue<S> {
 
     /// Add or replace a pending comment occurrence.
     pub fn add(&mut self, selection: ReviewSelection) -> bool {
-        if self.state.uncertain.is_some() {
-            return false;
-        }
-        if let Some(existing) = self
-            .state
-            .comments
-            .iter_mut()
-            .find(|item| same_occurrence(item, &selection))
-        {
-            *existing = selection;
-            self.save_state()
-        } else {
-            self.state.comments.push(selection);
-            self.save_state()
-        }
+        self.settled(|state| {
+            let same = |item: &&mut ReviewSelection| same_occurrence(item, &selection);
+            if let Some(existing) = state.comments.iter_mut().find(same) {
+                *existing = selection;
+            } else {
+                state.comments.push(selection);
+            }
+        })
     }
 
     /// Edit one pending occurrence by zero-based position; `None` removes it.
     pub fn edit(&mut self, index: usize, body: Option<String>) -> bool {
-        if self.state.uncertain.is_some() || index >= self.state.comments.len() {
+        if index >= self.state.comments.len() {
             return false;
         }
-        match body {
-            Some(body) => self.state.comments[index].comment.body = body,
+        self.settled(|state| match body {
+            Some(body) => state.comments[index].comment.body = body,
             None => {
-                self.state.comments.remove(index);
+                state.comments.remove(index);
             }
-        }
-        self.save_state()
+        })
     }
 
-    /// Retain an agent-supplied comment with its immutable selection.
-    pub fn retain_agent(&mut self, selection: ReviewSelection) -> bool {
-        if self.state.uncertain.is_some() {
-            return false;
-        }
-        self.state.records.push(ReviewRecord::Agent { selection });
-        self.save_state()
+    /// Keep a comment the chat accepted at the lines it was written on.
+    pub fn record_agent(&mut self, selection: ReviewSelection) -> bool {
+        self.save(|state| state.records.push(ReviewRecord::Agent { selection }))
     }
 
-    /// Remove a retained record by zero-based record position.
-    pub fn remove_record(&mut self, index: usize) -> bool {
-        if index >= self.state.records.len() {
-            return false;
-        }
-        self.state.records.remove(index);
-        self.save_state()
+    /// Keep a published comment, and settle its write in the same save.
+    pub fn published(&mut self, selection: ReviewSelection, url: String) -> bool {
+        self.save(|state| {
+            state.uncertain = None;
+            state
+                .records
+                .push(ReviewRecord::Published { selection, url });
+        })
+    }
+
+    /// Forget the record at `index`, for `restore_record`. A published comment
+    /// stays on the code host. `None` when there is none or it was not saved.
+    pub fn remove_record(&mut self, index: usize) -> Option<ReviewRecord> {
+        let record = self.state.records.get(index)?.clone();
+        self.save(|state| {
+            state.records.remove(index);
+        })
+        .then_some(record)
+    }
+
+    /// Put a removed record back where it was, or after those that are left.
+    pub fn restore_record(&mut self, index: usize, record: ReviewRecord) -> bool {
+        self.save(|state| {
+            let index = index.min(state.records.len());
+            state.records.insert(index, record);
+        })
     }
 
     pub fn summarize(&mut self, body: String, event: ForgeReviewEvent) -> bool {
-        if self.state.uncertain.is_some() {
-            return false;
-        }
-        self.state.body = body;
-        self.state.event = event;
-        self.save_state()
+        self.settled(|state| {
+            state.body = body;
+            state.event = event;
+        })
     }
 
     /// Persist the outgoing request before network dispatch.
     pub fn begin(&mut self, request: ForgeReviewRequest) -> bool {
-        if self.state.uncertain.is_some() {
-            return false;
-        }
-        self.state.uncertain = Some(request);
-        self.save_state()
+        self.settled(|state| state.uncertain = Some(request))
     }
 
-    /// Clear the write after a known result or explicit reconciliation.
+    /// Clear the write after a known result or explicit reconciliation. A
+    /// review that was submitted takes its summary and comments along, which
+    /// `url` keeps as records.
     pub fn finish(&mut self, submitted: bool, url: Option<&str>) -> bool {
-        if !submitted {
-            self.state.uncertain = None;
-            return self.save_state();
-        }
-        if let Some(url) = url {
-            let comments = std::mem::take(&mut self.state.comments);
-            self.state
-                .records
-                .extend(
-                    comments
-                        .into_iter()
-                        .map(|selection| ReviewRecord::Published {
-                            selection,
-                            url: url.to_string(),
-                        }),
-                );
-        } else {
-            self.state.comments.clear();
-        }
-        let records = self.state.records.clone();
-        self.state = ReviewQueueState {
-            records,
-            ..ReviewQueueState::default()
-        };
-        self.save_state()
+        self.save(|state| {
+            if !submitted {
+                state.uncertain = None;
+                return;
+            }
+            let mut records = std::mem::take(&mut state.records);
+            if let Some(url) = url {
+                let comments = std::mem::take(&mut state.comments).into_iter();
+                records.extend(comments.map(|selection| ReviewRecord::Published {
+                    selection,
+                    url: url.to_owned(),
+                }));
+            }
+            *state = ReviewQueueState {
+                records,
+                ..ReviewQueueState::default()
+            };
+        })
     }
 
     /// Comments of one file, pending first in insertion order and then retained records.
@@ -275,24 +279,28 @@ impl<S: KeyValueStore> ReviewQueue<S> {
             .collect()
     }
 
-    fn save_state(&mut self) -> bool {
+    /// Change what waits, unless the outcome of a write is not known.
+    fn settled(&mut self, change: impl FnOnce(&mut ReviewQueueState)) -> bool {
+        self.state.uncertain.is_none() && self.save(change)
+    }
+
+    /// Apply a change once it is stored. Otherwise the state stays as it was.
+    fn save(&mut self, change: impl FnOnce(&mut ReviewQueueState)) -> bool {
         if self.closed || self.state.error == Some(ReviewQueueErrorSerde::Load) {
             return false;
         }
-        let mut serializable = self.state.clone();
-        serializable.error = None;
-        match serde_json::to_string(&serializable) {
-            Ok(json) if self.store.set(&self.key, &json).is_ok() => {
-                self.state.error = None;
-                self.emit();
-                true
-            }
-            _ => {
-                self.state.error = Some(ReviewQueueErrorSerde::Save);
-                self.emit();
-                false
-            }
+        let mut next = self.state.clone();
+        next.error = None;
+        change(&mut next);
+        let stored =
+            serde_json::to_string(&next).is_ok_and(|json| self.store.set(&self.key, &json).is_ok());
+        if stored {
+            self.state = next;
+        } else {
+            self.state.error = Some(ReviewQueueErrorSerde::Save);
         }
+        self.emit();
+        stored
     }
 }
 
@@ -324,15 +332,23 @@ pub fn same_source(left: &ReviewSource, right: &ReviewSource) -> bool {
                 scope: a,
                 base_ref: ar,
                 commits: ac,
+                head: ah,
                 ..
             },
             ReviewSource::Local {
                 scope: b,
                 base_ref: br,
                 commits: bc,
+                head: bh,
                 ..
             },
-        ) => a == b && ar == br && ac == bc,
+        ) => {
+            a == b
+                && ar == br
+                && ac == bc
+                && ah.as_ref().map(|head| head.key.as_str())
+                    == bh.as_ref().map(|head| head.key.as_str())
+        },
         _ => false,
     }
 }
@@ -355,7 +371,7 @@ impl KeyValueStore for MemoryStore {
 
 #[cfg(test)]
 mod tests {
-    use super::super::review::{ReviewComment, ReviewSource};
+    use super::super::review::{ReviewComment, ReviewHead, ReviewSource};
     use super::*;
     use crate::units::u044::types::DiffSide;
     fn sel() -> ReviewSelection {
@@ -365,6 +381,7 @@ mod tests {
                 base: None,
                 base_ref: None,
                 commits: None,
+                head: None,
             },
             comment: ReviewComment {
                 path: "x".into(),
@@ -381,5 +398,129 @@ mod tests {
         let mut q = ReviewQueue::new("k", MemoryStore::default());
         assert!(q.add(sel()));
         assert!(q.summarize("b".into(), ForgeReviewEvent::Approve));
+    }
+
+    /// A store that refuses once `full`.
+    #[derive(Default)]
+    struct Full(MemoryStore, bool);
+    impl KeyValueStore for Full {
+        fn get(&self, key: &str) -> Option<String> {
+            self.0.get(key)
+        }
+        fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+            if self.1 {
+                return Err("full".into());
+            }
+            self.0.set(key, value)
+        }
+        fn remove(&mut self, key: &str) -> Result<(), String> {
+            self.0.remove(key)
+        }
+    }
+
+    fn at(line: u32) -> ReviewSelection {
+        let mut selection = sel();
+        selection.comment.end_line = line;
+        selection
+    }
+
+    fn lines<S: KeyValueStore>(queue: &ReviewQueue<S>) -> Vec<u32> {
+        let records = queue.snapshot().records.iter();
+        records
+            .map(|record| record.selection().comment.end_line)
+            .collect()
+    }
+
+    #[test]
+    fn a_removed_record_returns_to_its_place() {
+        let mut queue = ReviewQueue::new("k", MemoryStore::default());
+        assert!(queue.summarize("words".into(), ForgeReviewEvent::Approve));
+        for line in 1..=3 {
+            assert!(queue.record_agent(at(line)));
+        }
+        let removed = queue.remove_record(1).unwrap();
+        assert_eq!(lines(&queue), [1, 3]);
+        assert!(queue.restore_record(1, removed.clone()));
+        assert_eq!(lines(&queue), [1, 2, 3]);
+        for _ in 0..3 {
+            queue.remove_record(0).unwrap();
+        }
+        assert!(queue.remove_record(0).is_none());
+        assert!(queue.restore_record(7, removed));
+        assert_eq!(lines(&queue), [2]);
+        assert_eq!(queue.snapshot().body, "words");
+    }
+
+    /// A publication clears its write and leaves the summary.
+    #[test]
+    fn a_published_comment_is_kept() {
+        let mut queue = ReviewQueue::new("k", MemoryStore::default());
+        assert!(queue.summarize("words".into(), ForgeReviewEvent::Comment));
+        let request = serde_json::json!({
+            "kind": "comment",
+            "headSha": "a",
+            "comment": {"path": "x", "side": "R", "startLine": 1, "endLine": 1, "body": "b"},
+        });
+        assert!(queue.begin(serde_json::from_value(request).unwrap()));
+        assert!(!queue.summarize("other".into(), ForgeReviewEvent::Comment));
+        assert!(queue.published(at(1), "https://example.com".into()));
+        assert!(queue.snapshot().uncertain.is_none());
+        assert_eq!(queue.snapshot().body, "words");
+        assert_eq!(lines(&queue), [1]);
+    }
+
+    #[test]
+    fn a_change_that_is_not_stored_is_not_shown() {
+        let mut queue = ReviewQueue::new("k", Full::default());
+        assert!(queue.record_agent(at(1)));
+        queue.store.1 = true;
+        assert!(queue.remove_record(0).is_none());
+        assert!(!queue.record_agent(at(2)));
+        assert_eq!(lines(&queue), [1]);
+        assert_eq!(queue.snapshot().error, Some(ReviewQueueErrorSerde::Save));
+        queue.store.1 = false;
+        assert!(queue.record_agent(at(2)));
+        assert_eq!(queue.snapshot().error, None);
+    }
+
+    fn local(head: Option<&str>, base_ref: Option<&str>) -> ReviewSource {
+        ReviewSource::Local {
+            scope: "branch".into(),
+            base: None,
+            base_ref: base_ref.map(str::to_owned),
+            commits: None,
+            head: head.map(|key| ReviewHead {
+                key: key.into(),
+                name: key.rsplit('/').next().unwrap_or(key).into(),
+                root: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_local_comment_identity_includes_the_head_key() {
+        assert!(same_source(&local(None, None), &local(None, None)));
+        assert!(!same_source(&local(Some("refs/heads/a"), None), &local(None, None)));
+        assert!(!same_source(
+            &local(Some("refs/heads/a"), None),
+            &local(Some("refs/heads/b"), None)
+        ));
+        assert!(!same_source(
+            &local(Some("refs/heads/a"), Some("refs/heads/main")),
+            &local(Some("refs/heads/a"), Some("refs/heads/next"))
+        ));
+        // The worktree location is not part of the identity, only the branch ref.
+        let moved = ReviewSource::Local {
+            scope: "branch".into(),
+            base: None,
+            base_ref: None,
+            commits: None,
+            head: Some(ReviewHead {
+                key: "refs/heads/a".into(),
+                name: "a".into(),
+                root: Some("/repo/a".into()),
+            }),
+        };
+        assert!(same_source(&local(Some("refs/heads/a"), None), &moved));
     }
 }

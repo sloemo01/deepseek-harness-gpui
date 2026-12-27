@@ -119,6 +119,7 @@ pub enum NoticeKind {
         reason: String,
         code: Option<ErrorCode>,
         incompatible: Vec<IncompatiblePlugin>,
+        platforms: Vec<String>,
     },
 }
 
@@ -212,6 +213,7 @@ pub struct InstallFailure {
     pub reason: String,
     pub code: Option<ErrorCode>,
     pub incompatible: Vec<IncompatiblePlugin>,
+    pub platforms: Vec<String>,
     pub kind: Option<FailureKind>,
     pub stage: Option<Stage>,
     pub enabled: Option<bool>,
@@ -335,11 +337,32 @@ pub enum RefreshStatus {
     Failed,
 }
 
+/// Manual refresh progress clears before the spinner's minimum hold ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefreshProgress {
+    Loading,
+    Checking(RefreshCheck),
+}
+
+/// One-based position in the registry-only queue captured by a manual refresh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RefreshCheck {
+    pub current: usize,
+    pub total: usize,
+}
+
+impl RefreshCheck {
+    pub fn label(self, message: &str, t: &super::presentation::Translate<'_>) -> String {
+        t(message, &[("current", &self.current.to_string()), ("total", &self.total.to_string())])
+    }
+}
+
 /// Complete client state, independent of GPUI view lifetime.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Snapshot {
     pub status: Status,
     pub refresh_status: RefreshStatus,
+    pub refresh_progress: Option<RefreshProgress>,
     pub packages: Vec<PackageView>,
     pub busy: Vec<String>,
     pub notice: Option<Notice>,
@@ -354,6 +377,13 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn refresh_check(&self) -> Option<RefreshCheck> {
+        match self.refresh_progress {
+            Some(RefreshProgress::Checking(check)) => Some(check),
+            _ => None,
+        }
+    }
+
     /// True while a bundle operation, update dialog, or matching installation owns the bundle.
     pub fn bundle_busy(&self, name: &str) -> bool {
         self.busy.iter().any(|key| key == name)

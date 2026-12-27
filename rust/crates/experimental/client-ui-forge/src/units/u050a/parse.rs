@@ -69,6 +69,7 @@ pub fn parse_base_branches(
         let branch = ForgeBaseBranch {
             r#ref: r#ref.to_string(),
             name: name.to_string(),
+            worktree: None,
         };
         if is_local {
             local.push(branch)
@@ -163,6 +164,7 @@ pub fn parse_worktree_bases(
                 local.push(ForgeBaseBranch {
                     r#ref: r#ref.clone(),
                     name: name.to_string(),
+                    worktree: None,
                 });
             }
             continue;
@@ -177,6 +179,7 @@ pub fn parse_worktree_bases(
                 branches.push(ForgeBaseBranch {
                     r#ref: r#ref.clone(),
                     name: name.to_string(),
+                    worktree: None,
                 });
             }
         }
@@ -190,6 +193,7 @@ pub fn parse_worktree_bases(
             Some(ForgeBaseBranch {
                 r#ref: current_ref,
                 name: current.unwrap_or("").to_string(),
+                worktree: None,
             })
         } else {
             None

@@ -1041,6 +1041,16 @@ pub fn IconChevronsUpDownOutlineMedium(props: impl Into<IconProps>) -> Icon {
     product_icon("chevrons-up-down-outline", IconWeight::Medium, props.into())
 }
 
+/// Six-dot model grip, identical in both weights.
+pub fn IconDragDotsFillRegular(props: impl Into<IconProps>) -> Icon {
+    product_icon("drag-dots-fill", IconWeight::Regular, props.into())
+}
+
+/// Medium variant of the six-dot model grip.
+pub fn IconDragDotsFillMedium(props: impl Into<IconProps>) -> Icon {
+    product_icon("drag-dots-fill", IconWeight::Medium, props.into())
+}
+
 /// `drag-handle-outline` `regular` product icon.
 pub fn IconDragHandleOutlineRegular(props: impl Into<IconProps>) -> Icon {
     product_icon("drag-handle-outline", IconWeight::Regular, props.into())

@@ -1,7 +1,5 @@
 //! Locale identity and platform-neutral message catalog lookup.
 
-use std::{collections::HashMap, sync::OnceLock};
-
 pub mod browser;
 pub mod dictionaries;
 mod generated;
@@ -109,23 +107,20 @@ pub fn translate_or_key<'a>(
         .unwrap_or(key)
 }
 
-type MessageTable = HashMap<(&'static str, &'static str, &'static str), &'static str>;
-
-static MESSAGE_TABLE: OnceLock<MessageTable> = OnceLock::new();
-
-fn message_table() -> &'static MessageTable {
-    MESSAGE_TABLE.get_or_init(|| {
-        let mut table: MessageTable = generated::MESSAGES
-            .iter()
-            .map(|(n, l, k, m)| ((*n, *l, *k), *m))
-            .collect();
-        table.extend(
-            ADAPTER_MESSAGES
-                .iter()
-                .map(|(n, l, k, m)| ((*n, *l, *k), *m)),
-        );
-        table
-    })
+fn message_lookup(namespace: &str, locale: &str, key: &str) -> Option<&'static str> {
+    ADAPTER_MESSAGES
+        .iter()
+        .find(|(row_namespace, row_locale, row_key, _)| {
+            *row_namespace == namespace && *row_locale == locale && *row_key == key
+        })
+        .map(|(_, _, _, message)| *message)
+        .or_else(|| {
+            let probe = (namespace, locale, key);
+            generated::MESSAGES
+                .binary_search_by(|row| (row.0, row.1, row.2).cmp(&probe))
+                .ok()
+                .map(|position| generated::MESSAGES[position].3)
+        })
 }
 
 /// Message catalog. Lookup follows the client contract: the active locale,
@@ -145,6 +140,70 @@ pub struct MessageCatalog {
 /// nodes. They remain dictionary data: renderers still address them only
 /// through typed keys.
 const ADAPTER_MESSAGES: &[(&str, &str, &str, &str)] = &[
+    ("settings.account", "en", "openInBrowser", "Open in browser"),
+    ("settings.account", "en", "useOnPhone", "Use on phone"),
+    (
+        "settings.account",
+        "en",
+        "openInBrowserFailed",
+        "Couldn't open the browser. Try again.",
+    ),
+    ("settings.account", "zh", "openInBrowser", "在浏览器中打开"),
+    ("settings.account", "zh", "useOnPhone", "在手机上使用"),
+    (
+        "settings.account",
+        "zh",
+        "openInBrowserFailed",
+        "无法打开浏览器，请重试。",
+    ),
+    ("settings.account", "ja", "openInBrowser", "ブラウザで開く"),
+    ("settings.account", "ja", "useOnPhone", "スマートフォンで使う"),
+    (
+        "settings.account",
+        "ja",
+        "openInBrowserFailed",
+        "ブラウザを開けませんでした。もう一度お試しください。",
+    ),
+    ("settings.account", "es", "openInBrowser", "Abrir en el navegador"),
+    ("settings.account", "es", "useOnPhone", "Usar en el teléfono"),
+    (
+        "settings.account",
+        "es",
+        "openInBrowserFailed",
+        "No se pudo abrir el navegador. Inténtalo de nuevo.",
+    ),
+    ("settings.account", "fr", "openInBrowser", "Ouvrir dans le navigateur"),
+    ("settings.account", "fr", "useOnPhone", "Utiliser sur le téléphone"),
+    (
+        "settings.account",
+        "fr",
+        "openInBrowserFailed",
+        "Impossible d’ouvrir le navigateur. Réessayez.",
+    ),
+    ("settings.account", "de", "openInBrowser", "Im Browser öffnen"),
+    ("settings.account", "de", "useOnPhone", "Auf dem Handy nutzen"),
+    (
+        "settings.account",
+        "de",
+        "openInBrowserFailed",
+        "Der Browser konnte nicht geöffnet werden. Versuchen Sie es erneut.",
+    ),
+    ("settings.account", "ru", "openInBrowser", "Открыть в браузере"),
+    ("settings.account", "ru", "useOnPhone", "Открыть на телефоне"),
+    (
+        "settings.account",
+        "ru",
+        "openInBrowserFailed",
+        "Не удалось открыть браузер. Попробуйте ещё раз.",
+    ),
+    ("settings.account", "pt", "openInBrowser", "Abrir no navegador"),
+    ("settings.account", "pt", "useOnPhone", "Usar no celular"),
+    (
+        "settings.account",
+        "pt",
+        "openInBrowserFailed",
+        "Não foi possível abrir o navegador. Tente novamente.",
+    ),
     (ns::CONVERSATION, "en", "composer.quote", "Quote"),
     (ns::CONVERSATION, "zh", "composer.quote", "引用"),
     (ns::CONVERSATION, "ja", "composer.quote", "引用"),
@@ -740,11 +799,8 @@ impl MessageCatalog {
 
     fn lookup_in(&self, namespace: &str, key: &str) -> Option<&'static str> {
         [self.locale, Locale::En].iter().find_map(|locale| {
-            browser::lookup(namespace, locale.code(), key).or_else(|| {
-                message_table()
-                    .get(&(namespace, locale.code(), key))
-                    .copied()
-            })
+            browser::lookup(namespace, locale.code(), key)
+                .or_else(|| message_lookup(namespace, locale.code(), key))
         })
     }
 
@@ -1332,12 +1388,12 @@ mod tests {
     fn adapter_rows_are_complete_for_every_shipped_locale() {
         let keys = ADAPTER_MESSAGES
             .iter()
-            .map(|(_, _, key, _)| *key)
+            .map(|(namespace, _, key, _)| (*namespace, *key))
             .collect::<std::collections::BTreeSet<_>>();
         for locale in Locale::ALL {
-            for key in keys.iter().copied() {
+            for (namespace, key) in keys.iter().copied() {
                 assert!(
-                    message_table().contains_key(&(ns::CONVERSATION, locale.code(), key)),
+                    message_lookup(namespace, locale.code(), key).is_some(),
                     "{} missing adapter row {key}",
                     locale.code()
                 );
@@ -1346,12 +1402,44 @@ mod tests {
     }
 
     #[test]
+    fn source_preview_has_every_label_without_fallback() {
+        const NS: &str = "sidebarSourcePreview";
+        let labels = [
+            "editor", "loading", "copy", "copied", "copyFailed", "search", "find", "next",
+            "previous", "all", "matchCase", "regexp", "wholeWord", "close", "currentMatch",
+            "onLine", "partial", "highlightFailed", "selectionLimited", "settings.title",
+            "settings.error",
+        ];
+        assert!(NAMESPACES.binary_search(&NS).is_ok());
+        for locale in Locale::ALL {
+            let catalog = MessageCatalog::new(locale);
+            for id in labels {
+                let direct = message_lookup(NS, locale.code(), id)
+                    .unwrap_or_else(|| panic!("missing {NS}/{id} for {locale:?}"));
+                assert!(!direct.is_empty());
+                assert_eq!(catalog.lookup(NS, id), Some(direct));
+                assert_eq!(direct.matches("{count}").count(), usize::from(id == "selectionLimited"));
+            }
+            let limited = catalog.text_with(NS, "selectionLimited", &[("count", "1234")]);
+            assert!(limited.contains("1234") && !limited.contains('{'));
+        }
+    }
+
+    #[test]
+    fn source_preview_overrides_common_and_preserves_fallback() {
+        let catalog = MessageCatalog::new(Locale::En);
+        let ns = "sidebarSourcePreview";
+        assert_eq!(catalog.text(ns, "search"), "Find in file");
+        assert_eq!(catalog.text(ns, "close"), "Close search");
+        assert_eq!(catalog.text(ns, "settings.error"), "Couldn't save this setting. Try again.");
+        assert_eq!(catalog.text(ns, "cancel"), "Cancel");
+        assert_eq!(catalog.text(ns, "missing.preview"), "missing.preview");
+    }
+
+    #[test]
     fn catalog_rows_are_one_fixed_generated_table() {
         let catalog = MessageCatalog::new(Locale::En);
-        assert_eq!(
-            message_table().len(),
-            generated::MESSAGES.len() + ADAPTER_MESSAGES.len()
-        );
+        assert_eq!(generated::MESSAGES.len(), 26064);
         assert_eq!(
             PresentationCopy::TranscriptAttachments.resolve_with(&catalog, &[("count", "3")]),
             "Files ×3"
@@ -1361,19 +1449,10 @@ mod tests {
     #[test]
     fn locale_switching_never_rebuilds_or_grows_the_shared_table() {
         let mut catalog = MessageCatalog::new(Locale::En);
-        let table = message_table();
-        let before = (table as *const MessageTable, table.len(), table.capacity());
+        let before = generated::MESSAGES.as_ptr();
         for locale in Locale::ALL {
             catalog.set_locale(locale);
-            let current = message_table();
-            assert_eq!(
-                (
-                    current as *const MessageTable,
-                    current.len(),
-                    current.capacity()
-                ),
-                before
-            );
+            assert_eq!(generated::MESSAGES.as_ptr(), before);
         }
         assert_eq!(
             std::mem::size_of::<MessageCatalog>(),

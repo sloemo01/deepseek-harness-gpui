@@ -7,7 +7,10 @@ publish = false
 
 [dependencies]
 async-stream = "0.3"
+dsh-cordis = { path = "../../cordis" }
 dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
 dsh-prelude = { path = "../../prelude" }
 futures = { workspace = true }
 serde = { workspace = true }

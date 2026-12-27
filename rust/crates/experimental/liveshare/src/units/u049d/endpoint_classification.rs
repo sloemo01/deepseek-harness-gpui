@@ -111,6 +111,7 @@ pub fn viewer_endpoint_class(endpoint: &str) -> ViewerEndpointClass {
         "session/initializeDefaultModel" => ViewerEndpointClass::OwnerOnly,
         "session/openWorkspacePath" => ViewerEndpointClass::OwnerOnly,
         "session/search" => ViewerEndpointClass::OwnerOnly,
+        "session/searchStream" => ViewerEndpointClass::OwnerOnly,
         "session/selectModel" => ViewerEndpointClass::OwnerOnly,
         "session/updateQueue" => ViewerEndpointClass::OwnerOnly,
         "session/workspacePathApplications" => ViewerEndpointClass::OwnerOnly,
@@ -128,6 +129,7 @@ pub fn viewer_endpoint_class(endpoint: &str) -> ViewerEndpointClass {
         "terminal/close" => ViewerEndpointClass::OwnerOnly,
         "terminal/create" => ViewerEndpointClass::OwnerOnly,
         "terminal/environment" => ViewerEndpointClass::OwnerOnly,
+        "terminal/handBack" => ViewerEndpointClass::OwnerOnly,
         "terminal/list" => ViewerEndpointClass::OwnerOnly,
         "terminal/rename" => ViewerEndpointClass::OwnerOnly,
         "terminal/retain" => ViewerEndpointClass::OwnerOnly,
@@ -236,8 +238,11 @@ pub fn viewer_endpoint_class(endpoint: &str) -> ViewerEndpointClass {
         "liveshareShares/capabilities" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/create" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/addSessions" => ViewerEndpointClass::OwnerOnly,
+        "liveshareShares/removeSessions" => ViewerEndpointClass::OwnerOnly,
+        "liveshareShares/setPrimarySession" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/identity" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/list" => ViewerEndpointClass::OwnerOnly,
+        "liveshareShares/reconnect" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/relay" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/setCapabilities" => ViewerEndpointClass::OwnerOnly,
         "liveshareShares/setRelay" => ViewerEndpointClass::OwnerOnly,
@@ -391,6 +396,7 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
     ),
     ("session/openWorkspacePath", ViewerEndpointClass::OwnerOnly),
     ("session/search", ViewerEndpointClass::OwnerOnly),
+    ("session/searchStream", ViewerEndpointClass::OwnerOnly),
     ("session/selectModel", ViewerEndpointClass::OwnerOnly),
     ("session/updateQueue", ViewerEndpointClass::OwnerOnly),
     (
@@ -416,6 +422,7 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
     ("terminal/close", ViewerEndpointClass::OwnerOnly),
     ("terminal/create", ViewerEndpointClass::OwnerOnly),
     ("terminal/environment", ViewerEndpointClass::OwnerOnly),
+    ("terminal/handBack", ViewerEndpointClass::OwnerOnly),
     ("terminal/list", ViewerEndpointClass::OwnerOnly),
     ("terminal/rename", ViewerEndpointClass::OwnerOnly),
     ("terminal/retain", ViewerEndpointClass::OwnerOnly),
@@ -611,8 +618,17 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
         "liveshareShares/addSessions",
         ViewerEndpointClass::OwnerOnly,
     ),
+    (
+        "liveshareShares/removeSessions",
+        ViewerEndpointClass::OwnerOnly,
+    ),
+    (
+        "liveshareShares/setPrimarySession",
+        ViewerEndpointClass::OwnerOnly,
+    ),
     ("liveshareShares/identity", ViewerEndpointClass::OwnerOnly),
     ("liveshareShares/list", ViewerEndpointClass::OwnerOnly),
+    ("liveshareShares/reconnect", ViewerEndpointClass::OwnerOnly),
     ("liveshareShares/relay", ViewerEndpointClass::OwnerOnly),
     (
         "liveshareShares/setCapabilities",
@@ -654,8 +670,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn share_management_is_explicitly_reserved_to_the_owner() {
+        let endpoints: Vec<_> = VIEWER_ENDPOINT_CLASS_TABLE
+            .iter()
+            .filter(|(name, _)| name.starts_with("liveshareShares/"))
+            .collect();
+        assert_eq!(endpoints.len(), 16);
+        for &(name, class) in endpoints {
+            assert_eq!(class, ViewerEndpointClass::OwnerOnly);
+            assert_eq!(viewer_endpoint_class(name), class);
+            assert!(!reader_policy_endpoints().contains(&name));
+        }
+        // Default denial alone must not pass if an entry is lost from discovery.
+        for method in ["removeSessions", "setPrimarySession", "reconnect"] {
+            let name = format!("liveshareShares/{method}");
+            assert!(
+                VIEWER_ENDPOINT_CLASS_TABLE
+                    .contains(&(name.as_str(), ViewerEndpointClass::OwnerOnly))
+            );
+        }
+    }
+
+    #[test]
     fn table_preserves_complete_source_order_and_classes() {
-        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 202);
+        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 207);
         assert_eq!(
             viewer_endpoint_class("session/prompt"),
             ViewerEndpointClass::ReaderSessionInput
@@ -670,6 +708,10 @@ mod tests {
         );
         assert_eq!(
             viewer_endpoint_class("terminal/list"),
+            ViewerEndpointClass::OwnerOnly
+        );
+        assert_eq!(
+            viewer_endpoint_class("terminal/handBack"),
             ViewerEndpointClass::OwnerOnly
         );
         assert!(reader_policy_endpoints().contains(&"session/prompt"));

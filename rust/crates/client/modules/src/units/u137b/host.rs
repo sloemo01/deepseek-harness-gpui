@@ -3,7 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
@@ -127,44 +130,35 @@ pub struct WebPluginRecord {
     pub loader_name: String,
     pub source_key: String,
     pub meta: PkgMeta,
-    pub bundle: Arc<Vec<u8>>,
     pub baseline: ClientArtifactBaseline,
 }
 
+/// One client file of a combo. Its bytes stay on disk: a page asks for them
+/// only while it loads, and the files of all packages take over 10 MB.
 #[derive(Clone)]
 pub struct ComboResource {
     pub id: String,
     pub rev: String,
     pub client_path: String,
     pub file_name: String,
-    pub bundle: Arc<Vec<u8>>,
 }
 
 type BodyProducer = Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>;
 
-/// One lazily materialized immutable response body. Successful bodies are cached;
-/// failures are not cached, so the next request produces again.
+/// One immutable response body, produced for each request. The page that asks
+/// keeps its own copy, so the Host does not.
 #[derive(Clone)]
 pub struct LazyBody {
     producer: BodyProducer,
-    cached: Arc<Mutex<Option<Vec<u8>>>>,
 }
 
 impl LazyBody {
     pub fn new(producer: BodyProducer) -> Self {
-        Self {
-            producer,
-            cached: Arc::new(Mutex::new(None)),
-        }
+        Self { producer }
     }
 
     pub fn body(&self) -> Result<Vec<u8>, String> {
-        if let Some(body) = self.cached.lock().expect("lazy body poisoned").as_ref() {
-            return Ok(body.clone());
-        }
-        let body = (self.producer)()?;
-        *self.cached.lock().expect("lazy body poisoned") = Some(body.clone());
-        Ok(body)
+        (self.producer)()
     }
 }
 
@@ -340,13 +334,46 @@ fn strip_trailing_directive(source: &str, directive: &str) -> (String, Option<St
     (source.to_owned(), None)
 }
 
-/// Remove bundle-local debug directives and retain their stable generated-file name.
-pub fn prepare_source(resource: &ComboResource) -> PreparedSource {
-    let original = String::from_utf8_lossy(&resource.bundle).into_owned();
+/// The page value by which the original's Mac app is known.
+const DESKTOP_SIGN: &str = "dshDesktop";
+/// Where a plugin's script finds [`DESKTOP_SIGN`] instead.
+const PLUGIN_DESKTOP_SIGN: &str = "__dshPluginDesktop";
+
+/// Let a plugin's script ask whether it runs in the Mac app without the
+/// original's own packages seeing the answer: they take the sign for the whole
+/// desktop shell and then ask for parts this window does not have.
+fn rename_desktop_sign(source: String) -> String {
+    if !source.contains(DESKTOP_SIGN) {
+        return source;
+    }
+    let in_name = |other: Option<char>| other.is_some_and(|other| other.is_alphanumeric() || matches!(other, '_' | '$'));
+    let mut renamed = String::with_capacity(source.len());
+    let mut rest = source.as_str();
+    while let Some(at) = rest.find(DESKTOP_SIGN) {
+        let (before, found) = rest.split_at(at);
+        let after = &found[DESKTOP_SIGN.len()..];
+        let part = in_name(before.chars().next_back()) || in_name(after.chars().next());
+        renamed.push_str(before);
+        renamed.push_str(if part { DESKTOP_SIGN } else { PLUGIN_DESKTOP_SIGN });
+        rest = after;
+    }
+    renamed.push_str(rest);
+    renamed
+}
+
+/// Read one client file, remove its debug directives and retain their stable
+/// generated-file name.
+pub fn prepare_source(resource: &ComboResource) -> Result<PreparedSource, String> {
+    let bundle = fs::read(&resource.client_path)
+        .map_err(|error| format!("client-modules: {}: {error}", resource.client_path))?;
+    let original = String::from_utf8_lossy(&bundle);
     let (without_url, source_url) = strip_trailing_directive(&original, "//# sourceURL=");
     let (mut source, _) = strip_trailing_directive(&without_url, "//# sourceMappingURL=");
     if !source.ends_with('\n') {
         source.push('\n');
+    }
+    if !resource.id.starts_with("@deepseek-ai/") {
+        source = rename_desktop_sign(source);
     }
     let fallback_source = match source_url {
         None => format!("/plugins/{}/{}", resource.id, resource.file_name),
@@ -367,10 +394,10 @@ pub fn prepare_source(resource: &ComboResource) -> PreparedSource {
         }
         Some(url) => format!("/{url}"),
     };
-    PreparedSource {
+    Ok(PreparedSource {
         source,
         fallback_source,
-    }
+    })
 }
 
 pub fn combo_script(input: &str, source_map_url: Option<&str>) -> Vec<u8> {
@@ -499,13 +526,16 @@ pub fn combo_revision(resources: &[ComboResource]) -> String {
     framed_hash("combo", &parts)
 }
 
-pub fn build_combo_script(resources: &[ComboResource], source_map_url: &str) -> Vec<u8> {
+pub fn build_combo_script(
+    resources: &[ComboResource],
+    source_map_url: &str,
+) -> Result<Vec<u8>, String> {
     let mut source = String::new();
     for resource in resources {
-        source.push_str(&prepare_source(resource).source);
+        source.push_str(&prepare_source(resource)?.source);
         source.push_str(";\n");
     }
-    combo_script(&source, Some(source_map_url))
+    Ok(combo_script(&source, Some(source_map_url)))
 }
 
 fn read_source_map_lenient(client_path: &str) -> Option<serde_json::Map<String, Value>> {
@@ -526,7 +556,7 @@ pub fn build_combo_source_map(
     let mut sections = Vec::new();
     let mut line = 0usize;
     for resource in resources {
-        let prepared = prepare_source(resource);
+        let prepared = prepare_source(resource)?;
         let source_map = read_source_map_lenient(&resource.client_path);
         let mut section = identity_section_map(&prepared.source, &prepared.fallback_source);
         if let Some(source_map) = source_map {
@@ -559,7 +589,6 @@ fn resources_of(records: &[WebPluginRecord]) -> Vec<ComboResource> {
             rev: record.entry.rev.clone(),
             client_path: record.meta.client_path.clone(),
             file_name: "client.js".to_owned(),
-            bundle: Arc::clone(&record.bundle),
         })
         .collect()
 }
@@ -583,7 +612,7 @@ pub fn build_combo(records: &[WebPluginRecord], revision: Option<String>) -> Com
         entries,
         source_map_url,
         script_body: LazyBody::new(Arc::new(move || {
-            build_combo_script_script(
+            build_combo_script(
                 &script_resources,
                 &combo_search(&script_entries, &script_rev, true),
             )
@@ -592,13 +621,6 @@ pub fn build_combo(records: &[WebPluginRecord], revision: Option<String>) -> Com
             build_combo_source_map(&map_resources, "client.js")
         })),
     }
-}
-
-fn build_combo_script_script(
-    resources: &[ComboResource],
-    source_map_url: &str,
-) -> Result<Vec<u8>, String> {
-    Ok(build_combo_script(resources, source_map_url))
 }
 
 pub fn build_batch(phase: WebBootBatchPhase, records: &[WebPluginRecord]) -> BatchArtifact {
@@ -819,6 +841,7 @@ impl RegistryState {
 
 type RegistryListener = Arc<dyn Fn() + Send + Sync>;
 type RebuildListener = Arc<dyn Fn(&str, &str) + Send + Sync>;
+type DeferredEntriesProvider = Arc<dyn Fn() -> Vec<LoaderEntrySnapshot> + Send + Sync>;
 
 /// The web plugin table service: normalized package records, wire composition,
 /// bundle/chunk/asset responses, rebuild hooks, and graph subscriptions.
@@ -828,6 +851,9 @@ pub struct ClientModuleRegistry {
     synced_config: SyncedConfigPublisher,
     rebuild_listeners: Arc<Mutex<Vec<RebuildListener>>>,
     graph_listeners: Arc<Mutex<Vec<RegistryListener>>>,
+    deferred_entries_provider: Mutex<Option<DeferredEntriesProvider>>,
+    deferred_scan_lock: Mutex<()>,
+    deferred_scan_complete: AtomicBool,
 }
 
 impl ClientModuleRegistry {
@@ -838,6 +864,9 @@ impl ClientModuleRegistry {
             synced_config: SyncedConfigPublisher::new(),
             rebuild_listeners: Arc::new(Mutex::new(Vec::new())),
             graph_listeners: Arc::new(Mutex::new(Vec::new())),
+            deferred_entries_provider: Mutex::new(None),
+            deferred_scan_lock: Mutex::new(()),
+            deferred_scan_complete: AtomicBool::new(false),
         };
         let mut state = this.state.lock().expect("client registry poisoned");
         let graph = this.compose_locked(&mut state)?;
@@ -1049,16 +1078,14 @@ impl ClientModuleRegistry {
         if unchanged {
             return Ok(false);
         }
-        let bundle =
-            self.read_client_bundle(&source.package_name, &source.meta.client_path, || {
-                fs::read(&source.meta.client_path).map_err(|error| error.to_string())
-            })?;
+        self.read_client_bundle(&source.package_name, &source.meta.client_path, || {
+            fs::File::open(&source.meta.client_path).map_err(|error| error.to_string())
+        })?;
         self.upsert_package_record(WebPluginRecord {
             entry,
             loader_name: source.loader_name.clone(),
             source_key: source.source_key.clone(),
             meta: source.meta.clone(),
-            bundle: Arc::new(bundle),
             baseline,
         })
     }
@@ -1078,7 +1105,7 @@ impl ClientModuleRegistry {
         if rev == record.entry.rev {
             return Ok(Some(rev));
         }
-        let bundle = fs::read(&record.meta.client_path).map_err(|error| {
+        fs::File::open(&record.meta.client_path).map_err(|error| {
             self.missing_bundle_error(id, &record.meta.client_path, error.to_string())
         })?;
         let mut replacement = record.clone();
@@ -1092,7 +1119,6 @@ impl ClientModuleRegistry {
                 immediately: replacement.meta.immediately,
             },
         );
-        replacement.bundle = Arc::new(bundle);
         {
             let mut state = self.state.lock().expect("client registry poisoned");
             state.table.insert(id.to_owned(), replacement);
@@ -1111,10 +1137,10 @@ impl ClientModuleRegistry {
         Ok(Some(rev))
     }
 
-    pub fn on_rebuilt(
+    pub fn on_rebuilt<L: Fn(&str, &str) + Send + Sync + 'static>(
         &self,
-        listener: impl Fn(&str, &str) + Send + Sync + 'static,
-    ) -> impl FnOnce() {
+        listener: L,
+    ) -> impl FnOnce() + Send + use<L> {
         let listener: RebuildListener = Arc::new(listener);
         self.rebuild_listeners
             .lock()
@@ -1129,7 +1155,7 @@ impl ClientModuleRegistry {
         }
     }
 
-    pub fn on_graph_changed(&self, listener: impl Fn() + Send + Sync + 'static) -> impl FnOnce() {
+    pub fn on_graph_changed<L: Fn() + Send + Sync + 'static>(&self, listener: L) -> impl FnOnce() + Send + use<L> {
         let listener: RegistryListener = Arc::new(listener);
         self.graph_listeners
             .lock()
@@ -1145,12 +1171,113 @@ impl ClientModuleRegistry {
     }
 
     /// Serve an advertised revisioned bundle, source map, chunk, or package asset.
-    pub async fn fetch_bundle(&self, request: &BundleRequest) -> BundleResponse {
+    pub async fn fetch_bundle(self: &Arc<Self>, request: &BundleRequest) -> BundleResponse {
+        self.activate_deferred_entries().await;
         self.bundle_resource(
             &request.method,
             &request.url,
             request.if_none_match.as_deref(),
         )
+    }
+
+    /// Store the Loader enumeration scan behind first client-module use, so no
+    /// package manifest or bundle byte is read while the native shell is
+    /// opening ordinary content. The provider enumerates the rows running when
+    /// it is called: once for the first use and once per [`Self::rescan_entries`].
+    pub fn defer_entries(
+        &self,
+        provider: impl Fn() -> Vec<LoaderEntrySnapshot> + Send + Sync + 'static,
+    ) {
+        if self.deferred_scan_complete.load(Ordering::Acquire) {
+            return;
+        }
+        *self
+            .deferred_entries_provider
+            .lock()
+            .expect("deferred client entries poisoned") = Some(Arc::new(provider));
+    }
+
+    /// Whether a deferred entry provider is set and its scan has not run.
+    /// Callers check this before [`Self::scan_deferred_entries`], which marks
+    /// the scan complete even when no provider is set yet.
+    pub fn has_deferred_entries(&self) -> bool {
+        !self.deferred_scan_complete.load(Ordering::Acquire)
+            && self
+                .deferred_entries_provider
+                .lock()
+                .expect("deferred client entries poisoned")
+                .is_some()
+    }
+
+    /// Run a deferred enumeration scan once. Concurrent first uses share one
+    /// scan; a failure is terminal for that scan exactly as the oracle's
+    /// startup enumeration failure is terminal for that boot.
+    pub async fn activate_deferred_entries(self: &Arc<Self>) {
+        if !self.has_deferred_entries() {
+            return;
+        }
+        let registry = Arc::clone(self);
+        let result =
+            dsh_prelude::tokio::task::spawn_blocking(move || registry.scan_deferred_entries())
+                .await;
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => dsh_prelude::tracing::warn!(
+                error = %error,
+                "client-modules deferred activation scan failed"
+            ),
+            Err(error) => dsh_prelude::tracing::warn!(
+                %error,
+                "client-modules deferred activation scan failed to join"
+            ),
+        }
+    }
+
+    /// Run the deferred enumeration scan on this thread unless it has run.
+    pub fn scan_deferred_entries(&self) -> Result<(), ClientPackageCompositionError> {
+        let _scan = self
+            .deferred_scan_lock
+            .lock()
+            .expect("deferred client scan poisoned");
+        if self.deferred_scan_complete.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let result = match self.entries_provider() {
+            Some(provider) => self.activate_entries(&provider()),
+            None => Ok(()),
+        };
+        self.deferred_scan_complete.store(true, Ordering::Release);
+        result
+    }
+
+    /// Enumerate the Loader again for rows that started or stopped (oracle:
+    /// the `internal/plugin` listener). Does nothing while the first scan is
+    /// still deferred, since that scan reads the rows running at its own time.
+    ///
+    /// @param names Module names of the rows that changed.
+    /// @returns One message per package that could not be read.
+    pub fn rescan_entries(&self, names: Vec<String>) -> Vec<String> {
+        if names.is_empty() {
+            return Vec::new();
+        }
+        let _scan = self
+            .deferred_scan_lock
+            .lock()
+            .expect("deferred client scan poisoned");
+        if !self.deferred_scan_complete.load(Ordering::Acquire) {
+            return Vec::new();
+        }
+        match self.entries_provider() {
+            Some(provider) => self.reconcile_entries(&provider(), names),
+            None => Vec::new(),
+        }
+    }
+
+    fn entries_provider(&self) -> Option<DeferredEntriesProvider> {
+        self.deferred_entries_provider
+            .lock()
+            .expect("deferred client entries poisoned")
+            .clone()
     }
 
     /// Activation pass over the complete Loader enumeration. This is the
@@ -1403,8 +1530,8 @@ impl ClientModuleRegistry {
         if unchanged {
             return Ok(false);
         }
-        let bundle = self.read_client_bundle(package_name, &source.meta.client_path, || {
-            fs::read(&source.meta.client_path).map_err(|error| error.to_string())
+        self.read_client_bundle(package_name, &source.meta.client_path, || {
+            fs::File::open(&source.meta.client_path).map_err(|error| error.to_string())
         })?;
         let mut state = self.state.lock().expect("client registry poisoned");
         if !state.table.contains_key(package_name) {
@@ -1417,7 +1544,6 @@ impl ClientModuleRegistry {
                 loader_name: source.loader_name,
                 source_key: source.source_key,
                 meta: source.meta,
-                bundle: Arc::new(bundle),
                 baseline,
             },
         );
@@ -1640,27 +1766,19 @@ impl ClientModuleRegistry {
             rev: record.entry.rev.clone(),
             client_path: client_path.clone(),
             file_name: file_name.clone(),
-            bundle: Arc::new(Vec::new()),
         };
         let response = if source_map {
             LazyResponse {
                 content_type: "application/json; charset=utf-8".to_owned(),
                 body: LazyBody::new(Arc::new(move || {
-                    let mut resource = resource.clone();
-                    resource.bundle =
-                        Arc::new(fs::read(&client_path).map_err(|error| error.to_string())?);
-                    build_combo_source_map(&[resource], &file_name)
+                    build_combo_source_map(std::slice::from_ref(&resource), &file_name)
                 })),
             }
         } else {
             LazyResponse {
                 content_type: "text/javascript; charset=utf-8".to_owned(),
                 body: LazyBody::new(Arc::new(move || {
-                    let mut resource = resource.clone();
-                    resource.bundle = Arc::new(
-                        fs::read(&resource.client_path).map_err(|error| error.to_string())?,
-                    );
-                    Ok(build_combo_script(&[resource], &source_map_url))
+                    build_combo_script(std::slice::from_ref(&resource), &source_map_url)
                 })),
             }
         };
@@ -1899,4 +2017,165 @@ pub fn nearest_package(
 
 pub fn exact_specifier_package(specifier: &str) -> Option<&str> {
     exact_package_specifier(specifier)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn only_a_plugin_s_script_gets_the_desktop_sign_of_plugins() {
+        let folder = std::env::temp_dir().join(format!("dsh-client-modules-sign-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("client.js");
+        let source = "if ('dshDesktop' in window) use(window.dshDesktop?.updates, window.dshDesktopBoot, my_dshDesktop)\n";
+        fs::write(&path, source).unwrap();
+        let prepared = |id: &str| {
+            let resource = ComboResource {
+                id: id.into(),
+                rev: "r".into(),
+                client_path: path.to_string_lossy().into_owned(),
+                file_name: "client.js".into(),
+            };
+            prepare_source(&resource).unwrap().source
+        };
+        assert_eq!(prepared("@deepseek-ai/dsh-client-ui-chat"), source);
+        assert_eq!(
+            prepared("dsh-sales"),
+            "if ('__dshPluginDesktop' in window) use(window.__dshPluginDesktop?.updates, window.dshDesktopBoot, my_dshDesktop)\n"
+        );
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn deferred_entries_scan_waits_for_first_bundle_use() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let root = std::env::temp_dir().join(format!(
+                    "dsh-client-modules-deferred-{}",
+                    std::process::id()
+                ));
+                let _ = fs::remove_dir_all(&root);
+                let package = root.join("node_modules/@test/plugin");
+                fs::create_dir_all(&package).unwrap();
+                fs::write(
+                    package.join("package.json"),
+                    serde_json::json!({
+                        "name": "@test/plugin",
+                        "exports": { "./client": "./client.js" },
+                        "dsh": { "client": { "platform": "web" } }
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+                fs::write(package.join("client.js"), "export {};\n").unwrap();
+                fs::write(package.join("index.js"), "export {};\n").unwrap();
+
+                let registry = Arc::new(
+                    ClientModuleRegistry::new(WebBootRelease {
+                        version: "test".into(),
+                        commit: None,
+                    })
+                    .unwrap(),
+                );
+                let calls = Arc::new(AtomicUsize::new(0));
+                let module_path = package.join("index.js");
+                registry.defer_entries({
+                    let calls = Arc::clone(&calls);
+                    move || {
+                        calls.fetch_add(1, Ordering::Relaxed);
+                        vec![LoaderEntrySnapshot {
+                            name: "@test/plugin".into(),
+                            base_url: "file:///unused".into(),
+                            disabled: false,
+                            has_fiber: true,
+                            module_path: Some(module_path.clone()),
+                        }]
+                    }
+                });
+                assert_eq!(calls.load(Ordering::Relaxed), 0);
+                assert!(registry.graph().entries.is_empty());
+
+                let _ = registry
+                    .fetch_bundle(&BundleRequest {
+                        method: "GET".into(),
+                        url: "/plugins/unused".into(),
+                        if_none_match: None,
+                    })
+                    .await;
+                assert_eq!(calls.load(Ordering::Relaxed), 1);
+                assert!(
+                    registry
+                        .graph()
+                        .entries
+                        .iter()
+                        .any(|entry| entry.id == "@test/plugin")
+                );
+
+                fs::remove_dir_all(root).unwrap();
+            });
+    }
+
+    #[test]
+    fn a_rescan_adds_started_rows_and_drops_stopped_ones() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-client-modules-rescan-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for name in ["first", "second"] {
+            let package = root.join("node_modules/@test").join(name);
+            fs::create_dir_all(&package).unwrap();
+            let manifest = serde_json::json!({
+                "name": format!("@test/{name}"),
+                "exports": { "./client": "./client.js" },
+                "dsh": { "client": { "platform": "web" } }
+            });
+            fs::write(package.join("package.json"), manifest.to_string()).unwrap();
+            fs::write(package.join("client.js"), "export {};\n").unwrap();
+            fs::write(package.join("index.js"), "export {};\n").unwrap();
+        }
+        let registry = ClientModuleRegistry::new(release_for_version("test")).unwrap();
+        let running = Arc::new(Mutex::new(vec!["first"]));
+        registry.defer_entries({
+            let running = Arc::clone(&running);
+            let root = root.clone();
+            move || {
+                let running = running.lock().unwrap();
+                running
+                    .iter()
+                    .map(|name| LoaderEntrySnapshot {
+                        name: format!("@test/{name}"),
+                        base_url: "file:///unused".into(),
+                        disabled: false,
+                        has_fiber: true,
+                        module_path: Some(
+                            root.join("node_modules/@test").join(name).join("index.js"),
+                        ),
+                    })
+                    .collect()
+            }
+        });
+        let ids = || {
+            let graph = registry.graph();
+            graph.entries.into_iter().map(|entry| entry.id).collect::<Vec<_>>()
+        };
+
+        // The first scan is still deferred, so a change reads nothing.
+        assert!(registry.rescan_entries(vec!["@test/first".into()]).is_empty());
+        assert!(ids().is_empty());
+        registry.scan_deferred_entries().unwrap();
+        assert_eq!(ids(), ["@test/first"]);
+
+        *running.lock().unwrap() = vec!["first", "second"];
+        assert!(registry.rescan_entries(vec!["@test/second".into()]).is_empty());
+        assert_eq!(ids(), ["@test/first", "@test/second"]);
+
+        *running.lock().unwrap() = vec!["second"];
+        assert!(registry.rescan_entries(vec!["@test/first".into()]).is_empty());
+        assert_eq!(ids(), ["@test/second"]);
+        fs::remove_dir_all(root).unwrap();
+    }
 }

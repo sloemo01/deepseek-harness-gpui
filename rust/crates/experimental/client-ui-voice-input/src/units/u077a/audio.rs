@@ -220,6 +220,8 @@ pub struct Recording {
     device_id: String,
     lifecycle: CaptureLifecycle,
     frames: Vec<f32>,
+    /// Samples dropped from the front of `frames`.
+    forgotten: usize,
     level_window: Vec<f32>,
     device_info: Option<CaptureDeviceInfo>,
     interrupted_notification_sent: bool,
@@ -231,6 +233,7 @@ impl Recording {
             device_id: device_id.into(),
             lifecycle: CaptureLifecycle::Idle,
             frames: Vec::new(),
+            forgotten: 0,
             level_window: Vec::with_capacity(256),
             device_info: None,
             interrupted_notification_sent: false,
@@ -263,6 +266,7 @@ impl Recording {
             return Err(RecordingError::new(RecordingErrorKind::Cancelled));
         }
         self.frames.clear();
+        self.forgotten = 0;
         self.lifecycle = CaptureLifecycle::Recording;
         Ok(())
     }
@@ -292,6 +296,23 @@ impl Recording {
             let excess = self.level_window.len() - 256;
             self.level_window.drain(..excess);
         }
+    }
+
+    /// Samples recorded so far, with those already forgotten.
+    pub fn recorded(&self) -> usize {
+        self.forgotten + self.frames.len()
+    }
+
+    /// The recording from sample `from` on.
+    pub fn samples_from(&self, from: usize) -> &[f32] {
+        &self.frames[from.saturating_sub(self.forgotten).min(self.frames.len())..]
+    }
+
+    /// Drop the samples before `before`; [`Self::stop`] returns the rest.
+    pub fn forget(&mut self, before: usize) {
+        let count = before.saturating_sub(self.forgotten).min(self.frames.len());
+        self.frames.drain(..count);
+        self.forgotten += count;
     }
 
     /// Measured RMS level, or zero outside capture.
@@ -498,6 +519,20 @@ mod tests {
         assert_eq!(bars[79].y2, 21.0);
         assert!(bars[78].y2 > 21.0);
         assert_eq!(bars[0].y2, 21.0);
+    }
+
+    #[test]
+    fn forgotten_samples_leave_the_rest_of_the_recording() {
+        let mut recording = Recording::new("usb");
+        recording.start().unwrap();
+        recording.push_samples(&[0.1; 10]);
+        recording.push_samples(&[0.2; 5]);
+        recording.forget(10);
+        recording.forget(4);
+        assert_eq!(recording.recorded(), 15);
+        assert_eq!(recording.samples_from(12), [0.2; 3]);
+        assert_eq!(recording.samples_from(0), [0.2; 5]);
+        assert_eq!(recording.stop(1.0).unwrap().len(), 44 + 10);
     }
 
     #[test]

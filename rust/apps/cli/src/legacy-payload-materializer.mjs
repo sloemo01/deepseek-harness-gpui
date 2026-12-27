@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const configPath = process.argv[2];
 if (!configPath) throw new Error('usage: legacy-payload-materializer.mjs <config.json>');
@@ -11,7 +12,59 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const sourceRoot = path.resolve(config.sourceRoot);
 const outputParent = path.resolve(config.outputParent);
 const requestedEntries = [...new Set(config.entries || [])].sort();
-const materializerVersion = 5;
+const materializerVersion = 7;
+
+// Every filesystem read that decides the generation key is recorded so the
+// launcher can skip this script while none of them changed. Paths below the
+// output parent are generation outputs, not inputs; the TypeScript version
+// they contribute is recorded explicitly.
+const inputs = { files: new Map(), absent: new Set() };
+let recordingInputs = true;
+const fsRead = {
+  existsSync: fs.existsSync,
+  statSync: fs.statSync,
+  readFileSync: fs.readFileSync,
+  readdirSync: fs.readdirSync,
+};
+function recordInput(target) {
+  if (!recordingInputs || typeof target !== 'string') return;
+  const absolute = path.resolve(target);
+  if (absolute === outputParent || absolute.startsWith(outputParent + path.sep)) return;
+  if (inputs.files.has(absolute) || inputs.absent.has(absolute)) return;
+  let stat;
+  try {
+    stat = fsRead.statSync(absolute, { bigint: true });
+  } catch {
+    // A missing or unreadable path is an absent probe: it must stay absent.
+    inputs.absent.add(absolute);
+    return;
+  }
+  inputs.files.set(absolute, [String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.ino)]);
+}
+for (const name of Object.keys(fsRead)) {
+  fs[name] = (target, ...rest) => {
+    recordInput(target);
+    return fsRead[name](target, ...rest);
+  };
+}
+function recordTypescriptManifest() {
+  const manifest = path.join(outputParent, '.build-tools/node_modules/typescript/package.json');
+  const stat = fsRead.statSync(manifest, { bigint: true });
+  inputs.files.set(manifest, [String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.ino)]);
+}
+function writeInputs(key) {
+  const record = {
+    version: 1,
+    config,
+    key,
+    files: [...inputs.files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    absent: [...inputs.absent].sort(),
+  };
+  const target = path.join(outputParent, '.dsh-payload-inputs.json');
+  const staging = `${target}.${process.pid}.tmp`;
+  fs.writeFileSync(staging, JSON.stringify(record));
+  fs.renameSync(staging, target);
+}
 
 function packageRoot(specifier) {
   const parts = specifier.split('/');
@@ -181,6 +234,7 @@ function moduleSpecifiers(text, file) {
 const scannedFiles = new Set();
 const neededPackages = new Map();
 const externalDependencies = new Map();
+const workerEntryRewrites = new Map();
 const missing = [];
 
 function noteExternal(specifier, importerPackage) {
@@ -229,6 +283,17 @@ function scanFile(file) {
       }
     } else {
       noteExternal(specifier, importerPackage);
+    }
+  }
+  for (const match of text.matchAll(/new URL\((['"])(\.\.?\/[^'"]*worker(?:\/entry)?\.ts)\1, import\.meta\.url\)/g)) {
+    const sourceSpecifier = match[2];
+    const resolved = resolveRelativeSource(normalized, sourceSpecifier);
+    if (!resolved) continue;
+    scanFile(resolved);
+    const transpiledSpecifier = sourceSpecifier.replace(/\.ts$/, '.js');
+    const hasBuiltWorkerEntry = text.includes("new URL('./worker.js'") || text.includes('new URL("./worker.js"');
+    if (hasBuiltWorkerEntry && transpiledSpecifier !== './worker.js') {
+      workerEntryRewrites.set(normalized, transpiledSpecifier);
     }
   }
 }
@@ -322,6 +387,38 @@ for (const [dependency, importers] of externalDependencies) {
   externalInstalls.set(dependency, version || spec || 'latest');
 }
 
+function clientBundleTargets(pkg) {
+  if (!pkg.manifest.dsh || typeof pkg.manifest.dsh !== 'object' || pkg.manifest.dsh.client === undefined) return [];
+  const exportsField = pkg.manifest.exports;
+  if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return [];
+  const targets = new Set();
+  const collect = (value) => {
+    if (typeof value === 'string') { if (value.startsWith('./lib/') && value.endsWith('.js')) targets.add(value.slice(2)); return; }
+    if (value && typeof value === 'object') for (const nested of Object.values(value)) collect(nested);
+  };
+  collect(exportsField['./client']);
+  return [...targets];
+}
+
+function clientBundleArtifactFiles(pkg) {
+  const files = new Set(clientBundleTargets(pkg));
+  const queue = [...files];
+  while (queue.length) {
+    const current = queue.shift();
+    const source = path.join(pkg.dir, current);
+    if (!fs.existsSync(source)) continue;
+    const text = fs.readFileSync(source, 'utf8');
+    for (const match of text.matchAll(/['"](\.\/[^'"]+\.js)['"]/g)) {
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(current), match[1]));
+      if (!files.has(resolved)) {
+        files.add(resolved);
+        queue.push(resolved);
+      }
+    }
+  }
+  return [...files].sort();
+}
+
 function hashInputs() {
   const hash = crypto.createHash('sha256');
   hash.update(String(materializerVersion));
@@ -336,16 +433,24 @@ function hashInputs() {
     const pkg = neededPackages.get(name);
     hash.update(`manifest\0${name}\0`);
     hash.update(fs.readFileSync(path.join(pkg.dir, 'package.json')));
+    for (const target of clientBundleArtifactFiles(pkg)) {
+      hash.update(`client\0${name}\0${target}\0`);
+      const file = path.join(pkg.dir, target);
+      hash.update(fs.existsSync(file) ? fs.readFileSync(file) : 'missing');
+    }
   }
   for (const [dep, version] of [...externalInstalls.entries()].sort()) hash.update(`external\0${dep}\0${version}\0`);
   return hash.digest('hex').slice(0, 24);
 }
 
 const generationKey = hashInputs();
+recordingInputs = false;
+recordTypescriptManifest();
 const outDir = path.join(outputParent, generationKey);
 const markerPath = path.join(outDir, '.dsh-payload-complete.json');
 if (fs.existsSync(markerPath)) {
   const existing = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+  writeInputs(generationKey);
   await new Promise((resolve) => process.stdout.write(`${JSON.stringify({ ...existing, cached: true })}\n`, resolve));
   process.exit(0);
 }
@@ -421,7 +526,7 @@ try {
     const relative = path.relative(path.join(pkg.dir, 'src'), file);
     if (relative.startsWith('..')) continue;
     const outputRelative = relative.replace(/\.tsx?$/, '.js');
-    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    let output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
       fileName: file,
       compilerOptions: {
         target: ts.ScriptTarget.ES2024,
@@ -434,7 +539,19 @@ try {
         rewriteRelativeImportExtensions: true,
         sourceMap: false,
       },
-    }).outputText;
+    }).outputText
+      // Directory-relative roots resolve from the source module, as in a source launch.
+      .replace(/new URL\((['"])((?:\.\.\/?)+)\1, import\.meta\.url\)/g,
+        (_match, quote, dots) => `new URL(${quote}${dots}${quote}, ${JSON.stringify(pathToFileURL(file).href)})`);
+    const workerEntryRewrite = workerEntryRewrites.get(path.normalize(file));
+    if (workerEntryRewrite) {
+      for (const quote of ['\'', '"']) {
+        output = output.replaceAll(
+          `new URL(${quote}./worker.js${quote}, import.meta.url)`,
+          `new URL(${quote}${workerEntryRewrite}${quote}, import.meta.url)`,
+        );
+      }
+    }
     for (const target of [
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
       path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
@@ -466,6 +583,21 @@ try {
     else if (value && typeof value === 'object') for (const item of Object.values(value)) walkExportTargets(pkg, item);
   };
 
+  // A `dsh.client` package's browser half is the checkout's built bundle
+  // (`window.__ModuleLoader__.load` format), which transpiling sources cannot
+  // produce; the client-modules registry serves it from the payload.
+  const copyBuiltClientBundle = (pkg, destination) => {
+    for (const file of clientBundleArtifactFiles(pkg).flatMap(target => [target, `${target}.map`])) {
+      const source = path.join(pkg.dir, file);
+      if (!fs.existsSync(source)) continue;
+      const output = path.join(destination, file);
+      fs.mkdirSync(path.dirname(output), { recursive: true });
+      fs.copyFileSync(source, output);
+    }
+    const assets = path.join(pkg.dir, 'lib/assets');
+    if (fs.existsSync(assets)) fs.cpSync(assets, path.join(destination, 'lib/assets'), { recursive: true });
+  };
+
   const materializedPackages = [];
   for (const pkg of [...neededPackages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));
@@ -473,6 +605,7 @@ try {
     copyPackageAssets(pkg, destination);
     walkExportTargets(pkg, pkg.manifest.exports);
     copyAliasedOutput(pkg, pkg.manifest.module);
+    copyBuiltClientBundle(pkg, destination);
     materializedPackages.push({ name: pkg.name, dir: destination, version: pkg.manifest.version });
   }
 
@@ -493,6 +626,7 @@ try {
   report.root = outDir;
   for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
   fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
+  writeInputs(generationKey);
   console.log(JSON.stringify(report));
 } catch (error) {
   fs.rmSync(tmpDir, { recursive: true, force: true });

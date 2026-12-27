@@ -101,7 +101,8 @@ impl InboxTarget {
         }
     }
 
-    fn parse(raw: &str) -> Option<Self> {
+    /// The target a durable event spelling names.
+    pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "next-turn" => Some(Self::NextTurn),
             "next-step" => Some(Self::NextStep),
@@ -345,12 +346,19 @@ struct AgentInner {
     session: LiveSession,
     scope_key: ScopeKey,
     options: RwLock<AgentOptions>,
+    runtime_depth: Option<u64>,
     phase: Mutex<PhaseState>,
     inbox: Mutex<InboxState>,
-    inbox_publishing: Mutex<bool>,
+    /// Held by the one splice in progress, through its notifications.
+    inbox_gate: Mutex<()>,
+    /// Thread holding `inbox_gate`.
+    inbox_publisher: Mutex<Option<std::thread::ThreadId>>,
+    claims: std::sync::atomic::AtomicU64,
+    /// Claimed for a step that has not started.
+    open_claim: Mutex<Vec<UserMessage>>,
     status_observers: Mutex<Vec<Box<dyn Fn(AgentRuntimeStatus) + Send + Sync>>>,
     wake_observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
-    inbox_observers: Mutex<Vec<Box<dyn Fn(InboxNotification) + Send + Sync>>>,
+    inbox_observers: Mutex<Vec<Arc<dyn Fn(InboxNotification) + Send + Sync>>>,
     idle_watch: watch::Sender<bool>,
     disposed: Mutex<bool>,
     dispose_effects: Mutex<Vec<DisposeEffect>>,
@@ -361,8 +369,118 @@ type DisposeEffect = Box<
     dyn FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> + Send,
 >;
 
+impl AgentInner {
+    fn emit_wake(&self) {
+        let guard = self
+            .wake_observers
+            .lock()
+            .expect("wake observer lock poisoned");
+        for observer in guard.iter() {
+            observer();
+        }
+    }
+
+    /// Tells [`Agent::when_idle`] whether anything is running or about to.
+    /// Runs after every change of [`PhaseState`].
+    fn settle(&self) {
+        let guard = self.phase.lock().expect("agent phase lock poisoned");
+        let idle = guard.phase.is_idle() && guard.scheduled_wakes == 0 && guard.open_drivers == 0;
+        let idle = idle || *self.disposed.lock().expect("agent disposal lock poisoned");
+        self.idle_watch.send_if_modified(|known| std::mem::replace(known, idle) != idle);
+    }
+}
+
 struct PhaseState {
     phase: Phase,
+    scheduled_wakes: usize,
+    open_drivers: usize,
+}
+
+/// Covers the gap between a waking submission and the driver's phase claim.
+/// Drop also releases the reservation if the scheduled task is discarded.
+pub struct ScheduledWake(Arc<AgentInner>);
+
+impl Drop for ScheduledWake {
+    fn drop(&mut self) {
+        self.0.phase.lock().expect("agent phase lock poisoned").scheduled_wakes -= 1;
+        self.0.settle();
+    }
+}
+
+/// Covers a driver until it has decided about input that came while its last
+/// turn ended, so that [`Agent::when_idle`] does not resolve in between.
+pub struct OpenDriver(Arc<AgentInner>);
+
+impl Drop for OpenDriver {
+    fn drop(&mut self) {
+        self.0.phase.lock().expect("agent phase lock poisoned").open_drivers -= 1;
+        self.0.settle();
+    }
+}
+
+/// One claim of an agent's idle phase, from [`Agent::begin_maintenance`].
+/// Dropping it returns the agent to idle and replays a wake that arrived
+/// meanwhile.
+pub struct Maintenance {
+    inner: Arc<AgentInner>,
+    signal: Cancellation,
+}
+
+impl Maintenance {
+    /// The signal `Agent::cancel` aborts.
+    pub fn signal(&self) -> Cancellation {
+        self.signal.clone()
+    }
+}
+
+impl Drop for Maintenance {
+    fn drop(&mut self) {
+        let wake = {
+            let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+            let Phase::Maintenance {
+                cancel,
+                last_turn,
+                wake_requested,
+            } = &guard.phase
+            else {
+                return;
+            };
+            let wake = *wake_requested && cancel.cause() != Some(CancelCause::Disposed);
+            let last_turn = *last_turn;
+            guard.phase = Phase::Idle { last_turn };
+            wake && !*self
+                .inner
+                .disposed
+                .lock()
+                .expect("agent disposal lock poisoned")
+        };
+        if wake
+            && self
+                .inner
+                .inbox
+                .lock()
+                .expect("inbox poisoned")
+                .has_pending()
+        {
+            self.inner.emit_wake();
+        }
+        self.inner.settle();
+    }
+}
+
+/// Exclusive right to change one agent's inbox, released on drop.
+struct InboxPublication<'a> {
+    publisher: &'a Mutex<Option<std::thread::ThreadId>>,
+    _gate: std::sync::MutexGuard<'a, ()>,
+}
+
+impl Drop for InboxPublication<'_> {
+    fn drop(&mut self) {
+        *self
+            .publisher
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
 }
 
 fn normalize_splice_start(start: f64, lane_len: usize) -> usize {
@@ -436,11 +554,17 @@ impl Agent {
                 session,
                 scope_key,
                 options: RwLock::new(options),
+                runtime_depth: None,
                 phase: Mutex::new(PhaseState {
                     phase: Phase::Idle { last_turn },
+                    scheduled_wakes: 0,
+                    open_drivers: 0,
                 }),
                 inbox: Mutex::new(inbox),
-                inbox_publishing: Mutex::new(false),
+                inbox_gate: Mutex::new(()),
+                inbox_publisher: Mutex::new(None),
+                claims: Default::default(),
+                open_claim: Default::default(),
                 status_observers: Mutex::new(Vec::new()),
                 wake_observers: Mutex::new(Vec::new()),
                 inbox_observers: Mutex::new(Vec::new()),
@@ -449,6 +573,30 @@ impl Agent {
                 dispose_effects: Mutex::new(Vec::new()),
             }),
         }))
+    }
+
+    /// `subagentDepth` is a runtime option, never written into a Session header.
+    pub fn compose_with_depth(
+        session: LiveSession,
+        options: AgentOptions,
+        depth: Option<u64>,
+    ) -> Result<Arc<Self>, AgentError> {
+        if depth.is_some_and(|value| value > dsh_core::ids::MAX_SAFE_INTEGER) {
+            return Err(AgentError::InvalidOptions("invalid subagentDepth".into()));
+        }
+        let mut agent = Self::compose(session, options)?;
+        let fresh = Arc::get_mut(&mut agent).expect("unpublished agent");
+        Arc::get_mut(&mut fresh.inner).expect("unpublished agent state").runtime_depth = depth;
+        Ok(agent)
+    }
+
+    pub fn runtime_depth(&self) -> Option<u64> {
+        self.inner.runtime_depth
+    }
+
+    /// A supplied depth can consume more of the delegation budget, never less.
+    pub fn delegation_depth(&self) -> u64 {
+        self.header().delegation_depth.unwrap_or_default().max(self.runtime_depth().unwrap_or_default())
     }
 
     /// Session-backed agent identity; equals `session().id()` by construction.
@@ -472,6 +620,12 @@ impl Agent {
             == Some(dsh_core::session_header::SessionOrigin::Subagent)
     }
 
+    /// Whether the Session was created or copied for this agent, not opened
+    /// from storage.
+    pub fn is_new(&self) -> bool {
+        self.inner.session.first_lifecycle_seq() as u64 == self.inner.session.inherited_event_count().get()
+    }
+
     /// The immutable session header snapshot.
     pub fn header(&self) -> SessionHeader {
         self.inner.session.header()
@@ -480,6 +634,21 @@ impl Agent {
     /// The durable event log in append order.
     pub fn events(&self) -> Vec<EventEnvelope> {
         self.inner.session.events()
+    }
+
+    /// Number of events in the durable log.
+    pub fn event_count(&self) -> usize {
+        self.inner.session.len()
+    }
+
+    /// The event at the zero-based `index`, or `None` past the end of the log.
+    pub fn event_at(&self, index: usize) -> Option<EventEnvelope> {
+        self.inner.session.event_at(index)
+    }
+
+    /// The events from the zero-based `offset` through the end of the log.
+    pub fn events_from(&self, offset: usize) -> Vec<EventEnvelope> {
+        self.inner.session.events_from(offset, usize::MAX)
     }
 
     /// Exact fork-inherited prefix length, when the session is a seeded fork.
@@ -596,6 +765,21 @@ impl Agent {
             .selection_record_needed(selection)
     }
 
+    /// Use `selection` from the next step on, written down unless it already is.
+    pub fn select_model(
+        &self,
+        selection: &crate::units::u031b::ModelSelection,
+    ) -> Result<(), AgentError> {
+        if !self.model_selection_record_needed(selection) {
+            return Ok(());
+        }
+        let mut data = json!({ "provider": selection.provider, "model": selection.model });
+        if let Some(effort) = &selection.reasoning_effort {
+            data["reasoningEffort"] = json!(effort);
+        }
+        self.append_event("model/selection", data).map(drop)
+    }
+
     /// The current lifecycle state: `running` while turn-driving owns the
     /// agent, `idle` otherwise (maintenance does not publish `running`).
     pub fn status(&self) -> AgentRuntimeStatus {
@@ -604,6 +788,13 @@ impl Agent {
             Phase::Running { .. } => AgentRuntimeStatus::Running,
             Phase::Idle { .. } | Phase::Maintenance { .. } => AgentRuntimeStatus::Idle,
         }
+    }
+
+    /// Whether nothing owns the agent: no turn and no maintenance such as
+    /// compaction. [`Self::status`] reports maintenance as idle.
+    pub fn is_settled(&self) -> bool {
+        let guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        matches!(guard.phase, Phase::Idle { .. })
     }
 
     /// The turn number of the running driver phase, when one owns the agent.
@@ -622,6 +813,11 @@ impl Agent {
             .lock()
             .expect("agent inbox lock poisoned")
             .clone()
+    }
+
+    /// How many times a step has finished claiming its input.
+    pub fn claims(&self) -> u64 {
+        self.inner.claims.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Whether the agent's owning scope has been disposed.
@@ -669,7 +865,7 @@ impl Agent {
             .inbox_observers
             .lock()
             .expect("inbox observer lock poisoned")
-            .push(Box::new(observer));
+            .push(Arc::new(observer));
     }
 
     /// Apply standard splice semantics and durably record the normalized
@@ -714,31 +910,42 @@ impl Agent {
         message_id: &str,
         replacement: UserMessage,
     ) -> Result<bool, AgentError> {
-        let Some((target, index)) = self.locate_inbox_message(message_id) else {
-            return Ok(false);
-        };
-        self.splice_inbox(target, index, 1, vec![replacement])?;
-        Ok(true)
+        self.splice_inbox_at_message(message_id, vec![replacement])
     }
 
     /// Remove one pending message by identity. The durable splice carries the
     /// oracle's cancellation outcome because user-visible removal withdraws
     /// queued work.
     pub fn remove_inbox_message(&self, message_id: &str) -> Result<bool, AgentError> {
+        self.splice_inbox_at_message(message_id, Vec::new())
+    }
+
+    /// Replace the pending message `message_id` with `inserted`. Returns
+    /// `false` when the identity is no longer pending.
+    fn splice_inbox_at_message(
+        &self,
+        message_id: &str,
+        inserted: Vec<UserMessage>,
+    ) -> Result<bool, AgentError> {
+        if self.locate_inbox_message(message_id).is_none() {
+            return Ok(false);
+        }
+        let _publication = self.begin_inbox_publication()?;
         let Some((target, index)) = self.locate_inbox_message(message_id) else {
             return Ok(false);
         };
-        self.splice_inbox(target, index, 1, Vec::new())?;
+        self.commit_inbox_splice(target, index, 1, inserted, true)?;
         Ok(true)
     }
 
     fn locate_inbox_message(&self, message_id: &str) -> Option<(InboxTarget, usize)> {
         let state = self.inbox_state();
-        for (target, lane) in [
-            (InboxTarget::NextTurn, &state.next_turn),
-            (InboxTarget::NextStep, &state.next_step),
-        ] {
-            if let Some(index) = lane.iter().position(|message| message.id() == message_id) {
+        for target in [InboxTarget::NextTurn, InboxTarget::NextStep] {
+            let position = state
+                .lane(target)
+                .iter()
+                .position(|message| message.id() == message_id);
+            if let Some(index) = position {
                 return Some((target, index));
             }
         }
@@ -753,40 +960,67 @@ impl Agent {
         inserted: Vec<UserMessage>,
         outcome_canceled: bool,
     ) -> Result<Vec<UserMessage>, AgentError> {
-        let lane_len = self.inbox_state().lane(target).len();
-        let start = normalize_splice_start(start, lane_len);
-        let removed_count = normalize_splice_delete_count(removed_count, lane_len - start);
+        let resolve = || {
+            let lane_len = self.inbox_state().lane(target).len();
+            let start = normalize_splice_start(start, lane_len);
+            (start, normalize_splice_delete_count(removed_count, lane_len - start))
+        };
+        if inserted.is_empty() && resolve().1 == 0 {
+            return Ok(Vec::new());
+        }
+        // Coordinates resolve against the state this splice commits to.
+        let _publication = self.begin_inbox_publication()?;
+        let (start, removed_count) = resolve();
         if removed_count == 0 && inserted.is_empty() {
             return Ok(Vec::new());
         }
-        let outcome_canceled = outcome_canceled && removed_count != 0;
-        // Reentrancy guard: session append publishes synchronously, and an
-        // observer re-entering this method must fail rather than deadlock,
-        // matching the session's own ReentrantAppend semantics.
-        {
-            let mut publishing = self
-                .inner
-                .inbox_publishing
-                .lock()
-                .expect("inbox publishing lock poisoned");
-            if *publishing {
-                return Err(AgentError::Session(
-                    "reentrant inbox splice during observer publication".into(),
-                ));
-            }
-            *publishing = true;
-        }
-        let result =
-            self.splice_inbox_guarded(target, start, removed_count, inserted, outcome_canceled);
-        *self
-            .inner
-            .inbox_publishing
-            .lock()
-            .expect("inbox publishing lock poisoned") = false;
-        result
+        self.commit_inbox_splice(
+            target,
+            start,
+            removed_count,
+            inserted,
+            outcome_canceled && removed_count != 0,
+        )
     }
 
-    fn splice_inbox_guarded(
+    /// Reserve the inbox for one splice and its notifications. Other threads
+    /// wait; an observer cannot splice from its publishing thread, matching
+    /// [`SessionRuntimeError::ReentrantAppend`].
+    fn begin_inbox_publication(&self) -> Result<InboxPublication<'_>, AgentError> {
+        let caller = std::thread::current().id();
+        let publisher = *self
+            .inner
+            .inbox_publisher
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // A Session observer holds the append lock that a splice in progress
+        // on another thread may be waiting for, and its own append would be
+        // refused, so it must not wait here.
+        if publisher == Some(caller) || self.inner.session.is_publishing_here() {
+            return Err(AgentError::Session(
+                "reentrant inbox splice during observer publication".into(),
+            ));
+        }
+        // The gate guards no data, so a panicking observer leaves it usable.
+        let gate = self
+            .inner
+            .inbox_gate
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *self
+            .inner
+            .inbox_publisher
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(caller);
+        Ok(InboxPublication {
+            publisher: &self.inner.inbox_publisher,
+            _gate: gate,
+        })
+    }
+
+    /// Commit one resolved splice and publish it. The caller holds the
+    /// [`InboxPublication`], so the state cannot change in between.
+    fn commit_inbox_splice(
         &self,
         target: InboxTarget,
         start: usize,
@@ -794,10 +1028,9 @@ impl Agent {
         inserted: Vec<UserMessage>,
         outcome_canceled: bool,
     ) -> Result<Vec<UserMessage>, AgentError> {
-        let mut inbox = self.inner.inbox.lock().expect("agent inbox lock poisoned");
         // Validate against a clone so a failed commit leaves the live fold
         // untouched; the oracle validates inside the projection fold.
-        let mut staged = inbox.clone();
+        let mut staged = self.inbox_state();
         let removed = staged
             .splice(target, start, removed_count, inserted.clone())
             .map_err(AgentError::InvalidSplice)?;
@@ -816,13 +1049,12 @@ impl Agent {
             ignorable: None,
             time: None,
         })?;
-        *inbox = staged;
-        drop(inbox);
+        *self.inner.inbox.lock().expect("agent inbox lock poisoned") = staged;
         let mut notifications = Vec::new();
         if outcome_canceled {
             notifications.extend(removed.iter().cloned().map(InboxNotification::Discarded));
         }
-        notifications.extend(inserted.iter().cloned().map(InboxNotification::Inserted));
+        notifications.extend(inserted.into_iter().map(InboxNotification::Inserted));
         self.emit_inbox(notifications);
         Ok(removed)
     }
@@ -831,13 +1063,16 @@ impl Agent {
         if notifications.is_empty() {
             return;
         }
-        let guard = self
+        // Observers run without this lock: one may wait for another thread's
+        // splice, which notifies them too.
+        let observers = self
             .inner
             .inbox_observers
             .lock()
-            .expect("inbox observer lock poisoned");
+            .expect("inbox observer lock poisoned")
+            .clone();
         for notification in notifications {
-            for observer in guard.iter() {
+            for observer in &observers {
                 observer(notification.clone());
             }
         }
@@ -846,25 +1081,9 @@ impl Agent {
     /// Durably cancel all pending input, clearing next-step before next-turn.
     /// Mirrors oracle `Inbox.clear()`.
     pub fn clear_inbox(&self) -> Result<(), AgentError> {
-        let state = self.inbox_state();
-        if !state.next_step.is_empty() {
-            self.splice_inbox_inner(
-                InboxTarget::NextStep,
-                0.0,
-                state.next_step.len() as f64,
-                Vec::new(),
-                true,
-            )?;
-        }
-        let state = self.inbox_state();
-        if !state.next_turn.is_empty() {
-            self.splice_inbox_inner(
-                InboxTarget::NextTurn,
-                0.0,
-                state.next_turn.len() as f64,
-                Vec::new(),
-                true,
-            )?;
+        self.settle_claim();
+        for target in [InboxTarget::NextStep, InboxTarget::NextTurn] {
+            self.splice_inbox_inner(target, 0.0, f64::INFINITY, Vec::new(), true)?;
         }
         Ok(())
     }
@@ -897,18 +1116,14 @@ impl Agent {
         target: InboxTarget,
         turn: u64,
     ) -> Result<Vec<UserMessage>, AgentError> {
-        let mut claimed = Vec::new();
-        let next_step_len = self.inbox_state().next_step.len();
-        if next_step_len != 0 {
-            claimed.extend(self.splice_inbox_inner(
-                InboxTarget::NextStep,
-                0.0,
-                next_step_len as f64,
-                Vec::new(),
-                false,
-            )?);
-        }
-        if target == InboxTarget::NextTurn && !self.inbox_state().next_turn.is_empty() {
+        let mut claimed = self.splice_inbox_inner(
+            InboxTarget::NextStep,
+            0.0,
+            f64::INFINITY,
+            Vec::new(),
+            false,
+        )?;
+        if target == InboxTarget::NextTurn {
             claimed.extend(self.splice_inbox_inner(
                 InboxTarget::NextTurn,
                 0.0,
@@ -917,6 +1132,11 @@ impl Agent {
                 false,
             )?);
         }
+        self.inner
+            .open_claim
+            .lock()
+            .expect("open claim lock poisoned")
+            .extend(claimed.iter().cloned());
         self.emit_inbox(
             claimed
                 .iter()
@@ -924,7 +1144,29 @@ impl Agent {
                 .map(|message| InboxNotification::Claimed { message, turn })
                 .collect(),
         );
+        self.inner.claims.fetch_add(1, std::sync::atomic::Ordering::Release);
         Ok(claimed)
+    }
+
+    /// The claimed messages belong to a step now, or to nobody.
+    pub fn settle_claim(&self) {
+        self.inner.open_claim.lock().expect("open claim lock poisoned").clear();
+    }
+
+    /// Put messages claimed for a step that never started back at the head of
+    /// the next turn, unless the queue was cleared since. Mirrors oracle
+    /// `Inbox.returnClaims()`.
+    pub fn return_claim(&self) -> Result<(), AgentError> {
+        let mut claimed =
+            std::mem::take(&mut *self.inner.open_claim.lock().expect("open claim lock poisoned"));
+        let queued = self.inbox_state();
+        claimed.retain(|message| {
+            !queued.next_step.iter().chain(&queued.next_turn).any(|other| other.id() == message.id())
+        });
+        if !claimed.is_empty() {
+            self.splice_inbox(InboxTarget::NextTurn, 0, 0, claimed)?;
+        }
+        Ok(())
     }
 
     /// Route identified input to an inbox boundary and optionally wake the
@@ -967,14 +1209,22 @@ impl Agent {
     }
 
     fn emit_wake(&self) {
-        let guard = self
+        if let Phase::Maintenance {
+            cancel,
+            wake_requested,
+            ..
+        } = &mut self
             .inner
-            .wake_observers
+            .phase
             .lock()
-            .expect("wake observer lock poisoned");
-        for observer in guard.iter() {
-            observer();
+            .expect("agent phase lock poisoned")
+            .phase
+        {
+            // Settlement replays the wake.
+            *wake_requested |= cancel.cause() != Some(CancelCause::Disposed);
+            return;
         }
+        self.inner.emit_wake();
     }
 
     /// Queue an ordinary follow-up turn and wake the driver.
@@ -1035,10 +1285,73 @@ impl Agent {
         let _ = receiver.wait_for(|idle| *idle).await;
     }
 
-    /// Run one non-turn maintenance task from the true idle phase. The task
-    /// starts on the current tokio runtime after claiming that phase; later
-    /// waking input stays in the inbox until the task settles, and public
-    /// status stays `idle`. The task receives a signal aborted by `cancel`.
+    /// A driver wake is either already owned by maintenance (replayed when it
+    /// settles) or reserved synchronously before the scheduler yields. Merely
+    /// injecting non-waking context does not prevent idle maintenance.
+    pub fn reserve_driver_wake(&self) -> Option<ScheduledWake> {
+        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        if self.is_disposed() {
+            return None;
+        }
+        if let Phase::Maintenance { wake_requested, cancel, .. } = &mut guard.phase {
+            *wake_requested |= cancel.cause() != Some(CancelCause::Disposed);
+            return None;
+        }
+        guard.scheduled_wakes += 1;
+        drop(guard);
+        self.inner.settle();
+        Some(ScheduledWake(self.inner.clone()))
+    }
+
+    /// Held by a driver from its wake to its last decision.
+    pub fn open_driver(&self) -> OpenDriver {
+        self.inner.phase.lock().expect("agent phase lock poisoned").open_drivers += 1;
+        self.inner.settle();
+        OpenDriver(self.inner.clone())
+    }
+
+    /// Whether a turn runs or a wake has reserved the next one. The oracle's
+    /// `Agent.status` is `running` from the wake on.
+    pub fn is_driven(&self) -> bool {
+        let guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        match guard.phase {
+            Phase::Running { .. } => true,
+            Phase::Idle { .. } => guard.scheduled_wakes != 0,
+            Phase::Maintenance { .. } => false,
+        }
+    }
+
+    /// Claim the idle phase for work outside a turn. Waking input stays in the
+    /// inbox until the returned value drops, which wakes the driver for it;
+    /// public status stays `idle`. Fails while a turn or other maintenance
+    /// owns the agent.
+    pub fn begin_maintenance(&self) -> Result<Maintenance, AgentError> {
+        let (cancel, signal) = CancelSource::new();
+        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        if guard.scheduled_wakes != 0 || self.is_disposed() {
+            return Err(AgentError::Busy(format!("agent \"{}\" is not available for maintenance", self.id())));
+        }
+        let Phase::Idle { last_turn } = guard.phase else {
+            return Err(AgentError::Busy(format!(
+                "agent \"{}\" already has active work",
+                self.id()
+            )));
+        };
+        guard.phase = Phase::Maintenance {
+            cancel,
+            last_turn,
+            wake_requested: false,
+        };
+        drop(guard);
+        self.inner.settle();
+        Ok(Maintenance {
+            inner: self.inner.clone(),
+            signal,
+        })
+    }
+
+    /// Run one task under [`Self::begin_maintenance`], on the current tokio
+    /// runtime. The task receives a signal aborted by `cancel`.
     pub async fn run_maintenance<T, F, Fut>(&self, task: F) -> Result<T, AgentError>
     where
         F: FnOnce(Cancellation) -> Fut + Send + 'static,
@@ -1047,64 +1360,11 @@ impl Agent {
     {
         let runtime = dsh_prelude::tokio::runtime::Handle::try_current()
             .map_err(|_| AgentError::NoRuntime)?;
-        let (cancel, signal) = CancelSource::new();
-        {
-            let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
-            if !guard.phase.is_idle() {
-                return Err(AgentError::Busy(format!(
-                    "agent \"{}\" already has active work",
-                    self.id()
-                )));
-            }
-            let last_turn = match &guard.phase {
-                Phase::Idle { last_turn } => *last_turn,
-                _ => unreachable!(),
-            };
-            guard.phase = Phase::Maintenance {
-                cancel,
-                last_turn,
-                wake_requested: false,
-            };
-        }
-        self.inner.idle_watch.send_replace(false);
-        let inner = self.inner.clone();
-        let join = runtime.spawn(async move { task(signal).await });
-        let outcome = join.await;
-        // Settlement: restore the idle phase, then re-wake when input arrived
-        // during a non-disposed cancellation or while the task ran.
-        let (wake, has_pending) = {
-            let mut guard = inner.phase.lock().expect("agent phase lock poisoned");
-            let (wake_requested, last_turn) = match &guard.phase {
-                Phase::Maintenance {
-                    wake_requested,
-                    last_turn,
-                    ..
-                } => (*wake_requested, *last_turn),
-                _ => (false, 0),
-            };
-            let cancelled = match &guard.phase {
-                Phase::Maintenance { cancel, .. } => cancel.cause(),
-                _ => None,
-            };
-            guard.phase = Phase::Idle { last_turn };
-            let disposed = *inner.disposed.lock().expect("agent disposal lock poisoned");
-            let wake = wake_requested && !disposed && cancelled != Some(CancelCause::Disposed);
-            (
-                wake,
-                inner.inbox.lock().expect("inbox poisoned").has_pending(),
-            )
-        };
-        inner.idle_watch.send_replace(true);
-        if wake && has_pending {
-            let guard = inner
-                .wake_observers
-                .lock()
-                .expect("wake observer lock poisoned");
-            for observer in guard.iter() {
-                observer();
-            }
-        }
-        outcome.map_err(|_| AgentError::Session("maintenance task worker stopped".into()))
+        let maintenance = self.begin_maintenance()?;
+        runtime
+            .spawn(async move { task(maintenance.signal()).await })
+            .await
+            .map_err(|_| AgentError::Session("maintenance task worker stopped".into()))
     }
 
     /// Mark the agent running under a driver. This is the seam the future
@@ -1125,7 +1385,7 @@ impl Agent {
             wake_requested: false,
         };
         drop(guard);
-        self.inner.idle_watch.send_replace(false);
+        self.inner.settle();
         self.publish_status();
         Ok(signal)
     }
@@ -1182,11 +1442,11 @@ impl Agent {
             guard.phase = Phase::Idle { last_turn };
             requested
         };
-        self.inner.idle_watch.send_replace(true);
         self.publish_status();
         if wake_requested && self.inbox_state().has_pending() {
             self.emit_wake();
         }
+        self.inner.settle();
     }
 
     fn publish_status(&self) {
@@ -1255,7 +1515,7 @@ impl Agent {
             *disposed = true;
         }
         let _ = self.cancel(CancelCause::Disposed, false);
-        self.inner.idle_watch.send_replace(true);
+        self.inner.settle();
         let effects = std::mem::take(
             &mut *self
                 .inner
@@ -1278,13 +1538,17 @@ pub enum AgentLifecycleEdge {
     Disposed,
 }
 
+type LifecycleObserver = Arc<dyn Fn(&Arc<Agent>, AgentLifecycleEdge) + Send + Sync>;
+type SetupObserver = Arc<dyn Fn(&Arc<Agent>) + Send + Sync>;
+
 /// The live-agent registry (`ctx.agents`). Object identity is the contract:
 /// repeated `get` of one live agent returns clones of one `Arc` allocation,
 /// so `Arc::ptr_eq` is faithful oracle `===` semantics.
 #[derive(Clone, Default)]
 pub struct LiveAgentRegistry {
     agents: Arc<RwLock<HashMap<SessionId, Arc<Agent>>>>,
-    observers: Arc<Mutex<Vec<Box<dyn Fn(&Arc<Agent>, AgentLifecycleEdge) + Send + Sync>>>>,
+    observers: Arc<Mutex<Vec<LifecycleObserver>>>,
+    setup_observers: Arc<Mutex<Vec<SetupObserver>>>,
 }
 
 impl LiveAgentRegistry {
@@ -1296,6 +1560,33 @@ impl LiveAgentRegistry {
     /// id must match its session id, and one exact id may be live only once.
     /// The created edge is published after insertion commits.
     pub fn register(&self, agent: Arc<Agent>) -> Result<(), AgentError> {
+        self.enter(&agent)?;
+        self.set_up(&agent);
+        self.publish(&agent, AgentLifecycleEdge::Created);
+        Ok(())
+    }
+
+    /// As [`Self::register`], for an agent whose creator still sets it up and
+    /// then calls [`Self::set_up`].
+    pub fn register_for_setup(&self, agent: Arc<Agent>) -> Result<(), AgentError> {
+        self.enter(&agent)?;
+        self.publish(&agent, AgentLifecycleEdge::Created);
+        Ok(())
+    }
+
+    /// The creator of a live agent has set it up.
+    pub fn set_up(&self, agent: &Arc<Agent>) {
+        let observers = self
+            .setup_observers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        for observer in &observers {
+            observer(agent);
+        }
+    }
+
+    fn enter(&self, agent: &Arc<Agent>) -> Result<(), AgentError> {
         if agent.is_disposed() {
             return Err(AgentError::InactiveContext);
         }
@@ -1306,7 +1597,6 @@ impl LiveAgentRegistry {
             }
             guard.insert(agent.id(), agent.clone());
         }
-        self.publish(&agent, AgentLifecycleEdge::Created);
         Ok(())
     }
 
@@ -1358,6 +1648,24 @@ impl LiveAgentRegistry {
             .collect()
     }
 
+    /// Stop every running turn with the `disposed` cause, keeping the queued
+    /// messages, and wait up to `limit` for them to store what they have.
+    /// Returns whether all of them ended.
+    pub async fn stop_turns(&self, limit: std::time::Duration) -> bool {
+        let mut running = self.list();
+        running.retain(|agent| agent.active_turn().is_some());
+        for agent in &running {
+            // With the inbox kept nothing is written, so this cannot fail.
+            let _ = agent.cancel(CancelCause::Disposed, true);
+        }
+        let ended = async {
+            for agent in &running {
+                agent.when_idle().await;
+            }
+        };
+        dsh_prelude::tokio::time::timeout(limit, ended).await.is_ok()
+    }
+
     pub fn get_by_scope(&self, scope: ScopeKey) -> Option<Arc<Agent>> {
         self.agents
             .read()
@@ -1384,6 +1692,21 @@ impl LiveAgentRegistry {
         agent
     }
 
+    /// A delayed owner must never dispose a replacement registered under the same id.
+    pub fn dispose_if_same(&self, expected: &Arc<Agent>) -> bool {
+        let id = expected.id();
+        {
+            let mut agents = self.agents.write().expect("agent registry poisoned");
+            if !agents.get(&id).is_some_and(|agent| Arc::ptr_eq(agent, expected)) {
+                return false;
+            }
+            agents.remove(&id);
+        }
+        expected.dispose();
+        self.publish(expected, AgentLifecycleEdge::Disposed);
+        true
+    }
+
     /// Subscribe to lifecycle edges. Created edges fire after insertion;
     /// disposed edges after the agent's own disposal settles.
     pub fn observe_lifecycle(
@@ -1392,16 +1715,39 @@ impl LiveAgentRegistry {
     ) {
         self.observers
             .lock()
-            .expect("lifecycle observer lock poisoned")
-            .push(Box::new(observer));
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(Arc::new(observer));
     }
 
+    pub fn observe_lifecycle_prepend(
+        &self,
+        observer: impl Fn(&Arc<Agent>, AgentLifecycleEdge) + Send + Sync + 'static,
+    ) {
+        self.observers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(0, Arc::new(observer));
+    }
+
+    /// Called once for each new agent, when its creator has set it up: what
+    /// fills in only what the creator left open belongs here.
+    pub fn observe_setup(&self, observer: impl Fn(&Arc<Agent>) + Send + Sync + 'static) {
+        self.setup_observers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(Arc::new(observer));
+    }
+
+    /// Calls every observer on a snapshot taken without holding the lock, so
+    /// an observer may subscribe re-entrantly and one that panics cannot
+    /// poison the list for every later lifecycle edge.
     fn publish(&self, agent: &Arc<Agent>, edge: AgentLifecycleEdge) {
-        let guard = self
+        let observers = self
             .observers
             .lock()
-            .expect("lifecycle observer lock poisoned");
-        for observer in guard.iter() {
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        for observer in &observers {
             observer(agent, edge);
         }
     }
@@ -1481,6 +1827,24 @@ mod tests {
             *edges.lock().unwrap(),
             vec![AgentLifecycleEdge::Created, AgentLifecycleEdge::Disposed]
         );
+    }
+
+    #[test]
+    fn an_agent_its_creator_sets_up_is_filled_in_afterwards() {
+        let registry = LiveAgentRegistry::new();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let sink = heard.clone();
+        registry.observe_lifecycle(move |agent, edge| sink.lock().unwrap().push(format!("{} {edge:?}", agent.id())));
+        let sink = heard.clone();
+        registry.observe_setup(move |agent| sink.lock().unwrap().push(format!("{} set up", agent.id())));
+        registry.register(compose("plain")).unwrap();
+        assert_eq!(std::mem::take(&mut *heard.lock().unwrap()), ["plain set up", "plain Created"]);
+        let agent = compose("own");
+        registry.register_for_setup(agent.clone()).unwrap();
+        assert_eq!(std::mem::take(&mut *heard.lock().unwrap()), ["own Created"]);
+        registry.set_up(&agent);
+        assert_eq!(*heard.lock().unwrap(), ["own set up"]);
+        assert!(registry.register_for_setup(compose("own")).is_err());
     }
 
     // ---- session binding ----
@@ -1805,6 +2169,98 @@ mod tests {
         assert_eq!(agent.inbox_state().next_turn.len(), 1);
     }
 
+    #[test]
+    fn a_step_that_never_starts_gives_its_messages_back() {
+        let agent = compose("s-claim");
+        let queued = || -> Vec<String> {
+            let texts = |message: &UserMessage| message.as_value()["content"][0]["text"].as_str().unwrap().to_owned();
+            agent.inbox_state().next_turn.iter().map(texts).collect()
+        };
+        for text in ["first", "second"] {
+            agent.followup(UserMessage::new_text(text, "user")).unwrap();
+        }
+        agent.steer(UserMessage::new_text("steer", "user")).unwrap();
+        agent.claim_inbox(InboxTarget::NextTurn, 1).unwrap();
+        agent.return_claim().unwrap();
+        assert_eq!(queued(), ["steer", "first", "second"]);
+        agent.return_claim().unwrap();
+        assert_eq!(queued().len(), 3, "given back once");
+
+        // A step that started keeps them, and so does a cleared queue.
+        agent.claim_inbox(InboxTarget::NextTurn, 2).unwrap();
+        agent.settle_claim();
+        agent.return_claim().unwrap();
+        assert_eq!(queued(), ["first", "second"]);
+        agent.claim_inbox(InboxTarget::NextTurn, 3).unwrap();
+        agent.clear_inbox().unwrap();
+        agent.return_claim().unwrap();
+        assert!(queued().is_empty());
+    }
+
+    /// Subagents report from their own threads while the driver claims input.
+    #[test]
+    fn concurrent_inserts_and_claims_lose_no_message() {
+        const SENDERS: usize = 8;
+        const MESSAGES: usize = 200;
+        let agent = compose("s-concurrent-inbox");
+        let start = std::sync::Barrier::new(SENDERS + 1);
+        let sending = AtomicUsize::new(SENDERS);
+        let mut claimed = Vec::new();
+        std::thread::scope(|scope| {
+            for sender in 0..SENDERS {
+                let (agent, start, sending) = (&agent, &start, &sending);
+                scope.spawn(move || {
+                    start.wait();
+                    for index in 0..MESSAGES {
+                        agent
+                            .inject_user_message(&format!("{sender}-{index}"), "subagent")
+                            .unwrap();
+                    }
+                    sending.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+            start.wait();
+            loop {
+                let done = sending.load(Ordering::SeqCst) == 0;
+                claimed.extend(agent.claim_inbox(InboxTarget::NextStep, 1).unwrap());
+                if done {
+                    break;
+                }
+            }
+        });
+        let ids: std::collections::HashSet<_> = claimed.iter().map(UserMessage::id).collect();
+        assert_eq!((claimed.len(), ids.len()), (SENDERS * MESSAGES, SENDERS * MESSAGES));
+        assert!(!agent.inbox_state().has_pending());
+        assert_eq!(fold_inbox_events(&agent.events()).unwrap(), InboxState::default());
+    }
+
+    #[test]
+    fn an_observer_cannot_splice_from_its_publishing_thread() {
+        let agent = compose("s-reentrant-inbox");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (from_inbox, sink) = (Arc::downgrade(&agent), seen.clone());
+        agent.observe_inbox(move |notification| {
+            if matches!(notification, InboxNotification::Inserted(_)) {
+                let agent = from_inbox.upgrade().unwrap();
+                sink.lock().unwrap().push(agent.inject_user_message("inbox", "test").is_err());
+            }
+        });
+        let (from_session, sink) = (Arc::downgrade(&agent), seen.clone());
+        agent.session().observe(Arc::new(move |event| {
+            let agent = from_session.upgrade().unwrap();
+            if event.seq.get() == 0 {
+                sink.lock().unwrap().push(agent.inject_user_message("session", "test").is_err());
+                // Nothing is pending yet, so there is nothing to refuse.
+                agent.clear_inbox().unwrap();
+            }
+        }));
+        agent.inject_user_message("first", "test").unwrap();
+        assert_eq!(*seen.lock().unwrap(), [true, true]);
+        agent.claim_inbox(InboxTarget::NextStep, 1).unwrap();
+        agent.inject_user_message("later", "test").unwrap();
+        assert_eq!(agent.inbox_state().next_step.len(), 1);
+    }
+
     // ---- lifecycle and activation ----
 
     #[test]
@@ -1952,6 +2408,107 @@ mod tests {
         assert_eq!(result.unwrap(), true);
         assert_eq!(signal_seen.load(Ordering::SeqCst), 1);
         assert_eq!(agent.status(), AgentRuntimeStatus::Idle);
+    }
+
+    #[test]
+    fn scheduled_driver_wake_excludes_maintenance_until_phase_handoff() {
+        let agent = compose("scheduled");
+        agent.inject(UserMessage::new_text("context", "plugin")).unwrap();
+        drop(agent.begin_maintenance().unwrap());
+        let wake = agent.reserve_driver_wake().unwrap();
+        assert!(agent.begin_maintenance().is_err());
+        agent.begin_driver_turn(1).unwrap();
+        drop(wake);
+        assert!(agent.begin_maintenance().is_err());
+        agent.end_driver_turn(1);
+        let maintenance = agent.begin_maintenance().unwrap();
+        assert!(agent.reserve_driver_wake().is_none());
+        drop(maintenance);
+        drop(agent.reserve_driver_wake().unwrap());
+        assert!(agent.begin_maintenance().is_ok());
+    }
+
+    #[test]
+    fn a_planned_turn_keeps_the_agent_from_being_idle() {
+        use dsh_prelude::futures::FutureExt;
+        let agent = compose("planned");
+        let idle = || agent.when_idle().now_or_never().is_some();
+        assert!(idle() && !agent.is_driven());
+        let wake = agent.reserve_driver_wake().unwrap();
+        assert!(!idle() && agent.is_driven());
+        let open = agent.open_driver();
+        agent.begin_driver_turn(1).unwrap();
+        drop(wake);
+        agent.end_driver_turn(1);
+        // The driver still decides about input that came meanwhile.
+        assert!(!idle() && !agent.is_driven());
+        assert!(agent.begin_maintenance().is_ok());
+        drop(open);
+        assert!(idle());
+        let _wake = agent.reserve_driver_wake().unwrap();
+        agent.dispose();
+        assert!(idle());
+    }
+
+    #[test]
+    fn a_wake_during_maintenance_is_replayed_when_it_settles() {
+        let agent = compose("s-18");
+        let wakes = Arc::new(AtomicUsize::new(0));
+        let seen = wakes.clone();
+        agent.observe_wake(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+        });
+        let maintenance = agent.begin_maintenance().unwrap();
+        assert!(agent.begin_maintenance().is_err());
+        agent.followup(UserMessage::new_text("hi", "user")).unwrap();
+        assert_eq!(wakes.load(Ordering::SeqCst), 0);
+        drop(maintenance);
+        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+
+        // A cancel that clears the inbox leaves nothing to wake for.
+        let maintenance = agent.begin_maintenance().unwrap();
+        agent.followup(UserMessage::new_text("again", "user")).unwrap();
+        agent.cancel(CancelCause::User, false).unwrap();
+        assert_eq!(maintenance.signal().cause(), Some(CancelCause::User));
+        drop(maintenance);
+        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+    }
+
+    /// A quit ends the running turns first and leaves the queued messages.
+    #[dsh_prelude::tokio::test]
+    async fn stopping_all_turns_waits_for_them_and_keeps_the_queues() {
+        use std::time::Duration;
+
+        let agents = LiveAgentRegistry::default();
+        let open = |id: &str| {
+            let session = session(id);
+            agents.activate(session, AgentOptions::default()).unwrap()
+        };
+        let (busy, idle, stuck) = (open("busy"), open("idle"), open("stuck"));
+        for agent in [&busy, &idle] {
+            agent.inject(UserMessage::new_text("queued", "user")).unwrap();
+        }
+        let signal = busy.begin_driver_turn(1).unwrap();
+        let turn = dsh_prelude::tokio::spawn({
+            let busy = busy.clone();
+            async move {
+                let cause = signal.cancelled().await;
+                dsh_prelude::tokio::time::sleep(Duration::from_millis(30)).await;
+                busy.end_driver_turn(1);
+                cause
+            }
+        });
+        dsh_prelude::tokio::task::yield_now().await;
+        assert!(agents.stop_turns(Duration::from_secs(20)).await);
+        assert!(busy.active_turn().is_none());
+        assert_eq!(turn.await.unwrap(), CancelCause::Disposed);
+        for agent in [&busy, &idle] {
+            assert_eq!(agent.inbox_state().next_step.len(), 1);
+        }
+
+        // One that does not stop holds the caller up only so long.
+        let _signal = stuck.begin_driver_turn(1).unwrap();
+        assert!(!agents.stop_turns(Duration::from_millis(50)).await);
     }
 
     #[dsh_prelude::tokio::test]

@@ -19,7 +19,7 @@ pub use error::{
     aborted_question,
 };
 pub use facades::{
-    AgentRuntime, AnswerFuture, AskUserQuestionRequest, AskUserQuestionRequestEvent,
+    AgentResolver, AgentRuntime, AnswerFuture, AskUserQuestionRequest, AskUserQuestionRequestEvent,
     DirectAnswerer, InboxMessageEvent, LiveAgentRegistry, NextAnswerer, UserQuestionAnswerer,
     UserQuestionProjectionStore, error_facts_from_value,
 };

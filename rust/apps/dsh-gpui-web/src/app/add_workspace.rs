@@ -8,8 +8,9 @@
 use dsh_client_ui_directory_picker_browse::units::u145b::{
     Creation, DirectoryDialog, Entry, Listing, Request, Selection, failure_text,
 };
+use dsh_ui_prelude::ActiveTheme as _;
 use dsh_ui_prelude::locale::Catalog;
-use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*, rgba};
+use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -44,9 +45,15 @@ fn entry(wire: WireEntry) -> Entry {
     }
 }
 
+/// `workspace/create` result: the registered workspace under `workspace`.
+#[derive(Deserialize)]
+struct CreatedWorkspace {
+    workspace: CreatedWorkspaceView,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct CreatedWorkspace {
+struct CreatedWorkspaceView {
     workspace_id: String,
 }
 
@@ -132,7 +139,14 @@ impl Hero {
                         entries: wire.entries.into_iter().map(entry).collect(),
                         truncated: wire.truncated,
                     })
-                    .map_err(|error| failure_text(&Value::String(error)));
+                    .map_err(|error| {
+                        // The oracle shows the Host's message without the RPC method prefix.
+                        let message = error
+                            .strip_prefix("directoryPicker/list: ")
+                            .unwrap_or(&error)
+                            .to_owned();
+                        failure_text(&Value::String(message))
+                    });
             let _ = dialog.update(cx, |dialog, cx| dialog.settle(ticket, result, cx));
         })
         .detach();
@@ -150,7 +164,13 @@ impl Hero {
         cx.spawn_in(window, async move |_, cx| {
             let result = transport::unary::<String>("directoryPicker/createDirectory", args)
                 .await
-                .map_err(|error| failure_text(&Value::String(error)));
+                .map_err(|error| {
+                    let message = error
+                        .strip_prefix("directoryPicker/createDirectory: ")
+                        .unwrap_or(&error)
+                        .to_owned();
+                    failure_text(&Value::String(message))
+                });
             let _ = dialog.update(cx, |dialog, cx| dialog.settle_created(ticket, result, cx));
         })
         .detach();
@@ -174,13 +194,16 @@ impl Hero {
                 dialog.update(cx, |dialog, cx| dialog.set_busy(false, cx));
                 match result {
                     Ok(created) => {
-                        hero.selected_workspace = Some(created.workspace_id);
+                        hero.selected_workspace = Some(created.workspace.workspace_id);
                         hero.adding_workspace = false;
                         dialog.update(cx, |dialog, cx| dialog.dismiss(window, cx));
                         hero.open_session(None, window, cx);
                         hero.sync_composer(window, cx);
                     }
-                    Err(error) => log::warn!("workspace/create: {error}"),
+                    Err(error) => {
+                        log::warn!("workspace/create: {error}");
+                        hero.show_warning_toast(error.into(), window, cx);
+                    }
                 }
                 cx.notify();
             });
@@ -196,14 +219,14 @@ impl Hero {
         let dialog = self.directory.clone();
         Some(
             gpui::deferred(
-                div()
+                super::motion::mask("add-workspace-mask", div()
                     .id("add-workspace-backdrop")
                     .absolute()
                     .inset_0()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(rgba(0x0000003d))
+                    .bg(cx.theme().palette.alias_bg_mask_1)
                     .occlude()
                     .on_mouse_down(
                         MouseButton::Left,
@@ -214,12 +237,12 @@ impl Hero {
                             cx.notify();
                         }),
                     )
-                    .child(super::motion::modal_enter(
-                        "add-workspace-motion",
+                    .child(super::motion::dialog(
+                        "add-workspace",
                         div()
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(dialog),
-                    )),
+                    ))),
             )
             .with_priority(3)
             .into_any_element(),

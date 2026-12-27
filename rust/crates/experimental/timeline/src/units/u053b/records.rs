@@ -215,16 +215,16 @@ pub struct TaskRevision {
     pub title: String,
     pub description: String,
     pub status: TaskStatus,
-    #[serde(rename = "progress")]
-    pub progress: f64,
-    #[serde(rename = "previousProgress")]
-    pub previous_progress: Option<f64>,
+    // Keep the schema's property order for portable checkpoint identities.
     pub done: [f64; 2],
-    pub weight: f64,
     pub note: String,
     pub details: String,
     pub priority: Option<Priority>,
     pub at: f64,
+    pub progress: f64,
+    #[serde(rename = "previousProgress")]
+    pub previous_progress: Option<f64>,
+    pub weight: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -2,13 +2,16 @@
 //
 // Host to worker (stdin, one JSON object per line):
 //   {"t":"run","code":string,"tools":string[],"cwd":string}
-//   {"t":"result","id":number,"ok":true,"value":json,"text":string|null}
+//   {"t":"result","id":number,"ok":true,"value":json,"text":string|null,"images":
+//     [{"at":(string|number)[],"id":number,"attachmentId","path","width","height"}]}
+//     `value` holds null at each `at`, where the program receives an Image.
 //   {"t":"result","id":number,"ok":false,"message":string}
 //   {"t":"stop"}
 // Worker to host (stdout, one JSON object per line):
 //   {"t":"ready"}
 //   {"t":"call","id":number,"name":string,"args":json}
 //   {"t":"log","text":string}
+//   {"t":"image","id":number}      show that image at this point of the output
 //   {"t":"done","value":json|null}
 //   {"t":"error","kind":"exception","message":string}
 'use strict'
@@ -29,10 +32,55 @@ const programConsole = Object.freeze({
   log: consoleLine, info: consoleLine, debug: consoleLine, warn: consoleLine, error: consoleLine,
 })
 const inspectTexts = new WeakMap()
+const imageIds = new WeakMap()
+// Images met while one inspected value is formatted; undefined outside `inspect`.
+let shown
+class Image {
+  constructor() { throw new Error('Images are created by image-producing tools') }
+  [nodeInspect.custom]() {
+    if (shown !== undefined && imageIds.has(this)) shown.push(imageIds.get(this))
+    return this
+  }
+}
+const placeImages = (value, images) => {
+  let root = value
+  for (const { at, id, attachmentId, path, width, height } of images) {
+    const image = Object.freeze(Object.assign(Object.create(Image.prototype), { attachmentId, path, width, height }))
+    imageIds.set(image, id)
+    if (at.length === 0) { root = image; continue }
+    let holder = root
+    for (const key of at.slice(0, -1)) holder = holder[key]
+    holder[at[at.length - 1]] = image
+  }
+  return root
+}
+// Text comes out whole; each image follows the text of the value that holds it.
 const programInspect = (...values) => {
-  log(values.map(value => (value !== null && typeof value === 'object' && inspectTexts.has(value))
-    ? inspectTexts.get(value)
-    : typeof value === 'string' ? value : nodeInspect(value, { depth: 6, breakLength: 100 })).join(' ') + '\n')
+  let pendingText = []
+  const flush = () => {
+    if (pendingText.length > 0) log(pendingText.join(' ') + '\n')
+    pendingText = []
+  }
+  for (const value of values) {
+    const known = value !== null && typeof value === 'object'
+    if (known && imageIds.has(value)) {
+      flush()
+      emit({ t: 'image', id: imageIds.get(value) })
+    } else if (known && inspectTexts.has(value)) {
+      pendingText.push(inspectTexts.get(value))
+    } else if (typeof value === 'string') {
+      pendingText.push(value)
+    } else {
+      const found = shown = []
+      try {
+        pendingText.push(nodeInspect(value, { depth: null, maxArrayLength: null, maxStringLength: null, breakLength: 100 }))
+      } finally { shown = undefined }
+      if (found.length > 0) flush()
+      for (const id of found) emit({ t: 'image', id })
+    }
+  }
+  flush()
+  if (values.length === 0) log('\n')
 }
 
 class ToolCallError extends Error {
@@ -74,13 +122,14 @@ lines.on('line', (line) => {
     run(message).catch((error) => {
       const text = error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : String(error)
       emit({ t: 'error', kind: 'exception', message: text })
-    }).finally(() => { process.exit(0) })
+      // Exiting drops whatever the pipe has not taken yet.
+    }).finally(() => { realWrite('', () => { process.exit(0) }) })
   } else if (message.t === 'result') {
     const entry = pending.get(message.id)
     if (entry === undefined) return
     pending.delete(message.id)
     if (message.ok) {
-      const value = message.value
+      const value = placeImages(message.value, message.images)
       if (typeof message.text === 'string' && value !== null && typeof value === 'object') inspectTexts.set(value, message.text)
       entry.resolve(value)
     } else entry.reject(new ToolCallError(message.message, entry.name))

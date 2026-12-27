@@ -5,6 +5,9 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt"] }
+
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-spill-spill = { path = "../spill" }

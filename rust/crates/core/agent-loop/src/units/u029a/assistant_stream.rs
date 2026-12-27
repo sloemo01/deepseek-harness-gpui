@@ -372,7 +372,7 @@ impl BlockAssembler {
             .iter()
             .map(|index| Self::assemble(&self.partials[index], *index))
             .collect();
-        let kept: Option<Vec<bool>> = if matches!(self.finish_reason(), FinishReason::MaxTokens) {
+        let kept: Option<Vec<bool>> = if matches!(self.finish_reason(), FinishReason::MaxTokens { .. }) {
             Some(
                 all.iter()
                     .map(|block| !matches!(block, ContentBlock::ToolCall(_)))

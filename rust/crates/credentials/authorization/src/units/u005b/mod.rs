@@ -156,7 +156,11 @@ struct InFlight {
 struct State {
     flows: HashMap<CredentialKey, Arc<dyn AuthorizationFlow>>,
     running: HashMap<CredentialKey, InFlight>,
+    settled: Vec<SettledListener>,
 }
+
+/// Told of one finished attempt, after its key is free again.
+pub type SettledListener = Arc<dyn Fn(&CredentialKey, AuthorizationSettlement) + Send + Sync>;
 
 /// `ctx.authorization`: a registry of credential-obtaining flows, one attempt
 /// at a time per key. Construct with the credential store the seam confirms
@@ -172,6 +176,13 @@ impl AuthorizationService {
             credentials,
             state: Arc::new(Mutex::new(State::default())),
         }
+    }
+
+    /// Hear of every attempt that ends, failures included: the original's
+    /// `authorization/settled`.
+    pub fn on_settled(&self, listener: SettledListener) {
+        let mut state = self.state.lock().expect("authorization state poisoned");
+        state.settled.push(listener);
     }
 
     /// Offer a way to obtain one credential. The returned disposer withdraws it
@@ -235,6 +246,66 @@ impl AuthorizationService {
         }
     }
 
+    /// Keys whose sign-in is stored. API keys are not sign-ins.
+    pub async fn signed_in(&self) -> Result<Vec<CredentialKey>, AuthorizationError> {
+        let stored = self.credentials.list_records().await.map_err(|error| {
+            AuthorizationError::new(
+                format!("stored sign-ins could not be read: {error}"),
+                "STORE_FAILED",
+            )
+        })?;
+        Ok(stored
+            .into_iter()
+            .filter(|entry| entry.kind == "grant")
+            .map(|entry| entry.key)
+            .collect())
+    }
+
+    /// Delete the stored sign-in of a registered flow. An API key stored under
+    /// the same key stays. While it runs, the key counts as in flight, so that
+    /// no attempt can store a new sign-in in between.
+    pub async fn sign_out(&self, key: &CredentialKey) -> Result<(), AuthorizationError> {
+        struct Claim<'a>(&'a Mutex<State>, &'a CredentialKey);
+        impl Drop for Claim<'_> {
+            fn drop(&mut self) {
+                let mut state = self.0.lock().expect("authorization state poisoned");
+                state.running.remove(self.1);
+            }
+        }
+        let _claim = {
+            let mut state = self.state.lock().expect("authorization state poisoned");
+            if !state.flows.contains_key(key) {
+                return Err(AuthorizationError::new(
+                    format!("no authorization flow is registered for \"{key}\""),
+                    "NO_FLOW",
+                ));
+            }
+            if state.running.contains_key(key) {
+                return Err(AuthorizationError::new(
+                    format!("an authorization attempt for \"{key}\" is already running"),
+                    "ALREADY_IN_FLIGHT",
+                ));
+            }
+            state.running.insert(
+                key.clone(),
+                InFlight {
+                    cancellation: CancellationToken::new(),
+                    committing: true,
+                },
+            );
+            Claim(&self.state, key)
+        };
+        if !self.signed_in().await?.contains(key) {
+            return Ok(());
+        }
+        self.credentials.delete_record(key).await.map_err(|error| {
+            AuthorizationError::new(
+                format!("the sign-in for \"{key}\" could not be deleted: {error}"),
+                "STORE_FAILED",
+            )
+        })
+    }
+
     /// Run one attempt. A second caller is refused rather than joined.
     pub async fn begin(
         &self,
@@ -294,20 +365,46 @@ impl AuthorizationService {
         struct Slot {
             service_state: Arc<Mutex<State>>,
             key: CredentialKey,
+            settlement: AuthorizationSettlement,
         }
         impl Drop for Slot {
             fn drop(&mut self) {
-                self.service_state
-                    .lock()
-                    .expect("authorization state poisoned")
-                    .running
-                    .remove(&self.key);
+                // A listener may begin the next attempt, so the key is free first.
+                let listeners = {
+                    let mut state = self.service_state.lock().expect("authorization state poisoned");
+                    state.running.remove(&self.key);
+                    state.settled.clone()
+                };
+                for listener in listeners {
+                    listener(&self.key, self.settlement);
+                }
             }
         }
-        let _slot = Slot {
+        let mut slot = Slot {
             service_state: self.state.clone(),
             key: key.clone(),
+            // What an attempt ends as when its caller is dropped.
+            settlement: AuthorizationSettlement::Cancelled,
         };
+        let outcome = self.attempt(flow, key, method, interaction, caller_cancellation, cancellation).await;
+        slot.settlement = match &outcome {
+            Ok(AuthorizationOutcome { status: AuthorizationStatus::Authorized }) => AuthorizationSettlement::Authorized,
+            Ok(AuthorizationOutcome { status: AuthorizationStatus::Cancelled }) => AuthorizationSettlement::Cancelled,
+            Err(_) => AuthorizationSettlement::Failed,
+        };
+        outcome
+    }
+
+    /// Run the flow, then hold it to its half of the commit contract.
+    async fn attempt(
+        &self,
+        flow: Arc<dyn AuthorizationFlow>,
+        key: CredentialKey,
+        method: String,
+        interaction: Arc<dyn AuthorizationInteraction>,
+        caller_cancellation: Option<CancellationToken>,
+        cancellation: CancellationToken,
+    ) -> Result<AuthorizationOutcome, AuthorizationError> {
 
         let observed = Arc::new(Mutex::new(Observed {
             declined: false,
@@ -352,6 +449,10 @@ impl AuthorizationService {
                 Ok(AuthorizationOutcome { status: AuthorizationStatus::Cancelled })
             },
         }?;
+        // A withdrawn attempt has no record to confirm.
+        if outcome.status == AuthorizationStatus::Cancelled {
+            return Ok(outcome);
+        }
 
         let stored = self
             .credentials

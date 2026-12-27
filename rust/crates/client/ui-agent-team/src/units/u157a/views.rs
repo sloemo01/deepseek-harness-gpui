@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use dsh_client_ui_primitives::units::u129a::geometry::{
     Rect as HoverRect, Viewport as HoverViewport, compact_position,

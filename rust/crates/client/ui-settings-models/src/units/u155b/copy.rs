@@ -1,4 +1,5 @@
 use super::copy_data::MESSAGES;
+use super::sign_out_copy::SIGN_OUT;
 use dsh_ui_prelude::serde_json::{Value, json};
 use dsh_ui_prelude::{Catalog, Locale, gpui::App};
 
@@ -23,6 +24,7 @@ impl ModelsCopy {
             .unwrap_or(0);
         MESSAGES
             .iter()
+            .chain(SIGN_OUT)
             .find_map(|(name, values)| (*name == key).then_some(values[locale]))
             .unwrap_or(key)
             .to_owned()

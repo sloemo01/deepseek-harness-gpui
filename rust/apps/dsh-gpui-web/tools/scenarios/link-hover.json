@@ -1,0 +1,6 @@
+[{"wait":8000},
+ {"click":[120,602]},{"wait":1000},
+ {"click":[120,503]},{"wait":2500},
+ {"hover":[700,372]},{"wait":900},{"shot":"path-hover"},
+ {"hover":[640,634]},{"wait":900},{"shot":"inline-code-hover"},
+ {"hover":[700,300]},{"wait":500}]

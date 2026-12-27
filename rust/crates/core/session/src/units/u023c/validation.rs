@@ -147,9 +147,9 @@ fn validate_session_header(id: &SessionId, input: &Value) -> Result<SessionHeade
         return Err("session header isSeeded must be a boolean".into());
     }
     if let Some(origin) = record.get("origin")
-        && origin.as_str() != Some("subagent")
+        && !matches!(origin.as_str(), Some("subagent" | "side" | "rewind"))
     {
-        return Err("session header origin must be \"subagent\"".into());
+        return Err("session header origin must be \"subagent\", \"side\", or \"rewind\"".into());
     }
     if let Some(depth) = record.get("delegationDepth")
         && !non_negative_safe_integer(depth)
@@ -197,6 +197,8 @@ fn validate_session_header(id: &SessionId, input: &Value) -> Result<SessionHeade
             .and_then(Value::as_str)
             .map(|origin| match origin {
                 "subagent" => SessionOrigin::Subagent,
+                "side" => SessionOrigin::Side,
+                "rewind" => SessionOrigin::Rewind,
                 _ => unreachable!("origin validated above"),
             }),
         delegation_depth: record.get("delegationDepth").and_then(json_u64),
@@ -647,7 +649,7 @@ fn materialize_event(value: &Value) -> Result<EventEnvelope, String> {
             .to_owned(),
         seq,
         time,
-        data: object.get("data").cloned().unwrap_or(Value::Null),
+        data: object.get("data").cloned().unwrap_or(Value::Null).into(),
         ignorable: object.get("ignorable").and_then(Value::as_bool),
         surface_op: object.get("surfaceOp").cloned(),
         source_event_seqs: object.get("sourceEventSeqs").cloned(),

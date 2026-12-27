@@ -10,6 +10,7 @@ pub mod desktop_runtime;
 pub mod flow;
 pub mod instance;
 pub mod lifecycle;
+pub mod login_shell;
 pub mod shutdown;
 pub mod supervisor;
 
@@ -42,7 +43,16 @@ mod server {
     };
     use dsh_prelude::serde_json::{Value, json};
     use sha1::{Digest, Sha1};
-    use std::{collections::HashMap, future::Future, io, net::SocketAddr, sync::Arc};
+    use std::{
+        collections::{HashMap, HashSet},
+        future::Future,
+        io,
+        net::SocketAddr,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+    };
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[derive(Debug, Clone)]
@@ -82,13 +92,67 @@ mod server {
         }
     }
 
+    type WebServer = dsh_host_webserver::units::u007c::WebServer;
+
     pub struct HostState {
         pub(crate) remote: rpc::RpcRouter,
         pub(crate) lifecycle: Lifecycle,
         /// The composition's `webServer` service. When present, requests no
         /// Host-native route matches dispatch through its route tables — the
         /// oracle's single listener serving both Host and plugin routes.
-        pub(crate) webserver: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
+        pub(crate) webserver: Option<Arc<WebServer>>,
+        /// Present for a staged state: `remote` is then the early router and
+        /// the full surface arrives through [`HostInstaller::install`].
+        pub(crate) stage: Option<tokio::sync::watch::Receiver<Stage>>,
+        /// Runs the first time a request needs the full surface of a staged Host.
+        pub(crate) full_surface_demand: Option<Arc<dyn Fn() + Send + Sync>>,
+        pub(crate) full_surface_demanded: AtomicBool,
+        /// Ambient startup queries/listeners that may wait for activation but
+        /// must not themselves cause it.
+        pub(crate) passive_full_surface_endpoints: HashSet<String>,
+    }
+
+    /// The full Remote surface installed into a staged [`HostState`].
+    pub(crate) struct Installed {
+        pub(crate) remote: rpc::RpcRouter,
+        pub(crate) webserver: Option<Arc<WebServer>>,
+    }
+
+    #[derive(Clone)]
+    pub(crate) enum Stage {
+        Pending,
+        Installed(Arc<Installed>),
+        /// The installer was dropped without installing (boot failed).
+        Abandoned,
+    }
+
+    /// Installs the full Remote surface into a staged [`HostState`] exactly
+    /// once. Dropping it uninstalled abandons the stage: requests waiting for
+    /// the full surface then fail as for an unknown endpoint.
+    pub struct HostInstaller {
+        stage: tokio::sync::watch::Sender<Stage>,
+    }
+
+    impl HostInstaller {
+        /// Serve every endpoint, stream and webserver route from `remote` and
+        /// `webserver` from now on, and release requests waiting for them.
+        pub fn install(self, remote: rpc::RpcRouter, webserver: Option<Arc<WebServer>>) {
+            self.stage
+                .send_replace(Stage::Installed(Arc::new(Installed { remote, webserver })));
+        }
+    }
+
+    impl Drop for HostInstaller {
+        fn drop(&mut self) {
+            self.stage.send_if_modified(|stage| {
+                if matches!(stage, Stage::Pending) {
+                    *stage = Stage::Abandoned;
+                    true
+                } else {
+                    false
+                }
+            });
+        }
     }
 
     impl HostState {
@@ -97,6 +161,105 @@ mod server {
                 remote,
                 lifecycle: Lifecycle::default(),
                 webserver: None,
+                stage: None,
+                full_surface_demand: None,
+                full_surface_demanded: AtomicBool::new(false),
+                passive_full_surface_endpoints: HashSet::new(),
+            }
+        }
+
+        /// A state that serves `early`'s endpoints while the full surface is
+        /// still being composed. Any other request waits until the returned
+        /// installer installs the full surface (or is dropped), and from then
+        /// on every request is served by the full surface alone. `early`'s
+        /// admission policy applies until then.
+        pub fn staged(early: rpc::RpcRouter) -> (Self, HostInstaller) {
+            let (stage, receiver) = tokio::sync::watch::channel(Stage::Pending);
+            let mut state = Self::new(early);
+            state.stage = Some(receiver);
+            (state, HostInstaller { stage })
+        }
+
+        /// Invoke `demand` when a request needs the full surface of a staged
+        /// Host. Staged launchers use this to start deferred composition work
+        /// exactly when a dynamic route, stream, or plugin asset requires it.
+        pub fn with_full_surface_demand(
+            mut self,
+            demand: impl Fn() + Send + Sync + 'static,
+        ) -> Self {
+            self.full_surface_demand = Some(Arc::new(demand));
+            self
+        }
+
+        /// Mark ambient endpoints whose cold-start use must not wake the
+        /// deferred profile. The desktop launcher owns this endpoint policy.
+        pub fn with_passive_full_surface_endpoints(
+            mut self,
+            endpoints: impl IntoIterator<Item = impl Into<String>>,
+        ) -> Self {
+            self.passive_full_surface_endpoints = endpoints.into_iter().map(Into::into).collect();
+            self
+        }
+
+        pub(crate) fn passive_full_surface(&self, endpoint: &str) -> bool {
+            self.passive_full_surface_endpoints.contains(endpoint)
+        }
+
+        /// Request deferred full-surface work. Returns true only for the call
+        /// that first opens that demand; concurrent waiting requests share it.
+        pub(crate) fn request_full_surface(&self) -> bool {
+            if !self.pending() || self.full_surface_demand.is_none() {
+                return false;
+            }
+            if self.full_surface_demanded.swap(true, Ordering::AcqRel) {
+                return false;
+            }
+            if let Some(demand) = &self.full_surface_demand {
+                demand();
+            }
+            true
+        }
+
+        /// The installed full surface of a staged state, if any yet.
+        pub(crate) fn installed(&self) -> Option<Arc<Installed>> {
+            match self.stage.as_ref().map(|stage| stage.borrow().clone()) {
+                Some(Stage::Installed(installed)) => Some(installed),
+                _ => None,
+            }
+        }
+
+        /// Whether a staged state is still waiting for its full surface.
+        pub(crate) fn pending(&self) -> bool {
+            self.stage
+                .as_ref()
+                .is_some_and(|stage| matches!(*stage.borrow(), Stage::Pending))
+        }
+
+        /// Wait until a staged state is installed or abandoned.
+        pub(crate) async fn settled(&self) {
+            if let Some(stage) = &self.stage {
+                let mut stage = stage.clone();
+                let _ = stage
+                    .wait_for(|stage| !matches!(stage, Stage::Pending))
+                    .await;
+            }
+        }
+
+        /// The router serving requests now: the installed full surface, or
+        /// this state's own router.
+        pub(crate) fn with_router<R>(&self, read: impl FnOnce(&rpc::RpcRouter) -> R) -> R {
+            match self.installed() {
+                Some(installed) => read(&installed.remote),
+                None => read(&self.remote),
+            }
+        }
+
+        /// The webserver serving plugin routes now.
+        pub(crate) fn current_webserver(&self) -> Option<Arc<WebServer>> {
+            match self.installed() {
+                Some(installed) => installed.webserver.clone(),
+                None if self.stage.is_some() => None,
+                None => self.webserver.clone(),
             }
         }
 
@@ -111,8 +274,8 @@ mod server {
         }
 
         /// The `webServer` service socket dispatch consults, when bound.
-        pub fn webserver(&self) -> Option<&Arc<dsh_host_webserver::units::u007c::WebServer>> {
-            self.webserver.as_ref()
+        pub fn webserver(&self) -> Option<Arc<WebServer>> {
+            self.current_webserver()
         }
 
         pub fn lifecycle(&self) -> &Lifecycle {
@@ -125,8 +288,8 @@ mod server {
 
         /// The RPC admission policy, so a launcher can verify its own credential
         /// is accepted before announcing readiness.
-        pub fn admission(&self) -> Option<&Arc<dyn rpc::Admission>> {
-            self.remote.admission()
+        pub fn admission(&self) -> Option<Arc<dyn rpc::Admission>> {
+            self.with_router(|router| router.admission().cloned())
         }
     }
 
@@ -141,7 +304,7 @@ mod server {
             .route("/health", get(health))
             .route("/api/remote.mux", get(rpc::handle_remote_mux))
             .route("/api/{*endpoint}", axum::routing::any(rpc::handle));
-        if state.webserver.is_some() {
+        if state.webserver.is_some() || state.stage.is_some() {
             router = router.fallback(handle_webserver_route);
         }
         router.with_state(state)
@@ -151,7 +314,12 @@ mod server {
         headers.get(name).and_then(|value| value.to_str().ok())
     }
 
-    fn is_upgrade_request(headers: &axum::http::HeaderMap) -> bool {
+    /// The caller's socket address, `ip:port`, when the listener tells it.
+    pub fn caller(extensions: &axum::http::Extensions) -> Option<String> {
+        extensions.get::<axum::extract::ConnectInfo<SocketAddr>>().map(|caller| caller.0.to_string())
+    }
+
+    pub(crate) fn is_upgrade_request(headers: &axum::http::HeaderMap) -> bool {
         header_value(headers, "upgrade").is_some()
             && header_value(headers, "connection").is_some_and(|value| {
                 value
@@ -177,6 +345,7 @@ mod server {
     async fn drive_upgraded_socket(
         upgraded: hyper::upgrade::Upgraded,
         io: dsh_host_webserver::units::u007c::WebUpgradeSocketIo,
+        ended: Option<tokio_util::sync::CancellationToken>,
     ) {
         let upgraded = hyper_util::rt::TokioIo::new(upgraded);
         let (mut reader, mut writer) = tokio::io::split(upgraded);
@@ -215,6 +384,10 @@ mod server {
         tokio::select! {
             _ = &mut read_task => write_task.abort(),
             _ = &mut write_task => read_task.abort(),
+            () = rpc::until_ended(ended, std::future::pending()) => {
+                read_task.abort();
+                write_task.abort();
+            }
         }
     }
 
@@ -229,6 +402,7 @@ mod server {
     async fn handle_webserver_upgrade(
         webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
         mut request: Request,
+        ended: Option<tokio_util::sync::CancellationToken>,
     ) -> Response {
         let upgrade_future = hyper::upgrade::on(&mut request);
         let (parts, _body) = request.into_parts();
@@ -239,6 +413,7 @@ mod server {
             .unwrap_or_else(|| parts.uri.path().to_owned());
         let url = format!("http://x{target}");
         let pathname = dsh_host_webserver::units::u007c::url_pathname(&url);
+        webserver.upgrade_arrives(&pathname).await;
         let Some(route) = webserver.upgrade_route(&pathname) else {
             return axum::http::StatusCode::NOT_FOUND.into_response();
         };
@@ -254,6 +429,7 @@ mod server {
             transport: dsh_host_webserver::units::u007c::WebTransport::Upgrade,
             signal: None,
             socket_destroyed: false,
+            remote_addr: caller(&parts.extensions),
         };
         let peer = match webserver.authorize(&auth_request, &route.auth) {
             dsh_host_webserver::units::u007c::WebAdmission::Deny { status } => {
@@ -274,6 +450,21 @@ mod server {
             dsh_host_webserver::units::u007c::WebAdmission::Allow { peer } => peer,
         };
 
+        accept_upgrade(webserver, route, auth_request, peer, &parts.headers, upgrade_future, ended)
+    }
+
+    /// Answer one upgrade whose caller is already admitted: the response is
+    /// the 101 switch, and once the connection is handed over the route's
+    /// listener waterfall and protocol handler own the byte stream.
+    fn accept_upgrade(
+        webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        route: Arc<dsh_host_webserver::units::u007c::WebUpgradeRoute>,
+        auth_request: dsh_host_webserver::units::u007c::WebAuthRequest,
+        peer: Option<dsh_host_webserver::units::u007c::WebPeer>,
+        headers: &axum::http::HeaderMap,
+        upgrade_future: hyper::upgrade::OnUpgrade,
+        ended: Option<tokio_util::sync::CancellationToken>,
+    ) -> Response {
         let (io, socket) = dsh_host_webserver::units::u007c::web_upgrade_socket_pair();
         let invocation = dsh_host_webserver::units::u007c::WebUpgradeInvocation {
             request: auth_request,
@@ -281,11 +472,11 @@ mod server {
             socket: socket.clone(),
             head: Vec::new(),
         };
-        let dispatch_server = webserver.clone();
+        let dispatch_server = webserver;
         tokio::spawn(async move {
             match upgrade_future.await {
                 Ok(upgraded) => {
-                    tokio::spawn(drive_upgraded_socket(upgraded, io));
+                    tokio::spawn(drive_upgraded_socket(upgraded, io, ended));
                     // Oracle `webserver/upgrade`: admitted upgrades pass through
                     // the listener waterfall before their protocol handler.
                     dispatch_server.dispatch_upgrade(route, invocation).await;
@@ -297,7 +488,7 @@ mod server {
             }
         });
 
-        let upgrade_protocol = header_value(&parts.headers, "upgrade")
+        let upgrade_protocol = header_value(headers, "upgrade")
             .unwrap_or("websocket")
             .to_owned();
         let mut builder = Response::builder()
@@ -305,13 +496,66 @@ mod server {
             .header("connection", "upgrade")
             .header("upgrade", upgrade_protocol.as_str());
         if upgrade_protocol.eq_ignore_ascii_case("websocket")
-            && let Some(key) = header_value(&parts.headers, "sec-websocket-key")
+            && let Some(key) = header_value(headers, "sec-websocket-key")
         {
             builder = builder.header("sec-websocket-accept", websocket_accept(key));
         }
         builder
             .body(axum::body::Body::empty())
             .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    }
+
+    /// Dispatch a plugin upgrade route for an embedding host that authenticates
+    /// callers itself (the Web host's admission controller). The route's own
+    /// authentication rule still applies to the supplied Peer.
+    pub async fn serve_admitted_webserver_upgrade(
+        webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        mut request: Request,
+        peer: Option<dsh_host_webserver::units::u007c::WebPeer>,
+    ) -> Response {
+        let upgrade_future = hyper::upgrade::on(&mut request);
+        let (parts, _body) = request.into_parts();
+        let target = parts
+            .uri
+            .path_and_query()
+            .map(|value| value.as_str().to_owned())
+            .unwrap_or_else(|| parts.uri.path().to_owned());
+        let url = format!("http://x{target}");
+        let pathname = dsh_host_webserver::units::u007c::url_pathname(&url);
+        let Some(route) = webserver.upgrade_route(&pathname) else {
+            return axum::http::StatusCode::NOT_FOUND.into_response();
+        };
+        let auth_request = dsh_host_webserver::units::u007c::WebAuthRequest {
+            headers: parts
+                .headers
+                .iter()
+                .filter_map(|(name, value)| {
+                    Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+                })
+                .collect(),
+            method: Some(parts.method.as_str().to_owned()),
+            url,
+            transport: dsh_host_webserver::units::u007c::WebTransport::Upgrade,
+            signal: None,
+            socket_destroyed: false,
+            remote_addr: caller(&parts.extensions),
+        };
+        match dsh_host_webserver::units::u007c::WebServer::admit_peer(&route.auth, &auth_request, peer) {
+            Ok(peer) => accept_upgrade(webserver, route, auth_request, peer, &parts.headers, upgrade_future, None),
+            Err(status) => Response::builder()
+                .status(
+                    axum::http::StatusCode::from_u16(status)
+                        .unwrap_or(axum::http::StatusCode::FORBIDDEN),
+                )
+                .header("cache-control", "no-store")
+                .body(axum::body::Body::from(if status == 401 { "unauthorized" } else { "forbidden" }))
+                .unwrap_or_else(|_| axum::http::StatusCode::FORBIDDEN.into_response()),
+        }
+    }
+
+    /// Whether `headers` ask to switch protocols.
+    pub fn is_upgrade(headers: &axum::http::HeaderMap) -> bool {
+        is_upgrade_request(headers)
     }
 
     /// Socket dispatch for host-webserver plugin routes. The oracle's listener
@@ -337,11 +581,19 @@ mod server {
     /// by the Axum fallback and by `/api` dispatch when a plugin route is a
     /// longer/more specific match than the host-native unary transport.
     pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
-        let Some(webserver) = state.webserver.clone() else {
+        if state.pending() {
+            let endpoint = format!("webserver:{}", request.uri().path());
+            if !state.passive_full_surface(&endpoint) {
+                rpc::demand_full_surface(&state, "webserver", &endpoint);
+            }
+            state.settled().await;
+        }
+        let Some(webserver) = state.current_webserver() else {
             return axum::http::StatusCode::NOT_FOUND.into_response();
         };
+        let ended = state.admission().and_then(|admission| admission.ended(request.headers()));
         if is_upgrade_request(request.headers()) {
-            return handle_webserver_upgrade(webserver, request).await;
+            return handle_webserver_upgrade(webserver, request, ended).await;
         }
         let (parts, body) = request.into_parts();
         let target = parts
@@ -370,7 +622,7 @@ mod server {
                 headers,
                 body,
                 signal: None,
-                remote_addr: None,
+                remote_addr: caller(&parts.extensions),
                 local_addr: None,
             })
             .await;
@@ -379,9 +631,18 @@ mod server {
             headers,
             body,
             body_file,
+            body_stream,
             ..
         } = response;
-        let body = if let Some(file) = body_file {
+        let body = if let Some(stream) = body_stream {
+            // An event stream has no end of its own, and the Host cannot stop before it has one.
+            let mut phase = state.lifecycle.subscribe();
+            let stopping = async move {
+                rpc::until_ended(ended, async { drop(phase.wait_for(|phase| phase.is_ending()).await) }).await
+            };
+            let pieces = futures::stream::poll_fn(move |cx| stream.poll_piece(cx));
+            axum::body::Body::from_stream(futures::StreamExt::take_until(pieces, Box::pin(stopping)))
+        } else if let Some(file) = body_file {
             match tokio::fs::File::open(&file.path).await {
                 Ok(opened) => streamed_file_body(opened, file.len),
                 Err(_) => return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -612,7 +873,7 @@ mod server {
                 .with_graceful_shutdown(shutdown)
                 .await
         } else {
-            axum::serve(listener, app)
+            axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
                 .with_graceful_shutdown(shutdown)
                 .await
         }
@@ -653,8 +914,8 @@ mod server {
                 .register(WebResourceRoute {
                     kind: WebRouteKind::Exact,
                     path: "/plugin/route".into(),
-                    resource: resource(|_, _| async {
-                        WebResponse::new(200, b"plugin-served".to_vec())
+                    resource: resource(|request, _| async move {
+                        WebResponse::new(200, format!("caller {}", request.remote_addr.unwrap_or_default()).into_bytes())
                             .header("content-type", "text/plain")
                     }),
                     auth: anonymous,
@@ -693,7 +954,9 @@ mod server {
             )
             .await;
             assert!(response.starts_with("HTTP/1.1 200"), "{response}");
-            assert!(response.ends_with("plugin-served"), "{response}");
+            // With the address the caller really has.
+            let caller = response.rsplit_once("caller 127.0.0.1:").map(|(_, port)| port.parse::<u16>());
+            assert!(matches!(caller, Some(Ok(port)) if port != 0), "{response}");
 
             // The oracle method contract for resource routes is enforced.
             let response = raw_http(

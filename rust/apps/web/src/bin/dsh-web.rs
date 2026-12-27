@@ -21,10 +21,17 @@ use dsh_app_web::webhost::{
     validate_index_asset_links, validate_shell_html,
 };
 use dsh_boot_app_boot::units::u093a::agent_plane_bridge::{
-    install_agent_plane_bridge, install_tool_event_bridge, install_tool_result_bridge,
+    install_agent_plane_bridge, install_agent_tool_bridge, install_tool_event_bridge,
+    install_tool_result_bridge,
+};
+use dsh_boot_app_boot::units::u093a::remote_service_bridge::{
+    RemoteServiceBridge, RemoteServiceBridgeProvider,
+};
+use dsh_boot_app_boot::units::u093a::session_controller_bridge::{
+    SessionControllerBridgeProvider, SessionControllerBridgeService,
 };
 use dsh_boot_app_boot::units::u093a::{
-    Platform, Registry, register_builtin_factories,
+    AuthenticationTokenCredentialAdapter, Platform, Registry, register_builtin_factories,
     required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
@@ -34,9 +41,11 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_bundle_web_app::units::u099c::parse_public_url;
 use dsh_cordis::js_bridge::{EvalScope, JsCompatFacade};
+use dsh_credentials_credentials::units::u007a::CredentialProvider;
+use dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider;
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
-    InMemoryCredentialProvider, ProcessOwner,
+    ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
 use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile;
@@ -325,15 +334,34 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
-    let (profile, permissions) = open_profile(&config).await?;
-    let result = serve_profile(config, options.public_url, &profile, permissions).await;
+    let (profile, permissions, profile_dir, session_controller, remote_services) =
+        open_profile(&config).await?;
+    let result = serve_profile(
+        config,
+        options.public_url,
+        &profile,
+        permissions,
+        &profile_dir,
+        session_controller,
+        remote_services,
+    )
+    .await;
     profile.shutdown().await;
     result
 }
 
 async fn open_profile(
     config: &WebHostConfig,
-) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>), String> {
+) -> Result<
+    (
+        ProfileRuntime,
+        Option<PermissionPresetsConfigFile>,
+        PathBuf,
+        Arc<SessionControllerBridgeService>,
+        Arc<RemoteServiceBridge>,
+    ),
+    String,
+> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let user_home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
@@ -347,12 +375,16 @@ async fn open_profile(
         .or_else(|| env::var_os("DSH_INSTALL_DIR"))
         .map(PathBuf::from)
         .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
+    let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
+        dsh_boot_app_boot::units::u093a::profile_directory(&home, "web")
+            .map_err(|error| error.to_string())?,
+    );
     let location = LaunchLocation {
         home: &home,
         cwd: &cwd,
         install_directory: &installation,
         platform: Platform::current(),
-        bundle_admission: None,
+        bundle_admission: Some(&admission),
     };
     let invocation = ProfileInvocation {
         profile: "web".into(),
@@ -365,16 +397,30 @@ async fn open_profile(
         ],
         dump: None,
     };
-    let profile = prepare_profile(&invocation, &location, |warning| {
-        tracing::warn!("{warning}")
-    })
+    // Oracle `reportSkippedBundles` prints boot warnings to stderr.
+    let mut profile = prepare_profile(&invocation, &location, |warning| eprintln!("{warning}"))
     .map_err(|error| error.to_string())?;
+    let profile_dir = profile.directory.clone();
+    let profile_rows = Arc::<dsh_app_web::backend::ProfileRows>::default();
+    dsh_app_web::backend::apply_saved_plugin_settings(
+        &dsh_app_web::backend::state_root(),
+        &mut profile.tree.entries,
+        &profile_rows,
+    )
+    .await?;
     let environment = launch_environment(&location, &invocation.profile, env::vars(), |warning| {
         tracing::warn!("{warning}");
     })
     .map_err(|error| error.to_string())?;
     let mut registry = Registry::default();
+    dsh_app_cli::browser_surface_factories::keep_packaged_forge_together(
+        &mut registry,
+        &installation,
+        &profile.tree.entries,
+    );
     register_builtin_factories(&mut registry);
+    dsh_app_web::backend::file_uploads::register_factory(&mut registry);
+    dsh_app_web::backend::resume_projection::register_factory(&mut registry);
     registry.register_default(
         "@deepseek-ai/dsh-workspace-changes",
         Arc::new(dsh_app_web::workspace_changes::WorkspaceChangesFactory),
@@ -391,11 +437,27 @@ async fn open_profile(
         profile: resolution_profile,
         resolution,
         bridge: node_bridge,
+        lazy_snapshot,
     } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
         .map_err(|error| error.to_string())?;
-    let bridge = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
-        node_bridge.clone(),
-    ));
+    let session_controller = Arc::new(SessionControllerBridgeService::default());
+    let session_controller_bridge =
+        SessionControllerBridgeProvider::new(node_bridge.clone(), session_controller.clone());
+    let remote_services = Arc::new(RemoteServiceBridge::default());
+    let remote_service_bridge = RemoteServiceBridgeProvider {
+        bridge: node_bridge.clone(),
+        service: remote_services.clone(),
+    };
+    let session_persistence_bridge =
+        dsh_boot_app_boot::units::u093a::session_persistence_bridge::SessionPersistenceBridgeProvider {
+            bridge: node_bridge.clone(),
+            profile_dir: None,
+        };
+    let bridge = Arc::new(
+        dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(node_bridge.clone())
+            .with_lazy_decision_snapshot(lazy_snapshot),
+    );
+    bridge.start_lazy_reaper();
     let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
         row.get("name").and_then(serde_json::Value::as_str)
             == Some("@deepseek-ai/dsh-permission-presets")
@@ -443,6 +505,12 @@ async fn open_profile(
         profile_context.context.clone(),
         &profile,
     );
+    let live_profile = LiveProfileProvider {
+        home: home.clone(),
+        cwd: cwd.clone(),
+        installation: installation.clone(),
+        rows: profile_rows,
+    };
     let required = required_startup_entry_ids()
         .into_iter()
         .map(str::to_owned)
@@ -455,7 +523,14 @@ async fn open_profile(
         &registry,
         bridge.clone(),
         &required,
-        &[&plugin_packages, &profile_context],
+        &[
+            &session_controller_bridge,
+            &session_persistence_bridge,
+            &remote_service_bridge,
+            &plugin_packages,
+            &profile_context,
+            &live_profile,
+        ],
     )
     .await
     .map_err(|error| error.to_string())?
@@ -488,9 +563,24 @@ async fn open_profile(
                     runtime.get("sandboxPolicy"),
                     runtime.get("approval"),
                 );
+                if let Some(mirror) = runtime.get_str::<dsh_cordis::js_bridge::JsToolMirrorService>(
+                    dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+                ) {
+                    install_agent_tool_bridge(
+                        &node_bridge,
+                        bridge.clone(),
+                        mirror.0.clone(),
+                        runtime.get_str(dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY),
+                        (*agents).clone(),
+                    );
+                } else {
+                    tracing::warn!("no JS tool mirror is composed; agent.ctx tools stay worker-only");
+                }
             }
+            dsh_boot_app_boot::units::u093a::directory_access::install_directory_access(&node_bridge, runtime);
+            dsh_boot_app_boot::units::u093a::host_events::install_host_events(&node_bridge, runtime);
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
-            Ok((profile, permissions))
+            Ok((profile, permissions, profile_dir, session_controller, remote_services))
         }
         BootOutcome::Exited(code) => Err(format!(
             "web profile exited before the server started ({code})"
@@ -503,8 +593,17 @@ async fn serve_profile(
     public_url: Option<String>,
     profile: &ProfileRuntime,
     permissions: Option<PermissionPresetsConfigFile>,
+    profile_dir: &std::path::Path,
+    session_controller: Arc<SessionControllerBridgeService>,
+    remote_services: Arc<RemoteServiceBridge>,
 ) -> Result<(), String> {
-    let credentials = InMemoryCredentialProvider::default();
+    let credentials = profile
+        .booted
+        .runtime
+        .get::<LocalCredentialProvider>("credentials.local")
+        .ok_or_else(|| "web profile does not mount credentials.local".to_owned())?;
+    let provider: Arc<dyn CredentialProvider> = credentials;
+    let credentials = AuthenticationTokenCredentialAdapter::new(provider);
     let authentication = AuthenticationTokenRuntime::create(
         &ProcessOwner::new(),
         &credentials as &dyn CredentialProviderFacade,
@@ -523,6 +622,13 @@ async fn serve_profile(
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
+    if let Some(logins) = profile
+        .booted
+        .runtime
+        .get::<dsh_client_connection::ConnectionAuthentication>("connection.authentication")
+    {
+        admission.accept_logins(logins);
+    }
     let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_profile_host(
         &config.bind.ip().to_string(),
         config
@@ -531,8 +637,12 @@ async fn serve_profile(
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
         Some(&profile.booted.runtime),
         permissions,
+        Some(profile_dir),
     )
     .await?;
+    if !session_controller.install_backend(backend.clone().session_controller_backend()) {
+        tracing::warn!("sessionController backend was already installed");
+    }
     let events = profile
         .booted
         .runtime
@@ -556,6 +666,9 @@ async fn serve_profile(
         dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(event_plane),
     ));
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+    if !remote_services.install_gateway(gateway.clone()) {
+        tracing::warn!("plugin Remote service bridge already had a dispatcher");
+    }
     let state = WebHostState::with_admission_and_uploads(
         config,
         Some(gateway),
@@ -566,6 +679,13 @@ async fn serve_profile(
 
     state.install_backend(backend.clone());
     state.install_pairing(backend.remote_connection_state().pairing());
+    if let Some(routes) = profile
+        .booted
+        .runtime
+        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+    {
+        state.install_plugin_routes(routes);
+    }
     let server_state = state.clone();
     let server = tokio::spawn(serve_until(server_state, async move {
         wait_for_shutdown().await;
@@ -586,7 +706,7 @@ async fn serve_profile(
     backend.remote_connection_state().publish(
         dsh_app_web::remote_connection::RemoteConnectionDeployment {
             entry_url: format!("{deployment_url}/?{query}"),
-            url: deployment_url,
+            url: deployment_url.clone(),
         },
     );
     let bridge = profile
@@ -596,7 +716,7 @@ async fn serve_profile(
     let projection = match bridge {
         Some(bridge) => bridge
             .bridge()
-            .set_web_app_url(&advertised)
+            .set_web_app_url(&deployment_url)
             .await
             .map_err(|error| error.to_string()),
         None => Err("web profile has no JS compatibility bridge".to_owned()),
@@ -657,5 +777,133 @@ async fn main() -> ExitCode {
             eprintln!("dsh-web: error: {error}\n\n{HELP}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Publishes the web profile's live reload for the plugin manager (oracle
+/// `Hmr.reconcileProfile`): the profile is composed again from its manifest
+/// and patches, saved plugin settings are applied, and the booted loader
+/// mounts the rows the composition adds and disposes those it drops or
+/// disables, so install, enable, disable and remove take effect without a
+/// restart.
+struct LiveProfileProvider {
+    home: PathBuf,
+    cwd: PathBuf,
+    installation: PathBuf,
+    rows: Arc<dsh_app_web::backend::ProfileRows>,
+}
+
+#[async_trait::async_trait]
+impl dsh_cordis::Plugin for LiveProfileProvider {
+    fn name(&self) -> &'static str {
+        "web-live-profile"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        ctx.provide(dsh_app_web::backend::PROFILE_ROWS, self.rows.clone())?;
+        let facade: Arc<dyn dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade> =
+            Arc::new(LiveProfileReload {
+                home: self.home.clone(),
+                cwd: self.cwd.clone(),
+                installation: self.installation.clone(),
+                rows: self.rows.clone(),
+                services: ctx.weak_services(),
+                exclusive: tokio::sync::Mutex::new(()),
+            });
+        ctx.provide(
+            dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_HMR_SERVICE_KEY,
+            Arc::new(facade),
+        )?;
+        Ok(())
+    }
+}
+
+struct LiveProfileReload {
+    home: PathBuf,
+    cwd: PathBuf,
+    installation: PathBuf,
+    rows: Arc<dsh_app_web::backend::ProfileRows>,
+    services: dsh_cordis::WeakServices,
+    /// One recomposition at a time, as the oracle's `runExclusive`.
+    exclusive: tokio::sync::Mutex<()>,
+}
+
+impl LiveProfileReload {
+    fn compose(&self) -> Result<Vec<serde_json::Value>, String> {
+        let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
+            dsh_boot_app_boot::units::u093a::profile_directory(&self.home, "web")
+                .map_err(|error| error.to_string())?,
+        );
+        let location = LaunchLocation {
+            home: &self.home,
+            cwd: &self.cwd,
+            install_directory: &self.installation,
+            platform: Platform::current(),
+            bundle_admission: Some(&admission),
+        };
+        let invocation = ProfileInvocation {
+            profile: "web".into(),
+            from_default_profile: None,
+            patches: Vec::new(),
+            args: Vec::new(),
+            dump: None,
+        };
+        let profile = prepare_profile(&invocation, &location, |warning| {
+            tracing::warn!("{warning}")
+        })
+        .map_err(|error| error.to_string())?;
+        Ok(profile.tree.entries)
+    }
+}
+
+#[async_trait::async_trait]
+impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for LiveProfileReload {
+    async fn reconcile_profile(
+        &self,
+        required: &[String],
+    ) -> Result<
+        (
+            Vec<String>,
+            Option<dsh_boot_plugin_manager::units::u094c::types::RestartReason>,
+        ),
+        String,
+    > {
+        let _exclusive = self.exclusive.lock().await;
+        let live = self
+            .services
+            .get::<dsh_vendor_loader::units::u101b::LiveLoader>(
+                dsh_vendor_loader::units::u101b::LIVE_LOADER_SERVICE_KEY,
+            )
+            .ok_or_else(|| "the web profile loader is not running".to_owned())?;
+        let mut entries = self.compose()?;
+        dsh_app_web::backend::apply_saved_plugin_settings(
+            &dsh_app_web::backend::state_root(),
+            &mut entries,
+            &self.rows,
+        )
+        .await?;
+        let change = live
+            .reconcile(entries)
+            .await
+            .map_err(|error| format!("{error:#}"))?;
+        tracing::info!(added = ?change.added, removed = ?change.removed, "web profile reloaded live");
+        if change
+            .warnings
+            .iter()
+            .any(|warning| required.contains(&warning.id))
+        {
+            return Err(dsh_vendor_loader::units::u101b::activation_diagnostic(
+                "dsh",
+                &change.warnings,
+            ));
+        }
+        Ok((
+            change
+                .warnings
+                .iter()
+                .map(dsh_vendor_loader::units::u101b::inactive_diagnostic_line)
+                .collect(),
+            None,
+        ))
     }
 }

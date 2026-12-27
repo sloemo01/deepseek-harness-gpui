@@ -1,1 +1,1 @@
-![A blue circle below the message composer](preview.svg)
+![A blue circle above the message composer](preview.svg)

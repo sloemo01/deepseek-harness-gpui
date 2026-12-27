@@ -84,13 +84,13 @@ pub const THEME_SHIKI_STYLESHEET: StylesheetAsset = stylesheet!(
     "@deepseek-ai/dsh-client-ui-theme"
 );
 pub const LEPTOS_FOUNDATION_STYLESHEET: StylesheetAsset = stylesheet!(
-    "crates/client/ui-leptos/src/primitives/foundation.css",
-    "crates/client/ui-leptos/src/primitives/foundation.css",
+    "crates/client/ui-leptos/src/platform/primitives/foundation.css",
+    "crates/client/ui-leptos/src/platform/primitives/foundation.css",
     "dsh-client-ui-leptos"
 );
 pub const LEPTOS_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
-    "crates/client/ui-leptos/src/shell/shell.css",
-    "crates/client/ui-leptos/src/shell/shell.css",
+    "crates/client/ui-leptos/src/platform/shell/shell.css",
+    "crates/client/ui-leptos/src/platform/shell/shell.css",
     "dsh-client-ui-leptos"
 );
 pub const LEPTOS_GEOMETRY_STYLESHEET: StylesheetAsset = stylesheet!(
@@ -119,7 +119,7 @@ pub const AGENT_PRESET_STYLESHEET: StylesheetAsset = stylesheet!(
 /// styles before the shell-local overrides that may refine them.
 pub const TRAJECTORY_STYLESHEET: StylesheetAsset = stylesheet!(
     "packages/client/ui-trajectory/src/client/TrajectoryTimeline.module.css",
-    "crates/client/ui-trajectory/src/web/trajectory.css",
+    "crates/client/ui-trajectory/src/platform/trajectory.css",
     "dsh-client-ui-trajectory"
 );
 

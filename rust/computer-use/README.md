@@ -1,0 +1,51 @@
+# DSH computer use helper
+
+`dsh-computer-use` runs computer use for DSH on macOS with [trycua's Cua Driver](https://github.com/trycua/cua) Rust SDK. DSH starts it when a task first uses computer use and stops it after five minutes without a call. It is a program of its own so that a failure in macOS accessibility or screen capture code cannot end DSH. It is packaged as `DSH.app/Contents/Helpers/dsh-computer-use`; macOS treats it as part of DSH, so the Accessibility and Screen Recording permissions belong to DSH.
+
+The consent rules, model-facing schemas and attachments are in `../crates/experimental/computer-use-cua-driver-native/`. That provider requests accessibility first, chooses any visual fallback itself, and requires a separate affirmative answer for foreground input. The native chat owns the optional ScreenCaptureKit stream; the helper never starts a Live View stream. A separate `live` request is reserved for human input on a validated window after takeover. Its strict background gestures use fractions of the displayed frame instead of the model’s screenshot scale. Neither that method nor `dsh_live_frame` is a model tool.
+
+## Build
+
+This directory is a Cargo workspace of its own, so its dependencies do not enter DSH's lock file.
+
+```bash
+cd rust/computer-use && cargo build --release --locked
+```
+
+`catalog.sh` writes the driver's tool list to the test fixture of the provider crate. Run it after an update of the driver.
+
+## Commands
+
+| Command | Result |
+| --- | --- |
+| `permissions` | Whether macOS allows Accessibility and Screen Recording, without asking the user. |
+| `request accessibility` or `request screenRecording` | Asks macOS to show its permission prompt. |
+| `icons PATH…` | A PNG data URL for each application path. |
+| `serve` | Reads one JSON request per line and writes one JSON answer per line. It ends when its input closes. |
+
+## Vendored driver
+
+`vendor/cua-driver/` is a copy of the Rust workspace of Cua Driver, tag `cua-driver-rs-v0.81.1`, commit `feb50f0db82006a4253d083696acafbe4ed3af5b`, under the MIT license in `vendor/cua-driver/LICENSE.md`. The import omits tests, examples, fixtures, benchmarks and their dependencies; Windows and Linux dependencies and SDK features; the `cdylib` output; and `cua-contract-gen`.
+
+Reapply these DSH changes when updating the vendor tree:
+
+- `cursor-overlay` and `platform-macos/src/cursor/overlay.rs`: opt-in nonwaiting 8 ms trajectory, one-frame directional blur, system Reduce Motion. Nothing waits for a paint to deliver input.
+- `cursor-overlay/src/pointer_art.rs` with its uses in `render_state.rs`, `session_badge.rs` and `platform-macos/src/cursor/overlay.rs`: DSH's own glowing pointer and the box beside it that names the action, on with `CursorConfig::pointer_art`. Theme, session colours and session badge are off with it. Tested in `src/pointer_tests.rs`.
+- `platform-macos/src/tools/{click,scroll,drag,px_frame}.rs`: reuse the viewer’s geometry for manual events. Reject mismatched identity, session label, mode, bounds or stale frame mapping. Use raw dimensions for ordinary pixel-frame validation, not a PNG encode.
+- `platform-macos/src/{capture,input/mouse,tools/drag}.rs` and `src/tools/drag/`: bounded, native-only motion samples for eligible window drags. Reuse the validated source filter, crop before RGBA conversion and adapt pacing only; never change the requested endpoint or return those samples to the model. Ordinary evidence checks still apply. A system capture already in flight may finish after cancellation; its result is discarded.
+- `platform-macos/src/input/mouse.rs`, foreground drag: cancellation, or a dispatch the desktop no longer admits, lifts the held button where it is; DSH pacing between events. After a warp, two moves at the new point, for applications that press where the pointer last moved (Blender).
+- `platform-macos/src/input/{mouse,interactive}.rs` and `src/tools/mod.rs`: background clicks and drags in a Chromium browser start with a hover, posted as a drag event, instead of a `mouseMoved` and the off-screen primer click, which Chrome delivers late, inside the drag. `browser_pointer` posts an interactive session's pointer events the same way.
+- `platform-macos/src/input/skylight.rs`: `set_keep_front` leaves the target in front after foreground actions under full control.
+- `cua-driver-core/src/stage_times.rs`, with its uses in `image_utils.rs` and `platform-macos/src/tools/get_window_state.rs`: durations of the capture, tree walk, scaling and encoding of one call, which `serve` adds to its answer as `dsh_stages`.
+- `cua-driver-core/src/batch_stop.rs`, with its use in `batch_tools.rs`: a host can end a `run_steps` batch after or inside a step and still get the report of the steps that ran.
+- `cua-driver-core/src/desktop_state/focus.rs` and `batch_tools.rs`: a batch gives borrowed focus back between two steps after one second, or when a limit is reached between steps, and borrows it again for the next step. It ends instead when the user used the mouse or keyboard meanwhile. The two second and 250 ms limits of one loan are unchanged.
+- `platform-macos/src/tools/type_text.rs`: the `key_codes` option sends real key codes while the target window keeps focus.
+- `cua-driver-core/src/security_prompt.rs` and `platform-macos/src/{security_prompt,input/mouse}.rs`: a drag is checked along its whole path, real keys also against a floating panel that has the keyboard, and a refusal says how the prompt was in the way; `prompt_frames` gives the host the frames of the prompts on screen.
+- `platform-macos/src/tools/set_value.rs`: a page's own button with `aria-haspopup` is not treated as a `<select>`, so a background press opens it.
+- `platform-macos/src/input/{interactive,skylight}.rs`: a foreground input stream waits up to 400 ms until its window has the keyboard, not only until its application is in front.
+- `cua-driver-core/src/{desktop_state,window_observation}.rs`: a window change without a window id is not reported as window 0.
+- `platform-macos/src/ax/tree.rs` and `tools/{get_window_state,click}.rs`: title bar buttons without a title are named from their subrole.
+- `platform-macos/src/tools/click.rs`: a press on any text field of a page says whether the field has the keyboard focus afterwards.
+- `platform-macos/src/ax/exact_target.rs`, with its uses in `tools/{type_text,press_key,hotkey}.rs`: keys for a window with an open dialog that lacks the keyboard are refused, and text for a browser's own save sheet goes to the sheet.
+
+Build and package the native client and helper together. The Live View bridge is local to an embedded host, not the remote or separate-process backend. Tests can run without screen or input access with `cargo test --locked -p dsh-computer-use` from this directory.

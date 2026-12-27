@@ -406,6 +406,147 @@ pub fn read_profile_manifest(bin_name: &str, dir: &Path) -> Result<ProfileManife
     })
 }
 
+/// The bundle Computer Use was selected through before the Web composition
+/// carried its rows.
+const RETIRED_CUA_BUNDLE: &str = "@deepseek-ai/dsh-cua-bundle";
+
+/// Bundles an earlier release shipped and the installation no longer carries;
+/// a profile that still lists one drops it at load.
+pub const RETIRED_BUNDLES: [&str; 3] = [
+    "@deepseek-ai/dsh-experimental-schedule-bundle",
+    "@deepseek-ai/dsh-experimental-agent-team-profile",
+    "@deepseek-ai/dsh-personalized-recommendations",
+];
+
+/// Move a profile that selected the retired Computer Use bundle to the Web
+/// composition's `ui-cua` row, keeping Computer Use on: append a `ui-cua` row
+/// with `enabled: true` unless the patch already configures that row, whose
+/// `enabled` then defaults to true. A profile without the Web composition gets
+/// its Computer Use rows inserted at the head of its patch. The bundle then
+/// leaves the bundle list and the dependencies. A profile that does not name
+/// the bundle is returned unchanged and nothing is written.
+fn migrate_cua_bundle(bin_name: &str, dir: &Path, manifest: ProfileManifest) -> Result<ProfileManifest, String> {
+    let bundles = manifest.bundles();
+    let selected = bundles.iter().any(|bundle| bundle == RETIRED_CUA_BUNDLE);
+    let depended = manifest.dependencies.as_ref().is_some_and(|dependencies| dependencies.contains_key(RETIRED_CUA_BUNDLE));
+    if !selected && !depended {
+        return Ok(manifest);
+    }
+    if selected {
+        let path = dir.join(PROFILE_PATCH_FILENAME);
+        let text = if path.exists() {
+            fs::read_to_string(&path).map_err(|error| format!("{bin_name}: failed to read {}: {error}", path.display()))?
+        } else {
+            "[]\n".to_owned()
+        };
+        let rows = parse_patch_list(bin_name, &path, &text, "profile patch")?;
+        let mut next = text.clone();
+        let inserts_rows = rows.iter().any(|row| {
+            row.get("insert").and_then(Value::as_array).is_some_and(|inserted| {
+                inserted.iter().any(|entry| {
+                    matches!(entry.get("id").and_then(Value::as_str), Some("cua-provider-registry" | "cua-runtime"))
+                })
+            })
+        });
+        if !bundles.iter().any(|bundle| bundle == dsh_bundle_web_app::units::u099c::NAME) && !inserts_rows {
+            let cua = dsh_bundle_web_app::units::u099c::PATCHES
+                .iter()
+                .find(|(name, _)| *name == "cua.patch.yml")
+                .map(|(_, text)| *text)
+                .ok_or_else(|| format!("{bin_name}: the Web composition carries no Computer Use rows"))?;
+            next = prepend_patch_rows(bin_name, &path, &next, cua)?;
+        }
+        let configured = rows.iter().any(|row| {
+            row.get("id").and_then(Value::as_str) == Some("ui-cua")
+                && row.get("name").and_then(Value::as_str).is_none_or(|name| name == "@deepseek-ai/dsh-cua")
+                && row.get("config").is_some()
+        });
+        if !configured {
+            if !next.ends_with('\n') {
+                next.push('\n');
+            }
+            next.push_str("- id: ui-cua\n  name: \"@deepseek-ai/dsh-cua\"\n  config:\n    enabled: true\n");
+        }
+        if next != text {
+            replace_file(&path, &next).map_err(|error| format!("{bin_name}: failed to write {}: {error}", path.display()))?;
+        }
+    }
+    let mut next = if selected {
+        let kept: Vec<String> = bundles.into_iter().filter(|bundle| bundle != RETIRED_CUA_BUNDLE).collect();
+        manifest.with_bundles(&kept)
+    } else {
+        manifest
+    };
+    if let Some(dependencies) = next.dependencies.as_mut() {
+        dependencies.remove(RETIRED_CUA_BUNDLE);
+    }
+    write_profile_manifest(dir, &next).map_err(|error| format!("{bin_name}: failed to write the profile manifest: {error}"))?;
+    Ok(next)
+}
+
+/// Put loader patch rows ahead of a profile patch's own rows, keeping the
+/// patch's leading comments. An empty flow list (`[]`) becomes the rows.
+fn prepend_patch_rows(bin_name: &str, path: &Path, text: &str, rows: &str) -> Result<String, String> {
+    let rows: String = rows
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let lines: Vec<&str> = text.lines().collect();
+    let head = lines.iter().take_while(|line| line.trim().is_empty() || line.trim_start().starts_with('#')).count();
+    let body: Vec<&str> = lines[head..].to_vec();
+    let mut next: String = lines[..head].iter().map(|line| format!("{line}\n")).collect();
+    next.push_str(&rows);
+    match body.first().map(|line| line.trim()) {
+        None | Some("[]") if body.iter().skip(1).all(|line| line.trim().is_empty()) => {}
+        Some(first) if first.starts_with("- ") || first == "-" => {
+            for line in body {
+                next.push_str(line);
+                next.push('\n');
+            }
+        }
+        _ => {
+            return Err(format!(
+                "{bin_name}: cannot add the Computer Use rows to {}: expected a block list of patch entries",
+                path.display()
+            ));
+        }
+    }
+    Ok(next)
+}
+
+/// Remove [`RETIRED_BUNDLES`] from a profile's bundle list, writing the
+/// manifest back only when it listed one.
+fn drop_retired_bundles(dir: &Path, manifest: ProfileManifest) -> Result<ProfileManifest, String> {
+    let bundles = manifest.bundles();
+    let kept: Vec<String> = bundles.iter().filter(|bundle| !RETIRED_BUNDLES.contains(&bundle.as_str())).cloned().collect();
+    if kept.len() == bundles.len() {
+        return Ok(manifest);
+    }
+    let next = manifest.with_bundles(&kept);
+    write_profile_manifest(dir, &next).map_err(|error| format!("failed to write the profile manifest: {error}"))?;
+    Ok(next)
+}
+
+/// Replace a file through a sibling temporary file and a rename, keeping the
+/// target's permissions; a symlink's target is replaced.
+fn replace_file(path: &Path, contents: &str) -> std::io::Result<()> {
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let temporary = target.with_extension(format!("tmp-{}", std::process::id()));
+    let permissions = fs::metadata(&target).ok().map(|metadata| metadata.permissions());
+    let result = (|| {
+        fs::write(&temporary, contents)?;
+        if let Some(permissions) = permissions {
+            fs::set_permissions(&temporary, permissions)?;
+        }
+        fs::rename(&temporary, &target)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
 /// Write a profile manifest as 2-space JSON with a trailing newline.
 pub fn write_profile_manifest(dir: &Path, manifest: &ProfileManifest) -> std::io::Result<()> {
     fs::write(
@@ -570,6 +711,7 @@ pub fn load_profile_directory(
     user_layer: bool,
 ) -> Result<Profile, String> {
     let manifest = read_profile_manifest(bin_name, dir)?;
+    let manifest = drop_retired_bundles(dir, migrate_cua_bundle(bin_name, dir, manifest)?)?;
     let bundles = manifest.bundles();
     let mut layers = Vec::new();
     let mut skipped_bundles = Vec::new();
@@ -882,6 +1024,97 @@ pub fn read_patch_file(bin_name: &str, path: &Path) -> Result<Vec<Value>, String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn migration_profile(name: &str, bundles: &[&str], patch: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("dsh-cua-migration-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("package.json"),
+            serde_json::to_string_pretty(&json!({
+                "name": "dsh-profile",
+                "private": true,
+                "dependencies": {RETIRED_CUA_BUNDLE: "0.2.3-alpha.2", "@local/x": "1.0.0"},
+                "dsh": {"profile": {"bundles": bundles}},
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(dir.join(PROFILE_PATCH_FILENAME), patch).unwrap();
+        dir
+    }
+
+    fn migrated_rows(dir: &Path) -> Vec<Value> {
+        let path = dir.join(PROFILE_PATCH_FILENAME);
+        parse_patch_list("dsh", &path, &fs::read_to_string(&path).unwrap(), "profile patch").unwrap()
+    }
+
+    #[test]
+    fn the_retired_computer_use_bundle_moves_to_the_web_rows_once() {
+        let web = dsh_bundle_web_app::units::u099c::NAME;
+        let dir = migration_profile("web", &["@deepseek-ai/dsh-base", web, RETIRED_CUA_BUNDLE], "# mine\n- id: llm\n  disabled: true\n");
+        let manifest = read_profile_manifest("dsh", &dir).unwrap();
+        let migrated = migrate_cua_bundle("dsh", &dir, manifest).unwrap();
+        assert_eq!(migrated.bundles(), ["@deepseek-ai/dsh-base", web]);
+        let reread = read_profile_manifest("dsh", &dir).unwrap();
+        assert_eq!(reread.bundles(), migrated.bundles());
+        assert!(!reread.dependencies.as_ref().unwrap().contains_key(RETIRED_CUA_BUNDLE));
+        assert!(reread.dependencies.as_ref().unwrap().contains_key("@local/x"));
+        let text = fs::read_to_string(dir.join(PROFILE_PATCH_FILENAME)).unwrap();
+        assert!(text.starts_with("# mine\n- id: llm\n"));
+        assert_eq!(
+            migrated_rows(&dir)[1],
+            json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua", "config": {"enabled": true}})
+        );
+        // A second load finds nothing to migrate and writes nothing.
+        let again = migrate_cua_bundle("dsh", &dir, reread.clone()).unwrap();
+        assert_eq!(again, reread);
+        assert_eq!(fs::read_to_string(dir.join(PROFILE_PATCH_FILENAME)).unwrap(), text);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_configured_ui_cua_row_is_kept_as_it_is() {
+        let web = dsh_bundle_web_app::units::u099c::NAME;
+        let patch = "- id: ui-cua\n  config:\n    pointer: false\n";
+        let dir = migration_profile("configured", &[web, RETIRED_CUA_BUNDLE], patch);
+        let manifest = read_profile_manifest("dsh", &dir).unwrap();
+        migrate_cua_bundle("dsh", &dir, manifest).unwrap();
+        assert_eq!(fs::read_to_string(dir.join(PROFILE_PATCH_FILENAME)).unwrap(), patch);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_profile_without_the_web_composition_gets_the_computer_use_rows() {
+        let dir = migration_profile("custom", &["@deepseek-ai/dsh-base", RETIRED_CUA_BUNDLE], PROFILE_PATCH_TEMPLATE);
+        let manifest = read_profile_manifest("dsh", &dir).unwrap();
+        migrate_cua_bundle("dsh", &dir, manifest).unwrap();
+        let rows = migrated_rows(&dir);
+        let inserted: Vec<&str> = rows[0]["insert"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(inserted, ["ui-cua", "cua-provider-registry", "cua-macos"]);
+        assert_eq!(rows[1]["id"], json!("ui-cua"));
+        assert!(fs::read_to_string(dir.join(PROFILE_PATCH_FILENAME)).unwrap().starts_with("# Your patch layer"));
+        let flow = migration_profile("flow", &[RETIRED_CUA_BUNDLE], "[{id: x}]\n");
+        let manifest = read_profile_manifest("dsh", &flow).unwrap();
+        assert!(migrate_cua_bundle("dsh", &flow, manifest).is_err());
+        let _ = fs::remove_dir_all(dir);
+        let _ = fs::remove_dir_all(flow);
+    }
+
+    #[test]
+    fn retired_bundles_leave_the_bundle_list() {
+        let dir = migration_profile("retired", &["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-personalized-recommendations"], "[]\n");
+        let manifest = read_profile_manifest("dsh", &dir).unwrap();
+        let kept = drop_retired_bundles(&dir, manifest).unwrap();
+        assert_eq!(kept.bundles(), ["@deepseek-ai/dsh-base"]);
+        assert_eq!(read_profile_manifest("dsh", &dir).unwrap().bundles(), ["@deepseek-ai/dsh-base"]);
+        let _ = fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn profile_names_are_single_path_components() {

@@ -4,13 +4,20 @@ use std::collections::{BTreeSet, HashMap};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
+use web_time::{SystemTime, UNIX_EPOCH};
+
+use dsh_client_ui_session_panel::units::u126b::{
+    PanelDetailsFact, PanelDetailsFactKind, PanelDetailsStatus, PanelDetailsStatusState,
+    panel_details,
+};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, AnyView, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
-    Timer, Transformation, Window, div, px, radians, svg,
+    self, AnyElement, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
+    Transformation, Window, div, px, radians, svg,
 };
+use dsh_ui_prelude::hint::hover_card;
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, InputModality, icon};
@@ -88,19 +95,20 @@ fn css_ease(progress: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
 }
 
 fn ongoing_dot(color: gpui::Hsla, reduced_motion: bool) -> AnyElement {
-    gpui::canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
+    let ring = move || {
+        gpui::canvas(|_, _, _| (), move |bounds, (), window, _| {
             // CSS animations pinned to document time zero keep every loader in
             // phase; epoch time gives the same shared phase in native windows.
+            // Reduce in f64: epoch seconds exceed f32 precision (128s steps),
+            // which would freeze the phase.
             let elapsed = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map(|duration| duration.as_secs_f32())
+                .map(|duration| duration.as_secs_f64())
                 .unwrap_or(0.0);
             let phase = if reduced_motion {
                 0.0
             } else {
-                (elapsed / 1.5).fract()
+                (elapsed / 1.5).fract() as f32
             };
             let breath = css_ease(1.0 - (2.0 * phase - 1.0).abs(), (0.42, 0.0), (0.58, 1.0));
             let center = bounds.center();
@@ -147,14 +155,15 @@ fn ongoing_dot(color: gpui::Hsla, reduced_motion: bool) -> AnyElement {
                     window.paint_path(round, color);
                 }
             }
-            if !reduced_motion {
-                window.request_animation_frame();
-            }
-        },
-    )
-    .size(px(14.0))
-    .flex_none()
-    .into_any_element()
+        })
+        .size(px(14.0))
+        .flex_none()
+    };
+    if reduced_motion {
+        return ring().into_any_element();
+    }
+    // The ring reads the clock itself, so the length of the cycle does not matter.
+    gpui::live("subagent-running", std::time::Duration::from_secs(3600), move |_| ring()).into_any_element()
 }
 
 fn state_dot(state: DotState, reduced_motion: bool, cx: &App) -> AnyElement {
@@ -183,127 +192,13 @@ fn chevron(size: f32, open: bool, color: impl Into<gpui::Hsla>) -> AnyElement {
     }
 }
 
-/// Details shown by a dense panel row's hover card.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PanelDetails {
-    pub title: String,
-    pub lines: Vec<String>,
-    pub status: Option<(DotStatePublic, String)>,
-    pub facts: Vec<(PanelFactKind, String)>,
-}
-
-/// Public state semantics of the details card status dot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DotStatePublic {
-    Ongoing,
-    Done,
-    Idle,
-}
-
-/// Fact kinds of `conversation.session.panel.details`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PanelFactKind {
-    Tokens,
-    Duration,
-}
-
-struct DetailsTooltip {
-    details: PanelDetails,
-    reduced_motion: bool,
-}
-
-impl Render for DetailsTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let details = &self.details;
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .w(px(244.0))
-            .px(px(16.0))
-            .py(px(12.0))
-            .rounded(px(radius::LG))
-            .bg(p.alias_hovercard_bg)
-            .text_color(p.alias_hovercard_label_primary)
-            .shadow(cx.theme().elevation_panel(p.alias_border_l1))
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
-                    .child(details.title.clone()),
-            )
-            .children(details.lines.iter().map(|line| {
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_hovercard_label_secondary)
-                    .child(line.clone())
-            }))
-            .children(details.status.as_ref().map(|(state, label)| {
-                let dot = match state {
-                    DotStatePublic::Ongoing => DotState::Ongoing,
-                    DotStatePublic::Done => DotState::Done,
-                    DotStatePublic::Idle => DotState::Idle,
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_hovercard_label_tertiary)
-                    .child(state_dot(dot, self.reduced_motion, cx))
-                    .child(label.clone())
-            }))
-            .children((!details.facts.is_empty()).then(|| {
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(px(12.0))
-                    .font(tabular_font(cx))
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_hovercard_label_tertiary)
-                    .children(details.facts.iter().map(|(kind, label)| {
-                        div()
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .gap(px(4.0))
-                            .whitespace_nowrap()
-                            .child(
-                                icon(match kind {
-                                    PanelFactKind::Tokens => "database-outline",
-                                    PanelFactKind::Duration => "clock-outline",
-                                })
-                                .size(14.0),
-                            )
-                            .child(label.clone())
-                    }))
-            }))
-    }
-}
-
-fn details_tooltip(
-    details: PanelDetails,
-    reduced_motion: bool,
-) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    move |_, cx| {
-        cx.new(|_| DetailsTooltip {
-            details: details.clone(),
-            reduced_motion,
-        })
-        .into()
-    }
-}
-
 /// Native catalog tree with expansion state, keyboard navigation, and live clocks.
 pub struct CatalogTreeView {
     root_session_id: SessionId,
     current_session_id: Option<SessionId>,
     pub(crate) catalogs: Catalogs,
+    /// Immediate parent and hover lines for the flat Session activity list.
+    pub(super) activity_paths: HashMap<SessionId, (SessionId, Vec<String>)>,
     summaries: Summaries,
     expanded: BTreeSet<SessionId>,
     root_order: Option<Vec<SessionId>>,
@@ -329,6 +224,7 @@ impl CatalogTreeView {
             root_session_id,
             current_session_id,
             catalogs: Catalogs::new(),
+            activity_paths: HashMap::new(),
             summaries: Summaries::new(),
             expanded: BTreeSet::new(),
             root_order: None,
@@ -595,7 +491,7 @@ impl CatalogTreeView {
         self.clock_active = true;
         cx.spawn(async move |view, cx| {
             loop {
-                Timer::after(Duration::from_secs(1)).await;
+                cx.background_executor().timer(Duration::from_secs(1)).await;
                 let alive = view.update(cx, |tree, cx| {
                     tree.now = now_ms();
                     if !tree.any_running() {
@@ -617,22 +513,9 @@ impl CatalogTreeView {
         let child_catalog = self.catalogs.get(&entry.id);
         let summary = self.summaries.get(&entry.id);
         let external = entry.mode.is_external();
-        let description = entry
-            .label
-            .clone()
-            .filter(|label| !label.is_empty())
-            .or_else(|| summary.and_then(|summary| summary.title.clone()));
-        let name = entry_name(entry);
-        // JavaScript's `description || name` treats an empty creation label or
-        // title as absent, but whenever a truthy description wins the owner name
-        // remains the secondary line even if the two strings happen to match.
-        let has_description = description.as_ref().is_some_and(|value| !value.is_empty());
-        let primary_label = if has_description {
-            description.clone().unwrap_or_default()
-        } else {
-            name.clone()
-        };
-        let secondary_label = has_description.then(|| name.clone());
+        let (primary_label, secondary_label) = super::activity::labels(entry, summary);
+        // External tasks can have a title but do not report Session timing or usage.
+        let summary = summary.filter(|_| !external);
         let mode = match entry.mode {
             SubagentMode::External => self.copy.t("mode.external").to_string(),
             SubagentMode::Unknown => self.copy.t("mode.unknown").to_string(),
@@ -901,28 +784,42 @@ impl CatalogTreeView {
             space.into_any_element()
         } else {
             let tooltip_copy = self.copy.t("open.sidebar");
+            let ink = if aside_keyboard_focused {
+                current_color
+            } else {
+                tertiary
+            };
+            // `SubagentHeaderLineage.module.css:393-430`: the menu row's arrow is a
+            // 28px square with 4px block margins whose hover fills the shared wash
+            // and lifts the glyph to primary; the panel's dense row instead shrinks
+            // it into the 24px trailing column and only darkens the glyph.
             let mut button = div()
                 .id(aside_id)
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(24.0))
-                .mx(px(if dense { -4.0 } else { 2.0 }))
-                .my(px(if dense { -2.0 } else { 6.0 }))
-                .rounded(px(radius::XS))
+                .size(px(if dense { 24.0 } else { 28.0 }))
+                .mx(px(if dense { -4.0 } else { 0.0 }))
+                .my(px(if dense { -2.0 } else { 4.0 }))
+                .rounded(px(if dense { radius::XS } else { radius::SM }))
                 .cursor_pointer()
-                .text_color(if aside_keyboard_focused {
-                    current_color
-                } else {
-                    tertiary
+                .text_color(ink)
+                .when(dense, move |button| {
+                    button.hover(move |style| style.text_color(current_color))
                 })
-                .hover(move |style| style.text_color(current_color))
+                .when(!dense, move |button| {
+                    button.p(px(6.0)).hover(move |style| {
+                        style
+                            .bg(p.alias_interactive_bg_hover)
+                            .text_color(current_color)
+                    })
+                })
                 .tooltip(move |_, cx| cx.new(|_| TextTip(tooltip_copy.clone())).into())
                 .track_focus(&aside_handle)
                 .focusable()
                 .tab_index(0)
-                .child(icon("chevron-right-outline").size(14.0))
+                .child(icon("chevron-right-outline").size(if dense { 14.0 } else { 16.0 }))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.open_aside(&parent_for_aside, &entry_for_aside, window, cx);
@@ -1002,9 +899,9 @@ impl CatalogTreeView {
             );
         }
 
-        row = row.cursor_pointer();
         if !model.external {
             row = row
+                .cursor_pointer()
                 .focusable()
                 .tab_index(0)
                 .track_focus(&handle)
@@ -1021,13 +918,11 @@ impl CatalogTreeView {
                             cx.stop_propagation();
                             this.open_row(&parent_for_key, &entry_for_key, window, cx);
                         }
-                        "arrowright"
-                            if can_expand && !this.expanded.contains(&entry_for_key.id) =>
-                        {
+                        "right" if can_expand && !this.expanded.contains(&entry_for_key.id) => {
                             cx.stop_propagation();
                             this.toggle_branch(&entry_for_key.id, window, cx);
                         }
-                        "arrowleft" if this.expanded.contains(&entry_for_key.id) => {
+                        "left" if this.expanded.contains(&entry_for_key.id) => {
                             cx.stop_propagation();
                             this.toggle_branch(&entry_for_key.id, window, cx);
                         }
@@ -1039,11 +934,11 @@ impl CatalogTreeView {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::End, window, cx);
                         }
-                        "arrowdown" => {
+                        "down" => {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::Down, window, cx);
                         }
-                        "arrowup" => {
+                        "up" => {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::Up, window, cx);
                         }
@@ -1053,41 +948,49 @@ impl CatalogTreeView {
         }
 
         let element: AnyElement = if dense {
-            let details = PanelDetails {
-                title: model.primary_label.clone(),
-                lines: model
-                    .secondary_label
-                    .as_ref()
-                    .map(|name| vec![self.copy.text("hover.owner", &[("name", name.clone())])])
-                    .unwrap_or_default(),
-                status: Some((
-                    match model.dot {
-                        DotState::Ongoing => DotStatePublic::Ongoing,
-                        DotState::Done => DotStatePublic::Done,
-                        DotState::Idle => DotStatePublic::Idle,
-                    },
-                    [model.activity.clone(), Some(model.mode.clone())]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" · "),
-                )),
-                facts: [
-                    model
-                        .token_metric
-                        .clone()
-                        .map(|label| (PanelFactKind::Tokens, label)),
-                    model
-                        .duration_metric
-                        .clone()
-                        .map(|duration| (PanelFactKind::Duration, duration.exact)),
-                ]
-                .into_iter()
-                .flatten()
-                .collect(),
+            let title = model.primary_label.clone();
+            let lines = self.activity_paths.get(&model.entry.id)
+                .map(|(_, lines)| lines.clone()).unwrap_or_default();
+            let status = PanelDetailsStatus {
+                state: match model.dot {
+                    DotState::Ongoing => PanelDetailsStatusState::Ongoing,
+                    DotState::Done => PanelDetailsStatusState::Done,
+                    DotState::Idle => PanelDetailsStatusState::Idle,
+                },
+                label: [model.activity.clone(), Some(model.mode.clone())]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
             };
-            row.tooltip(details_tooltip(details, self.reduced_motion))
-                .into_any_element()
+            let facts: Vec<_> = [
+                model
+                    .token_metric
+                    .clone()
+                    .map(|label| (PanelDetailsFactKind::Tokens, label)),
+                model
+                    .duration_metric
+                    .clone()
+                    .map(|duration| (PanelDetailsFactKind::Duration, duration.exact)),
+            ]
+            .into_iter()
+            .flatten()
+            .map(|(kind, label)| PanelDetailsFact { kind, label })
+            .collect();
+            row.child(hover_card(
+                format!("subagent-card-{}", model.entry.id),
+                move |cx| {
+                    panel_details(
+                        "subagent-card-dot",
+                        Some(title.clone()),
+                        lines.clone(),
+                        Some(status.clone()),
+                        facts.clone(),
+                        cx,
+                    )
+                },
+            ))
+            .into_any_element()
         } else {
             row.into_any_element()
         };
@@ -1128,7 +1031,9 @@ impl CatalogTreeView {
             .any(|entry| can_expand_catalog(entry, &self.catalogs, &self.summaries));
         let count = entries.len();
         for (index, entry) in entries.into_iter().enumerate() {
-            let mut model = self.row_model(parent_session_id, &entry, level);
+            let parent = self.activity_paths.get(&entry.id)
+                .map_or(parent_session_id, |(parent, _)| parent.as_str());
+            let mut model = self.row_model(parent, &entry, level);
             model.is_expanded = model.can_expand && self.expanded.contains(&entry.id);
             let row = self.render_row(model.clone(), reserve_disclosure, dense, window, cx);
             let child_catalog = self.catalogs.get(&entry.id).cloned();

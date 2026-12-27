@@ -506,7 +506,11 @@ pub fn render_page(
         .text_color(p.alias_bg_layer_3)
         .child(t(if state.saving { "saving" } else { "save" }));
     let save = if !state.dirty || state.invalid || state.saving {
-        save.opacity(0.4).cursor_default().into_any_element()
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        save.bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(0.4))
+            .cursor_default()
+            .into_any_element()
     } else {
         action("agent-loop-save", save, Gesture::Save, dispatch, cx).into_any_element()
     };

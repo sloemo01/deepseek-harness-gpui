@@ -328,7 +328,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: 100 + seq as i64,
-            data: json!({"turn": seq}),
+            data: json!({"turn": seq}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

@@ -121,7 +121,9 @@ impl DetailDocumentView {
         let mut out = String::new();
         fn append(node: &MarkdownNode, out: &mut String) {
             match &node.kind {
-                MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+                MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => out.push_str(text),
                 MarkdownKind::SoftBreak => out.push('\n'),
                 MarkdownKind::HardBreak => out.push_str("  \n"),
                 MarkdownKind::Container(_) => {
@@ -145,7 +147,7 @@ impl DetailDocumentView {
     ) -> Option<AnyElement> {
         let p = cx.theme().palette;
         match &node.kind {
-            MarkdownKind::Text(text) => Some(div().child(text.clone()).into_any_element()),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => Some(div().child(text.clone()).into_any_element()),
             MarkdownKind::InlineCode(text) => Some(
                 div()
                     .px(px(3.0))

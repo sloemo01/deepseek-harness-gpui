@@ -5,20 +5,29 @@
 //! Tool classification and summary keys mirror the oracle `tool-call-model`
 //! (`TOOL_VARIANTS` and `deriveSummary`), as ported in the Leptos client.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    rc::Rc,
+};
 
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
 use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
 use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
+use dsh_client_ui_tool::units::u127a::{TodoItem, ToolArgs};
+use dsh_ui_prelude::markdown;
 use gpui::SharedString;
 use serde_json::Value;
 
-/// Retained turns; older turns lose their step rows, not their transcript.
-const MAX_TURNS: usize = 64;
-/// Retained steps per turn.
-const MAX_STEPS: usize = 64;
-const PREVIEW_LINES: usize = 24;
-const PREVIEW_CHARS: usize = 2000;
+use super::context_row::Injected;
+use super::message_images::{Attached, from_blocks, with_original};
+use dsh_client_ui_conversation::units::u121b::assembly::{
+    SystemPromptState, inspect_system_prompt,
+};
+use dsh_client_ui_core::interaction::{QuestionReplyPairs, question_reply_pairs};
+#[cfg(test)]
+use dsh_client_ui_core::interaction::question_reply_values;
+use super::tool_call::{Settled, ToolCall};
+
 const MAX_SUMMARY_CHARS: usize = 240;
 
 /// The oracle `dsh-client-ui-chat` activity kinds; `Context` is the separate
@@ -39,9 +48,12 @@ pub(super) enum StepKind {
     Subagents,
     Plan,
     Questions,
+    Computer,
     Tools,
     /// Lifecycle rows from log events: compaction, retries, jobs, turn failures.
     Notice,
+    /// An update to the system prompt inside the history.
+    SystemPrompt,
 }
 
 impl StepKind {
@@ -56,13 +68,14 @@ impl StepKind {
             "edit" | "apply_patch" => Self::Edit,
             "bash" | "pwsh" | "exec_command" | "write_stdin" => Self::Commands,
             _ if name.starts_with("terminal_") => Self::Commands,
-            "run_code" => Self::Code,
+            "run_code" | "cua_run_code" => Self::Code,
             "web_search" => Self::WebSearch,
             "web_fetch" => Self::WebFetch,
             "subagent" => Self::Subagents,
             _ if name.starts_with("subagent_") => Self::Subagents,
             "todo_write" | "create_goal" | "update_goal" | "get_goal" => Self::Plan,
             "ask_user_question" | "request_user_input" => Self::Questions,
+            _ if super::computer_use::owns(name) => Self::Computer,
             _ => Self::Tools,
         }
     }
@@ -83,8 +96,21 @@ impl StepKind {
             Self::Subagents => "subagents",
             Self::Plan => "plan",
             Self::Questions => "questions",
-            Self::Tools => "tools",
-            Self::Notice => "context",
+            Self::Computer | Self::Tools => "tools",
+            Self::Notice | Self::SystemPrompt => "context",
+        }
+    }
+
+    /// Title of a group whose latest running work is this activity.
+    pub(super) fn live_label_key(self, preparing: bool) -> String {
+        let slug = match self {
+            Self::Context | Self::Notice | Self::SystemPrompt => "thinking",
+            kind => kind.slug(),
+        };
+        if preparing {
+            format!("message.stepProcess.prepare.{slug}")
+        } else {
+            format!("message.stepProcess.{slug}")
         }
     }
 
@@ -97,7 +123,9 @@ impl StepKind {
         match self {
             Self::Context => "context-injection-outline",
             Self::Thinking => "think-outline",
-            Self::Read | Self::ReadImage | Self::WebFetch => "browse-outline",
+            Self::Read | Self::ReadImage | Self::WebFetch | Self::SystemPrompt => {
+                "browse-outline"
+            }
             Self::Search => "search-outline",
             Self::Write | Self::Edit => "edit-outline",
             Self::Commands => "api-outline",
@@ -106,44 +134,20 @@ impl StepKind {
             Self::Subagents => "agent-preset-outline",
             Self::Plan => "plan-outline",
             Self::Questions => "question-outline",
+            Self::Computer => super::computer_use::GLYPH,
             Self::Tools => "sparkle",
             Self::Notice => "refresh-outline",
         }
     }
 }
 
-/// Locale `(namespace, key)` of a step's row title: Think, Context
-/// injection, or the tool card title; `None` names the tool itself.
+/// Locale `(namespace, key)` of a step's row title: Think or a lifecycle row;
+/// tool and context rows title themselves.
 pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
-    let conversation = |key| Some(("conversation", key));
     match step.kind {
-        StepKind::Context => Some(("chat", "message.contextInjection")),
         StepKind::Thinking => Some(("chat", "message.think")),
         StepKind::Notice => step.notice.as_ref().map(Notice::title),
-        _ => match step.tool.as_ref().map(|tool| tool.as_ref()) {
-            Some("bash") => conversation("tool.title.bash"),
-            Some("pwsh") => conversation("tool.title.pwsh"),
-            Some("read") => conversation("tool.title.read"),
-            Some("read_image") => conversation("tool.title.readImage"),
-            Some("web_fetch") => conversation("tool.title.webFetch"),
-            Some("grep") => conversation("tool.title.grep"),
-            Some("glob") => conversation("tool.title.glob"),
-            Some("web_search") => conversation("tool.title.webSearch"),
-            Some("write") => conversation("tool.title.write"),
-            Some("edit") => conversation("tool.title.edit"),
-            Some("apply_patch") => conversation("tool.title.applyPatch"),
-            Some("run_code") => conversation("tool.title.code"),
-            Some("create_goal") => conversation("tool.title.createGoal"),
-            Some("get_goal") => conversation("tool.title.getGoal"),
-            Some("update_goal") => conversation("tool.title.updateGoal"),
-            Some("ask_user_question" | "request_user_input") => conversation("ask.rowTitle"),
-            Some("workflow") => conversation("tool.title.workflow"),
-            Some("skill" | "use_skill") => Some(("skill", "row.title")),
-            Some("job_list" | "job_output" | "job_kill") => Some(("job", "list.aria")),
-            Some("subagent" | "subagent_fork") => Some(("settings.subagent", "subagentTitle")),
-            Some(_) => None,
-            None => conversation("tool.title.generic"),
-        },
+        _ => None,
     }
 }
 
@@ -168,12 +172,12 @@ pub(super) enum Notice {
         deadline_ms: i64,
         started: bool,
         cancelled: bool,
-    },
-    JobStarted(String),
-    JobSettled {
-        status: String,
-        label: String,
+        /// The retried request is still running.
+        in_flight: bool,
+        /// The turn ended with an error in the step this retry ran in.
         failed: bool,
+        turn: u64,
+        step: u64,
     },
 }
 
@@ -181,11 +185,11 @@ impl Notice {
     /// Locale `(namespace, key)` of the row title.
     pub(super) fn title(&self) -> (&'static str, &'static str) {
         match self {
-            Self::CompactionRunning | Self::Compacted { .. } | Self::CompactionFailed(_) => {
-                ("chat", "message.compaction")
+            Self::CompactionRunning | Self::CompactionFailed(_) => {
+                ("chat", "message.compaction.commandTitle")
             }
+            Self::Compacted { .. } => ("chat", "message.compaction"),
             Self::Retry { .. } => ("chat", "message.retry.active"),
-            Self::JobStarted(_) | Self::JobSettled { .. } => ("job", "list.aria"),
         }
     }
 
@@ -194,17 +198,13 @@ impl Notice {
     pub(super) fn glyph(&self) -> &'static str {
         match self {
             Self::CompactionFailed(_) => "warning-outline",
-            Self::JobSettled { failed: true, .. } => "warning-outline",
             _ => "api-outline",
         }
     }
 
     /// Whether the summary reads as an error.
     pub(super) fn is_error(&self) -> bool {
-        matches!(
-            self,
-            Self::CompactionFailed(_) | Self::JobSettled { failed: true, .. }
-        )
+        matches!(self, Self::CompactionFailed(_))
     }
 }
 
@@ -224,10 +224,18 @@ pub(super) fn compose_labels(
     match labels {
         [] => String::new(),
         [one] => one.clone(),
-        [first, second] => t(
-            "message.stepProcess.joinTwo",
-            &[("first", first), ("second", &lower(second))],
-        ),
+        [first, second] => {
+            let prefix = t("message.stepProcess.sharedPrefix", &[]);
+            let second = if !prefix.is_empty() && first.starts_with(&prefix) {
+                second.strip_prefix(prefix.as_str()).unwrap_or(second)
+            } else {
+                second
+            };
+            t(
+                "message.stepProcess.joinTwo",
+                &[("first", first), ("second", &lower(second))],
+            )
+        }
         _ => {
             let comma = t("message.stepProcess.comma", &[]);
             let shown = labels.len().min(3);
@@ -253,9 +261,13 @@ pub(super) struct Step {
     pub(super) summary: SharedString,
     pub(super) error: bool,
     pub(super) awaiting_result: bool,
+    /// The model is still writing this call's arguments.
+    pub(super) preparing: bool,
+    /// Reasoning that is still streaming.
+    pub(super) streaming: bool,
+    /// One-line task a running group's title shows for this call.
+    pub(super) live_detail: SharedString,
     call_id: Option<String>,
-    /// Bash command line, shown on the approval card.
-    command: Option<SharedString>,
     /// File a write or edit call produced, as the model spelled it.
     produced: Option<SharedString>,
     /// Session event sequence and block rank (reasoning < text < tool call)
@@ -267,13 +279,73 @@ pub(super) struct Step {
     pub(super) notice: Option<Notice>,
     /// Call id of the tool call that dispatched this one (PTC sub-calls).
     pub(super) parent: Option<String>,
-    /// Expansion body: the full reasoning text, or a failed call's error.
+    /// Full reasoning text.
     pub(super) detail: Option<SharedString>,
-    /// Edit rows: bytes written and `+added -deleted` line counts.
-    pub(super) diff: Option<EditDiff>,
+    /// The call and, once it arrives, its result.
+    pub(super) call: Option<ToolCall>,
+    /// Only canonical attachment blocks from completed image calls, never request paths.
+    pub(super) generated: Rc<[Attached]>,
+    /// The logged message of a Context step.
+    pub(super) context: Option<Injected>,
+}
+
+fn original_image(data: &Value) -> Option<Rc<Value>> {
+    let meta = data.get("meta")?;
+    (meta["kind"] == "codex-subscription-image" && meta["schemaVersion"] == 1)
+        .then(|| Rc::new(meta["original"].clone()))
+}
+
+/// `data` is the logged event, which carries the record of the original.
+pub(super) fn generated_images(name: &str, message: &Value, data: &Value, failed: bool) -> Rc<[Attached]> {
+    // A sketch is an output once it is finished; its previews are not
+    // (image-conversation-node.js:7).
+    let drawn = name == "codex_sketch" && data["meta"]["kind"] == "codex-subscription-sketch-finish";
+    if failed || !(name == "codex_image_generate" || drawn) {
+        return Rc::default();
+    }
+    let blocks = message["content"].as_array().into_iter().flatten();
+    with_original(
+        from_blocks(blocks.filter(|block| block["type"] == "image")),
+        original_image(data),
+    )
+}
+
+#[test]
+fn preview_only_uses_completed_image_results() {
+    let message = serde_json::json!({"content":[{"type":"image","attachment":{"attachmentId":"fixture"}}]});
+    assert_eq!(generated_images("codex_image_generate", &message, &message, false).len(), 1);
+    assert!(generated_images("codex_image_generate", &message, &message, true).is_empty());
+    assert!(generated_images("other", &message, &message, false).is_empty());
+    let sketch = |kind| serde_json::json!({"meta":{"kind":kind}});
+    let shown = |kind| generated_images("codex_sketch", &message, &sketch(kind), false).len();
+    assert_eq!(shown("codex-subscription-sketch-finish"), 1);
+    assert_eq!(shown("codex-subscription-sketch"), 0);
 }
 
 impl Step {
+    pub(super) fn new(kind: StepKind) -> Self {
+        Self {
+            kind,
+            tool: None,
+            summary: SharedString::default(),
+            error: false,
+            awaiting_result: false,
+            preparing: false,
+            streaming: false,
+            live_detail: SharedString::default(),
+            call_id: None,
+            produced: None,
+            seq: 0,
+            rank: 0,
+            notice: None,
+            parent: None,
+            detail: None,
+            generated: Rc::default(),
+            call: None,
+            context: None,
+        }
+    }
+
     pub(super) fn live_reasoning(text: &str) -> Option<Self> {
         let text = if let Some(signature) = text.strip_prefix("<signature>") {
             signature
@@ -288,36 +360,180 @@ impl Step {
         if text.trim().is_empty() {
             return None;
         }
-        let mut paragraph_start = true;
-        let mut summary = "";
-        for line in text.split_inclusive('\n') {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                paragraph_start = true;
-            } else if paragraph_start {
-                paragraph_start = false;
-                if line.ends_with('\n') {
-                    summary = trimmed;
-                }
-            }
-        }
         Some(Self {
-            kind: StepKind::Thinking,
-            tool: None,
-            summary: summary.replace("**", "").into(),
-            error: false,
-            awaiting_result: false,
-            call_id: None,
-            command: None,
-            produced: None,
-            seq: 0,
-            rank: 0,
-            notice: None,
-            parent: None,
+            summary: markdown::newest_line(text).into(),
+            streaming: true,
             detail: Some(text.to_owned().into()),
-            diff: None,
+            ..Step::new(StepKind::Thinking)
         })
     }
+
+    /// Reasoning of an unfinished message that a later block already follows.
+    pub(super) fn written(mut self, preview: bool) -> Self {
+        self.streaming = false;
+        self.summary = match &self.detail {
+            Some(text) if preview => clip(&markdown::first_line(text)),
+            _ => SharedString::default(),
+        };
+        self
+    }
+
+    /// A call whose arguments are still streaming.
+    fn preparing(name: &str, arguments: &str, cwd: Option<&str>) -> Self {
+        let args = ToolArgs::streaming(arguments);
+        Self {
+            live_detail: preparing_detail(name, &args),
+            tool: Some(name.to_owned().into()),
+            awaiting_result: true,
+            preparing: true,
+            rank: 2,
+            call: Some(ToolCall::preparing(name, args, cwd)),
+            ..Step::new(StepKind::of_tool(name))
+        }
+    }
+
+    /// Last non-empty paragraph of streaming reasoning, for a group's title.
+    fn reasoning_detail(&self) -> SharedString {
+        let Some(text) = self.detail.as_ref().filter(|_| self.streaming) else {
+            return SharedString::default();
+        };
+        one_line(&markdown::newest_passage(text))
+    }
+}
+
+/// Live title of a process group: its latest running call, or thinking.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct LiveTitle {
+    pub(super) kind: StepKind,
+    pub(super) preparing: bool,
+    pub(super) detail: SharedString,
+    /// Ranked finished work while the model thinks about its next step.
+    pub(super) done: Vec<StepKind>,
+}
+
+pub(super) fn live_title(steps: &[&Step]) -> LiveTitle {
+    match steps.iter().rev().find(|step| step.awaiting_result) {
+        Some(step) => LiveTitle {
+            kind: step.kind,
+            preparing: step.preparing,
+            detail: step.live_detail.clone(),
+            done: Vec::new(),
+        },
+        None => LiveTitle {
+            done: group_kinds(steps),
+            kind: StepKind::Thinking,
+            preparing: false,
+            detail: steps
+                .iter()
+                .rev()
+                .map(|step| step.reasoning_detail())
+                .find(|detail| !detail.is_empty())
+                .unwrap_or_default(),
+        },
+    }
+}
+
+const LIVE_DETAIL_CHARS: usize = 160;
+
+/// Collapse whitespace and cap at [`LIVE_DETAIL_CHARS`].
+fn one_line(text: &str) -> SharedString {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() <= LIVE_DETAIL_CHARS {
+        return text.into();
+    }
+    let cut: String = text.chars().take(LIVE_DETAIL_CHARS - 1).collect();
+    format!("{}…", cut.trim_end()).into()
+}
+
+/// Oracle `liveToolDetail`: the first detail argument with text, or the tool's name.
+fn live_tool_detail(name: &str, args: Option<&Value>) -> SharedString {
+    if super::computer_use::owns(name) {
+        let args = args.and_then(Value::as_object);
+        return one_line(&super::computer_use::summary(name, args, None, None));
+    }
+    DETAIL_KEYS
+        .iter()
+        .find_map(|key| detail_text(key, args?.get(*key)?))
+        .unwrap_or_else(|| one_line(name))
+}
+
+const DETAIL_KEYS: [&str; 22] = [
+    "title",
+    "description",
+    "objective",
+    "task",
+    "task_name",
+    "name",
+    "question",
+    "questions",
+    "prompt",
+    "message",
+    "command",
+    "cmd",
+    "queries",
+    "query",
+    "pattern",
+    "url",
+    "uri",
+    "file_path",
+    "path",
+    "target",
+    "action",
+    "status",
+];
+
+fn detail_text(key: &str, value: &Value) -> Option<SharedString> {
+    let text = match value {
+        Value::String(text) => one_line(text),
+        Value::Array(items) if key == "questions" => items
+            .iter()
+            .filter_map(|item| item.get("question")?.as_str())
+            .map(one_line)
+            .find(|text| !text.is_empty())?,
+        Value::Array(items) => {
+            let items: Option<Vec<&str>> = items.iter().map(Value::as_str).collect();
+            one_line(&items?.join(", "))
+        }
+        _ => return None,
+    };
+    (!text.is_empty()).then_some(text)
+}
+
+/// [`live_tool_detail`] while the arguments stream: the tool's name stands in
+/// only once no further argument can arrive.
+fn preparing_detail(name: &str, args: &ToolArgs) -> SharedString {
+    if super::computer_use::owns(name) {
+        return SharedString::default();
+    }
+    let present = args.keys();
+    DETAIL_KEYS
+        .iter()
+        .filter(|key| present.iter().any(|name| name == *key))
+        .find_map(|key| {
+            let value = args.text(key).map(Value::String).or_else(|| args.value(key))?;
+            detail_text(key, &value)
+        })
+        .unwrap_or_else(|| {
+            if args.closed() {
+                one_line(name)
+            } else {
+                SharedString::default()
+            }
+        })
+}
+
+#[test]
+fn live_titles_follow_the_latest_running_call() {
+    let thinking = Step::live_reasoning("First part\n\n**Now** edit\nthe file").unwrap();
+    let title = live_title(&[&thinking]);
+    assert_eq!(title.kind, StepKind::Thinking);
+    assert_eq!(title.detail.as_ref(), "Now edit the file");
+    let call = Step::preparing("bash", "{\"command\":\"ls", None);
+    let title = live_title(&[&thinking, &call]);
+    assert_eq!((title.kind, title.preparing), (StepKind::Commands, true));
+    let args = serde_json::json!({ "command": "ls\n -la", "description": "" });
+    assert_eq!(live_tool_detail("bash", Some(&args)).as_ref(), "ls -la");
+    assert_eq!(live_tool_detail("list_agents", None).as_ref(), "list_agents");
 }
 
 #[test]
@@ -328,17 +544,13 @@ fn live_reasoning_previews_only_complete_first_lines() {
     assert_eq!(streaming.kind, StepKind::Thinking);
     assert_eq!(streaming.summary.as_ref(), "Second");
     let long_line = "long reasoning ".repeat(30);
+    let written = streaming.written(true);
+    assert!(!written.streaming);
+    assert_eq!(written.summary.as_ref(), "First");
+    assert!(written.written(false).summary.is_empty());
     let streaming = Step::live_reasoning(&format!("{long_line}\nMore")).unwrap();
     assert_eq!(streaming.summary.as_ref(), long_line.trim_end());
     assert!(Step::live_reasoning("<signature>unclosed").is_none());
-}
-
-/// Size and line counts an edit row shows beside its path.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) struct EditDiff {
-    pub(super) bytes: usize,
-    pub(super) added: usize,
-    pub(super) deleted: usize,
 }
 
 /// Path relative to the workspace root, or the path unchanged outside it.
@@ -351,29 +563,6 @@ fn relativize(path: &str, cwd: Option<&str>) -> String {
         .to_owned()
 }
 
-fn count_lines(text: &str) -> usize {
-    if text.is_empty() {
-        0
-    } else {
-        text.lines().count().max(1)
-    }
-}
-
-/// Line counts of an `apply_patch` input: `+`/`-` lines outside file headers.
-fn patch_counts(patch: &str) -> (usize, usize) {
-    patch.lines().fold((0, 0), |(added, deleted), line| {
-        if line.starts_with("+++") || line.starts_with("---") {
-            (added, deleted)
-        } else if line.starts_with('+') {
-            (added + 1, deleted)
-        } else if line.starts_with('-') {
-            (added, deleted + 1)
-        } else {
-            (added, deleted)
-        }
-    })
-}
-
 /// One file listed by a turn's `workspace/changes` summary.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct ChangedFile {
@@ -381,6 +570,8 @@ pub(super) struct ChangedFile {
     pub(super) path: SharedString,
     pub(super) added: u64,
     pub(super) deleted: u64,
+    /// `deliverables` text shown instead of line counts.
+    pub(super) uncounted: Option<&'static str>,
 }
 
 /// Terminal state of a turn that did not complete normally.
@@ -426,8 +617,7 @@ impl Trigger {
             Some(Value::Array(blocks)) => blocks
                 .iter()
                 .filter_map(|block| block.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join("\n"),
+                .collect(),
             _ => String::new(),
         };
         let source = data.get("source");
@@ -437,7 +627,8 @@ impl Trigger {
             "goal" => ("message.trigger.goal", "goal-outline", false),
             "agent-message" => ("message.trigger.agent", "paper-plane-outline", false),
             "team-message" => ("message.trigger.team", "agent-preset-outline", false),
-            "subagent-settled" => (
+            // Claude Code goes on by itself once work it started has ended.
+            "subagent-settled" | "claude-code-continues" => (
                 match source
                     .and_then(|source| source.get("stopReason"))
                     .and_then(Value::as_str)
@@ -568,17 +759,151 @@ impl SubmittedPlan {
             _ => return None,
         };
         let markdown = args["plan"].as_str()?;
-        let heading = markdown.trim().strip_prefix('#')?;
-        if call_id.is_empty() || !heading.starts_with(char::is_whitespace) {
+        let title = if args["planFilePath"].is_string() {
+            // Claude Code writes its plans freely.
+            markdown.trim().lines().next()?.trim_start_matches('#').trim()
+        } else {
+            let heading = markdown.trim().strip_prefix('#')?;
+            if !heading.starts_with(char::is_whitespace) {
+                return None;
+            }
+            heading.trim_start().split(['\r', '\n']).next()?
+        };
+        if call_id.is_empty() {
             return None;
         }
-        let title = heading.trim_start().split(['\r', '\n']).next()?;
         (!title.is_empty()).then(|| Self {
             call_id: call_id.to_owned().into(),
             title: title.to_owned().into(),
             markdown: markdown.to_owned().into(),
         })
     }
+}
+
+#[cfg(test)]
+mod submitted_plan_tests {
+    use super::{SubmittedPlan, Value};
+    use serde_json::json;
+
+    /// DSH's own plans start with a heading, which the call checks. Claude Code
+    /// takes any text and names the file it keeps the plan in.
+    #[test]
+    fn a_plan_of_claude_needs_no_heading() {
+        let title = |arguments: Value| {
+            let call = json!({
+                "name": "exit_plan_mode",
+                "callId": "call-1",
+                "arguments": arguments.to_string(),
+            });
+            SubmittedPlan::from_event("tool/call", &call).map(|plan| plan.title.to_string())
+        };
+        let file = "/home/user/.claude/plans/a.md";
+        let own = |plan: &str| title(json!({ "plan": plan, "planFilePath": file }));
+        assert_eq!(own("Look first.\nThen tidy up.").as_deref(), Some("Look first."));
+        assert_eq!(own("## Tidy up\n\n1. Look").as_deref(), Some("Tidy up"));
+        assert_eq!(title(json!({ "plan": "Look first." })), None);
+        let heading = json!({ "plan": "# Tidy up\n\n1. Look" });
+        assert_eq!(title(heading).as_deref(), Some("Tidy up"));
+    }
+}
+
+/// Where an answered question batch stands in its turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AnswerPlace {
+    /// The answer opened the turn.
+    Opening,
+    /// The answer reached a running turn after its question had timed out.
+    Interleaved,
+    /// The question's own result.
+    Result,
+}
+
+/// One submitted batch of answers to `ask_user_question`.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Answers {
+    pub call_id: String,
+    pub seq: i64,
+    pub time: Option<i64>,
+    pub place: AnswerPlace,
+    pub pairs: QuestionReplyPairs,
+    /// The recorded payload, for a batch whose pairs are unreadable.
+    pub text: SharedString,
+}
+
+/// The questions of a call that shows its answers in the chat; a plan review
+/// has its own card.
+fn asked_questions(args: &Value) -> Option<Value> {
+    let questions = args["questions"].as_array().filter(|all| !all.is_empty())?;
+    let mut ids = std::collections::HashSet::new();
+    questions
+        .iter()
+        .all(|question| {
+            question["question"].is_string()
+                && question["id"].as_str().is_some_and(|id| ids.insert(id))
+                && question["intent"]["kind"] != "plan-review"
+        })
+        .then(|| Value::Array(questions.clone()))
+}
+
+/// Pair a settled result with its questions. A result that does not answer
+/// every question stays an ordinary tool row.
+fn result_pairs(questions: &Value, text: &str) -> Option<QuestionReplyPairs> {
+    let result: Value = serde_json::from_str(text).ok()?;
+    let answers = result["answers"].as_array()?;
+    let asked = questions.as_array()?;
+    let mut left: std::collections::HashSet<&str> = asked
+        .iter()
+        .filter_map(|question| question["id"].as_str())
+        .collect();
+    let complete = result["pending"] != true
+        && answers.len() == asked.len()
+        && answers.iter().all(|answer| {
+            answer["id"].as_str().is_some_and(|id| left.remove(id))
+                && answer["selected"]
+                    .as_array()
+                    .is_some_and(|all| all.iter().all(Value::is_string))
+                && answer
+                    .get("custom")
+                    .is_none_or(|custom| custom.is_string())
+        });
+    complete.then(|| {
+        question_reply_pairs(
+            &serde_json::json!({ "questions": questions, "answers": answers }).to_string(),
+        )
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn answers_pair_with_the_questions_of_their_call() {
+    use serde_json::json;
+
+    let questions = json!([{ "id": "a", "question": "Which?" }, { "id": "b", "question": "More?" }]);
+    let call = json!({ "turn": 1, "callId": "c", "name": "ask_user_question",
+        "arguments": json!({ "questions": questions }).to_string() });
+    let result = |text: Value| {
+        json!({ "turn": 1, "message": { "source": { "kind": "tool", "callId": "c" },
+            "content": [{ "type": "text", "text": text.to_string() }] } })
+    };
+    let answered = |text: Value| {
+        let mut activity = Activity::default();
+        for (seq, kind, data) in [
+            (1, "turn/start", json!({ "turn": 1 })),
+            (2, "tool/call", call.clone()),
+            (3, "tool/result", result(text)),
+        ] {
+            activity.apply(&json!({ "seq": seq, "type": kind, "data": data, "surfaceOp": "append" }));
+        }
+        activity.answers(1).to_vec()
+    };
+    let batch = answered(json!({ "answers": [
+        { "id": "a", "selected": ["Table"] }, { "id": "b", "selected": [], "custom": " mine " },
+    ] }));
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].place, AnswerPlace::Result);
+    assert_eq!(question_reply_values(&batch[0].pairs, "b"), ["mine"]);
+    assert!(answered(json!({ "pending": true, "answers": [] })).is_empty());
+    assert!(answered(json!({ "answers": [{ "id": "a", "selected": [] }] })).is_empty());
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -590,11 +915,184 @@ pub(super) struct Steering {
 
 #[cfg(test)]
 #[test]
+fn every_call_of_a_long_session_keeps_its_row() {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    let mut seq = 0;
+    let mut apply = |kind: &str, data: Value| {
+        seq += 1;
+        activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
+    };
+    for (turn, calls) in (1..=100).map(|turn| (turn, if turn == 100 { 2000 } else { 1 })) {
+        apply("turn/start", json!({"turn": turn}));
+        for call in 0..calls {
+            let id = format!("{turn}-{call}");
+            apply("assistant/message", json!({"message": {"content": [
+                {"type": "tool-call", "id": id, "name": "read", "arguments": "{}"}
+            ]}}));
+            apply("tool/result", json!({"message": {"source": {"kind": "tool", "callId": id}, "content": []}}));
+        }
+        apply("turn/end", json!({"turn": turn, "reason": {"kind": "completed"}}));
+    }
+    assert_eq!(activity.steps(1).len(), 1);
+    assert_eq!(activity.steps(100).len(), 2000);
+    assert!(activity.steps(100).iter().all(|step| !step.awaiting_result));
+}
+
+#[cfg(test)]
+#[test]
+fn a_running_turn_tells_when_it_is_a_second_older() {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    assert_eq!(activity.to_next_second(5_000).as_millis(), 1_000);
+    activity.apply(&json!({"seq": 1, "time": 10_250, "type": "turn/start", "data": {"turn": 1}}));
+    assert_eq!(activity.to_next_second(10_250).as_millis(), 1_000);
+    assert_eq!(activity.to_next_second(12_900).as_millis(), 350);
+    // The Host's clock can be ahead.
+    assert_eq!(activity.to_next_second(10_000).as_millis(), 250);
+}
+
+#[cfg(test)]
+#[test]
+fn a_prompt_update_adds_one_row_and_the_first_prompt_none() {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    let system = |seq: u64, text: &str| {
+        json!({"seq": seq, "type": "system/message", "surfaceOp": "append", "data": {
+            "turn": 1, "step": seq, "message": {"content": [{"type": "text", "text": text}],
+                "source": {"kind": "system-prompt", "sections": [
+                    {"name": "tools:sdk", "state": "active", "order": 5000, "contentIndex": 0}]}}}})
+    };
+    activity.apply(&json!({"seq": 1, "type": "turn/start", "data": {"turn": 1}}));
+    activity.apply(&system(2, "old"));
+    assert!(activity.steps(1).is_empty());
+    activity.apply(&system(3, "new"));
+    assert_eq!(activity.steps(1).len(), 1);
+    assert!(activity.steps(1)[0].kind == StepKind::SystemPrompt);
+}
+
+#[cfg(test)]
+#[test]
+fn a_retry_stays_in_flight_until_its_step_closes() {
+    use serde_json::json;
+
+    let run = |tail: &[(&str, Value)]| {
+        let mut activity = Activity::default();
+        let mut events = vec![
+            ("turn/start", json!({"turn": 1})),
+            ("step/start", json!({"turn": 1, "step": 2})),
+            ("llm/retry", json!({"turn": 1, "step": 2, "retryId": "r", "retry": 1, "delayMs": 500,
+                "mode": "normal", "maxRetries": 3, "failure": {"code": "NETWORK", "message": "x"}})),
+            ("llm/retry-started", json!({"turn": 1, "step": 2, "retryId": "r", "retry": 1})),
+        ];
+        events.extend_from_slice(tail);
+        for (seq, (kind, data)) in events.into_iter().enumerate() {
+            activity.apply(&json!({"seq": seq, "type": kind, "data": data}));
+        }
+        let state = activity.steps(1).iter().find_map(|step| match &step.notice {
+            Some(Notice::Retry { in_flight, failed, cancelled, .. }) => {
+                Some((*in_flight, *failed, *cancelled))
+            }
+            _ => None,
+        });
+        state.unwrap()
+    };
+    let closed = ("step/end", json!({"turn": 1, "step": 2}));
+    let error = ("turn/end", json!({"turn": 1, "reason": {"kind": "error", "error": {}}}));
+    assert_eq!(run(&[]), (true, false, false));
+    assert_eq!(run(&[closed.clone()]), (false, false, false));
+    assert_eq!(run(&[closed.clone(), error.clone()]), (false, true, false));
+    // A later step failed, so this retry did not.
+    let later = ("step/start", json!({"turn": 1, "step": 3}));
+    assert_eq!(run(&[closed, later, error]), (false, false, false));
+}
+
+#[cfg(test)]
+#[test]
+fn a_compaction_has_one_row_that_says_how_it_ended() {
+    use serde_json::json;
+
+    let row = |tail: &[(&str, Value)]| {
+        let mut activity = Activity::default();
+        let mut events = vec![
+            ("turn/start", json!({"turn": 1})),
+            ("step/start", json!({"turn": 1, "step": 1})),
+            ("compaction/start", json!({"compactionId": "c", "turn": 1})),
+        ];
+        events.extend_from_slice(tail);
+        for (seq, (kind, data)) in events.into_iter().enumerate() {
+            activity.apply(&json!({"seq": seq, "type": kind, "data": data}));
+        }
+        let steps = activity.steps(1).iter();
+        let mut rows = steps.filter_map(|step| Some((step.notice.clone()?, step.error)));
+        let row = rows.next().unwrap();
+        assert!(rows.next().is_none());
+        row
+    };
+    let end = ("compaction/end", json!({"compactionId": "c", "turn": 1}));
+    let summary = json!({"compactionId": "c", "turn": 1, "shadowedTokenCount": 9, "shadowedSeqs": [1, 2]});
+    let failed = json!({"compactionId": "c", "turn": 1, "error": "no room"});
+    assert!(matches!(row(&[]), (Notice::CompactionRunning, false)));
+    assert!(matches!(row(&[end.clone()]), (Notice::Compacted { items: None, .. }, false)));
+    assert!(matches!(
+        row(&[("compaction/summary", summary), end]),
+        (Notice::Compacted { items: Some(2), tokens: 9 }, false)
+    ));
+    let (notice, error) = row(&[("compaction/end", failed)]);
+    assert!(error && matches!(notice, Notice::CompactionFailed(text) if text == "no room"));
+}
+
+#[cfg(test)]
+#[test]
+fn both_program_tools_count_as_code() {
+    assert_eq!(StepKind::of_tool("run_code"), StepKind::Code);
+    assert_eq!(StepKind::of_tool("cua_run_code"), StepKind::Code);
+}
+
+/// The status under the conversation counts from the last message a person sent.
+#[cfg(test)]
+#[test]
+fn a_message_sent_into_a_running_turn_starts_the_wait_over() {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    let mut apply = |time: i64, kind, data| {
+        activity.apply(&json!({"seq": time, "time": time, "type": kind, "data": data, "surfaceOp": "append"}));
+        (activity.asked_at(1), activity.to_next_second(64_300).as_millis())
+    };
+    let into = |target: &str, id: &str, source: &str| {
+        json!({"target": target, "start": 0, "inserted": [{"id": id, "source": {"kind": source}, "content": []}]})
+    };
+    assert_eq!(apply(1_000, "turn/start", json!({"turn": 1})), (Some(1_000), 700));
+    let queued = apply(20_000, "agent/inbox/spliced", into("next-turn", "later", "user"));
+    assert_eq!(queued.0, Some(1_000), "a queued message waits for the next turn");
+    let notice = apply(30_000, "agent/inbox/spliced", into("next-step", "job", "job"));
+    assert_eq!(notice.0, Some(1_000), "nobody sent this one");
+    let steered = apply(62_500, "agent/inbox/spliced", into("next-step", "now", "user"));
+    assert_eq!(steered, (Some(62_500), 200));
+    let taken = json!({"target": "next-step", "start": 0, "removedCount": 2, "inserted": []});
+    assert_eq!(apply(70_000, "agent/inbox/spliced", taken).0, Some(62_500));
+    let logged = json!({"id": "now", "source": {"kind": "user"}, "content": []});
+    assert_eq!(apply(70_001, "user/message", logged).0, Some(62_500), "read later, but sent before");
+
+    apply(90_000, "turn/end", json!({"turn": 1, "reason": {"kind": "completed"}}));
+    assert_eq!(activity.duration(1), Some(89_000), "the turn's own time stays whole");
+    activity.apply(&json!({"seq": 9, "time": 95_000, "type": "turn/start", "data": {"turn": 2}}));
+    assert_eq!(activity.asked_at(2), Some(95_000));
+}
+
+#[cfg(test)]
+#[test]
 fn next_step_claim_marks_only_its_first_human_after_process() {
     use serde_json::json;
 
     let mut activity = Activity::default();
-    let message = |id: &str| json!({"id": id, "source": {"kind": "user"}});
+    let message = |id: &str| {
+        json!({"id": id, "source": {"kind": "user"}, "content": [{"type": "text", "text": id}]})
+    };
     let mut apply = |seq, kind, data| {
         activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
     };
@@ -609,6 +1107,16 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
             "inserted": [{"id": "context", "source": {"kind": "context"}}, message("one"), message("two")]
         }),
     );
+    assert_eq!(
+        activity
+            .waiting_steering()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+        ["one", "two"]
+    );
+    let mut apply = |seq, kind, data| {
+        activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
+    };
     apply(
         5,
         "agent/inbox/spliced",
@@ -637,15 +1145,32 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
     );
 }
 
+/// Request that submitted a message.
+fn request_of(message: &Value) -> Option<String> {
+    Some(message.pointer("/source/rpcId")?.as_str()?.to_owned())
+}
+
+/// A person's message the running turn has not read yet.
+#[derive(Clone)]
+pub(super) struct Waiting {
+    pub text: SharedString,
+    pub time: Option<i64>,
+    pub attached: Rc<[Attached]>,
+}
+
 #[derive(Default)]
 struct SteeringInbox {
-    pending: Vec<(String, bool)>,
+    /// Waiting messages in delivery order.
+    pending: Vec<(String, Option<Waiting>)>,
+    /// A person's messages that the turn took and has not logged yet. A step
+    /// starts in between.
+    taken: Vec<(String, Waiting)>,
     claimed: std::collections::HashSet<String>,
     first_human: Option<String>,
 }
 
 impl SteeringInbox {
-    fn splice(&mut self, data: &Value) {
+    fn splice(&mut self, data: &Value, time: Option<i64>) {
         let Some(start) = data["start"].as_u64().and_then(|n| usize::try_from(n).ok()) else {
             return;
         };
@@ -661,7 +1186,14 @@ impl SteeringInbox {
             .filter_map(|message| {
                 let id = message["id"].as_str()?.to_owned();
                 let human = message.pointer("/source/kind").and_then(Value::as_str) == Some("user");
-                Some((id, human))
+                let waiting = human.then(|| Waiting {
+                    text: super::queue::Queued::from_wire(message)
+                        .map(|queued| queued.text.into())
+                        .unwrap_or_default(),
+                    time,
+                    attached: from_blocks(message["content"].as_array().into_iter().flatten()),
+                });
+                Some((id, waiting))
             })
             .collect::<Vec<_>>();
         if removed > 0 && data["outcome"] != "canceled" {
@@ -671,9 +1203,10 @@ impl SteeringInbox {
                 .collect::<Vec<_>>();
             self.first_human = claimed
                 .iter()
-                .find(|(_, human)| *human)
+                .find(|(_, waiting)| waiting.is_some())
                 .map(|(id, _)| id.clone());
-            self.claimed = claimed.into_iter().map(|(id, _)| id).collect();
+            self.claimed = claimed.iter().map(|(id, _)| id.clone()).collect();
+            self.taken.extend(claimed.into_iter().filter_map(|(id, waiting)| Some((id, waiting?))));
         } else {
             for (id, _) in &inserted {
                 self.claimed.remove(id);
@@ -696,20 +1229,41 @@ pub(super) struct Activity {
     /// Non-human message that began each turn.
     triggers: HashMap<u64, Trigger>,
     outcomes: HashMap<u64, TurnOutcome>,
+    /// Requests whose message is logged or waits as steering.
+    requests: std::collections::HashSet<String>,
     /// Turns that carry a human message.
     humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
     usage_events: Vec<(&'static str, Value)>,
     presented: HashMap<u64, Vec<PresentedFile>>,
     plans: HashMap<u64, Vec<SubmittedPlan>>,
-    plan_turn_durations: HashMap<u64, u64>,
+    durations: HashMap<u64, u64>,
     /// Sequence of the latest inherited `session/end-seed` marker.
     inherited_seq: Option<i64>,
     started_at: HashMap<u64, i64>,
+    /// When a person last sent a message into the running turn.
+    asked_at: Option<i64>,
     current: Option<u64>,
     steering_inbox: SteeringInbox,
+    queue: super::queue::Queue,
+    /// Messages of a person that the current turn took from the queue and has
+    /// not logged yet.
+    opening: Vec<super::queue::Queued>,
+    /// No step of the current turn began yet. From then on the queue changes
+    /// by hand.
+    unopened: bool,
+    /// Messages of turns that ended before they read them. The log keeps
+    /// these only as inbox events.
+    unread: HashMap<u64, Vec<super::queue::Queued>>,
     steering: BTreeMap<i64, Steering>,
     process_evidence: Option<u64>,
+    /// System prompt instructions per source, up to the latest event.
+    system: Option<SystemPromptState>,
+    /// Number of the step that started last.
+    latest_step: u64,
+    /// Questions of each `ask_user_question` call.
+    asked: HashMap<String, Value>,
+    answers: HashMap<u64, Vec<Answers>>,
 }
 
 fn first_line(text: &str) -> &str {
@@ -748,42 +1302,23 @@ fn tool_summary(kind: StepKind, raw: &str) -> SharedString {
         .map_or_else(|| clip(raw), clip)
 }
 
-/// Bounded expansion body of a tool result: the first lines and characters.
-fn preview(text: &str) -> SharedString {
-    let mut out = String::new();
-    for (ix, line) in text.lines().take(PREVIEW_LINES).enumerate() {
-        if ix > 0 {
-            out.push('\n');
-        }
-        out.push_str(line);
-        if out.len() >= PREVIEW_CHARS {
-            let cut = (0..=PREVIEW_CHARS)
-                .rev()
-                .find(|at| out.is_char_boundary(*at))
-                .unwrap_or(0);
-            out.truncate(cut);
-            out.push('…');
-            return out.into();
-        }
+/// Result fields of `event`; `content` is read from `message`.
+fn result_of<'a>(
+    event: &Value,
+    data: &'a Value,
+    message: &'a Value,
+    is_error: bool,
+    previous_todos: Option<Vec<TodoItem>>,
+) -> Settled<'a> {
+    Settled {
+        content: message.get("content"),
+        is_error,
+        error: data.get("error"),
+        meta: data.get("meta"),
+        seq: event["seq"].as_i64().unwrap_or_default(),
+        time: event["time"].as_i64().unwrap_or_default(),
+        previous_todos,
     }
-    if text.lines().count() > PREVIEW_LINES {
-        out.push_str("\n…");
-    }
-    out.into()
-}
-
-fn result_text(message: &Value) -> String {
-    message
-        .get("content")
-        .and_then(Value::as_array)
-        .map(|blocks| {
-            blocks
-                .iter()
-                .filter_map(|block| block.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .unwrap_or_default()
 }
 
 impl Step {
@@ -793,6 +1328,21 @@ impl Step {
 }
 
 impl Activity {
+    /// Messages waiting for the running turn to end.
+    pub(super) fn queue(&self) -> &super::queue::Queue {
+        &self.queue
+    }
+
+    /// A person's messages the running turn has not read or logged yet, oldest first.
+    pub(super) fn waiting_steering(&self) -> impl Iterator<Item = (&str, &Waiting)> {
+        let inbox = &self.steering_inbox;
+        let pending = inbox.pending.iter().filter_map(|(id, waiting)| Some((id.as_str(), waiting.as_ref()?)));
+        let taken = inbox.taken.iter().map(|(id, waiting)| (id.as_str(), waiting));
+        taken
+            .chain(pending)
+            .filter(|(_, waiting)| !waiting.text.is_empty() || !waiting.attached.is_empty())
+    }
+
     pub(super) fn steering(&self, seq: i64) -> Option<Steering> {
         self.steering.get(&seq).copied()
     }
@@ -809,6 +1359,16 @@ impl Activity {
         };
     }
 
+    /// Whether the log or the steering list shows the message `request` sent.
+    pub(super) fn observed(&self, request: &str) -> bool {
+        self.requests.contains(request)
+    }
+
+    /// A call whose arguments are still streaming.
+    pub(super) fn preparing(&self, name: &str, arguments: &str) -> Step {
+        Step::preparing(name, arguments, self.cwd.as_deref())
+    }
+
     /// Workspace root for relative path summaries; set before events fold in.
     pub(super) fn set_cwd(&mut self, cwd: Option<String>) {
         self.cwd = cwd;
@@ -816,8 +1376,7 @@ impl Activity {
 
     fn steps_mut(&mut self) -> Option<&mut Vec<Step>> {
         let turn = self.current?;
-        let steps = self.turns.entry(turn).or_default();
-        (steps.len() < MAX_STEPS).then_some(steps)
+        Some(self.turns.entry(turn).or_default())
     }
 
     /// Fold one raw Session event (`{type, seq, time, data}`).
@@ -852,6 +1411,7 @@ impl Activity {
         if let Some(record) = usage_event(kind, data) {
             self.usage_events.push(record);
         }
+        self.record_answers(kind, data, event);
         if let Some(turn) = self.current
             && let Some(plan) = SubmittedPlan::from_event(kind, data)
             && !self
@@ -888,9 +1448,43 @@ impl Activity {
             });
             return;
         }
+        let messages = match kind {
+            "agent/inbox/spliced" => data["inserted"].as_array().map_or(&[][..], Vec::as_slice),
+            "user/message" => std::slice::from_ref(data),
+            _ => &[],
+        };
+        for message in messages {
+            if let Some(request) = request_of(message) {
+                super::message_images::arrived(&request, &message["content"]);
+            }
+        }
+        if kind != "system/message" && event["surfaceOp"].is_object() && self.system.is_some() {
+            self.system = Some(inspect_system_prompt(self.system.as_ref(), event));
+        }
         match kind {
             "agent/inbox/spliced" if data["target"] == "next-step" => {
-                self.steering_inbox.splice(data);
+                self.requests.extend(
+                    data["inserted"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|message| request_of(message)),
+                );
+                let sent = data["inserted"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|message| message.pointer("/source/kind").and_then(Value::as_str) == Some("user"));
+                if sent {
+                    self.asked_at = event["time"].as_i64();
+                }
+                self.steering_inbox.splice(data, event["time"].as_i64());
+            }
+            "agent/inbox/spliced" if data["target"] == "next-turn" => {
+                let left = self.queue.splice(data);
+                if self.unopened && data["outcome"] != "canceled" {
+                    self.opening.extend(left.into_iter().filter(|row| row.by_person));
+                }
             }
             "turn/start" => {
                 let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
@@ -903,21 +1497,11 @@ impl Activity {
                     self.started_at.insert(turn, time);
                 }
                 self.current = Some(turn);
+                self.asked_at = None;
+                self.steering_inbox.taken.clear();
+                self.opening.clear();
+                self.unopened = true;
                 self.turns.entry(turn).or_default();
-                while self.turns.len() > MAX_TURNS {
-                    if let Some((&oldest, _)) = self.turns.iter().next() {
-                        self.turns.remove(&oldest);
-                        self.started_at.remove(&oldest);
-                        self.turn_by_start_seq.retain(|_, turn| *turn != oldest);
-                        self.triggers.remove(&oldest);
-                        self.outcomes.remove(&oldest);
-                        self.humans.remove(&oldest);
-                        self.usage.remove(&oldest);
-                        self.presented.remove(&oldest);
-                        self.plans.remove(&oldest);
-                        self.plan_turn_durations.remove(&oldest);
-                    }
-                }
             }
             "turn/end" => {
                 let turn = data.get("turn").and_then(Value::as_u64).or(self.current);
@@ -925,17 +1509,23 @@ impl Activity {
                     derive_turn_token_usage(self.usage_events.iter().map(|(kind, data)| (*kind, data)));
                 self.usage_events.clear();
                 let reason = data.pointer("/reason/kind").and_then(Value::as_str);
+                let unread = std::mem::take(&mut self.opening);
+                self.unopened = false;
+                self.steering_inbox.taken.clear();
                 if let Some(turn) = turn {
+                    if !unread.is_empty() && !self.humans.contains(&turn) {
+                        self.requests.extend(unread.iter().filter_map(|row| row.request.clone()));
+                        self.humans.insert(turn);
+                        self.unread.insert(turn, unread);
+                    }
                     if let Some(usage) = usage {
                         self.usage.insert(turn, usage);
                     }
-                    if self.plans.contains_key(&turn) {
-                        let duration = event["time"]
-                            .as_i64()
-                            .zip(self.started_at.get(&turn).copied())
-                            .map_or(0, |(end, start)| end.saturating_sub(start).max(0) as u64);
-                        self.plan_turn_durations.insert(turn, duration);
-                    }
+                    let duration = event["time"]
+                        .as_i64()
+                        .zip(self.started_at.get(&turn).copied())
+                        .map_or(0, |(end, start)| end.saturating_sub(start).max(0) as u64);
+                    self.durations.insert(turn, duration.max(1000));
                     let outcome = match reason {
                         Some("max-tokens" | "length") => Some(TurnOutcome::MaxTokens),
                         Some("aborted" | "interrupted") => Some(TurnOutcome::Stopped),
@@ -955,15 +1545,29 @@ impl Activity {
                     if let Some(outcome) = outcome {
                         self.outcomes.insert(turn, outcome);
                     }
-                    // A retry still counting down was abandoned with the turn.
+                    // Unanswered calls and a retry still counting down were
+                    // abandoned with the turn.
                     if let Some(steps) = self.turns.get_mut(&turn) {
                         for step in steps {
-                            if let Some(Notice::Retry {
-                                started, cancelled, ..
-                            }) = &mut step.notice
-                                && !*started
+                            if std::mem::take(&mut step.awaiting_result)
+                                && let Some(call) = &step.call
                             {
-                                *cancelled = true;
+                                step.call = Some(call.interrupted());
+                            }
+                            if let Some(Notice::Retry {
+                                started,
+                                cancelled,
+                                in_flight,
+                                failed,
+                                step,
+                                ..
+                            }) = &mut step.notice
+                            {
+                                *cancelled |= !*started;
+                                *in_flight = false;
+                                *failed = *started
+                                    && reason == Some("error")
+                                    && *step == self.latest_step;
                             }
                         }
                     }
@@ -980,29 +1584,47 @@ impl Activity {
                     .get("shadowedSeqs")
                     .and_then(Value::as_array)
                     .map(|seqs| seqs.len() as u64);
-                self.push_notice(event, Notice::Compacted { items, tokens });
+                self.end_compaction(event, Notice::Compacted { items, tokens });
             }
             "compaction/end" => {
                 if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
-                    let text = error
-                        .get("message")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    self.push_notice(event, Notice::CompactionFailed(text.to_owned()));
+                    let text = error.as_str().unwrap_or_default().to_owned();
+                    self.end_compaction(event, Notice::CompactionFailed(text));
+                } else if let Some(step) = self.running_compaction() {
+                    // Claude Code keeps its summary to itself.
+                    step.notice = Some(Notice::Compacted { items: None, tokens: 0 });
+                }
+            }
+            "step/start" => {
+                self.unopened = false;
+                self.latest_step = data.get("step").and_then(Value::as_u64).unwrap_or(0);
+            }
+            "step/end" => {
+                let closed = data.get("step").and_then(Value::as_u64);
+                for step in self.steps_mut().into_iter().flatten() {
+                    if let Some(Notice::Retry {
+                        started,
+                        cancelled,
+                        in_flight,
+                        step,
+                        ..
+                    }) = &mut step.notice
+                        && Some(*step) == closed
+                    {
+                        *cancelled |= !*started;
+                        *in_flight = false;
+                    }
                 }
             }
             "llm/retry" => {
                 let delay_ms = data.get("delayMs").and_then(Value::as_f64).unwrap_or(0.0);
-                let now = event.get("time").and_then(Value::as_i64).unwrap_or(0);
-                let _ = now;
-                self.push_notice(
-                    event,
-                    Notice::Retry {
-                        id: data
-                            .get("retryId")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned(),
+                let id = data
+                    .get("retryId")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let notice = Notice::Retry {
+                        id: id.clone(),
                         retry: data.get("retry").and_then(Value::as_u64).unwrap_or(0),
                         max: (data.get("mode").and_then(Value::as_str) == Some("normal"))
                             .then(|| data.get("maxRetries").and_then(Value::as_u64))
@@ -1018,44 +1640,46 @@ impl Activity {
                             .and_then(Value::as_str)
                             .unwrap_or_default()
                             .to_owned(),
-                        deadline_ms: js_sys::Date::now() as i64 + delay_ms as i64,
+                        deadline_ms: crate::platform::date_now() as i64 + delay_ms as i64,
                         started: false,
                         cancelled: false,
-                    },
-                );
+                        in_flight: false,
+                        failed: false,
+                        turn: data.get("turn").and_then(Value::as_u64).unwrap_or(0),
+                        step: data.get("step").and_then(Value::as_u64).unwrap_or(0),
+                    };
+                // Attempts of one chain share a row where the first one failed.
+                let chain = self.current.and_then(|turn| {
+                    self.turns
+                        .get_mut(&turn)?
+                        .iter_mut()
+                        .filter_map(|step| step.notice.as_mut())
+                        .find(|notice| {
+                            !id.is_empty()
+                                && matches!(notice, Notice::Retry { id: found, .. } if *found == id)
+                        })
+                });
+                match chain {
+                    Some(existing) => *existing = notice,
+                    None => self.push_notice(event, notice),
+                }
             }
             "llm/retry-started" => {
                 let id = data.get("retryId").and_then(Value::as_str).unwrap_or_default();
                 for steps in self.turns.values_mut().rev() {
-                    if let Some(Notice::Retry { started, .. }) = steps
+                    if let Some(Notice::Retry {
+                        started, in_flight, ..
+                    }) = steps
                         .iter_mut()
                         .rev()
                         .filter_map(|step| step.notice.as_mut())
                         .find(|notice| matches!(notice, Notice::Retry { id: found, .. } if found == id))
                     {
                         *started = true;
+                        *in_flight = true;
                         break;
                     }
                 }
-            }
-            "job/registered" => {
-                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
-                self.push_notice(event, Notice::JobStarted(label.to_owned()));
-            }
-            "job/settled" => {
-                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
-                let status = data
-                    .get("status")
-                    .and_then(Value::as_str)
-                    .unwrap_or("completed");
-                self.push_notice(
-                    event,
-                    Notice::JobSettled {
-                        status: status.to_owned(),
-                        label: label.to_owned(),
-                        failed: status == "failed",
-                    },
-                );
             }
             "workspace/changes" => {
                 if let (Some(turn), Some(seq)) = (
@@ -1067,6 +1691,12 @@ impl Activity {
                 }
             }
             "user/message" => {
+                self.requests.extend(request_of(data));
+                if let Some(id) = data["id"].as_str() {
+                    self.queue.delivered(id);
+                    self.opening.retain(|row| row.id != id);
+                    self.steering_inbox.taken.retain(|(taken, _)| taken != id);
+                }
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
                 let time = event.get("time").and_then(Value::as_i64);
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
@@ -1101,7 +1731,11 @@ impl Activity {
                 };
                 // A waking notice opens a turn no human message claims; it is
                 // only a trigger once the turn ends up without human input.
-                if let Some(turn) = self.current
+                // `/plan <message>` steers both, and the message opens the turn.
+                let beside_human = self.steering_inbox.first_human.is_some()
+                    && data["id"].as_str().is_some_and(|id| self.steering_inbox.claimed.contains(id));
+                if !beside_human
+                    && let Some(turn) = self.current
                     && let Some(mut trigger) = Trigger::from_message(source, data, time)
                     && !self.triggers.contains_key(&turn)
                 {
@@ -1110,20 +1744,34 @@ impl Activity {
                 }
                 if let Some(steps) = self.steps_mut() {
                     steps.push(Step {
-                        kind: StepKind::Context,
-                        tool: None,
-                        summary: source.to_owned().into(),
-                        error: false,
-                        awaiting_result: false,
-                        call_id: None,
-                        command: None,
-                        produced: None,
+                        context: Some(Injected::new(data)),
                         seq,
-                        rank: 0,
-                        notice: None,
-                        parent: None,
-                        detail: None,
-                        diff: None,
+                        ..Step::new(StepKind::Context)
+                    });
+                }
+            }
+            "system/message" => {
+                self.system = Some(inspect_system_prompt(self.system.as_ref(), event));
+                let update = self
+                    .system
+                    .as_ref()
+                    .and_then(|state| state.introduced.as_ref()?.message.clone());
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                if let (Some(update), Some(steps)) = (update, self.steps_mut()) {
+                    steps.push(Step {
+                        context: Some(Injected::system_update(update)),
+                        seq,
+                        ..Step::new(StepKind::SystemPrompt)
+                    });
+                }
+            }
+            "developer/message" => {
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                if let (Some(message), Some(steps)) = (data.get("message"), self.steps_mut()) {
+                    steps.push(Step {
+                        context: Some(Injected::new(message)),
+                        seq,
+                        ..Step::new(StepKind::Context)
                     });
                 }
             }
@@ -1178,17 +1826,6 @@ impl Activity {
                         .get("isError")
                         .and_then(Value::as_bool)
                         .unwrap_or(false);
-                let text = data
-                    .get("content")
-                    .and_then(Value::as_array)
-                    .map(|blocks| {
-                        blocks
-                            .iter()
-                            .filter_map(|block| block.get("text").and_then(Value::as_str))
-                            .collect::<Vec<_>>()
-                            .join("\n")
-                    })
-                    .unwrap_or_default();
                 let existing = self.turns.values_mut().rev().find_map(|steps| {
                     steps
                         .iter_mut()
@@ -1196,8 +1833,10 @@ impl Activity {
                 });
                 if let Some(step) = existing {
                     step.error = failed;
-                    if !text.trim().is_empty() {
-                        step.detail = Some(preview(text.trim()));
+                    step.awaiting_result = !settled;
+                    if settled && let Some(call) = &step.call {
+                        step.generated = generated_images(name, data, data, failed);
+                        step.call = Some(call.settled(result_of(event, data, data, failed, None)));
                     }
                     return;
                 }
@@ -1206,21 +1845,26 @@ impl Activity {
                     .get("arguments")
                     .map(Value::to_string)
                     .unwrap_or_default();
+                let started =
+                    ToolCall::started(call_id, name, &raw, Some(parent), self.cwd.as_deref());
+                let call = if settled {
+                    started.settled(result_of(event, data, data, failed, None))
+                } else {
+                    started
+                };
                 let step = Step {
-                    kind: step_kind,
                     tool: Some(name.to_owned().into()),
                     summary: tool_summary(step_kind, &raw),
                     error: failed,
-                    awaiting_result: false,
+                    generated: generated_images(name, data, data, failed || !settled),
+                    awaiting_result: !settled,
+                    live_detail: live_tool_detail(name, data.get("arguments")),
                     call_id: Some(call_id.to_owned()),
-                    command: None,
-                    produced: None,
                     seq,
                     rank: 2,
-                    notice: None,
                     parent: Some(parent.to_owned()),
-                    detail: (!text.trim().is_empty()).then(|| preview(text.trim())),
-                    diff: None,
+                    call: Some(call),
+                    ..Step::new(step_kind)
                 };
                 if let Some(steps) = self.steps_mut() {
                     steps.push(step);
@@ -1242,20 +1886,10 @@ impl Activity {
                                 continue;
                             }
                             Step {
-                                kind: StepKind::Thinking,
-                                tool: None,
-                                summary: clip(text),
-                                error: false,
-                                awaiting_result: false,
-                                call_id: None,
-                                command: None,
-                                produced: None,
+                                summary: clip(&markdown::first_line(text)),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
-                                rank: 0,
-                                notice: None,
-                        parent: None,
                                 detail: Some(text.trim().to_owned().into()),
-                                diff: None,
+                                ..Step::new(StepKind::Thinking)
                             }
                         }
                         Some("tool-call") => {
@@ -1278,44 +1912,27 @@ impl Activity {
                             {
                                 summary = relativize(path, self.cwd.as_deref()).into();
                             }
-                            let diff = match (name, kind) {
-                                ("edit", _) => {
-                                    let new = arg("new_string").unwrap_or_default();
-                                    Some(EditDiff {
-                                        bytes: new.len(),
-                                        added: count_lines(new),
-                                        deleted: count_lines(arg("old_string").unwrap_or_default()),
-                                    })
-                                }
-                                ("apply_patch", _) => {
-                                    let (added, deleted) =
-                                        patch_counts(arg("input").unwrap_or_default());
-                                    Some(EditDiff {
-                                        bytes: arg("input").map_or(0, str::len),
-                                        added,
-                                        deleted,
-                                    })
-                                }
-                                _ => None,
-                            };
+                            let call_id = block.get("id").and_then(Value::as_str);
                             Step {
-                                kind,
                                 tool: Some(name.to_owned().into()),
                                 summary,
-                                detail: None,
-                                diff,
-                                error: false,
+                                call: Some(ToolCall::started(
+                                    call_id.unwrap_or_default(),
+                                    name,
+                                    &raw,
+                                    None,
+                                    self.cwd.as_deref(),
+                                )),
                                 awaiting_result: true,
-                                call_id: block.get("id").and_then(Value::as_str).map(Into::into),
-                                command: arg("command").map(clip),
+                                live_detail: live_tool_detail(name, args.as_ref()),
+                                call_id: call_id.map(Into::into),
                                 produced: matches!(kind, StepKind::Write | StepKind::Edit)
                                     .then(|| arg("path").or_else(|| arg("file_path")))
                                     .flatten()
                                     .map(|path| SharedString::from(path.to_owned())),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 2,
-                                notice: None,
-                                parent: None,
+                                ..Step::new(kind)
                             }
                         }
                         _ => continue,
@@ -1335,25 +1952,27 @@ impl Activity {
                         .get("isError")
                         .and_then(Value::as_bool)
                         .unwrap_or(false);
-                let Some(call_id) = message.get("toolCallId").and_then(Value::as_str) else {
+                let Some(call_id) = message
+                    .pointer("/source/callId")
+                    .or_else(|| message.get("toolCallId"))
+                    .and_then(Value::as_str)
+                else {
                     return;
                 };
-                let text = result_text(message);
-                for steps in self.turns.values_mut().rev() {
-                    if let Some(step) = steps
-                        .iter_mut()
-                        .rev()
-                        .find(|step| step.call_id.as_deref() == Some(call_id))
-                    {
-                        if !text.trim().is_empty() {
-                            if failed {
-                                step.summary = clip(&text);
-                            }
-                            step.detail = Some(preview(text.trim()));
-                        }
-                        step.error = failed;
-                        step.awaiting_result = false;
-                        return;
+                let previous_todos = self.latest_todos();
+                let step = self
+                    .turns
+                    .values_mut()
+                    .rev()
+                    .flat_map(|steps| steps.iter_mut().rev())
+                    .find(|step| step.call_id.as_deref() == Some(call_id));
+                if let Some(step) = step {
+                    step.error = failed;
+                    step.awaiting_result = false;
+                    if let Some(call) = &step.call {
+                        step.generated = generated_images(call.name(), message, data, failed);
+                        let result = result_of(event, data, message, failed, previous_todos);
+                        step.call = Some(call.settled(result));
                     }
                 }
             }
@@ -1361,24 +1980,38 @@ impl Activity {
         }
     }
 
+    /// The list the newest settled `todo_write` left.
+    fn latest_todos(&self) -> Option<Vec<TodoItem>> {
+        self.turns
+            .values()
+            .rev()
+            .flat_map(|steps| steps.iter().rev())
+            .find_map(|step| step.call.as_ref()?.todos())
+    }
+
+    fn running_compaction(&mut self) -> Option<&mut Step> {
+        let mut steps = self.steps_mut()?.iter_mut().rev();
+        steps.find(|step| matches!(step.notice, Some(Notice::CompactionRunning)))
+    }
+
+    /// The row of the start says how it ended, so it stays where it is.
+    fn end_compaction(&mut self, event: &Value, notice: Notice) {
+        let Some(step) = self.running_compaction() else {
+            return self.push_notice(event, notice);
+        };
+        step.error = notice.is_error();
+        step.notice = Some(notice);
+    }
+
     fn push_notice(&mut self, event: &Value, notice: Notice) {
         let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
         if let Some(steps) = self.steps_mut() {
             steps.push(Step {
-                kind: StepKind::Notice,
-                tool: None,
-                summary: SharedString::default(),
                 error: notice.is_error(),
-                awaiting_result: false,
-                call_id: None,
-                command: None,
-                produced: None,
-                detail: None,
-                diff: None,
                 seq,
                 rank: 1,
                 notice: Some(notice),
-                parent: None,
+                ..Step::new(StepKind::Notice)
             });
         }
     }
@@ -1389,8 +2022,9 @@ impl Activity {
             .values()
             .rev()
             .flat_map(|steps| steps.iter().rev())
-            .find(|step| step.call_id.as_deref() == Some(call_id))
-            .and_then(|step| step.command.clone())
+            .filter(|step| step.call_id.as_deref() == Some(call_id))
+            .find_map(|step| step.call.as_ref()?.command())
+            .map(Into::into)
     }
 
     /// Turns whose change summary is announced but not fetched yet.
@@ -1406,6 +2040,93 @@ impl Activity {
         if self.changes_seq.contains_key(&turn) {
             self.changes.insert(turn, files);
         }
+    }
+
+    /// Answered question batches of a turn, oldest first.
+    pub(super) fn answers(&self, turn: u64) -> &[Answers] {
+        self.answers.get(&turn).map_or(&[], Vec::as_slice)
+    }
+
+    fn record_answers(&mut self, kind: &str, data: &Value, event: &Value) {
+        let question = data["name"] == "ask_user_question";
+        let appended = event["surfaceOp"] == "append";
+        let text = |content: &Value| match content.as_array().map(Vec::as_slice) {
+            Some([only]) if only["type"] == "text" => only["text"].as_str().map(str::to_owned),
+            _ => None,
+        };
+        let (call_id, place, text, pairs) = match kind {
+            "tool/call" if question => {
+                let questions = data["arguments"]
+                    .as_str()
+                    .and_then(|raw| serde_json::from_str(raw).ok())
+                    .and_then(|args| asked_questions(&args));
+                if let (Some(id), Some(questions)) = (data["callId"].as_str(), questions) {
+                    self.asked.insert(id.to_owned(), questions);
+                }
+                return;
+            }
+            "tool/ptc-dispatch-start" if question => {
+                let questions = asked_questions(&data["arguments"]);
+                if let (Some(id), Some(questions)) = (data["subCallId"].as_str(), questions) {
+                    self.asked.insert(id.to_owned(), questions);
+                }
+                return;
+            }
+            "tool/result" | "tool/ptc-dispatch" => {
+                let (result, id) = if kind == "tool/result" {
+                    let message = &data["message"];
+                    (message, &message["source"]["callId"])
+                } else {
+                    (data, &data["subCallId"])
+                };
+                let Some(id) = id.as_str() else { return };
+                let Some(questions) = self.asked.get(id) else {
+                    return;
+                };
+                if result["isError"] == true || kind == "tool/result" && !appended {
+                    return;
+                }
+                let Some(text) = text(&result["content"]) else {
+                    return;
+                };
+                let Some(pairs) = result_pairs(questions, &text) else {
+                    return;
+                };
+                (id, AnswerPlace::Result, text, pairs)
+            }
+            "user/message" if appended && data["source"]["kind"] == "user-question-reply" => {
+                let source = &data["source"];
+                let Some(id) = source["callId"]
+                    .as_str()
+                    .filter(|_| source["outcome"] == "answered")
+                else {
+                    return;
+                };
+                let text = data["content"]
+                    .as_array()
+                    .and_then(|blocks| blocks.iter().find(|block| block["type"] == "text"))
+                    .and_then(|block| block["text"].as_str())
+                    .unwrap_or_default()
+                    .to_owned();
+                let place = if self.process_evidence == self.current {
+                    AnswerPlace::Interleaved
+                } else {
+                    AnswerPlace::Opening
+                };
+                let pairs = question_reply_pairs(&text);
+                (id, place, text, pairs)
+            }
+            _ => return,
+        };
+        let Some(turn) = self.current else { return };
+        self.answers.entry(turn).or_default().push(Answers {
+            call_id: call_id.to_owned(),
+            seq: event["seq"].as_i64().unwrap_or_default(),
+            time: event["time"].as_i64(),
+            place,
+            pairs,
+            text: text.into(),
+        });
     }
 
     pub(super) fn changes_seq(&self, turn: u64) -> Option<i64> {
@@ -1427,6 +2148,9 @@ impl Activity {
         for path in self
             .steps(turn)
             .iter()
+            // Oracle `deliverablesDefinition`: only a mutation whose result
+            // arrived without an error produces its path.
+            .filter(|step| !step.awaiting_result && !step.error)
             .filter_map(|step| step.produced.as_ref())
         {
             if !paths.contains(path) {
@@ -1439,6 +2163,17 @@ impl Activity {
     /// A turn started and has not ended.
     pub(super) fn is_running(&self) -> bool {
         self.current.is_some()
+    }
+
+    /// How long it takes at `now` until the wait since [`Self::asked_at`] is a second longer.
+    pub(super) fn to_next_second(&self, now: i64) -> std::time::Duration {
+        let started = self.current.and_then(|turn| self.asked_at(turn)).unwrap_or(now);
+        std::time::Duration::from_millis(1_000 - (now - started).rem_euclid(1_000) as u64)
+    }
+
+    /// The newest turn, once it has ended.
+    pub(super) fn settled(&self) -> Option<u64> {
+        self.turns.keys().next_back().copied().filter(|_| !self.is_running())
     }
 
     /// Sequence of the `turn/start` event of `turn`.
@@ -1473,6 +2208,16 @@ impl Activity {
         self.outcomes.get(&turn)
     }
 
+    /// The messages `turn` ended without reading.
+    pub(super) fn unread(&self, turn: u64) -> &[super::queue::Queued] {
+        self.unread.get(&turn).map_or(&[], Vec::as_slice)
+    }
+
+    /// When `turn` began.
+    pub(super) fn began(&self, turn: u64) -> Option<i64> {
+        self.started_at.get(&turn).copied()
+    }
+
     /// Trigger of a turn no human message started.
     pub(super) fn trigger(&self, turn: u64) -> Option<&Trigger> {
         self.triggers
@@ -1502,15 +2247,15 @@ impl Activity {
     }
 
     pub(super) fn settled_plans(&self, turn: u64) -> &[SubmittedPlan] {
-        if self.plan_turn_durations.contains_key(&turn) {
+        if self.durations.contains_key(&turn) {
             self.plans.get(&turn).map_or(&[], Vec::as_slice)
         } else {
             &[]
         }
     }
 
-    pub(super) fn plan_turn_duration(&self, turn: u64) -> Option<u64> {
-        self.plan_turn_durations.get(&turn).copied()
+    pub(super) fn duration(&self, turn: u64) -> Option<u64> {
+        self.durations.get(&turn).copied()
     }
 
     pub(super) fn inherited_seq(&self) -> Option<i64> {
@@ -1521,8 +2266,11 @@ impl Activity {
         self.turns.get(&turn).map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn started_at(&self, turn: u64) -> Option<i64> {
-        self.started_at.get(&turn).copied()
+    /// When the wait for the running `turn` began: with the last message a
+    /// person sent into it, or with the turn.
+    pub(super) fn asked_at(&self, turn: u64) -> Option<i64> {
+        let sent = self.asked_at.filter(|_| self.current == Some(turn));
+        sent.or_else(|| self.started_at.get(&turn).copied())
     }
 }
 
@@ -1537,7 +2285,10 @@ pub(super) fn group_kinds(steps: &[&Step]) -> Vec<StepKind> {
     for step in steps {
         if matches!(
             step.kind,
-            StepKind::Thinking | StepKind::Context | StepKind::Notice
+            StepKind::Thinking
+                | StepKind::Context
+                | StepKind::Notice
+                | StepKind::SystemPrompt
         ) {
             continue;
         }

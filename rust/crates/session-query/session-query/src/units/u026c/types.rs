@@ -112,11 +112,13 @@ impl From<SessionLogOffset> for u64 {
 /// One existing Session event position, or explicit absence.
 pub type OptionalSessionSeq = Option<SessionSeq>;
 
-/// Coarse product classification for a session created as a subagent child.
+/// Durable lineage of a delegated child, side conversation, or rewind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SessionOrigin {
     Subagent,
+    Side,
+    Rewind,
 }
 
 /// Immutable validated storage metadata kept outside the conversation event log.

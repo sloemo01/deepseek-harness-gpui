@@ -479,17 +479,23 @@ mod tests {
             keys,
             vec![
                 "workingDirectory",
+                "workingDirectoryHost",
+                "actionCards",
+                "userQuestions",
+                "inbox",
                 "todos",
                 "turnOutline",
                 "sessionStats",
-                "timeline",
                 "tokenMeasurement",
                 "tokenUsage",
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
                 "title",
-                "modelSelection"
+                "modelSelection",
+                "subagent",
+                "subagentTiming",
+                "subagentCatalog"
             ]
         );
     }
@@ -512,7 +518,6 @@ mod tests {
             "todos",
             "turnOutline",
             "sessionStats",
-            "timeline",
             "tokenUsage",
             "sessionListMetadata",
             "modelSelection",

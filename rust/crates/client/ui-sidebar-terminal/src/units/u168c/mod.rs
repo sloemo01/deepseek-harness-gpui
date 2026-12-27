@@ -6,6 +6,7 @@
 //! attachment remains behind the terminal-controller capability seam; this unit
 //! owns the sidebar-visible behavior rather than a JavaScript xterm wrapper.
 
+pub mod emulator;
 pub mod input;
 pub mod locales;
 pub mod model;
@@ -13,6 +14,7 @@ pub mod selection;
 pub mod theme;
 pub mod view;
 
+pub use emulator::TerminalEmulator;
 pub use input::{
     TerminalKeyAction, TerminalKeyInput, TerminalKeyModifiers, bracket_terminal_paste_text,
     evaluate_terminal_key, prepare_terminal_paste_text, terminal_paste_data,

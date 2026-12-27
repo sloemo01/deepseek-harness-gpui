@@ -3,7 +3,7 @@ use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Booted, BundleAdmission, ComposeProfile, Composition, LaunchEnvironment,
     Platform, Registry,
 };
-use dsh_boot_cmdline::units::u100a::{AppExit, AppReady, Launcher};
+use dsh_boot_cmdline::units::u100a::{AppExit, AppReady, AppReadyHandler, Launcher};
 use dsh_cordis::{Plugin, js_bridge::JsBridge};
 use dsh_prelude::{
     anyhow::{Context, Result, anyhow, bail, ensure},
@@ -210,6 +210,7 @@ pub async fn boot_profile(
 ) -> Result<BootOutcome> {
     let (sender, exit) = watch::channel(None);
     let ready = Arc::new(AppReady::default());
+    bridge.add_host_service_handler(Arc::new(AppReadyHandler(ready.clone())));
     let launcher = Launcher {
         args,
         ready: Some(ready.clone()),

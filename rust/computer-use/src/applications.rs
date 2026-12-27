@@ -1,0 +1,205 @@
+//! Which application a request would reach, for DSH's consent check.
+
+use std::path::{Path, PathBuf};
+
+use base64::Engine as _;
+use objc2::encode::{Encode, Encoding};
+use objc2::runtime::AnyObject;
+use objc2::{class, msg_send};
+use platform_macos::{apps, windows};
+use serde_json::{Map, Value, json};
+
+/// Pixels on each side of an icon.
+const ICON: f64 = 64.0;
+
+/// A process, a window, or the name, bundle ID or path of an application.
+pub struct Selector<'a> {
+    pid: Option<i64>,
+    window_id: Option<i64>,
+    name: Option<&'a str>,
+}
+
+impl<'a> Selector<'a> {
+    pub fn new(request: &'a Value) -> Self {
+        Self {
+            pid: request["pid"].as_i64(),
+            window_id: request["windowId"].as_i64(),
+            name: request["name"].as_str(),
+        }
+    }
+}
+
+/// The single application `selector` names, as `{ bundleId, name, path, pid }`.
+///
+/// # Errors
+/// Nothing or more than one application matches, or a window belongs to
+/// another process than the one given with it.
+pub fn find(selector: &Selector<'_>) -> Result<Value, String> {
+    let mut pid = selector.pid.map(process).transpose()?;
+    if let Some(id) = selector.window_id {
+        let window = u32::try_from(id)
+            .ok()
+            .and_then(windows::window_info_by_id)
+            .ok_or_else(|| format!("There is no window {id}. List the windows again."))?;
+        if pid.is_some_and(|pid| pid != window.pid) {
+            return Err(format!(
+                "Window {id} belongs to process {}, not to the process given.",
+                window.pid
+            ));
+        }
+        pid = Some(window.pid);
+    }
+    match (pid, selector.name) {
+        (Some(pid), _) => running(pid),
+        (None, Some(name)) => installed(name),
+        (None, None) => Err("No application was named.".into()),
+    }
+}
+
+fn process(pid: i64) -> Result<i32, String> {
+    i32::try_from(pid)
+        .ok()
+        .filter(|pid| *pid > 0)
+        .ok_or_else(|| format!("{pid} is not a process ID."))
+}
+
+fn running(pid: i32) -> Result<Value, String> {
+    let process = apps::get_app_name_for_pid(pid)
+        .ok_or_else(|| format!("No application runs as process {pid}. List the windows again."))?;
+    let path = apps::bundle_path_for_pid(pid).map(canonical);
+    Ok(describe(path, apps::bundle_id_for_pid(pid), &process, Some(pid)))
+}
+
+fn installed(query: &str) -> Result<Value, String> {
+    let path = query.trim_end_matches('/');
+    let mut found: Vec<Value> = apps::list_all_apps()
+        .into_iter()
+        .filter(|app| {
+            app.name.eq_ignore_ascii_case(query)
+                || app.bundle_id.as_deref() == Some(query)
+                || app.launch_path.as_deref() == Some(path)
+        })
+        .map(|app| {
+            let location = app.launch_path.map(|path| canonical(PathBuf::from(path)));
+            describe(location, app.bundle_id, &app.name, app.running.then_some(app.pid))
+        })
+        .collect();
+    // The running entry of an application comes before its installed one.
+    found.sort_by_key(|app| app["pid"].is_null());
+    let mut seen = Vec::new();
+    found.retain(|app| {
+        let identity = (app["bundleId"].clone(), app["path"].clone());
+        let new = !seen.contains(&identity);
+        seen.push(identity);
+        new
+    });
+    match found.len() {
+        0 => Err(format!("No application matches {query}. Call list_apps for the exact names.")),
+        1 => Ok(found.remove(0)),
+        several => Err(format!(
+            "{several} applications match {query}. Use the bundle ID or path from list_apps."
+        )),
+    }
+}
+
+/// The name people see is the bundle's; a process can be called something
+/// else, such as `Electron`.
+fn describe(path: Option<PathBuf>, bundle: Option<String>, process: &str, pid: Option<i32>) -> Value {
+    let shown = path.as_deref().and_then(Path::file_stem).and_then(|name| name.to_str());
+    json!({ "bundleId": bundle, "name": shown.unwrap_or(process), "path": path, "pid": pid })
+}
+
+/// One location for an application that is reachable through links, as Safari is.
+fn canonical(path: PathBuf) -> PathBuf {
+    path.canonicalize().unwrap_or(path)
+}
+
+/// The application macOS checks this process's permissions against: the one
+/// that started it.
+pub fn responsible() -> Option<Value> {
+    unsafe extern "C" {
+        fn responsibility_get_pid_responsible_for_pid(pid: i32) -> i32;
+    }
+    let pid = unsafe { responsibility_get_pid_responsible_for_pid(std::process::id() as i32) };
+    (pid > 0).then(|| running(pid).ok()).flatten().filter(|app| app["path"].is_string())
+}
+
+/// PNG data URLs of the icons of the files at `paths`, by path.
+pub fn icons(paths: &[String]) -> Value {
+    let icons = paths
+        .iter()
+        .filter(|path| Path::new(path).exists())
+        .filter_map(|path| Some((path.clone(), Value::String(icon(path)?))))
+        .collect::<Map<_, _>>();
+    Value::Object(icons)
+}
+
+#[repr(C)]
+struct Size {
+    width: f64,
+    height: f64,
+}
+
+unsafe impl Encode for Size {
+    const ENCODING: Encoding = Encoding::Struct("CGSize", &[f64::ENCODING, f64::ENCODING]);
+}
+
+#[repr(C)]
+struct Rect {
+    x: f64,
+    y: f64,
+    size: Size,
+}
+
+unsafe impl Encode for Rect {
+    const ENCODING: Encoding = Encoding::Struct(
+        "CGRect",
+        &[Encoding::Struct("CGPoint", &[f64::ENCODING, f64::ENCODING]), Size::ENCODING],
+    );
+}
+
+fn icon(path: &str) -> Option<String> {
+    /// `NSBitmapImageFileTypePNG`.
+    const PNG: usize = 4;
+    let path = std::ffi::CString::new(path).ok()?;
+    // Messages to nil answer nil, so one check at the end covers each step.
+    let png = objc2::rc::autoreleasepool(|_| unsafe {
+        let path: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: path.as_ptr()];
+        let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let icon: *mut AnyObject = msg_send![workspace, iconForFile: path];
+        let blank: *mut AnyObject = msg_send![class!(NSBitmapImageRep), alloc];
+        let space: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: c"NSDeviceRGBColorSpace".as_ptr()];
+        let bitmap: *mut AnyObject = msg_send![blank,
+            initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>(),
+            pixelsWide: ICON as isize,
+            pixelsHigh: ICON as isize,
+            bitsPerSample: 8isize,
+            samplesPerPixel: 4isize,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: space,
+            bytesPerRow: 0isize,
+            bitsPerPixel: 0isize];
+        let bitmap: *mut AnyObject = msg_send![bitmap, autorelease];
+        let context: *mut AnyObject =
+            msg_send![class!(NSGraphicsContext), graphicsContextWithBitmapImageRep: bitmap];
+        let _: () = msg_send![class!(NSGraphicsContext), saveGraphicsState];
+        let _: () = msg_send![class!(NSGraphicsContext), setCurrentContext: context];
+        let all = Rect { x: 0.0, y: 0.0, size: Size { width: ICON, height: ICON } };
+        let _: () = msg_send![icon, drawInRect: all];
+        let _: () = msg_send![class!(NSGraphicsContext), restoreGraphicsState];
+        let options: *mut AnyObject = msg_send![class!(NSDictionary), dictionary];
+        let data: *mut AnyObject =
+            msg_send![bitmap, representationUsingType: PNG, properties: options];
+        if data.is_null() {
+            return None;
+        }
+        let length: usize = msg_send![data, length];
+        let bytes: *const std::ffi::c_void = msg_send![data, bytes];
+        Some(std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec())
+    })?;
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    ))
+}

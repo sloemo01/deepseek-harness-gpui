@@ -15,6 +15,8 @@ use std::time::Duration;
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::{async_trait, serde_json, tokio};
 
+pub mod registry;
+
 macro_rules! branded {
     ($name:ident) => {
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -382,6 +384,14 @@ pub enum ForgeReviewRequest {
     },
 }
 
+impl ForgeReviewRequest {
+    pub fn head_sha(&self) -> &str {
+        match self {
+            Self::Comment { head_sha, .. } | Self::Review { head_sha, .. } => head_sha,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForgeAnchor {
     pub commit: String,
@@ -714,20 +724,33 @@ pub struct ForgeReadiness {
 }
 
 /// Cooperative cancellation passed across provider boundaries.
+///
+/// A cancellation can fuse several sources as `AbortSignal.any` does: it then
+/// reports cancelled as soon as any fused source does, while remaining
+/// independently cancellable.
 #[derive(Clone, Debug, Default)]
 pub struct Cancellation {
     cancelled: Arc<AtomicBool>,
+    sources: Vec<Cancellation>,
 }
 
 impl Cancellation {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Fuse several cancellations; any cancelled source cancels the result.
+    pub fn any(sources: impl IntoIterator<Item = Cancellation>) -> Self {
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            sources: sources.into_iter().collect(),
+        }
+    }
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
+            || self.sources.iter().any(Cancellation::is_cancelled)
     }
     pub fn throw_if_cancelled(&self) -> Result<(), ForgeFailure> {
         if self.is_cancelled() {
@@ -940,7 +963,8 @@ impl Default for PollIntervals {
         Self {
             active_interval_ms: 15_000,
             idle_interval_ms: 60_000,
-            max_backoff_ms: 15 * 60_000,
+            // `ForgeService.Config` caps backoff at ten minutes.
+            max_backoff_ms: 600_000,
         }
     }
 }

@@ -49,6 +49,7 @@ fn eligible_user_message(event: &ProjectionEvent) -> Option<Value> {
 /// cold list rows surface titles without opening history.
 pub fn title_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "title".to_owned(),
         init: Box::new(|_, _| Value::Null),
         apply: Box::new(|state, event| {
@@ -77,6 +78,7 @@ pub fn title_projection_definition() -> ProjectionDefinition {
 /// input exactly as in the oracle.
 pub fn title_input_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "titleInput".to_owned(),
         init: Box::new(|_, _| json!({ "first": null, "count": 0, "lastSeq": null })),
         apply: Box::new(|state, event| {
@@ -140,7 +142,7 @@ mod tests {
             kind: kind.to_owned(),
             seq,
             time: 0,
-            data,
+            data: data.into(),
             surface_op: None,
         }
     }

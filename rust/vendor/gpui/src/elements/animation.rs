@@ -151,13 +151,14 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
     ) -> (crate::LayoutId, Self::RequestLayoutState) {
         window.with_element_state(global_id.unwrap(), |state, window| {
             let mut state = state.unwrap_or_else(|| AnimationState {
-                start: Instant::now(),
+                start: crate::frame_now(),
                 animation_ix: 0,
                 delay: self.delay,
             });
             let animation_ix = state.animation_ix;
 
-            let mut delta = state.start.elapsed().saturating_sub(state.delay).as_secs_f32()
+            let shown = crate::frame_now().saturating_duration_since(state.start);
+            let mut delta = shown.saturating_sub(state.delay).as_secs_f32()
                 / self.animations[animation_ix].duration.as_secs_f32();
 
             let mut done = false;
@@ -166,7 +167,7 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
                     if animation_ix >= self.animations.len() - 1 {
                         done = true;
                     } else {
-                        state.start = Instant::now();
+                        state.start = crate::frame_now();
                         state.animation_ix += 1;
                         state.delay = Duration::ZERO;
                     }
@@ -186,7 +187,7 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
             let mut element = (self.animator)(element, animation_ix, delta).into_any_element();
 
             if !done {
-                window.request_animation_frame();
+                window.request_frame_here();
             }
 
             ((element.request_layout(window, cx), element), state)

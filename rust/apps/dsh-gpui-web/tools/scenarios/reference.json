@@ -1,0 +1,8 @@
+[{"wait":8000},{"shot":"home"},
+ {"click":[226,286]},{"wait":500},{"shot":"view-options"},{"key":"Escape"},{"wait":300},
+ {"click":[60,242]},{"wait":500},{"shot":"more-top"},{"key":"Escape"},{"wait":300},
+ {"click":[60,848]},{"wait":500},{"shot":"more-bottom"},{"key":"Escape"},{"wait":300},
+ {"click":[1010,521]},{"wait":800},{"shot":"model-menu"},{"key":"Escape"},{"wait":300},
+ {"click":[71,423]},{"hover":[1100,760]},{"wait":2500},{"shot":"chat"},
+ {"click":[66,139]},{"hover":[1100,760]},{"wait":2500},{"shot":"plugins"},
+ {"click":[60,848]},{"wait":500},{"click":[74,716]},{"hover":[1100,760]},{"wait":2500},{"shot":"settings-general"}]

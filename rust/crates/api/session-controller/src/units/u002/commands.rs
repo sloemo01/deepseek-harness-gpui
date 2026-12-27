@@ -163,6 +163,17 @@ pub trait PromptUploadBinding: Send {
     fn commit(self: Box<Self>);
 }
 
+/// Commit only after synchronous inbox delivery. On error the binding rolls
+/// back before the caller checks whether another submission already won.
+fn deliver_bound_prompt(
+    binding: Box<dyn PromptUploadBinding>,
+    deliver: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    deliver()?;
+    binding.commit();
+    Ok(())
+}
+
 /// Staged upload seam scoped to one Agent.
 pub trait FileUploadFacade: Send + Sync {
     fn resolve(&self, agent_id: &str, receipt_id: &str) -> Option<Value>;
@@ -171,7 +182,7 @@ pub trait FileUploadFacade: Send + Sync {
         agent_id: &str,
         receipt_ids: Vec<String>,
         request_id: &str,
-    ) -> Box<dyn PromptUploadBinding>;
+    ) -> RemoteResult<Box<dyn PromptUploadBinding>>;
     fn retire_prompt(&self, agent_id: &str, request_id: &str);
 }
 
@@ -642,7 +653,12 @@ impl SessionCommandController {
             if self.has_prompt_request(&*agent, &request.request_id) {
                 return Ok(SessionPromptValue { accepted: true });
             }
-            if self.resolver.live_agent(&agent.id()).is_none() {
+            // A replacement Agent can reuse the id while attachment admission awaits.
+            if !self
+                .resolver
+                .live_agent(&agent.id())
+                .is_some_and(|live| Arc::ptr_eq(&live, &agent))
+            {
                 return Err(RemoteError::new(
                     "session/not-found",
                     format!(
@@ -653,23 +669,27 @@ impl SessionCommandController {
                 ));
             }
             let message = create_user_message(content, source.clone());
-            let binding = self.file_uploads.bind_prompt(
+            let binding = match self.file_uploads.bind_prompt(
                 &agent.id(),
                 admission.receipt_ids.clone(),
                 &request.request_id,
-            );
-            let delivery = if request.mode == PromptMode::Steer {
-                agent.steer(message)
-            } else {
-                agent.followup(message)
-            };
-            match delivery {
-                Ok(()) => {
-                    binding.commit();
-                    Ok(SessionPromptValue { accepted: true })
+            ) {
+                Ok(binding) => binding,
+                Err(_) if self.has_prompt_request(&*agent, &request.request_id) => {
+                    return Ok(SessionPromptValue { accepted: true });
                 }
+                Err(error) => return Err(error),
+            };
+            let delivery = deliver_bound_prompt(binding, || {
+                if request.mode == PromptMode::Steer {
+                    agent.steer(message)
+                } else {
+                    agent.followup(message)
+                }
+            });
+            match delivery {
+                Ok(()) => Ok(SessionPromptValue { accepted: true }),
                 Err(reason) => {
-                    drop(binding);
                     if self.has_prompt_request(&*agent, &request.request_id) {
                         Ok(SessionPromptValue { accepted: true })
                     } else {
@@ -1054,4 +1074,44 @@ fn base64_encode(bytes: &[u8]) -> String {
         });
     }
     out
+}
+
+#[cfg(test)]
+mod upload_binding_tests {
+    use super::{PromptUploadBinding, deliver_bound_prompt};
+    use std::sync::{Arc, Mutex};
+
+    struct Guard(Arc<Mutex<&'static str>>);
+
+    impl PromptUploadBinding for Guard {
+        fn commit(self: Box<Self>) {
+            *self.0.lock().unwrap() = "committed";
+        }
+    }
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let mut state = self.0.lock().unwrap();
+            if *state == "bound" {
+                *state = "rolled back";
+            }
+        }
+    }
+
+    #[test]
+    fn prompt_binding_rolls_back_rejection_and_commits_only_after_delivery() {
+        let state = Arc::new(Mutex::new("bound"));
+        let failure = deliver_bound_prompt(Box::new(Guard(state.clone())), || {
+            assert_eq!(*state.lock().unwrap(), "bound");
+            Err("inbox refused".into())
+        });
+        assert_eq!(failure.unwrap_err(), "inbox refused");
+        assert_eq!(*state.lock().unwrap(), "rolled back");
+        *state.lock().unwrap() = "bound";
+        deliver_bound_prompt(Box::new(Guard(state.clone())), || {
+            assert_eq!(*state.lock().unwrap(), "bound");
+            Ok(())
+        }).unwrap();
+        assert_eq!(*state.lock().unwrap(), "committed");
+    }
 }

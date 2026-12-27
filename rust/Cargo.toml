@@ -8,8 +8,10 @@ members = [
     "apps/dsh",
     "apps/dsh-gpui",
     "apps/dsh-gpui-web",
+    "apps/dsh-native",
     "apps/plugin-market-generator",
     "apps/web",
+    "crates/client/agentation",
     "crates/account/deepseek-account",
     "crates/account/deepseek-auth",
     "crates/acp/acp",
@@ -44,6 +46,7 @@ members = [
     "crates/client/hmr",
     "crates/client/locale",
     "crates/client/modules",
+    "crates/client/plugin-tree",
     "crates/client/product-analytics",
     "crates/client/remote-connection",
     "crates/client/resources",
@@ -178,6 +181,9 @@ members = [
     "crates/experimental/client-ui-forge",
     "crates/experimental/client-ui-stats",
     "crates/experimental/client-ui-voice-input",
+    "crates/experimental/codex-remote",
+    "crates/experimental/codex-sketch",
+    "crates/experimental/codex-subscription",
     "crates/experimental/computer-use-cua-driver-mcp",
     "crates/experimental/computer-use-cua-driver-native",
     "crates/experimental/cot-translation-bundle",
@@ -303,6 +309,7 @@ members = [
     "crates/session-query/session-log-export",
     "crates/session-query/session-query",
     "crates/session-query/session-query-sqlite",
+    "crates/session-query/session-search",
     "crates/session-query/tool-session-list",
     "crates/session/message-quotes",
     "crates/session/session-checkpoint-policy",
@@ -435,7 +442,7 @@ members = [
 ]
 # Vendored gpui copies are patch targets, not workspace members; see
 # vendor/GPUI-WASM-PLAN.md.
-exclude = ["vendor/gpui", "vendor/gpui_util", "vendor/gpui_http_client"]
+exclude = ["vendor/gpui", "vendor/gpui_platform", "vendor/gpui_util", "vendor/gpui_http_client"]
 
 [workspace.package]
 edition = "2024"
@@ -456,6 +463,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 bytes = "1"
 gpui = "0.2.2"
+gpui_platform = { path = "vendor/gpui_platform" }
 axum = "0.8"
 tower = "0.5"
 tower-http = { version = "0.6", features = ["trace", "cors"] }
@@ -480,9 +488,71 @@ strip = "debuginfo"
 [profile.dev.package."*"]
 debug = 0
 
+# Packaged app builds (`cargo build --profile dist`). macOS reads a new
+# executable in full on its first launch after an install or update, so a
+# smaller binary starts sooner: fat LTO, one codegen unit and stripped symbols
+# take dsh-native from 74 to 43 MB and its first launch from about 750 to
+# about 480 ms before `main`.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# For trying out a change (`cargo build --profile fast`): only what changed inside
+# a crate of this repository is compiled again, with few optimizations. `lto` is
+# off because the default optimizes across all parts of a changed crate again.
+# Measure speed and memory with `release`.
+[profile.fast]
+inherits = "release"
+opt-level = 1
+incremental = true
+codegen-units = 256
+lto = "off"
+
+[profile.fast.package."*"]
+opt-level = 3
+
 # gpui 0.2.2 ships no wasm32 platform and its Platform traits are crate-private,
 # so the web backend lives in a vendored copy. See vendor/GPUI-WASM-PLAN.md.
 [patch.crates-io]
 gpui = { path = "vendor/gpui" }
 gpui_util = { path = "vendor/gpui_util" }
 gpui_http_client = { path = "vendor/gpui_http_client" }
+
+# PDF pages take several times longer to draw without optimization.
+[profile.dev.package.hayro]
+opt-level = 3
+
+[profile.dev.package.hayro-interpret]
+opt-level = 3
+
+[profile.dev.package.hayro-syntax]
+opt-level = 3
+
+[profile.dev.package.vello_common]
+opt-level = 3
+
+[profile.dev.package.vello_cpu]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+
+[profile.dev.package.fearless_simd]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3

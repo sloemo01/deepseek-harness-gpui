@@ -233,6 +233,31 @@ fn refused(reason: &str) -> ActionCardResult {
 
 type SharedOperation = Shared<BoxFuture<'static, ActionCardResult>>;
 
+/// One registered kind's lifetime. Disposal removes the kind and retires its
+/// action, so an in-flight action of that kind can still record its outcome.
+pub struct ActionCardRegistration {
+    service: Arc<ActionCards>,
+    action: String,
+}
+
+impl ActionCardRegistration {
+    /// Remove the kind now. Later calls are no-ops.
+    pub fn dispose(self) {
+        drop(self);
+    }
+}
+
+impl Drop for ActionCardRegistration {
+    fn drop(&mut self) {
+        self.service.kinds.lock().unwrap().remove(&self.action);
+        self.service
+            .retired
+            .lock()
+            .unwrap()
+            .insert(self.action.clone());
+    }
+}
+
 /// Kind registry, user actions and status notices. Behavior mirrors the
 /// `ActionCards` service of the TypeScript reference; runtime wiring is the
 /// integration layer's.
@@ -291,6 +316,29 @@ impl ActionCards {
         Ok(move || {
             self.kinds.lock().unwrap().remove(&action);
             self.retired.lock().unwrap().insert(action.clone());
+        })
+    }
+
+    /// RAII form of [`Self::register`] for a Cordis effect: the returned
+    /// registration owns its reference to the kind registry and removes the
+    /// kind when dropped or disposed.
+    pub fn register_owned(
+        self: &Arc<Self>,
+        kind: Arc<dyn ActionCardKind>,
+    ) -> Result<ActionCardRegistration, String> {
+        let action = kind.action().to_string();
+        {
+            let mut kinds = self.kinds.lock().unwrap();
+            if kinds.contains_key(&action) {
+                return Err(format!(
+                    "action-cards: action \"{action}\" is already registered"
+                ));
+            }
+            kinds.insert(action.clone(), kind);
+        }
+        Ok(ActionCardRegistration {
+            service: Arc::clone(self),
+            action,
         })
     }
 

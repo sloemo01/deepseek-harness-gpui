@@ -11,8 +11,9 @@ use super::wire::DeepseekChatImportLimits;
 
 /// Services the browser half reads, in declaration order.
 pub const INJECT: [&str; 4] = ["remote", "slots", "locale", "sessions"];
-/// Sidebar slot occupied by the import action layer.
-pub const SIDEBAR_SESSION_ACTION_SLOT: &str = "sidebar.session.action";
+/// General settings, after session-log upload.
+pub const GENERAL_DATA_SLOT: &str = "settings.general.group.data.item";
+pub const IMPORT_ORDER: u32 = 92;
 /// Stable registration id inside that slot.
 pub const IMPORT_REGISTRATION_ID: &str = "deepseek-chat-import";
 
@@ -90,7 +91,7 @@ mod tests {
     impl ImportEnvironment for RefreshOnlyEnvironment {
         async fn limits(&self, _: UploadCancellation) -> Result<DeepseekChatImportLimits, String> {
             Ok(DeepseekChatImportLimits {
-                max_upload_bytes: 1,
+                max_upload_bytes: 1, max_sessions: None, account: false,
             })
         }
 
@@ -103,7 +104,7 @@ mod tests {
     #[test]
     fn composition_metadata_matches_the_browser_plugin() {
         assert_eq!(INJECT, ["remote", "slots", "locale", "sessions"]);
-        assert_eq!(SIDEBAR_SESSION_ACTION_SLOT, "sidebar.session.action");
+        assert_eq!(GENERAL_DATA_SLOT, "settings.general.group.data.item");
         assert_eq!(IMPORT_REGISTRATION_ID, "deepseek-chat-import");
     }
 

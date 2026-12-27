@@ -7,6 +7,8 @@
 //! `sessionReferenceResolver/candidates`, so this client filters both lists
 //! itself. The `+` button opens the `/` menu without skills.
 
+mod plugin;
+
 use std::collections::{BTreeMap, HashMap};
 
 use dsh_client_ui_commands::units::u144b::{
@@ -33,7 +35,11 @@ use dsh_client_ui_reference::units::u147c::{
     PickOutcome as ReferenceOutcome, SessionCandidateInput, Translator, crumbs_for, file_candidate,
     pick_candidate, session_candidate,
 };
-use dsh_ui_prelude::{ActiveTheme, Localize, locale::Catalog};
+use dsh_ui_prelude::{
+    Localize,
+    locale::Catalog,
+    surface::{From, surface},
+};
 use gpui::{AnyElement, App, Context, SharedString, Window, prelude::*, px};
 use serde::Deserialize;
 use serde_json::json;
@@ -42,10 +48,14 @@ use super::Hero;
 use crate::transport;
 
 const REFERENCE_SOURCE: &str = "reference";
+const SKETCH_SOURCE: &str = "codex-sketch";
+const SKETCH_NAMES: [&str; 2] = ["sketch", "草图"];
+const IMAGE_SOURCE: &str = "codex-image";
+const IMAGE_NAMES: [&str; 2] = ["image", "生图"];
 const MAX_FILE_ROWS: usize = 24;
 const MAX_SESSION_ROWS: usize = 8;
 /// Gap between the menu's bottom edge and the composer card.
-const MENU_GAP: f32 = 4.0;
+const MENU_GAP: f32 = dsh_ui_prelude::menu_style::ANCHOR;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,7 +115,10 @@ struct WireDirectory {
 
 /// Composer trigger state owned by the hero.
 pub(super) struct Trigger {
+    /// Source and original composer of an in-flight session reference drop.
+    pub(super) reference_drop: std::cell::RefCell<Option<super::side_chat::ReferenceDrop>>,
     state: MenuState,
+    plugins: plugin::Catalog,
     pub(super) menu_scroll: TriggerMenuScroll,
     /// `+` opened the menu without a typed token; skills stay hidden.
     plus: bool,
@@ -113,6 +126,8 @@ pub(super) struct Trigger {
     dismissed: Option<String>,
     catalog_session: Option<String>,
     catalog_loading: bool,
+    /// What is being read is already out of date.
+    catalog_forgotten: bool,
     commands: Vec<HostDescriptor>,
     skills: Vec<SkillCatalogEntry>,
     registry: CommandUiRegistry,
@@ -121,8 +136,6 @@ pub(super) struct Trigger {
     listing_pending: Option<String>,
     /// Command claimed by a menu pick, with its submitted line prefix.
     pub(super) claim: Option<(CommandClaim, String)>,
-    pub(super) toast: Option<(SharedString, u64)>,
-    toast_seq: u64,
 }
 
 fn contribution(
@@ -166,25 +179,37 @@ impl Trigger {
             cx,
         ));
         Self {
+            reference_drop: Default::default(),
             state: MENU_CLOSED,
+            plugins: Default::default(),
             menu_scroll: TriggerMenuScroll::default(),
             plus: false,
             dismissed: None,
             catalog_session: None,
             catalog_loading: false,
+            catalog_forgotten: false,
             commands: Vec::new(),
             skills: Vec::new(),
             registry,
             listings: HashMap::new(),
             listing_pending: None,
             claim: None,
-            toast: None,
-            toast_seq: 0,
         }
     }
 
     pub(super) fn open(&self) -> bool {
         self.state.open
+    }
+
+    /// Whether the menu was opened with the plus button.
+    pub(super) fn from_plus(&self) -> bool {
+        self.plus
+    }
+
+    /// Read the commands and skills again the next time they are needed.
+    pub(super) fn forget_catalog(&mut self) {
+        self.catalog_session = None;
+        self.catalog_forgotten = self.catalog_loading;
     }
 
     /// Forget per-session catalogs and listings after switching sessions.
@@ -243,14 +268,31 @@ fn base64url(bytes: &[u8]) -> String {
 
 /// Canonical `@[label](dsh-session:…)` mention the Host session-reference
 /// preparation parses.
-fn session_mention(session_id: &str, label: &str) -> String {
+pub(super) fn session_mention(session_id: &str, label: &str) -> String {
     let payload = serde_json::to_string(session_id).unwrap_or_default();
     let label = label.replace('\\', "\\\\").replace(']', "\\]");
     format!("@[{label}](dsh-session:{})", base64url(payload.as_bytes()))
 }
 
+/// Byte range a stale trigger span may replace in `draft`. Menu spans are
+/// recorded before async candidates return; text edited in the meantime can
+/// move them outside the draft or into a UTF-8 continuation byte.
+fn replacement_bounds(draft: &str, span: std::ops::Range<usize>) -> std::ops::Range<usize> {
+    let len = draft.len();
+    let start = draft.floor_char_boundary(span.start.min(len));
+    let end = draft.ceil_char_boundary(span.end.min(len)).max(start);
+    start..end
+}
+
 impl Hero {
-    /// Re-detect the trigger token at the draft end after a draft change.
+    /// The caret of the draft, or its end while the editor still shows another text.
+    fn draft_caret(&self, cx: &App) -> usize {
+        let editor = self.composer.read(cx).editor();
+        let draft = editor.read(cx).draft();
+        if draft.text() == self.turn.draft { draft.caret() } else { self.turn.draft.len() }
+    }
+
+    /// Re-detect the trigger token at the caret after a draft change.
     pub(super) fn track_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((claim, _)) = &self.trigger.claim
             && !self.turn.draft.starts_with(&claim.token)
@@ -270,7 +312,7 @@ impl Hero {
         };
         let hit = detect_trigger(
             &self.turn.draft,
-            self.turn.draft.len(),
+            self.draft_caret(cx),
             TriggerGuard { tier },
         );
         let Some(session) = self.turn.session.clone() else {
@@ -290,12 +332,15 @@ impl Hero {
                 if self.turn.pending_plus_menu {
                     self.ensure_composer_session(window, cx);
                 }
+                // The button turns now; the menu comes with the chat.
+                self.sync_composer(window, cx);
+                cx.notify();
             }
             return;
         };
         if self.trigger.state.open {
-            self.trigger.close();
-            self.trigger.dismissed = Some(self.turn.draft.clone());
+            self.dismiss_trigger(window, cx);
+            return;
         } else {
             let end = self.turn.draft.len();
             let hit = TriggerHit {
@@ -316,6 +361,21 @@ impl Hero {
         cx.notify();
     }
 
+    /// Leave the place over the composer to another menu or to a recording.
+    pub(super) fn yield_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.trigger.state.open {
+            self.dismiss_trigger(window, cx);
+        }
+    }
+
+    /// Close the menu; the same draft text does not reopen it.
+    fn dismiss_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.trigger.close();
+        self.trigger.dismissed = Some(self.turn.draft.clone());
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     fn open_hit(
         &mut self,
         hit: Option<TriggerHit>,
@@ -323,33 +383,54 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(hit) = hit else {
+        // A subagent takes no commands or references.
+        let Some(hit) = hit.filter(|_| self.subagents.address_of(&session).is_none()) else {
             self.trigger.close();
             return;
         };
         let previous = self.trigger.state.hit.as_ref().map(|hit| hit.trigger);
         if !self.trigger.state.open || previous != Some(hit.trigger) {
             self.trigger.menu_scroll = TriggerMenuScroll::default();
+            // Files may have come or gone since the menu was last open.
+            self.trigger.listings.clear();
             let sources: Vec<(String, bool)> = match hit.trigger {
                 TriggerChar::Slash if self.trigger.plus => vec![(COMMAND_SOURCE_NAME.into(), true)],
                 TriggerChar::Slash => vec![
                     (COMMAND_SOURCE_NAME.into(), true),
                     (SKILL_SOURCE_NAME.into(), true),
                 ],
-                TriggerChar::At => vec![(REFERENCE_SOURCE.into(), false)],
+                TriggerChar::At => {
+                    vec![
+                        (SKETCH_SOURCE.into(), false),
+                        (IMAGE_SOURCE.into(), false),
+                        (REFERENCE_SOURCE.into(), false),
+                        (plugin::SOURCE.into(), false),
+                    ]
+                }
             };
             self.trigger.state = seed_groups(&MENU_CLOSED, &sources);
         }
         self.trigger.state = menu_reduce(&self.trigger.state, MenuEvent::Hit(Some(hit.clone())));
         match hit.trigger {
             TriggerChar::Slash => {
-                if self.trigger.catalog_session.as_deref() == Some(session.as_str()) {
+                // The skills come after the commands.
+                let read = self.trigger.plus || !self.trigger.catalog_loading;
+                if read && self.trigger.catalog_session.as_deref() == Some(session.as_str()) {
                     self.settle_slash(&hit, &session, cx);
                 } else {
+                    // Nearly every chat has the same commands: those read last
+                    // stand in for the moment until this one's arrive.
+                    if self.trigger.plus && !self.trigger.commands.is_empty() {
+                        self.settle_slash(&hit, &session, cx);
+                    }
                     self.load_catalog(session, window, cx);
                 }
             }
-            TriggerChar::At => self.settle_reference(&hit, &session, window, cx),
+            TriggerChar::At => {
+                self.settle_creations(&hit, cx);
+                self.settle_reference(&hit, &session, window, cx);
+                self.plugin_candidates(&hit, window, cx);
+            }
         }
     }
 
@@ -411,54 +492,133 @@ impl Hero {
         }
     }
 
+    /// Read the commands of the open chat before a menu asks for them.
+    pub(super) fn prepare_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(session) = self.turn.session.clone()
+            && self.trigger.catalog_session.as_deref() != Some(session.as_str())
+            && self.subagents.address_of(&session).is_none()
+        {
+            self.load_catalog(session, window, cx);
+        }
+    }
+
     fn load_catalog(&mut self, session: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.trigger.catalog_loading {
             return;
         }
         self.trigger.catalog_loading = true;
         cx.spawn_in(window, async move |owner, cx| {
-            let commands = fetch_commands(&session).await;
-            let skills =
-                transport::unary::<SkillCatalog>("skills/list", json!({ "sessionId": session }))
-                    .await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
-                hero.trigger.catalog_loading = false;
-                if hero.turn.session.as_deref() != Some(session.as_str()) {
-                    return;
+            let skills = cx.spawn({
+                let session = session.clone();
+                async move |_| {
+                    transport::unary::<SkillCatalog>("skills/list", json!({ "sessionId": session })).await
                 }
-                match commands {
-                    Ok(commands) => {
-                        hero.trigger.catalog_session = Some(session.clone());
-                        hero.trigger.commands = commands
-                            .into_iter()
-                            .map(|command| HostDescriptor {
-                                definition_id: command.definition_id,
-                                name: command.name,
-                                description: command.description,
-                                input: command.input.map(|input| HostInput {
-                                    hint: input.hint,
-                                    attachments: input.attachments,
-                                }),
-                            })
-                            .collect();
-                    }
-                    Err(error) => log::warn!("commands/list: {error}"),
-                }
-                match skills {
-                    Ok(catalog) => hero.trigger.skills = catalog.skills,
-                    Err(error) => log::warn!("skills/list: {error}"),
-                }
-                if let Some(hit) = hero.trigger.state.hit.clone()
-                    && hero.trigger.state.open
-                    && hit.trigger == TriggerChar::Slash
-                {
-                    hero.settle_slash(&hit, &session, cx);
-                }
-                hero.sync_composer(window, cx);
-                cx.notify();
             });
+            let commands = fetch_commands(&session).await;
+            let _ = owner.update_in(cx, |hero, window, cx| hero.take_commands(&session, commands, window, cx));
+            let skills = skills.await;
+            let _ = owner.update_in(cx, |hero, window, cx| hero.take_skills(session, skills, window, cx));
         })
         .detach();
+    }
+
+    /// The menu of the plus button lists no skills and shows its rows now.
+    fn take_commands(
+        &mut self,
+        session: &str,
+        commands: Result<Vec<WireCommand>, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.turn.session.as_deref() != Some(session) {
+            return;
+        }
+        match commands {
+            Ok(commands) => {
+                self.trigger.catalog_session = (!self.trigger.catalog_forgotten).then(|| session.to_owned());
+                self.trigger.commands = commands
+                    .into_iter()
+                    .map(|command| HostDescriptor {
+                        definition_id: command.definition_id,
+                        name: command.name,
+                        description: command.description,
+                        input: command.input.map(|input| HostInput {
+                            hint: input.hint,
+                            attachments: input.attachments,
+                        }),
+                    })
+                    .collect();
+            }
+            Err(error) => log::warn!("commands/list: {error}"),
+        }
+        if self.trigger.plus {
+            self.settle_open_slash(session, window, cx);
+        }
+    }
+
+    fn take_skills(
+        &mut self,
+        session: String,
+        skills: Result<SkillCatalog, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.trigger.catalog_loading = false;
+        let forgotten = std::mem::take(&mut self.trigger.catalog_forgotten);
+        if forgotten || self.turn.session.as_deref() != Some(session.as_str()) {
+            // An open menu found this load running and waits for the next one.
+            if let Some(open) = self.turn.session.clone()
+                && self.trigger.state.open
+                && self.trigger.catalog_session.is_none()
+            {
+                self.load_catalog(open, window, cx);
+            }
+            return;
+        }
+        match skills {
+            Ok(catalog) => self.trigger.skills = catalog.skills,
+            Err(error) => log::warn!("skills/list: {error}"),
+        }
+        if !self.trigger.plus {
+            self.settle_open_slash(&session, window, cx);
+        }
+    }
+
+    fn settle_open_slash(&mut self, session: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(hit) = self.trigger.state.hit.clone()
+            && self.trigger.state.open
+            && hit.trigger == TriggerChar::Slash
+        {
+            self.settle_slash(&hit, session, cx);
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// The `@sketch` and `@image` rows, which start such a request in the draft
+    /// (sketch-trigger.js:3-18).
+    fn settle_creations(&mut self, hit: &TriggerHit, cx: &App) {
+        let choices = &self.turn.codex_picker.choices;
+        let pictures = choices.image_shortcut
+            && (choices.image_generation == Some(true) || choices.image_editing == Some(true));
+        let rows = [
+            (SKETCH_SOURCE, choices.agent_sketches(), SKETCH_NAMES, "triggerSketchName", "triggerSketchHint", "edit-outline"),
+            (IMAGE_SOURCE, pictures, IMAGE_NAMES, "triggerImageName", "triggerImageHint", "link-image"),
+        ];
+        let generation = self.trigger.state.generation;
+        for (source, enabled, names, name, hint, glyph) in rows {
+            let mut items = Vec::new();
+            if enabled && !hit.quoted && starts_name(&names, &hit.query) {
+                let mut row = InputTriggerCandidate::new(super::codex::t(cx, name));
+                row.description = Some(super::codex::t(cx, hint).to_owned());
+                row.icon = Some(InputTriggerCandidateIcon::Glyph(glyph));
+                items.push(row);
+            }
+            self.trigger.state = menu_reduce(
+                &self.trigger.state,
+                MenuEvent::SourceSettled { generation, source: source.into(), items },
+            );
+        }
     }
 
     fn settle_reference(
@@ -501,7 +661,7 @@ impl Hero {
             .collect();
         if !hit.quoted && !drilled {
             let current_cwd = self.sessions.cwd_of(session);
-            let now = js_sys::Date::now() as i64;
+            let now = crate::platform::date_now() as i64;
             let section = t.t(CopyKey::SectionSessions);
             let mut rows: Vec<_> = self
                 .sessions
@@ -571,6 +731,7 @@ impl Hero {
                 if hero.turn.session.as_deref() != Some(session.as_str()) {
                     return;
                 }
+                let failed = result.is_err();
                 let entries = match result {
                     Ok(page) => page
                         .entries
@@ -595,12 +756,16 @@ impl Hero {
                         .cmp(&(*a_kind == CandidateKind::Directory))
                         .then_with(|| a.to_lowercase().cmp(&b.to_lowercase()))
                 });
-                hero.trigger.listings.insert(directory, entries);
+                hero.trigger.listings.insert(directory.clone(), entries);
                 if let Some(hit) = hero.trigger.state.hit.clone()
                     && hero.trigger.state.open
                     && hit.trigger == TriggerChar::At
                 {
                     hero.settle_reference(&hit, &session, window, cx);
+                }
+                // The next key reads a folder that failed again.
+                if failed {
+                    hero.trigger.listings.remove(&directory);
                 }
                 hero.sync_composer(window, cx);
                 cx.notify();
@@ -695,6 +860,15 @@ impl Hero {
         match source.as_str() {
             COMMAND_SOURCE_NAME => self.pick_command(&item.name, span, window, cx),
             SKILL_SOURCE_NAME => self.replace_draft(span, &format!("/{} ", item.name), window, cx),
+            plugin::SOURCE => {
+                if let Some(reference) = item.value {
+                    self.replace_draft(span, &format!("{reference} "), window, cx);
+                }
+            }
+            SKETCH_SOURCE => self.replace_draft(span, "@sketch ", window, cx),
+            IMAGE_SOURCE => {
+                self.replace_draft(span, super::codex::t(cx, "imageInlinePrompt"), window, cx);
+            }
             _ => {
                 let action = match action {
                     PickAction::Pick => ReferencePickAction::Pick,
@@ -768,7 +942,7 @@ impl Hero {
             }
             "model" => {
                 self.replace_draft(span, "", window, cx);
-                self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
+                self.open_model_menu(window, cx);
                 return;
             }
             _ => {}
@@ -878,8 +1052,17 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut draft = self.turn.draft.clone();
-        let start = span.start.min(draft.len());
-        draft.replace_range(start..span.end.max(start), text);
+        let bounds = replacement_bounds(&draft, span);
+        let caret = bounds.start + text.len();
+        draft.replace_range(bounds, text);
+        super::quotes::reanchor(&mut self.turn.quotes, &self.turn.draft, &draft);
+        // The editor takes the text here, with the caret after what was put in.
+        let editor = self.composer.read(cx).editor();
+        editor.update(cx, |editor, cx| {
+            let mut shown = dsh_ui_prelude::composer::Draft::new(&draft);
+            shown.select_to(caret, false);
+            editor.set_draft(shown, cx);
+        });
         self.turn.draft = draft;
         self.turn.draft_revision += 1;
         self.track_trigger(window, cx);
@@ -944,7 +1127,7 @@ impl Hero {
         &mut self,
         session: String,
         command: CommandSubmission,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let attachments = self.turn.submitted_attachments();
@@ -955,8 +1138,7 @@ impl Hero {
                 "notice.attachmentsUnsupported",
                 &[("command", name)],
             );
-            self.trigger.toast_seq += 1;
-            self.trigger.toast = Some((message, self.trigger.toast_seq));
+            self.show_composer_toast(message, window, cx);
             return;
         }
         self.execute_command(
@@ -983,8 +1165,8 @@ impl Hero {
             self.turn.submitting_files = true;
         } else {
             self.trigger.claim = None;
-            self.turn.draft.clear();
-            self.turn.draft_revision += 1;
+            self.turn.clear_submitted_draft();
+            self.sync_quote_chips(cx);
         }
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<serde_json::Value>(
@@ -993,12 +1175,6 @@ impl Hero {
             )
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
-                if hero.turn.session.as_deref() != Some(session.as_str()) {
-                    return;
-                }
-                if submitted_files {
-                    hero.turn.submitting_files = false;
-                }
                 if downloads_session
                     && result.as_ref().is_ok_and(|value| {
                         value
@@ -1007,7 +1183,28 @@ impl Hero {
                             == Some("success")
                     })
                 {
-                    hero.download_session_log(window, cx);
+                    hero.download_session_log_for(&session, window, cx);
+                }
+                if hero.turn.session.as_deref() != Some(session.as_str()) {
+                    return;
+                }
+                if submitted_files {
+                    hero.turn.submitting_files = false;
+                }
+                // Oracle Timeline `command/executed`: a successful `/timeline` opens the tab.
+                if line
+                    .trim_start()
+                    .strip_prefix('/')
+                    .and_then(|rest| rest.split_whitespace().next())
+                    == Some("timeline")
+                    && result.as_ref().is_ok_and(|value| {
+                        value
+                            .pointer("/result/kind")
+                            .and_then(serde_json::Value::as_str)
+                            == Some("success")
+                    })
+                {
+                    hero.open_timeline_tab(window, cx);
                 }
                 let failure = match result {
                     Ok(value)
@@ -1037,13 +1234,12 @@ impl Hero {
                 };
                 if let Some(text) = failure {
                     log::warn!("commands/execute: {text}");
-                    hero.trigger.toast_seq += 1;
-                    hero.trigger.toast = Some((text.into(), hero.trigger.toast_seq));
+                    hero.show_composer_toast(text.into(), window, cx);
                 } else if submitted_files {
                     hero.turn.attachments.clear();
                     hero.trigger.claim = None;
-                    hero.turn.draft.clear();
-                    hero.turn.draft_revision += 1;
+                    hero.turn.clear_submitted_draft();
+                    hero.sync_quote_chips(cx);
                 }
                 hero.sync_composer(window, cx);
                 cx.notify();
@@ -1081,6 +1277,12 @@ impl Hero {
     }
 }
 
+/// Whether what is typed after `@` starts one of a row's names.
+fn starts_name(names: &[&str], query: &str) -> bool {
+    let query = query.to_lowercase();
+    names.iter().any(|name| name.starts_with(&query))
+}
+
 fn candidate(row: dsh_client_ui_reference::units::u147c::CandidateRow) -> InputTriggerCandidate {
     use dsh_client_ui_reference::units::u147c::RowIcon;
     let mut item = InputTriggerCandidate::new(row.name);
@@ -1100,6 +1302,7 @@ fn candidate(row: dsh_client_ui_reference::units::u147c::CandidateRow) -> InputT
 pub(super) fn overlay(
     model: &TriggerMenuViewModel,
     copy: &TriggerMenuCopy,
+    plus: bool,
     hero: gpui::WeakEntity<Hero>,
     scroll: TriggerMenuScroll,
 ) -> Option<AnyElement> {
@@ -1107,6 +1310,7 @@ pub(super) fn overlay(
         return None;
     }
     let pick_owner = hero.clone();
+    let dismiss_owner = hero.clone();
     let crumb_owner = hero.clone();
     let actions = TriggerMenuActions::new(
         move |source, index, action, window, cx| {
@@ -1129,7 +1333,10 @@ pub(super) fn overlay(
                 let bottom = bounds.origin.y - px(MENU_GAP);
                 let max_height =
                     anchored_max_height(f32::from(bottom), MENU_MAX_HEIGHT, MENU_TOP_MARGIN);
-                let mut menu = render_trigger_menu(&model, &copy, actions, max_height, scroll, cx)?;
+                let menu = render_trigger_menu(&model, &copy, actions, max_height, scroll, cx)?;
+                // From the plus button, or a little up from the text.
+                let from = if plus { From::Pointer } else { From::Offset(0.0, 10.0) };
+                let mut menu = surface("trigger-menu", from, menu).into_any_element();
                 let size = menu.layout_as_root(
                     gpui::size(
                         gpui::AvailableSpace::Definite(bounds.size.width),
@@ -1141,19 +1348,132 @@ pub(super) fn overlay(
                 let origin = gpui::point(bounds.origin.x, bottom - size.height);
                 crate::diagnostics::set_trigger_menu_bounds(gpui::Bounds { origin, size });
                 menu.prepaint_at(origin, window, cx);
-                Some(menu)
+                Some((menu, gpui::Bounds { origin, size }))
             },
-            |_, menu, window, cx| {
-                if let Some(mut menu) = menu {
-                    menu.paint(window, cx);
-                }
+            move |card, menu, window, cx| {
+                let Some((mut menu, surface)) = menu else {
+                    return;
+                };
+                menu.paint(window, cx);
+                window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture
+                        && !surface.contains(&event.position)
+                        && !card.contains(&event.position)
+                    {
+                        let _ =
+                            dismiss_owner.update(cx, |hero, cx| hero.dismiss_trigger(window, cx));
+                    }
+                });
             },
         )
         .absolute()
         .left(px(0.0))
         .right(px(0.0))
         .top(px(0.0))
-        .h(px(0.0))
+        .bottom(px(0.0))
         .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        COMMAND_SOURCE_NAME, HostDescriptor, IMAGE_NAMES, SKETCH_NAMES, SkillCatalog, WireCommand,
+        replacement_bounds, starts_name,
+    };
+    use crate::app::Hero;
+
+    fn hero(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Hero>, &mut gpui::VisualTestContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        cx.add_window_view(|window, cx| Hero::new(window, cx))
+    }
+
+    #[gpui::test]
+    fn the_plus_menu_opens_with_the_commands_of_the_chat_before(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = hero(cx);
+        let named = |name: &str| WireCommand {
+            definition_id: None,
+            name: name.into(),
+            description: None,
+            input: None,
+        };
+        let names = |hero: &Hero| {
+            let group = &hero.trigger.state.groups[0];
+            assert_eq!(group.source, COMMAND_SOURCE_NAME);
+            (
+                group.status == dsh_client_ui_input_trigger::units::u141b::MenuGroupStatus::Ready,
+                group.items.iter().filter(|item| item.name.starts_with("test-")).map(|item| item.name.clone()).collect::<Vec<_>>(),
+            )
+        };
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| {
+                hero.turn.session = Some("new".into());
+                hero.trigger.commands = vec![HostDescriptor { name: "test-known".into(), ..Default::default() }];
+                hero.toggle_plus_menu(window, cx);
+                assert!(hero.trigger.open());
+                assert_eq!(names(hero), (true, vec!["test-known".to_owned()]), "no grey rows first");
+                hero.take_commands("other", Ok(vec![named("test-other")]), window, cx);
+                assert_eq!(names(hero).1, ["test-known"], "the answer for a chat left meanwhile");
+                hero.take_commands("new", Ok(vec![named("test-own")]), window, cx);
+                assert_eq!(names(hero), (true, vec!["test-own".to_owned()]));
+            })
+        });
+    }
+
+    #[gpui::test]
+    fn lists_that_went_out_of_date_while_they_were_read_are_read_again(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = hero(cx);
+        hero.update_in(cx, |hero, window, cx| {
+            hero.turn.session = Some("chat".into());
+            for forgotten in [true, false] {
+                hero.trigger.catalog_loading = true;
+                if forgotten {
+                    hero.trigger.forget_catalog();
+                }
+                hero.take_commands("chat", Ok(Vec::new()), window, cx);
+                hero.take_skills("chat".into(), Ok(SkillCatalog::default()), window, cx);
+                assert_eq!(hero.trigger.catalog_session.is_none(), forgotten);
+                assert!(!hero.trigger.catalog_loading && !hero.trigger.catalog_forgotten);
+            }
+        });
+    }
+
+    #[gpui::test]
+    fn the_plus_button_turns_while_the_chat_is_made(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = hero(cx);
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| {
+                hero.selected_workspace = Some("w".into());
+                hero.toggle_plus_menu(window, cx);
+                assert!(hero.turn.pending_plus_menu && !hero.trigger.open());
+                let facts = hero.composer.read(cx).facts().clone();
+                assert!(facts.command_menu_coming);
+                assert!(!facts.command_menu_open, "Enter still sends the draft");
+                hero.toggle_plus_menu(window, cx);
+                assert!(!hero.turn.pending_plus_menu, "a second press takes it back");
+                assert!(!hero.composer.read(cx).facts().command_menu_coming);
+            })
+        });
+    }
+
+    #[test]
+    fn the_image_row_follows_what_is_typed() {
+        let image = |query| starts_name(&IMAGE_NAMES, query);
+        assert!(image("") && image("IM") && image("生"));
+        assert!(!image("images") && !image("src"));
+        assert!(starts_name(&SKETCH_NAMES, "SK") && starts_name(&SKETCH_NAMES, "草"));
+        assert!(!starts_name(&SKETCH_NAMES, "sketches"));
+    }
+
+    #[test]
+    fn replacement_bounds_clamp_and_snap_stale_spans() {
+        assert_eq!(replacement_bounds("你好的", 1..2), 0..3);
+        assert_eq!(replacement_bounds("a😀b", 2..3), 1..5);
+        assert_eq!(replacement_bounds("ab", 1..99), 1..2);
+        assert_eq!(replacement_bounds("ab", 2..1), 2..2);
+    }
 }

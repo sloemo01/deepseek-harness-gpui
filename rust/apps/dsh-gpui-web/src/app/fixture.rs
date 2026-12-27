@@ -16,9 +16,7 @@ const LONG_TITLE: &str = "Investigate why the quarterly revenue report pipeline 
 
 /// Whether the page URL asks for the transcript fixture.
 pub(super) fn requested() -> bool {
-    web_sys::window()
-        .and_then(|window| window.location().search().ok())
-        .is_some_and(|search| search == "?fixture=transcript")
+    crate::platform::page_query() == "?fixture=transcript"
 }
 
 fn event(seq: i64, time: i64, kind: &str, data: Value) -> Value {
@@ -110,7 +108,7 @@ pub(super) fn session_summary(cwd: Option<String>) -> SessionSummary {
     serde_json::from_value(json!({
         "sessionId": SESSION_ID,
         "cwd": cwd,
-        "updatedAt": js_sys::Date::now() as i64,
+        "updatedAt": crate::platform::date_now() as i64,
         "projections": {"values": {"title": LONG_TITLE}},
     }))
     .expect("fixture session summary")
@@ -126,7 +124,7 @@ impl Hero {
         self.turn.expanded.insert("seq:2:0:steps:0".to_owned());
         self.turn.expanded.insert("turn:2".to_owned());
         self.turn.expanded.insert("turn:2:trigger".to_owned());
-        self.receive_session(snapshot(js_sys::Date::now() as i64), window, cx);
+        self.receive_session(snapshot(crate::platform::date_now() as i64), window, cx);
         self.publish_sessions(window, cx);
     }
 }

@@ -2,9 +2,10 @@
 //!
 //! The inventory is deliberately data-only and static: lookup adds no heap
 //! allocation, network access, package inspection, or background work to boot.
-//! Rows enter this list only as an intentional compatibility admission. A
-//! first-party row absent from both the native factory registry and this list
-//! fails closed instead of silently reaching Node.
+//! Rows enter this list only as an intentional compatibility admission. The
+//! tests hold every row a shipped profile composes to the native factory
+//! registry or this list. A plugin the user adds is not held to it: it runs
+//! from its installed package.
 
 use crate::units::u093a::Composition;
 use dsh_vendor_loader::units::u101b::Registry;
@@ -18,7 +19,104 @@ pub struct LegacyAdmission {
 
 /// Exact legacy admissions covering rows present in shipped composition data.
 /// Linear lookup over this small static table is allocation-free and bounded.
+///
+/// The table describes the **default** wiring. A row listed here whose native
+/// factory lives in an opt-in port batch (`super::port`) runs from its legacy
+/// module while that batch is not bound; a registered factory always wins,
+/// because `dsh_vendor_loader::units::u101b::activation::resolve` consults the
+/// native registry before the legacy resolver. The overlap is therefore
+/// intentional: `register_builtin_factories_without_ports` binds no port-batch
+/// row, and every admission must be satisfiable in that wiring. Deleting an
+/// entry here without binding the row natively everywhere makes shipped
+/// presets fail to compose (the resolver fails closed on a first-party row
+/// with neither).
 pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-computer-use",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-cua",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    // On macOS `computer_use_factory` always binds this row.
+    #[cfg(not(target_os = "macos"))]
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-cua-macos",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-cua-macos",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-auto-review",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-cot-translation",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-forge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-stats",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge-github",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge-session",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-forge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-inspector",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-session-inspector",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-tool-worktree",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-translator",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-worktree",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-forge-gitlab",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-session-title-all-prompts-llm",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-skill-badge",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-liveshare",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-session-search",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
     LegacyAdmission {
         name: "@deepseek-ai/cordis-plugin-timer",
         reason: "third-party Cordis timer package; retained at the compatibility boundary until a native timer service exists",
@@ -33,10 +131,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-agent-instructions",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-agent-team",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -288,6 +382,10 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "web client module compatibility admission pending native frontend composition",
     },
     LegacyAdmission {
+        name: "@deepseek-ai/dsh-client-ui-responsive",
+        reason: "web client module compatibility admission pending native frontend composition",
+    },
+    LegacyAdmission {
         name: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
         reason: "web client module compatibility admission pending native frontend composition",
     },
@@ -337,10 +435,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-command-feedback",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-compaction-image-offload",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -402,10 +496,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     LegacyAdmission {
         name: "@deepseek-ai/dsh-hmr",
         reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-host-directory-picker-auto",
-        reason: "host integration compatibility admission pending its owning migration unit",
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-host-open-in-app",
@@ -556,10 +646,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-tool-agent-team",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-ask-user",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -594,6 +680,26 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-pwsh-persistent",
         reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-speech-to-text",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-speech-to-text-sensevoice",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-api-speech-to-text",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-experimental-client-ui-voice-input",
+        reason: "experimental voice input plugin; runs from its JS package through the bridge",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-tool-ralph",
+        reason: "experimental ralph loop tool that third-party presets compose; runs from its JS package through the bridge",
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-schedule",
@@ -677,6 +783,30 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-workspace-changes",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-cua-mcp",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-deepseek-chat-import",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-terminal-panel",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-timeline",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-tool-session-query",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
+        name: "@deepseek-ai/dsh-tool-terminal",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
 ];
@@ -836,10 +966,13 @@ mod tests {
         }
     }
 
+    /// The default wiring (ports unbound) must leave every admitted row to the
+    /// legacy resolver. If one of them also binds here, the admission is dead
+    /// weight and the row's legacy path is no longer exercised.
     #[test]
-    fn native_factories_are_never_legacy_admissions() {
+    fn default_wiring_never_binds_an_admitted_row() {
         let mut registry = Registry::default();
-        super::super::register_builtin_factories(&mut registry);
+        super::super::register_builtin_factories_without_ports(&mut registry);
         for admission in EXPLICIT_LEGACY_ADMISSIONS {
             assert!(
                 !registry.has_native(admission.name),
@@ -855,11 +988,187 @@ mod tests {
         }
     }
 
+    /// Binding the opt-in port batches may only shadow an admission with a row
+    /// from those batches. Any other overlap would mean a factory outside
+    /// `port::register_all` duplicates a compatibility admission.
+    #[test]
+    fn only_opt_in_port_rows_may_shadow_an_admission() {
+        let mut registry = Registry::default();
+        super::super::register_builtin_factories(&mut registry);
+        let ported = super::super::port::batch_rows();
+        for admission in EXPLICIT_LEGACY_ADMISSIONS {
+            if registry.has_native(admission.name) {
+                assert!(
+                    ported.contains(&admission.name),
+                    "{} is natively bound outside the port batches yet legacy-admitted",
+                    admission.name
+                );
+            }
+        }
+    }
+
+    /// Every first-party row a shipped profile composes must resolve in the
+    /// default wiring. These rows are the *providers* the presets wait for
+    /// (`fs`, `workingDirectory`, `skills`, `web`, `userQuestions`): when one
+    /// fails closed its service never exists and every preset reports
+    /// "Agent preset <id> is unavailable".
+    #[test]
+    fn shipped_profile_rows_resolve_in_the_default_wiring() {
+        use crate::units::u093a::{ComposeProfile, Platform, compose_profile};
+
+        // Rows the embedding Host binds itself, outside this crate's
+        // composition root: `@deepseek-ai/dsh-plugin-manager` and its `/tools`
+        // row in `apps/dsh/src/runtime_boot.rs::register_native_factories` and
+        // in `apps/web/src/bin/dsh-web.rs`, and the Agent preset registry that
+        // `register_presets` installs with its mounter once the profile exists.
+        const HOST_BOUND: [&str; 3] = [
+            "@deepseek-ai/dsh-plugin-manager",
+            "@deepseek-ai/dsh-plugin-manager/tools",
+            "@deepseek-ai/dsh-agent-preset-registry",
+        ];
+
+        fn unresolved(
+            values: &[dsh_prelude::serde_json::Value],
+            registry: &Registry,
+            missing: &mut Vec<String>,
+        ) {
+            for value in values {
+                let Some(name) = value["name"].as_str() else {
+                    continue;
+                };
+                if value["group"].as_bool() == Some(true) {
+                    if let Some(children) = value["config"].as_array() {
+                        unresolved(children, registry, missing);
+                    }
+                    continue;
+                }
+                if name.starts_with("@deepseek-ai/")
+                    && !registry.has_native(name)
+                    && legacy_admission(name).is_none()
+                    && !HOST_BOUND.contains(&name)
+                {
+                    missing.push(name.to_owned());
+                }
+            }
+        }
+
+        for profile in ["web", "headless", "sdk", "sdk-minimal", "acp"] {
+            let home = std::env::temp_dir().join(format!(
+                "dsh-inventory-{}-{}",
+                profile,
+                std::process::id()
+            ));
+            let composition = compose_profile(ComposeProfile {
+                name: profile,
+                home: &home,
+                install_directory: &home,
+                cwd: &home,
+                overlays: &[],
+                default_only: false,
+                platform: Platform::current(),
+                admission: None,
+            })
+            .expect("compose shipped profile");
+            let mut registry = Registry::default();
+            super::super::register_builtin_factories_without_ports(&mut registry);
+            let mut missing = Vec::new();
+            unresolved(&composition.tree.entries, &registry, &mut missing);
+            std::fs::remove_dir_all(&home).ok();
+            assert!(
+                missing.is_empty(),
+                "{profile}: rows with neither a native factory nor a legacy admission: {missing:?}"
+            );
+        }
+    }
+
+    /// Every row a shipped preset composes must resolve in the default wiring,
+    /// which is what a fresh desktop or Web launch uses. A first-party row with
+    /// neither a native factory nor an admission fails closed, so its services
+    /// never exist and `session/create` reports the preset as unavailable
+    /// instead of loading it.
+    #[test]
+    fn shipped_preset_rows_resolve_in_the_default_wiring() {
+        use dsh_cordis::js_bridge::parse_entry_yaml;
+        use dsh_prelude::serde_json::Value;
+
+        // Shipped preset documents. A preset the package adds later (the
+        // oracle's creator mode, for example) must join this table so its rows
+        // are covered too.
+        const PRESETS: [(&str, &str); 3] = [
+            (
+                "standard",
+                include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../../packages/bundle/web-app/presets/standard.patch.yml"
+                )),
+            ),
+            (
+                "ptc",
+                include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../../packages/bundle/web-app/presets/ptc.patch.yml"
+                )),
+            ),
+            (
+                "minimal",
+                include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../../packages/bundle/web-app/presets/minimal.patch.yml"
+                )),
+            ),
+        ];
+        // Rows the embedding Host binds in `apps/dsh/src/runtime_boot.rs`
+        // (`register_native_factories`), outside this crate's composition root.
+        const HOST_BOUND: [&str; 2] = [
+            "@deepseek-ai/dsh-plugin-manager",
+            "@deepseek-ai/dsh-plugin-manager/tools",
+        ];
+
+        fn collect(value: &Value, rows: &mut Vec<String>) {
+            match value {
+                Value::Array(items) => items.iter().for_each(|item| collect(item, rows)),
+                Value::Object(object) => {
+                    let disabled = object.get("disabled").is_some_and(|value| value == &Value::Bool(true));
+                    if let Some(name) = object.get("name").and_then(Value::as_str)
+                        && object.contains_key("id")
+                        && !disabled
+                        && name.starts_with("@deepseek-ai/")
+                    {
+                        rows.push(name.to_owned());
+                    }
+                    object.values().for_each(|child| collect(child, rows));
+                }
+                _ => {}
+            }
+        }
+
+        let mut registry = Registry::default();
+        super::super::register_builtin_factories_without_ports(&mut registry);
+        for (preset, document) in PRESETS {
+            let parsed = parse_entry_yaml(document)
+                .unwrap_or_else(|error| panic!("{preset}: {error}"))
+                .unwrap_or_else(|| panic!("{preset}: patch document is empty"));
+            let mut rows = Vec::new();
+            collect(&parsed, &mut rows);
+            assert!(!rows.is_empty(), "{preset}: no rows in its patch document");
+            for name in rows {
+                assert!(
+                    registry.has_native(&name)
+                        || legacy_admission(&name).is_some()
+                        || HOST_BOUND.contains(&name.as_str()),
+                    "{preset}: {name} has neither a native factory nor a legacy admission"
+                );
+            }
+        }
+    }
+
     #[test]
     fn legacy_inventory_is_exact_and_explicit() {
         let admitted = legacy_admission("@deepseek-ai/dsh-acp").expect("admission");
         assert!(admitted.reason.contains("compatibility admission"));
         assert!(legacy_admission("@deepseek-ai/dsh-not-a-product-row").is_none());
+        // Third-party presets (StudyMate's learning mode) compose the ralph tool.
+        assert!(legacy_admission("@deepseek-ai/dsh-tool-ralph").is_some());
     }
 
     #[test]

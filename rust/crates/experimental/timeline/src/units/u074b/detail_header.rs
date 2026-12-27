@@ -56,9 +56,9 @@ pub fn render_detail_header(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(px(14.0))
+                .text_size(px(13.65))
                 .line_height(px(21.0))
-                .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
+                .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                 .text_color(p.alias_label_primary)
                 .child(title),
         )

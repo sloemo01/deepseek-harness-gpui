@@ -470,6 +470,7 @@ mod tests {
             config: dsh_prelude::serde_json::json!({"provider":"test","model":"test"}),
             system: system.to_string(),
             tools,
+            sections: None,
         }
     }
 
@@ -569,6 +570,8 @@ mod tests {
                 time: 20.0,
                 kind: crate::units::u132b::contract::RequestPromptChangeKind::Initial,
                 previous: None,
+                rebuilt: false,
+                message: None,
             }),
             location: contribution(
                 "x",

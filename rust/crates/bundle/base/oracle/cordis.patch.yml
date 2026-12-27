@@ -144,6 +144,9 @@
       config:
         root: !!js dshHomePath('sessions')
 
+    - id: session-data-persisted
+      name: '@deepseek-ai/dsh-session-data-persisted'
+
     # Durable image bytes live outside the append-only session log. Messages
     # keep content-addressed references that this shared backend resolves for
     # provider requests and authorized history reads.
@@ -172,6 +175,10 @@
 
     - id: session-projection
       name: '@deepseek-ai/dsh-session-projection'
+
+    - id: agent-preset-registry
+      name: '@deepseek-ai/dsh-agent-preset-registry'
+      disabled: true
 
     # Durable KV storage: the storage hub, the json backend, and the
     # schema-validated domain form over them. Session-layer persistence (the
@@ -301,9 +308,6 @@
 
     - id: tool-fs
       name: '@deepseek-ai/dsh-tool-fs'
-      config:
-        # Set false to drop the apply_patch tool beside edit.
-        applyPatch: false
 
     - id: tool-fs-search
       name: '@deepseek-ai/dsh-tool-fs-search'
@@ -527,11 +531,11 @@
     - id: tools
       name: '@deepseek-ai/dsh-tools'
 
-    - id: tool-executor-native
-      name: '@deepseek-ai/dsh-tool-executor-native'
+    - id: tool-registry-native
+      name: '@deepseek-ai/dsh-tool-registry-native'
 
-    - id: tool-executor-ptc
-      name: '@deepseek-ai/dsh-tool-executor-ptc'
+    - id: tool-registry-ptc
+      name: '@deepseek-ai/dsh-tool-registry-ptc'
       disabled: true
 
     # The deployment persona is a deployment choice; plan-mode and tool plugins own

@@ -272,7 +272,7 @@ fn summary_markdown_text(nodes: &[dsh_ui_prelude::markdown::MarkdownNode]) -> St
     fn walk(node: &dsh_ui_prelude::markdown::MarkdownNode, out: &mut String) {
         use dsh_ui_prelude::markdown::MarkdownKind;
         match &node.kind {
-            MarkdownKind::Text(text) => out.push_str(text),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.push_str(text),
             MarkdownKind::InlineCode(code) => out.push_str(code),
             MarkdownKind::CodeBlock { text, .. } => out.push_str(text),
             MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push('\n'),

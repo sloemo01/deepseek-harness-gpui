@@ -1,12 +1,14 @@
 //! Plugin/runtime compatibility evaluation and profile-local exemptions.
 
 use regex::Regex;
-use semver::{Version, VersionReq};
+use semver::Version;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+
+use super::npm_semver::satisfies_include_prerelease;
 
 /// Independent profile metadata; neither package manifests nor Cordis patches carry grants.
 pub const PROFILE_COMPATIBILITY_FILENAME: &str = "compatibility.json";
@@ -53,139 +55,49 @@ fn identity_field(manifest: &Map<String, Value>, field: &str) -> Result<String, 
 }
 
 /// Runtime version compatibility uses npm's `includePrerelease: true` mode.
-/// The semver crate implements Cargo-only requirement syntax, while plugin
-/// manifests carry npm ranges (`||`, whitespace comparator sets, wildcards).
-fn satisfies(runtime_version: &str, range: &str) -> bool {
-    let Ok(version) = Version::parse(runtime_version) else {
-        return false;
-    };
-    range
-        .split("||")
-        .any(|alternative| satisfies_set(&version, alternative))
-}
-
-fn parse_npm_version(text: &str) -> Option<(Version, usize, bool)> {
-    let text = text.trim().trim_start_matches('v');
-    let (core_pre, _) = text.split_once('+').unwrap_or((text, ""));
-    let (core, pre) = core_pre.split_once('-').unwrap_or((core_pre, ""));
-    let parts: Vec<&str> = core.split('.').collect();
-    if parts.is_empty() || parts.len() > 3 {
-        return None;
-    }
-    let mut numbers = [0_u64; 3];
-    let mut specified = parts.len();
-    let mut wildcard = false;
-    for (index, part) in parts.iter().enumerate() {
-        if matches!(*part, "*" | "x" | "X") || part.is_empty() {
-            specified = index;
-            wildcard = true;
-            break;
-        }
-        numbers[index] = part.parse().ok()?;
-    }
-    if pre.is_empty() {
-        Some((
-            Version::new(numbers[0], numbers[1], numbers[2]),
-            specified,
-            wildcard,
-        ))
-    } else {
-        let mut version = Version::new(numbers[0], numbers[1], numbers[2]);
-        version.pre = semver::Prerelease::new(pre).ok()?;
-        Some((version, specified, wildcard))
-    }
-}
-
-fn compare(version: &Version, comparator: &Version) -> std::cmp::Ordering {
-    version.cmp(comparator)
-}
-
-fn upper_for_caret(base: &Version) -> Version {
-    if base.major > 0 {
-        Version::new(base.major + 1, 0, 0)
-    } else if base.minor > 0 {
-        Version::new(0, base.minor + 1, 0)
-    } else {
-        Version::new(0, 0, base.patch + 1)
-    }
-}
-
-fn upper_for_partial(base: &Version, specified: usize) -> Version {
-    match specified {
-        0 => Version::new(u64::MAX, u64::MAX, u64::MAX),
-        1 => Version::new(base.major + 1, 0, 0),
-        2 => Version::new(base.major, base.minor + 1, 0),
-        _ => Version::new(base.major, base.minor, base.patch + 1),
-    }
-}
-
-fn comparator_matches(version: &Version, text: &str) -> bool {
-    let text = text.trim();
-    if text.is_empty() || matches!(text, "*" | "x" | "X") {
-        return true;
-    }
-    let (operator, rest) = if let Some(rest) = text.strip_prefix(">=") {
-        (">=", rest)
-    } else if let Some(rest) = text.strip_prefix("<=") {
-        ("<=", rest)
-    } else if let Some(rest) = text.strip_prefix('>') {
-        (">", rest)
-    } else if let Some(rest) = text.strip_prefix('<') {
-        ("<", rest)
-    } else if let Some(rest) = text.strip_prefix('=') {
-        ("=", rest)
-    } else if let Some(rest) = text.strip_prefix('^') {
-        ("^", rest)
-    } else if let Some(rest) = text.strip_prefix('~') {
-        ("~", rest)
-    } else {
-        ("", text)
-    };
-    let Some((base, specified, wildcard)) = parse_npm_version(rest) else {
-        return false;
-    };
-    match operator {
-        ">=" => compare(version, &base) != std::cmp::Ordering::Less,
-        "<=" => compare(version, &base) != std::cmp::Ordering::Greater,
-        ">" => compare(version, &base) == std::cmp::Ordering::Greater,
-        "<" => compare(version, &base) == std::cmp::Ordering::Less,
-        "^" => {
-            compare(version, &base) != std::cmp::Ordering::Less
-                && compare(version, &upper_for_caret(&base)) == std::cmp::Ordering::Less
-        }
-        "~" => {
-            compare(version, &base) != std::cmp::Ordering::Less
-                && compare(version, &Version::new(base.major, base.minor + 1, 0))
-                    == std::cmp::Ordering::Less
-        }
-        "=" => compare(version, &base) == std::cmp::Ordering::Equal,
-        _ => {
-            if wildcard || specified < 3 {
-                compare(version, &base) != std::cmp::Ordering::Less
-                    && compare(version, &upper_for_partial(&base, specified))
-                        == std::cmp::Ordering::Less
-            } else {
-                compare(version, &base) == std::cmp::Ordering::Equal
-            }
-        }
-    }
-}
-
-fn satisfies_set(version: &Version, set: &str) -> bool {
-    let comparators: Vec<&str> = set.split_whitespace().collect();
-    !comparators.is_empty()
-        && comparators
-            .iter()
-            .all(|text| comparator_matches(version, text))
-}
-
-/// Runtime version published by the TypeScript oracle package. Release
-/// embedders can override the value explicitly without weakening the default.
+/// Version of the TypeScript `dsh` package the installation ships, which
+/// plugin `engines.dsh` ranges and peer pins are checked against.
+/// `DSH_RUNTIME_VERSION` overrides it; otherwise the installation's
+/// `node_modules/@deepseek-ai/dsh/package.json` decides, so the binary
+/// accepts exactly the plugin release installed beside it.
 pub fn dsh_runtime_version() -> String {
-    std::env::var("DSH_RUNTIME_VERSION")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "0.2.3-alpha.2".to_owned())
+    static INSTALLED: OnceLock<Option<String>> = OnceLock::new();
+    resolve_runtime_version(std::env::var("DSH_RUNTIME_VERSION").ok(), || {
+        INSTALLED.get_or_init(installed_runtime_version).clone()
+    })
+}
+
+fn resolve_runtime_version(explicit: Option<String>, installed: impl FnOnce() -> Option<String>) -> String {
+    explicit.filter(|value| !value.trim().is_empty())
+        .or_else(installed)
+        .unwrap_or_else(|| DEFAULT_RUNTIME_VERSION.to_owned())
+}
+
+/// The release the native build targets, for an installation with no
+/// readable `dsh` package.
+pub const DEFAULT_RUNTIME_VERSION: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../VERSION")).trim_ascii();
+
+fn installed_runtime_version() -> Option<String> {
+    let mut anchors: Vec<PathBuf> = ["DSH_DESKTOP_RUNTIME_DIR", "DSH_RUNTIME_DIR", "DSH_INSTALL_DIR"]
+        .iter()
+        .filter_map(|name| std::env::var_os(name).filter(|value| !value.is_empty()))
+        .map(PathBuf::from)
+        .collect();
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1) {
+            anchors.push(ancestor.to_path_buf());
+            anchors.push(ancestor.join("Resources"));
+        }
+    }
+    anchors.iter().find_map(|anchor| package_version(anchor))
+}
+
+fn package_version(anchor: &Path) -> Option<String> {
+    let text = fs::read_to_string(anchor.join("node_modules/@deepseek-ai/dsh/package.json")).ok()?;
+    let manifest: Value = serde_json::from_str(&text).ok()?;
+    let version = manifest.get("version")?.as_str()?.trim();
+    Version::parse(version).ok().map(|_| version.to_owned())
 }
 
 fn unmet_requirements(
@@ -198,7 +110,7 @@ fn unmet_requirements(
             let Some(range) = range_value.as_str() else {
                 return Err("Plugin manifest engines.dsh must be a string".into());
             };
-            return Ok(if satisfies(runtime_version, range) {
+            return Ok(if satisfies_include_prerelease(runtime_version, range) {
                 BTreeMap::new()
             } else {
                 [("engines.dsh".to_owned(), range.to_owned())]
@@ -227,7 +139,7 @@ fn unmet_requirements(
         } else {
             range
         };
-        if !satisfies(runtime_version, requirement) {
+        if !satisfies_include_prerelease(runtime_version, requirement) {
             unmet.insert(name.clone(), range.to_owned());
         }
     }
@@ -481,6 +393,31 @@ mod tests {
     }
 
     #[test]
+    fn native_release_fallback_keeps_override_and_installation_precedence() {
+        let fallback = resolve_runtime_version(None, || None);
+        assert_eq!(fallback, "0.3.0-rc.4");
+        let manifest = json!({"name":"fixture","version":"1.0.0","engines":{"dsh":"0.3.0-rc.4"}});
+        assert!(evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), &fallback).unwrap().is_none());
+        let installed = resolve_runtime_version(Some("  ".into()), || Some("0.2.3".into()));
+        assert_eq!(installed, "0.2.3");
+        assert!(evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), &installed).unwrap().is_some());
+        assert_eq!(resolve_runtime_version(Some("1.0.0".into()), || unreachable!()), "1.0.0");
+    }
+
+    #[test]
+    fn the_installed_dsh_package_names_the_runtime_version() {
+        let root = std::env::temp_dir().join(format!("dsh-runtime-version-{}", std::process::id()));
+        let package = root.join("node_modules/@deepseek-ai/dsh");
+        fs::create_dir_all(&package).unwrap();
+        assert_eq!(package_version(&root), None);
+        fs::write(package.join("package.json"), r#"{"name":"@deepseek-ai/dsh","version":"0.2.3-alpha.2"}"#).unwrap();
+        assert_eq!(package_version(&root).as_deref(), Some("0.2.3-alpha.2"));
+        fs::write(package.join("package.json"), r#"{"version":"not a version"}"#).unwrap();
+        assert_eq!(package_version(&root), None);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn engines_dsh_decides_alone() {
         let manifest = json!({"name":"x","version":"1.0.0","engines":{"dsh":"^1.0.0"},"peerDependencies":{"@deepseek-ai/dsh":"^99.0.0"}});
         assert!(
@@ -492,6 +429,19 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(issue.requirements["engines.dsh"], "^1.0.0");
+    }
+
+    #[test]
+    fn a_range_ends_before_the_prereleases_of_the_next_version() {
+        let fits = |range: &str| {
+            let manifest = json!({"name":"x","version":"1.0.0","peerDependencies":{"@deepseek-ai/dsh-credentials":range}});
+            evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), "0.3.0-rc.4").unwrap().is_none()
+        };
+        assert!(!fits("^0.2.1-rc.2"));
+        assert!(!fits("^0.3.0"));
+        assert!(fits("0.3.x"));
+        assert!(fits(">= 0.2.0"));
+        assert!(fits("workspace:^"));
     }
 
     #[test]

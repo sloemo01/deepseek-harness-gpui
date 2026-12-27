@@ -1,7 +1,7 @@
 //! Rust migration crate for `packages/experimental/worktree`.
 //!
-//! Implementation ownership during the migration is split by generated unit
-//! directories. Integration passes are expected to replace this compatibility
-//! layout with idiomatic crate modules after the behavior is available.
+//! The Git, path and process behavior lives in [`units::u079b`]; [`plugin`] is the
+//! Cordis face that publishes it as the `worktrees` service.
 
+pub mod plugin;
 pub mod units;

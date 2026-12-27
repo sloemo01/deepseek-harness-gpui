@@ -170,14 +170,22 @@ pub fn render_report_details(
     }
 
     if !report.children.is_empty() {
-        let mut child_rows = div().flex().flex_col().gap(px(4.0));
+        // rc.3 `.timeline-report-list`: a grid of level-tinted rows.
+        let mut child_rows = div().flex().flex_col().gap(px(8.0)).mt(px(8.0));
         if children_open {
             for id in &report.children {
                 let Some(child) = view.reports.iter().find(|item| item.id == *id) else {
                     continue;
                 };
-                let child_color = report_level_color(child.level, cx);
+                let level: gpui::Hsla = report_level_color(child.level, cx).into();
+                let base: gpui::Hsla = p.alias_bg_base.into();
+                let border: gpui::Hsla = p.alias_border_l1.into();
+                let rest = base.blend(level.opacity(0.06));
+                let hover = base.blend(level.opacity(0.12));
                 let first = child.summary.progress.first().cloned().unwrap_or_default();
+                let duration = crate::units::u053b::periods::format_duration(
+                    (child.end - child.start).max(0.0),
+                );
                 let id = id.clone();
                 let open = open_report.clone();
                 child_rows = child_rows.child(
@@ -185,17 +193,35 @@ pub fn render_report_details(
                         .id(dsh_ui_prelude::gpui::SharedString::from(format!(
                             "timeline-report-link:{id}"
                         )))
+                        .relative()
                         .flex()
                         .items_center()
-                        .gap(px(6.0))
+                        .gap(px(8.0))
                         .w_full()
-                        .px(px(6.0))
-                        .py(px(4.0))
-                        .rounded(px(6.0))
+                        .min_w_0()
+                        .min_h(px(38.0))
+                        .py(px(8.0))
+                        .pl(px(13.0))
+                        .pr(px(10.0))
+                        .overflow_hidden()
+                        .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+                        .border(px(0.5))
+                        .border_color(border.blend(level.opacity(0.3)))
+                        .bg(rest)
                         .cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .hover(move |style| style.bg(hover))
                         .on_click(move |_, window, cx| open(id.clone(), window, cx))
-                        .child(div().size(px(6.0)).rounded_full().bg(child_color))
+                        // `border-inline-start: 3px solid var(--timeline-level)`
+                        .child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top_0()
+                                .bottom_0()
+                                .w(px(3.0))
+                                .bg(level),
+                        )
+                        .child(div().flex_none().size(px(6.0)).rounded_full().bg(level))
                         .child(
                             div()
                                 .flex_1()
@@ -204,13 +230,24 @@ pub fn render_report_details(
                                 .whitespace_nowrap()
                                 .text_ellipsis()
                                 .child(first),
+                        )
+                        .child(div().flex_none().child(duration))
+                        .child(
+                            dsh_ui_prelude::icon("chevron-right-outline")
+                                .size(14.0)
+                                .color(p.alias_label_secondary),
                         ),
                 );
             }
         }
+        // rc.3 `.timeline-report-children`: separated from the summary by a hairline.
         scroll = scroll.child(
             div()
                 .mt(px(16.0))
+                .pt(px(10.0))
+                .min_w_0()
+                .border_t(px(0.5))
+                .border_color(p.alias_border_l1)
                 .child(
                     div()
                         .id("timeline-report-children-toggle")
@@ -218,8 +255,16 @@ pub fn render_report_details(
                         .items_center()
                         .gap(px(6.0))
                         .min_h(px(30.0))
+                        .px(px(6.0))
+                        .py(px(4.0))
+                        .rounded(px(dsh_ui_prelude::metrics::radius::MD))
                         .cursor_pointer()
                         .text_color(p.alias_label_secondary)
+                        .hover(move |style| {
+                            style
+                                .text_color(p.alias_label_primary)
+                                .bg(p.alias_interactive_bg_hover)
+                        })
                         .on_click(move |_, window, cx| toggle_children(!children_open, window, cx))
                         .child(format!(
                             "{} · {}",
@@ -242,8 +287,7 @@ pub fn render_report_details(
         .gap(px(8.0))
         .pt(px(12.0))
         .border_t(px(0.5))
-        .border_color(p.alias_border_l1)
-        .bg(p.alias_bg_base);
+        .border_color(p.alias_border_l1);
     if let Some(editor) = slots.annotation_editor {
         footer = footer.child(editor);
     }
@@ -291,7 +335,7 @@ mod tests {
             start: 0.0,
             end: 3_600_000.0,
             created_at: None,
-            policy: "period:3600000".into(),
+            policy: "[3600000]".into(),
             children: vec![],
             source: ReportSource::Model,
             tool_count: 3,

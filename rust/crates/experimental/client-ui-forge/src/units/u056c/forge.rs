@@ -150,7 +150,7 @@ pub struct ChangeRequestSnapshot {
     pub head_sha: String,
     #[serde(rename = "baseBranch")]
     pub base_branch: String,
-    #[serde(rename = "baseSha")]
+    #[serde(rename = "baseSha", default, skip_serializing_if = "Option::is_none")]
     pub base_sha: Option<String>,
     pub additions: u64,
     pub deletions: u64,

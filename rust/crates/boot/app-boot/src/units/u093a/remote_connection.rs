@@ -188,6 +188,7 @@ fn deployment(webserver: &WebServer, root: &Url) -> (&'static str, bool) {
             ],
             signal: None,
             socket_destroyed: false,
+            remote_addr: None,
         },
         &WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
     );

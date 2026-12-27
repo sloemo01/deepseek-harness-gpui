@@ -17,6 +17,7 @@ use super::{
     identity::get_or_create_anonymous_user_id,
     otlp::InstrumentationScope,
     reporter::{SessionLogOptions, SessionLogRecord, SessionLogReporter},
+    rules::{self, RecordRules},
     types::{
         CanonicalSession, Config, DEFAULT_TELEMETRY_MODE, FeedbackCommittedInspection,
         PassThroughRedactor, RecordRedactor, SessionTelemetryChannel, SessionTelemetryMode,
@@ -77,6 +78,8 @@ pub const APP_IDENTITY: AppIdentity = AppIdentity {
 pub struct OpenTelemetryBackendDependencies {
     pub logger: Arc<dyn TelemetryLogger>,
     pub redactor: Arc<dyn RecordRedactor>,
+    /// The plugins' `session-telemetry/record` rules, asked before a record is queued.
+    pub rules: Option<Arc<dyn RecordRules>>,
     /// Harness-home-scoped anonymous user id provider.
     pub anonymous_user_id: Arc<dyn Fn() -> String + Send + Sync>,
     pub app_identity: AppIdentity,
@@ -89,6 +92,7 @@ impl Default for OpenTelemetryBackendDependencies {
         Self {
             logger: Arc::new(TracingTelemetryLogger),
             redactor: Arc::new(PassThroughRedactor),
+            rules: None,
             anonymous_user_id: Arc::new(get_or_create_anonymous_user_id),
             app_identity: APP_IDENTITY,
             scope_version: ORACLE_PACKAGE_VERSION.to_owned(),
@@ -140,6 +144,9 @@ struct BackendInner {
     shutdown_timeout_millis: f64,
     logger: Arc<dyn TelemetryLogger>,
     redactor: Arc<dyn RecordRedactor>,
+    rules: Option<Arc<dyn RecordRules>>,
+    /// The last batch the plugins are asked about; each waits for the one before.
+    asking: Mutex<Option<dsh_prelude::tokio::task::JoinHandle<()>>>,
     handoff_cursors: Mutex<HashMap<u64, i64>>,
     capture_mutex: Mutex<()>,
 }
@@ -180,6 +187,8 @@ impl OpenTelemetrySessionBackend {
                     shutdown_timeout_millis: DEFAULT_SHUTDOWN_TIMEOUT_MILLIS as f64,
                     logger: dependencies.logger,
                     redactor: dependencies.redactor,
+                    rules: dependencies.rules.clone(),
+                    asking: Mutex::new(None),
                     handoff_cursors: Mutex::new(HashMap::new()),
                     capture_mutex: Mutex::new(()),
                 }),
@@ -278,6 +287,8 @@ impl OpenTelemetrySessionBackend {
                 shutdown_timeout_millis,
                 logger: dependencies.logger,
                 redactor: dependencies.redactor,
+                rules: dependencies.rules.clone(),
+                asking: Mutex::new(None),
                 handoff_cursors: Mutex::new(HashMap::new()),
                 capture_mutex: Mutex::new(()),
             }),
@@ -346,6 +357,8 @@ impl OpenTelemetrySessionBackend {
             // This backend composes the coordinator with `includeHistory: true`.
             .unwrap_or(-1);
         let from_seq = if cursor < 0 { 0 } else { cursor as u64 + 1 };
+        let rules = self.inner.rules.clone().filter(|rules| rules.any());
+        let mut asked = Vec::new();
         for event in session.snapshot_events_from(from_seq) {
             if let Some(through) = through_seq
                 && event.seq.get() > through
@@ -353,7 +366,12 @@ impl OpenTelemetrySessionBackend {
                 break;
             }
             match self.capture_event(session, &event) {
-                Ok(()) => {
+                Ok(record) => {
+                    if rules.is_some() {
+                        asked.push(record);
+                    } else {
+                        self.enqueue(record);
+                    }
                     self.inner
                         .handoff_cursors
                         .lock()
@@ -367,13 +385,18 @@ impl OpenTelemetrySessionBackend {
                 }
             }
         }
+        if let Some(rules) = rules
+            && !asked.is_empty()
+        {
+            self.ask_rules(rules, asked);
+        }
     }
 
     fn capture_event(
         &self,
         session: &dyn CanonicalSession,
         event: &EventEnvelope,
-    ) -> Result<(), String> {
+    ) -> Result<SessionTelemetryRecord, String> {
         let mut envelope_value = dsh_prelude::serde_json::to_value(event)
             .map_err(|error| format!("session envelope serialization failed: {error}"))?;
         if let Some(object) = envelope_value.as_object_mut() {
@@ -425,11 +448,32 @@ impl OpenTelemetrySessionBackend {
             time: event.time,
             severity: severity_of(event),
             attributes,
-            body: event.data.clone(),
+            body: event.data.clone().into(),
         };
         let redacted = self.inner.redactor.redact(record)?;
-        self.enqueue(redacted);
-        Ok(())
+        Ok(redacted)
+    }
+
+    /// Queue what the plugins let through, after everything asked about before.
+    fn ask_rules(&self, rules: Arc<dyn RecordRules>, records: Vec<SessionTelemetryRecord>) {
+        let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() else {
+            self.inner.logger.warn("Session log records withheld: the plugins could not be asked");
+            return;
+        };
+        let mut asking = self.inner.asking.lock().expect("session telemetry rules poisoned");
+        let before = asking.take();
+        let backend = self.clone();
+        *asking = Some(runtime.spawn(async move {
+            if let Some(before) = before {
+                let _ = before.await;
+            }
+            for answer in rules.apply(records).await {
+                match answer {
+                    Ok(record) => backend.enqueue(record),
+                    Err(error) => backend.inner.logger.warn(&format!("telemetry: capture step failed: {error}")),
+                }
+            }
+        }));
     }
 
     /// Private sink used only after canonical feedback authorization.
@@ -462,14 +506,23 @@ impl OpenTelemetrySessionBackend {
         let Some(reporter) = &self.inner.reporter else {
             return Ok(());
         };
+        let mut asking = self.inner.asking.lock().expect("session telemetry rules poisoned").take();
         let outcome = dsh_prelude::tokio::time::timeout(
             Duration::from_secs_f64(self.inner.shutdown_timeout_millis / 1000.0),
-            reporter.shutdown(),
+            async {
+                if let Some(asking) = asking.as_mut() {
+                    let _ = asking.await;
+                }
+                reporter.shutdown().await;
+            },
         )
         .await;
         match outcome {
             Ok(()) => Ok(()),
             Err(_) => {
+                if let Some(asking) = &asking {
+                    asking.abort();
+                }
                 reporter.stop_pending();
                 Err(SessionTelemetryOtelError(format!(
                     "session-telemetry-otel: provider shutdown exceeded {}ms",
@@ -509,10 +562,9 @@ impl dsh_cordis::Plugin for OpenTelemetrySessionBackendPlugin {
     }
 
     async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
-        let backend = Arc::new(OpenTelemetrySessionBackend::new(
-            self.config.clone(),
-            self.dependencies.clone(),
-        )?);
+        let mut dependencies = self.dependencies.clone();
+        dependencies.rules.get_or_insert_with(|| rules::from_plugins(ctx));
+        let backend = Arc::new(OpenTelemetrySessionBackend::new(self.config.clone(), dependencies)?);
         ctx.provide("sessionTelemetry", backend.clone())?;
         let logger = self.dependencies.logger.clone();
         ctx.effect(move || async move {
@@ -626,7 +678,7 @@ mod tests {
             kind: kind.to_owned(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: 1_800_000_000_000 + seq as i64,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,
@@ -725,6 +777,7 @@ mod tests {
         OpenTelemetryBackendDependencies {
             logger,
             redactor,
+            rules: None,
             anonymous_user_id: Arc::new(|| "00000000-0000-4000-8000-000000000000".to_owned()),
             app_identity: APP_IDENTITY,
             scope_version: ORACLE_PACKAGE_VERSION.to_owned(),

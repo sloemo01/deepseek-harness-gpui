@@ -442,6 +442,22 @@ pub fn establish_external_catalog_child_data(
     external_catalog_child_event(child_id, child_created_at, label, name).to_json()
 }
 
+/// The value for a child whose Session takes no further messages. It has no name.
+pub fn establish_one_shot_catalog_child_data(
+    child_id: SessionId,
+    child_created_at: u64,
+    label: String,
+) -> Value {
+    SubagentCatalogEvent::OneShot {
+        // The only versions with this mode are 0 and 1.
+        version: 1,
+        child_id,
+        child_created_at,
+        label: Some(label),
+    }
+    .to_json()
+}
+
 /// Collect the names recorded in one parent's catalog.
 pub fn catalog_names(entries: &[SubagentCatalogEntry]) -> HashSet<String> {
     entries
@@ -490,7 +506,7 @@ mod tests {
                         100,
                         "label".to_owned(),
                         name.to_owned(),
-                    ),
+                    ).into(),
                     ignorable: None,
                     surface_op: None,
                     source_event_seqs: None,

@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use dsh_prelude::serde::Serialize;
+use serde::Serialize;
 
 /// Canonical identity of a change request. Mirror of the forge vocabulary's
 /// branded `ChangeRequestKey` — a string opaque to the cache.
@@ -150,7 +150,7 @@ impl<T: Serialize + Clone> ReviewCache<T> {
 
     fn keep(&mut self, key: ChangeRequestKey, version: String, read: T, read_at: u64) {
         self.forget(&key);
-        let bytes = match dsh_prelude::serde_json::to_string(&read) {
+        let bytes = match serde_json::to_string(&read) {
             Ok(json) => json.len(),
             // A read that cannot serialize cannot be byte-bounded; as a
             // serialization failure is impossible for well-formed reads, keep

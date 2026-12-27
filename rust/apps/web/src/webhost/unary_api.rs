@@ -9,9 +9,10 @@ use axum::http::{HeaderValue, Request, Response, StatusCode, header};
 use axum::response::IntoResponse;
 use dsh_api_gateway::error::RemoteFailure as WireRemoteFailure;
 use dsh_api_gateway::ids::RpcId;
+use dsh_host_webserver::units::u007c::WebGate;
 use dsh_api_gateway::unary::{
-    API_PATH, DEFAULT_MAX_REQUEST_BODY_BYTES, RpcResult, ServerResponse, ServerResponseBody,
-    UnaryHttpRejection, check_unary_http, parse_body, parse_client_request,
+    API_PATH, DEFAULT_MAX_REQUEST_BODY_BYTES, RpcResult, ServerResponse, UnaryHttpRejection,
+    check_unary_http, parse_body, parse_client_request,
 };
 
 fn rejection_response(rejection: UnaryHttpRejection) -> Response<Body> {
@@ -36,36 +37,9 @@ fn wire_failure(failure: dsh_api_gateway::units::u001::error::RemoteFailure) -> 
     }
 }
 
-fn json_response(text: String) -> Response<Body> {
-    ([(header::CONTENT_TYPE, "application/json")], text).into_response()
-}
-
-fn multipart_response(parts: Vec<(String, bytes::Bytes)>, metadata: String) -> Response<Body> {
-    let boundary = format!("----dsh-rpc-{}", uuid::Uuid::new_v4().simple());
-    let mut body = Vec::new();
-    for (name, bytes) in parts {
-        body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
-        body.extend_from_slice(&bytes);
-        body.extend_from_slice(b"\r\n");
-    }
-    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n").as_bytes());
-    body.extend_from_slice(metadata.as_bytes());
-    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
-    (
-        [(
-            header::CONTENT_TYPE,
-            format!("multipart/form-data; boundary={boundary}"),
-        )],
-        body,
-    )
-        .into_response()
-}
-
 fn server_response(response: ServerResponse) -> Response<Body> {
-    match response.encode() {
-        ServerResponseBody::Json(text) => json_response(text),
-        ServerResponseBody::Multipart { parts, metadata } => multipart_response(parts, metadata),
-    }
+    let (media_type, body) = response.encode().into_http();
+    ([(header::CONTENT_TYPE, media_type)], body).into_response()
 }
 
 /// Reconciled unary path: root Connection envelopes and failure shapes are
@@ -90,12 +64,34 @@ pub async fn handle(
     if !admission.is_trusted(&parts.method, &target, &parts.headers) {
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
     }
+    if let Some(server) = super::plugin_routes::upgrade_owner(&state, &parts) {
+        return super::plugin_routes::upgrade(&admission, server, Request::from_parts(parts, body)).await;
+    }
+    if let Some(server) = state.plugin_route_owner(parts.uri.path()).cloned() {
+        return super::plugin_routes::serve(&admission, &server, parts, body).await;
+    }
     let peer = match admission
         .authenticate_api(&parts.method, &target, &parts.headers)
         .await
     {
         Ok(peer) => peer,
         Err(response) => return response,
+    };
+    let body = match state.plugin_gate(WebGate::Api) {
+        Some(server) => {
+            let Ok(bytes) = to_bytes(body, DEFAULT_MAX_REQUEST_BODY_BYTES).await else {
+                return rejection_response(UnaryHttpRejection::PayloadTooLarge);
+            };
+            let refused = super::plugin_routes::refused(
+                server, WebGate::Api, &parts.method, &parts.uri, &parts.headers, &bytes, Some(&peer.web),
+                dsh_host::caller(&parts.extensions),
+            );
+            if let Some(refused) = refused.await {
+                return refused;
+            }
+            Body::from(bytes)
+        }
+        None => body,
     };
 
     let content_type = parts
@@ -212,6 +208,9 @@ mod host_tests {
         AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
         InMemoryCredentialProvider, ProcessOwner,
     };
+    use dsh_host_webserver::units::u007c::{
+        WebAuthPolicy, WebAuthenticationRule, WebCompression, WebServer, WebServerConfig, WebUpgradeRoute,
+    };
     use serde_json::json;
     use tower::Service;
     use url::Url;
@@ -310,6 +309,10 @@ mod host_tests {
     }
 
     async fn fixture() -> (axum::Router, String) {
+        fixture_with_plugins(None).await
+    }
+
+    async fn fixture_with_plugins(plugins: Option<Arc<WebServer>>) -> (axum::Router, String) {
         let config = WebHostConfig::ephemeral();
         let credentials = InMemoryCredentialProvider::default();
         let runtime = AuthenticationTokenRuntime::create(
@@ -329,6 +332,9 @@ mod host_tests {
         let admission = AdmissionController::from_runtime(&config, runtime);
         let state =
             WebHostState::with_admission(config, Some(gateway_runtime()), Some(admission)).unwrap();
+        if let Some(plugins) = plugins {
+            state.install_plugin_routes(plugins);
+        }
         let mut router = router(state);
         let connect = Request::builder()
             .uri(format!("/connect?token={token}"))
@@ -361,6 +367,44 @@ mod host_tests {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(serde_json::to_vec(&body).unwrap()))
             .unwrap()
+    }
+
+    /// Plugins put their WebSockets below `/api` as well as beside it.
+    #[tokio::test]
+    async fn plugin_connections_below_api_switch_protocols_by_their_own_rule() {
+        let plugins = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let anonymous = WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous);
+        let _routes = [("/api/view/live", anonymous), ("/api/shell/live", WebAuthenticationRule::default())]
+            .map(|(path, auth)| {
+                let handler = Arc::new(|_invocation| Box::pin(async {}) as _);
+                plugins.register_upgrade(WebUpgradeRoute { path: path.into(), handler, auth }).unwrap()
+            });
+        let (mut router, cookie) = fixture_with_plugins(Some(plugins)).await;
+        let mut status = async |path: &str, cookie: Option<&str>| {
+            let mut request = Request::builder()
+                .uri(path)
+                .header(header::HOST, "127.0.0.1:3080")
+                .header(header::CONNECTION, "Upgrade")
+                .header(header::UPGRADE, "websocket")
+                .header("sec-websocket-version", "13")
+                .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==");
+            if let Some(cookie) = cookie {
+                request = request.header(header::COOKIE, cookie);
+            }
+            router.call(request.body(Body::empty()).unwrap()).await.unwrap().status()
+        };
+        assert_eq!(status("/api/view/live", None).await, StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(status("/api/shell/live", None).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(status("/api/shell/live", Some(&cookie)).await, StatusCode::SWITCHING_PROTOCOLS);
+        assert_ne!(status("/api/other/live", Some(&cookie)).await, StatusCode::SWITCHING_PROTOCOLS);
     }
 
     #[tokio::test]
@@ -513,6 +557,33 @@ mod host_tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body = to_bytes(response.into_body(), 1024).await.unwrap();
         assert_eq!(&body[..], b"body is not JSON");
+    }
+
+    /// The turn-change routes are the page's own, not remote calls.
+    #[tokio::test]
+    async fn turn_change_routes_check_the_visitor_then_the_coordinates() {
+        let (mut router, cookie) = fixture().await;
+        for (uri, signed_in, status, text) in [
+            ("/api/changes.summary?sessionId=s&seq=1", false, StatusCode::UNAUTHORIZED, None),
+            ("/api/changes.diff?sessionId=s&seq=1&index=0", false, StatusCode::UNAUTHORIZED, None),
+            ("/api/changes.open?sessionId=s&seq=1&index=0", false, StatusCode::UNAUTHORIZED, None),
+            ("/api/changes.summary?sessionId=s", true, StatusCode::BAD_REQUEST, Some("Invalid change summary coordinates.")),
+            ("/api/changes.summary?sessionId=s&seq=1", true, StatusCode::NOT_FOUND, Some("Change summary unavailable.")),
+            ("/api/changes.diff?sessionId=s&seq=1", true, StatusCode::BAD_REQUEST, Some("Invalid changed file coordinates.")),
+            ("/api/changes.diff?sessionId=s&seq=1&index=0", true, StatusCode::NOT_FOUND, Some("Change comparison unavailable.")),
+            ("/api/changes.open?sessionId=s&seq=1&index=0&action=erase", true, StatusCode::BAD_REQUEST, Some("Invalid file action.")),
+        ] {
+            let mut request = Request::builder().uri(uri).header(header::HOST, "127.0.0.1:3080");
+            if signed_in {
+                request = request.header(header::COOKIE, &cookie);
+            }
+            let response = router.call(request.body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), status, "{uri}");
+            if let Some(text) = text {
+                let body = to_bytes(response.into_body(), 1024).await.unwrap();
+                assert_eq!(&body[..], text.as_bytes(), "{uri}");
+            }
+        }
     }
 
     #[tokio::test]

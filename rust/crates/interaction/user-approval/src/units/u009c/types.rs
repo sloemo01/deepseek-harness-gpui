@@ -177,6 +177,12 @@ pub struct ApprovalAskedPayload {
 pub struct ApprovalDecidedPayload {
     pub id: ApprovalRequestId,
     pub outcome: ApprovalOutcome,
+    /// The package name of the plugin that answered; absent for a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_by: Option<String>,
+    /// The person allowed the session's further calls of this kind too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_session: bool,
 }
 
 /// Payload of the durable `approval/policy` override event.
@@ -309,6 +315,8 @@ mod tests {
         let decided = ApprovalDecidedPayload {
             id: asked.id,
             outcome: ApprovalOutcome::AllowedOnce,
+            answered_by: None,
+            for_session: false,
         };
         assert_eq!(
             to_value(decided).unwrap(),

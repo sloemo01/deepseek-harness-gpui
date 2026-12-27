@@ -5,12 +5,29 @@
 //! second protocol: unary requests use the canonical Connection envelope and
 //! streams use the Gateway mux at `/api/remote.mux`.
 
+mod account_callback;
 pub mod admission;
 pub mod assets;
 mod bundle_detail_api;
+pub mod file_api;
+pub mod desktop_browser;
+mod image_proxy_api;
 mod market_detail_api;
 pub mod pairing_api;
+mod html_preview;
+mod pdf_api;
+mod phone_door;
+pub mod phones;
+#[cfg(unix)]
+pub mod claude_code;
+#[cfg(unix)]
+pub mod subagent_door;
+mod open_in_app_api;
+mod plugin_index_api;
+mod plugin_routes;
+pub mod page_globals;
 mod pairing_page;
+pub mod voice_page;
 pub mod present_api;
 pub mod remote_events;
 pub mod remote_mux;
@@ -34,6 +51,7 @@ use dsh_host_authentication_token::units::u010c::{
     CapturedResponse, Config as AuthenticationConfig, CredentialProviderFacade, ProcessOwner,
     ResponseHeaderValue,
 };
+use dsh_host_webserver::units::u007c::WebGate;
 use dsh_host_webserver::units::u007c::{
     READY_MARKUP, RegistrationGuard, TlsConfig as WebTlsConfig, WebCompression, WebServer,
     WebServerConfig,
@@ -180,6 +198,9 @@ pub struct WebHostState {
     assets: Option<Arc<AssetService>>,
     pairing: std::sync::OnceLock<Arc<crate::pairing::PairingRequests>>,
     backend: std::sync::OnceLock<Arc<crate::backend::BrowserBackend>>,
+    /// The booted profile's `webServer` route table, where plugins register
+    /// their HTTP routes; requests naming one of its routes are served there.
+    plugin_routes: std::sync::OnceLock<Arc<WebServer>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
     _strict_index_seat: Option<RegistrationGuard>,
@@ -264,6 +285,7 @@ impl WebHostState {
             assets: assets.clone(),
             pairing: std::sync::OnceLock::new(),
             backend: std::sync::OnceLock::new(),
+            plugin_routes: std::sync::OnceLock::new(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
             _strict_index_seat: strict_index_seat,
@@ -309,6 +331,38 @@ impl WebHostState {
         let _ = self.backend.set(backend);
     }
 
+    /// Install the booted profile's plugin route table.
+    pub fn install_plugin_routes(&self, server: Arc<WebServer>) {
+        let _ = self.plugin_routes.set(server);
+    }
+
+    /// The plugin route table when `pathname` names one of its exact or prefix
+    /// routes.
+    pub(crate) fn plugin_route_owner(&self, pathname: &str) -> Option<&Arc<WebServer>> {
+        self.plugin_routes
+            .get()
+            .filter(|server| server.has_named_route(pathname))
+    }
+
+    /// The plugin route table while a plugin listens to every web request.
+    pub(crate) fn plugin_request_listener(&self) -> Option<&Arc<WebServer>> {
+        self.plugin_routes
+            .get()
+            .filter(|server| server.has_request_hooks())
+    }
+
+    /// The plugin route table while a plugin listens at `gate`.
+    pub(crate) fn plugin_gate(&self, gate: WebGate) -> Option<&Arc<WebServer>> {
+        self.plugin_routes.get().filter(|server| server.has_gate(gate))
+    }
+
+    /// The plugin route table when `pathname` names one of its upgrade routes.
+    pub(crate) fn plugin_upgrade_owner(&self, pathname: &str) -> Option<&Arc<WebServer>> {
+        self.plugin_routes
+            .get()
+            .filter(|server| server.upgrade_route(pathname).is_some())
+    }
+
     pub(crate) fn backend(&self) -> Option<&Arc<crate::backend::BrowserBackend>> {
         self.backend.get()
     }
@@ -334,6 +388,9 @@ pub fn init_tracing() {
 /// product route appears only when its owning seat is present.
 pub fn router(state: Arc<WebHostState>) -> Router {
     let mut router = Router::new().route("/health", get(health));
+    if state.gateway().is_some() {
+        router = router.route("/oauth/callback", axum::routing::any(account_callback::handle));
+    }
     if state.admission().is_some() {
         router = router
             .route("/connect", get(admission::handle_connect))
@@ -353,15 +410,31 @@ pub fn router(state: Arc<WebHostState>) -> Router {
         router = router
             .route("/api/remote.mux", get(remote_mux::handle))
             .route("/api/plugin-manager/detail-file", get(bundle_detail_api::handle))
+            .route(plugin_index_api::PATH, get(plugin_index_api::handle))
             .route(
                 dsh_boot_plugin_market::units::u099b::service::DETAIL_FILE_PATH,
                 get(market_detail_api::handle),
             )
+            .route("/api/markdown-image", get(image_proxy_api::handle))
+            .route(file_api::PATH, axum::routing::any(file_api::handle))
+            .route("/api/account/avatar", get(account_callback::avatar))
             .route("/api/present.host", axum::routing::any(present_api::host))
+            .route(open_in_app_api::APPS_PATH, axum::routing::any(open_in_app_api::apps))
+            .route(open_in_app_api::OPEN_PATH, axum::routing::any(open_in_app_api::open))
             .route("/api/present.open", axum::routing::any(present_api::open))
+            .route("/api/changes.summary", axum::routing::any(present_api::changes_summary))
+            .route("/api/changes.diff", axum::routing::any(present_api::changes_diff))
+            .route("/api/changes.open", axum::routing::any(present_api::changes_open))
+            .route("/api/workspace-file.pdf", axum::routing::any(pdf_api::handle))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));
     }
     if state.assets().is_some() && state.admission().is_some() {
+        for path in [html_preview::INTERACTIVE_PATH, html_preview::STATIC_PATH] {
+            router = router.route(path, axum::routing::any(html_preview::handle));
+        }
+        for path in [voice_page::PATH, voice_page::SCRIPT_PATH] {
+            router = router.route(path, axum::routing::any(voice_page::handle));
+        }
         router = router.fallback(assets::handle);
     }
     router

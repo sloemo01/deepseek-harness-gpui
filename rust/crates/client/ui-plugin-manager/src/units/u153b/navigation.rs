@@ -18,6 +18,12 @@ pub enum View {
         row_id: String,
         origin: Origin,
     },
+    /// A contributed tab's own page (rc.3 `openPage`): the page replaces the title and tabs, under a crumb named by
+    /// the tab that returns to the tab's main content.
+    TabPage {
+        tab: String,
+        page: String,
+    },
 }
 
 /// Breadcrumb context retained when opening bundle or row details.

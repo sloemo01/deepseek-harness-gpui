@@ -266,6 +266,7 @@ struct WireManagementError {
     diagnostic: Option<String>,
     #[serde(default)]
     incompatible: Option<Vec<WireIncompatible>>,
+    platforms: Option<Vec<String>>,
 }
 
 fn management_error(value: Value) -> Result<ManagementError, TransportError> {
@@ -273,6 +274,7 @@ fn management_error(value: Value) -> Result<ManagementError, TransportError> {
     Ok(ManagementError {
         code: error_code(&wire.code)?,
         diagnostic: wire.diagnostic,
+        platforms: wire.platforms.unwrap_or_default(),
         incompatible: wire
             .incompatible
             .unwrap_or_default()
@@ -403,6 +405,7 @@ fn metadata_bytes(meta: Option<&Metadata>) -> usize {
 fn management_error_bytes(error: Option<&ManagementError>) -> usize {
     error.map_or(0, |error| {
         error.diagnostic.as_ref().map_or(0, String::len)
+            + error.platforms.iter().map(String::len).sum::<usize>()
             + error
                 .incompatible
                 .iter()
@@ -904,6 +907,17 @@ mod tests {
         let entries = plugins(json!([{"entryId":"entry","enabled":true,"fiberPhase":"active"}]))
             .expect("entry wire");
         assert_eq!(entries[0].phase, Some(FiberPhase::Active));
+    }
+
+    #[test]
+    fn accepts_old_and_new_platform_refusals() {
+        let old = management_error(json!({"code": "unsupported-platform"})).unwrap();
+        assert!(old.platforms.is_empty());
+        let current = management_error(json!({
+            "code": "unsupported-platform", "platforms": ["wsl", "linux"]
+        })).unwrap();
+        assert_eq!(current.platforms, ["wsl", "linux"]);
+        assert_eq!(management_error_bytes(Some(&current)), 8);
     }
 
     #[test]

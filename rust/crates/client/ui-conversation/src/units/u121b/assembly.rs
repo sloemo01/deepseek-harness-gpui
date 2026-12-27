@@ -6,14 +6,15 @@
 //! high-frequency publication is coalesced across three frame opportunities,
 //! and releasing the last retention drops the fold and publishes the empty result.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_ui_prelude::serde_json::Value;
 
 use crate::units::u117a::request_inspection::{
-    ConversationPromptSnapshot, RequestHeaderEvent, RequestPromptInspection, SystemPromptNode,
-    inspect_request_prompt,
+    ConversationPromptSnapshot, EffectiveSystemSection, RequestHeaderEvent,
+    RequestPromptInspection, SystemMessageSections, SystemPromptNode, SystemSectionChange,
+    SystemSectionChangeKind, inspect_request_prompt,
 };
 use crate::units::u121a::contract_conversation::ConversationPublication;
 use crate::units::u121a::snapshot::{ObservableSnapshot, SnapshotStore, Subscription};
@@ -633,12 +634,158 @@ pub struct SystemPromptState {
     pub replacements: HashMap<u64, u64>,
     pub effective: Option<SystemPromptNode>,
     pub introduced: Option<SystemPromptNode>,
+    /// Instructions in force per source; `None` while a retained message lacks section metadata.
+    pub sections: Option<Vec<EffectiveSystemSection>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PositionedSystem {
     pub position: u64,
     pub node: SystemPromptNode,
+    /// Absent for a message without section metadata.
+    pub records: Option<SectionRecords>,
+}
+
+/// Source states one system message records.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionRecords {
+    pub reset: bool,
+    pub active: Vec<EffectiveSystemSection>,
+    pub retired: Vec<String>,
+}
+
+/// Classify each source a system message names against `baseline`, the
+/// instructions in force before it. `None` without section metadata.
+fn read_sections(
+    message: &Value,
+    baseline: Option<&[EffectiveSystemSection]>,
+) -> Option<(SystemMessageSections, SectionRecords)> {
+    let source = &message["source"];
+    let listed = source["sections"].as_array()?;
+    let block = |index: u64| {
+        let block = &message["content"][index as usize];
+        match block["type"].as_str() {
+            Some("text") => block["text"].as_str().unwrap_or_default().trim().to_owned(),
+            _ => String::new(),
+        }
+    };
+    let mut attributed = HashSet::new();
+    let mut positioned = Vec::new();
+    let (mut active, mut retired) = (Vec::new(), Vec::new());
+    for section in listed {
+        let name = section["name"].as_str().unwrap_or_default().to_owned();
+        let noticed: Vec<u64> = section["noticeIndex"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        attributed.extend(noticed.iter().copied());
+        let notices = noticed
+            .iter()
+            .map(|index| block(*index))
+            .filter(|notice| !notice.is_empty())
+            .collect();
+        let first = noticed.iter().copied().min().unwrap_or(u64::MAX);
+        if section["state"] == "retired" {
+            retired.push(name.clone());
+            positioned.push((
+                first,
+                SystemSectionChange {
+                    name,
+                    change: SystemSectionChangeKind::Removed,
+                    text: String::new(),
+                    notices,
+                },
+            ));
+            continue;
+        }
+        let Some(index) = section["contentIndex"].as_u64() else {
+            continue;
+        };
+        attributed.insert(index);
+        let text = block(index);
+        let order = section["order"].as_f64().unwrap_or_default();
+        let previous = baseline
+            .into_iter()
+            .flatten()
+            .find(|section| section.name == name);
+        let change = match previous {
+            None => SystemSectionChangeKind::Added,
+            Some(old) if old.text != text && text.is_empty() => SystemSectionChangeKind::Cleared,
+            Some(old) if old.text != text => SystemSectionChangeKind::Updated,
+            Some(old) if old.order != order => SystemSectionChangeKind::Reordered,
+            Some(_) => SystemSectionChangeKind::Unchanged,
+        };
+        active.push(EffectiveSystemSection {
+            name: name.clone(),
+            order,
+            text: text.clone(),
+        });
+        positioned.push((
+            first.min(index),
+            SystemSectionChange {
+                name,
+                change,
+                text,
+                notices,
+            },
+        ));
+    }
+    positioned.sort_by_key(|(at, _)| *at);
+    let reset = source["reset"] == true;
+    let blocks = message["content"].as_array().map_or(0, Vec::len) as u64;
+    Some((
+        SystemMessageSections {
+            changes: positioned.into_iter().map(|(_, change)| change).collect(),
+            notices: (0..blocks)
+                .filter(|index| !attributed.contains(index))
+                .map(block)
+                .filter(|notice| !notice.is_empty())
+                .collect(),
+            reset,
+        },
+        SectionRecords {
+            reset,
+            active,
+            retired,
+        },
+    ))
+}
+
+/// Fold retained system messages into the instructions in force per source, by
+/// prompt order then name. `None` while a nonempty message without section
+/// metadata still applies.
+fn effective_sections(nodes: &[PositionedSystem]) -> Option<Vec<EffectiveSystemSection>> {
+    let mut sections: Option<Vec<EffectiveSystemSection>> = Some(Vec::new());
+    for item in nodes {
+        let Some(records) = &item.records else {
+            if !item.node.text.is_empty() {
+                sections = None;
+            }
+            continue;
+        };
+        if records.reset {
+            sections = Some(Vec::new());
+        }
+        let Some(current) = &mut sections else {
+            continue;
+        };
+        for section in &records.active {
+            match current.iter_mut().find(|old| old.name == section.name) {
+                Some(old) => *old = section.clone(),
+                None => current.push(section.clone()),
+            }
+        }
+        current.retain(|section| !records.retired.contains(&section.name));
+    }
+    let mut sections = sections?;
+    sections.sort_by(|a, b| {
+        a.order
+            .total_cmp(&b.order)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    Some(sections)
 }
 
 fn event_type(event: &Value) -> &str {
@@ -674,24 +821,19 @@ enum SurfaceOperation {
     Replace { start_seq: u64, end_seq: u64 },
 }
 
+/// Text blocks, each trimmed, without the blank ones.
 fn extract_text_content(value: &Value) -> String {
     let Some(blocks) = value.as_array() else {
         return value.as_str().unwrap_or_default().trim().to_string();
     };
     blocks
         .iter()
-        .filter_map(|block| {
-            (block.get("type").and_then(Value::as_str) == Some("text")).then(|| {
-                block
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-            })
-        })
+        .filter(|block| block["type"] == "text")
+        .filter_map(|block| block["text"].as_str())
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
-        .trim()
-        .to_string()
 }
 
 /// Apply a system event or positional replacement without retaining ordinary messages.
@@ -715,6 +857,7 @@ pub fn inspect_system_prompt(
             replacements: HashMap::new(),
             effective: None,
             introduced: None,
+            sections: None,
         };
     }
 
@@ -729,26 +872,42 @@ pub fn inspect_system_prompt(
 
     let mut introduced = None;
     if event_type(event) == "system/message" {
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let content = data
-            .get("message")
-            .and_then(|message| message.get("content"))
-            .cloned()
-            .unwrap_or(Value::Null);
-        introduced = Some(SystemPromptNode {
-            seq: event_seq,
-            time: event_u64(event, "time"),
-            turn: data.get("turn").and_then(Value::as_u64).unwrap_or(0) as u32,
-            step: data.get("step").and_then(Value::as_u64).unwrap_or(0) as u32,
-            text: extract_text_content(&content),
-            update: op == Some(SurfaceOperation::Append)
-                && previous
-                    .is_some_and(|state| state.nodes.iter().any(|item| !item.node.text.is_empty())),
+        let data = &event["data"];
+        let message = &data["message"];
+        let update = op == Some(SurfaceOperation::Append)
+            && previous
+                .is_some_and(|state| state.nodes.iter().any(|item| !item.node.text.is_empty()));
+        let (reading, records) = read_sections(
+            message,
+            previous.and_then(|state| state.sections.as_deref()),
+        )
+        .unzip();
+        nodes.push(PositionedSystem {
+            position,
+            node: SystemPromptNode {
+                seq: event_seq,
+                time: event_u64(event, "time"),
+                turn: data["turn"].as_u64().unwrap_or(0) as u32,
+                step: data["step"].as_u64().unwrap_or(0) as u32,
+                text: extract_text_content(&message["content"]),
+                update,
+                rebuilt: false,
+                sections: None,
+                message: reading.filter(|_| update),
+            },
+            records,
         });
-    }
-    if let Some(node) = introduced.clone() {
-        nodes.push(PositionedSystem { position, node });
         nodes.sort_by_key(|item| item.position);
+    }
+    let sections = effective_sections(&nodes);
+    if event_type(event) == "system/message" {
+        introduced = nodes
+            .iter()
+            .find(|item| item.position == position && item.node.seq == event_seq)
+            .map(|item| SystemPromptNode {
+                sections: sections.clone(),
+                ..item.node.clone()
+            });
     }
 
     let non_empty: Vec<_> = nodes
@@ -762,9 +921,13 @@ pub fn inspect_system_prompt(
         .collect::<Vec<_>>()
         .join("\n\n");
     let mut effective = previous.and_then(|state| state.effective.clone());
-    if effective.as_ref().is_some_and(|node| node.text != text)
-        || (effective.is_none() && !text.is_empty())
-    {
+    // An update that only clears or reorders a source changes the instructions
+    // in force without changing the text.
+    let changed = match &effective {
+        Some(node) => node.text != text || node.sections != sections,
+        None => !text.is_empty(),
+    };
+    if changed {
         effective = Some(SystemPromptNode {
             seq: event_seq,
             time: event_u64(event, "time"),
@@ -772,6 +935,9 @@ pub fn inspect_system_prompt(
             step: surviving.map_or(0, |node| node.step),
             text,
             update: introduced.as_ref().is_some_and(|node| node.update),
+            rebuilt: matches!(op, Some(SurfaceOperation::Replace { .. })),
+            sections: sections.clone(),
+            message: introduced.as_ref().and_then(|node| node.message.clone()),
         });
     }
     SystemPromptState {
@@ -781,6 +947,7 @@ pub fn inspect_system_prompt(
         replacements,
         effective,
         introduced,
+        sections,
     }
 }
 
@@ -797,5 +964,87 @@ mod tests {
         let replacement = json!({"type":"user/message","seq":2,"time":11,"surfaceOp":{"op":"replace","startSeq":1,"endSeq":1},"data":{}});
         let next = inspect_system_prompt(Some(&state), &replacement);
         assert!(next.replacements.contains_key(&2));
+    }
+
+    fn system(seq: u64, content: &[&str], sections: Value, reset: bool) -> Value {
+        let content: Vec<Value> = content
+            .iter()
+            .map(|text| json!({"type":"text","text":text}))
+            .collect();
+        json!({"type":"system/message","seq":seq,"time":seq,"surfaceOp":"append","data":{"turn":1,"step":1,"message":{
+            "content":content,
+            "source":{"kind":"system-prompt","sections":sections,"reset":reset},
+        }}})
+    }
+
+    #[test]
+    fn an_update_is_split_by_the_sources_it_names() {
+        let first = system(
+            1,
+            &["persona", "old sdk", "docs"],
+            json!([
+                {"name":"persona","state":"active","order":0,"contentIndex":0},
+                {"name":"tools:sdk","state":"active","order":5000,"contentIndex":1},
+                {"name":"mcp:docs","state":"active","order":10,"contentIndex":2},
+            ]),
+            false,
+        );
+        let state = inspect_system_prompt(None, &first);
+        let node = state.introduced.as_ref().unwrap();
+        assert!(!node.update && node.message.is_none());
+        let names = |state: &SystemPromptState| -> Vec<String> {
+            state
+                .sections
+                .iter()
+                .flatten()
+                .map(|section| section.name.clone())
+                .collect()
+        };
+        assert_eq!(names(&state), ["persona", "mcp:docs", "tools:sdk"]);
+
+        let second = system(
+            2,
+            &["Docs left.", "The following replaces", "new sdk", "extra", ""],
+            json!([
+                {"name":"tools:sdk","state":"active","order":5000,"contentIndex":2,"noticeIndex":[1]},
+                {"name":"mcp:docs","state":"retired","noticeIndex":[0]},
+                {"name":"persona","state":"active","order":0,"contentIndex":4},
+            ]),
+            false,
+        );
+        let state = inspect_system_prompt(Some(&state), &second);
+        let reading = state.introduced.as_ref().unwrap().message.as_ref().unwrap();
+        let changes: Vec<_> = reading
+            .changes
+            .iter()
+            .map(|change| (change.name.as_str(), change.change.slug(), change.text.as_str()))
+            .collect();
+        assert_eq!(
+            changes,
+            [
+                ("mcp:docs", "removed", ""),
+                ("tools:sdk", "updated", "new sdk"),
+                ("persona", "cleared", ""),
+            ]
+        );
+        assert_eq!(reading.changes[1].notices, ["The following replaces"]);
+        assert_eq!(reading.notices, ["extra"]);
+        assert_eq!(names(&state), ["persona", "tools:sdk"]);
+    }
+
+    #[test]
+    fn a_prompt_without_sections_hides_them_until_a_reset() {
+        let plain = json!({"type":"system/message","seq":1,"time":1,"surfaceOp":"append","data":{"turn":1,"step":1,"message":{"content":[{"type":"text","text":"whole"}]}}});
+        let state = inspect_system_prompt(None, &plain);
+        assert!(state.sections.is_none());
+        let reset = system(
+            2,
+            &["notice", "all"],
+            json!([{"name":"persona","state":"active","order":0,"contentIndex":1}]),
+            true,
+        );
+        let state = inspect_system_prompt(Some(&state), &reset);
+        assert!(state.introduced.as_ref().unwrap().message.as_ref().unwrap().reset);
+        assert_eq!(state.sections.unwrap().len(), 1);
     }
 }

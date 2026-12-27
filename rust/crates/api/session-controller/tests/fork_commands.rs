@@ -25,6 +25,7 @@ use dsh_api_session_controller::units::u002::commands::{
     PromptUploadBinding, SessionCommandController, SessionTitleFacade, StoredImage,
     WorkspaceFacade, WorkspaceRegistryFacade,
 };
+use dsh_api_session_controller::units::u002::error::RemoteResult;
 use dsh_api_session_controller::units::u002::fork::CoreForkSeed;
 use dsh_api_session_controller::units::u002::wire::{
     ModelSelection, SessionForkRequest, SessionProjectionBaseline, SessionWireEvent,
@@ -45,7 +46,7 @@ fn event(seq: i64, event_type: &str, data: Value) -> SessionWireEvent {
         event_type: event_type.to_owned(),
         seq,
         time: 1_700_000_000_000 + seq,
-        data,
+        data: data.into(),
         ignorable: None,
         source_event_seqs: None,
         surface_op: None,
@@ -387,8 +388,8 @@ impl FileUploadFacade for FakeUploads {
         _agent_id: &str,
         _receipt_ids: Vec<String>,
         _request_id: &str,
-    ) -> Box<dyn PromptUploadBinding> {
-        Box::new(FakeBinding)
+    ) -> RemoteResult<Box<dyn PromptUploadBinding>> {
+        Ok(Box::new(FakeBinding))
     }
     fn retire_prompt(&self, _agent_id: &str, _request_id: &str) {}
 }

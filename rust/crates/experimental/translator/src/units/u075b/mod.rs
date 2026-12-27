@@ -74,8 +74,11 @@ impl TranslationProvider {
 pub struct TranslationRequest {
     pub text: String,
     pub target_language: String,
+    #[serde(default)]
     pub source_language: Option<String>,
+    #[serde(default)]
     pub provider: Option<TranslationProvider>,
+    #[serde(default)]
     pub session_id: Option<String>,
 }
 
@@ -101,6 +104,7 @@ pub struct TranslationIdentity {
 pub struct TranslationRequestRecord {
     #[serde(flatten)]
     pub identity: TranslationIdentity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -141,7 +145,7 @@ impl TranslationErrorCode {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 #[error("{message}")]
 pub struct TranslationError {
     pub code: TranslationErrorCode,
@@ -484,6 +488,62 @@ pub trait TranslationTransport: Send + Sync {
     ) -> Result<Vec<u8>, String>;
 }
 
+/// One admitted native Flash translation call.
+///
+/// The host owns native owner lookup, credential admission and model-catalog
+/// checks; it reports them through [`PaidTranslationRoute::available`] and
+/// receives only calls it has already admitted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaidTranslationCall {
+    pub provider: PaidTranslationProvider,
+    pub text: String,
+    pub source_language: String,
+    pub target_language: String,
+    /// Fixed model-visible system prompt built by [`deepseek_system_prompt`].
+    pub system: String,
+    pub max_output_tokens: u32,
+    pub max_response_bytes: usize,
+    pub timeout_ms: u64,
+}
+
+/// Host-owned native DeepSeek Flash route.
+#[async_trait]
+pub trait PaidTranslationRoute: Send + Sync {
+    /// Whether this explicit paid route is currently eligible: an active native
+    /// owner, usable credentials and the fixed Flash model in its catalog.
+    fn available(&self, provider: PaidTranslationProvider) -> bool;
+    /// The exact model request this call sends, retained in the durable record.
+    ///
+    /// The default renders the route, system prompt and the one user message; a
+    /// host that knows its prepared call configuration overrides it so the log can
+    /// reconstruct the request completely.
+    fn model_request(&self, call: &PaidTranslationCall) -> serde_json::Value {
+        serde_json::json!({
+            "config": { "provider": provider_of(call.provider), "model": FLASH_MODEL },
+            "system": call.system,
+            "messages": [{ "role": "user", "content": [{ "type": "text", "text": call.text }] }],
+        })
+    }
+    /// Assemble one translation. Non-text stream output is the route's rejection.
+    async fn translate(&self, call: PaidTranslationCall) -> TranslationResult<String>;
+}
+
+/// Durable translation records for one existing Session.
+///
+/// `cached` is the durable reuse lookup; `request` and `result` retain the
+/// attempt before dispatch and the translation before it is returned.
+#[async_trait]
+pub trait TranslationLog: Send + Sync {
+    async fn cached(&self, identity: &TranslationIdentity) -> TranslationResult<Option<String>>;
+    async fn request(&self, data: TranslationRequestRecord) -> TranslationResult<u64>;
+    async fn result(&self, request_seq: u64, text: String) -> TranslationResult<()>;
+}
+
+/// Session writers by id. Absent entries mean the Session is not active here.
+pub trait TranslationSessions: Send + Sync {
+    fn log_for(&self, session_id: &str) -> Option<Arc<dyn TranslationLog>>;
+}
+
 pub struct ReqwestTranslationTransport {
     client: reqwest::Client,
 }
@@ -602,48 +662,51 @@ pub fn identity_for(spec: &TranslationSpec, config: &TranslatorConfig) -> Transl
     }
 }
 
-/// Durable translation log facade supplied by session integration.
-#[async_trait]
-pub trait TranslationLog: Send + Sync {
-    async fn request(&self, data: TranslationRequestRecord) -> Result<u64, String>;
-    async fn result(&self, request_seq: u64, text: String) -> Result<(), String>;
-}
-
-/// Serialized provider-independent translation cache. Identical concurrent attempts
-/// share admission per session+identity and successful results are reusable forever.
+/// Serialized provider-independent translation admission. Identical concurrent
+/// attempts on one Session share the durable lookup and settlement, and a retained
+/// result is reusable for as long as the Session log holds it.
 #[derive(Default)]
 pub struct TranslationStorage {
-    cache: Mutex<HashMap<String, String>>,
+    memo: Mutex<HashMap<String, String>>,
     in_flight: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl TranslationStorage {
+    /// Already retained result for this Session and identity.
     pub fn cached(&self, session_id: &str, identity: &TranslationIdentity) -> Option<String> {
-        self.cache
+        self.memo
             .lock()
             .expect("translation cache poisoned")
             .get(&cache_key(session_id, identity))
             .cloned()
     }
 
-    pub fn store(&self, session_id: &str, identity: &TranslationIdentity, text: String) {
-        self.cache
+    fn remember(&self, session_id: &str, identity: &TranslationIdentity, text: &str) {
+        self.memo
             .lock()
             .expect("translation cache poisoned")
-            .insert(cache_key(session_id, identity), text);
+            .insert(cache_key(session_id, identity), text.to_owned());
     }
 
-    pub async fn run<L: TranslationLog>(
+    /// Reuse a retained result or run `operation` once per Session and identity.
+    ///
+    /// Concurrent attempts queue behind the first one, matching the oracle's
+    /// admission; a failed attempt releases the queue without retaining anything.
+    pub async fn run<F, Fut>(
         &self,
         session_id: &str,
-        identity: TranslationIdentity,
-        log: Arc<L>,
-        operation: impl std::future::Future<Output = TranslationResult<String>>,
-    ) -> TranslationResult<String> {
-        if let Some(cached) = self.cached(session_id, &identity) {
+        identity: &TranslationIdentity,
+        log: Arc<dyn TranslationLog>,
+        operation: F,
+    ) -> TranslationResult<String>
+    where
+        F: FnOnce(Arc<dyn TranslationLog>) -> Fut,
+        Fut: std::future::Future<Output = TranslationResult<String>>,
+    {
+        if let Some(cached) = self.cached(session_id, identity) {
             return Ok(cached);
         }
-        let key = cache_key(session_id, &identity);
+        let key = cache_key(session_id, identity);
         let lock = {
             let mut in_flight = self.in_flight.lock().expect("translation locks poisoned");
             in_flight
@@ -652,29 +715,18 @@ impl TranslationStorage {
                 .clone()
         };
         let _guard = lock.lock().await;
-        if let Some(cached) = self.cached(session_id, &identity) {
+        if let Some(cached) = self.cached(session_id, identity) {
             return Ok(cached);
         }
-        let request_seq = log
-            .request(TranslationRequestRecord {
-                identity: identity.clone(),
-                metadata: None,
-            })
-            .await
-            .map_err(|_| {
-                TranslationError::new(
-                    TranslationErrorCode::StorageError,
-                    "Stored translation records are invalid or unavailable",
-                )
-            })?;
-        let text = operation.await?;
-        log.result(request_seq, text.clone()).await.map_err(|_| {
-            TranslationError::new(
-                TranslationErrorCode::StorageError,
-                "Stored translation records are invalid or unavailable",
-            )
-        })?;
-        self.store(session_id, &identity, text.clone());
+        match log.cached(identity).await? {
+            Some(cached) => {
+                self.remember(session_id, identity, &cached);
+                return Ok(cached);
+            }
+            None => {}
+        }
+        let text = operation(log).await?;
+        self.remember(session_id, identity, &text);
         Ok(text)
     }
 }
@@ -691,29 +743,117 @@ fn cache_key(session_id: &str, identity: &TranslationIdentity) -> String {
     .expect("cache key serializes")
 }
 
-/// Host translation service. Paid-provider model streaming is behind a narrow facade;
-/// anonymous HTTP is implemented fully through [`TranslationTransport`].
-pub struct Translator<T> {
-    pub config: TranslatorConfig,
-    transport: Arc<T>,
-    pub storage: TranslationStorage,
+fn session_required() -> TranslationError {
+    TranslationError::new(
+        TranslationErrorCode::SessionRequired,
+        "Translation requires an existing durable Session",
+    )
 }
 
-impl<T: TranslationTransport> Translator<T> {
-    pub fn new(config: TranslatorConfig, transport: Arc<T>) -> Result<Self, String> {
+fn session_inactive() -> TranslationError {
+    TranslationError::new(
+        TranslationErrorCode::SessionInactive,
+        "Uncached translation requires an active Session",
+    )
+}
+
+fn unavailable() -> TranslationError {
+    TranslationError::new(
+        TranslationErrorCode::Unavailable,
+        "Selected native Flash translation provider is unavailable",
+    )
+}
+
+/// Host translation service. Anonymous requests use [`TranslationTransport`];
+/// paid requests use the host's [`PaidTranslationRoute`]; a Session supplies the
+/// durable records that make results reusable.
+pub struct Translator {
+    pub config: TranslatorConfig,
+    transport: Arc<dyn TranslationTransport>,
+    paid: Option<Arc<dyn PaidTranslationRoute>>,
+    sessions: Option<Arc<dyn TranslationSessions>>,
+    pub storage: TranslationStorage,
+    disposed: std::sync::atomic::AtomicBool,
+}
+
+impl Translator {
+    pub fn new(
+        config: TranslatorConfig,
+        transport: Arc<dyn TranslationTransport>,
+    ) -> Result<Self, String> {
         config.validate()?;
         Ok(Self {
             config,
             transport,
+            paid: None,
+            sessions: None,
             storage: TranslationStorage::default(),
+            disposed: std::sync::atomic::AtomicBool::new(false),
         })
+    }
+
+    /// Mark the service unavailable; every later call rejects, matching the
+    /// oracle's aborted lifetime.
+    pub fn dispose(&self) {
+        self.disposed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn is_disposed(&self) -> bool {
+        self.disposed.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn live(&self) -> TranslationResult<()> {
+        if self.is_disposed() {
+            return Err(TranslationError::new(
+                TranslationErrorCode::Unavailable,
+                "Translator service disposed",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Attach the host's native DeepSeek Flash route.
+    pub fn with_paid(mut self, paid: Arc<dyn PaidTranslationRoute>) -> Self {
+        self.paid = Some(paid);
+        self
+    }
+
+    /// Attach the host's Session writer lookup.
+    pub fn with_sessions(mut self, sessions: Arc<dyn TranslationSessions>) -> Self {
+        self.sessions = Some(sessions);
+        self
     }
 
     pub fn max_text_chars(&self) -> usize {
         self.config.max_text_chars
     }
 
+    /// Anonymous choices first, then each eligible explicitly selected paid route.
+    pub fn available_providers(&self) -> Vec<TranslationProvider> {
+        let mut available = vec![TranslationProvider::Bing, TranslationProvider::Google];
+        if let Some(paid) = &self.paid {
+            for provider in [
+                PaidTranslationProvider::DeepseekAccount,
+                PaidTranslationProvider::DeepseekOfficial,
+            ] {
+                if paid.available(provider) {
+                    available.push(match provider {
+                        PaidTranslationProvider::DeepseekAccount => {
+                            TranslationProvider::DeepseekAccount
+                        }
+                        PaidTranslationProvider::DeepseekOfficial => {
+                            TranslationProvider::DeepseekOfficial
+                        }
+                    });
+                }
+            }
+        }
+        available
+    }
+
     pub fn resolve(&self, request: TranslationRequest) -> TranslationResult<TranslationSpec> {
+        self.live()?;
         self.assert_text_limit(&request.text)?;
         let provider = request.provider.unwrap_or(self.config.provider);
         if provider.paid().is_some() && request.session_id.is_none() {
@@ -731,15 +871,103 @@ impl<T: TranslationTransport> Translator<T> {
         })
     }
 
-    pub async fn translate(&self, spec: TranslationSpec) -> TranslationResult<String> {
+    pub async fn translate(&self, spec: &TranslationSpec) -> TranslationResult<String> {
+        self.live()?;
         self.assert_text_limit(&spec.text)?;
-        if spec.provider.anonymous().is_some() {
-            return translate_text(&spec, &self.config, self.transport.as_ref()).await;
+        let identity = identity_for(spec, &self.config);
+        match spec.provider.anonymous() {
+            Some(_) => match spec.session_id.as_deref() {
+                None => translate_text(spec, &self.config, self.transport.as_ref()).await,
+                Some(session_id) => {
+                    let session_id = session_id.to_owned();
+                    let recorded = identity.clone();
+                    self.in_session(&session_id, &identity, move |log| async move {
+                        let request_seq = log
+                            .request(TranslationRequestRecord {
+                                identity: recorded,
+                                metadata: None,
+                            })
+                            .await?;
+                        let text =
+                            translate_text(spec, &self.config, self.transport.as_ref()).await?;
+                        log.result(request_seq, text.clone()).await?;
+                        Ok(text)
+                    })
+                    .await
+                }
+            },
+            None => {
+                let provider = spec.provider.paid().ok_or_else(unavailable)?;
+                let session_id = spec.session_id.clone().ok_or_else(session_required)?;
+                self.in_session(&session_id, &identity, move |log| async move {
+                    self.paid_route(spec, provider, log).await
+                })
+                .await
+            }
         }
-        Err(TranslationError::new(
-            TranslationErrorCode::Unavailable,
-            "Selected native Flash translation provider is unavailable",
-        ))
+    }
+
+    async fn paid_route(
+        &self,
+        spec: &TranslationSpec,
+        provider: PaidTranslationProvider,
+        log: Arc<dyn TranslationLog>,
+    ) -> TranslationResult<String> {
+        let route = self.paid.as_ref().ok_or_else(unavailable)?;
+        if !route.available(provider) {
+            return Err(unavailable());
+        }
+        let call = PaidTranslationCall {
+            provider,
+            text: spec.text.clone(),
+            source_language: spec.source_language.clone(),
+            target_language: spec.target_language.clone(),
+            system: deepseek_system_prompt(&spec.source_language, &spec.target_language),
+            max_output_tokens: self.config.deepseek_max_output_tokens,
+            max_response_bytes: self.config.max_response_bytes,
+            timeout_ms: self.config.deepseek_timeout_ms,
+        };
+        let metadata = serde_json::json!({ "modelRequest": route.model_request(&call) });
+        let request_seq = log
+            .request(TranslationRequestRecord {
+                identity: identity_for(spec, &self.config),
+                metadata: metadata.as_object().cloned(),
+            })
+            .await?;
+        if spec.text.is_empty() {
+            log.result(request_seq, String::new()).await?;
+            return Ok(String::new());
+        }
+        let text = route.translate(call).await?;
+        if text.trim().is_empty() {
+            return Err(TranslationError::new(
+                TranslationErrorCode::InvalidResponse,
+                "Native Flash translation returned empty output",
+            ));
+        }
+        if text.len() > self.config.max_response_bytes {
+            return Err(TranslationError::new(
+                TranslationErrorCode::ResponseLimit,
+                "Native Flash translation exceeds the configured response limit",
+            ));
+        }
+        log.result(request_seq, text.clone()).await?;
+        Ok(text)
+    }
+
+    async fn in_session<F, Fut>(
+        &self,
+        session_id: &str,
+        identity: &TranslationIdentity,
+        operation: F,
+    ) -> TranslationResult<String>
+    where
+        F: FnOnce(Arc<dyn TranslationLog>) -> Fut,
+        Fut: std::future::Future<Output = TranslationResult<String>>,
+    {
+        let sessions = self.sessions.as_ref().ok_or_else(session_required)?;
+        let log = sessions.log_for(session_id).ok_or_else(session_inactive)?;
+        self.storage.run(session_id, identity, log, operation).await
     }
 
     fn assert_text_limit(&self, text: &str) -> TranslationResult<()> {
@@ -754,6 +982,16 @@ impl<T: TranslationTransport> Translator<T> {
             ));
         }
         Ok(())
+    }
+}
+
+/// Fixed native Flash model identity used by the paid route.
+pub const FLASH_MODEL: &str = "deepseek-flash";
+
+fn provider_of(provider: PaidTranslationProvider) -> &'static str {
+    match provider {
+        PaidTranslationProvider::DeepseekAccount => "deepseek-account",
+        PaidTranslationProvider::DeepseekOfficial => "deepseek-official",
     }
 }
 
@@ -804,7 +1042,7 @@ mod tests {
     fn utf16_limit_matches_javascript() {
         let mut config = TranslatorConfig::default();
         config.max_text_chars = 2;
-        let translator =
+        let translator: Translator =
             Translator::new(config, Arc::new(ReqwestTranslationTransport::default())).unwrap();
         assert!(
             translator

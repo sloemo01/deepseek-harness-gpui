@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, Weak};
 use std::thread;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 /// Freshly resolved cancellation target. `generation` and `region` are opaque
 /// native identity handles (for example `Arc::as_ptr` as usize); replacement

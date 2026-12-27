@@ -391,6 +391,12 @@ impl ParentRoutes {
             requests: HashMap::new(),
         }
     }
+
+    /// The parent and layer without the memoized requests, which callers read
+    /// in place instead of cloning the whole map per resolution.
+    fn header(&self) -> Self {
+        Self::new(self.parent.clone(), self.layer.clone())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -547,7 +553,10 @@ fn node_module_paths(directory: &Path) -> Vec<PathBuf> {
 }
 
 fn package_search_paths(parent_file: &Path) -> Vec<PathBuf> {
-    node_module_paths(parent_file.parent().unwrap_or_else(|| Path::new(".")))
+    // `createRequire` takes a path that ends in a slash for the folder itself,
+    // which `Path::parent` would leave.
+    let folder = if path_text(parent_file).ends_with('/') { Some(parent_file) } else { parent_file.parent() };
+    node_module_paths(folder.unwrap_or_else(|| Path::new(".")))
 }
 
 pub(crate) fn native_package_dir(parent: &Path, name: &str) -> Option<PathBuf> {
@@ -922,26 +931,27 @@ impl ResolutionRouter {
     fn parent_routes_url_snapshot(&mut self, parent_url: &str) -> Option<(String, ParentRoutes)> {
         if let Some(existing) = self.esm_routes.get(parent_url) {
             return existing
-                .clone()
-                .map(|routes| (parent_url.to_owned(), routes));
+                .as_ref()
+                .map(|routes| (parent_url.to_owned(), routes.header()));
         }
         let routes = file_url_to_path(parent_url)
             .ok()
             .and_then(|parent| Self::create_parent_routes(parent, &self.current));
-        self.esm_routes
-            .insert(parent_url.to_owned(), routes.clone());
-        routes.map(|routes| (parent_url.to_owned(), routes))
+        let header = routes.as_ref().map(ParentRoutes::header);
+        self.esm_routes.insert(parent_url.to_owned(), routes);
+        header.map(|routes| (parent_url.to_owned(), routes))
     }
 
     fn parent_routes_path_snapshot(&mut self, parent: &Path) -> Option<(PathBuf, ParentRoutes)> {
         if let Some(existing) = self.cjs_routes.get(parent) {
             return existing
-                .clone()
-                .map(|routes| (parent.to_path_buf(), routes));
+                .as_ref()
+                .map(|routes| (parent.to_path_buf(), routes.header()));
         }
         let routes = Self::create_parent_routes(parent.to_path_buf(), &self.current);
-        self.cjs_routes.insert(parent.to_path_buf(), routes.clone());
-        routes.map(|routes| (parent.to_path_buf(), routes))
+        let header = routes.as_ref().map(ParentRoutes::header);
+        self.cjs_routes.insert(parent.to_path_buf(), routes);
+        header.map(|routes| (parent.to_path_buf(), routes))
     }
 
     fn cache_url_state(&mut self, key: &str, request: &str, state: ResolutionRouteState) {
@@ -1101,10 +1111,12 @@ impl ResolutionRouter {
     }
 
     fn route_url(&mut self, request: &str, parent_url: &str) -> Option<ResolutionRouteState> {
-        let (key, parent_routes) = self.parent_routes_url_snapshot(parent_url)?;
-        if let Some(cached) = parent_routes.requests.get(request) {
+        if let Some(Some(routes)) = self.esm_routes.get(parent_url)
+            && let Some(cached) = routes.requests.get(request)
+        {
             return Some(cached.clone());
         }
+        let (key, parent_routes) = self.parent_routes_url_snapshot(parent_url)?;
         if let Some(local) = self.route_local_package(request, &key, &parent_routes) {
             return Some(local);
         }
@@ -1118,10 +1130,13 @@ impl ResolutionRouter {
         cacheable: bool,
         conditions: &BTreeSet<String>,
     ) -> Option<ResolutionRouteState> {
-        let (key, parent_routes) = self.parent_routes_path_snapshot(parent)?;
-        if cacheable && let Some(cached) = parent_routes.requests.get(request) {
+        if cacheable
+            && let Some(Some(routes)) = self.cjs_routes.get(parent)
+            && let Some(cached) = routes.requests.get(request)
+        {
             return Some(cached.clone());
         }
+        let (key, parent_routes) = self.parent_routes_path_snapshot(parent)?;
         // Reuse the scoped algorithm, then transfer profile memoization to the
         // CommonJS route table rather than the ESM URL table.
         let name = bare_package_name(request)?;

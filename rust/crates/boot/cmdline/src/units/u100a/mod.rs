@@ -1,9 +1,11 @@
 //! Launcher-owned argv, bounded exit requests, and stdio readiness.
 
+use dsh_cordis::js_bridge::JsHostServiceHandler;
 use dsh_cordis::{Context, Plugin};
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
+    serde_json::Value,
     tokio::{self, sync::watch},
 };
 use std::{future::Future, sync::Arc};
@@ -50,6 +52,19 @@ impl AppReady {
             .wait_for(|state| *state != Startup::Pending)
             .await
             .is_ok_and(|state| *state == Startup::Ready)
+    }
+}
+
+/// Answers plugins that wait for `ctx.appReady`.
+pub struct AppReadyHandler(pub Arc<AppReady>);
+
+#[async_trait]
+impl JsHostServiceHandler for AppReadyHandler {
+    async fn call(&self, service: &str, _params: Value) -> Result<Option<Value>, String> {
+        Ok(match service {
+            "appReady/wait" => Some(Value::Bool(self.0.ready().await)),
+            _ => None,
+        })
     }
 }
 

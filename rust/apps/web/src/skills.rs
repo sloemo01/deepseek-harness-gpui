@@ -27,6 +27,7 @@ pub(crate) struct BrowserSkills {
     office: registry::SkillRegistrationDisposer,
     official_plugins: registry::SkillRegistrationDisposer,
     personalized_pages: registry::SkillRegistrationDisposer,
+    badge: Option<registry::SkillRegistrationDisposer>,
     last_complete: std::sync::Mutex<Vec<SkillEntry>>,
 }
 
@@ -102,8 +103,27 @@ impl BrowserSkills {
             office,
             official_plugins,
             personalized_pages,
+            badge: None,
             last_complete: std::sync::Mutex::new(Vec::new()),
         })
+    }
+
+    /// Register the oracle's `dsh-badge` provider (`@deepseek-ai/dsh-skill-badge`)
+    /// over the materialized resource directory. It contributes its one skill
+    /// only while `enabled` holds, which the host wires to the badge bundle's
+    /// selection: the oracle's default composition has no `skill-badge` row.
+    pub(crate) fn with_badge(
+        mut self,
+        resource_dir: &Path,
+        enabled: Arc<dyn Fn() -> bool + Send + Sync>,
+    ) -> Result<Self, String> {
+        let provider = Arc::new(BadgeSkillProvider::new(resource_dir, enabled));
+        self.badge = Some(
+            self.registry
+                .register_provider(None, move |_control| provider.clone())
+                .map_err(|error| error.to_string())?,
+        );
+        Ok(self)
     }
 
     pub(crate) fn registry(&self) -> Arc<registry::SkillRegistry> {
@@ -502,9 +522,175 @@ impl registry::SkillProvider for RecommendationSkillProvider {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Oracle `dsh-badge` provider (`packages/experimental/skill-badge/src/index.ts`):
+// one bundled skill whose body and PNG live in a resource directory.
+// ---------------------------------------------------------------------------
+
+use dsh_experimental_skill_badge::units::u076a as badge;
+
+/// Bundle whose profile patch inserts the `skill-badge` row.
+pub(crate) const BADGE_BUNDLE: &str = "@deepseek-ai/dsh-experimental-badge-skill-bundle";
+
+/// The bundled `dsh-badge` provider over its materialized resource directory.
+struct BadgeSkillProvider {
+    /// Directory path with the trailing separator `fileURLToPath` keeps.
+    resource_dir: String,
+    enabled: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl BadgeSkillProvider {
+    fn new(resource_dir: &Path, enabled: Arc<dyn Fn() -> bool + Send + Sync>) -> Self {
+        let mut resource_dir = resource_dir.to_string_lossy().into_owned();
+        if !resource_dir.ends_with(std::path::MAIN_SEPARATOR) {
+            resource_dir.push(std::path::MAIN_SEPARATOR);
+        }
+        Self {
+            resource_dir,
+            enabled,
+        }
+    }
+
+    fn summary(&self) -> registry::SkillSummary {
+        registry::SkillSummary {
+            path: None,
+            name: badge::PROVIDER_NAME.to_owned(),
+            description: badge::DESCRIPTION.to_owned(),
+            when_to_use: None,
+            invocation: registry::SkillInvocationPolicy {
+                model_invocable: true,
+                user_invocable: true,
+            },
+            source: "bundled".to_owned(),
+            provider: badge::PROVIDER_NAME.to_owned(),
+            resource_base: Some(registry::SkillResourceBase::Directory {
+                path: self.resource_dir.clone(),
+            }),
+        }
+    }
+}
+
+#[async_trait]
+impl registry::SkillProvider for BadgeSkillProvider {
+    fn name(&self) -> &str {
+        badge::PROVIDER_NAME
+    }
+
+    async fn list(
+        &self,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<registry::SkillProviderObservation, registry::SkillError> {
+        let candidates = if (self.enabled)() {
+            vec![registry::SkillCandidate {
+                summary: self.summary(),
+                rank: i64::from(badge::BUNDLED_SKILL_RANK),
+                locator: Arc::new(badge::PROVIDER_NAME.to_owned()),
+                metadata: None,
+            }]
+        } else {
+            Vec::new()
+        };
+        Ok(registry::SkillProviderObservation {
+            complete: true,
+            candidates,
+        })
+    }
+
+    async fn get(
+        &self,
+        _candidate: &registry::SkillCandidate,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<Option<registry::SkillDefinition>, registry::SkillError> {
+        if !(self.enabled)() {
+            return Ok(None);
+        }
+        Ok(Some(registry::SkillDefinition {
+            summary: self.summary(),
+            content: badge::SKILL_BODY.to_owned(),
+            metadata: None,
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With the badge bundle selected, `dsh-badge` reaches both the human and
+    /// the model catalog with the oracle's summary, body and resource
+    /// directory (holding the PNG the skill names); unselected, it is absent.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_badge_skill_follows_the_bundle_selection() {
+        let root = std::env::temp_dir().join(format!("dsh-badge-skill-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("root");
+        let materialized =
+            crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
+        assert_eq!(
+            std::fs::read(materialized.badge.join("dsh-badge.png")).expect("png"),
+            badge::BADGE_PNG
+        );
+        assert!(
+            !materialized.bundled.join("dsh-badge").exists(),
+            "the badge stays out of the filesystem-scanned root"
+        );
+        let catalogs = RecommendationCatalogs {
+            official_plugins: Arc::new(|| "[]".to_owned()),
+            personalized_pages: Arc::new(|| "[]".to_owned()),
+        };
+        let catalog = |selected: bool| {
+            BrowserSkills::new(&materialized.bundled, &materialized.office, catalogs.clone())
+                .expect("browser skills")
+                .with_badge(&materialized.badge, Arc::new(move || selected))
+                .expect("badge provider")
+        };
+        let cwd = root.to_string_lossy().into_owned();
+        let names = |catalog: &SkillListValue| {
+            catalog.skills.iter().map(|row| row.name.clone()).collect::<Vec<_>>()
+        };
+        let options = registry::SkillViewOptions {
+            cwd: Some(cwd.clone()),
+            ..Default::default()
+        };
+
+        let unselected = catalog(false);
+        let off = unselected.list(cwd.clone()).await.expect("list");
+        assert!(!names(&off).contains(&"dsh-badge".to_owned()), "{:?}", names(&off));
+        assert!(
+            unselected
+                .registry()
+                .get("dsh-badge", &options)
+                .await
+                .expect("get")
+                .is_none()
+        );
+
+        let skills = catalog(true);
+        let on = skills.list(cwd.clone()).await.expect("list");
+        let row = on
+            .skills
+            .iter()
+            .find(|row| row.name == "dsh-badge")
+            .unwrap_or_else(|| panic!("dsh-badge missing: {:?}", names(&on)));
+        assert_eq!(row.description, badge::DESCRIPTION);
+        assert!(row.model_invocable);
+
+        let loaded = skills
+            .registry()
+            .get("dsh-badge", &options)
+            .await
+            .expect("get")
+            .expect("dsh-badge loads");
+        assert_eq!(loaded.content, badge::SKILL_BODY);
+        assert_eq!(loaded.summary.provider, "dsh-badge");
+        assert_eq!(loaded.summary.source, "bundled");
+        let Some(registry::SkillResourceBase::Directory { path }) = &loaded.summary.resource_base
+        else {
+            panic!("resource base: {:?}", loaded.summary.resource_base);
+        };
+        assert!(Path::new(path).join("dsh-badge.png").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn materialized_bundled_catalog_lists_embedded_skills() {
@@ -514,6 +700,7 @@ mod tests {
         let materialized =
             crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
         assert!(materialized.bundled.join("dsh-doc/SKILL.md").is_file());
+        assert!(materialized.bundled.join("computer-use/SKILL.md").is_file());
         assert!(materialized.office.join("office/SKILL.md").is_file());
         assert!(
             !materialized.bundled.join("office").exists(),
@@ -535,6 +722,10 @@ mod tests {
             .map(|row| row.name.clone())
             .collect::<Vec<_>>();
         assert!(names.contains(&"dsh-doc".to_owned()), "names: {names:?}");
+        assert!(
+            names.contains(&"computer-use".to_owned()),
+            "names: {names:?}"
+        );
         assert!(names.contains(&"office".to_owned()), "names: {names:?}");
         assert!(
             !names.contains(&"official-plugins".to_owned())

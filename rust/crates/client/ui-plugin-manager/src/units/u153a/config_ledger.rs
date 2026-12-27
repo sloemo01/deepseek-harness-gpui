@@ -33,6 +33,9 @@ pub trait ConfigSlots {
 pub struct OfficialItem {
     pub id: String,
     pub label: String,
+    /// The registering row's manifest icon, shown in place of the default
+    /// artwork when the item has no built-in artwork.
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,6 +93,7 @@ impl ConfigLedgerSource {
                 .map(|entry| OfficialItem {
                     id: entry.id.unwrap_or_default(),
                     label: entry.label.unwrap_or_default(),
+                    icon: None,
                 })
                 .collect(),
             bundles: keys(bundles),

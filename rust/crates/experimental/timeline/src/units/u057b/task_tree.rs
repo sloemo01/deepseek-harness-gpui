@@ -1,22 +1,34 @@
 //! Expandable task hierarchy, tree navigation, overview statistics, and transfer chrome.
 
 use std::collections::HashSet;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+use dsh_ui_prelude::gpui::{
+    self, App, ClickEvent, FocusHandle, KeyDownEvent, MouseDownEvent, Pixels, Point, Render,
+    Window, anchored, deferred, div, px,
+};
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon;
+use dsh_ui_prelude::menu_style::{self, MenuStyle};
+use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::surface::{From, surface};
 use dsh_ui_prelude::theme::ActiveTheme;
 
 use crate::units::u053b::periods::format_duration;
 use crate::units::u053b::policy::MINUTE_MS;
-use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
-use crate::units::u053b::tasks::{Measure, measure_all, priorities_of};
+use crate::units::u053b::records::{ControlAction, Priority, TaskStatus, TimelineView, Tree};
+use crate::units::u053b::tasks::{Measure, ProgressParts, measure_all, priorities_of};
 use crate::units::u057b::actions::{TaskAction, TaskReference, TaskRequest, TaskTreeReference};
-use crate::units::u057b::progress::{format_progress, progress_bar};
+use crate::units::u057b::progress::{
+    Fill, Moves, format_progress, progress_bar, progress_breakdown,
+};
 use crate::units::u057b::store::{TimelineTab, ViewState};
 use crate::units::u057b::task_actions::{PlaybackState, task_control_presentation};
 use crate::units::u057c::copy;
 use crate::units::u057c::style;
+use crate::units::u074b::status::{StatusTone, status_tone};
 
 /// Whole minutes in the units of formatDuration; less than one minute reads `<1m`.
 pub fn format_minutes(minutes: u64, language: &str) -> String {
@@ -235,7 +247,7 @@ pub enum TaskTreeEvent {
 /// Native task tree page. Menu/modal host integration consumes the public event queue.
 pub struct TaskTreeView {
     pub session_id: String,
-    pub view: TimelineView,
+    pub view: Rc<TimelineView>,
     pub state: ViewState,
     pub now: f64,
     pub decimals: u32,
@@ -243,9 +255,18 @@ pub struct TaskTreeView {
     pub playback: PlaybackState,
     pub running: bool,
     pub language: String,
-    pub menu_open: bool,
-    pub picker_open: bool,
-    pub transfer_open: Option<crate::units::u057b::tree_transfer::TreeTransferMode>,
+    pub focus: FocusHandle,
+    pub popup: Option<TreePopup>,
+    /// The popup row the keyboard is on.
+    walked: Option<usize>,
+    /// The popup a press outside it closed, and where that press was.
+    dismissed: Option<(TreePopup, Point<Pixels>)>,
+    /// A pause or resume request is on its way.
+    pub busy: bool,
+    pub request_failed: bool,
+    moves: Moves,
+    /// The plan was last drawn narrower than [`style::TREE_COMPACT_WIDTH`].
+    compact: bool,
     pub message: Option<String>,
     pub events: Vec<TaskTreeEvent>,
 }
@@ -256,10 +277,11 @@ impl TaskTreeView {
         view: TimelineView,
         playback: PlaybackState,
         language: impl Into<String>,
+        focus: FocusHandle,
     ) -> Self {
         Self {
             session_id: session_id.into(),
-            view,
+            view: Rc::new(view),
             state: ViewState::default(),
             now: 0.0,
             decimals: 2,
@@ -267,9 +289,14 @@ impl TaskTreeView {
             playback,
             running: false,
             language: language.into(),
-            menu_open: false,
-            picker_open: false,
-            transfer_open: None,
+            focus,
+            popup: None,
+            walked: None,
+            dismissed: None,
+            busy: false,
+            request_failed: false,
+            moves: Moves::default(),
+            compact: false,
             message: None,
             events: vec![],
         }
@@ -311,7 +338,6 @@ impl TaskTreeView {
         match event {
             TaskTreeEvent::SelectTree(tree) => {
                 self.state.tree = Some(tree.clone());
-                self.menu_open = false;
             }
             TaskTreeEvent::Toggle { tree, task } => self.state.toggle(tree, task),
             TaskTreeEvent::OpenTask { .. } => {}
@@ -319,7 +345,6 @@ impl TaskTreeView {
                 if let Some(tree) = self.view.trees.iter().find(|tree| tree.id == *tree_id) {
                     self.state.expand_all(tree);
                 }
-                self.menu_open = false;
             }
             TaskTreeEvent::CollapseAll(tree_id) => {
                 if let Some(tree) = self.view.trees.iter().find(|tree| tree.id == *tree_id) {
@@ -337,22 +362,14 @@ impl TaskTreeView {
                             .map(|task| task.id.clone()),
                     );
                 }
-                self.menu_open = false;
-            }
-            TaskTreeEvent::Import => {
-                self.transfer_open =
-                    Some(crate::units::u057b::tree_transfer::TreeTransferMode::Import);
-                self.menu_open = false;
-            }
-            TaskTreeEvent::Remove(_) => {
-                self.transfer_open =
-                    Some(crate::units::u057b::tree_transfer::TreeTransferMode::Remove);
-                self.menu_open = false;
             }
             TaskTreeEvent::OpenActiveTree => {
                 self.state.tree = None;
             }
-            TaskTreeEvent::Request(_) | TaskTreeEvent::Export(_) => {}
+            TaskTreeEvent::Request(_)
+            | TaskTreeEvent::Import
+            | TaskTreeEvent::Export(_)
+            | TaskTreeEvent::Remove(_) => {}
         }
     }
 
@@ -377,196 +394,732 @@ impl TaskTreeView {
     }
 }
 
-fn status_tone(theme: &dsh_ui_prelude::theme::Theme, status: TaskStatus) -> gpui::Rgba {
-    style::status_color(theme, status.as_str())
+/// A popup of the plan's header row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreePopup {
+    /// The list of the Session's plans.
+    Picker,
+    /// The `…` menu.
+    Actions,
+}
+
+/// One row of a [`TreePopup`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct TreePopupRow {
+    pub id: String,
+    pub label: String,
+    pub glyph: Option<&'static str>,
+    pub danger: bool,
+    pub enabled: bool,
+    pub current: bool,
+}
+
+/// One line of text: a browser draws a line break in `nowrap` text as a space.
+fn single_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn ellipsized(text: &str) -> gpui::Div {
+    div()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(single_line(text))
+}
+
+/// The shared `Tag` pill with the Timeline's narrower padding.
+fn status_tag(status: TaskStatus, language: &str, cx: &App) -> gpui::Div {
+    let p = cx.theme().palette;
+    let (ink, fill) = match status_tone(status) {
+        StatusTone::Neutral => (p.alias_label_secondary, Some(p.alias_bg_module_platform)),
+        StatusTone::Info => {
+            let ink = p.alias_state_business_primary;
+            (ink, Some(style::faded(ink, 0.1)))
+        }
+        StatusTone::Success => {
+            let ink = p.alias_state_success_primary;
+            (ink, Some(style::faded(ink, 0.1)))
+        }
+        StatusTone::Warning => {
+            let ink = p.alias_state_warn_primary;
+            (ink, Some(style::faded(ink, 0.12)))
+        }
+        StatusTone::Quiet => (p.alias_label_tertiary, None),
+    };
+    div()
+        .flex_none()
+        .px(px(6.0))
+        .rounded_full()
+        .text_size(px(style::TAG_FONT))
+        .line_height(px(16.0))
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(ink)
+        .when_some(fill, |tag, fill| tag.bg(fill))
+        .child(copy::translate(language, status.as_str(), &[]))
+}
+
+/// The mark before a task without subtasks: a check, or a dot that is filled
+/// while the task is active.
+fn leaf_mark(status: TaskStatus, cx: &App) -> gpui::AnyElement {
+    let color = style::status_color(cx.theme(), status.as_str());
+    if status == TaskStatus::Done {
+        return icon("check-outline")
+            .size(14.0)
+            .color(color)
+            .into_any_element();
+    }
+    div()
+        .size(px(style::STATUS_DOT))
+        .rounded_full()
+        .border_1()
+        .border_color(color)
+        .when(status == TaskStatus::Active, |dot| dot.bg(color))
+        .into_any_element()
+}
+
+/// What every row of a plan is drawn with.
+#[derive(Clone, Copy)]
+struct Rows<'a> {
+    tree_id: &'a str,
+    decimals: u32,
+    language: &'a str,
+    moves: &'a Moves,
+    rows: &'a Rc<Vec<TaskRowModel>>,
+    /// The agent works on this plan, so light runs over its current tasks.
+    working: bool,
+    /// The panel is too narrow for a bar beside each title.
+    compact: bool,
+}
+
+/// The key of a task in [`Moves`].
+fn move_key(tree_id: &str, task: &str) -> String {
+    format!("{tree_id}/{task}")
+}
+
+/// A bar that tells how much work is done, active, open and blocked while the pointer is on
+/// it.
+#[allow(clippy::too_many_arguments)]
+fn progress_control(
+    id: String,
+    fill: Fill,
+    status: TaskStatus,
+    parts: Option<&ProgressParts>,
+    height: f32,
+    working: bool,
+    decimals: u32,
+    language: &str,
+    cx: &App,
+) -> gpui::Div {
+    let flow = (working && status == TaskStatus::Active).then(|| format!("{id}-flow").into());
+    div()
+        .relative()
+        .w_full()
+        .child(progress_bar(fill, status, height, flow, cx))
+        .when_some(parts, |control, parts| {
+            let label = progress_breakdown(parts, decimals, language);
+            control.child(hint(id, label, Side::Top).max_width(360.0))
+        })
 }
 
 fn task_row(
     row: &TaskRowModel,
-    tree_id: &str,
-    decimals: u32,
-    language: &str,
+    draw: Rows<'_>,
     cx: &mut gpui::Context<TaskTreeView>,
-) -> gpui::Div {
+) -> gpui::AnyElement {
+    let Rows {
+        tree_id,
+        decimals,
+        language,
+        moves,
+        working,
+        compact,
+        ..
+    } = draw;
+    let key = move_key(tree_id, &row.task_id);
+    let fill = moves.fill(&key, Fill::new(row.progress, row.measure.parts.as_ref()));
     let theme = cx.theme();
-    let status = row.status;
-    let tree = tree_id.to_owned();
-    let task = row.task_id.clone();
-    let row_nested = row.nested;
-    let row_task_id = row.task_id.clone();
-    let mut content = div()
+    let p = theme.palette;
+    let mark = div()
         .flex()
+        .flex_none()
         .items_center()
-        .gap(px(6.0))
-        .min_h(px(style::TASK_ROW_MIN_HEIGHT))
-        .rounded(px(8.0))
-        .p(px(4.0))
-        .ml(px(row.depth as f32 * 23.0))
+        .justify_center()
+        .w(px(20.0))
+        .h(px(28.0))
+        // Beside a title of two lines, the mark stays where the tree's line ends.
+        .when(compact, |mark| mark.mt(px(9.75)));
+    let mark = if row.nested {
+        let (tree, task) = (tree_id.to_owned(), row.task_id.clone());
+        mark.id(gpui::SharedString::from(format!(
+            "timeline-task-disclosure-{}",
+            row.task_id
+        )))
+        .cursor_pointer()
+        .child(
+            icon("chevron-right-outline")
+                .size(14.0)
+                .rotate(90.0 * moves.open(&key, row.expanded))
+                .color(p.alias_label_secondary),
+        )
+        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
+            this.emit(TaskTreeEvent::Toggle {
+                tree: tree.clone(),
+                task: task.clone(),
+            });
+            cx.notify();
+        }))
+        .into_any_element()
+    } else {
+        mark.child(leaf_mark(row.status, cx)).into_any_element()
+    };
+    let (title_tree, title_task) = (tree_id.to_owned(), row.task_id.clone());
+    let title = div()
+        .id(gpui::SharedString::from(format!(
+            "timeline-task-title-{}",
+            row.task_id
+        )))
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w(px(if compact { 0.0 } else { style::TASK_TITLE_MIN }))
+        .py(px(4.0))
+        .cursor_pointer()
+        .child(if compact {
+            div()
+                .min_w_0()
+                .line_clamp(2)
+                .text_ellipsis()
+                .child(single_line(&row.title))
+        } else {
+            ellipsized(&row.title)
+        })
         .child(
             div()
-                .id(gpui::SharedString::from(format!(
-                    "timeline-task-disclosure-{}",
-                    row.task_id
-                )))
                 .flex()
                 .items_center()
-                .justify_center()
-                .w(px(20.0))
-                .h(px(28.0))
-                .text_color(if row.nested {
-                    theme.palette.alias_label_secondary
-                } else {
-                    status_tone(theme, status)
-                })
-                .cursor_pointer()
-                .child(if row.nested {
-                    icon(if row.expanded {
-                        "chevron-down-outline"
-                    } else {
-                        "chevron-right-outline"
-                    })
-                    .size(14.0)
-                } else if status == TaskStatus::Done {
-                    icon("check-outline").size(14.0)
-                } else {
-                    icon("tree-corner").size(8.0)
-                })
-                .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                    if row_nested {
-                        this.state.toggle(&tree, &row_task_id);
-                        this.emit(TaskTreeEvent::Toggle {
-                            tree: tree.clone(),
-                            task: row_task_id.clone(),
-                        });
-                    }
-                    cx.notify();
-                })),
-        );
-    let title_tree = tree_id.to_owned();
-    let title_task = row.task_id.clone();
-    content = content.child(
-        div()
-            .id(gpui::SharedString::from(format!(
-                "timeline-task-title-{}",
-                row.task_id
-            )))
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .py(px(4.0))
-            .cursor_pointer()
-            .child(
-                div()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(row.title.clone()),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .mt(px(4.0))
-                    .text_size(px(10.0))
-                    .text_color(theme.palette.alias_label_secondary)
-                    .child(
+                .gap(px(6.0))
+                .min_w_0()
+                .mt(px(4.0))
+                .text_size(px(style::SMALL_FONT))
+                .text_color(p.alias_label_secondary)
+                .child(status_tag(row.status, language, cx))
+                .when_some(row.priority, |line, priority| {
+                    let ink = style::priority_color(theme, Some(priority.as_str()));
+                    line.child(
                         div()
-                            .px(px(6.0))
+                            .flex_none()
+                            .px(px(5.0))
+                            .py(px(1.0))
                             .rounded(px(4.0))
-                            .text_color(status_tone(theme, status))
-                            .bg(style::color_mix_8(match status {
-                                TaskStatus::Done => theme.palette.alias_state_success_primary,
-                                TaskStatus::Active => theme.palette.alias_state_business_primary,
-                                TaskStatus::Blocked => theme.palette.alias_state_warn_primary,
-                                _ => theme.palette.alias_label_secondary,
-                            }))
-                            .child(copy::translate(language, status.as_str(), &[])),
+                            .text_size(px(style::TAG_FONT))
+                            .line_height(px(14.3))
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(ink)
+                            .bg(style::color_mix_8(ink))
+                            .child(priority.as_str()),
                     )
-                    .when_some(row.priority, |this, priority| {
-                        this.child(
-                            div()
-                                .px(px(5.0))
-                                .py(px(1.0))
-                                .rounded(px(4.0))
-                                .text_color(style::priority_color(theme, Some(priority.as_str())))
-                                .child(priority.as_str()),
-                        )
-                    })
-                    .child(row.note.clone()),
+                })
+                .when(!row.note.trim().is_empty(), |line| {
+                    let selector = format!("timeline-note-{}", row.task_id);
+                    line.child(
+                        ellipsized(&row.note)
+                            .flex_1()
+                            .debug_selector(move || selector),
+                    )
+                }),
+        )
+        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
+            this.emit(TaskTreeEvent::OpenTask {
+                tree: title_tree.clone(),
+                task: title_task.clone(),
+            });
+            cx.notify();
+        }));
+    let hover = p.alias_bg_layer_1;
+    let selector = format!("timeline-row-{}", row.task_id);
+    div()
+        .flex()
+        .map(|line| {
+            if compact {
+                line.items_start()
+            } else {
+                line.items_center()
+            }
+        })
+        .gap(px(6.0))
+        .w_full()
+        .min_h(px(style::TASK_ROW_MIN_HEIGHT))
+        .p(px(4.0))
+        .rounded(px(radius::MD))
+        .hover(move |row| row.bg(hover))
+        .debug_selector(move || selector)
+        .child(mark)
+        .child(title)
+        .when(!compact, |line| {
+            line.child(
+                div()
+                    .min_w_0()
+                    .w(px(style::TASK_PROGRESS_WIDTH))
+                    .child(progress_control(
+                        format!("timeline-progress-{}", row.task_id),
+                        fill,
+                        row.status,
+                        row.measure.parts.as_ref(),
+                        style::TASK_PROGRESS_HEIGHT,
+                        working,
+                        decimals,
+                        language,
+                        cx,
+                    )),
             )
-            .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                this.emit(TaskTreeEvent::OpenTask {
-                    tree: title_tree.clone(),
-                    task: title_task.clone(),
-                });
-                cx.notify();
-            })),
-    );
-    content = content.child(div().w(px(style::TASK_PROGRESS_WIDTH)).flex_none().child(
-        progress_bar(row.progress, status, row.measure.parts.as_ref(), true, cx),
-    ));
-    content.child(
-        div()
-            .w(px(64.0))
-            .text_right()
-            .text_size(px(10.0))
-            .text_color(theme.palette.alias_label_secondary)
-            .child(format!("{}%", format_progress(row.progress, decimals))),
-    )
+        })
+        .child(
+            style::tabular(div())
+                .flex()
+                .flex_none()
+                .justify_end()
+                .map(|percent| {
+                    if compact {
+                        // On the first line of the title.
+                        percent.pt(px(6.0))
+                    } else {
+                        percent.min_w(px(style::PERCENT_WIDTH))
+                    }
+                })
+                .text_size(px(style::SMALL_FONT))
+                .text_color(p.alias_label_secondary)
+                .child(format!(
+                    "{}%",
+                    format_progress(shown_progress(fill, row.progress), decimals)
+                )),
+        )
+        .into_any_element()
 }
 
-impl Render for TaskTreeView {
-    fn render(
-        &mut self,
-        _window: &mut Window,
-        cx: &mut gpui::Context<Self>,
-    ) -> impl gpui::IntoElement {
-        let theme = cx.theme();
-        let language = self.language.clone();
-        let derived = self.derived();
-        let tree = self.tree().cloned();
-        let mut root = div()
+/// The number beside a bar counts along with it, and ends on the exact value.
+fn shown_progress(fill: Fill, progress: f64) -> f64 {
+    let shown = f64::from(fill.value);
+    if (shown - progress).abs() < 1e-4 {
+        progress
+    } else {
+        shown
+    }
+}
+
+/// From the line of a group to the row it leads to.
+const TREE_BRANCH: f32 = style::TREE_NEST_BORDER + style::TREE_CONNECTOR_WIDTH;
+
+/// Rows this far outside the visible part of the list are built.
+const ROW_MARGIN: f32 = 160.0;
+
+/// The row at `index`. Away from the visible part of the panel only its height is
+/// kept, so a long plan scrolls as lightly as a short one.
+fn seen_row(index: usize, draw: Rows<'_>, cx: &gpui::Context<TaskTreeView>) -> gpui::LazyBlock {
+    let row = &draw.rows[index];
+    let mut look = std::hash::DefaultHasher::new();
+    (draw.tree_id, &row.task_id, &row.title, &row.note).hash(&mut look);
+    (row.priority.is_some(), draw.compact, draw.language).hash(&mut look);
+    let (rows, view, working) = (draw.rows.clone(), cx.entity().downgrade(), draw.working);
+    let id = gpui::SharedString::from(format!("timeline-seat-{}", row.task_id));
+    gpui::lazy_block(id, look.finish(), px(0.0), move |_, cx| {
+        view.update(cx, |this, cx| {
+            let language = this.language.clone();
+            let tree_id = this.tree().map(|tree| tree.id.clone()).unwrap_or_default();
+            let draw = Rows {
+                tree_id: &tree_id,
+                decimals: this.decimals,
+                language: &language,
+                moves: &this.moves,
+                rows: &rows,
+                working,
+                compact: this.compact,
+            };
+            task_row(&rows[index], draw, cx)
+        })
+        .unwrap_or_else(|_| div().into_any_element())
+    })
+    .within(px(ROW_MARGIN))
+}
+
+/// The rows at `depth` from the front of `rows`, each with its subtasks in an
+/// indented group that a line connects to it.
+fn task_group(
+    rows: &mut std::iter::Peekable<std::iter::Enumerate<std::slice::Iter<'_, TaskRowModel>>>,
+    depth: usize,
+    draw: Rows<'_>,
+    cx: &mut gpui::Context<TaskTreeView>,
+) -> gpui::Div {
+    let line = style::tree_line_color(cx.theme());
+    let mut group = div().flex().flex_col().w_full();
+    while let Some((index, _)) = rows.next_if(|(_, row)| row.depth == depth) {
+        let mut item = div()
+            .relative()
             .flex()
             .flex_col()
-            .text_size(px(style::CONTENT_FONT_SIZE))
-            .text_color(theme.palette.alias_label_primary);
+            .w_full()
+            .child(seen_row(index, draw, cx));
+        if rows.peek().is_some_and(|(_, next)| next.depth > depth) {
+            let nested = task_group(rows, depth + 1, draw, cx);
+            let indent = style::TREE_NEST_MARGIN + TREE_BRANCH;
+            item = item.child(div().pl(px(indent)).child(nested));
+        }
+        if depth > 0 {
+            // A line runs past each subtask to the next one, and bends into the last.
+            let more = rows.peek().is_some_and(|(_, next)| next.depth == depth);
+            let branch = div().absolute().left(px(-TREE_BRANCH));
+            let connector = branch
+                .w(px(TREE_BRANCH))
+                .border_color(line)
+                .border_b(px(style::TREE_NEST_BORDER))
+                .top_0()
+                .h(px(style::TREE_CONNECTOR_TOP + style::TREE_NEST_BORDER));
+            item = if more {
+                item.child(connector).child(
+                    div()
+                        .absolute()
+                        .left(px(-TREE_BRANCH))
+                        .top_0()
+                        .bottom_0()
+                        .w(px(style::TREE_NEST_BORDER))
+                        .bg(line),
+                )
+            } else {
+                item.child(
+                    connector
+                        .border_l(px(style::TREE_NEST_BORDER))
+                        .rounded_bl(px(style::TREE_CONNECTOR_BEND)),
+                )
+            };
+        }
+        group = group.child(item);
+    }
+    group
+}
 
+impl TaskTreeView {
+    /// Covers the plan unseen and draws it again when it becomes narrow or wide.
+    fn width_watch(&self, cx: &gpui::Context<Self>) -> impl gpui::IntoElement + use<> {
+        let view = cx.entity().downgrade();
+        let drawn = self.compact;
+        gpui::canvas(
+            move |bounds, _, cx| {
+                let compact = bounds.size.width < px(style::TREE_COMPACT_WIDTH);
+                if compact != drawn {
+                    cx.defer(move |cx| {
+                        let _ = view.update(cx, |this, cx| {
+                            this.compact = compact;
+                            cx.notify();
+                        });
+                    });
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// Settle the plan's pause or resume request.
+    pub fn request_settled(&mut self, ok: bool) {
+        if std::mem::take(&mut self.busy) && !ok {
+            self.request_failed = true;
+        }
+    }
+
+    pub fn popup_rows(&self, popup: TreePopup) -> Vec<TreePopupRow> {
+        let tree = self.tree();
+        if popup == TreePopup::Picker {
+            return self
+                .view
+                .trees
+                .iter()
+                .map(|item| TreePopupRow {
+                    id: item.id.clone(),
+                    label: single_line(&item.title),
+                    glyph: None,
+                    danger: false,
+                    enabled: true,
+                    current: tree.is_some_and(|tree| tree.id == item.id),
+                })
+                .collect();
+        }
+        let nested = !self.derived().parents.is_empty();
+        [
+            ("expand", "expandAll", "chevron-down-outline", nested, true),
+            (
+                "collapse",
+                "collapseAll",
+                "chevron-right-outline",
+                nested,
+                true,
+            ),
+            ("import", "importTree", "plus-outline", true, !self.running),
+            (
+                "export",
+                "exportTree",
+                "download-outline",
+                tree.is_some(),
+                true,
+            ),
+            (
+                "remove",
+                "deleteTree",
+                "trash-outline",
+                tree.is_some(),
+                !self.running,
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, _, _, shown, _)| *shown)
+        .map(|(id, key, glyph, _, enabled)| TreePopupRow {
+            id: id.into(),
+            label: copy::translate(&self.language, key, &[]),
+            glyph: Some(glyph),
+            danger: id == "remove",
+            enabled,
+            current: false,
+        })
+        .collect()
+    }
+
+    /// Act on row `id` of `popup` and close it.
+    pub fn choose(&mut self, popup: TreePopup, id: &str) {
+        self.popup = None;
+        if popup == TreePopup::Picker {
+            self.emit(TaskTreeEvent::SelectTree(id.to_owned()));
+            return;
+        }
+        self.message = None;
+        if id == "import" {
+            self.emit(TaskTreeEvent::Import);
+            return;
+        }
+        let Some(tree) = self.tree().map(|tree| tree.id.clone()) else {
+            return;
+        };
+        self.emit(match id {
+            "expand" => TaskTreeEvent::ExpandAll(tree),
+            "collapse" => TaskTreeEvent::CollapseAll(tree),
+            "export" => TaskTreeEvent::Export(tree),
+            _ => TaskTreeEvent::Remove(tree),
+        });
+    }
+
+    fn toggle_popup(
+        &mut self,
+        popup: TreePopup,
+        event: &ClickEvent,
+        window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        // The press that ends in this click may have just closed the popup.
+        let closed = match (self.dismissed.take(), event) {
+            (Some((closed, at)), ClickEvent::Mouse(click)) => {
+                closed == popup && at == click.down.position
+            }
+            _ => false,
+        };
+        if closed || self.popup == Some(popup) {
+            self.popup = None;
+        } else {
+            self.popup = Some(popup);
+            self.walked = None;
+            window.focus(&self.focus);
+        }
+        cx.notify();
+    }
+
+    fn popup_key(
+        &mut self,
+        popup: TreePopup,
+        event: &KeyDownEvent,
+        _window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let rows = self.popup_rows(popup);
+        let enabled: Vec<usize> = (0..rows.len()).filter(|row| rows[*row].enabled).collect();
+        let at = enabled.iter().position(|row| Some(*row) == self.walked);
+        let count = enabled.len();
+        let step = match event.keystroke.key.as_str() {
+            "escape" => {
+                self.popup = None;
+                None
+            }
+            "enter" | "space" => {
+                if let Some(row) = self.walked.and_then(|row| rows.get(row)) {
+                    self.choose(popup, &row.id);
+                }
+                None
+            }
+            "down" if count > 0 => Some(at.map_or(0, |at| (at + 1) % count)),
+            "up" if count > 0 => Some(at.map_or(count - 1, |at| (at + count - 1) % count)),
+            "home" if count > 0 => Some(0),
+            "end" if count > 0 => Some(count - 1),
+            _ => return,
+        };
+        if let Some(step) = step {
+            self.walked = Some(enabled[step]);
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn popup_card(&self, popup: TreePopup, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+        let theme = cx.theme();
+        let p = theme.palette;
+        let mut card = div()
+            .id("timeline-popup")
+            .debug_selector(|| "timeline-popup".into())
+            .track_focus(&self.focus)
+            .menu_card()
+            .min_w(px(144.0))
+            .max_w(px(360.0))
+            .max_h(px(360.0))
+            .overflow_y_scroll()
+            .backdrop_filter(px(40.0), 1.5)
+            .bg(p.menu_surface_fill)
+            .shadow(theme.elevation_prominent(p.alias_border_l1))
+            .text_color(p.alias_label_primary)
+            .occlude()
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                this.popup_key(popup, event, window, cx);
+            }))
+            .on_mouse_down_out(
+                cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                    this.dismissed = Some((popup, event.position));
+                    this.popup = None;
+                    cx.notify();
+                }),
+            );
+        for (index, row) in self.popup_rows(popup).into_iter().enumerate() {
+            let (ink, mark, hover) = if row.danger {
+                let danger = p.alias_state_error_primary;
+                (danger, danger, p.alias_interactive_bg_hover_danger)
+            } else {
+                (
+                    p.alias_label_primary,
+                    p.alias_menu_icon,
+                    p.alias_interactive_bg_hover,
+                )
+            };
+            let id = row.id.clone();
+            let selector = format!("timeline-popup-{}", row.id);
+            card = card.child(
+                div()
+                    .id(gpui::SharedString::from(selector.clone()))
+                    .debug_selector(move || selector)
+                    .menu_row()
+                    .text_color(ink)
+                    .when_some(row.glyph, |line, glyph| {
+                        line.child(icon(glyph).size(14.0).color(mark))
+                    })
+                    .child(ellipsized(&row.label).flex_1())
+                    .when(row.current, |line| {
+                        line.child(
+                            icon("check-outline")
+                                .size(14.0)
+                                .color(p.alias_label_primary),
+                        )
+                    })
+                    .when(!row.enabled, |line| line.opacity(0.5))
+                    .when(row.enabled, |line| {
+                        line.cursor_pointer()
+                            .when(self.walked == Some(index), |line| line.bg(hover))
+                            .hover(move |line| line.bg(hover))
+                            .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
+                                this.choose(popup, &id);
+                                cx.notify();
+                            }))
+                    }),
+            );
+        }
+        let (key, corner) = match popup {
+            TreePopup::Picker => ("timeline-tree-picker", gpui::Corner::TopLeft),
+            TreePopup::Actions => ("timeline-tree-actions", gpui::Corner::TopRight),
+        };
+        let seat = div().absolute().top_full().mt(px(menu_style::ANCHOR));
+        let seat = match popup {
+            TreePopup::Picker => seat.left_0(),
+            TreePopup::Actions => seat.right_0(),
+        };
+        seat.child(
+            deferred(
+                anchored()
+                    .anchor(corner)
+                    .snap_to_window_with_margin(px(12.0))
+                    .child(surface(key, From::Pointer, card)),
+            )
+            .with_priority(2),
+        )
+        .into_any_element()
+    }
+
+    /// The row with the plan's name, the buttons to its neighbors and the menu.
+    fn navigation(&self, derived: &TaskTreeDerived, cx: &mut gpui::Context<Self>) -> gpui::Div {
+        let p = cx.theme().palette;
         let mut nav = div()
+            .relative()
             .flex()
             .items_center()
             .gap(px(8.0))
+            .w_full()
             .min_h(px(44.0))
+            .px(px(34.0))
             .mb(px(16.0));
-        if !self.view.trees.is_empty() && !derived.missing {
-            if !derived.single {
-                let previous = derived
-                    .previous
-                    .and_then(|index| self.view.trees.get(index))
-                    .map(|tree| tree.id.clone());
-                nav = nav.child(
-                    div()
-                        .id("timeline-previous-tree")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(style::ICON_BUTTON))
-                        .rounded(px(8.0))
+        let square = |id: &'static str, glyph: &'static str, enabled: bool| {
+            div()
+                .id(id)
+                .debug_selector(move || id.into())
+                .relative()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(style::ICON_BUTTON))
+                .rounded(px(radius::MD))
+                .child(icon(glyph).size(18.0).color(p.alias_label_secondary))
+                .when(!enabled, |button| button.opacity(0.5))
+                .when(enabled, |button| {
+                    button
                         .cursor_pointer()
-                        .when(previous.is_none(), |this| this.opacity(0.5))
-                        .child(icon("chevron-left-outline").size(18.0))
-                        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                            if let Some(id) = &previous {
-                                this.state.tree = Some(id.clone());
-                                this.emit(TaskTreeEvent::SelectTree(id.clone()));
-                            }
-                            cx.notify();
-                        })),
-                );
+                        .hover(move |button| button.bg(p.alias_bg_layer_1))
+                })
+        };
+        if !self.view.trees.is_empty() && !derived.missing {
+            let neighbor = |index: Option<usize>| {
+                index
+                    .and_then(|index| self.view.trees.get(index))
+                    .map(|tree| tree.id.clone())
+            };
+            let step = |id: &'static str,
+                        key: &'static str,
+                        glyph: &'static str,
+                        target: Option<String>,
+                        cx: &mut gpui::Context<Self>| {
+                square(id, glyph, target.is_some())
+                    .child(
+                        hint(id, copy::translate(&self.language, key, &[]), Side::Top).delay(500),
+                    )
+                    .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
+                        if let Some(target) = &target {
+                            this.emit(TaskTreeEvent::SelectTree(target.clone()));
+                        }
+                        cx.notify();
+                    }))
+            };
+            if !derived.single {
+                let target = neighbor(derived.previous);
+                nav = nav.child(step(
+                    "timeline-previous-tree",
+                    "previousTree",
+                    "chevron-left-outline",
+                    target,
+                    cx,
+                ));
             }
-            let selected_title = tree
-                .as_ref()
+            let title = self
+                .tree()
                 .map(|tree| tree.title.clone())
                 .unwrap_or_default();
             let mut label = div()
@@ -577,400 +1130,464 @@ impl Render for TaskTreeView {
                 .items_center()
                 .child(
                     div()
-                        .id("timeline-tree-picker")
-                        .px(px(8.0))
-                        .py(px(4.0))
-                        .rounded(px(8.0))
-                        .cursor_pointer()
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .child(selected_title)
-                        .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                            this.picker_open = !this.picker_open;
-                            cx.notify();
-                        })),
+                        .relative()
+                        .max_w_full()
+                        .child(
+                            div()
+                                .id("timeline-tree-picker")
+                                .debug_selector(|| "timeline-tree-title".into())
+                                .max_w_full()
+                                .px(px(8.0))
+                                .py(px(4.0))
+                                .rounded(px(radius::MD))
+                                .cursor_pointer()
+                                .hover(move |title| title.bg(p.alias_interactive_bg_hover))
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .child(ellipsized(&title))
+                                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                                    this.toggle_popup(TreePopup::Picker, event, window, cx);
+                                })),
+                        )
+                        .when(self.popup == Some(TreePopup::Picker), |seat| {
+                            seat.child(self.popup_card(TreePopup::Picker, cx))
+                        }),
                 );
             if !derived.single {
                 label = label.child(
-                    div()
-                        .text_size(px(10.0))
-                        .text_color(theme.palette.alias_label_secondary)
+                    style::tabular(div())
+                        .text_size(px(style::COUNTER_FONT))
+                        .text_color(p.alias_label_secondary)
                         .child(format!(
                             "{} / {}",
-                            derived.selected.map_or(0, |i| i + 1),
+                            derived.selected.map_or(0, |index| index + 1),
                             self.view.trees.len()
                         )),
                 );
             }
             nav = nav.child(label);
             if !derived.single {
-                let next = derived
-                    .next
-                    .and_then(|index| self.view.trees.get(index))
-                    .map(|tree| tree.id.clone());
-                nav = nav.child(
-                    div()
-                        .id("timeline-next-tree")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(style::ICON_BUTTON))
-                        .rounded(px(8.0))
-                        .cursor_pointer()
-                        .when(next.is_none(), |this| this.opacity(0.5))
-                        .child(icon("chevron-right-outline").size(18.0))
-                        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                            if let Some(id) = &next {
-                                this.state.tree = Some(id.clone());
-                                this.emit(TaskTreeEvent::SelectTree(id.clone()));
-                            }
-                            cx.notify();
-                        })),
-                );
+                let target = neighbor(derived.next);
+                nav = nav.child(step(
+                    "timeline-next-tree",
+                    "nextTree",
+                    "chevron-right-outline",
+                    target,
+                    cx,
+                ));
             }
         }
-        nav = nav.child(
+        let open = self.popup == Some(TreePopup::Actions);
+        nav.child(
             div()
-                .id("timeline-tree-actions")
+                .absolute()
+                .right_0()
+                .top(px(7.0))
+                .child(
+                    square("timeline-tree-actions", "ellipsis-outline", true)
+                        .when(open, |button| button.bg(p.alias_bg_layer_1))
+                        .when(!open, |button| {
+                            let label = copy::translate(&self.language, "treeActions", &[]);
+                            button.child(hint("timeline-tree-actions", label, Side::Top).delay(500))
+                        })
+                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.toggle_popup(TreePopup::Actions, event, window, cx);
+                        })),
+                )
+                .when(open, |seat| {
+                    seat.child(self.popup_card(TreePopup::Actions, cx))
+                }),
+        )
+    }
+
+    /// The square button that asks for a pause or for work to go on.
+    fn playback_button(
+        &self,
+        tree: &Tree,
+        status: TaskStatus,
+        cx: &mut gpui::Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        let shown = task_control_presentation(tree, None, status, &self.playback);
+        if !shown.available {
+            return None;
+        }
+        let theme = cx.theme();
+        let p = theme.palette;
+        let pause = shown.action == ControlAction::Pause;
+        let ink = if pause {
+            p.alias_state_warn_primary
+        } else {
+            p.alias_state_success_primary
+        };
+        let enabled = !self.busy && !shown.waiting;
+        let label = shown.tooltip(&self.language, self.busy);
+        let request = TaskRequest {
+            action: if pause {
+                TaskAction::Pause
+            } else {
+                TaskAction::Resume
+            },
+            tree: TaskTreeReference {
+                id: tree.id.clone(),
+                title: tree.title.clone(),
+            },
+            task: None::<TaskReference>,
+        };
+        Some(
+            div()
+                .id("timeline-plan-playback")
+                .debug_selector(|| "timeline-plan-playback".into())
+                .relative()
                 .flex()
+                .flex_none()
                 .items_center()
                 .justify_center()
-                .size(px(style::ICON_BUTTON))
-                .rounded(px(8.0))
-                .cursor_pointer()
-                .child(icon("ellipsis-outline").size(18.0))
-                .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                    this.menu_open = !this.menu_open;
-                    cx.notify();
-                })),
-        );
-        root = root.child(nav);
-        if self.picker_open {
-            let mut picker = div().flex().flex_col().gap(px(2.0)).mb(px(8.0));
-            for item in &self.view.trees {
-                let id = item.id.clone();
-                picker = picker.child(
-                    div()
-                        .id(gpui::SharedString::from(format!(
-                            "timeline-tree-option-{}",
-                            item.id
-                        )))
-                        .px(px(8.0))
-                        .py(px(5.0))
-                        .rounded(px(6.0))
-                        .cursor_pointer()
-                        .child(item.title.clone())
-                        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                            this.state.tree = Some(id.clone());
-                            this.picker_open = false;
-                            this.emit(TaskTreeEvent::SelectTree(id.clone()));
-                            cx.notify();
-                        })),
-                );
-            }
-            root = root.child(picker);
-        }
-        if self.menu_open {
-            let selected_id = tree.as_ref().map(|tree| tree.id.clone());
-            let mut menu = div().flex().flex_col().gap(px(2.0)).mb(px(8.0));
-            if tree.as_ref().is_some_and(|tree| {
-                tree.tasks.iter().any(|task| {
-                    task.status != TaskStatus::Retired
-                        && task.parent.as_ref().is_some_and(|parent| {
-                            tree.tasks.iter().any(|candidate| candidate.id == *parent)
-                        })
-                })
-            }) {
-                for (id, key) in [("expand", "expandAll"), ("collapse", "collapseAll")] {
-                    let selected = selected_id.clone().unwrap_or_default();
-                    menu = menu.child(
-                        div()
-                            .id(gpui::SharedString::from(format!("timeline-tree-menu-{id}")))
-                            .px(px(8.0))
-                            .py(px(5.0))
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .child(copy::translate(&language, key, &[]))
-                            .on_click(cx.listener(
-                                move |this, _event: &ClickEvent, _window, cx| {
-                                    this.menu_open = false;
-                                    this.events.push(if id == "expand" {
-                                        TaskTreeEvent::ExpandAll(selected.clone())
-                                    } else {
-                                        TaskTreeEvent::CollapseAll(selected.clone())
-                                    });
-                                    cx.notify();
-                                },
-                            )),
-                    );
-                }
-            }
-            for (id, key) in [
-                ("import", "importTree"),
-                ("export", "exportTree"),
-                ("remove", "deleteTree"),
-            ] {
-                if tree.is_none() && id != "import" {
-                    continue;
-                }
-                let selected = selected_id.clone().unwrap_or_default();
-                menu = menu.child(
-                    div()
-                        .id(gpui::SharedString::from(format!("timeline-tree-menu-{id}")))
-                        .px(px(8.0))
-                        .py(px(5.0))
-                        .rounded(px(6.0))
-                        .cursor_pointer()
-                        .text_color(if id == "remove" {
-                            theme.palette.alias_state_error_primary
+                .size(px(style::PLAYBACK_HEIGHT))
+                .rounded(px(radius::MD))
+                .border_1()
+                .border_color(style::color_mix_25(ink))
+                .bg(style::color_mix_8(ink))
+                .map(|button| {
+                    if shown.waiting {
+                        button.child(
+                            div()
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .line_height(px(13.0))
+                                .text_color(p.alias_label_secondary)
+                                .child("…"),
+                        )
+                    } else {
+                        let glyph = if pause {
+                            "pause-outline"
                         } else {
-                            theme.palette.alias_label_primary
-                        })
-                        .when(self.running && id != "export", |this| this.opacity(0.5))
-                        .child(copy::translate(&language, key, &[]))
+                            "play-outline"
+                        };
+                        button.child(icon(glyph).size(18.0).color(ink))
+                    }
+                })
+                .when(shown.retry && !shown.waiting, |button| {
+                    button.child(
+                        div()
+                            .absolute()
+                            .top(px(3.0))
+                            .right(px(3.0))
+                            .size(px(5.0))
+                            .rounded_full()
+                            .bg(p.alias_state_warn_primary),
+                    )
+                })
+                .when(!enabled, |button| button.opacity(0.5))
+                .when(enabled, |button| {
+                    button
+                        .cursor_pointer()
+                        .hover(move |button| button.bg(style::color_mix_15(ink)))
                         .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                            this.menu_open = false;
-                            match id {
-                                "import" if !this.running => this.emit(TaskTreeEvent::Import),
-                                "export" => this.emit(TaskTreeEvent::Export(selected.clone())),
-                                "remove" if !this.running => {
-                                    this.emit(TaskTreeEvent::Remove(selected.clone()))
-                                }
-                                _ => {}
+                            if !std::mem::replace(&mut this.busy, true) {
+                                this.request_failed = false;
+                                this.emit(TaskTreeEvent::Request(request.clone()));
                             }
                             cx.notify();
-                        })),
-                );
-            }
-            root = root.child(menu);
-        }
-        if let Some(message) = &self.message {
-            root = root.child(
-                div()
-                    .p(px(10.0))
-                    .mb(px(8.0))
-                    .rounded(px(8.0))
-                    .text_color(theme.palette.alias_state_error_primary)
-                    .child(message.clone()),
-            );
-        }
-        let Some(tree) = tree else {
-            let mut empty = div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(8.0))
-                .px(px(style::EMPTY_PADDING_X))
-                .py(px(style::EMPTY_PADDING_Y))
-                .border_1()
-                .border_color(theme.palette.alias_border_l1)
-                .rounded(px(8.0))
-                .text_color(theme.palette.alias_label_secondary);
-            if derived.missing {
-                empty = empty.child(copy::translate(&language, "treeUnavailable", &[]));
-                if self.view.active_tree_id.is_some() {
-                    empty = empty.child(
-                        div()
-                            .id("timeline-open-active")
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded(px(8.0))
-                            .border_1()
-                            .border_color(theme.palette.alias_border_l1)
-                            .cursor_pointer()
-                            .child(copy::translate(&language, "openActiveTree", &[]))
-                            .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                                this.state.tree = None;
-                                this.emit(TaskTreeEvent::OpenActiveTree);
-                                cx.notify();
-                            })),
-                    );
-                }
-            } else {
-                empty = empty
-                    .child(copy::translate(&language, "emptyTasks", &[]))
-                    .child(div().text_size(px(11.0)).child(copy::translate(
-                        &language,
-                        "planHint",
-                        &[],
-                    )))
-                    .child(
-                        div()
-                            .id("timeline-empty-import")
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded(px(8.0))
-                            .border_1()
-                            .border_color(theme.palette.alias_border_l1)
-                            .cursor_pointer()
-                            .when(self.running, |this| this.opacity(0.5))
-                            .child(copy::translate(&language, "importTree", &[]))
-                            .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                                if !this.running {
-                                    this.emit(TaskTreeEvent::Import);
-                                }
-                                cx.notify();
-                            })),
-                    );
-            }
-            return root.child(empty);
-        };
+                        }))
+                })
+                .child(hint("timeline-plan-playback", label, Side::Top).max_width(360.0))
+                .into_any_element(),
+        )
+    }
 
+    /// The card with the plan's progress.
+    fn overview(
+        &self,
+        tree: &Tree,
+        derived: &TaskTreeDerived,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::Div {
+        let language = &self.language;
         let measures = measure_all(&tree.tasks, self.segmented);
         let overall = measures.get(&None);
-        let overall_status = overall
-            .map(|measure| measure.status)
-            .unwrap_or(TaskStatus::Pending);
-        let progress = overall.map(|measure| measure.progress).unwrap_or(0.0);
-        let status_color = status_tone(theme, overall_status);
-        let remaining_text = self.remaining_text();
-        let presentation = task_control_presentation(&tree, None, overall_status, &self.playback);
-        let playback_label = presentation.label(&language);
-        let action = presentation.action;
-        let tree_ref = tree.clone();
-        let playback_button = div()
-            .id("timeline-plan-playback")
+        let status = overall.map_or(TaskStatus::Pending, |measure| measure.status);
+        let progress = overall.map_or(0.0, |measure| measure.progress);
+        let parts = overall.and_then(|measure| measure.parts.as_ref());
+        let fill = self
+            .moves
+            .fill(&move_key(&tree.id, ""), Fill::new(progress, parts));
+        let playback = self.playback_button(tree, status, cx);
+        let theme = cx.theme();
+        let p = theme.palette;
+        let elapsed = format_minutes((derived.elapsed_ms / MINUTE_MS).floor() as u64, language);
+        let times = div()
             .flex()
+            .flex_wrap()
             .items_center()
-            .gap(px(4.0))
-            .h(px(style::PLAYBACK_HEIGHT))
-            .px(px(8.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(
-                if action == crate::units::u053b::records::ControlAction::Pause {
-                    theme.palette.alias_state_warn_primary
-                } else {
-                    theme.palette.alias_state_success_primary
-                },
-            )
-            .cursor_pointer()
-            .child(
-                icon(
-                    if action == crate::units::u053b::records::ControlAction::Pause {
-                        "pause-outline"
-                    } else {
-                        "play-outline"
-                    },
-                )
-                .size(18.0),
-            )
-            .child(playback_label)
-            .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                this.emit(TaskTreeEvent::Request(TaskRequest {
-                    action: if action == crate::units::u053b::records::ControlAction::Pause {
-                        TaskAction::Pause
-                    } else {
-                        TaskAction::Resume
-                    },
-                    tree: TaskTreeReference {
-                        id: tree_ref.id.clone(),
-                        title: tree_ref.title.clone(),
-                    },
-                    task: None::<TaskReference>,
-                }));
-                cx.notify();
-            }));
-        root = root.child(
-            div()
-                .p(px(14.0))
-                .mb(px(12.0))
-                .rounded(px(style::OVERVIEW_RADIUS))
-                .border_1()
-                .border_color(theme.palette.alias_border_l1)
-                .bg(theme.palette.alias_bg_base)
+            .child(format!(
+                "{}: {elapsed}",
+                copy::translate(language, "elapsed", &[])
+            ))
+            .when(derived.working, |line| {
+                let remaining = self.remaining_text();
+                let tip = format!(
+                    "{}: {remaining}\n\n{}",
+                    copy::translate(language, "estimateCalculated", &[]),
+                    copy::translate(language, "estimateHint", &[]),
+                );
+                line.child(div().whitespace_nowrap().child(format!(
+                    "\u{a0}·\u{a0}{}: {remaining}",
+                    copy::translate(language, "remaining", &[])
+                )))
                 .child(
                     div()
+                        .id("timeline-estimate-help")
+                        .debug_selector(|| "timeline-estimate-help".into())
+                        .relative()
                         .flex()
-                        .justify_between()
-                        .items_start()
-                        .mb(px(16.0))
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .ml(px(4.0))
+                        .size(px(style::ESTIMATE_HELP_BUTTON))
+                        .rounded(px(radius::MD))
+                        .hover(move |button| button.bg(p.alias_bg_layer_1))
                         .child(
-                            div()
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .child(copy::translate(&language, "progress", &[])),
+                            icon("question-outline")
+                                .size(14.0)
+                                .color(p.alias_label_secondary),
                         )
                         .child(
-                            div()
-                                .px(px(6.0))
-                                .rounded(px(4.0))
-                                .text_color(status_color)
-                                .bg(style::color_mix_8(match overall_status {
-                                    TaskStatus::Done => theme.palette.alias_state_success_primary,
-                                    TaskStatus::Active => {
-                                        theme.palette.alias_state_business_primary
-                                    }
-                                    TaskStatus::Blocked => theme.palette.alias_state_warn_primary,
-                                    _ => theme.palette.alias_label_secondary,
-                                }))
-                                .child(copy::translate(&language, overall_status.as_str(), &[])),
+                            hint("timeline-estimate-help", tip, Side::Top)
+                                .max_width(320.0)
+                                .live(),
                         ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(14.0))
-                        .when(presentation.available, |this| this.child(playback_button))
-                        .child(div().flex_1().child(progress_bar(
-                            progress,
-                            overall_status,
-                            overall.and_then(|measure| measure.parts.as_ref()),
-                            false,
-                            cx,
-                        )))
-                        .child(
-                            div()
-                                .text_size(px(28.0))
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .child(format!("{}%", format_progress(progress, self.decimals))),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .flex_wrap()
-                        .gap(px(12.0))
-                        .mt(px(12.0))
-                        .text_size(px(10.0))
-                        .text_color(theme.palette.alias_label_secondary)
-                        .child(format!(
-                            "{}/{} {}",
-                            derived.done_leaves,
-                            derived.leaves.len(),
-                            copy::translate(&language, "leafTasks", &[])
-                        ))
-                        .child(format!(
-                            "{}: {}{}",
-                            copy::translate(&language, "elapsed", &[]),
-                            format_minutes(
-                                (derived.elapsed_ms / MINUTE_MS).floor() as u64,
-                                &language
+            });
+        div()
+            .px(px(style::OVERVIEW_PADDING_X))
+            .py(px(style::OVERVIEW_PADDING_Y))
+            .rounded(px(radius::MD))
+            .border(px(0.5))
+            .border_color(p.alias_border_l1)
+            .bg(style::mixed(
+                style::status_color(theme, status.as_str()),
+                p.alias_bg_base,
+                0.03,
+            ))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_start()
+                    .gap(px(12.0))
+                    .mb(px(16.0))
+                    .child(
+                        div()
+                            .text_size(px(12.35))
+                            .line_height(px(17.3))
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .child(copy::translate(language, "progress", &[])),
+                    )
+                    .child(status_tag(status, language, cx)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(14.0))
+                    .children(playback)
+                    .child(div().flex_1().min_w_0().child(progress_control(
+                        "timeline-progress-plan".into(),
+                        fill,
+                        status,
+                        overall.and_then(|measure| measure.parts.as_ref()),
+                        style::OVERVIEW_PROGRESS_HEIGHT,
+                        derived.working,
+                        self.decimals,
+                        language,
+                        cx,
+                    )))
+                    .child(
+                        style::tabular(div())
+                            .flex()
+                            .flex_none()
+                            .items_baseline()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .child(div().text_size(px(28.0)).line_height(px(33.6)).child(
+                                format_progress(shown_progress(fill, progress), self.decimals),
+                            ))
+                            .child(
+                                div()
+                                    .ml(px(1.0))
+                                    .text_size(px(16.0))
+                                    .text_color(p.alias_label_secondary)
+                                    .child("%"),
                             ),
-                            if derived.working {
-                                format!(
-                                    " · {}: {}",
-                                    copy::translate(&language, "remaining", &[]),
-                                    remaining_text
-                                )
-                            } else {
-                                String::new()
-                            }
-                        )),
-                ),
-        );
-        let mut rows = div().flex().flex_col().pb(px(4.0));
-        for row in self.rows() {
-            rows = rows.child(task_row(&row, &tree.id, self.decimals, &language, cx));
+                    ),
+            )
+            .when(self.request_failed, |card| {
+                card.child(
+                    div()
+                        .mt(px(8.0))
+                        .text_size(px(11.0))
+                        .text_color(p.alias_state_error_primary)
+                        .child(copy::translate(language, "taskRequestFailed", &[])),
+                )
+            })
+            .child(
+                style::tabular(div())
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_x(px(12.0))
+                    .gap_y(px(4.0))
+                    .mt(px(12.0))
+                    .text_size(px(style::SMALL_FONT))
+                    .text_color(p.alias_label_secondary)
+                    .child(format!(
+                        "{}/{} {}",
+                        derived.done_leaves,
+                        derived.leaves.len(),
+                        copy::translate(language, "leafTasks", &[])
+                    ))
+                    .child(times),
+            )
+    }
+
+    /// What shows instead of a plan.
+    fn empty(&self, missing: bool, cx: &mut gpui::Context<Self>) -> gpui::Div {
+        let language = &self.language;
+        let p = cx.theme().palette;
+        let action = |id: &'static str, key: &'static str, enabled: bool| {
+            div()
+                .id(id)
+                .px(px(14.0))
+                .py(px(6.0))
+                .rounded(px(radius::MD))
+                .border(px(0.5))
+                .border_color(p.alias_border_l1)
+                .text_color(p.alias_label_primary)
+                .when(!enabled, |button| button.opacity(0.5))
+                .when(enabled, |button| {
+                    button
+                        .cursor_pointer()
+                        .hover(move |button| button.bg(p.alias_interactive_bg_hover))
+                })
+                .child(copy::translate(language, key, &[]))
+        };
+        let card = div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .text_center()
+            .gap(px(8.0))
+            .px(px(style::EMPTY_PADDING_X))
+            .py(px(style::EMPTY_PADDING_Y))
+            .border(px(1.5))
+            .border_dashed()
+            .border_color(style::mixed(
+                p.alias_label_secondary,
+                p.alias_border_l1,
+                0.35,
+            ))
+            .rounded(px(radius::MD))
+            .text_color(p.alias_label_secondary);
+        if missing {
+            return card
+                .child(copy::translate(language, "treeUnavailable", &[]))
+                .when(self.view.active_tree_id.is_some(), |card| {
+                    card.child(
+                        action("timeline-open-active", "openActiveTree", true).on_click(
+                            cx.listener(|this, _event: &ClickEvent, _window, cx| {
+                                this.emit(TaskTreeEvent::OpenActiveTree);
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                });
         }
-        root.child(rows)
+        card.child(copy::translate(language, "emptyTasks", &[]))
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .child(copy::translate(language, "planHint", &[])),
+            )
+            .child(
+                action("timeline-empty-import", "importTree", !self.running).on_click(cx.listener(
+                    |this, _event: &ClickEvent, _window, cx| {
+                        if !this.running {
+                            this.emit(TaskTreeEvent::Import);
+                        }
+                        cx.notify();
+                    },
+                )),
+            )
+    }
+}
+
+impl Render for TaskTreeView {
+    fn render(
+        &mut self,
+        window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        let derived = self.derived();
+        let p = cx.theme().palette;
+        let root = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .text_size(px(style::CONTENT_FONT_SIZE))
+            .text_color(p.alias_label_primary)
+            .child(self.navigation(&derived, cx))
+            .when_some(self.message.clone(), |root, message| {
+                let ink = p.alias_state_error_primary;
+                root.child(
+                    div()
+                        .px(px(12.0))
+                        .py(px(10.0))
+                        .mb(px(8.0))
+                        .rounded(px(radius::MD))
+                        .border_1()
+                        .border_color(style::color_mix_25(ink))
+                        .bg(style::faded(ink, 0.05))
+                        .text_color(ink)
+                        .child(message),
+                )
+            });
+        let view = self.view.clone();
+        let Some(tree) = selected_tree(&view, &self.state) else {
+            return root.child(self.empty(derived.missing, cx));
+        };
+        let rows = Rc::new(self.rows());
+        let measures = measure_all(&tree.tasks, self.segmented);
+        let whole = measures.get(&None).map_or(Fill::default(), |measure| {
+            Fill::new(measure.progress, measure.parts.as_ref())
+        });
+        let targets = rows.iter().map(|row| {
+            let fill = Fill::new(row.progress, row.measure.parts.as_ref());
+            (move_key(&tree.id, &row.task_id), fill, row.expanded)
+        });
+        let plan = (move_key(&tree.id, ""), whole, false);
+        if self.moves.follow(targets.chain([plan])) {
+            window.request_frame_here();
+        }
+        let overview = self.overview(tree, &derived, cx);
+        let draw = Rows {
+            tree_id: &tree.id,
+            decimals: self.decimals,
+            language: &self.language.clone(),
+            moves: &self.moves,
+            rows: &rows,
+            working: derived.working,
+            compact: self.compact,
+        };
+        let list = task_group(&mut rows.iter().enumerate().peekable(), 0, draw, cx);
+        root.child(self.width_watch(cx))
+            .child(overview)
+            .child(list.mt(px(8.0)).pb(px(4.0)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::units::u053b::records::TaskMode;
+    use crate::units::u053b::records::{Task, TaskMode};
 
     fn task(id: &str, parent: Option<&str>, status: TaskStatus) -> Task {
         Task {

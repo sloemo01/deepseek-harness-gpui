@@ -194,6 +194,11 @@ fn wire_frame(frame: &AssistantFrame, durable_cursor: i64) -> Option<SessionAssi
 #[serde(tag = "type", rename = "assistant-stream")]
 pub struct AssistantEntry {
     pub frame: SessionAssistantStreamFrame,
+    /// The durable event this frame directly follows, `-1` before the first:
+    /// the settlement for the end of an attempt, else the newest one when the
+    /// frame was produced. Joins the frames with the committed events.
+    #[serde(skip)]
+    pub after_seq: i64,
 }
 
 /// Raw notification plus its connection-local arrival position.
@@ -201,6 +206,8 @@ pub struct AssistantEntry {
 pub struct AssistantItem {
     pub frame: SessionAssistantStreamFrame,
     pub ordinal: u64,
+    /// See [`AssistantEntry::after_seq`].
+    pub after_seq: i64,
 }
 
 struct ListenerState {
@@ -208,12 +215,17 @@ struct ListenerState {
     ordinal: AtomicU64,
     cut: AtomicU64,
     disposed: AtomicBool,
+}
+
+// The receiver must not keep its own channel open after unregistration.
+struct Subscription {
+    state: Arc<ListenerState>,
     sender: mpsc::UnboundedSender<AssistantItem>,
 }
 
 struct HubInner {
     streams: HashMap<SessionId, SessionAssistantStreamAccumulator>,
-    listeners: HashMap<u64, Arc<ListenerState>>,
+    listeners: HashMap<u64, Arc<Subscription>>,
     next_listener: u64,
 }
 
@@ -269,6 +281,13 @@ impl SessionAssistantStreamsListener {
         let Some(wire) = wire_frame(frame, durable_cursor) else {
             return;
         };
+        let after_seq = match &wire {
+            SessionAssistantStreamFrame::End {
+                outcome: AssistantStreamOutcome::Committed { seq, .. },
+                ..
+            } => *seq,
+            _ => durable_cursor,
+        };
         let listeners = {
             let mut inner = self.lock();
             inner
@@ -279,18 +298,19 @@ impl SessionAssistantStreamsListener {
             inner
                 .listeners
                 .values()
-                .filter(|listener| listener.session_id == *session_id)
+                .filter(|listener| listener.state.session_id == *session_id)
                 .cloned()
                 .collect::<Vec<_>>()
         };
         for listener in listeners {
-            if listener.disposed.load(Ordering::SeqCst) {
+            if listener.state.disposed.load(Ordering::SeqCst) {
                 continue;
             }
-            let ordinal = listener.ordinal.fetch_add(1, Ordering::SeqCst) + 1;
+            let ordinal = listener.state.ordinal.fetch_add(1, Ordering::SeqCst) + 1;
             let _ = listener.sender.send(AssistantItem {
                 frame: wire.clone(),
                 ordinal,
+                after_seq,
             });
         }
     }
@@ -313,26 +333,22 @@ impl SessionAssistantStreamsListener {
             ordinal: AtomicU64::new(0),
             cut: AtomicU64::new(0),
             disposed: AtomicBool::new(false),
-            sender,
         });
         let id = {
             let mut inner = self.lock();
             inner.next_listener += 1;
             let id = inner.next_listener;
-            inner.listeners.insert(id, state.clone());
+            inner.listeners.insert(id, Arc::new(Subscription {
+                state: state.clone(),
+                sender,
+            }));
             id
-        };
-        let listener = AssistantStreamListener {
-            id,
-            hub: Arc::downgrade(self),
-            state,
-            receiver: AsyncMutex::new(receiver),
         };
         // Cancellation removes the registration and wakes downstream consumers by
         // closing their sender, mirroring AbortSignal-owned subscription cleanup.
         let weak_hub = Arc::downgrade(self);
-        let weak_state = Arc::downgrade(&listener.state);
-        tokio::spawn(async move {
+        let weak_state = Arc::downgrade(&state);
+        let watcher = tokio::spawn(async move {
             signal.cancelled().await;
             if let Some(state) = weak_state.upgrade() {
                 state.disposed.store(true, Ordering::SeqCst);
@@ -341,7 +357,13 @@ impl SessionAssistantStreamsListener {
                 hub.lock().listeners.remove(&id);
             }
         });
-        Ok(listener)
+        Ok(AssistantStreamListener {
+            id,
+            hub: Arc::downgrade(self),
+            state,
+            receiver: AsyncMutex::new(receiver),
+            watcher: watcher.abort_handle(),
+        })
     }
 
     /// Read the current reconnect baseline for one Session.
@@ -377,6 +399,7 @@ pub struct AssistantStreamListener {
     hub: Weak<SessionAssistantStreamsListener>,
     state: Arc<ListenerState>,
     receiver: AsyncMutex<mpsc::UnboundedReceiver<AssistantItem>>,
+    watcher: tokio::task::AbortHandle,
 }
 
 impl AssistantStreamListener {
@@ -412,7 +435,22 @@ impl AssistantStreamListener {
             {
                 continue;
             }
-            return Some(AssistantEntry { frame: item.frame });
+            return Some(AssistantEntry { frame: item.frame, after_seq: item.after_seq });
+        }
+    }
+
+    /// Take the next already-queued assistant entry without waiting, applying
+    /// the same snapshot-cut and disposal filters as [`Self::next`].
+    pub fn try_next(&self) -> Option<AssistantEntry> {
+        let mut receiver = self.receiver.try_lock().ok()?;
+        loop {
+            let item = receiver.try_recv().ok()?;
+            if self.state.disposed.load(Ordering::SeqCst)
+                || item.ordinal <= self.state.cut.load(Ordering::SeqCst)
+            {
+                continue;
+            }
+            return Some(AssistantEntry { frame: item.frame, after_seq: item.after_seq });
         }
     }
 
@@ -424,7 +462,53 @@ impl AssistantStreamListener {
         if let Some(hub) = self.hub.upgrade() {
             hub.unregister(self.id);
         }
+        self.watcher.abort();
     }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "current_thread")]
+async fn removing_registration_wakes_a_waiting_receiver() {
+    let hub = Arc::new(SessionAssistantStreamsListener::new());
+    for external in [false, true] {
+        let signal = CancelToken::new();
+        let listener = hub.bind(SessionId::new("test"), signal.clone()).unwrap();
+        let mut pending = Box::pin(listener.next());
+        assert!(futures::poll!(&mut pending).is_pending());
+        if external {
+            signal.cancel();
+        } else {
+            listener.dispose();
+            assert!(!signal.is_cancelled());
+        }
+        assert!(tokio::time::timeout(std::time::Duration::from_secs(1), pending)
+            .await
+            .expect("registration removal must close the sender")
+            .is_none());
+        assert!(hub.lock().listeners.is_empty());
+    }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "current_thread")]
+async fn dropping_unpolled_subscriptions_releases_their_watchers() {
+    let hub = Arc::new(SessionAssistantStreamsListener::new());
+    let signal = CancelToken::new();
+    let mut watchers = Vec::new();
+    for _ in 0..128 {
+        let listener = hub.bind(SessionId::new("test"), signal.clone()).unwrap();
+        watchers.push(listener.watcher.clone());
+    }
+    tokio::time::timeout(std::time::Duration::from_secs(1), async {
+        while watchers.iter().any(|task| !task.is_finished()) {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(Arc::weak_count(&hub), 0);
+    assert!(hub.lock().listeners.is_empty());
+    assert!(!signal.is_cancelled());
 }
 
 impl Drop for AssistantStreamListener {

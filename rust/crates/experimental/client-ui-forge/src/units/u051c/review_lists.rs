@@ -215,14 +215,13 @@ pub fn merge_repositories(groups: &[&[ReviewRepository]]) -> Vec<ReviewRepositor
     let mut seen: Vec<(String, ReviewRepository)> = Vec::new();
     for repository in groups.iter().flat_map(|group| group.iter()) {
         let key = format!("{}/{}", repository.owner, repository.name).to_lowercase();
-        if !seen.iter().any(|(existing, _)| existing == &key) {
-            seen.push((key, repository.clone()));
+        match seen.iter_mut().find(|(existing, _)| existing == &key) {
+            Some((_, latest)) => *latest = repository.clone(),
+            None => seen.push((key, repository.clone())),
         }
     }
-    let mut merged: Vec<ReviewRepository> =
-        seen.into_iter().map(|(_, repository)| repository).collect();
-    merged.sort_by(|left, right| left.qualified().cmp(&right.qualified()));
-    merged
+    seen.sort_by(|(left, _), (right, _)| left.cmp(right));
+    seen.into_iter().map(|(_, repository)| repository).collect()
 }
 
 /**
@@ -390,25 +389,7 @@ pub fn pasted_url(query: &str) -> Option<String> {
  * URL.
  */
 pub fn description_markdown(body: &str, images: &[(String, String)]) -> String {
-    let image =
-        regex::Regex::new(r#"(?i)<img\b[^>]*?\bsrc\s*=\s*(["'])([\s\S]*?)\1[^>]*>"#).unwrap();
-    let alt = regex::Regex::new(r#"(?i)\balt\s*=\s*(?:"([^"]*)"|'([^']*)')"#).unwrap();
-    let markdown = image.replace_all(body, |captures: &regex::Captures| {
-        let tag = &captures[0];
-        let source = &captures[2];
-        let text = alt
-            .captures(tag)
-            .and_then(|found| {
-                found
-                    .get(1)
-                    .or_else(|| found.get(2))
-                    .map(|m| m.as_str().to_string())
-            })
-            .unwrap_or_default()
-            .replace(['[', ']'], "");
-        format!("![{text}]({source})")
-    });
-    let mut replaced = markdown.into_owned();
+    let mut replaced = crate::units::u050c::review_lists::replace_html_images(body);
     for (address, signed) in images {
         replaced = replaced.replace(address.as_str(), signed);
     }
@@ -613,8 +594,8 @@ mod tests {
             owner: "a".into(),
             name: "z".into(),
         };
-        let merged = merge_repositories(&[&[a.clone(), b], &[c.clone()]]);
-        assert_eq!(merged, vec![c, a]);
+        let merged = merge_repositories(&[&[a, b.clone()], &[c.clone()]]);
+        assert_eq!(merged, vec![c, b]);
     }
 
     #[test]

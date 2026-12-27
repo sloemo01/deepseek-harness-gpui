@@ -2,7 +2,7 @@
 //!
 //! Native Rust port of the presentation-free behavior of
 //! `packages/client/ui-trajectory`: the full locale dictionaries
-//! ([`locales`], all 8 languages × 199 keys), record data and formatting
+//! ([`locales`], all 8 languages × 209 keys), record data and formatting
 //! ([`types`]), Markdown preview extraction ([`preview`]), the code inspector
 //! ([`code_program`]), virtual-row projection ([`virtual_rows`]), the
 //! incremental search index ([`search_index`]), timeline projections

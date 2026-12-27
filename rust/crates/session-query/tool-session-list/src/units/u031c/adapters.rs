@@ -179,6 +179,8 @@ fn core_header(
     let origin = match header.origin.as_deref() {
         None => None,
         Some("subagent") => Some(dsh_core::session_header::SessionOrigin::Subagent),
+        Some("side") => Some(dsh_core::session_header::SessionOrigin::Side),
+        Some("rewind") => Some(dsh_core::session_header::SessionOrigin::Rewind),
         Some(origin) => {
             return Err(dsh_prelude::anyhow::anyhow!(
                 "session-query header origin {origin:?} is not representable by the core SessionHeader"

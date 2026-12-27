@@ -11,6 +11,8 @@ pub mod u051c;
 pub mod u054a;
 pub mod u054b;
 pub mod u054c;
+// Runs Git and filter commands on the Host.
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u056a;
 pub mod u056b;
 pub mod u056c;

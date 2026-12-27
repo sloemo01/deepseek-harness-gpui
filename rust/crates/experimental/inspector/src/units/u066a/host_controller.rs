@@ -23,6 +23,8 @@ pub const DEFAULT_MAX_CLIENT_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 pub const DEFAULT_MAX_CORDIS_NODES: usize = 2_048;
 pub const DEFAULT_MAX_DISCONNECTED_CORDIS_TREES: usize = 8;
 
+pub const MAX_STALL_PROFILES: u64 = 20;
+
 /// User-facing Host options; every memory and lifecycle bound is configurable.
 /// `None` selects the TypeScript default.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -30,6 +32,13 @@ pub struct InspectorOptions {
     pub port: Option<usize>,
     pub client_origins: Option<Vec<String>>,
     pub capture_fetch: Option<bool>,
+    pub profile_stalls: Option<bool>,
+    pub stall_threshold_ms: Option<u64>,
+    pub stall_heartbeat_interval_ms: Option<u64>,
+    pub stall_sampling_interval_us: Option<u64>,
+    pub stall_window_ms: Option<u64>,
+    pub stall_max_capture_ms: Option<u64>,
+    pub max_stall_profiles: Option<u64>,
     pub max_request_body_bytes: Option<usize>,
     pub max_response_body_bytes: Option<usize>,
     pub max_body_chunk_bytes: Option<usize>,
@@ -59,6 +68,13 @@ pub struct InspectorSpec {
     pub port: usize,
     pub client_origins: Vec<String>,
     pub capture_fetch: bool,
+    pub profile_stalls: bool,
+    pub stall_threshold_ms: u64,
+    pub stall_heartbeat_interval_ms: u64,
+    pub stall_sampling_interval_us: u64,
+    pub stall_window_ms: u64,
+    pub stall_max_capture_ms: u64,
+    pub max_stall_profiles: u64,
     pub max_request_body_bytes: usize,
     pub max_response_body_bytes: usize,
     pub max_body_chunk_bytes: usize,
@@ -88,6 +104,31 @@ pub fn resolve_inspector_options(options: InspectorOptions) -> Result<InspectorS
         port: natural(options.port.unwrap_or(0), "port", true)?,
         client_origins: options.client_origins.unwrap_or_default(),
         capture_fetch: options.capture_fetch.unwrap_or(true),
+        profile_stalls: options.profile_stalls.unwrap_or(true),
+        stall_threshold_ms: natural_u64(
+            options.stall_threshold_ms.unwrap_or(200),
+            "stallThresholdMs",
+        )?,
+        stall_heartbeat_interval_ms: natural_u64(
+            options.stall_heartbeat_interval_ms.unwrap_or(50),
+            "stallHeartbeatIntervalMs",
+        )?,
+        stall_sampling_interval_us: natural_u64(
+            options.stall_sampling_interval_us.unwrap_or(5_000),
+            "stallSamplingIntervalUs",
+        )?,
+        stall_window_ms: natural_u64(
+            options.stall_window_ms.unwrap_or(10_000),
+            "stallWindowMs",
+        )?,
+        stall_max_capture_ms: natural_u64(
+            options.stall_max_capture_ms.unwrap_or(10_000),
+            "stallMaxCaptureMs",
+        )?,
+        max_stall_profiles: natural_u64(
+            options.max_stall_profiles.unwrap_or(MAX_STALL_PROFILES),
+            "maxStallProfiles",
+        )?,
         max_request_body_bytes: natural(
             options
                 .max_request_body_bytes
@@ -227,6 +268,12 @@ pub fn resolve_inspector_options(options: InspectorOptions) -> Result<InspectorS
             "inspector: maxSourceFrameBytes cannot carry a Cordis tree snapshot".to_owned(),
         );
     }
+    if spec.max_stall_profiles > MAX_STALL_PROFILES {
+        return Err(format!("inspector: maxStallProfiles must not exceed {MAX_STALL_PROFILES}"));
+    }
+    if spec.stall_heartbeat_interval_ms >= spec.stall_threshold_ms {
+        return Err("inspector: stallHeartbeatIntervalMs must be smaller than stallThresholdMs".into());
+    }
     if spec.client_reconnect_max_ms < spec.client_reconnect_base_ms {
         return Err(
             "inspector: clientReconnectMaxMs must be at least clientReconnectBaseMs".to_owned(),
@@ -256,15 +303,49 @@ fn natural(value: usize, name: &str, zero: bool) -> Result<usize, String> {
 }
 
 fn natural_u64(value: u64, name: &str) -> Result<u64, String> {
-    if value < 1 {
+    if !(1..=9_007_199_254_740_991).contains(&value) {
         return Err(format!("inspector: {name} must be a positive safe integer"));
     }
     Ok(value)
 }
 
+/// The heartbeat and Worker share one accepted set of bounds. This only
+/// projects the configuration; it never starts a sampler or opens a socket.
+impl InspectorSpec {
+    pub fn stall_config(&self) -> Option<serde_json::Value> {
+        self.profile_stalls.then(|| serde_json::json!({
+            "thresholdMs": self.stall_threshold_ms,
+            "heartbeatIntervalMs": self.stall_heartbeat_interval_ms,
+            "samplingIntervalUs": self.stall_sampling_interval_us,
+            "windowMs": self.stall_window_ms,
+            "maxCaptureMs": self.stall_max_capture_ms,
+            "maxProfiles": self.max_stall_profiles,
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stall_config_has_shared_limits_and_validates_even_when_disabled() {
+        let spec = resolve_inspector_options(InspectorOptions::default()).unwrap();
+        assert_eq!(spec.stall_config(), Some(serde_json::json!({
+            "thresholdMs": 200, "heartbeatIntervalMs": 50, "samplingIntervalUs": 5000,
+            "windowMs": 10000, "maxCaptureMs": 10000, "maxProfiles": 20,
+        })));
+        let off = InspectorOptions { profile_stalls: Some(false), ..Default::default() };
+        assert!(resolve_inspector_options(off.clone()).unwrap().stall_config().is_none());
+        for options in [
+            InspectorOptions { stall_threshold_ms: Some(50), ..off.clone() },
+            InspectorOptions { stall_window_ms: Some(0), ..off.clone() },
+            InspectorOptions { max_stall_profiles: Some(21), ..off.clone() },
+            InspectorOptions { stall_max_capture_ms: Some(1 << 53), ..off },
+        ] {
+            assert!(resolve_inspector_options(options).is_err());
+        }
+    }
 
     #[test]
     fn defaults_match_worker_budgets() {

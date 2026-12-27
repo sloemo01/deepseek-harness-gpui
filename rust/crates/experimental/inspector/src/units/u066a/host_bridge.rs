@@ -241,8 +241,11 @@ mod tests {
                     .publish("topic", dsh_prelude::serde_json::json!(1), 0.0)
                     .unwrap();
                 publisher.flush();
-                assert!(publisher.acknowledge(2).is_err());
-                assert!(publisher.acknowledge(1).is_ok());
+                // Sequences start at one. The first batch contains one
+                // observation, so only nextSequence = 2 releases its credit.
+                assert!(publisher.acknowledge(1).is_err());
+                assert!(publisher.acknowledge(3).is_err());
+                assert!(publisher.acknowledge(2).is_ok());
             });
     }
 }

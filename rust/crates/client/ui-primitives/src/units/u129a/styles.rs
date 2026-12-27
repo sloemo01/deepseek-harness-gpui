@@ -9,27 +9,27 @@ use dsh_ui_prelude::gpui::{BoxShadow, Rgba, point, px};
 
 use super::geometry::{Rect, Viewport};
 
-/// Shared menu geometry transcribed from `Menu.module.css`.
+/// Menu geometry: the shared sizes, and `Menu.module.css` for the rest.
 pub mod menu {
     use super::{Rect, Viewport};
 
-    pub const CARD_PADDING: f32 = 4.0;
+    pub const CARD_PADDING: f32 = dsh_ui_prelude::menu_style::PAD;
     pub const CARD_Z_INDEX: u32 = 100;
     pub const PORTAL_Z_INDEX: u32 = 1100;
     pub const SUBMENU_Z_INDEX: u32 = 1101;
     pub const VIEWPORT_MARGIN: f32 = 12.0;
-    pub const ANCHOR_GAP: f32 = 4.0;
+    pub const ANCHOR_GAP: f32 = dsh_ui_prelude::menu_style::ANCHOR;
     pub const MIN_WIDTH: f32 = 144.0;
     pub const SEARCH_MIN_WIDTH: f32 = 216.0;
     pub const COMPACT_MIN_WIDTH: f32 = 156.0;
     pub const SUBMENU_MIN_WIDTH: f32 = 163.0;
     pub const MAX_WIDTH: f32 = 360.0;
-    pub const ROW_HEIGHT: f32 = 34.0;
+    pub const ROW_HEIGHT: f32 = dsh_ui_prelude::menu_style::ROW;
     pub const DENSE_ROW_HEIGHT: f32 = 30.0;
     pub const COMPACT_ROW_HEIGHT: f32 = 24.0;
-    pub const ITEM_PADDING_X: f32 = 8.0;
+    pub const ITEM_PADDING_X: f32 = dsh_ui_prelude::menu_style::ROW_PAD;
     pub const ITEM_PADDING_Y: f32 = 6.0;
-    pub const ITEM_GAP: f32 = 6.0;
+    pub const ITEM_GAP: f32 = dsh_ui_prelude::menu_style::ROW_GAP;
     pub const ICON_SIZE: f32 = 14.0;
     pub const COMPACT_ICON_SIZE: f32 = 12.0;
     pub const FONT_SIZE: f32 = 13.0;
@@ -43,8 +43,8 @@ pub mod menu {
     pub const SHORTCUT_FONT_SIZE: f32 = 11.0;
     pub const SHORTCUT_LINE_HEIGHT: f32 = 16.0;
     pub const SEPARATOR_HEIGHT: f32 = 0.5;
-    pub const SEPARATOR_MARGIN_Y: f32 = 3.0;
-    pub const SEPARATOR_MARGIN_X: f32 = 8.0;
+    pub const SEPARATOR_MARGIN_Y: f32 = 4.0;
+    pub const SEPARATOR_MARGIN_X: f32 = dsh_ui_prelude::menu_style::ROW_PAD;
     pub const FOOTER_BORDER_WIDTH: f32 = 0.5;
 
     /// Row-height density selected by `denseList` / `compactList`.
@@ -413,8 +413,8 @@ pub fn shadow_lv3() -> Vec<BoxShadow> {
             }
             .into(),
             offset: point(px(0.0), px(0.0)),
-            blur_radius: px(0.0),
-            spread_radius: px(1.0),
+            blur_radius: px(1.0),
+            spread_radius: px(0.0),
         },
         BoxShadow {
             color: Rgba {
@@ -449,8 +449,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_metrics_match_stylesheet() {
-        assert_eq!(Density::Regular.row_height(), 34.0);
+    fn menu_metrics_are_the_shared_ones() {
+        assert_eq!(Density::Regular.row_height(), dsh_ui_prelude::menu_style::ROW);
         assert_eq!(Density::Dense.row_height(), 30.0);
         assert_eq!(Density::Compact.row_height(), 24.0);
         assert_eq!(visible_rows_height(7.0, Density::Dense), 210.0);
@@ -476,7 +476,7 @@ mod tests {
             AnchorAlign::Start,
         );
         assert_eq!(below.left, 100.0);
-        assert_eq!(below.top, 134.0);
+        assert_eq!(below.top, 130.0 + ANCHOR_GAP);
         assert_eq!(below.placement, PortalPlacement::Anchor);
 
         let flipped = place_portal(
@@ -514,7 +514,7 @@ mod tests {
             false,
             SubmenuLayout::Side,
         );
-        assert_eq!(rect.left, 264.0);
+        assert_eq!(rect.left, 260.0 + ANCHOR_GAP);
         assert_eq!(rect.top, 108.0);
     }
 

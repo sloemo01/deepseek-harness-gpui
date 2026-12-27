@@ -14,16 +14,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::jobs_factories::JobsService;
+use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context, Plugin, WeakServices};
 use dsh_core_agent::Agent;
 use dsh_core_agent::live::UserMessage;
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_system_prompt::units::u042a::render::{
-    SANDBOX_POLICY_CONTEXT_ORDER, TOOL_BASH_ORDER, TOOL_PWSH_ORDER,
+    TOOL_BASH_ORDER, TOOL_PWSH_ORDER,
 };
 use dsh_core_system_prompt::units::u042a::{
-    ContributionText, PromptContext, PromptSection, SystemPrompt,
+    ContributionText, PromptSection, SystemPrompt,
 };
 use dsh_core_tools::units::u022a::json_schema::validate_json_schema_value;
 use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
@@ -33,7 +34,7 @@ use dsh_core_tools::units::u022b::{
 };
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalAgent, ApprovalRequest as UserApprovalRequest, ApprovalService as UserApprovalService,
-    ApprovalSession, ApprovalSessionEvent, DisplayReason,
+    ApprovalSession, ApprovalSessionEvent, AskingSubagent, DisplayReason, asking_subagent,
 };
 use dsh_jobs_jobs_local::units::u039c::{
     JobChannel, JobHooks, JobId as LocalJobId, JobOutcome, JobOutcomeStatus, JobOutputSource,
@@ -56,6 +57,9 @@ use dsh_sandbox_sandbox_local::units::u110b::{
 };
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::ProjectionDefinition;
+use dsh_session_working_directory::units::u030c::{
+    LiveWorkingDirectoryAgent, WorkingDirectoryService,
+};
 use dsh_shell_bash_sandbox::units::u112b::{
     AsyncBashSandboxProvider, BashExecRequest, BashExecSpec, BashRunResult, BashSandboxError,
     ConfinedCommand as BashConfinedCommand, RunnerFailureRule as BashRunnerFailureRule,
@@ -115,7 +119,7 @@ fn shell_config(program: &str, value: Value) -> Result<ShellConfig> {
     let cwd = row
         .cwd
         .map(PathBuf::from)
-        .unwrap_or(std::env::current_dir()?);
+        .unwrap_or_else(|| super::directory_access::launch_directory().into());
     let mut env = dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env()
         .into_iter()
         .collect::<BTreeMap<_, _>>();
@@ -134,6 +138,18 @@ fn shell_config(program: &str, value: Value) -> Result<ShellConfig> {
         drain_grace: grace,
         env,
     })
+}
+
+/// The original's `maxSpillBytes`: how much of one long output is saved in a file.
+fn spill_limit(config: &Value) -> Result<u64> {
+    match config.get("maxSpillBytes") {
+        None | Some(Value::Null) => Ok(64 * 1024 * 1024),
+        Some(value) => value
+            .as_f64()
+            .filter(|bytes| bytes.is_finite() && *bytes > 0.0)
+            .map(|bytes| bytes as u64)
+            .ok_or_else(|| anyhow!("bash-local: maxSpillBytes must be a positive finite number")),
+    }
 }
 
 fn mode_from_value(value: Option<&Value>) -> Result<SandboxMode> {
@@ -168,32 +184,6 @@ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
         mode: policy.mode,
         workspace_root: policy.workspace_root.clone(),
         additional_writable_roots: policy.additional_writable_roots.clone(),
-    }
-}
-
-pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
-    match policy.mode {
-        SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
-        SandboxMode::WorkspaceWrite => {
-            let extra = if policy.additional_writable_roots.is_empty() {
-                String::new()
-            } else {
-                let rendered = policy
-                    .additional_writable_roots
-                    .iter()
-                    .map(|root| root.to_string_lossy())
-                    .collect::<Vec<_>>();
-                format!(
-                    " Additional writable directories: {}. On Windows, these additional grants apply to file tools only, not sandboxed processes.",
-                    serde_json::to_string(&rendered).unwrap_or_else(|_| "[]".into())
-                )
-            };
-            format!(
-                "Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: {}.{extra} Some platform temporary areas may also be writable.",
-                serde_json::to_string(&policy.workspace_root.to_string_lossy()).unwrap_or_else(|_| "\"\"".into())
-            )
-        }
-        SandboxMode::DangerFullAccess => "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.".into(),
     }
 }
 
@@ -331,28 +321,8 @@ impl Plugin for SandboxPolicyPlugin {
                 ),
             )),
         )?;
-        let system_prompt = ctx
-            .get::<SystemPrompt>("systemPrompt")
-            .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
-        system_prompt
-            .context(
-                ctx,
-                None,
-                PromptContext {
-                    name: "sandbox:policy".into(),
-                    order: SANDBOX_POLICY_CONTEXT_ORDER,
-                    text: ContributionText::Dynamic(Arc::new(move |_context| {
-                        // Oracle behavior for an agentless assembly is empty text. The Rust
-                        // assembly context does not yet expose the agent object, so this
-                        // contribution deliberately does not invent a deployment fallback;
-                        // wiring that object is owned by the system-prompt integration seam.
-                        Ok(String::new())
-                    })),
-                    interpolate: Some(false),
-                    required: None,
-                },
-            )
-            .map_err(|error| anyhow!(error.to_string()))?;
+        // The policy's prompt text depends on the chat: `permissions/runtimeContexts`
+        // and the app's own prompt give it.
         Ok(())
     }
 }
@@ -370,7 +340,7 @@ impl NativeFactory for SandboxPolicyFactory {
             .get("workspaceRoot")
             .and_then(Value::as_str)
             .map(PathBuf::from)
-            .unwrap_or(std::env::current_dir()?);
+            .unwrap_or_else(|| super::directory_access::launch_directory().into());
         let mut additional = Vec::new();
         if let Some(values) = config
             .get("additionalWritableRoots")
@@ -573,8 +543,9 @@ impl NativeFactory for BashSandboxFactory {
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let spill_limit = spill_limit(&config)?;
         let config = shell_config("bash", config)?;
-        Ok(Arc::new(BashSandboxFactoryPlugin { config }))
+        Ok(Arc::new(BashSandboxFactoryPlugin { config, spill_limit }))
     }
 }
 
@@ -582,6 +553,7 @@ impl NativeFactory for BashSandboxFactory {
 // `apply`; the plugin therefore assembles its executor exactly once at mount.
 struct BashSandboxFactoryPlugin {
     config: ShellConfig,
+    spill_limit: u64,
 }
 
 #[async_trait]
@@ -606,13 +578,20 @@ impl Plugin for BashSandboxFactoryPlugin {
                 .resolve(None, None)
                 .map_err(dsh_prelude::anyhow::Error::msg)?,
         );
-        let executor = SandboxBashExecutor::with_async_provider(
+        let executor = Arc::new(SandboxBashExecutor::with_async_provider(
             config.clone(),
             default_policy,
             Arc::new(BashLocalSandboxAdapter { provider: sandbox }),
             subprocess,
-        );
-        ctx.provide("shell", Arc::new(ComposedShell::Bash(Arc::new(executor))))?;
+        ).with_spill_limit(self.spill_limit));
+        super::plugin_shell::register(executor.clone(), config);
+        ctx.provide("shell", Arc::new(ComposedShell::Bash(executor)))?;
+        ctx.provide(
+            "shellDefaults",
+            Arc::new(dsh_cordis::js_bridge::JsServiceSource(Box::new(
+                super::plugin_shell::defaults_value,
+            ))),
+        )?;
         Ok(())
     }
 }
@@ -805,7 +784,6 @@ fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
     };
     json!({
         "type": "object",
-        "additionalProperties": false,
         "required": ["description", "command"],
         "properties": {
             "description": {
@@ -830,8 +808,8 @@ fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
             },
             "sandbox_permissions": {
                 "type": "string",
-                "enum": ["workspace-write", "danger-full-access"],
-                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject()),
+                "enum": ["workspace-write", "danger-full-access"]
             },
             "justification": {
                 "type": "string",
@@ -886,9 +864,10 @@ fn shell_output_schema() -> Value {
             }
         }
     });
+    // Variant order is model-visible through PTC declarations; it follows
+    // the oracle: background, promoted, foreground.
     json!({
         "oneOf": [
-            foreground,
             {
                 "type": "object",
                 "additionalProperties": false,
@@ -910,7 +889,8 @@ fn shell_output_schema() -> Value {
                     "timeoutMs": { "type": "number" },
                     "output": { "type": "string" }
                 }
-            }
+            },
+            foreground
         ]
     })
 }
@@ -928,7 +908,7 @@ fn shell_arg_error(message: impl Into<String>) -> HarnessError {
     tool_args_error(&[message.into()])
 }
 
-fn signal_name(signal: i32) -> String {
+pub(super) fn signal_name(signal: i32) -> String {
     match signal {
         1 => "SIGHUP".into(),
         2 => "SIGINT".into(),
@@ -972,10 +952,10 @@ impl NormalizedShellResult {
             timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
             stdout_text: result.stdout.text,
             stdout_truncated: result.stdout.truncated,
-            stdout_spill: None,
+            stdout_spill: result.stdout.spill_path,
             stderr_text: result.stderr.text,
             stderr_truncated: result.stderr.truncated,
-            stderr_spill: None,
+            stderr_spill: result.stderr.spill_path,
             sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
             sandbox_denied: result
                 .sandbox
@@ -1283,6 +1263,10 @@ impl ApprovalAgent for LiveApprovalAgent {
     fn identity(&self) -> Option<String> {
         Some(self.agent.id().to_string())
     }
+
+    fn subagent(&self, call: Option<&str>) -> Option<AskingSubagent> {
+        asking_subagent(&self.agent, call)
+    }
 }
 
 pub(super) struct ComposedEscalationApprover {
@@ -1371,6 +1355,62 @@ pub(super) fn escalation_failure_to_harness(
     }
 }
 
+/// Authorize one tool call that needs `requested_mode`: the call's session
+/// mode from `sandboxPolicy` passes as is; a strictly wider request asks the
+/// composed `approval` service, and the grant covers only this call. Returns
+/// the sandbox error codes `approveEscalation` throws for a narrower request,
+/// a missing approval service or agent, or a refused approval.
+pub async fn authorize_sandbox_mode(
+    services: &WeakServices,
+    exec: &ToolRunContext,
+    requested_mode: &str,
+    subject: &str,
+    justification: String,
+    tool_name: &str,
+) -> Result<(), HarnessError> {
+    let policy = services
+        .get::<SandboxPolicyService>("sandboxPolicy")
+        .ok_or_else(|| {
+            HarnessError::harness(
+                format!("{tool_name} requires the sandboxPolicy service"),
+                "SANDBOX_POLICY_UNAVAILABLE",
+            )
+        })?
+        .resolve(exec.agent.as_ref(), None)
+        .map_err(|message| HarnessError::harness(message, "SANDBOX_POLICY_UNAVAILABLE"))?;
+    let controller = AbortController::new();
+    let approval_signal = controller.signal();
+    let tool_signal = exec.signal();
+    let forward = dsh_prelude::tokio::spawn(async move {
+        tool_signal.wait().await;
+        let reason = tool_signal.reason().unwrap_or_else(|| {
+            HarnessError::abort("tool call aborted", dsh_core_tools::units::u022b::TOOL_ABORTED)
+        });
+        controller.abort(AbortReason::new(reason));
+    });
+    let approved = dsh_sandbox_sandbox::units::u110b::approve_escalation(
+        EscalationRequest {
+            requested_mode: requested_mode.to_owned(),
+            justification,
+            effective_mode: policy.mode,
+            subject: subject.to_owned(),
+        },
+        EscalationApproval {
+            approver: services.get::<UserApprovalService>("approval").map(|service| {
+                Arc::new(ComposedEscalationApprover { service })
+                    as Arc<dyn EscalationApprover<Arc<Agent>, String>>
+            }),
+            agent: exec.agent.clone(),
+            call_id: exec.call_id.clone(),
+            tool_name: tool_name.to_owned(),
+            signal: Some(approval_signal),
+        },
+    )
+    .await;
+    forward.abort();
+    approved.map(drop).map_err(escalation_failure_to_harness)
+}
+
 fn resolve_tool_workdir(args: &Value, fallback: &Path) -> Result<PathBuf, HarnessError> {
     let workdir = args.get("workdir").and_then(Value::as_str);
     match workdir {
@@ -1447,24 +1487,41 @@ fn job_error_harness(error: dsh_jobs_jobs_local::units::u039c::JobError) -> Harn
     }
 }
 
+/// Bytes at the end that begin a UTF-8 character without completing it.
+fn unfinished_character(bytes: &[u8]) -> usize {
+    (1..=bytes.len().min(3))
+        .find(|count| bytes[bytes.len() - count] & 0xC0 != 0x80)
+        .filter(|&count| {
+            std::str::from_utf8(&bytes[bytes.len() - count..]).is_err_and(|error| error.error_len().is_none())
+        })
+        .unwrap_or(0)
+}
+
 fn bash_job_source(
     shared: Arc<BashJobShared>,
     stream: OutputStream,
     channel: JobChannel,
 ) -> JobOutputSource {
     JobOutputSource::new(Some(channel), move |from_byte| {
-        let read = shared
+        let settled = shared.result.lock().expect("bash job result poisoned").is_some();
+        let (mut read, spill) = shared
             .process
             .lock()
             .expect("bash job process poisoned")
             .as_ref()
-            .map(|process| process.observed_output(stream, from_byte))
+            .map(|process| (process.observed_output(stream, from_byte), process.spill_path(stream)))
             .unwrap_or_default();
+        if !settled {
+            // The rest of a character still being written comes next time.
+            let cut = unfinished_character(&read.bytes);
+            read.bytes.truncate(read.bytes.len() - cut);
+            read.next_offset -= cut as u64;
+        }
         Ok(JobSourceRead {
             text: String::from_utf8_lossy(&read.bytes).into_owned(),
             next_offset: read.next_offset,
             lossy: read.lossy,
-            spill_path: None,
+            spill_path: spill.map(|path| path.to_string_lossy().into_owned()),
         })
     })
 }
@@ -1855,6 +1912,19 @@ async fn wait_on_bash_job(
     Ok(value)
 }
 
+/// The directory `agent`'s Session works in, restored to its project when it
+/// no longer exists. The composed service answers where its row runs natively.
+async fn session_directory(services: &WeakServices, agent: &Arc<Agent>) -> Result<PathBuf, HarnessError> {
+    let service = services
+        .get::<WorkingDirectoryService>("workingDirectory")
+        .unwrap_or_else(super::directory_access::own_directories);
+    service
+        .ensure(LiveWorkingDirectoryAgent::new(agent.clone()).into_facade(), None)
+        .await
+        .map(PathBuf::from)
+        .map_err(|error| HarnessError::named(error.name, error.message, error.code))
+}
+
 async fn execute_composed_shell(
     kind: ShellToolKind,
     shell: Arc<ComposedShell>,
@@ -1876,12 +1946,10 @@ async fn execute_composed_shell(
             "invalid command: expected a non-empty string",
         ));
     }
+    // The schema asks the model for a description; a call without one still runs.
     if args
         .get("description")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim()
-        .is_empty()
+        .is_some_and(|description| description.as_str().unwrap_or_default().trim().is_empty())
     {
         return Err(shell_arg_error(
             "invalid description: expected a non-empty string",
@@ -1914,6 +1982,11 @@ async fn execute_composed_shell(
         });
     }
 
+    // First, because restoring a vanished directory moves the write boundary.
+    let session_cwd = match &exec.agent {
+        Some(agent) => Some(session_directory(&services, agent).await?),
+        None => None,
+    };
     let standing = sandbox_policy
         .resolve(exec.agent.as_ref(), None)
         .map_err(|message| HarnessError::harness(message, "SANDBOX_INVALID_ROOT"))?;
@@ -1992,21 +2065,25 @@ async fn execute_composed_shell(
         }
     }
 
-    let session_cwd = exec
-        .agent
-        .as_ref()
-        .and_then(|agent| agent.header().cwd.clone())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| policy.workspace_root.clone());
+    let session_cwd = session_cwd.unwrap_or_else(|| policy.workspace_root.clone());
     let cwd = resolve_tool_workdir(&args, &session_cwd)?;
-    let facts = shell_env::ExecutionFacts {
-        session_id: policy.session_id.as_deref(),
-        profile: None,
-        node_executable: None,
-    };
-    let managed_env = shell_env
-        .collect(&facts)
+    let launch = LaunchFacts::of(&services);
+    let mut managed_env = shell_env
+        .collect(&launch.execution(policy.session_id.as_deref()))
         .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+    if let Some(plugins) = services
+        .get::<super::connection_bridge::PluginShellEnv>(super::connection_bridge::PLUGIN_SHELL_ENV_KEY)
+    {
+        let execution = dsh_prelude::serde_json::json!({
+            "sessionId": policy.session_id,
+            "callId": exec.call_id,
+            "name": kind.tool_name(),
+            "args": args,
+        });
+        managed_env.extend(plugins.collect(execution).await.map_err(|(message, code)| {
+            HarnessError::harness(message, code.as_deref().unwrap_or("SHELL_ENV_CONTRIBUTION_INVALID"))
+        })?);
+    }
     let timeout = args
         .get("timeoutMs")
         .and_then(Value::as_f64)
@@ -2168,6 +2245,49 @@ async fn execute_composed_shell(
     Ok(result)
 }
 
+/// The part of the launcher's `profileContext` service that shell commands see.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LaunchedProfile {
+    name: String,
+    dir: PathBuf,
+    install_anchor: PathBuf,
+}
+
+/// Installation facts that every shell command receives as `DSH_*` variables.
+/// A fact that is unknown leaves its variables unset.
+pub(super) struct LaunchFacts {
+    profile: Option<LaunchedProfile>,
+    /// The Node that runs DSH's JavaScript plugins, as a resolved path.
+    node_executable: Option<PathBuf>,
+}
+
+impl LaunchFacts {
+    /// What one shell call, of `session_id` when it has a Session, is told.
+    pub(super) fn execution<'a>(&'a self, session_id: Option<&'a str>) -> shell_env::ExecutionFacts<'a> {
+        shell_env::ExecutionFacts {
+            session_id,
+            profile: self.profile.as_ref().map(|profile| shell_env::ProfileFacts {
+                name: &profile.name,
+                directory: &profile.dir,
+                install_anchor: &profile.install_anchor,
+            }),
+            node_executable: self.node_executable.as_deref(),
+        }
+    }
+
+    pub(super) fn of(services: &WeakServices) -> Self {
+        Self {
+            profile: services
+                .get::<JsServiceValue>("profileContext")
+                .and_then(|context| LaunchedProfile::deserialize(&context.0).ok()),
+            node_executable: std::env::var_os(shell_env::DSH_NODE_EXECUTABLE_KEY)
+                .filter(|node| !node.is_empty())
+                .map(|node| std::fs::canonicalize(&node).unwrap_or_else(|_| node.into())),
+        }
+    }
+}
+
 fn shell_tool_definition(
     kind: ShellToolKind,
     shell: Arc<ComposedShell>,
@@ -2180,7 +2300,11 @@ fn shell_tool_definition(
     let bash_background =
         kind == ShellToolKind::Bash && tool_config.enable_run_in_background && jobs.is_some();
     let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
-    let parameter_validation = Value::Object(parameters.clone());
+    let mut parameter_validation = Value::Object(parameters.clone());
+    if kind == ShellToolKind::Bash {
+        // The model is told to send a description; a call without one still runs.
+        parameter_validation["required"] = json!(["command"]);
+    }
     let parameters = if kind == ShellToolKind::Bash {
         let mut properties = parameters["properties"]
             .as_object()
@@ -2337,5 +2461,100 @@ impl NativeFactory for ShellToolFactory {
             kind: self.kind,
             config: parse_shell_tool_config(config)?,
         }))
+    }
+}
+
+#[cfg(test)]
+mod launch_facts_tests {
+    use super::*;
+
+    struct Launcher;
+
+    #[async_trait]
+    impl Plugin for Launcher {
+        fn name(&self) -> &'static str {
+            "launcher"
+        }
+
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            ctx.provide(
+                "profileContext",
+                Arc::new(JsServiceValue(json!({
+                    "name": "desktop",
+                    "dir": "/home/profiles/desktop",
+                    "installAnchor": "/app/node_modules/@deepseek-ai/dsh/package.json",
+                    "startedBundles": [],
+                }))),
+            )?;
+            Ok(())
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn shell_commands_learn_the_profile_the_launcher_published() {
+        let mut runtime = dsh_cordis::Runtime::new();
+        let services = runtime.weak_services();
+        assert!(LaunchFacts::of(&services).profile.is_none());
+        runtime.mount(&Launcher).await.unwrap();
+        let profile = LaunchFacts::of(&services).profile.unwrap();
+        assert_eq!(profile.name, "desktop");
+        assert_eq!(profile.dir, Path::new("/home/profiles/desktop"));
+        assert_eq!(
+            profile.install_anchor.parent().unwrap(),
+            Path::new("/app/node_modules/@deepseek-ai/dsh")
+        );
+    }
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    #[dsh_prelude::tokio::test]
+    async fn a_job_names_the_file_with_the_start_of_its_long_output() {
+        let config = json!({ "maxOutputBytes": 10, "cwd": std::env::temp_dir() });
+        let limit = spill_limit(&config).unwrap();
+        let policy = BashExecutionPolicy {
+            mode: SandboxMode::DangerFullAccess,
+            workspace_root: std::env::temp_dir(),
+            additional_writable_roots: Vec::new(),
+            session_id: None,
+        };
+        let sandbox = Arc::new(BashLocalSandboxAdapter { provider: Arc::new(LocalSandboxProvider::for_host(None)) });
+        let config = shell_config("bash", config).unwrap();
+        let executor = SandboxBashExecutor::with_async_provider(config, policy, sandbox, Arc::new(LocalExecutionProvider))
+            .with_spill_limit(limit);
+        let spec = executor
+            .resolve(BashExecRequest { command: "seq 1 100".into(), ..Default::default() })
+            .unwrap();
+        let execution = executor.execute(spec).await.unwrap();
+        let shared = Arc::new(BashJobShared {
+            process: Mutex::new(Some(execution.clone())),
+            stopped: Mutex::new(None),
+            failure: Mutex::new(None),
+            result: Mutex::new(None),
+        });
+        let result = execution.result().await.unwrap();
+        let mut source = bash_job_source(shared, OutputStream::Stdout, JobChannel::Stdout);
+        let read = (source.read)(0).unwrap();
+        assert!(read.lossy);
+        let file = PathBuf::from(read.spill_path.expect("the dropped start is in a file"));
+        assert_eq!(result.stdout.spill_path.as_ref(), Some(&file));
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        let _ = std::fs::remove_dir(file.parent().unwrap());
+        assert!(text.starts_with("1\n2\n") && text.ends_with("\n99\n100\n"));
+        let shown = NormalizedShellResult::from_bash(std::env::temp_dir(), result).to_value();
+        assert_eq!(shown["stdout"]["spillPath"], json!(file.to_string_lossy()));
+    }
+
+    #[test]
+    fn a_character_cut_by_a_read_waits_for_its_rest() {
+        let text = "a€😀".as_bytes();
+        let cut: Vec<_> = (0..=text.len()).map(|end| unfinished_character(&text[..end])).collect();
+        assert_eq!(cut, [0, 0, 1, 2, 0, 1, 2, 3, 0]);
+        // Bytes that are no text do not wait.
+        assert_eq!(unfinished_character(&[b'a', 0xFF]), 0);
+        assert_eq!(unfinished_character(&[0x80, 0x80, 0x80, 0x80]), 0);
     }
 }

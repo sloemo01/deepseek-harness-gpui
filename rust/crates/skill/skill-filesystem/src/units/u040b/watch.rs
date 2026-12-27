@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 
 use dsh_prelude::tokio;
 use dsh_prelude::tokio::task::JoinHandle;
-use dsh_prelude::tokio::time::{self, Instant, MissedTickBehavior};
+use dsh_prelude::tokio::time::{self, Instant};
 
 use crate::units::u040b::model::{
     AbortController, ResolvedWatchConfig, SkillFilesystemError, SkillLogger, SkillRoot,
@@ -534,6 +534,10 @@ impl SkillWatchManager {
     }
 }
 
+/// How many probes apart scans are while nothing changes. A scan reads every
+/// skill of the root, so probing at the settling rate keeps the processor busy.
+const PROBES_PER_QUIET_SCAN: u32 = 10;
+
 async fn run_watch_task(
     weak: Weak<SkillWatchManager>,
     root: SkillRoot,
@@ -544,13 +548,16 @@ async fn run_watch_task(
 ) {
     let mut stable = initial;
     let mut pending: Option<(WatchFingerprint, Instant)> = None;
-    let mut interval = time::interval(Duration::from_millis(config.poll_interval_ms));
-    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let probe = Duration::from_millis(config.poll_interval_ms);
     loop {
+        let wait = match pending {
+            Some(_) => probe,
+            None => probe * PROBES_PER_QUIET_SCAN,
+        };
         tokio::select! {
             biased;
             _ = signal.cancelled() => return,
-            _ = interval.tick() => {}
+            _ = time::sleep(wait) => {}
         }
         let Some(manager) = weak.upgrade() else {
             return;

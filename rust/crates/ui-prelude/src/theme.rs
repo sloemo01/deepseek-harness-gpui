@@ -1,5 +1,7 @@
 //! Colour tokens, appearance resolution, elevation and typography from `ui-theme`.
 
+use std::collections::BTreeMap;
+
 use gpui::{
     App, BoxShadow, FontWeight, Global, Hsla, Rgba, SharedString, WindowAppearance, point, px,
 };
@@ -29,6 +31,7 @@ pub struct Theme {
     pub platform: Platform,
     pub palette: Palette,
     pub typography: Typography,
+    token_overrides: BTreeMap<String, Rgba>,
 }
 
 impl Global for Theme {}
@@ -43,15 +46,23 @@ impl Theme {
             platform,
             palette: Self::palette_for(appearance, platform),
             typography: Typography::for_platform(platform),
+            token_overrides: BTreeMap::new(),
         }
     }
 
     pub fn palette_for(appearance: Appearance, platform: Platform) -> Palette {
-        match (platform.has_vibrancy(), appearance) {
-            (true, Appearance::Light) => tokens::DARWIN_LIGHT,
-            (true, Appearance::Dark) => tokens::DARWIN_DARK,
-            (false, Appearance::Light) => tokens::LIGHT,
-            (false, Appearance::Dark) => tokens::DARK,
+        let (plain, mac) = match appearance {
+            Appearance::Light => (tokens::LIGHT, tokens::DARWIN_LIGHT),
+            Appearance::Dark => (tokens::DARK, tokens::DARWIN_DARK),
+        };
+        if platform.has_vibrancy() {
+            mac
+        } else if cfg!(target_arch = "wasm32") {
+            // The page looks like the Mac window, but has no desktop behind it
+            // for the glass of the sidebar.
+            Palette { specific_menu: mac.specific_menu, ..plain }
+        } else {
+            plain
         }
     }
 
@@ -74,6 +85,18 @@ impl Theme {
     fn refresh(&mut self) {
         self.appearance = self.preference.resolve(self.system);
         self.palette = Self::palette_for(self.appearance, self.platform);
+        for (name, value) in &self.token_overrides {
+            self.palette.set_token(name, *value);
+        }
+    }
+
+    pub fn set_token_overrides(&mut self, overrides: BTreeMap<String, Rgba>) {
+        self.token_overrides = overrides;
+        self.refresh();
+    }
+
+    pub fn background_override(&self) -> Option<Rgba> {
+        self.token_overrides.get("dsw-alias-bg-base").copied()
     }
 
     /// `--dsw-focus-ring-color` default.
@@ -149,13 +172,7 @@ pub fn elevation_stroke(color: Rgba) -> BoxShadow {
     }
 }
 
-fn drop(y: f32, css_blur_radius: f32, alpha: f32) -> BoxShadow {
-    // The WebGL shadow shader takes Gaussian sigma, not CSS blur radius.
-    let blur = if cfg!(target_arch = "wasm32") {
-        css_blur_radius / 2.0
-    } else {
-        css_blur_radius
-    };
+fn drop(y: f32, blur: f32, alpha: f32) -> BoxShadow {
     BoxShadow {
         color: Rgba {
             r: 0.0,
@@ -242,12 +259,12 @@ impl Typography {
         let text = match platform {
             Platform::MacOs => ".SystemUIFont",
             Platform::Windows => "Segoe UI",
-            Platform::Linux => "Helvetica",
+            Platform::Linux => "Inter",
         };
         let code = match platform {
             Platform::MacOs => "SF Mono",
             Platform::Windows => "Consolas",
-            Platform::Linux => "Liberation Mono",
+            Platform::Linux => "JetBrains Mono",
         };
         Self {
             scale: TypographyScale::default(),
@@ -270,7 +287,10 @@ impl Typography {
                 .unwrap_or_else(|| current.clone())
         };
         if !cfg!(target_os = "macos") {
-            self.text_family = pick(&TEXT_FAMILY_STACK[1..], &self.text_family);
+            let platform_first: Vec<&str> = std::iter::once(self.text_family.as_ref())
+                .chain(TEXT_FAMILY_STACK[1..].iter().copied())
+                .collect();
+            self.text_family = pick(&platform_first, &self.text_family);
         }
         self.code_family = pick(CODE_FAMILY_STACK, &self.code_family);
         if !installed.iter().any(|f| f == BRAND_FAMILY) {

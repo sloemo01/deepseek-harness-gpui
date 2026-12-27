@@ -487,8 +487,15 @@ impl ModelsSettingsSection {
             revision: namespace.revision,
             read_only: !state.writable,
         };
-        let card =
-            cx.new(|cx| CustomProviderCard::new(options, self.custom_host.clone(), window, cx));
+        let card = cx.new(|cx| {
+            CustomProviderCard::new(
+                options,
+                self.custom_host.clone(),
+                self.model_host.clone(),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe(&card, |view, _, event, cx| match event {
             CustomProviderEvent::Close(changed) => {
                 view.custom_card = None;

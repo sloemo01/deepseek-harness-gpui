@@ -1055,6 +1055,7 @@ mod tests {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: true,
+            reconnect_stopped: false,
         }
     }
 

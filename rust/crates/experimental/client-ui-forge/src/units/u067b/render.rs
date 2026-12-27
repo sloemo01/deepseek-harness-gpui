@@ -290,13 +290,16 @@ pub fn session_row_icons(
     )>,
     cx: &App,
 ) -> impl IntoElement {
+    use crate::units::u048a::{status::ChangeRequestTone, ui::glyph_with_ink};
     let p = cx.theme().palette;
     div()
         .flex()
         .items_center()
+        .gap(px(6.0))
         .when(worktree, |this| {
             this.child(
                 div()
+                    .debug_selector(|| "forge-row-worktree".into())
                     .flex_none()
                     .h(px(20.0))
                     .flex()
@@ -312,9 +315,14 @@ pub fn session_row_icons(
         .when_some(top, |this, (tone, checks)| {
             let checks =
                 (checks != crate::units::u044::types::ChecksRollup::None).then_some(checks);
-            this.child(div().flex_none().h(px(20.0)).flex().items_center().child(
-                crate::units::u048a::ui::change_request_glyph(tone, checks, 14.0, cx),
-            ))
+            let ink = match tone {
+                ChangeRequestTone::Merged => p.alias_state_done_primary,
+                ChangeRequestTone::Closed => p.alias_state_error_primary,
+                _ => p.alias_label_tertiary,
+            };
+            this.child(div().debug_selector(|| "forge-row-change".into())
+                .flex_none().h(px(20.0)).flex().items_center()
+                .child(glyph_with_ink(tone, checks, 14.0, ink.into(), cx)))
         })
 }
 
@@ -322,12 +330,15 @@ pub fn session_row_icons(
 pub fn session_hover_section(
     model: &crate::units::u067b::session_hover::SessionHoverModel,
     worktree_note: impl Into<String>,
-    state_text: impl Fn(&crate::units::u067b::session_hover::SessionHoverChange) -> String,
+    state_text: impl Fn(&crate::units::u067b::session_hover::SessionHoverChange) -> (SharedString, Option<SharedString>),
     more_text: Option<String>,
     cx: &App,
 ) -> impl IntoElement {
+    use crate::units::u048a::{status::ChangeRequestTone, ui::glyph_with_ink};
     let p = cx.theme().palette;
     div()
+        .id("forge-hover-section")
+        .debug_selector(|| "forge-hover-section".into())
         .flex()
         .flex_col()
         .gap(px(8.0))
@@ -338,9 +349,9 @@ pub fn session_hover_section(
                     .items_start()
                     .gap(px(8.0))
                     .child(
-                        icon("branch-outline")
-                            .size(12.0)
-                            .color(p.alias_label_tertiary),
+                        div().flex_none().h(px(16.0)).flex().items_center().child(
+                            icon("branch-outline").size(12.0).color(p.alias_hovercard_label_tertiary),
+                        ),
                     )
                     .child(
                         div()
@@ -352,7 +363,7 @@ pub fn session_hover_section(
                                     .font_family(cx.theme().typography.code_family.clone())
                                     .text_size(px(12.0))
                                     .line_height(px(16.0))
-                                    .text_color(p.alias_label_primary)
+                                    .text_color(p.alias_hovercard_label_primary)
                                     .overflow_hidden()
                                     .text_ellipsis()
                                     .whitespace_nowrap()
@@ -362,19 +373,26 @@ pub fn session_hover_section(
                                 div()
                                     .text_size(px(12.0))
                                     .line_height(px(16.0))
-                                    .text_color(p.alias_label_tertiary)
+                                    .text_color(p.alias_hovercard_label_tertiary)
                                     .child(SharedString::from(worktree_note.into())),
                             ),
                     ),
             )
         })
         .children(model.changes.iter().map(|change| {
+            let ink = match change.tone {
+                ChangeRequestTone::Merged => p.alias_hovercard_state_done,
+                ChangeRequestTone::Closed => p.alias_hovercard_state_error,
+                _ => p.alias_hovercard_label_tertiary,
+            };
+            let (state, checks) = state_text(change);
+            let failed = change.checks == crate::units::u044::types::ChecksRollup::Failure;
             div()
                 .flex()
                 .items_start()
                 .gap(px(8.0))
                 .child(div().flex_none().h(px(16.0)).flex().items_center().child(
-                    crate::units::u048a::ui::change_request_glyph(change.tone, None, 12.0, cx),
+                    glyph_with_ink(change.tone, None, 12.0, ink.into(), cx),
                 ))
                 .child(
                     div()
@@ -385,7 +403,7 @@ pub fn session_hover_section(
                             div()
                                 .text_size(px(12.0))
                                 .line_height(px(16.0))
-                                .text_color(p.alias_label_primary)
+                                .text_color(p.alias_hovercard_label_primary)
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .whitespace_nowrap()
@@ -395,8 +413,14 @@ pub fn session_hover_section(
                             div()
                                 .text_size(px(12.0))
                                 .line_height(px(16.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(SharedString::from(state_text(change))),
+                                .text_color(p.alias_hovercard_label_tertiary)
+                                .flex().flex_wrap().gap_x(px(4.0))
+                                .child(state)
+                                .when_some(checks, |line, checks| {
+                                    line.child("·").child(div()
+                                        .when(failed, |text| text.text_color(p.alias_hovercard_state_error))
+                                        .child(checks))
+                                }),
                         ),
                 )
         }))
@@ -405,7 +429,7 @@ pub fn session_hover_section(
                 div()
                     .text_size(px(12.0))
                     .line_height(px(16.0))
-                    .text_color(p.alias_label_tertiary)
+                    .text_color(p.alias_hovercard_label_tertiary)
                     .child(SharedString::from(text)),
             )
         })

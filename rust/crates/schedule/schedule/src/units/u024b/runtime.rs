@@ -198,6 +198,12 @@ pub trait ScheduleHostFacade: Send + Sync {
 
     fn emit_changed(&self) {}
 
+    /// Whether this scheduler owns the stored tasks. One that does not neither
+    /// delivers nor writes: another keeps its own copy of all of them.
+    fn owns_tasks(&self) -> bool {
+        true
+    }
+
     fn warn(&self, _message: &str) {}
 
     fn now_ms(&self) -> i64 {
@@ -217,6 +223,35 @@ struct RuntimeState {
     timer: Option<JoinHandle<()>>,
     running: Option<JoinHandle<()>>,
     executing: HashSet<String>,
+}
+
+/// Earliest wall-clock instant at which this task may admit another delivery.
+fn next_admission_at(task: &ScheduleTask, new_session_interval_ms: i64) -> i64 {
+    let Some(receipt) = &task.last_delivery else {
+        return i64::MIN;
+    };
+    let interval = if matches!(task.target, ScheduleTarget::New { .. }) {
+        new_session_interval_ms
+    } else {
+        MIN_DELIVERY_INTERVAL_MS
+    };
+    let occurrence = parse_ms(&receipt.scheduled_at);
+    let current = parse_ms(task.record.scheduled_at());
+    // An occurrence whose successor already keeps the interval anchors the
+    // floor, so acknowledgment latency neither accumulates nor carries a deferral forward.
+    let anchor = if current - occurrence >= interval {
+        occurrence
+    } else {
+        parse_ms(&receipt.delivered_at)
+    };
+    anchor.saturating_add(interval)
+}
+
+/// When an active task is delivered next, in epoch milliseconds.
+pub fn next_delivery_at(task: &ScheduleTask, new_session_interval_ms: i64) -> Option<i64> {
+    (task.status == ScheduleStatus::Active).then(|| {
+        parse_ms(task.record.scheduled_at()).max(next_admission_at(task, new_session_interval_ms))
+    })
 }
 
 /// Owns at most one timer across recomputations; delivery and management share
@@ -256,9 +291,15 @@ impl ScheduleRuntime {
         }
     }
 
+    /// Whether deliveries ended: the service closes, or another scheduler has
+    /// the tasks.
+    fn stopped(&self) -> bool {
+        self.stopping.load(Ordering::SeqCst) || !self.host.owns_tasks()
+    }
+
     /// Recompute the nearest obligation after startup or a durable change.
     pub fn request_drive(self: &Arc<Self>) {
-        if self.stopping.load(Ordering::SeqCst) {
+        if self.stopped() {
             return;
         }
         self.requested.store(true, Ordering::SeqCst);
@@ -280,7 +321,7 @@ impl ScheduleRuntime {
     }
 
     async fn drive_loop(self: Arc<Self>) {
-        while self.requested.load(Ordering::SeqCst) && !self.stopping.load(Ordering::SeqCst) {
+        while self.requested.load(Ordering::SeqCst) && !self.stopped() {
             self.requested.store(false, Ordering::SeqCst);
             let _serialization = self.operation_lock.lock().await;
             if let Err(error) = self.drive().await {
@@ -292,7 +333,7 @@ impl ScheduleRuntime {
             .lock()
             .expect("schedule runtime poisoned")
             .running = None;
-        if self.requested.load(Ordering::SeqCst) && !self.stopping.load(Ordering::SeqCst) {
+        if self.requested.load(Ordering::SeqCst) && !self.stopped() {
             self.request_drive();
         }
     }
@@ -333,7 +374,7 @@ impl ScheduleRuntime {
             return Ok(Some((task, false)));
         }
         let target = self.resolve_target(&task).await?;
-        if self.stopping.load(Ordering::SeqCst) {
+        if self.stopped() {
             return Err(ScheduleRuntimeError::Stopping);
         }
         let occurrence_at = format_instant(self.host.now_ms());
@@ -438,7 +479,7 @@ impl ScheduleRuntime {
             })
             .collect();
         for task in due.iter() {
-            if self.stopping.load(Ordering::SeqCst) {
+            if self.stopped() {
                 return Ok(());
             }
             if handled.contains(task.record.id()) {
@@ -462,7 +503,7 @@ impl ScheduleRuntime {
                 failed.insert(id);
             }
         }
-        if self.stopping.load(Ordering::SeqCst) {
+        if self.stopped() {
             return Ok(());
         }
         let next = (self.tasks)()
@@ -526,7 +567,7 @@ impl ScheduleRuntime {
             };
             *admitted_async.lock().expect("admitted mutex") = admitted;
             let target = self.resolve_target(&first).await?;
-            if self.stopping.load(Ordering::SeqCst) {
+            if self.stopped() {
                 return Ok(Vec::new());
             }
             let now = self.host.now_ms();
@@ -632,26 +673,8 @@ impl ScheduleRuntime {
         }
     }
 
-    /// Earliest wall-clock instant at which this task may admit another delivery.
     fn next_admission_at(&self, task: &ScheduleTask) -> i64 {
-        let Some(receipt) = &task.last_delivery else {
-            return i64::MIN;
-        };
-        let interval = if matches!(task.target, ScheduleTarget::New { .. }) {
-            self.limits.new_session_interval_ms as i64
-        } else {
-            MIN_DELIVERY_INTERVAL_MS
-        };
-        let occurrence = parse_ms(&receipt.scheduled_at);
-        let current = parse_ms(task.record.scheduled_at());
-        // An occurrence whose successor already keeps the interval anchors the
-        // floor, so acknowledgment latency neither accumulates nor carries a deferral forward.
-        let anchor = if current - occurrence >= interval {
-            occurrence
-        } else {
-            parse_ms(&receipt.delivered_at)
-        };
-        anchor.saturating_add(interval)
+        next_admission_at(task, self.limits.new_session_interval_ms as i64)
     }
 
     fn archived(&self, session_id: &str) -> bool {
@@ -786,7 +809,7 @@ impl ScheduleRuntime {
         tokio::spawn(async move {
             execution.await;
             runtime.remove_executing(&ids);
-            if runtime.stopping.load(Ordering::SeqCst) {
+            if runtime.stopped() {
                 return;
             }
             runtime.events.changed();

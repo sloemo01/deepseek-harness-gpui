@@ -29,6 +29,8 @@ pub struct DeepSeekFetchApiOptions {
 pub struct DeepSeekFetchApiProvider {
     resolve_options: Box<dyn Fn() -> DeepSeekFetchApiOptions + Send + Sync>,
     client: Client,
+    /// Credential readiness of the next fetch; absent means ready.
+    ready: Option<super::deepseek_search::ReadyCheck>,
 }
 
 impl DeepSeekFetchApiProvider {
@@ -43,7 +45,15 @@ impl DeepSeekFetchApiProvider {
         Ok(Self {
             resolve_options: Box::new(resolve_options),
             client: deepseek_web_client()?,
+            ready: None,
         })
+    }
+
+    /// Attach the readiness check the registry asks before selecting this
+    /// provider for a model request.
+    pub fn with_ready(mut self, ready: super::deepseek_search::ReadyCheck) -> Self {
+        self.ready = Some(ready);
+        self
     }
 
     /// Stable provider id.
@@ -101,6 +111,21 @@ impl DeepSeekFetchApiProvider {
 impl FetchProvider for DeepSeekFetchApiProvider {
     fn id(&self) -> &str {
         DEEPSEEK_FETCH_API_PROVIDER_ID
+    }
+
+    fn description(&self) -> Option<dsh_web_web::units::u109b::LocalizedText> {
+        Some(Self::DESCRIPTION.to_localized_text())
+    }
+
+    fn available(&self) -> bool {
+        DeepSeekFetchApiProvider::available(self)
+    }
+
+    async fn ready(&self, llm_provider: Option<&str>) -> bool {
+        match &self.ready {
+            Some(ready) => ready(llm_provider.map(str::to_owned)).await,
+            None => true,
+        }
     }
 
     async fn fetch(

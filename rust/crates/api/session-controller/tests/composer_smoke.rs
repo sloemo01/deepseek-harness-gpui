@@ -287,7 +287,8 @@ mod fixture_tool_turn {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use dsh_api_session_controller::units::u002::composer::{
-        AgentTurnComposer, RequestErrorListener, RequestErrorNext, TurnCompositionServices,
+        AgentTurnComposer, PreStepListener, PreStepNext, RequestErrorListener, RequestErrorNext,
+        TurnCompositionServices, loop_message_from_user,
     };
     use dsh_core::events::SESSION_FORMAT_VERSION;
     use dsh_core::ids::{SessionId, ToolCallId};
@@ -296,7 +297,8 @@ mod fixture_tool_turn {
     use dsh_core_agent::{Agent, CancelCause, LiveAgentRegistry, UserMessage};
     use dsh_core_agent_loop::{
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
-        PreparedModel, RequestErrorAction, RequestErrorHookInput, StreamChunk, TokenUsage,
+        PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
+        StreamChunk, TokenUsage,
     };
     use dsh_core_session::units::u023a::LiveSession;
     use dsh_core_tools::units::u022a::ToolRegistry;
@@ -449,6 +451,177 @@ mod fixture_tool_turn {
             is_concurrency_safe: None,
             present_call: None,
             present_result: None,
+        }
+    }
+
+    /// Adds a context snapshot to every step, and the notice a plugin that
+    /// composes its chats itself would have added.
+    struct Snapshots {
+        notice: bool,
+    }
+
+    #[async_trait]
+    impl PreStepListener for Snapshots {
+        async fn call(&self, input: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+            let mut decision = next.run().await?;
+            let message = |kind: &str, form: &str| {
+                loop_message_from_user(&json!({
+                    "id": Uuid::new_v4().to_string(),
+                    "role": "user",
+                    "content": [{ "type": "text", "text": kind }],
+                    "source": { "kind": kind, "form": form },
+                }))
+                .unwrap()
+            };
+            if let PreStepDecision::Enter { ref mut messages, .. } = decision {
+                if self.notice && input.model_selection.model == "other-model" && input.position.turn == 1 {
+                    messages.push(message("model-selection", "notice"));
+                }
+                messages.push(message("probe", "snapshot"));
+            }
+            Ok(decision)
+        }
+    }
+
+    /// Refuses the first step it is asked about.
+    struct FailsOnce(AtomicUsize);
+
+    #[async_trait]
+    impl PreStepListener for FailsOnce {
+        async fn call(&self, _: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+            if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+                return Err(Failure::new("UNKNOWN", "the plugin failed"));
+            }
+            next.run().await
+        }
+    }
+
+    /// A turn that fails before its first step has not used its message.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_turn_without_a_step_ends_with_its_error_and_gives_the_message_back() {
+        for model in [None, Some("fixture-model".to_owned())] {
+            let header = SessionHeader::new(SessionId::from("composer-no-step"), 1);
+            let options = AgentOptions {
+                provider: model.is_some().then(|| "fixture".into()),
+                model: model.clone(),
+                reasoning_effort: None,
+                max_tokens: None,
+            };
+            let agent = LiveAgentRegistry::new()
+                .activate(LiveSession::new(header, Vec::new()).unwrap(), options)
+                .unwrap();
+            let services = TurnCompositionServices::new(
+                Arc::new(FixtureModel { calls: Arc::new(AtomicUsize::new(1)) }),
+                Arc::new(ToolRegistry::new()),
+            );
+            let composer = AgentTurnComposer::install(agent.clone(), services);
+            let _fails = composer
+                .hooks()
+                .register_pre_step(Some(agent.scope_key()), Arc::new(FailsOnce(AtomicUsize::new(0))));
+            agent.followup(UserMessage::new_text("go", "test")).unwrap();
+            wait_for_turn_end_count(&agent, 1).await;
+            agent.when_idle().await;
+            let kinds: Vec<_> = agent.events().iter().map(|event| event.kind.to_string()).collect();
+            let queue = "agent/inbox/spliced";
+            assert_eq!(kinds, [queue, "turn/start", queue, queue, "turn/end"]);
+            let end = Value::from(agent.events().last().unwrap().data.clone());
+            let expected = match model {
+                Some(_) => "the plugin failed",
+                None => "agent \"composer-no-step\" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection",
+            };
+            assert_eq!(end["reason"], json!({ "kind": "error", "error": { "message": expected, "code": "UNKNOWN" } }));
+            assert_eq!(agent.inbox_state().next_turn.len(), 1);
+            if model.is_none() {
+                continue;
+            }
+            // The next message runs both, the one given back first.
+            agent.followup(UserMessage::new_text("again", "test")).unwrap();
+            wait_for_turn_end_count(&agent, 3).await;
+            assert!(!agent.inbox_state().has_pending());
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_model_switched_during_a_turn_runs_the_next_step_and_is_told_once() {
+        for plugin_notice in [false, true] {
+            let header = SessionHeader::new(SessionId::from("composer-model-switch"), 1);
+            let session = LiveSession::new(header, Vec::new()).unwrap();
+            let agent = LiveAgentRegistry::new()
+                .activate(
+                    session,
+                    AgentOptions {
+                        provider: Some("fixture".into()),
+                        model: Some("fixture-model".into()),
+                        reasoning_effort: None,
+                        max_tokens: None,
+                    },
+                )
+                .unwrap();
+            let mut tool = fixture_tool();
+            let switched = Arc::downgrade(&agent);
+            tool.execute = Arc::new(move |_arguments, _context| {
+                let agent = switched.upgrade().unwrap();
+                async move {
+                    let selection = json!({ "provider": "fixture", "model": "other-model" });
+                    agent.append_event("model/selection", selection).unwrap();
+                    Ok(json!({ "text": "switched" }))
+                }
+                .boxed()
+            });
+            let tools = ToolRegistry::new();
+            let _tool = tools.register(Arc::new(tool)).unwrap();
+            let services = TurnCompositionServices::new(
+                Arc::new(FixtureModel { calls: Arc::new(AtomicUsize::new(0)) }),
+                Arc::new(tools),
+            );
+            let composer = AgentTurnComposer::install(agent.clone(), services);
+            let _snapshots = composer
+                .hooks()
+                .register_pre_step(Some(agent.scope_key()), Arc::new(Snapshots { notice: plugin_notice }));
+            for turn in 1..=2 {
+                agent.followup(UserMessage::new_text("go", "test")).unwrap();
+                for _ in 0..200 {
+                    if agent.events().iter().filter(|event| event.kind == "turn/end").count() == turn {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            }
+            assert_eq!(composer.last_error(), None);
+
+            let told: Vec<_> = agent
+                .events()
+                .iter()
+                .filter_map(|event| {
+                    let data = Value::from(event.data.clone());
+                    match event.kind.as_str() {
+                        "step/start" => Some(format!("step {}.{}", data["turn"], data["step"])),
+                        "request/header" => Some(data["header"]["config"]["model"].as_str().unwrap().to_owned()),
+                        "user/message" => Some(data["source"]["kind"].as_str().unwrap().to_owned()),
+                        _ => None,
+                    }
+                })
+                .collect();
+            assert_eq!(
+                told,
+                [
+                    "step 1.1", "test", "probe", "fixture-model",
+                    "step 1.2", "model-selection", "probe", "other-model",
+                    "step 2.1", "test", "probe",
+                ],
+                "a plugin's own notice: {plugin_notice}"
+            );
+            let notice = agent.events().into_iter().map(|event| Value::from(event.data)).find(|data| data["source"]["kind"] == "model-selection").unwrap();
+            if !plugin_notice {
+                assert_eq!(
+                    notice["content"][0]["text"],
+                    "[model changed: assistant turns above this point were generated by fixture-model; the session continues with other-model]"
+                );
+                assert_eq!(
+                    notice["source"],
+                    json!({ "kind": "model-selection", "form": "notice", "summary": "fixture-model → other-model" })
+                );
+            }
         }
     }
 
@@ -686,7 +859,7 @@ mod fixture_tool_turn {
         assert_eq!(
             retry.data["policyKey"],
             json!(
-                r#"["normal",5,["EMPTY_RESPONSE","RATE_LIMIT","SERVER","TIMEOUT","TRANSPORT"],500,10000,0.1]"#
+                r#"["normal",5,["EMPTY_RESPONSE","MALFORMED_RESPONSE","RATE_LIMIT","SERVER","TIMEOUT","TRANSPORT"],500,10000,0.1]"#
             )
         );
         assert_eq!(retry.data["failure"]["code"], json!("RATE_LIMIT"));
@@ -817,7 +990,7 @@ mod fixture_tool_turn {
         tool
     }
 
-    fn fixture_agent(id: &str) -> Arc<Agent> {
+    pub(super) fn fixture_agent(id: &str) -> Arc<Agent> {
         let header = SessionHeader {
             version: SESSION_FORMAT_VERSION,
             id: SessionId::from(id),
@@ -865,7 +1038,7 @@ mod fixture_tool_turn {
         wait_for_turn_end_count(agent, 1).await;
     }
 
-    async fn wait_for_turn_end_count(agent: &Agent, count: usize) {
+    pub(super) async fn wait_for_turn_end_count(agent: &Agent, count: usize) {
         for _ in 0..200 {
             if agent
                 .events()
@@ -1394,6 +1567,64 @@ mod fixture_tool_turn {
         assert_eq!(composer.last_error(), None);
     }
 
+    fn stop_ignoring_tool(started: Arc<Notify>) -> ToolDefinition {
+        let mut tool = fixture_tool();
+        tool.execute = Arc::new(move |_arguments, _context| {
+            let started = started.clone();
+            async move {
+                started.notify_one();
+                std::future::pending::<()>().await;
+                Ok(json!({ "text": "never" }))
+            }
+            .boxed()
+        });
+        tool
+    }
+
+    /// A tool that never looks at Stop must not keep the chat running: Stop
+    /// from the message box still ends the Turn, every call gets a result, and
+    /// the Agent goes idle.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stop_ends_the_turn_when_a_tool_ignores_it() {
+        let started = Arc::new(Notify::new());
+        let agent = fixture_agent("composer-tool-ignores-stop");
+        let (_composer, _registration) =
+            install_fixture_composer(agent.clone(), stop_ignoring_tool(started.clone()));
+        agent
+            .followup(UserMessage::new_text("use the fixture", "test"))
+            .unwrap();
+        started.notified().await;
+        // What the message box's Stop sends: cancel and keep queued input.
+        agent.cancel(CancelCause::User, true).unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(10), agent.when_idle())
+            .await
+            .expect("the agent goes idle after Stop");
+
+        let events = agent.events();
+        let kinds = events.iter().map(|event| event.kind.clone()).collect::<Vec<_>>();
+        // Every tool call the model asked for has a result, so the next
+        // request stays valid, including the one that never started.
+        let requested = events
+            .iter()
+            .filter(|event| event.kind == "assistant/message")
+            .flat_map(|event| {
+                event.data["message"]["content"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .filter(|part| part["type"] == json!("tool-call"))
+            .count();
+        let results = kinds.iter().filter(|kind| *kind == "tool/result").count();
+        assert!(requested >= 1, "events: {kinds:?}");
+        assert_eq!(requested, results, "events: {kinds:?}");
+        let end = events
+            .iter()
+            .rfind(|event| event.kind == "turn/end")
+            .expect("the turn ends");
+        assert_eq!(end.data["reason"]["kind"], json!("aborted"), "{:?}", end.data);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn cancellation_commits_aborted_and_before_dispatch_results() {
         let started = Arc::new(Notify::new());
@@ -1585,6 +1816,102 @@ mod fixture_tool_turn {
         }
     }
 
+    /// A chat continued with other tools records the change once, at its next
+    /// step, and opening it records nothing.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_resumed_chat_records_which_tools_it_gained_and_lost() {
+        let services = |names: &[&str]| {
+            let tools = Arc::new(ToolRegistry::new());
+            let registrations: Vec<_> = names
+                .iter()
+                .map(|name| {
+                    let mut tool = fixture_tool();
+                    tool.name = (*name).into();
+                    tools.register(Arc::new(tool)).unwrap()
+                })
+                .collect();
+            let model = Arc::new(ReplayRecordingModel {
+                calls: Arc::new(AtomicUsize::new(0)),
+                requests: Arc::new(Mutex::new(Vec::new())),
+            });
+            (TurnCompositionServices::new(model, tools), registrations)
+        };
+        let root = std::env::temp_dir().join(format!("dsh-composer-tools-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let storage = || -> Arc<dyn SessionPersistence> {
+            Arc::new(JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap())
+        };
+
+        let runtime = SessionPersistenceRuntime::new(storage());
+        let session = runtime
+            .create_session(replay_session_header("composer-tools"))
+            .await
+            .unwrap();
+        let agent = runtime
+            .activate_agent(session.clone(), replay_agent_options())
+            .unwrap();
+        let (first, _kept) = services(&["edit", "read"]);
+        let composer = AgentTurnComposer::install(agent.clone(), first);
+        agent.followup(UserMessage::new_text("one", "test")).unwrap();
+        wait_for_turn_end_count(&agent, 1).await;
+        let before = agent.events();
+        assert!(before.iter().all(|event| event.kind != "developer/message"));
+        assert!(runtime.flush_session(&session).await.unwrap());
+        runtime.close_session(&session.id()).await.unwrap();
+        drop((composer, agent, runtime));
+
+        let runtime = SessionPersistenceRuntime::new(storage());
+        let session = runtime.resume_session(&session.id()).await.unwrap();
+        let agent = runtime
+            .activate_agent(session.clone(), replay_agent_options())
+            .unwrap();
+        let (second, _kept) = services(&["read", "write"]);
+        let composer = AgentTurnComposer::install(agent.clone(), second);
+        let opened = agent.events();
+        assert_eq!(opened[..before.len()], before[..]);
+        assert_eq!(opened.len(), before.len() + 1, "only the resume marker is new");
+
+        for (turn, text) in [(2, "two"), (3, "three")] {
+            agent.followup(UserMessage::new_text(text, "test")).unwrap();
+            wait_for_turn_end_count(&agent, turn).await;
+        }
+        assert_eq!(composer.last_error(), None);
+        let events = agent.events();
+        let at = events
+            .iter()
+            .position(|event| event.kind == "developer/message")
+            .expect("the change is recorded");
+        assert_eq!(events[at - 1].kind, "request/header");
+        assert_eq!(events[at - 1].data["reason"], json!("resume"));
+        let data = &events[at].data;
+        assert_eq!((&data["turn"], &data["step"]), (&json!(2), &json!(1)));
+        assert_eq!(data["headerSeq"], json!(events[at - 1].seq.get()));
+        assert_eq!(data["message"]["source"], json!({ "kind": "tool-registry" }));
+        assert_eq!(
+            data["message"]["content"],
+            json!([
+                { "type": "tool-addition", "toolName": "write" },
+                { "type": "tool-removal", "toolName": "edit" },
+            ])
+        );
+        assert_eq!(
+            events.iter().filter(|event| event.kind == "developer/message").count(),
+            1,
+            "a turn with the same tools records nothing"
+        );
+        let history = session.tool_history().unwrap();
+        assert_eq!(history.tools.len(), 2);
+        assert_eq!(history.updates.len(), 1);
+        assert_eq!(history.updates[0].additions[0].name, "write");
+
+        assert!(runtime.flush_session(&session).await.unwrap());
+        runtime.close_session(&session.id()).await.unwrap();
+        let stored = storage().open(&session.id(), SessionAccess::Read).await.unwrap();
+        assert_eq!(stored.read(0, None).await.unwrap().events, events);
+        stored.close().await.unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn persisted_resume_replays_history_and_restored_inbox_in_the_next_turn() {
         let model = Arc::new(ReplayRecordingModel {
@@ -1624,7 +1951,9 @@ mod fixture_tool_turn {
             Arc::new(JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap());
         let cold_runtime = SessionPersistenceRuntime::new(cold_backend.clone());
         let materialized = cold_runtime.resume_session(&warm_id).await.unwrap();
-        assert_eq!(materialized.events(), warm_session.events());
+        let mut resumed = materialized.events();
+        assert_eq!(resumed.pop().expect("the resume marker").kind, "session/end-seed");
+        assert_eq!(resumed, warm_session.events());
         let sessions = Arc::new(RuntimeMaterialized(cold_runtime.clone()));
         let host = dsh_api_session_controller::units::u002::live::LiveAgentHost::new(
             cold_runtime.agents(),
@@ -1867,6 +2196,67 @@ mod cancellation_during_model_stream {
                 .boxed(),
             )
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stopped_turn_leaves_waiting_input_until_the_next_message() {
+        use crate::fixture_tool_turn::{fixture_agent, wait_for_turn_end_count};
+
+        let agent = fixture_agent("composer-stop-keeps-inbox");
+        let composer = AgentTurnComposer::install(
+            agent.clone(),
+            TurnCompositionServices::new(
+                Arc::new(PendingStreamModel {
+                    dropped: Arc::new(AtomicBool::new(false)),
+                    requests: Arc::new(Mutex::new(Vec::new())),
+                }),
+                Arc::new(ToolRegistry::new()),
+            ),
+        );
+        let chunk_seen = Arc::new(Notify::new());
+        composer.frames().observe({
+            let chunk_seen = chunk_seen.clone();
+            move |frame| {
+                if matches!(frame, AssistantFrame::Chunk { .. }) {
+                    chunk_seen.notify_one();
+                }
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("stream then hang", "test"))
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), chunk_seen.notified())
+            .await
+            .expect("model stream published its first chunk");
+        agent
+            .steer(UserMessage::new_text("steered", "test"))
+            .unwrap();
+        agent
+            .followup(UserMessage::new_text("queued", "test"))
+            .unwrap();
+        agent.cancel(CancelCause::User, true).unwrap();
+        wait_for_turn_end_count(&agent, 1).await;
+        tokio::time::timeout(Duration::from_secs(2), agent.when_idle())
+            .await
+            .expect("stopped turn reached quiescence");
+
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let events = agent.events();
+        let turns = events
+            .iter()
+            .filter(|event| event.kind == "turn/start")
+            .count();
+        assert_eq!(turns, 1, "events: {events:?}");
+        assert_eq!(agent.inbox_state().next_step.len(), 1);
+        assert_eq!(agent.inbox_state().next_turn.len(), 1);
+
+        agent
+            .followup(UserMessage::new_text("continue", "test"))
+            .unwrap();
+        wait_for_turn_end_count(&agent, 3).await;
+        assert!(!agent.inbox_state().has_pending());
+        assert_eq!(composer.last_error(), None);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

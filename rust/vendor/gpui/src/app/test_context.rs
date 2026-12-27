@@ -710,6 +710,38 @@ impl VisualTestContext {
         self.cx.test_window(self.window).0.lock().title.clone()
     }
 
+    /// What the focused text field shows of its text.
+    pub fn shown_field(&mut self) -> Option<crate::ShownField> {
+        let window = self.cx.test_window(self.window);
+        let mut handler = window.0.lock().input_handler.take()?;
+        let shown = handler.shown_field();
+        window.0.lock().input_handler = Some(handler);
+        shown
+    }
+
+    /// Scroll the focused text field's caret into view, as when a touch keyboard opens.
+    pub fn reveal_caret(&mut self) {
+        let window = self.cx.test_window(self.window);
+        let Some(mut handler) = window.0.lock().input_handler.take() else {
+            return;
+        };
+        handler.reveal_caret();
+        window.0.lock().input_handler = Some(handler);
+        self.run_until_parked();
+    }
+
+    /// Select a range of the focused text field, as a touch keyboard does.
+    pub fn select_in_field(&mut self, range_utf16: std::ops::Range<usize>) -> bool {
+        let window = self.cx.test_window(self.window);
+        let Some(mut handler) = window.0.lock().input_handler.take() else {
+            return false;
+        };
+        let selected = handler.select_range(range_utf16);
+        window.0.lock().input_handler = Some(handler);
+        self.run_until_parked();
+        selected
+    }
+
     /// Simulate a sequence of keystrokes `cx.simulate_keystrokes("cmd-p escape")`
     /// Automatically runs until parked.
     pub fn simulate_keystrokes(&mut self, keystrokes: &str) {

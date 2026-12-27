@@ -481,24 +481,33 @@ mod tests {
         }
     }
 
-    struct NoUploads;
+    // A receipt can retire between initial resolution and the post-admission bind.
+    struct ExpiringUploads;
 
     struct NoBinding;
     impl PromptUploadBinding for NoBinding {
         fn commit(self: Box<Self>) {}
     }
 
-    impl FileUploadFacade for NoUploads {
-        fn resolve(&self, _agent_id: &str, _receipt_id: &str) -> Option<Value> {
-            None
+    impl FileUploadFacade for ExpiringUploads {
+        fn resolve(&self, _agent_id: &str, receipt_id: &str) -> Option<Value> {
+            (receipt_id == "expired").then(|| json!({"type": "file", "name": "expired.txt"}))
         }
         fn bind_prompt(
             &self,
             _agent_id: &str,
-            _receipt_ids: Vec<String>,
+            receipt_ids: Vec<String>,
             _request_id: &str,
-        ) -> Box<dyn PromptUploadBinding> {
-            Box::new(NoBinding)
+        ) -> RemoteResult<Box<dyn PromptUploadBinding>> {
+            if !receipt_ids.is_empty() {
+                assert_eq!(receipt_ids, ["expired"]);
+                return Err(RemoteError::new(
+                    "session/attachment-invalid",
+                    "File was not uploaded for this session.",
+                    json!({ "reason": "FILE_NOT_STAGED" }),
+                ));
+            }
+            Ok(Box::new(NoBinding))
         }
         fn retire_prompt(&self, _agent_id: &str, _request_id: &str) {}
     }
@@ -576,7 +585,7 @@ mod tests {
             logger: Arc::new(StderrLogger),
             titles: None,
             attachments: Arc::new(NoAttachments),
-            file_uploads: Arc::new(NoUploads),
+            file_uploads: Arc::new(ExpiringUploads),
             projections: Arc::new(NoProjections),
             fork_query: Arc::new(NoForkQuery),
             fork_seed: Arc::new(NoForkSeed),
@@ -610,6 +619,43 @@ mod tests {
             retry,
             json!({ "kind": "retry", "rpcId": "rpc-2", "principal": "principal" })
         );
+    }
+
+    #[tokio::test]
+    async fn expired_prompt_receipt_fails_before_inbox_delivery() {
+        let composition = composition();
+        let port = &composition.command_port;
+        let session_id = "expired-upload";
+        port.create(u3::SessionCreateRequest {
+            workspace_id: None,
+            cwd: Some("/tmp".into()),
+            session_id: Some(session_id.into()),
+            agent_preset: None,
+        })
+        .await
+        .expect("create");
+        let agent = composition.host.live_registry()
+            .get(&dsh_core::ids::SessionId::from(session_id))
+            .expect("registered agent");
+        let before = agent.events().len();
+        for mode in [PromptMode::Queue, PromptMode::Steer] {
+            let file = u3::PromptContentPart::File { receipt_id: "expired".into() };
+            let error = port.prompt(
+                u3::SessionPromptRequest {
+                    request_id: "rpc-1".into(),
+                    session_id: session_id.into(),
+                    mode,
+                    content: vec![file.clone(), file],
+                    client_time_zone: None,
+                },
+                prompt_source(),
+            ).await.expect_err("receipt expired after resolution");
+            assert_eq!(error.code, "session/attachment-invalid");
+            assert_eq!(error.details["reason"], "FILE_NOT_STAGED");
+            assert_eq!(agent.events().len(), before);
+            assert!(agent.inbox_state().next_turn.is_empty());
+            assert!(agent.inbox_state().next_step.is_empty());
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -709,7 +755,7 @@ mod tests {
 export const name = 'context-injection-fixture';
 export function apply(ctx) {
   ctx.systemPrompt.section({ name: 'persona', order: 0, text: 'worker should not override native persona' });
-  ctx.systemPrompt.section({ name: 'fixture-section', order: 1, text: () => 'Worker for {{model}}' });
+  ctx.systemPrompt.section({ name: 'fixture-section', order: 1.5, text: () => 'Worker for {{model}}' });
   ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
   ctx.on('agent/pre-step', async ({ agent, turn, step }, next) => {
     const decision = await next();
@@ -724,7 +770,7 @@ export function apply(ctx) {
       agent.session.append('workspace-root/change', { cwd: '/tmp' });
       const pending = row('inbox-test', 'snapshot');
       agent.inbox.prepend('next-step', pending);
-      if (agent.inbox.nextStep[0] !== pending || !agent.inbox.remove(pending.id)) {
+      if (agent.inbox.nextStep[0]?.id !== pending.id || !agent.inbox.remove(pending.id)) {
         throw new Error('pre-step inbox does not reflect its edits');
       }
     }
@@ -754,6 +800,43 @@ export function apply(ctx) {
             )
             .await
             .expect("activate context fixture plugin");
+        /// The Host's side of a plugin's `session.append` and `agent.inbox`.
+        struct LiveAgentCalls(dsh_core_agent::LiveAgentRegistry);
+
+        #[async_trait]
+        impl dsh_cordis::js_bridge::JsHostServiceHandler for LiveAgentCalls {
+            async fn call(&self, _service: &str, _params: Value) -> Result<Option<Value>, String> {
+                Ok(None)
+            }
+
+            fn call_sync(&self, service: &str, params: &Value) -> Option<Result<Value, String>> {
+                let agent = self.0.get(&dsh_core::ids::SessionId::from("context-injection-session"))?;
+                match (service, params["operation"].as_str()) {
+                    ("agents/commitEvent", _) => {
+                        let event = agent.append_event(params["kind"].as_str()?, params["data"].clone()).ok()?;
+                        Some(Ok(json!({ "events": [event] })))
+                    }
+                    ("agents/inboxChange", operation) => {
+                        let result = match operation? {
+                            "prepend" => {
+                                let message = dsh_core_agent::UserMessage::from_value(params["message"].clone()).ok()?;
+                                agent.inbox_prepend(dsh_core_agent::InboxTarget::NextStep, message).ok()?;
+                                Value::Null
+                            }
+                            _ => agent.remove_inbox_message(params["messageId"].as_str()?).ok()?.into(),
+                        };
+                        let inbox = agent.inbox_state();
+                        Some(Ok(json!({
+                            "nextStep": inbox.next_step.iter().map(dsh_core_agent::UserMessage::as_value).collect::<Vec<_>>(),
+                            "nextTurn": [],
+                            "result": result,
+                        })))
+                    }
+                    _ => None,
+                }
+            }
+        }
+
         struct ModelPersona(Arc<SystemPrompt>);
 
         #[async_trait]
@@ -784,6 +867,7 @@ export function apply(ctx) {
             .await
             .expect("mount persona");
         let composition = composition_with_prompt(Some(bridge.clone()), Some(prompt));
+        bridge.add_host_service_handler(Arc::new(LiveAgentCalls(composition.host.live_registry().clone())));
         let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
         port.create(u3::SessionCreateRequest {
             workspace_id: None,
@@ -861,6 +945,7 @@ export function apply(ctx) {
                     .pointer("/message/content/2/text")
                     .and_then(Value::as_str)
                     == Some("Native prompt ending")
+                && event.data.pointer("/message/source/sections/1/order") == Some(&json!(1.5))
         }));
         assert!(
             rows.windows(4).any(|window| {

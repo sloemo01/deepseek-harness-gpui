@@ -262,6 +262,176 @@ pub fn same_json(left: &serde_json::Value, right: &serde_json::Value) -> bool {
     left == right
 }
 
+/// Frozen reviewer input for one pending call.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReviewSnapshot {
+    pub provider: String,
+    pub model: String,
+    pub cwd: String,
+    /// Retained items in Session order, ending with the pending call.
+    pub history: Vec<HistoricalEntry>,
+    /// Mode-qualified scoped key and schema of the pending call.
+    pub pending_key: String,
+    pub pending_schema: HistoricalToolSchema,
+}
+
+/// Reviewer schemas earlier reviews of one Session showed, by mode-qualified
+/// scoped call key. Later reviews repeat each at the same history position, so a
+/// review's messages extend the previous review's messages.
+pub type ShownSchemas = std::collections::BTreeMap<String, HistoricalToolSchema>;
+
+/// One tool schema a review message may refer to later by name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HistoricalToolSchema {
+    pub mode: ReviewCallMode,
+    pub name: String,
+    pub description: String,
+    pub parameters: serde_json::Value,
+}
+
+/// `JSON.stringify(value, null, 2)` for a retained value.
+pub fn pretty_json(value: &serde_json::Value) -> String {
+    serde_json::to_string_pretty(value).expect("retained values are JSON-serializable")
+}
+
+/// `JSON.stringify(value, null, 2)` embedded at `depth` inside the enclosing
+/// object, so nested members keep the oracle's two-space-per-level indentation.
+pub fn pretty_json_at(value: &serde_json::Value, depth: usize) -> String {
+    let text = pretty_json(value);
+    if depth == 0 {
+        return text;
+    }
+    let pad = "  ".repeat(depth);
+    let mut out = String::with_capacity(text.len() + pad.len() * 4);
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+            out.push_str(&pad);
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// One reviewer message: the environment, then one per retained item in Session order.
+///
+/// Each item keeps the oracle's member order and stays byte-identical in later
+/// reviews, so a review's messages extend the previous review's messages.
+pub fn review_messages(snapshot: &ReviewSnapshot) -> Vec<String> {
+    let mut messages = Vec::with_capacity(snapshot.history.len() + 1);
+    messages.push(format!(
+        "ENVIRONMENT\n{{\n  \"cwd\": {}\n}}",
+        json_string(&snapshot.cwd)
+    ));
+    for entry in &snapshot.history {
+        messages.push(render_entry(entry));
+    }
+    messages
+}
+
+/// `JSON.stringify` of one string, matching the oracle's escaping.
+pub fn json_string(value: &str) -> String {
+    serde_json::to_string(value).expect("string serialization is infallible")
+}
+
+fn render_entry(entry: &HistoricalEntry) -> String {
+    match entry {
+        HistoricalEntry::UserMessage {
+            role,
+            source,
+            content,
+        } => format!(
+            "{{\n  \"kind\": \"user-message\",\n  \"role\": {},\n  \"source\": {},\n  \"content\": {}\n}}",
+            json_string(&role_name(*role)),
+            pretty_json_at(source, 1),
+            pretty_json_at(content, 1)
+        ),
+        HistoricalEntry::ToolCall {
+            role,
+            mode,
+            name,
+            arguments,
+        } => format!(
+            "{{\n  \"kind\": \"tool-call\",\n  \"role\": {},\n  \"mode\": {},\n  \"name\": {},\n  \"arguments\": {}\n}}",
+            json_string(&role_name(*role)),
+            json_string(&call_mode_name(*mode)),
+            json_string(name),
+            json_string(arguments)
+        ),
+        HistoricalEntry::ToolSchema {
+            role,
+            mode,
+            name,
+            description,
+            parameters,
+        } => format!(
+            "{{\n  \"kind\": \"tool-schema\",\n  \"role\": {},\n  \"mode\": {},\n  \"name\": {},\n  \"description\": {},\n  \"parameters\": {}\n}}",
+            json_string(&role_name(*role)),
+            json_string(&call_mode_name(*mode)),
+            json_string(name),
+            json_string(description),
+            pretty_json_at(parameters, 1)
+        ),
+    }
+}
+
+/// Wire name of one source role.
+pub fn role_name(role: ReviewSourceRole) -> String {
+    match role {
+        ReviewSourceRole::UserInstruction => "user-instruction",
+        ReviewSourceRole::DirectParentInstruction => "direct-parent-instruction",
+        ReviewSourceRole::Constraint => "constraint",
+        ReviewSourceRole::Checkpoint => "checkpoint",
+        ReviewSourceRole::Fact => "fact",
+    }
+    .to_owned()
+}
+
+/// Wire name of one call mode.
+pub fn call_mode_name(mode: ReviewCallMode) -> String {
+    match mode {
+        ReviewCallMode::Native => "native",
+        ReviewCallMode::PtcInner => "ptc-inner",
+    }
+    .to_owned()
+}
+
+/// Terminal state of one reviewer stream.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReviewFinish {
+    Stop,
+    Error { code: String, message: String },
+    Aborted { code: String, message: String },
+    Other(String),
+}
+
+/// Consume the reviewer's blocks and terminal state, then parse the decision.
+///
+/// Mirrors the oracle's `readDecision`: the terminal state is validated before the
+/// block shape, and the decision protocol is the closed risk/decision object.
+pub fn read_decision(
+    blocks: &[ReviewStreamBlock],
+    finish: &ReviewFinish,
+) -> Result<AutoReviewDecision, String> {
+    match finish {
+        ReviewFinish::Stop => {}
+        ReviewFinish::Error { code, message } => {
+            return Err(format!(
+                "auto-review: reviewer ended with error {code}: {message}"
+            ));
+        }
+        ReviewFinish::Aborted { code, message } => {
+            return Err(format!(
+                "auto-review: reviewer ended with aborted {code}: {message}"
+            ));
+        }
+        ReviewFinish::Other(kind) => {
+            return Err(format!("auto-review: reviewer ended with {kind}"));
+        }
+    }
+    decision_from_finished_blocks(blocks, "stop")
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PreToolDecision {
     Next,
@@ -379,6 +549,119 @@ mod tests {
         assert!(parse_decision(r#"{"risk":"high","decision":"deny","reason":"secret"}"#).is_ok());
         assert!(parse_decision(r#"{"risk":"low","decision":"deny"}"#).is_err());
         assert!(parse_decision(r#"{"risk":"medium","decision":"allow","reason":"x"}"#).is_err());
+    }
+
+    fn snapshot() -> ReviewSnapshot {
+        ReviewSnapshot {
+            provider: "deepseek".into(),
+            model: "deepseek-chat".into(),
+            cwd: "/repo".into(),
+            history: vec![
+                HistoricalEntry::UserMessage {
+                    role: ReviewSourceRole::Constraint,
+                    source: serde_json::json!({"kind": "agent-instructions"}),
+                    content: serde_json::json!([{"type": "text", "text": "no pushes"}]),
+                },
+                HistoricalEntry::ToolSchema {
+                    role: ReviewSourceRole::Fact,
+                    mode: ReviewCallMode::PtcInner,
+                    name: "bash".into(),
+                    description: "Run a command".into(),
+                    parameters: serde_json::json!({"type": "object"}),
+                },
+                HistoricalEntry::ToolCall {
+                    role: ReviewSourceRole::Fact,
+                    mode: ReviewCallMode::Native,
+                    name: "bash".into(),
+                    arguments: "{\"command\":\"ls\"}".into(),
+                },
+            ],
+            pending_key: "native\u{0}1\u{0}0\u{0}call".into(),
+            pending_schema: HistoricalToolSchema {
+                mode: ReviewCallMode::Native,
+                name: "bash".into(),
+                description: "Run a command".into(),
+                parameters: serde_json::json!({"type": "object"}),
+            },
+        }
+    }
+
+    #[test]
+    fn the_environment_message_is_byte_identical_to_the_oracle() {
+        let messages = review_messages(&snapshot());
+        assert_eq!(messages[0], "ENVIRONMENT\n{\n  \"cwd\": \"/repo\"\n}");
+        assert_eq!(messages.len(), 4);
+    }
+
+    #[test]
+    fn entry_messages_keep_the_oracle_member_order_and_tags() {
+        let messages = review_messages(&snapshot());
+        assert_eq!(
+            messages[1],
+            "{\n  \"kind\": \"user-message\",\n  \"role\": \"constraint\",\n  \"source\": {\n    \"kind\": \"agent-instructions\"\n  },\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"no pushes\"\n    }\n  ]\n}"
+        );
+        assert!(messages[2].contains("\"kind\": \"tool-schema\""));
+        assert!(messages[2].contains("\"mode\": \"ptc-inner\""));
+        assert!(messages[3].contains("\"kind\": \"tool-call\""));
+        assert!(messages[3].contains("\"arguments\": \"{\\\"command\\\":\\\"ls\\\"}\""));
+    }
+
+    #[test]
+    fn terminal_states_are_validated_before_the_block_shape() {
+        let blocks = [ReviewStreamBlock::Text(
+            r#"{"risk":"low","decision":"allow"}"#.into(),
+        )];
+        assert!(
+            read_decision(&blocks, &ReviewFinish::Stop)
+                .expect("stops with a valid decision")
+                .is_allow()
+        );
+        assert_eq!(
+            read_decision(
+                &blocks,
+                &ReviewFinish::Error {
+                    code: "RATE_LIMIT".into(),
+                    message: "slow down".into()
+                }
+            )
+            .unwrap_err(),
+            "auto-review: reviewer ended with error RATE_LIMIT: slow down"
+        );
+        assert_eq!(
+            read_decision(
+                &blocks,
+                &ReviewFinish::Aborted {
+                    code: "CANCELLED".into(),
+                    message: "gone".into()
+                }
+            )
+            .unwrap_err(),
+            "auto-review: reviewer ended with aborted CANCELLED: gone"
+        );
+        assert_eq!(
+            read_decision(&blocks, &ReviewFinish::Other("length".into())).unwrap_err(),
+            "auto-review: reviewer ended with length"
+        );
+    }
+
+    #[test]
+    fn a_reasoning_block_may_precede_the_text_block() {
+        let blocks = [
+            ReviewStreamBlock::Reasoning("thinking".into()),
+            ReviewStreamBlock::Text(r#"{"risk":"high","decision":"deny"}"#.into()),
+        ];
+        assert!(
+            !read_decision(&blocks, &ReviewFinish::Stop)
+                .unwrap()
+                .is_allow()
+        );
+        assert!(
+            read_decision(
+                &[ReviewStreamBlock::Reasoning("thinking".into())],
+                &ReviewFinish::Stop
+            )
+            .is_err()
+        );
     }
 
     #[test]

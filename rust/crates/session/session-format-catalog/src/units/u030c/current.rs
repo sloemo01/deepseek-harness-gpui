@@ -618,7 +618,7 @@ pub static CURRENT_SESSION_MESSAGE_PROJECTIONS: &[&dyn SessionMessageProjection]
 
 fn event_message(event: &EventEnvelope) -> Option<Value> {
     match event.kind.as_str() {
-        "user/message" => Some(event.data.clone()),
+        "user/message" => Some(event.data.clone().into()),
         "system/message" | "developer/message" | "assistant/message" | "tool/result" => {
             event.data.get("message").cloned()
         }

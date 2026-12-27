@@ -16,12 +16,16 @@
 use std::{cmp::Ordering, rc::Rc, time::Duration};
 
 use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
+use dsh_client_ui_primitives::units::u146c::text_input::{
+    TextInput, TextInputEvent, text_input_mouse_handlers,
+};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
     gpui::{
-        Animation, AnimationExt, AnyElement, App, Context, Div, ElementId, FocusHandle, Hsla,
+        Animation, AnimationExt, AnyElement, App, Context, Div, ElementId, Entity, FocusHandle, Hsla,
         InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, ScrollHandle,
-        SharedString, Stateful, StatefulInteractiveElement, Styled, Window, deferred, div,
+        SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Window, deferred,
+        div,
         prelude::*, px,
     },
     icon,
@@ -53,6 +57,14 @@ pub const TEXT_DELAY: Duration = Duration::from_millis(250);
 
 /// Artwork size inside the 48px icon frame, as on the Installed tab.
 const ICON: f32 = 36.0;
+/// Oracle `.icon`: 48px content box plus a 1px border on each side, so 50px
+/// outer size at every device pixel ratio.
+const ICON_FRAME: f32 = 50.0;
+/// Width of the transparent border around an outline button.
+const OUTLINE_BORDER: f32 = 1.0;
+const ICON_FRAME_BORDER: f32 = 1.0;
+/// Oracle `Input` wrap: 32px content box plus its 1px borders.
+const SEARCH_HEIGHT: f32 = 34.0;
 
 /// Date style of `Intl.DateTimeFormat`, as the oracle uses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,14 +140,23 @@ pub struct BrowserUi {
     pub confirming: Option<InstallChoice>,
     /// Focus of the search box.
     pub search_focus: FocusHandle,
-    /// Focus of the source address input.
-    pub draft_focus: FocusHandle,
-    /// Focus of the Git path input.
-    pub path_focus: FocusHandle,
-    /// Focus of the Git ref input.
-    pub ref_focus: FocusHandle,
+    /// The sources dialog's text fields, made when the dialog first opens.
+    pub source_inputs: Option<SourceInputs>,
     /// Scroll of the section.
     pub scroll: ScrollHandle,
+    /// The sources dialog was open at the last render; its opening focuses
+    /// the address field, as the original's autofocused input.
+    pub sources_open: bool,
+}
+
+/// The sources dialog's fields: the address, and the Git path and ref. Each is
+/// the shared single-line input, so typing, the caret, selection and paste
+/// behave as in every other field.
+pub struct SourceInputs {
+    pub draft: Entity<TextInput>,
+    pub path: Entity<TextInput>,
+    pub git_ref: Entity<TextInput>,
+    _events: Vec<Subscription>,
 }
 
 impl BrowserUi {
@@ -148,10 +169,9 @@ impl BrowserUi {
             search_generation: 0,
             confirming: None,
             search_focus: cx.focus_handle(),
-            draft_focus: cx.focus_handle(),
-            path_focus: cx.focus_handle(),
-            ref_focus: cx.focus_handle(),
+            source_inputs: None,
             scroll: ScrollHandle::new(),
+            sources_open: false,
         }
     }
 }
@@ -241,10 +261,24 @@ pub fn small_button(
         .child(label.into());
     button = match variant {
         ButtonVariant::Ghost => button.text_color(p.alias_label_primary),
+        // Oracle `.outline`: a 1px transparent border keeps the layout, and the
+        // inset stroke is drawn inside that border, so it sits 1px in from the
+        // button's edge.
         ButtonVariant::Outline => button
+            .relative()
+            .px(px(10.0 + OUTLINE_BORDER))
             .text_color(p.alias_label_primary)
-            .border(px(0.5))
-            .border_color(p.alias_border_l3),
+            .child(
+                div()
+                    .absolute()
+                    .top(px(OUTLINE_BORDER))
+                    .left(px(OUTLINE_BORDER))
+                    .right(px(OUTLINE_BORDER))
+                    .bottom(px(OUTLINE_BORDER))
+                    .rounded(px(radius::SM - OUTLINE_BORDER))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l3),
+            ),
         ButtonVariant::Primary => button
             .bg(p.alias_button_primary_fill)
             .text_color(p.alias_label_primary_foreground),
@@ -269,6 +303,8 @@ pub fn small_button(
 /// Tag tones of `Tag.tsx`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TagTone {
+    /// Hairline outline, tertiary text: the oracle default.
+    Outline,
     /// Neutral module fill.
     Neutral,
     /// Business/info tint.
@@ -290,6 +326,7 @@ fn mix(color: Hsla, percent: f32) -> Hsla {
 pub fn tag(label: impl Into<SharedString>, tone: TagTone, cx: &App) -> Div {
     let p = cx.theme().palette;
     let (bg, fg) = match tone {
+        TagTone::Outline => (None, p.alias_label_tertiary),
         TagTone::Neutral => (Some(p.alias_bg_module_platform), p.alias_label_secondary),
         TagTone::Info => (
             Some(mix(p.alias_state_business_primary.into(), 0.10).into()),
@@ -319,6 +356,11 @@ pub fn tag(label: impl Into<SharedString>, tone: TagTone, cx: &App) -> Div {
         .child(label.into());
     if let Some(bg) = bg {
         capsule = capsule.bg(bg);
+    }
+    if tone == TagTone::Outline {
+        capsule = capsule
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l4);
     }
     capsule
 }
@@ -380,15 +422,8 @@ pub fn state_dot(color: Hsla) -> Div {
 
 /// The skeleton pulse of `dsh-market-skeleton`: 2s cubic-bezier(0.36, 0,
 /// 0.64, 1), opacity 1 → 0.6 at 40% → 1.
-pub(super) fn skeleton_opacity(progress: f32) -> f32 {
-    let curve = (0.36, 0.0, 0.64, 1.0);
-    if progress < 0.4 {
-        1.0 - 0.4 * cubic_bezier(curve, progress / 0.4)
-    } else if progress < 0.8 {
-        0.6 + 0.4 * cubic_bezier(curve, (progress - 0.4) / 0.4)
-    } else {
-        1.0
-    }
+pub(in crate::units) fn skeleton_opacity(progress: f32) -> f32 {
+    dsh_ui_prelude::metrics::states::skeleton_opacity(progress)
 }
 
 fn skeleton_fill(id: impl Into<ElementId>, frame: Div, reduced_motion: bool) -> AnyElement {
@@ -430,6 +465,39 @@ pub struct DiscoverView<R, P> {
 }
 
 impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R, P> {
+    /// Make the sources dialog's fields: an edit updates the dialog's state,
+    /// and Enter submits the form, as the original's form does.
+    fn source_inputs(&self, window: &mut Window, cx: &mut Context<Self>) -> SourceInputs {
+        let make = |window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| TextInput::new("", 14.0, window, cx))
+        };
+        let (draft, path, git_ref) = (make(window, cx), make(window, cx), make(window, cx));
+        let mut events = Vec::new();
+        for (field, input) in [(0, &draft), (1, &path), (2, &git_ref)] {
+            let controller = self.controller.clone();
+            events.push(cx.subscribe_in(input, window, move |_, input, event, window, cx| {
+                match event {
+                    TextInputEvent::Changed => {
+                        let text = input.read(cx).value().to_owned();
+                        match field {
+                            0 => controller.edit_draft(&text),
+                            1 => controller.edit_source_options(Some(&text), None),
+                            _ => controller.edit_source_options(None, Some(&text)),
+                        }
+                    }
+                    // Oracle: Enter submits the source form, whose fields
+                    // are disabled, and so unfocused, while it saves.
+                    TextInputEvent::Enter => {
+                        window.blur();
+                        controller.add_source();
+                    }
+                    TextInputEvent::Focus | TextInputEvent::Blur => cx.notify(),
+                }
+            }));
+        }
+        SourceInputs { draft, path, git_ref, _events: events }
+    }
+
     /// Compose the view over its controller.
     pub fn new(
         controller: Rc<DiscoverController<R, P>>,
@@ -703,6 +771,38 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for Dis
             .size_full()
             .child(body);
         // Sources dialog overlay.
+        if state.editing && self.ui.source_inputs.is_none() {
+            self.ui.source_inputs = Some(self.source_inputs(window, cx));
+        }
+        if let Some(inputs) = &self.ui.source_inputs {
+            // The fields show the dialog's state: an added source clears them.
+            let git = is_git_market_index_source_address(&state.draft);
+            let placeholder = if git {
+                self.t("sourceRepositoryPlaceholder")
+            } else {
+                self.t("sourcePlaceholder")
+            };
+            for (input, value, placeholder) in [
+                (&inputs.draft, &state.draft, placeholder),
+                (&inputs.path, &state.source_options.path, self.t("sourcePathPlaceholder")),
+                (&inputs.git_ref, &state.source_options.git_ref, self.t("sourceDefaultRef")),
+            ] {
+                let saving = state.saving;
+                input.update(cx, |input, cx| {
+                    input.set_value(value, cx);
+                    input.configure(placeholder.to_string(), saving, cx);
+                });
+            }
+        }
+        if state.editing
+            && !self.ui.sources_open
+            && let Some(inputs) = &self.ui.source_inputs
+        {
+            // After the opening click finishes, which would otherwise move focus.
+            let focus = inputs.draft.read(cx).focus.clone();
+            window.on_next_frame(move |window, _| window.focus(&focus));
+        }
+        self.ui.sources_open = state.editing;
         if state.editing {
             section = section.child(deferred(render_sources_dialog(self, &state, window, cx)));
         }
@@ -792,6 +892,8 @@ fn render_empty<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
                     move |_, _| controller.toggle_sources(),
                     cx,
                 )
+                // Oracle: the plus leads the label.
+                .flex_row_reverse()
                 .child(icon("plus-outline").size(13.0)),
             ),
         )
@@ -812,7 +914,7 @@ fn render_list_skeleton(label: &SharedString, reduced: bool, cx: &App) -> AnyEle
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .size(px(48.0))
+                .size(px(ICON_FRAME))
                 .rounded(px(radius::LG))
                 .bg(fill);
             let bar = |width: f32| {
@@ -1094,12 +1196,14 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                         label: label.clone().into(),
                         selected: *id == listing.url,
                         footer: false,
+                    icon: None,
                     })
                     .chain([MenuEntry {
                         id: "manage".to_owned(),
                         label: manage,
                         selected: false,
                         footer: true,
+                        icon: Some("sliders-two-outline"),
                     }])
                     .collect(),
                 Rc::new(move |id, cx| {
@@ -1166,6 +1270,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                             label: item.title.clone().into(),
                             selected: selected.contains(&item.id),
                             footer: false,
+                    icon: None,
                         })
                         .collect(),
                     Rc::new(move |id, cx| {
@@ -1227,6 +1332,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: label.clone().into(),
                     selected: *id == sort_id,
                     footer: false,
+                    icon: None,
                 })
                 .collect();
             if directed {
@@ -1235,6 +1341,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     label: direction_label,
                     selected: false,
                     footer: true,
+                    icon: None,
                 });
             }
             sort_button = sort_button.child(deferred(menu_overlay(
@@ -1344,17 +1451,19 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .min_w(px(120.0))
             .items_center()
             .gap(px(6.0))
-            .h(px(28.0))
+            // Oracle `Input`: 32px, hairline border-l4, business blue when focused.
+            .h(px(SEARCH_HEIGHT))
             .px(px(8.0))
-            .rounded(px(radius::SM))
-            .border(px(0.5))
+            .rounded(px(radius::MD))
+            .bg(p.alias_bg_layer_1)
+            .border(px(1.0))
             .border_color(if focused {
-                p.alias_border_selected
+                p.alias_state_business_primary
             } else {
-                p.alias_border_l3
+                p.alias_border_l4
             })
-            .text_size(px(13.0))
-            .line_height(px(18.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .track_focus(&self.ui.search_focus)
             .focus_ring(cx)
             .tab_index(0)
@@ -1523,7 +1632,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                                     .iter()
                                     .filter(|label| entry.metadata.labels.contains(&label.id))
                                     .map(|label| {
-                                        tag(label.title.clone(), TagTone::Neutral, cx)
+                                        tag(label.title.clone(), TagTone::Outline, cx)
                                             .into_any_element()
                                     }),
                             ),
@@ -1564,8 +1673,8 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(48.0))
-            .border(px(0.5))
+            .size(px(ICON_FRAME))
+            .border(px(ICON_FRAME_BORDER))
             .border_color(p.alias_border_l3)
             .rounded(px(radius::LG))
             .text_color(p.alias_label_secondary)
@@ -1604,75 +1713,43 @@ pub struct MenuEntry {
     pub selected: bool,
     /// Footer rows are separated from the items.
     pub footer: bool,
+    /// Leading glyph.
+    pub icon: Option<&'static str>,
 }
 
-/// A dropdown menu panel: items in source order, a hairline-separated footer,
-/// aligned under its anchor.
+/// A dropdown menu under its 28px anchor: the primitives `Menu` with items in
+/// source order and a hairline-separated footer.
 pub fn menu_overlay(
-    id: impl Into<ElementId>,
+    _id: impl Into<ElementId>,
     entries: Vec<MenuEntry>,
     on_select: Rc<dyn Fn(String, &mut App)>,
-    cx: &App,
+    _cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let mut list = div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .min_w(px(180.0))
-        .max_w(px(320.0))
-        .py(px(4.0))
-        .rounded(px(radius::MD))
-        .bg(p.alias_bg_overlay)
-        .border(px(0.5))
-        .border_color(p.alias_border_l2)
-        .shadow_lg();
-    let mut first_footer = true;
-    for entry in entries {
-        if entry.footer && first_footer {
-            first_footer = false;
-            list = list.child(
-                div()
-                    .h(px(0.5))
-                    .mx(px(6.0))
-                    .my(px(4.0))
-                    .bg(p.alias_border_l2),
-            );
-        }
-        let select = on_select.clone();
-        let id = entry.id.clone();
-        let mut row = div()
-            .id(ElementId::Name(SharedString::from(format!(
-                "menu-item-{}",
-                entry.id
-            ))))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .px(px(10.0))
-            .py(px(5.0))
-            .mx(px(4.0))
-            .rounded(px(radius::SM))
-            .text_size(px(13.0))
-            .line_height(px(18.0))
-            .cursor_pointer()
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(12.0))
-                    .child(if entry.selected { "✓" } else { "" }),
-            )
-            .child(div().min_w_0().child(entry.label))
-            .on_click(move |_, _, cx| select(id.clone(), cx));
-        row = row.text_color(p.alias_label_primary);
-        list = list.child(row);
-    }
+    use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry as Row, MenuItem};
+    let selected: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.selected)
+        .map(|entry| entry.id.clone())
+        .collect();
+    let row = |entry: &MenuEntry| {
+        Row::Item(MenuItem {
+            icon: entry.icon,
+            ..MenuItem::new(entry.id.clone(), entry.label.to_string())
+        })
+    };
+    let items: Vec<Row> = entries.iter().filter(|entry| !entry.footer).map(row).collect();
+    let footer: Vec<Row> = entries.iter().filter(|entry| entry.footer).map(row).collect();
     div()
         .absolute()
-        .top(px(30.0))
-        .left(px(0.0))
-        .child(list)
+        .top_0()
+        .left_0()
+        .child(
+            Menu::new(true, div().h(px(28.0)).w(px(1.0)).into_any_element(), |_, _| {})
+                .items(items)
+                .footer(footer)
+                .selected_ids(selected)
+                .on_select(move |id, _, cx| on_select(id.to_owned(), cx)),
+        )
         .into_any_element()
 }
 
@@ -2111,7 +2188,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     .justify_end()
                     .gap(px(6.0))
                     .children(labels.iter().map(|label| {
-                        tag(label.title.clone(), TagTone::Neutral, cx).into_any_element()
+                        tag(label.title.clone(), TagTone::Outline, cx).into_any_element()
                     }))
                     .into_any_element();
             fact!(self.t("factLabels"), chips);
@@ -2156,7 +2233,7 @@ fn warn_notice(body: SharedString, cx: &App) -> AnyElement {
                 .text_color(p.alias_state_warn_primary)
                 .child(icon("warning-outline").size(14.0)),
         )
-        .child(div().min_w_0().child(body))
+        .child(div().flex_1().min_w_0().child(body))
         .into_any_element()
 }
 
@@ -2246,7 +2323,9 @@ pub fn render_markdown_document(document: &str, cx: &App) -> Div {
 
 fn inline_text(node: &markdown::MarkdownNode, out: &mut String) {
     match &node.kind {
-        MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+        MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => out.push_str(text),
         MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push('\n'),
         MarkdownKind::TaskMarker(checked) => out.push_str(if *checked { "☑ " } else { "☐ " }),
         MarkdownKind::FootnoteReference(name) => {
@@ -2390,75 +2469,39 @@ fn dialog_panel(
     description: Option<SharedString>,
     body: AnyElement,
     footer: Option<AnyElement>,
+    close_label: SharedString,
     on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+    window: &Window,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let close = on_close.clone();
-    let mut panel = div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .gap(px(12.0))
-        .w(px(480.0))
-        .p(px(16.0))
-        .rounded(px(radius::LG))
-        .bg(p.alias_bg_layer_3)
-        .border(px(0.5))
-        .border_color(p.alias_border_l2)
-        .shadow_lg()
+    use dsh_client_ui_primitives::units::u131a::render::{ModalProps, modal};
+    // Oracle `Modal` with `.dialog`: the shared card on a window-wide mask,
+    // 480px wide, its body a 12px column.
+    let props = ModalProps {
+        title: title.to_string(),
+        description: description.map(|text| text.to_string()),
+        close_label: Some(close_label.to_string()),
+        width: Some(480.0),
+        ..ModalProps::default()
+    };
+    let card = modal(
+        &props,
+        Some(div().flex().flex_col().gap(px(12.0)).child(body).into_any_element()),
+        footer.map(|footer| div().flex().gap(px(8.0)).child(footer).into_any_element()),
+        on_close,
+        cx,
+    );
+    let viewport = window.viewport_size();
+    gpui::anchored()
+        .position(gpui::point(px(0.0), px(0.0)))
         .child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .line_height(px(20.0))
-                        .font_weight(gpui_weight_medium())
-                        .child(title),
-                )
-                .child(
-                    div()
-                        .id(ElementId::Name(SharedString::from(format!(
-                            "dialog-close-{id}"
-                        ))))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(20.0))
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
-                        .text_color(p.alias_label_tertiary)
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .child("✕")
-                        .on_click(move |_, window, cx| close(window, cx)),
-                ),
-        );
-    if let Some(description) = description {
-        panel = panel.child(
-            div()
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_label_tertiary)
-                .child(description),
-        );
-    }
-    panel = panel.child(body);
-    if let Some(footer) = footer {
-        panel = panel.child(div().flex().justify_end().gap(px(8.0)).child(footer));
-    }
-    div()
-        .absolute()
-        .size_full()
-        .top(px(0.0))
-        .left(px(0.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(p.alias_bg_mask_1)
-        .child(panel)
+                .id(id)
+                .relative()
+                .w(viewport.width)
+                .h(viewport.height)
+                .child(card),
+        )
         .into_any_element()
 }
 
@@ -2530,10 +2573,18 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
                         ElementId::Name(SharedString::from(format!("source-remove-{}", index.url))),
                         ButtonVariant::Ghost,
                         !state.saving,
-                        view.t("removeSource"),
+                        SharedString::default(),
                         move |_, _| remove_controller.remove_source(&url),
                         cx,
-                    )),
+                    )
+                    // Oracle: an icon-only ghost button named by a tooltip.
+                    .w(px(28.0))
+                    .px(px(0.0))
+                    .child(icon("trash-outline").size(13.0))
+                    .tooltip({
+                        let hint = view.t("removeSource");
+                        move |_, cx| cx.new(|_| HintTooltip(hint.clone())).into()
+                    })),
             );
         }
         body = body.child(list);
@@ -2541,45 +2592,12 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
 
     // The add form.
     let mut form = div().flex().flex_col().gap(px(8.0));
-    let edit = view.controller.clone();
-    let draft_value = state.draft.clone();
-    form = form.child(render_field(
-        view.t("sourceUrl"),
-        &draft_value,
+    if let Some(inputs) = &view.ui.source_inputs {
+        form = form.child(render_field(view.t("sourceUrl"), &inputs.draft, window, cx));
         if git {
-            view.t("sourceRepositoryPlaceholder")
-        } else {
-            view.t("sourcePlaceholder")
-        },
-        state.saving,
-        view.ui.draft_focus.is_focused(window),
-        &view.ui.draft_focus,
-        cx,
-        move |text| edit.edit_draft(&text),
-    ));
-    if git {
-        let edit = view.controller.clone();
-        form = form.child(render_field(
-            view.t("sourcePath"),
-            &state.source_options.path,
-            view.t("sourcePathPlaceholder"),
-            state.saving,
-            view.ui.path_focus.is_focused(window),
-            &view.ui.path_focus,
-            cx,
-            move |text| edit.edit_source_options(Some(&text), None),
-        ));
-        let edit = view.controller.clone();
-        form = form.child(render_field(
-            view.t("sourceRef"),
-            &state.source_options.git_ref,
-            view.t("sourceDefaultRef"),
-            state.saving,
-            view.ui.ref_focus.is_focused(window),
-            &view.ui.ref_focus,
-            cx,
-            move |text| edit.edit_source_options(None, Some(&text)),
-        ));
+            form = form.child(render_field(view.t("sourcePath"), &inputs.path, window, cx));
+            form = form.child(render_field(view.t("sourceRef"), &inputs.git_ref, window, cx));
+        }
     }
     let add = view.controller.clone();
     form = form.child(
@@ -2592,6 +2610,7 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
                 move |_, _| add.add_source(),
                 cx,
             )
+            .flex_row_reverse()
             .child(icon("plus-outline").size(13.0)),
         ),
     );
@@ -2614,35 +2633,46 @@ fn render_sources_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
         Some(view.t("sourcesDescription")),
         body.into_any_element(),
         None,
+        view.t("close"),
         close,
+        window,
         cx,
     )
 }
 
+/// The oracle `Tooltip` of an icon-only button: 12px/18px label on the
+/// tooltip surface.
+struct HintTooltip(SharedString);
+
+impl Render for HintTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .max_w(px(300.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(8.0))
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .bg(p.alias_tooltip_bg)
+            .text_color(p.alias_tooltip_label)
+            .child(self.0.clone())
+    }
+}
+
 /// A labeled single-line text field of the sources dialog: 13px/20px medium
-/// label over a 28px input. Editing is append/backspace at the caret end;
-/// selection and mid-string editing ride the integration input seat
-/// documented in the unit README.
+/// label over a 32px input (oracle `Input`: hairline border-l4, business blue
+/// when focused).
 fn render_field(
     label: SharedString,
-    value: &str,
-    placeholder: SharedString,
-    disabled: bool,
-    focused: bool,
-    focus: &FocusHandle,
+    input: &Entity<TextInput>,
+    window: &Window,
     cx: &App,
-    on_edit: impl Fn(String) + 'static,
 ) -> AnyElement {
     let p = cx.theme().palette;
-    let shown: SharedString = if value.is_empty() {
-        placeholder
-    } else {
-        value.to_owned().into()
-    };
-    let focus_click = focus.clone();
-    let focus_key = focus.clone();
-    let field_id = ElementId::Name(SharedString::from(format!("field-{label}")));
-    let value = value.to_owned();
+    let field = input.read(cx);
+    let focused = field.focus.is_focused(window);
+    let disabled = field.disabled;
     div()
         .flex()
         .flex_col()
@@ -2655,68 +2685,33 @@ fn render_field(
                 .child(label),
         )
         .child(
-            div()
-                .id(field_id)
+            text_input_mouse_handlers(div(), input.clone())
                 .flex()
                 .items_center()
-                .h(px(28.0))
+                .h(px(32.0))
                 .px(px(8.0))
-                .rounded(px(radius::SM))
-                .border(px(0.5))
+                .overflow_hidden()
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_layer_1)
+                // Focus adds a 0.5px ring outside the hairline.
+                .border(px(if focused { 1.0 } else { 0.5 }))
                 .border_color(if focused {
-                    p.alias_border_selected
+                    p.alias_state_business_primary
                 } else {
-                    p.alias_border_l3
+                    p.alias_border_l4
                 })
-                .text_size(px(13.0))
-                .line_height(px(18.0))
-                .track_focus(&focus_key)
-                .tab_index(0)
-                .focus_ring(cx)
+                .text_size(px(14.0))
+                .line_height(px(22.0))
                 .cursor_text()
                 .when(disabled, |el| el.opacity(0.4))
-                .child(
-                    div()
-                        .flex_1()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .when(value.is_empty(), |el| el.text_color(p.alias_label_tertiary))
-                        .child(shown),
-                )
-                .on_click(move |_, window, _| {
-                    if !disabled {
-                        window.focus(&focus_click);
-                    }
-                })
-                .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if disabled {
-                        return;
-                    }
-                    let key = &event.keystroke.key;
-                    if key == "backspace" {
-                        let mut text = value.to_owned();
-                        text.pop();
-                        on_edit(text);
-                        let _ = cx;
-                    } else if key == "escape" {
-                        window.blur();
-                    } else if let Some(chars) = &event.keystroke.key_char {
-                        if !event.keystroke.modifiers.control && !event.keystroke.modifiers.platform
-                        {
-                            let mut text = value.to_owned();
-                            text.push_str(chars);
-                            on_edit(text);
-                            let _ = cx;
-                        }
-                    }
-                }),
+                .child(input.clone()),
         )
         .into_any_element()
 }
 
 fn render_confirm_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
     view: &DiscoverView<R, P>,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<DiscoverView<R, P>>,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -2816,7 +2811,9 @@ fn render_confirm_dialog<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
         None,
         body.into_any_element(),
         Some(footer),
+        view.t("close"),
         cancel,
+        window,
         cx,
     )
 }
@@ -2846,11 +2843,19 @@ fn fact_row_value(label: SharedString, value: AnyElement, cx: &App) -> AnyElemen
                 .child(label),
         )
         .child(
+            // Oracle `dd` (`min-width: 0; text-align: end; overflow-wrap:
+            // anywhere`): the value takes the row's remaining width, sits at
+            // its end, and wraps only where it does not fit. Without the
+            // grow, layout sizes it at its narrowest wrap, one character per
+            // line for an identifier with no spaces.
             div()
+                .flex()
+                .flex_1()
+                .justify_end()
                 .min_w_0()
                 .text_size(px(13.0))
                 .line_height(px(20.0))
-                .child(value),
+                .child(div().min_w_0().max_w_full().text_right().child(value)),
         )
         .into_any_element()
 }

@@ -546,11 +546,44 @@ impl SpillStore for LocalSpillStore {
                 .into(),
         })
     }
+
+    async fn purge_session(&self, session_id: &str) -> std::io::Result<()> {
+        match fs::remove_dir_all(session_dir(&self.root, session_id)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn purging_a_session_removes_only_its_spill_directory() {
+        let root = std::env::temp_dir().join(format!("dsh-spill-purge-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for session in ["gone", "kept"] {
+            save_text_file(SaveTextOptions {
+                root: &root,
+                session_id: session,
+                suggested_name: "out.txt",
+                content: "text",
+            })
+            .unwrap();
+        }
+        let store = LocalSpillStore::new(Config {
+            root: Some(root.clone()),
+            cleanup_period_days: 0,
+        })
+        .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        runtime.block_on(store.purge_session("gone")).unwrap();
+        runtime.block_on(store.purge_session("gone")).unwrap();
+        assert!(!session_dir(&store.root, "gone").exists());
+        assert!(session_dir(&store.root, "kept").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn segment_encoding_is_injective_and_traversal_safe() {

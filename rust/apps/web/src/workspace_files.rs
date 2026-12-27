@@ -128,7 +128,7 @@ fn stat_of(absolute: &Path, metadata: &std::fs::Metadata) -> WorkspaceFileStat {
 
 /// Lexically normalize a path without requiring it to exist: resolve `.` and
 /// `..` components against the lexical parent, keep the root/prefix shape.
-fn lexically_normalized(path: &Path) -> PathBuf {
+pub(crate) fn lexically_normalized(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {

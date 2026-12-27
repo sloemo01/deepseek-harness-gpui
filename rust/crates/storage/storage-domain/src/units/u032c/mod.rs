@@ -14,9 +14,13 @@ use dsh_storage_storage::units::u034c::{
     KvSnapshot, KvUnit, KvUnitDescriptor, KvUnitLayout, Storage, StorageBackend, StorageError,
     StorageErrorCode, is_valid_unit_name,
 };
+use dsh_cordis::EventPlane;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{Mutex as AsyncMutex, broadcast};
+
+/// Runtime event name of one committed domain change.
+pub const DOMAIN_CHANGED_EVENT: &str = "domain/changed";
 
 /// Discriminant codes carried by [`DomainError`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -271,6 +275,8 @@ struct DomainInner {
     write_lock: AsyncMutex<()>,
     disposing: AtomicBool,
     events: broadcast::Sender<DomainChanged>,
+    /// Optional `domain/changed` bridge onto the runtime event plane.
+    on_change: Option<Arc<dyn Fn(&DomainChanged) + Send + Sync>>,
     on_closed: Mutex<Option<Box<dyn FnOnce() + Send + Sync>>>,
 }
 
@@ -288,7 +294,10 @@ impl DomainInner {
 
     fn emit(&self, change: DomainChanged) {
         // A lagging or absent listener cannot retract an already committed write.
-        let _ = self.events.send(change);
+        let _ = self.events.send(change.clone());
+        if let Some(on_change) = &self.on_change {
+            on_change(&change);
+        }
     }
 
     fn record_failure_if_unknown(&self, error: &DomainFailure) {
@@ -707,6 +716,7 @@ struct FacilityShared {
     config: Config,
     domains: Mutex<HashMap<String, Domain>>,
     reserved: Mutex<HashSet<String>>,
+    event_plane: Option<Arc<EventPlane>>,
 }
 
 /// Mounted domain facility. It owns route resolution, single-open enforcement
@@ -717,12 +727,23 @@ pub struct DomainFacility {
 
 impl DomainFacility {
     pub fn new(storage: Storage, config: Config) -> Self {
+        Self::with_event_plane(storage, config, None)
+    }
+
+    /// Construct a facility that also republishes every committed change as
+    /// the runtime `domain/changed` event, the oracle's notification surface.
+    pub fn with_event_plane(
+        storage: Storage,
+        config: Config,
+        event_plane: Option<Arc<EventPlane>>,
+    ) -> Self {
         Self {
             shared: Arc::new(FacilityShared {
                 storage,
                 config,
                 domains: Mutex::new(HashMap::new()),
                 reserved: Mutex::new(HashSet::new()),
+                event_plane,
             }),
         }
     }
@@ -860,6 +881,24 @@ impl DomainFacility {
         let (events, _) = broadcast::channel(256);
         let domain_name = spec.name.clone();
         let weak_facility = Arc::downgrade(&self.shared);
+        // The oracle emits `domain/changed` on the shared event bus and
+        // contains listener failures: the write is already committed.
+        let on_change: Option<Arc<dyn Fn(&DomainChanged) + Send + Sync>> =
+            self.shared.event_plane.as_ref().map(|plane| {
+                let plane = Arc::clone(plane);
+                let domain = spec.name.clone();
+                Arc::new(move |change: &DomainChanged| {
+                    if let Err(error) = plane
+                        .event::<DomainChanged>(DOMAIN_CHANGED_EVENT)
+                        .emit(change)
+                    {
+                        tracing::warn!(
+                            "domain '{domain}': domain/changed listener failed: {}",
+                            error.message
+                        );
+                    }
+                }) as Arc<dyn Fn(&DomainChanged) + Send + Sync>
+            });
         let inner = Arc::new(DomainInner {
             name: spec.name.clone(),
             unit,
@@ -873,6 +912,7 @@ impl DomainFacility {
             write_lock: AsyncMutex::new(()),
             disposing: AtomicBool::new(false),
             events,
+            on_change,
             on_closed: Mutex::new(Some(Box::new(move || {
                 if let Some(facility) = weak_facility.upgrade() {
                     facility

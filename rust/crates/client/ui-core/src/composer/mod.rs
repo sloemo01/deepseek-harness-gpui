@@ -6,6 +6,7 @@ pub mod draft;
 pub mod draft_editor;
 pub mod draft_state;
 pub mod input_machine;
+pub mod plugin;
 pub mod user_text_document;
 
 pub use browser::{

@@ -7,6 +7,11 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-api-remote-access = { path = "../../api/remote-access" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 async-trait.workspace = true
 futures.workspace = true
 regex = "1"
@@ -16,3 +21,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
+dsh-core = { path = "../../core" }

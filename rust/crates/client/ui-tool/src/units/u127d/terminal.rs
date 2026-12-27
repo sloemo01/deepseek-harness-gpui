@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use dsh_prelude::serde_json::Value;
 
 use crate::units::u127a::{
-    TerminalCardModel, TerminalCopy, ToolCallBlock, parsed_tool_call, single_result_text,
-    terminal_failed,
+    TerminalCardModel, TerminalCopy, ToolCallBlock, is_one_shot_shell_result, parsed_tool_call,
+    single_result_text, terminal_failed,
 };
 
 use super::ask::ConversationTranslate;
@@ -29,7 +29,11 @@ struct ShellCallFacts {
     background: bool,
 }
 
-fn shell_call_facts(name: &str, args: &serde_json::Map<String, Value>) -> Option<ShellCallFacts> {
+fn shell_call_facts(
+    block: &ToolCallBlock,
+    name: &str,
+    args: &serde_json::Map<String, Value>,
+) -> Option<ShellCallFacts> {
     if name != "bash" && name != "pwsh" {
         return None;
     }
@@ -53,15 +57,16 @@ fn shell_call_facts(name: &str, args: &serde_json::Map<String, Value>) -> Option
         return None;
     }
     let background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
-    if !args.contains_key("description") {
-        return Some(ShellCallFacts {
-            persistent: true,
-            background: false,
-        });
-    }
-    let description = args.get("description")?.as_str()?;
-    if description.trim().is_empty() {
-        return None;
+    match args.get("description") {
+        Some(description) if description.as_str()?.trim().is_empty() => return None,
+        Some(_) => {}
+        None if is_one_shot_shell_result(block) => {}
+        None => {
+            return Some(ShellCallFacts {
+                persistent: true,
+                background: false,
+            });
+        }
     }
     Some(ShellCallFacts {
         persistent: false,
@@ -72,7 +77,7 @@ fn shell_call_facts(name: &str, args: &serde_json::Map<String, Value>) -> Option
 /// Identify a background shell launch whose result acknowledges a job, not its exit.
 pub fn is_background_shell_call(block: &ToolCallBlock) -> bool {
     parsed_tool_call(block)
-        .and_then(|call| shell_call_facts(&call.0, &call.1))
+        .and_then(|call| shell_call_facts(block, &call.0, &call.1))
         .is_some_and(|facts| facts.background)
 }
 
@@ -85,7 +90,7 @@ pub fn is_settled_persistent_shell_call(block: &ToolCallBlock) -> bool {
         return false;
     }
     parsed_tool_call(block)
-        .and_then(|call| shell_call_facts(&call.0, &call.1))
+        .and_then(|call| shell_call_facts(block, &call.0, &call.1))
         .is_some_and(|facts| facts.persistent)
 }
 
@@ -149,24 +154,6 @@ pub fn has_spill_notice(text: &str) -> bool {
         };
         start = next + SEPARATOR.len();
     }
-}
-
-/// Identify a settled foreground shell preview whose spill footer can hide the
-/// exit marker.
-pub fn is_spilled_shell_call(block: &ToolCallBlock) -> bool {
-    let ToolCallBlock::Result(result) = block else {
-        return false;
-    };
-    let Some(parsed) = parsed_tool_call(block) else {
-        return false;
-    };
-    let Some(facts) = shell_call_facts(&parsed.0, &parsed.1) else {
-        return false;
-    };
-    if facts.background {
-        return false;
-    }
-    single_result_text(result).is_some_and(has_spill_notice)
 }
 
 /// Locale-resolved terminal copy used by the Bash row.

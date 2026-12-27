@@ -22,8 +22,8 @@ use crate::units::u148a::text::Translate;
 use crate::units::u160b::vector::{VectorShape, paint_vector_shapes};
 
 use super::task_editor::{
-    ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target, render_task_editor_fields_with, EditorInputs,
-    task_draft_issue,
+    EditorInputs, ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target,
+    render_task_editor_fields_with, task_draft_issue,
 };
 use super::wire::ScheduleCreateRequest;
 
@@ -258,9 +258,10 @@ pub fn render_create_method_menu(
         .max_w(px(360.))
         .p(px(4.))
         .rounded(px(radius::LG))
-        .bg(p.specific_menu)
+        .backdrop_filter(px(40.), 1.5)
+        .bg(p.menu_surface_fill)
         .text_color(p.alias_label_primary)
-        .shadow_lg();
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l1));
     for item in CREATE_METHOD_ITEMS {
         let gesture = match item.method {
             CreateMethod::Session => CreateFlowGesture::CreateInSession,
@@ -287,11 +288,11 @@ pub fn render_create_method_menu(
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .child(match item.method {
                     CreateMethod::Session => {
-                        reference_session_icon(p.alias_label_secondary.into()).into_any_element()
+                        reference_session_icon(p.alias_label_primary.into()).into_any_element()
                     }
                     CreateMethod::Manual => icon(item.icon)
                         .size(14.)
-                        .color(p.alias_label_secondary)
+                        .color(p.alias_label_primary)
                         .into_any_element(),
                 })
                 .child(t.t0(item.label_key))
@@ -339,10 +340,7 @@ fn manual_button(
             .bg(p.alias_button_primary_fill)
             .text_color(p.alias_label_primary_foreground);
     } else {
-        button = button
-            .border(dsh_ui_prelude::components::hairline())
-            .border_color(p.alias_border_l3)
-            .text_color(p.alias_label_primary);
+        button = button.text_color(p.alias_label_primary);
     }
     if enabled {
         button = button
@@ -357,6 +355,9 @@ fn manual_button(
                 }
             })
             .on_click(move |_: &ClickEvent, window, cx| click(gesture, window, cx));
+    } else if primary {
+        button =
+            button.bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_button_primary_fill).opacity(0.4));
     } else {
         button = button.opacity(0.4);
     }

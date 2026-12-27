@@ -112,28 +112,100 @@ impl UnitState {
 }
 
 /// Serialize one whole-unit document exactly in the TypeScript shape.
+///
+/// The TypeScript backend writes `{ unit: { name, version }, global, tables }`
+/// with `JSON.stringify(document, null, 2)`. `serde_json`'s object macro sorts
+/// keys alphabetically, so the document is emitted by an explicit writer to
+/// keep the oracle's key order in a file whose legibility is the reason this
+/// backend exists. Nested objects are written in sorted key order: JavaScript
+/// preserves insertion order and a Rust `HashMap` cannot, so sorting is the one
+/// deviation that keeps rewrites byte-stable.
 pub fn serialize_unit(name: &str, state: &UnitState) -> String {
-    let mut tables = Map::new();
-    for (table, records) in &state.tables {
-        tables.insert(
-            table.clone(),
-            Value::Object(
-                records
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.clone()))
-                    .collect(),
-            ),
-        );
+    let mut out = String::from("{\n  \"unit\": ");
+    push_ordered_object(
+        &mut out,
+        1,
+        &[("name", Value::String(name.to_owned())), ("version", json!(state.version))],
+    );
+    out.push_str(",\n  \"global\": ");
+    push_pretty(&mut out, &state.global, 1);
+    out.push_str(",\n  \"tables\": ");
+    push_pretty(
+        &mut out,
+        &Value::Object(
+            state
+                .tables
+                .iter()
+                .map(|(table, records)| {
+                    (
+                        table.clone(),
+                        Value::Object(
+                            records
+                                .iter()
+                                .map(|(key, value)| (key.clone(), value.clone()))
+                                .collect(),
+                        ),
+                    )
+                })
+                .collect::<Map<String, Value>>(),
+        ),
+        1,
+    );
+    out.push_str("\n}\n");
+    out
+}
+
+/// Write one JSON value with two-space indentation at `depth` levels.
+fn push_pretty(out: &mut String, value: &Value, depth: usize) {
+    match value {
+        Value::Object(object) if !object.is_empty() => {
+            let mut entries: Vec<(&str, Value)> = object
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.clone()))
+                .collect();
+            entries.sort_by(|left, right| left.0.cmp(right.0));
+            push_ordered_object(out, depth, &entries);
+        }
+        Value::Array(items) if !items.is_empty() => {
+            out.push_str("[\n");
+            for (index, item) in items.iter().enumerate() {
+                push_indent(out, depth + 1);
+                push_pretty(out, item, depth + 1);
+                out.push_str(if index + 1 == items.len() { "\n" } else { ",\n" });
+            }
+            push_indent(out, depth);
+            out.push(']');
+        }
+        other => {
+            out.push_str(
+                &serde_json::to_string(other).expect("JSON serialization cannot fail"),
+            );
+        }
     }
-    let document = json!({
-        "unit": { "name": name, "version": state.version },
-        "global": state.global,
-        "tables": tables,
-    });
-    format!(
-        "{}\n",
-        serde_json::to_string_pretty(&document).expect("JSON serialization cannot fail")
-    )
+}
+
+/// Write one object with an explicit key order at `depth` levels.
+fn push_ordered_object(out: &mut String, depth: usize, entries: &[(&str, Value)]) {
+    if entries.is_empty() {
+        out.push_str("{}");
+        return;
+    }
+    out.push_str("{\n");
+    for (index, (key, value)) in entries.iter().enumerate() {
+        push_indent(out, depth + 1);
+        out.push_str(&serde_json::to_string(key).expect("JSON serialization cannot fail"));
+        out.push_str(": ");
+        push_pretty(out, value, depth + 1);
+        out.push_str(if index + 1 == entries.len() { "\n" } else { ",\n" });
+    }
+    push_indent(out, depth);
+    out.push('}');
+}
+
+fn push_indent(out: &mut String, depth: usize) {
+    for _ in 0..depth {
+        out.push_str("  ");
+    }
 }
 
 /// Parse and validate one whole-unit document.
@@ -212,12 +284,16 @@ pub fn parse_unit(text: &str, descriptor: &KvUnitDescriptor) -> Result<UnitState
 }
 
 /// Serialize one per-record document: version header plus record.
+///
+/// `serializeRecord` writes `{ version, record }`; the wrapper order is fixed
+/// here for the same reason as [`serialize_unit`].
 pub fn serialize_record(version: u32, value: &Value) -> String {
-    format!(
-        "{}\n",
-        serde_json::to_string_pretty(&json!({ "version": version, "record": value }))
-            .expect("JSON serialization cannot fail")
-    )
+    let mut out = String::from("{\n  \"version\": ");
+    out.push_str(&serde_json::to_string(&version).expect("JSON serialization cannot fail"));
+    out.push_str(",\n  \"record\": ");
+    push_pretty(&mut out, value, 1);
+    out.push_str("\n}\n");
+    out
 }
 
 /// Parse one per-record document. Foreign malformed/stale documents read as
@@ -250,14 +326,33 @@ fn validate_descriptor(descriptor: &KvUnitDescriptor) -> Result<(), StorageError
     Ok(())
 }
 
+/// Create `path` and any missing parent with the oracle's `mode: 0o700`.
+///
+/// `mkdir(recursive, mode)` in Node applies the mode to directories it creates
+/// and leaves existing ones alone; `create_dir_all` plus an unconditional
+/// `set_permissions` would rewrite the mode of a directory the caller already
+/// owned.
 fn ensure_private_dir(path: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    if path.is_dir() {
+        return Ok(());
     }
-    Ok(())
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        ensure_private_dir(parent)?;
+    }
+    match fs::create_dir(path) {
+        Ok(()) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 struct BackendShared {

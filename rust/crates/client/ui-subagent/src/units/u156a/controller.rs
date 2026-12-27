@@ -191,9 +191,7 @@ pub fn session_summary(
         running: row.running,
         format_status: row.format_status.map(format_status),
         parent_id: row.parent_id.as_ref().map(ToString::to_string),
-        origin: row.origin.map(|origin| match origin {
-            ControllerSessionOrigin::Subagent => SessionOrigin::Subagent,
-        }),
+        origin: (row.origin == Some(ControllerSessionOrigin::Subagent)).then_some(SessionOrigin::Subagent),
         projection_values: SummaryProjections {
             token_usage: token_usage(projections.and_then(|values| values.get("tokenUsage"))),
             subagent_timing: subagent_timing(

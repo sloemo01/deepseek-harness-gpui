@@ -299,8 +299,22 @@ impl ApiSessionAgentController {
                     Ok(agent)
                 }
             }
-            Err(error) => Err(self.map_resume_error(session_id, error)),
+            Err(error) => self.resumed_elsewhere(session_id, error),
         }
+    }
+
+    /// The Agent that another route to the host resumed first, or the failure.
+    fn resumed_elsewhere(
+        &self,
+        session_id: &str,
+        error: AgentServiceFailure,
+    ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+        if matches!(error, AgentServiceFailure::AlreadyOwned(_))
+            && let Some(result) = self.live_agent_result(session_id)
+        {
+            return result;
+        }
+        Err(self.map_resume_error(session_id, error))
     }
 
     /// Resolve one ordinary Session from an already retained exact observation.
@@ -316,7 +330,7 @@ impl ApiSessionAgentController {
         let _guard = lock.lock().await;
         match self.resume(&session_id, Some(observation)).await {
             Ok(agent) => Ok(agent),
-            Err(error) => Err(self.map_resume_error(&session_id, error)),
+            Err(error) => self.resumed_elsewhere(&session_id, error),
         }
     }
 
@@ -738,6 +752,12 @@ impl ApiSessionAgentController {
             return Ok(false);
         };
         Ok(recorded == self.host.canonical_path(requested).await?)
+    }
+
+    /// Hold the per-Session claim that resumes take, so the caller can close
+    /// and dispose the Session's Agent without a resume running in between.
+    pub async fn hold_claim(&self, session_id: &str) -> OwnedMutexGuard<()> {
+        self.claim_lock(session_id).await.lock_owned().await
     }
 
     async fn claim_lock(&self, session_id: &str) -> Arc<Mutex<()>> {

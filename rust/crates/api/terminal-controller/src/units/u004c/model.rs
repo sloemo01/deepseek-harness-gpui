@@ -1029,6 +1029,7 @@ mod tests {
             error: None,
             origin: TerminalParty::Agent,
             control: TerminalParty::Agent,
+            agent_released: None,
             sandbox_mode: Some(crate::units::u004b::types::TerminalSandboxMode::WorkspaceWrite),
         }
     }

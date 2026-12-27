@@ -111,6 +111,8 @@ pub fn workspace_session_summary(
         blank: row.blank,
         origin: match row.origin {
             Some(SessionOrigin::Subagent) => "subagent".to_owned(),
+            Some(SessionOrigin::Side) => "side".to_owned(),
+            Some(SessionOrigin::Rewind) => "rewind".to_owned(),
             None => String::new(),
         },
         running: row.running,

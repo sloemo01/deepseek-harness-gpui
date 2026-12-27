@@ -5,12 +5,13 @@
 use super::locale::PresetCopy;
 
 /// `(id, name key, description key)` for the shipped presets.
-const BUILT_IN_PRESET_KEYS: [(&str, &str, &str); 4] = [
+const BUILT_IN_PRESET_KEYS: [(&str, &str, &str); 5] = [
     (
         "standard",
         "presetStandardName",
         "presetStandardDescription",
     ),
+    ("chat", "presetChatName", "presetChatDescription"),
     ("ptc", "presetPtcName", "presetPtcDescription"),
     ("minimal", "presetMinimalName", "presetMinimalDescription"),
     ("cordis", "presetCordisName", "presetCordisDescription"),

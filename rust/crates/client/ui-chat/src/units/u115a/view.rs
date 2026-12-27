@@ -445,8 +445,8 @@ fn user_row(
         ));
     }
 
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let now_ms = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
     let mut action_model = crate::units::u116b::message_actions::MessageIconActionsModel::new(
@@ -1197,8 +1197,8 @@ fn turn_tail_row_with_state(
         unreachable!()
     };
     let locale = Locale::detect();
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let now_ms = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
     let mut snapshot = crate::units::u116b::turn_tail::TurnTailSnapshot::default();
@@ -1568,10 +1568,18 @@ fn turn_mark(
             .items_center()
             .child(
                 div()
-                    .w(px(width))
+                    .w(px(dsh_ui_prelude::hover_fade::tween_f32(
+                        format!("turn-mark-width-{}", item.turn),
+                        width,
+                        140,
+                    )))
                     .h(px(2.0))
                     .rounded(px(1.0))
-                    .bg(color)
+                    .bg(dsh_ui_prelude::hover_fade::tween_color(
+                        format!("turn-mark-color-{}", item.turn),
+                        color.into(),
+                        140,
+                    ))
                     .opacity(if busy || unloaded { 0.55 } else { 1.0 }),
             ),
         ChatGesture::NavigateTurn(item.turn),

@@ -21,6 +21,7 @@ use super::u022b::{
     ToolResultObserver, ToolSchema,
 };
 
+pub mod js_hooks;
 pub mod js_mirror;
 pub mod json_schema;
 
@@ -35,6 +36,9 @@ pub use json_schema::{
 struct RegistrationKey {
     scope: Option<ScopeKey>,
     name: String,
+    /// Offered by the root tool registry a plugin selected. It stands before
+    /// every plain registration, which the root itself still sees.
+    root: bool,
 }
 
 #[derive(Default)]
@@ -78,24 +82,24 @@ impl RegistryState {
     }
 
     fn get(&self, name: &str, chain: &[ScopeKey]) -> Option<Arc<ToolDefinition>> {
-        for &scope in chain {
-            let scoped = RegistrationKey {
-                scope: Some(scope),
-                name: name.to_owned(),
-            };
-            if let Some(definition) = self.entries.get(&scoped) {
-                return Some(definition.clone());
-            }
-        }
-        self.entries
-            .get(&RegistrationKey {
-                scope: None,
-                name: name.to_owned(),
-            })
-            .cloned()
+        chain
+            .iter()
+            .find_map(|&scope| self.entry(Some(scope), name, true))
+            .or_else(|| self.get_beneath_roots(name, chain))
     }
 
-    fn visible(&self, chain: &[ScopeKey]) -> Vec<Arc<ToolDefinition>> {
+    fn get_beneath_roots(&self, name: &str, chain: &[ScopeKey]) -> Option<Arc<ToolDefinition>> {
+        chain
+            .iter()
+            .find_map(|&scope| self.entry(Some(scope), name, false))
+            .or_else(|| self.entry(None, name, false))
+    }
+
+    fn entry(&self, scope: Option<ScopeKey>, name: &str, root: bool) -> Option<Arc<ToolDefinition>> {
+        self.entries.get(&RegistrationKey { scope, name: name.to_owned(), root }).cloned()
+    }
+
+    fn visible(&self, chain: &[ScopeKey], roots: bool) -> Vec<Arc<ToolDefinition>> {
         let mut visible = HashMap::<String, Arc<ToolDefinition>>::new();
         let mut order = Vec::<String>::new();
         for key in &self.order {
@@ -108,15 +112,21 @@ impl RegistryState {
                 visible.insert(key.name.clone(), definition.clone());
             }
         }
-        for &scope in chain.iter().rev() {
-            for key in &self.order {
-                if key.scope == Some(scope)
-                    && let Some(definition) = self.entries.get(key)
-                {
-                    if !visible.contains_key(&key.name) {
-                        order.push(key.name.clone());
+        for root in [false, true] {
+            if root && !roots {
+                break;
+            }
+            for &scope in chain.iter().rev() {
+                for key in &self.order {
+                    if key.scope == Some(scope)
+                        && key.root == root
+                        && let Some(definition) = self.entries.get(key)
+                    {
+                        if !visible.contains_key(&key.name) {
+                            order.push(key.name.clone());
+                        }
+                        visible.insert(key.name.clone(), definition.clone());
                     }
-                    visible.insert(key.name.clone(), definition.clone());
                 }
             }
         }
@@ -127,8 +137,8 @@ impl RegistryState {
     }
 }
 
-fn validate_registration(definition: &ToolDefinition) -> Result<(), HarnessError> {
-    if definition.name == RUN_CODE_NAME {
+fn validate_registration(definition: &ToolDefinition, root: bool) -> Result<(), HarnessError> {
+    if definition.name == RUN_CODE_NAME && !root {
         return Err(HarnessError::type_error(format!(
             "tool name \"{RUN_CODE_NAME}\" is reserved for the PTC mode presentation transport and cannot be registered or shadowed"
         )));
@@ -155,6 +165,7 @@ fn validate_registration(definition: &ToolDefinition) -> Result<(), HarnessError
 /// the commit point before drop order.
 pub struct ToolRegistration {
     state: Arc<RwLock<RegistryState>>,
+    changed: ChangeListeners,
     key: RegistrationKey,
     definition: Arc<ToolDefinition>,
     active: Arc<AtomicBool>,
@@ -172,8 +183,17 @@ impl ToolRegistration {
                 .write()
                 .expect("tool registry lock poisoned")
                 .remove(&self.key, &self.definition);
+            tell(&self.changed);
         }
     }
+}
+
+/// Listeners of a registration that came or went, called without any lock.
+type ChangeListeners = Arc<std::sync::Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>>;
+
+fn tell(listeners: &ChangeListeners) {
+    let listeners = listeners.lock().expect("tool change listeners poisoned").clone();
+    listeners.iter().for_each(|listener| listener());
 }
 
 impl Drop for ToolRegistration {
@@ -194,6 +214,7 @@ impl std::fmt::Debug for ToolRegistration {
 struct RegistryExecutionSource {
     state: Arc<RwLock<RegistryState>>,
     scope_graph: ScopeGraph,
+    beneath_roots: bool,
 }
 
 impl ToolExecutionSource for RegistryExecutionSource {
@@ -208,10 +229,8 @@ impl ToolExecutionSource for RegistryExecutionSource {
             return tool_set.get_for(name, scope.as_ref());
         }
         let chain = self.scope_graph.scope_chain_of(scope);
-        self.state
-            .read()
-            .expect("tool registry lock poisoned")
-            .get(name, &chain)
+        let state = self.state.read().expect("tool registry lock poisoned");
+        if self.beneath_roots { state.get_beneath_roots(name, &chain) } else { state.get(name, &chain) }
     }
 }
 
@@ -254,6 +273,27 @@ impl std::fmt::Debug for ToolExecutorRegistration {
     }
 }
 
+type ToolCondition = dyn Fn(&Agent) -> bool + Send + Sync;
+
+/// Registration of one tool condition.
+pub struct ToolConditionGuard {
+    conditions: Arc<RwLock<HashMap<String, Arc<ToolCondition>>>>,
+    name: String,
+    condition: Arc<ToolCondition>,
+}
+
+impl Drop for ToolConditionGuard {
+    fn drop(&mut self) {
+        let mut conditions = self.conditions.write().expect("tool conditions poisoned");
+        if conditions
+            .get(&self.name)
+            .is_some_and(|current| Arc::ptr_eq(current, &self.condition))
+        {
+            conditions.remove(&self.name);
+        }
+    }
+}
+
 /// Canonical registry adapter consumed by tool plugins.
 ///
 /// Global registrations are visible everywhere. A scoped registration shadows
@@ -263,13 +303,24 @@ impl std::fmt::Debug for ToolExecutorRegistration {
 #[derive(Clone)]
 pub struct ToolRegistry {
     state: Arc<RwLock<RegistryState>>,
+    changed: ChangeListeners,
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
+    execute_listeners: Arc<std::sync::Mutex<Vec<Arc<super::u022b::ExecuteListener>>>>,
+    post_execute_listeners: Arc<std::sync::Mutex<Vec<Arc<super::u022b::PostExecuteListener>>>>,
+    pre_execute_listeners:
+        Arc<std::sync::Mutex<Vec<Arc<super::u022b::PreExecuteListener>>>>,
     approval: Arc<std::sync::Mutex<Option<Arc<dyn PipelineApprovalService>>>>,
     scope_graph: ScopeGraph,
+    conditions: Arc<RwLock<HashMap<String, Arc<ToolCondition>>>>,
+    guards: Arc<std::sync::Mutex<Vec<Arc<dyn super::u022b::ToolGuard>>>>,
+    plugin_guards: Arc<std::sync::Mutex<Vec<Arc<dyn super::u022b::PluginToolGuards>>>>,
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
     mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
     mirrored_file_intent: Arc<RwLock<Option<js_mirror::FileIntentHandler>>>,
+    /// The definitions the latest admitted step offered in each scope, after
+    /// availability, plan, and readiness filters.
+    step_visible: Arc<RwLock<HashMap<ScopeKey, Vec<Arc<ToolDefinition>>>>>,
 }
 
 impl Default for ToolRegistry {
@@ -299,14 +350,92 @@ impl ToolRegistry {
     pub fn with_scope_graph(scope_graph: ScopeGraph) -> Self {
         Self {
             state: Arc::new(RwLock::new(RegistryState::default())),
+            changed: Arc::default(),
             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
+            execute_listeners: Arc::new(std::sync::Mutex::new(Vec::new())),
+            post_execute_listeners: Arc::new(std::sync::Mutex::new(Vec::new())),
+            pre_execute_listeners: Arc::new(std::sync::Mutex::new(Vec::new())),
             approval: Arc::new(std::sync::Mutex::new(None)),
             scope_graph,
+            guards: Arc::default(),
+            plugin_guards: Arc::default(),
+            conditions: Arc::default(),
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
             mirrored_event_handler: Arc::new(RwLock::new(None)),
             mirrored_file_intent: Arc::new(RwLock::new(None)),
+            step_visible: Arc::default(),
         }
+    }
+
+    /// Record the definitions a step admitted in `scope`. Tool admission runs
+    /// before prompt assembly, so the step's prompt sections read this set.
+    ///
+    /// @param scope the admitting agent's scope.
+    /// @param tools the step's visible definitions.
+    pub fn record_step_visible(&self, scope: ScopeKey, tools: Vec<Arc<ToolDefinition>>) {
+        self.step_visible
+            .write()
+            .expect("step visible tools poisoned")
+            .insert(scope, tools);
+    }
+
+    /// Drop the recorded step set of a scope whose agent is gone.
+    ///
+    /// @param scope the disposed agent's scope.
+    pub fn forget_step_visible(&self, scope: ScopeKey) {
+        self.step_visible
+            .write()
+            .expect("step visible tools poisoned")
+            .remove(&scope);
+    }
+
+    /// Definitions that executor prompt sections describe: the latest admitted
+    /// step's set for `scope`, or every definition in scope before any step.
+    ///
+    /// @param scope the assembling scope.
+    /// @returns the definitions to render.
+    pub fn prompt_definitions(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+        if let Some(scope) = scope
+            && let Some(tools) = self
+                .step_visible
+                .read()
+                .expect("step visible tools poisoned")
+                .get(&scope)
+        {
+            return tools.clone();
+        }
+        self.definitions(scope)
+    }
+
+    /// Offer the named tool only to agents that pass `available`. Dropping the
+    /// returned guard removes the condition.
+    pub fn register_condition(
+        &self,
+        name: &str,
+        available: impl Fn(&Agent) -> bool + Send + Sync + 'static,
+    ) -> ToolConditionGuard {
+        let condition: Arc<ToolCondition> = Arc::new(available);
+        self.conditions
+            .write()
+            .expect("tool conditions poisoned")
+            .insert(name.to_owned(), condition.clone());
+        ToolConditionGuard {
+            conditions: self.conditions.clone(),
+            name: name.to_owned(),
+            condition,
+        }
+    }
+
+    /// Whether the agent's next step may use the named tool.
+    pub fn available(&self, name: &str, agent: &Agent) -> bool {
+        let condition = self
+            .conditions
+            .read()
+            .expect("tool conditions poisoned")
+            .get(name)
+            .cloned();
+        condition.is_none_or(|available| available(agent))
     }
 
     /// The scope graph backing scoped executor selection.
@@ -332,6 +461,92 @@ impl ToolRegistry {
     /// Observe every authoritative final result from pipelines constructed by
     /// this registry. Observer registration is an effect of the registry, just
     /// as tool registration is.
+    /// Wrap tool body dispatch in every pipeline this registry constructs,
+    /// including pipelines built before the call. This is the native
+    /// counterpart of a global `tools/execute` listener.
+        #[cfg(test)]
+    pub(crate) fn pre_execute_listener_count(&self) -> usize {
+        self.pre_execute_listener_len()
+    }
+
+    pub(crate) fn pre_execute_listener_len(&self) -> usize {
+        self.pre_execute_listeners
+            .lock()
+            .expect("tool registry pre-execute listeners poisoned")
+            .len()
+    }
+
+        /// Attach one registry-shared pre-execute listener, cloned into every
+    /// pipeline this registry constructs — including pipelines built before
+    /// the call through the shared vector. This is the native end of the
+    /// oracle `tools/pre-execute` waterfall plane.
+    pub fn add_pre_execute_listener(&self, listener: Arc<super::u022b::PreExecuteListener>) {
+        self.pre_execute_listeners
+            .lock()
+            .expect("tool registry pre-execute listeners poisoned")
+            .push(listener);
+    }
+
+    pub fn add_execute_listener(&self, listener: Arc<super::u022b::ExecuteListener>) {
+        self.execute_listeners
+            .lock()
+            .expect("tool registry execute listeners poisoned")
+            .push(listener);
+    }
+
+    /// Like [`Self::add_execute_listener`], but around the listeners already there.
+    pub fn prepend_execute_listener(&self, listener: Arc<super::u022b::ExecuteListener>) {
+        self.execute_listeners
+            .lock()
+            .expect("tool registry execute listeners poisoned")
+            .insert(0, listener);
+    }
+
+    /// Attach one post-execute listener to every pipeline of this registry.
+    pub fn add_post_execute_listener(&self, listener: Arc<super::u022b::PostExecuteListener>) {
+        self.post_execute_listeners
+            .lock()
+            .expect("tool registry post-execute listeners poisoned")
+            .push(listener);
+    }
+
+    /// Like [`Self::add_post_execute_listener`], but ahead of the listeners
+    /// already there, so it decides on what they have accepted.
+    pub fn prepend_post_execute_listener(&self, listener: Arc<super::u022b::PostExecuteListener>) {
+        self.post_execute_listeners
+            .lock()
+            .expect("tool registry post-execute listeners poisoned")
+            .insert(0, listener);
+    }
+
+    /// Withdraw a listener of the post-execute waterfall.
+    pub fn remove_post_execute_listener(&self, listener: &Arc<super::u022b::PostExecuteListener>) {
+        self.post_execute_listeners
+            .lock()
+            .expect("tool registry post-execute listeners poisoned")
+            .retain(|existing| !Arc::ptr_eq(existing, listener));
+    }
+
+    /// Withdraw a listener added with [`Self::add_execute_listener`].
+    pub fn remove_execute_listener(&self, listener: &Arc<super::u022b::ExecuteListener>) {
+        self.execute_listeners
+            .lock()
+            .expect("tool registry execute listeners poisoned")
+            .retain(|existing| !Arc::ptr_eq(existing, listener));
+    }
+
+    /// Attach one deny-only guard to every pipeline of this registry, including
+    /// pipelines built before the call.
+    pub fn add_guard(&self, guard: Arc<dyn super::u022b::ToolGuard>) {
+        self.guards.lock().expect("tool registry guards poisoned").push(guard);
+    }
+
+    /// Attach the guards of plugins to every pipeline of this registry,
+    /// including pipelines built before the call.
+    pub fn add_plugin_guards(&self, guards: Arc<dyn super::u022b::PluginToolGuards>) {
+        self.plugin_guards.lock().expect("tool registry plugin guards poisoned").push(guards);
+    }
+
     pub fn add_result_observer(&self, observer: Arc<dyn ToolResultObserver>) {
         self.result_observers
             .lock()
@@ -349,12 +564,18 @@ impl ToolRegistry {
             .expect("tool registry approval poisoned") = approval;
     }
 
+    /// Call `listener` after each registration and each removal, as long as
+    /// the registry lives.
+    pub fn on_change(&self, listener: Arc<dyn Fn() + Send + Sync>) {
+        self.changed.lock().expect("tool change listeners poisoned").push(listener);
+    }
+
     /// Register one canonical definition globally.
     pub fn register(
         &self,
         definition: Arc<ToolDefinition>,
     ) -> Result<ToolRegistration, HarnessError> {
-        self.register_inner(None, definition)
+        self.register_inner(None, definition, false)
     }
 
     /// Register one canonical definition for one exact execution scope.
@@ -363,25 +584,39 @@ impl ToolRegistry {
         scope: ScopeKey,
         definition: Arc<ToolDefinition>,
     ) -> Result<ToolRegistration, HarnessError> {
-        self.register_inner(Some(scope), definition)
+        self.register_inner(Some(scope), definition, false)
+    }
+
+    /// Offer one entry of the root registry `scope` selected. Only a root may
+    /// name its entry `run_code`.
+    pub fn register_root_entry(
+        &self,
+        scope: ScopeKey,
+        definition: Arc<ToolDefinition>,
+    ) -> Result<ToolRegistration, HarnessError> {
+        self.register_inner(Some(scope), definition, true)
     }
 
     fn register_inner(
         &self,
         scope: Option<ScopeKey>,
         definition: Arc<ToolDefinition>,
+        root: bool,
     ) -> Result<ToolRegistration, HarnessError> {
-        validate_registration(&definition)?;
+        validate_registration(&definition, root)?;
         let key = RegistrationKey {
             scope,
             name: definition.name.clone(),
+            root,
         };
         self.state
             .write()
             .expect("tool registry lock poisoned")
             .insert(key.clone(), definition.clone())?;
+        tell(&self.changed);
         Ok(ToolRegistration {
             state: self.state.clone(),
+            changed: self.changed.clone(),
             key,
             definition,
             active: Arc::new(AtomicBool::new(true)),
@@ -403,7 +638,17 @@ impl ToolRegistry {
         self.state
             .read()
             .expect("tool registry lock poisoned")
-            .visible(&chain)
+            .visible(&chain, true)
+    }
+
+    /// What a root registry of `scope` sees: every definition but the entries
+    /// roots offer.
+    pub fn definitions_beneath_roots(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+        let chain = self.scope_graph.scope_chain_of(scope);
+        self.state
+            .read()
+            .expect("tool registry lock poisoned")
+            .visible(&chain, false)
     }
 
     /// Model-facing schemas for the visible definitions, already stripped of
@@ -435,9 +680,15 @@ impl ToolRegistry {
             Arc::new(RegistryExecutionSource {
                 state: self.state.clone(),
                 scope_graph: self.scope_graph.clone(),
+                beneath_roots: false,
             }),
         );
         pipeline.use_result_observers(self.result_observers.clone());
+        pipeline.use_registry_guards(self.guards.clone());
+        pipeline.use_registry_plugin_guards(self.plugin_guards.clone());
+        pipeline.use_registry_execute_listeners(self.execute_listeners.clone());
+        pipeline.use_registry_post_execute_listeners(self.post_execute_listeners.clone());
+        pipeline.use_registry_pre_execute_listeners(self.pre_execute_listeners.clone());
         pipeline.set_approval(
             self.approval
                 .lock()
@@ -458,9 +709,15 @@ impl ToolRegistry {
         let base: Arc<dyn ToolExecutionSource> = Arc::new(RegistryExecutionSource {
             state: self.state.clone(),
             scope_graph: self.scope_graph.clone(),
+            beneath_roots: false,
         });
         let mut pipeline = ToolExecutionPipeline::with_source(ResolvedToolSet::empty(), wrap(base));
         pipeline.use_result_observers(self.result_observers.clone());
+        pipeline.use_registry_guards(self.guards.clone());
+        pipeline.use_registry_plugin_guards(self.plugin_guards.clone());
+        pipeline.use_registry_execute_listeners(self.execute_listeners.clone());
+        pipeline.use_registry_post_execute_listeners(self.post_execute_listeners.clone());
+        pipeline.use_registry_pre_execute_listeners(self.pre_execute_listeners.clone());
         pipeline.set_approval(
             self.approval
                 .lock()
@@ -589,7 +846,24 @@ impl ToolRegistry {
     /// Hosts that install pre/execute/post listeners or guards should create
     /// one [`Self::execution_pipeline`] and drive the same three stages.
     pub async fn execute_input(&self, input: ToolExecutionInput) -> ToolExecutionResult {
-        let pipeline = self.execution_pipeline();
+        Self::run(self.execution_pipeline(), input).await
+    }
+
+    /// Run a call a root registry makes of a tool it sees, which its own entry
+    /// may shadow.
+    pub async fn execute_beneath_roots(&self, input: ToolExecutionInput) -> ToolExecutionResult {
+        let pipeline = self.execution_pipeline_wrapping(|_| {
+            Arc::new(RegistryExecutionSource {
+                state: self.state.clone(),
+                scope_graph: self.scope_graph.clone(),
+                beneath_roots: true,
+            })
+        });
+        Self::run(pipeline, input).await
+    }
+
+    async fn run(pipeline: ToolExecutionPipeline, input: ToolExecutionInput) -> ToolExecutionResult {
+        let pipeline = Arc::new(pipeline);
         match pipeline.prepare(input).await {
             ScheduledToolPreparation::Dispatch { exec } => {
                 let outcome = pipeline.dispatch(exec.clone()).await;
@@ -707,7 +981,7 @@ mod tests {
         let _registration = registry.register(echo_definition()).expect("register");
         let agent = agent("tool-contract-agent");
         let admission = registry.resolve_for_agent(&agent);
-        let pipeline = registry.execution_pipeline();
+        let pipeline = Arc::new(registry.execution_pipeline());
         let mut input = ToolExecutionInput::root(
             "call-1",
             "echo",
@@ -732,6 +1006,63 @@ mod tests {
         );
     }
 
+    use crate::units::u022b::contracts::ToolRunContext;
+    use crate::units::u022b::pipeline::{ExecuteListener, ExecuteOutput, Next, WaterfallListener};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingExecute(AtomicUsize);
+
+    impl WaterfallListener<ToolRunContext, ExecuteOutput> for CountingExecute {
+        fn call<'a>(
+            &'a self,
+            _input: &'a ToolRunContext,
+            next: Next<'a, ExecuteOutput>,
+        ) -> crate::units::u022b::BoxFuture<'a, ExecuteOutput> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            next.run()
+        }
+    }
+
+    async fn run_echo(
+        registry: &ToolRegistry,
+        pipeline: &Arc<ToolExecutionPipeline>,
+        id: &str,
+    ) -> Value {
+        let agent = agent(id);
+        let mut input =
+            ToolExecutionInput::root(id, "echo", json!({ "text": id }), ToolSignal::new());
+        input.tool_set = Some(registry.resolve_for_agent(&agent));
+        input.agent = Some(agent);
+        let ScheduledToolPreparation::Dispatch { exec } = pipeline.prepare(input).await else {
+            panic!("expected dispatch")
+        };
+        let outcome = pipeline.dispatch(exec.clone()).await;
+        pipeline.complete(exec, outcome).await.value.expect("echo value")
+    }
+
+    /// Registry-level execute listeners wrap pipelines constructed before the
+    /// listener was added (the `tools/execute` global-listener contract the
+    /// checkpoint policy relies on), and stop wrapping once withdrawn.
+    #[dsh_prelude::tokio::test]
+    async fn registry_execute_listener_wraps_existing_pipelines_until_removed() {
+        let registry = ToolRegistry::new();
+        let _registration = registry.register(echo_definition()).expect("register");
+        let pipeline = Arc::new(registry.execution_pipeline());
+        let counter = Arc::new(CountingExecute(AtomicUsize::new(0)));
+        let listener: Arc<ExecuteListener> = counter.clone();
+
+        assert_eq!(run_echo(&registry, &pipeline, "before").await, json!("before"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 0);
+
+        registry.add_execute_listener(listener.clone());
+        assert_eq!(run_echo(&registry, &pipeline, "during").await, json!("during"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 1);
+
+        registry.remove_execute_listener(&listener);
+        assert_eq!(run_echo(&registry, &pipeline, "after").await, json!("after"));
+        assert_eq!(counter.0.load(Ordering::SeqCst), 1);
+    }
+
     #[dsh_prelude::tokio::test]
     async fn preset_parent_routes_schema_admission_and_execution() {
         let registry = ToolRegistry::new();
@@ -749,7 +1080,7 @@ mod tests {
         assert_eq!(registry.schemas(scope)[0].name, "echo");
         assert!(registry.get("echo", scope).is_some());
         let admission = registry.resolve_for_agent(&agent);
-        let pipeline = registry.execution_pipeline();
+        let pipeline = Arc::new(registry.execution_pipeline());
         let mut input = ToolExecutionInput::root(
             "preset-echo",
             "echo",

@@ -12,7 +12,7 @@ use dsh_interaction_permission_presets::units::u006b::types::{
     PERMISSIONS_STATE_VERSION,
 };
 use dsh_interaction_permission_presets::units::u006b::{
-    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+    ApprovalPolicy, CommandOutcome, LiveSessions, PermissionPresetService,
     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
     wire_view,
 };
@@ -171,8 +171,8 @@ impl CommandHandler for PermissionCommand {
 }
 
 pub(crate) struct PermissionPlane {
-    service: Arc<PermissionPresetService>,
     _command: CommandRegistration,
+    service: Arc<PermissionPresetService>,
 }
 
 impl PermissionPlane {
@@ -197,6 +197,22 @@ impl PermissionPlane {
         service
             .activate(&existing)
             .map_err(|error| error.to_string())?;
+        let pin_service = service.clone();
+        let pin_projections = projections.clone();
+        // A creator that sets its agent up may choose a permission itself.
+        agents.observe_setup(move |agent| {
+            if pin_projections.facade_of(&agent.session().id()).is_none() {
+                tracing::warn!(
+                    "initial permission pinning skipped: session {} is not attached to projections",
+                    agent.session().id()
+                );
+                return;
+            }
+            let session = LivePermissionSession::new(agent.session(), pin_projections.clone());
+            if let Err(error) = pin_service.pin_initial_permission(&session) {
+                tracing::warn!("initial permission pinning failed: {error}");
+            }
+        });
         let command = commands
             .register(
                 CommandDefinition {
@@ -219,17 +235,10 @@ impl PermissionPlane {
                 None,
             )
             .map_err(|error| error.to_string())?;
-        Ok(Self {
-            service,
-            _command: command,
-        })
+        Ok(Self { _command: command, service })
     }
 
-    pub(crate) fn seed(&self, id: &SessionId) -> Result<Vec<SessionEventView>, String> {
-        let session = MemorySession::new(id.clone());
-        self.service
-            .pin_initial_permission(&session)
-            .map_err(|error| error.to_string())?;
-        Ok(session.events())
+    pub(crate) fn service(&self) -> Arc<PermissionPresetService> {
+        self.service.clone()
     }
 }

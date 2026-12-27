@@ -81,6 +81,96 @@ pub const KNOWN_SESSION_EVENT_TYPES: &[&str] = &[
     "workspace/changes",
 ];
 
+/// The payload of one Session event. Clones share it, so a copy of a log does
+/// not copy its content; writing to a shared payload copies that payload first.
+#[derive(Debug, Clone, Default)]
+pub struct EventData(std::sync::Arc<Value>);
+
+impl EventData {
+    /// The payload with every array and object sized to its content. A parsed
+    /// value keeps room to grow, which is a third of a decoded log's containers.
+    pub fn fitted(value: Value) -> Self {
+        fn fit(value: Value) -> Value {
+            match value {
+                Value::Array(items) => {
+                    let mut fitted = Vec::with_capacity(items.len());
+                    fitted.extend(items.into_iter().map(fit));
+                    Value::Array(fitted)
+                }
+                Value::Object(fields) => {
+                    let mut fitted = dsh_prelude::serde_json::Map::with_capacity(fields.len());
+                    fitted.extend(fields.into_iter().map(|(key, value)| (key, fit(value))));
+                    Value::Object(fitted)
+                }
+                other => other,
+            }
+        }
+        fit(value).into()
+    }
+}
+
+impl std::ops::Deref for EventData {
+    type Target = Value;
+
+    fn deref(&self) -> &Value {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for EventData {
+    fn deref_mut(&mut self) -> &mut Value {
+        std::sync::Arc::make_mut(&mut self.0)
+    }
+}
+
+impl From<Value> for EventData {
+    fn from(value: Value) -> Self {
+        Self(std::sync::Arc::new(value))
+    }
+}
+
+impl From<EventData> for Value {
+    fn from(data: EventData) -> Self {
+        std::sync::Arc::unwrap_or_clone(data.0)
+    }
+}
+
+impl PartialEq for EventData {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0) || *self.0 == *other.0
+    }
+}
+
+impl PartialEq<Value> for EventData {
+    fn eq(&self, other: &Value) -> bool {
+        *self.0 == *other
+    }
+}
+
+impl PartialEq<EventData> for Value {
+    fn eq(&self, other: &EventData) -> bool {
+        *self == *other.0
+    }
+}
+
+impl std::fmt::Display for EventData {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl Serialize for EventData {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for EventData {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).map(Self::from)
+    }
+}
+
 /// One immutable record in a single Session log. Unit-owned payloads remain JSON
 /// until interpreted by their owner; decoding does not replay the surface.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,7 +180,7 @@ pub struct EventEnvelope {
     pub kind: String,
     pub seq: SessionSeq,
     pub time: i64,
-    pub data: Value,
+    pub data: EventData,
     #[serde(
         default,
         deserialize_with = "present",
@@ -506,6 +596,29 @@ pub enum MessageRole {
 mod tests {
     use super::*;
     use dsh_prelude::serde_json::{from_value, json, to_value};
+
+    #[test]
+    fn copies_of_a_record_share_its_payload_until_one_is_written() {
+        let record: EventEnvelope =
+            from_value(json!({"type":"turn/start","seq":0,"time":1,"data":{"turn":1}})).unwrap();
+        let mut copy = record.clone();
+        assert!(std::ptr::eq(&*record.data, &*copy.data));
+
+        copy.data["turn"] = json!(2);
+        assert_eq!(record.data, json!({"turn": 1}));
+        assert_eq!(copy.data, json!({"turn": 2}));
+        assert_eq!(Value::from(record.data.clone()), json!({"turn": 1}));
+    }
+
+    #[test]
+    fn a_fitted_payload_keeps_its_content_and_key_order_without_spare_room() {
+        let mut grown = Vec::with_capacity(64);
+        grown.extend([json!(1), json!({"z": [true], "a": null}), json!("text")]);
+        let value = json!({ "late": Value::Array(grown), "early": {} });
+        let fitted = EventData::fitted(value.clone());
+        assert_eq!(fitted.to_string(), value.to_string());
+        assert_eq!(fitted["late"].as_array().unwrap().capacity(), 3);
+    }
 
     #[test]
     fn exact_record_names_positions_and_millisecond_times() {

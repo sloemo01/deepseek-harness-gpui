@@ -1,15 +1,12 @@
 mod config;
-#[cfg(unix)]
-mod desktop;
-mod desktop_remote;
-mod runtime_boot;
-mod settings_profile;
-mod startup_surface;
 
-use crate::runtime_boot::{
+use dsh::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
     install_anchor,
 };
+use dsh::{Signals, finish, init_tracing, startup_surface};
+#[cfg(unix)]
+use dsh::desktop;
 use dsh_app_cli::units::u019a::{
     VersionCommand, allow_version_warning, dsh_help, initialize_profile_from_default,
     is_git_hosted_plugin_spec, parse_version_command, version_command_success,
@@ -29,10 +26,10 @@ use dsh_client_connection_trust::assert_trusted_authority;
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_host::{
     HostOptions, HostState, resolve_bind_address, serve_until,
-    shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
+    shutdown::{HTTP_DRAIN_GRACE, PROCESS_SHUTDOWN_TIMEOUT, Trigger, drain_http, shutdown},
 };
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock_io};
-use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
+use std::{path::PathBuf, process::ExitCode, sync::Arc};
 use tokio::sync::oneshot;
 
 #[tokio::main]
@@ -71,6 +68,17 @@ async fn main() -> anyhow::Result<ExitCode> {
             anyhow::bail!(
                 "--dump-config-schema is not supported by the Rust Host yet; use the TypeScript dsh for schema dumps"
             )
+        }
+        config::Command::McpServer { socket } => {
+            init_tracing();
+            #[cfg(unix)]
+            {
+                dsh::mcp_server::run(socket, dsh_runtime_version()).await?;
+                // A blocked read of stdin would keep the runtime from ending.
+                std::process::exit(0);
+            }
+            #[cfg(not(unix))]
+            anyhow::bail!("mcp-server is not supported on this platform: {}", socket.display());
         }
         config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
         config::Command::DesktopHost {
@@ -406,6 +414,14 @@ async fn serve_web(
         required_entries: None,
         profile_directory: None,
         profile_name: profile,
+        composed: None,
+        environment_overrides: Vec::new(),
+        agent_presets: None,
+        activation: None,
+        saved_settings: None,
+        profile_rows: Default::default(),
+        crashing: Default::default(),
+        host_services: Default::default(),
     }));
     let mut boot = boot;
     let runtime = tokio::select! {
@@ -470,11 +486,13 @@ async fn serve_web(
             Ok(advertised) => {
                 let config = web_app.startup_config();
                 startup_surface = Some(startup_surface::publish_startup_surface(
+                    &runtime.booted.runtime,
                     &config,
                     &advertised,
                     &webserver,
                     launched_through_ssh,
-                ));
+                )
+                .await);
             }
             Err(error) => {
                 runtime.mark_transport_failed();
@@ -510,10 +528,7 @@ async fn serve_web(
         trigger,
         async {
             let _ = stop.send(());
-            let drained = server
-                .await
-                .map_err(|error| error.to_string())?
-                .map_err(|error| error.to_string());
+            let drained = drain_http(server, HTTP_DRAIN_GRACE).await;
             drop(startup_surface);
             runtime.shutdown().await;
             drained
@@ -549,7 +564,7 @@ mod tests {
     #[test]
     fn default_invocation_binds_loopback_without_warnings() {
         let listen = web_listen(None).unwrap();
-        assert_eq!(listen.options.bind, "127.0.0.1:3080".parse().unwrap());
+        assert_eq!(listen.options.bind, "127.0.0.1:3080".parse::<std::net::SocketAddr>().unwrap());
         assert!(listen.options.tls.is_none());
         assert!(listen.exposure_warning.is_none());
     }
@@ -574,7 +589,7 @@ mod tests {
         values.public_url = Some("https://app.example/ui/".into());
         values.trusted_hosts = vec!["app.example".into(), "local.example:8080".into()];
         let listen = web_listen(startup(values)).unwrap();
-        assert_eq!(listen.options.bind, "10.0.0.7:3080".parse().unwrap());
+        assert_eq!(listen.options.bind, "10.0.0.7:3080".parse::<std::net::SocketAddr>().unwrap());
         assert_eq!(
             listen.options.trusted_hosts,
             ["app.example", "local.example:8080"]
@@ -641,66 +656,5 @@ mod tests {
         let mut values = base_startup();
         values.port = Some(65536);
         assert!(web_listen(startup(values)).is_err());
-    }
-}
-
-fn init_tracing() {
-    tracing_subscriber::fmt()
-        .with_writer(io::stderr)
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .init();
-}
-
-/// A forced exit must not wait for live handles in the runtime.
-fn finish(exit: Exit) -> anyhow::Result<ExitCode> {
-    match exit {
-        Exit::Complete(code) => Ok(ExitCode::from(code)),
-        Exit::Force(code) => std::process::exit(code.into()),
-    }
-}
-
-/// Profile shutdown uses 0 for SIGTERM and 130 for SIGINT, after cleanup.
-/// See `apps/cli/src/profile-boot.ts`.
-struct Signals {
-    #[cfg(unix)]
-    interrupt: tokio::signal::unix::Signal,
-    #[cfg(unix)]
-    terminate: tokio::signal::unix::Signal,
-}
-
-impl Signals {
-    fn install() -> io::Result<Self> {
-        #[cfg(unix)]
-        {
-            use tokio::signal::unix::{SignalKind, signal};
-            Ok(Self {
-                interrupt: signal(SignalKind::interrupt())?,
-                terminate: signal(SignalKind::terminate())?,
-            })
-        }
-        #[cfg(not(unix))]
-        Ok(Self {})
-    }
-
-    async fn wait(&mut self) -> u8 {
-        #[cfg(unix)]
-        {
-            let Self {
-                interrupt,
-                terminate,
-            } = self;
-            tokio::select! {
-                _ = interrupt.recv() => 130,
-                _ = terminate.recv() => 0,
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            if let Err(error) = tokio::signal::ctrl_c().await {
-                tracing::error!(%error, "could not receive a shutdown signal");
-                return 1;
-            }
-            130
-        }
     }
 }

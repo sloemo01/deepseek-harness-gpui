@@ -7,7 +7,7 @@
 //! from readiness, locale, and waveform state.
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, Bounds, Context, Div, EventEmitter, FocusHandle, Hsla, KeyDownEvent, MouseButton,
+    AnyElement, AnyView, Bounds, Context, Div, EventEmitter, FocusHandle, Hsla, KeyDownEvent, MouseButton,
     Render, SharedString, Stateful, Window, anchored, canvas, deferred, div, fill, point,
     prelude::*, px,
 };
@@ -65,6 +65,9 @@ pub struct VoiceInputView {
     setup_focused: bool,
     /// Draws only the setup modal, for pages that do not show the composer.
     dialog_only: bool,
+    /// The host's own live waveform, drawn between its cancel button and the
+    /// microphone that ends the recording.
+    hosted: Option<AnyView>,
 }
 
 impl VoiceInputView {
@@ -79,7 +82,15 @@ impl VoiceInputView {
             },
             setup_focused: false,
             dialog_only: false,
+            hosted: None,
         }
+    }
+
+    /// Draw the host's `waveform` in the recording row, whose cancel button the
+    /// host draws too.
+    pub fn with_hosted_waveform(mut self, waveform: impl Into<AnyView>) -> Self {
+        self.hosted = Some(waveform.into());
+        self
     }
 
     /// A view that draws only the setup modal, so a page without the composer
@@ -136,18 +147,24 @@ impl EventEmitter<VoiceInputEvent> for VoiceInputView {}
 
 fn trigger_control(
     trigger: &TriggerPresentation,
+    hosted: bool,
     cx: &mut Context<VoiceInputView>,
 ) -> Stateful<Div> {
     let palette = cx.theme().palette;
+    // Hosted: the size of the button that the recording row has in its place.
+    let (width, height, corner) = match hosted {
+        true => (32.0, 32.0, 16.0),
+        false => (trigger.width_px, 28.0, radius::SM),
+    };
     let mut control = div()
         .id("voice-input-trigger")
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .w(px(trigger.width_px))
-        .h(px(28.0))
-        .rounded(px(radius::SM))
+        .w(px(width))
+        .h(px(height))
+        .rounded(px(corner))
         .text_color(palette.alias_label_secondary);
     if trigger.disabled {
         control = control.opacity(0.4);
@@ -297,23 +314,37 @@ fn status_content(
     .into_any_element()
 }
 
-fn capture_row(row: &CaptureRowPresentation, cx: &mut Context<VoiceInputView>) -> Stateful<Div> {
+fn capture_row(
+    row: &CaptureRowPresentation,
+    hosted: Option<&AnyView>,
+    cx: &mut Context<VoiceInputView>,
+) -> Stateful<Div> {
     let palette = cx.theme().palette;
-    let content = match &row.content {
-        CaptureContentPresentation::Waveform { bars, .. } => {
+    // Text that waits for its button keeps the plain row.
+    let waits = matches!(row.trailing_action, Some(CaptureActionPresentation::Insert { .. }));
+    let content = match (&row.content, hosted.filter(|_| !waits)) {
+        // Hosted: the same view says what becomes of the recording.
+        (content, Some(waveform)) => {
+            let mut seat = div().id("voice-input-hosted").flex_1().min_w_0().child(waveform.clone());
+            if let CaptureContentPresentation::Status { title, .. } = content
+                && !title.is_empty()
+            {
+                let label: SharedString = title.clone().into();
+                seat = seat.tooltip(move |_, cx| cx.new(|_| VoiceTextTooltip(label.clone())).into());
+            }
+            seat.into_any_element()
+        }
+        (CaptureContentPresentation::Waveform { bars, .. }, None) => {
             waveform(bars.clone(), palette.alias_label_secondary.into()).into_any_element()
         }
-        CaptureContentPresentation::Status {
-            text,
-            title,
-            ongoing,
-            ..
-        } => status_content(text.clone(), title.clone(), *ongoing, cx),
+        (CaptureContentPresentation::Status { text, title, ongoing, .. }, None) => status_content(text.clone(), title.clone(), *ongoing, cx),
     };
     let mut element = div()
         .id("voice-input-capture-row")
         .w_full()
-        .min_h(px(row.min_height_px))
+        // Hosted: the composer's 32px buttons set the height, so opening
+        // the recording row does not grow the card.
+        .when(hosted.is_none(), |row_el| row_el.min_h(px(row.min_height_px)))
         .flex()
         .items_center()
         .gap(px(row.gap_px))
@@ -323,28 +354,57 @@ fn capture_row(row: &CaptureRowPresentation, cx: &mut Context<VoiceInputView>) -
                 this.emit(VoiceInputEvent::Cancel, cx);
             }
         }))
-        .child(round_icon_button(
-            "voice-input-cancel",
-            "close-outline",
-            14.0,
-            VoiceInputEvent::Cancel,
-            true,
+        // Hosted: the composer's add button turns into the close button.
+        .when(hosted.is_none(), |row| {
+            row.child(round_icon_button(
+                "voice-input-cancel",
+                "close-outline",
+                14.0,
+                VoiceInputEvent::Cancel,
+                true,
+                None,
+                cx,
+            ))
+        })
+        .child(content);
+    if row.trailing_action.is_none() && hosted.is_some() {
+        // The microphone keeps its place, so the waveform does too.
+        element = element.child(round_icon_button(
+            "voice-input-waiting",
+            "microphone-outline",
+            18.0,
+            VoiceInputEvent::Stop,
+            false,
             None,
             cx,
-        ))
-        .child(content);
+        ));
+    }
     if let Some(action) = &row.trailing_action {
         match action {
             CaptureActionPresentation::Stop { .. } => {
-                element = element.child(round_icon_button(
+                let (glyph, size) = match hosted {
+                    Some(_) => ("microphone-outline", 18.0),
+                    None => ("stop-fill", 14.0),
+                };
+                let stop = round_icon_button(
                     "voice-input-stop",
-                    "stop-fill",
-                    14.0,
+                    glyph,
+                    size,
                     VoiceInputEvent::Stop,
                     true,
                     None,
                     cx,
-                ));
+                );
+                // Hosted: the microphone that started the recording, lit while
+                // it listens.
+                let lit: Hsla = palette.alias_brand_primary_new_colorprimary_new_color.into();
+                element = element.child(if hosted.is_some() {
+                    stop.bg(lit.opacity(0.14))
+                        .text_color(lit)
+                        .hover(move |style| style.bg(lit.opacity(0.22)))
+                } else {
+                    stop
+                });
             }
             CaptureActionPresentation::Insert { label } => {
                 element = element.child(
@@ -413,10 +473,12 @@ fn dialog_button(
         .flex()
         .items_center()
         .justify_center()
-        .h(px(32.0))
+        // Oracle `Button` size md: 36px tall, 12px corners, 14px/22px text.
+        .h(px(36.0))
         .px(px(14.0))
-        .rounded(px(radius::SM))
-        .text_size(px(13.0))
+        .rounded(px(12.0))
+        .text_size(px(14.0))
+        .line_height(px(22.0))
         .text_color(ink)
         .bg(fill_color)
         .cursor_pointer()
@@ -487,8 +549,9 @@ fn setup_dialog(
         .max_w_full()
         .flex()
         .flex_col()
-        .gap(px(16.0))
-        .p(px(24.0))
+        .pt(px(22.0))
+        .px(px(24.0))
+        .pb(px(24.0))
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_key_down({
             let details = dialog.details_label.is_some();
@@ -503,14 +566,20 @@ fn setup_dialog(
         .bg(palette.alias_bg_layer_2)
         .text_color(palette.alias_label_primary)
         .child(
+            // Modal `.header`: 28px close button row, 12px below.
             div()
                 .flex()
                 .items_center()
                 .justify_between()
                 .gap(px(8.0))
+                .h(px(28.0))
+                .mb(px(12.0))
                 .child(
+                    // The oracle's title box sits 1px below this row's centre line.
                     div()
                         .flex_1()
+                        .relative()
+                        .top(px(1.0))
                         .text_size(px(16.0))
                         .line_height(px(24.0))
                         .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
@@ -532,11 +601,11 @@ fn setup_dialog(
                 .line_height(px(22.0))
                 .child(dialog.description.clone()),
         )
-        .child(footer)
+        .child(div().mt(px(20.0)).child(footer))
         .into_any_element();
     deferred(
         anchored().position(point(px(0.0), px(0.0))).child(
-            div()
+            dsh_ui_prelude::surface::surface("voice-setup-mask", dsh_ui_prelude::surface::From::Fade, div()
                 .id("voice-setup-modal")
                 .occlude()
                 .w(viewport.width)
@@ -554,7 +623,11 @@ fn setup_dialog(
                         this.emit(VoiceInputEvent::DismissSetup, cx);
                     }
                 }))
-                .child(panel),
+                .child(dsh_ui_prelude::surface::surface(
+                    "voice-setup",
+                    dsh_ui_prelude::surface::From::Center,
+                    panel,
+                ))),
         ),
     )
     .with_priority(2)
@@ -580,7 +653,7 @@ impl Render for VoiceInputView {
                 }
                 let mut root = div().flex_none();
                 if !self.dialog_only {
-                    root = root.child(trigger_control(trigger, cx));
+                    root = root.child(trigger_control(trigger, self.hosted.is_some(), cx));
                 }
                 if trigger.setup_dialog.open {
                     root = root.child(setup_dialog(
@@ -599,7 +672,7 @@ impl Render for VoiceInputView {
             }
             VoiceInputPresentation::Capture(row) => {
                 self.setup_focused = false;
-                capture_row(row, cx).into_any_element()
+                capture_row(row, self.hosted.as_ref(), cx).into_any_element()
             }
         }
     }

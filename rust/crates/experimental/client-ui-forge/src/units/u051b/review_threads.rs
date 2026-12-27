@@ -19,7 +19,7 @@ use crate::units::u044::types::{
     ForgeReviewThread, ForgeThreadId,
 };
 use crate::units::u048a::format::format_ago;
-use crate::units::u048a::review_threads::{ThreadPlace, anchor_range, hunk_excerpt};
+use crate::units::u050c::review_threads::{ThreadPlace, anchor_range, hunk_excerpt};
 
 use super::copy;
 use super::markdown::{self, MarkdownLinkHandler};
@@ -1199,7 +1199,7 @@ impl Render for ThreadCardView {
             ThreadPlace::Line { side, .. } => *side,
             _ => self.thread.side,
         };
-        let original = if self.place == ThreadPlace::Outdated {
+        let original = if matches!(self.place, ThreadPlace::Outdated { .. }) {
             self.thread.original.clone()
         } else {
             None
@@ -1209,17 +1209,10 @@ impl Render for ThreadCardView {
                 side,
                 start_line,
                 end_line,
-            } => Some(anchor_range(
-                *side,
-                &ForgeAnchor {
-                    commit: String::new(),
-                    start_line: *start_line,
-                    end_line: *end_line,
-                },
-            )),
-            _ => original
-                .as_ref()
-                .map(|original| anchor_range(self.thread.side, original)),
+            } => Some(anchor_range(*side, *start_line, *end_line)),
+            _ => original.as_ref().map(|original| {
+                anchor_range(self.thread.side, original.start_line, original.end_line)
+            }),
         };
         let commit = written_on(&self.thread);
         let first = self.thread.comments.first().cloned();
@@ -1285,7 +1278,10 @@ impl Render for ThreadCardView {
             copy::text(
                 &locale,
                 "thread.originally",
-                &[("range", anchor_range(self.thread.side, original))],
+                &[(
+                    "range",
+                    anchor_range(self.thread.side, original.start_line, original.end_line),
+                )],
             )
         } else {
             range
@@ -1340,7 +1336,7 @@ impl Render for ThreadCardView {
                         label.clone()
                     }),
             );
-        if self.place == ThreadPlace::Outdated {
+        if matches!(self.place, ThreadPlace::Outdated { .. }) {
             header = header.child(Self::tag(
                 copy::copy(&locale, "thread.outdatedTag"),
                 true,
@@ -1379,7 +1375,7 @@ impl Render for ThreadCardView {
             header = header.child(self.original_element(&original_commit, cx));
         }
         card = card.child(header);
-        if self.place == ThreadPlace::Outdated
+        if matches!(self.place, ThreadPlace::Outdated { .. })
             && let (Some(hunk), Some(original_anchor)) = (&self.thread.diff_hunk, &original)
         {
             card = card.child(Self::excerpt_element(
@@ -1535,7 +1531,7 @@ impl Render for OutdatedThreadsView {
                 let entity = cx.new(|cx| {
                     ThreadCardView::new(
                         thread.clone(),
-                        ThreadPlace::Outdated,
+                        ThreadPlace::Outdated { lost: false },
                         self.actions.clone(),
                         self.locale.clone(),
                         cx,

@@ -148,8 +148,7 @@ impl AgentLoop {
                 if let Err(error) = &result {
                     services.session.report_turn_error(turn, error);
                 }
-                let closed = result.as_ref().is_err_and(|error| error.session_failed());
-                reservation.finish(progress, closed);
+                reservation.finish(progress);
                 result
             })
             .await
@@ -211,9 +210,8 @@ struct Reservation {
 }
 
 impl Reservation {
-    fn finish(mut self, progress: Progress, closed: bool) {
+    fn finish(mut self, progress: Progress) {
         let mut state = self.state.lock().expect("agent state lock poisoned");
-        state.closed |= closed;
         state.progress = progress;
         state.active = None;
         self.settled = true;

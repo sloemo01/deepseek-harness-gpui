@@ -20,6 +20,9 @@ pub const CONNECTION_FAILED: &str = "the upload connection failed";
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "phase", rename_all = "camelCase")]
 pub enum UploadProgress {
+    Requesting,
+    Waiting,
+    Downloading { received: u64, total: Option<u64> },
     Uploading { fraction: f64 },
     Reading,
     Importing { done: f64, total: f64 },
@@ -41,6 +44,7 @@ impl UploadAnswer {
 /// One decoded answer step: streamed progress, the outcome, or a line that is not valid protocol JSON.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AnswerStep {
+    Account(UploadProgress),
     Progress { done: f64, total: f64 },
     Outcome { outcome: DeepseekChatImportResponse },
     Invalid,
@@ -68,6 +72,8 @@ impl AnswerReader {
             self.parsed = end + 1;
             match parse_line(line) {
                 None => steps.push(AnswerStep::Invalid),
+                Some(DeepseekChatImportLine::Export { waiting }) => steps.push(AnswerStep::Account(if waiting { UploadProgress::Waiting } else { UploadProgress::Requesting })),
+                Some(DeepseekChatImportLine::Download { received, total }) => steps.push(AnswerStep::Account(UploadProgress::Downloading { received, total })),
                 Some(DeepseekChatImportLine::Progress { done, total }) => {
                     steps.push(AnswerStep::Progress { done, total })
                 }
@@ -110,6 +116,7 @@ where
                     self.invalid = true;
                     return true;
                 }
+                AnswerStep::Account(progress) => (self.on_progress)(progress),
                 AnswerStep::Progress { done, total } => {
                     (self.on_progress)(UploadProgress::Importing { done, total })
                 }
@@ -222,6 +229,12 @@ impl NdjsonAnswerParser {
         if decoded.is_empty() {
             return false;
         }
+        // Bound incomplete or hostile responses; a legitimate import only needs
+        // the current line, not a transcript of every download update.
+        if self.text.len().saturating_add(decoded.len()) > 16 * 1024 * 1024 {
+            self.invalid = true;
+            return true;
+        }
         self.text.push_str(&decoded);
         self.take_complete_lines()
     }
@@ -241,6 +254,10 @@ impl NdjsonAnswerParser {
                     self.invalid = true;
                     return true;
                 }
+                AnswerStep::Account(progress) => {
+                    self.progress = Some(progress);
+                    self.progress_revision += 1;
+                }
                 AnswerStep::Progress { done, total } => {
                     self.progress = Some(UploadProgress::Importing { done, total });
                     self.progress_revision += 1;
@@ -248,6 +265,8 @@ impl NdjsonAnswerParser {
                 AnswerStep::Outcome { outcome } => self.host_outcome = Some(outcome),
             }
         }
+        self.text.drain(..self.reader.parsed);
+        self.reader.parsed = 0;
         false
     }
 
@@ -307,7 +326,7 @@ impl UploadCancellation {
         self.inner.cancelled.load(Ordering::SeqCst)
     }
 
-    async fn wait(&self) {
+    pub async fn wait(&self) {
         loop {
             let notified = self.inner.notify.notified();
             if self.is_cancelled() {
@@ -357,55 +376,72 @@ where
     if total == 0 {
         progress(UploadProgress::Reading);
     }
-    let body_cancel = cancellation.clone();
-    let body_progress = progress.clone();
-    let stream = dsh_prelude::futures::stream::unfold(
-        (archive, 0usize, body_progress, body_cancel),
-        move |(bytes, offset, progress, cancel)| async move {
-            if offset >= bytes.len() || cancel.is_cancelled() {
-                return None;
-            }
-            let end = (offset + 64 * 1024).min(bytes.len());
-            if total > 0 {
-                progress(UploadProgress::Uploading {
-                    fraction: end as f64 / total as f64,
-                });
-            }
-            if end == bytes.len() {
-                progress(UploadProgress::Reading);
-            }
-            let chunk = Bytes::copy_from_slice(&bytes[offset..end]);
-            Some((
-                Ok::<Bytes, std::io::Error>(chunk),
-                (bytes, end, progress, cancel),
-            ))
-        },
-    );
+    #[cfg(not(target_arch = "wasm32"))]
+    let body = {
+        let body_cancel = cancellation.clone();
+        let body_progress = progress.clone();
+        let stream = dsh_prelude::futures::stream::unfold(
+            (archive, 0usize, body_progress, body_cancel),
+            move |(bytes, offset, progress, cancel)| async move {
+                if offset >= bytes.len() || cancel.is_cancelled() {
+                    return None;
+                }
+                let end = (offset + 64 * 1024).min(bytes.len());
+                if total > 0 {
+                    progress(UploadProgress::Uploading {
+                        fraction: end as f64 / total as f64,
+                    });
+                }
+                if end == bytes.len() {
+                    progress(UploadProgress::Reading);
+                }
+                let chunk = Bytes::copy_from_slice(&bytes[offset..end]);
+                Some((
+                    Ok::<Bytes, std::io::Error>(chunk),
+                    (bytes, end, progress, cancel),
+                ))
+            },
+        );
+        reqwest::Body::wrap_stream(stream)
+    };
+    // The browser takes the whole body at once and reports no upload progress.
+    #[cfg(target_arch = "wasm32")]
+    let body = {
+        progress(UploadProgress::Reading);
+        archive.as_ref().clone()
+    };
 
     let client = reqwest::Client::new();
-    let request = client
-        .post(url)
-        .header("content-type", "application/octet-stream")
-        .body(reqwest::Body::wrap_stream(stream))
-        .send();
+    let request = client.post(url).header("content-type", "application/octet-stream").body(body);
+    send_import(request, move |step| progress(step), cancellation).await
+}
+
+/// Stream an already-authorized request. A non-success body may contain
+/// unrelated Host diagnostics and must never become an import result.
+pub async fn send_import(
+    request: reqwest::RequestBuilder,
+    progress: impl Fn(UploadProgress),
+    cancellation: UploadCancellation,
+) -> UploadAnswer {
+    if cancellation.is_cancelled() { return UploadAnswer::transport(CANCELLED); }
+    let request = request.send();
     tokio::pin!(request);
     let response = tokio::select! {
         () = cancellation.wait() => return UploadAnswer::transport(CANCELLED),
         response = &mut request => match response {
             Ok(response) => response,
-            Err(error) => {
+            Err(_) => {
                 if cancellation.is_cancelled() {
                     return UploadAnswer::transport(CANCELLED);
                 }
-                return UploadAnswer::transport(error.to_string());
+                return UploadAnswer::transport(CONNECTION_FAILED);
             }
         },
     };
 
     if response.status() != reqwest::StatusCode::OK {
         let status = response.status().as_u16();
-        let text = response.text().await.unwrap_or_default();
-        return UploadAnswer::transport(format!("HTTP {status}: {text}"));
+        return UploadAnswer::transport(format!("HTTP {status}"));
     }
 
     let mut parser = NdjsonAnswerParser::default();
@@ -423,19 +459,19 @@ where
                 let invalid = parser.push_bytes(&bytes);
                 if parser.progress_revision() != reported_progress_revision {
                     reported_progress_revision = parser.progress_revision();
-                    if let Some(UploadProgress::Importing { done, total }) = parser.progress {
-                        progress(UploadProgress::Importing { done, total });
+                    if let Some(step) = parser.progress {
+                        progress(step);
                     }
                 }
                 if invalid {
                     return parser.finish();
                 }
             }
-            Err(error) => {
+            Err(_) => {
                 if cancellation.is_cancelled() {
                     return UploadAnswer::transport(CANCELLED);
                 }
-                return UploadAnswer::transport(error.to_string());
+                return UploadAnswer::transport(CONNECTION_FAILED);
             }
         }
     }
@@ -530,5 +566,28 @@ mod tests {
             upload_url("https://example.test/base/", "space id/⧉").unwrap(),
             "https://example.test/base/api/deepseek-chat-import/archive?workspaceId=space+id%2F%E2%A7%89"
         );
+    }
+
+    #[test]
+    fn export_and_download_progress_do_not_imply_success() {
+        let mut parser = NdjsonAnswerParser::default();
+        for (line, expected) in [
+            (r#"{"type":"export","state":"requesting"}"#, UploadProgress::Requesting),
+            (r#"{"type":"export","state":"waiting"}"#, UploadProgress::Waiting),
+            (r#"{"type":"download","received":8,"total":null}"#, UploadProgress::Downloading { received: 8, total: None }),
+            (r#"{"type":"download","received":20,"total":40}"#, UploadProgress::Downloading { received: 20, total: Some(40) }),
+        ] {
+            assert!(!parser.push_line(line));
+            assert_eq!(parser.progress, Some(expected));
+            assert!(parser.text.is_empty());
+        }
+        assert_eq!(parser.finish(), UploadAnswer::transport(MISSING_RESULT));
+    }
+
+    #[test]
+    fn malformed_export_stage_cannot_report_success() {
+        let mut parser = NdjsonAnswerParser::default();
+        assert!(parser.push_line(r#"{"type":"export","state":"done"}"#));
+        assert_eq!(parser.finish(), UploadAnswer::transport(INVALID_ANSWER));
     }
 }

@@ -151,16 +151,20 @@ impl Default for TeamServiceConfig {
 }
 
 /// Input for creating one shared task.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateTeamTaskRequest {
     pub subject: String,
     pub description: String,
+    #[serde(default)]
     pub blocked_by: Vec<TeamTaskId>,
+    #[serde(default)]
     pub write_scopes: Vec<String>,
 }
 
 /// Supported task mutation actions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TeamTaskAction {
     Claim,
     Release,
@@ -173,7 +177,8 @@ pub enum TeamTaskAction {
 }
 
 /// Compare-and-set mutation of one shared task.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateTeamTaskRequest {
     pub task_id: TeamTaskId,
     pub expected_revision: u64,

@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use super::pi::{PiAssistantContent, PiAssistantMessage, PiContext, PiMessage};
 
 pub const PREFIX_BOUND_API: &str = "anthropic-messages";
-pub const DIGEST_SEED: &str = "dsh-llm-pi-ai/prefix-binding/v1";
+pub const DIGEST_SEED: &str = "dsh-llm-pi-ai/prefix-binding/v2";
 
 /// Recorded request-prefix digests of reconstructed assistant messages.
 ///
@@ -48,14 +48,31 @@ impl PrefixDigests {
     }
 }
 
+/// JavaScript writes a whole number without a fraction.
+fn as_javascript_writes(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            let whole = number.as_f64().filter(|n| number.is_f64() && n.fract() == 0.0 && n.abs() < 9e15);
+            if let Some(whole) = whole {
+                *value = json!(whole as i64);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(as_javascript_writes),
+        Value::Object(fields) => fields.values_mut().for_each(as_javascript_writes),
+        _ => {}
+    }
+}
+
 /// Hash one JSON value into the digest chain using the exact input bytes of
 /// JavaScript's UTF-8 JSON serialization.
 pub fn chain(previous: &str, value: &Value) -> String {
+    let mut value = value.clone();
+    as_javascript_writes(&mut value);
     let mut hasher = Sha256::new();
     hasher.update(previous.as_bytes());
     hasher.update([0]);
     hasher.update(
-        serde_json::to_string(value)
+        serde_json::to_string(&value)
             .unwrap_or_else(|_| "null".into())
             .as_bytes(),
     );
@@ -251,5 +268,36 @@ mod tests {
         };
         assert!(assistant.content.is_empty());
         assert!(bound.digest.is_some());
+    }
+
+    /// Recorded from rc.4's own `prefix-binding.ts`.
+    #[test]
+    fn digests_are_the_original_ones() {
+        let context: PiContext = serde_json::from_value(json!({
+            "systemPrompt": "Be brief \u{2013} \u{e9}.",
+            "tools": [{ "name": "look", "description": "Looks", "parameters": {
+                "type": "object", "properties": { "depth": { "type": "number", "maximum": 1.5 } } } }],
+            "messages": [
+                { "role": "user", "content": [{ "type": "text", "text": "hi" }], "timestamp": 0 },
+                { "role": "assistant", "content": [
+                    { "type": "thinking", "thinking": "hm", "thinkingSignature": "sig" },
+                    { "type": "toolCall", "id": "t1", "name": "look", "arguments": { "depth": 1 } },
+                ], "api": "anthropic-messages", "provider": "p", "model": "m", "usage": PiUsage::zero(),
+                    "stopReason": "toolUse", "timestamp": 0 },
+                { "role": "toolResult", "toolCallId": "t1", "toolName": "look",
+                    "content": [{ "type": "text", "text": "seen" }], "isError": false, "timestamp": 0 },
+            ],
+        }))
+        .unwrap();
+        let digest = |context: &PiContext, known: &PrefixDigests| {
+            bind_thinking_to_prefix(context, PREFIX_BOUND_API, known, false, |_| {}).digest.unwrap()
+        };
+        let mut known = PrefixDigests::default();
+        let first = digest(&PiContext { messages: context.messages[..1].to_vec(), ..context.clone() }, &known);
+        assert_eq!(first, "8f9f41664169b41c2988f63cc4b3a0922d00091f1c3c0bd79ad26bdc37662dec");
+        assert_eq!(digest(&context, &known), "073736572b65d265ee53fcda8d34e38e10f7ac3106575f1db71278f62c4e8148");
+        let PiMessage::Assistant(assistant) = &context.messages[1] else { panic!() };
+        known.set(assistant, first);
+        assert_eq!(digest(&context, &known), "32a911a114aa71a2951b44d93dd3d4502a0fc7a1a2362da723295d05ae220cce");
     }
 }

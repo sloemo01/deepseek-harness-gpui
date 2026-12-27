@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
@@ -386,17 +386,16 @@ fn approval_state_dot(answered: bool, id: impl Into<gpui::ElementId>, cx: &App) 
         id.into(),
         Animation::new(Duration::from_millis(1500)).repeat(),
         move |element, _delta| {
-            let elapsed = approval_spinner_epoch().elapsed().as_secs_f32() % 1.5;
-            progress.set(elapsed / 1.5);
+            progress.set(gpui::cycle_at(approval_spinner_epoch(), Duration::from_millis(1500)));
             element
         },
     )
     .into_any_element()
 }
 
-fn approval_spinner_epoch() -> Instant {
-    static EPOCH: OnceLock<Instant> = OnceLock::new();
-    *EPOCH.get_or_init(Instant::now)
+fn approval_spinner_epoch() -> gpui::Instant {
+    static EPOCH: OnceLock<gpui::Instant> = OnceLock::new();
+    *EPOCH.get_or_init(gpui::Instant::now)
 }
 
 fn approval_circle_point(
@@ -593,6 +592,7 @@ impl Render for WarningTooltip {
             .overflow_y_scroll()
             .p(px(24.0))
             .rounded(px(radius::LG))
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.menu_surface_fill)
             .shadow(cx.theme().elevation_panel(stroke))
             .text_color(p.alias_label_secondary)

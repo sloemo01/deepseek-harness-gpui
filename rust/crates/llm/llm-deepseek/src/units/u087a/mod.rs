@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use dsh_llm_llm::units::u085a::*;
 use dsh_llm_llm::units::u085b::types as canonical_types;
+use dsh_llm_llm::units::u085c::model_fetch::send_model_request;
 use dsh_llm_llm::units::u085c as canonical_runtime;
 
 use crate::units::u087b::types::{BoxFutureSend, DeepSeekRequestAuth};
@@ -29,6 +30,33 @@ pub const DEFAULT_INLINE_IMAGE_OFFLOAD_BYTE_QUANTUM: u64 = 10 * 1024 * 1024;
 pub const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM: u64 = 20;
 pub const MESSAGES_FILES_BETA: &str = "files-api-2025-04-14";
 pub const MESSAGES_TOOL_CHANGES_BETA: &str = "mid-conversation-tool-changes-2026-07-01";
+
+/// Session data is never delegated to a fetch interceptor or a custom endpoint.
+/// Use the very same parsed URL as the transport, not a provider label or base
+/// string. A Host override would also invalidate that destination decision.
+fn session_log_destination(url: &reqwest::Url, intercepted: bool, host_override: bool) -> bool {
+    if intercepted || host_override || url.scheme() != "https" || url.port_or_known_default() != Some(443)
+        || !url.username().is_empty() || url.password().is_some()
+    {
+        return false;
+    }
+    let Some(domain) = url.domain() else { return false };
+    let host = domain.strip_suffix('.').unwrap_or(domain);
+    (host == "deepseek.com" || host.ends_with(".deepseek.com"))
+        && host.len() <= 253
+        && host.split('.').all(|label| {
+            (1..=63).contains(&label.len()) && !label.starts_with('-') && !label.ends_with('-')
+                && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
+
+/// A 307/308 can replay a POST body to a different origin. Never fall back to
+/// the ordinary redirect-following client when a log is present.
+fn session_log_client() -> Option<&'static reqwest::Client> {
+    static CLIENT: std::sync::OnceLock<Option<reqwest::Client>> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none()).build().ok()).as_ref()
+}
 
 /// Resolve the API root without duplicating an explicit provider version path.
 pub fn messages_api_root(base_url: &str) -> String {
@@ -282,12 +310,15 @@ pub fn serialize_messages(
 
 /// Serialize the exact DeepSeek Messages request body. Images must already be resolved to
 /// request versions; file-referenced ids are optional per attachment. The algorithm preserves
-/// in-history system/tool updates, coalesces adjacent same-role turns, and validates immediate
-/// tool-result pairing.
+/// tool updates, coalesces adjacent same-role turns, and validates immediate tool-result
+/// pairing. A system text after the first turn keeps its place only for a model that takes it
+/// there (`in_history`); for others it joins the leading `system` field.
 pub fn serialize_messages_request_body(
     options: &GenerateOptions,
     images: &HashMap<String, RequestImageAttachment>,
     file_ids: Option<&HashMap<String, String>>,
+    access: Option<&crate::units::u087b::types::ImageAttachmentAccessResolver>,
+    in_history: bool,
 ) -> Result<Value, LlmError> {
     fn unsupported(message: impl Into<String>) -> LlmError {
         LlmError::new(message, "UNSUPPORTED_CONTENT")
@@ -325,7 +356,14 @@ pub fn serialize_messages_request_body(
                         ));
                     }
                     let file_id = file_id.flatten();
-                    out.push(json!({"type":"text","text":request_image_handle_text(attachment, version.width, version.height, None)}));
+                    let access = access.and_then(|resolve| resolve(attachment));
+                    let handle = request_image_handle_text(
+                        attachment,
+                        version.width,
+                        version.height,
+                        access.as_ref().map(|access| access.readonly_path.as_str()),
+                    );
+                    out.push(json!({"type":"text","text":handle}));
                     if let Some(file_id) = file_id {
                         out.push(
                             json!({"type":"image","source":{"type":"file","file_id":file_id}}),
@@ -418,7 +456,7 @@ pub fn serialize_messages_request_body(
             if text.is_empty() {
                 continue;
             }
-            if !messages.is_empty() {
+            if in_history && !messages.is_empty() {
                 system_updates
                     .push(json!({"role":"system","content":[{"type":"text","text":text}]}))
             } else {
@@ -620,10 +658,21 @@ pub fn serialize_messages_request_body(
     Ok(Value::Object(body))
 }
 
+/// Whether a serialized request carries `tool_addition` or `tool_removal`.
+fn changes_tools(body: &Value) -> bool {
+    body["messages"].as_array().is_some_and(|messages| {
+        messages
+            .iter()
+            .filter_map(|message| message["content"].as_array())
+            .flatten()
+            .any(|block| matches!(block["type"].as_str(), Some("tool_addition" | "tool_removal")))
+    })
+}
+
 /// Serialize one request without Files API reuse. Inline image versions must be supplied by
 /// the caller when retained image blocks are present.
 pub fn serialize_request_body(options: &GenerateOptions) -> Result<Value, LlmError> {
-    serialize_messages_request_body(options, &HashMap::new(), None)
+    serialize_messages_request_body(options, &HashMap::new(), None, None, true)
 }
 
 /// Translate one DeepSeek/OpenAI-compatible streaming JSON chunk into canonical chunks.
@@ -1227,6 +1276,16 @@ pub struct DeepSeekAdapter {
     pub client: reqwest::Client,
     /// Request-body extension contributor, applied to every request.
     pub prepare_extensions: Option<crate::units::u087b::types::PrepareExtensions>,
+    /// Connection facts and stored pictures of the bound route; without them a
+    /// request containing a picture fails.
+    pub image_input: Option<RouteImageInput>,
+}
+
+/// What one route generation needs to send pictures.
+#[derive(Clone)]
+pub struct RouteImageInput {
+    pub connection: crate::units::u087b::types::DeepSeekConnectionOptions,
+    pub images: Option<crate::units::u087b::images::DeepSeekImages>,
 }
 
 impl DeepSeekAdapter {
@@ -1250,10 +1309,10 @@ impl DeepSeekAdapter {
                 native_auth: None,
                 error: None,
             }],
-            user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
-                .into(),
+            user_agent: dsh_llm_llm::units::u085a::harness_user_agent(),
             client: reqwest::Client::new(),
             prepare_extensions: None,
+            image_input: None,
         }
     }
 }
@@ -1384,8 +1443,26 @@ impl LlmAdapter for DeepSeekAdapter {
 
     async fn stream(
         &self,
-        options: GenerateOptions,
+        mut options: GenerateOptions,
     ) -> Result<BoxStream<'static, StreamChunk>, LlmError> {
+        let image_input = match &self.image_input {
+            Some(RouteImageInput { connection, images }) => {
+                let prepared = crate::units::u087b::images::prepare_images(
+                    &options,
+                    connection,
+                    images.as_ref(),
+                )
+                .await?;
+                options.messages = prepared.messages;
+                let access = images.as_ref().map(|images| images.access.clone());
+                let in_history = connection.models.iter().any(|model| {
+                    model.id == options.model
+                        && model.system_prompt_update.as_deref() == Some("in-history")
+                });
+                Some((access, prepared.versions, in_history))
+            }
+            None => None,
+        };
         // Credential resolution mirrors the oracle's adapter: the route plugin's
         // `resolveAuth` releases request headers for this exact connection, or
         // nothing, which fails as the route's missing-credential diagnostic.
@@ -1428,17 +1505,49 @@ impl LlmAdapter for DeepSeekAdapter {
                 None => error,
             }
         }
-        let body = serialize_request_body(&options)?;
-        let prepared_extensions = match &self.prepare_extensions {
+        let body = match &image_input {
+            Some((access, versions, in_history)) => serialize_messages_request_body(
+                &options,
+                versions,
+                None,
+                access.as_ref(),
+                *in_history,
+            )?,
+            None => serialize_request_body(&options)?,
+        };
+        let root = messages_api_root(&self.base_url);
+        let url = reqwest::Url::parse(&format!("{root}/messages"))
+            .map_err(|_| LlmError::new("Invalid Messages endpoint", "INVALID_REQUEST"))?;
+        let intercepted = dsh_llm_llm::units::u085c::model_fetch::current_scope_id().is_some();
+        let host_override = released.as_ref().is_some_and(|auth| {
+            auth.headers.keys().any(|name| name.eq_ignore_ascii_case("host"))
+        });
+        let log_client = if self.prepare_extensions.is_some()
+            && session_log_destination(&url, intercepted, host_override)
+        {
+            session_log_client()
+        } else {
+            None
+        };
+        if options.signal.as_ref().is_some_and(|signal| signal.is_cancelled()) {
+            return Err(caller_abort_error());
+        }
+        if revoked.as_ref().is_some_and(|signal| signal.is_cancelled()) {
+            return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
+        }
+        let mut prepared_extensions = match &self.prepare_extensions {
             Some(prepare) => Some(
                 crate::units::u087b::request_extensions::prepare_request_extensions(
                     body.clone(),
                     crate::units::u087b::request_extensions::ExtensionCallOptions {
+                        session_log_allowed: log_client.is_some(),
+                        hostname: url.host_str().unwrap_or_default().to_owned(),
                         provider: options.provider.clone(),
                         model: options.model.clone(),
                         purpose: options.purpose.clone(),
                         session_id: options.session_id.clone(),
-                        signal: None,
+                        signal: options.signal.clone(),
+                        revoked: revoked.clone(),
                     },
                     prepare.clone(),
                     |_, _| {},
@@ -1448,14 +1557,19 @@ impl LlmAdapter for DeepSeekAdapter {
             ),
             None => None,
         };
-        let root = messages_api_root(&self.base_url);
-        let url = format!("{root}/messages");
-        let mut request = self
-            .client
+        let client = if prepared_extensions.as_ref().is_some_and(|p| p.carries_session_log) {
+            log_client.ok_or_else(|| LlmError::new("Invalid session log transport", "REQUEST_EXTENSION"))?
+        } else {
+            &self.client
+        };
+        let mut request = client
             .post(url)
             .header(reqwest::header::USER_AGENT, &self.user_agent)
             .header(reqwest::header::ACCEPT, "text/event-stream")
             .header("anthropic-version", "2023-06-01");
+        if changes_tools(&body) {
+            request = request.header("anthropic-beta", MESSAGES_TOOL_CHANGES_BETA);
+        }
         if let Some(auth) = &released {
             for (name, value) in &auth.headers {
                 request = request.header(name.as_str(), value.as_str());
@@ -1477,24 +1591,21 @@ impl LlmAdapter for DeepSeekAdapter {
             return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
         }
         let response = tokio::select! {
-            response = async {
-                match &prepared_extensions {
-                    Some(prepared) => request
-                        .header(reqwest::header::CONTENT_TYPE, "application/json")
-                        .body(prepared.payload.clone())
-                        .send()
-                        .await,
-                    None => request.json(&body).send().await,
-                }
-            } => response,
+            biased;
             _ = wait_cancellation(options.signal.clone()) => {
                 return Err(caller_abort_error());
             }
             _ = wait_cancellation(revoked.clone()) => {
-                return Err(
-                    map_request_error(credential_withdrawal_error(), &on_request_error).await,
-                );
+                return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
             }
+            response = async {
+                match prepared_extensions.as_mut().and_then(|p| p.take_for_send()) {
+                    Some(payload) => send_model_request(
+                        request.header(reqwest::header::CONTENT_TYPE, "application/json").body(payload),
+                    ).await,
+                    None => send_model_request(request.json(&body)).await,
+                }
+            } => response,
         };
         let response = match response {
             Ok(response) => response,
@@ -1619,7 +1730,7 @@ impl LlmAdapter for DeepSeekAdapter {
                             yield retag(chunk);
                         }
                         if !emitted_finish {
-                            yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek stream closed before finish", "STREAM_CLOSED") }, replay_state: None };
+                            yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek Messages stream ended before message_stop", "STREAM_CLOSED") }, replay_state: None };
                         }
                     }
                     Err(error) => yield StreamChunk::Finish { reason: FinishReason::Error { failure: error.failure }, replay_state: None },
@@ -1921,6 +2032,36 @@ impl dsh_cordis::Plugin for DeepSeekProviderPlugin {
 mod tests {
     use super::*;
 
+    #[test]
+    fn session_log_uses_canonical_destination_not_provider_or_path() {
+        for (base, allowed) in [
+            ("https://deepseek.com", true),
+            ("https://API.DeepSeek.com.:443/v1", true),
+            ("https://a.b.deepseek.com", true),
+            ("https://notdeepseek.com", false),
+            ("https://deepseek.com.invalid", false),
+            ("https://example.invalid/deepseek.com", false),
+            ("https://api.deepseek.com@other.invalid", false),
+            ("https://fixture@api.deepseek.com", false),
+            ("https://api.deepseek.com..", false),
+            ("https://.deepseek.com", false),
+            ("https://127.0.0.1", false),
+            ("http://api.deepseek.com", false),
+            ("https://api.deepseek.com:8443", false),
+        ] {
+            let url = reqwest::Url::parse(&format!("{}/messages", messages_api_root(base))).unwrap();
+            assert_eq!(session_log_destination(&url, false, false), allowed, "{base}");
+            assert!(!session_log_destination(&url, true, false));
+            assert!(!session_log_destination(&url, false, true));
+        }
+    }
+
+    #[test]
+    fn native_release_default_provider_attribution() {
+        let adapter = DeepSeekAdapter::new(Arc::new(|| None));
+        assert_eq!(adapter.user_agent.split_whitespace().next(), Some("deepseek-harness/0.3.0-rc.4"));
+    }
+
     #[tokio::test]
     async fn canonical_catalog_fixture_lists_official_models() {
         let adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
@@ -2017,6 +2158,29 @@ mod tests {
         );
     }
 
+    /// DeepSeek-V4-Pro takes system text only ahead of the conversation, so a
+    /// switch to it in a running chat extends the `system` field.
+    #[test]
+    fn a_later_system_text_stays_in_history_only_where_the_model_takes_it() {
+        let mut options = credential_test_options();
+        let system = |text: &str| {
+            RequestMessage::Message(dsh_llm_llm::units::u085b::message::create_system_message(text))
+        };
+        let user = options.messages.remove(0);
+        options.messages = vec![system("be brief"), user, system("you are Pro")];
+        let text = |text: &str| json!([{ "type": "text", "text": text }]);
+        let body = |in_history| {
+            serialize_messages_request_body(&options, &HashMap::new(), None, None, in_history).unwrap()
+        };
+        let user = json!({ "role": "user", "content": text("hello") });
+        let flash = body(true);
+        assert_eq!(flash["system"], "be brief");
+        assert_eq!(flash["messages"], json!([user, { "role": "system", "content": text("you are Pro") }]));
+        let pro = body(false);
+        assert_eq!(pro["system"], "be brief\n\nyou are Pro");
+        assert_eq!(pro["messages"], json!([user]));
+    }
+
     fn credential_test_options() -> GenerateOptions {
         GenerateOptions {
             provider: PROVIDER_ID.into(),
@@ -2034,6 +2198,142 @@ mod tests {
             signal: None,
             session_id: None,
             purpose: None,
+        }
+    }
+
+    /// Worker bridge whose `llm/stream` listener answers the provider request
+    /// with one SSE chunk, recording what was sent.
+    struct ListenerBridge {
+        sent: std::sync::Mutex<Vec<Value>>,
+        body: &'static [u8],
+        drained: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait]
+    impl dsh_cordis::js_bridge::JsBridge for ListenerBridge {
+        fn backend_name(&self) -> &'static str {
+            "listener"
+        }
+        async fn dispose_plugin(
+            &self,
+            _: &str,
+        ) -> Result<dsh_cordis::js_bridge::JsDisposeReport, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            Ok(Default::default())
+        }
+        async fn shutdown(&self) -> Result<(), dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(())
+        }
+        async fn eval_expression(
+            &self,
+            _: &str,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("model fetch test bridge")
+        }
+        async fn inspect_plugin(
+            &self,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<dsh_cordis::js_bridge::JsPluginMetadata, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            unreachable!("model fetch test bridge")
+        }
+        async fn activate_plugin(
+            &self,
+            _: &dsh_cordis::js_bridge::JsPluginSpec,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("model fetch test bridge")
+        }
+        async fn invoke_model_fetch(
+            &self,
+            operation: &str,
+            payload: Value,
+        ) -> Result<Value, dsh_cordis::js_bridge::JsBridgeError> {
+            use base64::Engine;
+            Ok(match operation {
+                "begin" => json!({ "scopeId": "scope" }),
+                "send" => {
+                    self.sent.lock().unwrap().push(payload["request"].clone());
+                    json!({ "status": 200, "headers": [["content-type", "text/event-stream"]] })
+                }
+                "next" if !self.drained.swap(true, std::sync::atomic::Ordering::SeqCst) => json!({
+                    "done": false,
+                    "chunkBase64": base64::engine::general_purpose::STANDARD.encode(self.body),
+                }),
+                "next" => json!({ "done": true }),
+                _ => json!({}),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_go_through_js_llm_stream_listeners_when_present() {
+        let bridge = Arc::new(ListenerBridge {
+            sent: Default::default(),
+            body: b"data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"hello\"}}\n\n",
+            drained: Default::default(),
+        });
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+        adapter.base_url = "http://deepseek.invalid".into();
+        let dyn_bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> = bridge.clone();
+        let first = dsh_llm_llm::units::u085c::model_fetch::with_model_fetch_listeners(
+            &dyn_bridge,
+            json!({ "sessionId": "s-1" }),
+            async {
+                let mut stream = <DeepSeekAdapter as LlmAdapter>::stream(&adapter, credential_test_options())
+                    .await
+                    .unwrap();
+                stream.next().await
+            },
+        )
+        .await;
+        assert!(matches!(first, Some(StreamChunk::BlockStart { .. })), "{first:?}");
+        let sent = bridge.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["url"], "http://deepseek.invalid/v1/messages");
+        assert_eq!(sent[0]["method"], "POST");
+    }
+
+    /// The original calls this opt-in required for `tool_addition` and
+    /// `tool_removal`, and sends it with them only.
+    #[tokio::test]
+    async fn a_request_that_changes_tools_opts_in_to_it() {
+        use tokio::io::AsyncReadExt;
+
+        let change = |kind: &str| {
+            serde_json::from_value(json!({
+                "role": "developer", "id": "m", "source": { "kind": "tool-registry" },
+                "content": [{ "type": kind, "toolName": "read" }],
+            }))
+            .unwrap()
+        };
+        for (update, expected) in [
+            (None, false),
+            (Some(change("tool-addition")), true),
+            (Some(change("tool-removal")), true),
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+            adapter.base_url = format!("http://{}", listener.local_addr().unwrap());
+            let mut options = credential_test_options();
+            options.messages.extend(update);
+            let request = tokio::spawn(async move {
+                <DeepSeekAdapter as LlmAdapter>::stream(&adapter, options).await.map(|_| ())
+            });
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                assert_ne!(read, 0);
+                received.extend_from_slice(&buffer[..read]);
+            }
+            let head = String::from_utf8_lossy(&received).to_lowercase();
+            let opted_in = head.contains(&format!("anthropic-beta: {MESSAGES_TOOL_CHANGES_BETA}\r\n"));
+            assert_eq!(opted_in, expected, "{head}");
+            request.abort();
         }
     }
 

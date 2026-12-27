@@ -113,7 +113,7 @@ pub use environment::{
     scrubbed_parent_env, sensitive_env_name, terminal_child_environment,
     terminal_environment_selection,
 };
-pub use output::{CollectedOutput, CollectorRead, OutputCollector, SpillOptions};
+pub use output::{CollectedOutput, CollectorRead, OutputCollector, SpillOptions, process_spill_dir};
 pub use process_inspector::{
     GroupLiveMember, ProcStat, ProcessIdentity, ProcessRow, ProcessSnapshot,
     linux_process_group_live_member, parse_proc_stat, parse_syscall, process_tree, quiescent,

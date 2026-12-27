@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture.lazy-service-map",
+  "status": "proposal",
+  "revision": "fixture",
+  "title": "Fixture map",
+  "description": "Minimal fixture used by validation tests.",
+  "activation": {
+    "mode": "proposal-only",
+    "runtimeIntegration": false,
+    "doNotUseForRuntimeDecisions": true
+  },
+  "sourceAudit": {
+    "auditedAt": "2026-12-09",
+    "primarySource": "fixture",
+    "snapshotOracle": "fixture",
+    "note": "fixture"
+  },
+  "semantics": {
+    "replayable": "replayable fixture semantics",
+    "resident": "resident fixture semantics",
+    "residentOnUse": "resident-on-use fixture semantics",
+    "unavailable": "unavailable fixture semantics"
+  },
+  "defaults": {
+    "unknownService": "unavailable",
+    "unknownMethod": "resident",
+    "observedActivationEscape": "promote-to-resident",
+    "recordingInvalidation": [
+      "plugin-version",
+      "plugin-config",
+      "loader-row",
+      "dsh-version",
+      "map-schema-version"
+    ]
+  },
+  "services": [
+    {
+      "service": "ctx",
+      "projection": "core-context",
+      "methods": [
+        {
+          "method": "provide",
+          "disposition": "resident",
+          "rationale": "publishes a live service",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "tools",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "replayable",
+          "replay": {
+            "capture": "registration",
+            "requires": [
+              "global",
+              "unconditional",
+              "no-when",
+              "no-routing-key"
+            ],
+            "onConstraintViolation": "resident"
+          },
+          "rationale": "pure global unconditional registration",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "subprocess",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "spawn",
+          "disposition": "resident",
+          "rationale": "starts a process",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "agents",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "list",
+          "disposition": "resident-on-use",
+          "rationale": "reads live agents",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "sessionController",
+      "projection": "unprojected",
+      "methods": [
+        {
+          "method": "*",
+          "disposition": "unavailable",
+          "rationale": "no worker projection",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "tools",
+      "projection": "projected",
+      "methods": [
+        {
+          "method": "register",
+          "disposition": "replayable",
+          "replay": {
+            "capture": "registration",
+            "requires": [
+              "global",
+              "unconditional",
+              "no-when",
+              "no-routing-key"
+            ],
+            "onConstraintViolation": "resident"
+          },
+          "rationale": "pure global unconditional registration",
+          "evidence": [
+            "fixture"
+          ]
+        }
+      ]
+    }
+  ]
+}

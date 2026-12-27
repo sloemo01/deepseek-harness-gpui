@@ -9,7 +9,7 @@ use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 
 use dsh_core_agent::{Agent, Cancellation};
 use dsh_core_scope::units::u041a::ScopeKey;
@@ -515,11 +515,26 @@ pub struct ToolRunContext {
     signal: Arc<Mutex<ToolSignal>>,
     pub(crate) caller_signal: ToolSignal,
     pub(crate) body_invoked: Arc<AtomicBool>,
+    body: Arc<Mutex<BodyRun>>,
     deferred_contexts: Arc<Mutex<Vec<UserMessage>>>,
     concluded: Arc<AtomicBool>,
     pub(crate) content_finalizer: Arc<Mutex<Option<Arc<FinalizeContentFn>>>>,
     pub(crate) content_projector: Arc<Mutex<Option<Arc<ProjectContentFn>>>>,
 }
+
+/// What a wrapper that runs the tool body itself chooses for it.
+#[derive(Default)]
+pub(crate) struct BodyRun {
+    /// Other arguments than the call's.
+    pub(crate) arguments: Option<Value>,
+    /// Whether the wrapper alone cancels the body.
+    pub(crate) own_signal: bool,
+}
+
+type SharedCall = (Weak<Mutex<Vec<UserMessage>>>, Weak<AtomicBool>);
+
+/// Calls whose exec object a plugin may hold; see [`ToolRunContext::share`].
+static SHARED: LazyLock<Mutex<HashMap<ToolExecutionToken, SharedCall>>> = LazyLock::new(Mutex::default);
 
 impl ToolRunContext {
     pub(crate) fn from_input(input: &ToolExecutionInput, token: ToolExecutionToken) -> Self {
@@ -539,6 +554,7 @@ impl ToolRunContext {
             signal: Arc::new(Mutex::new(input.signal.clone())),
             caller_signal: input.signal.clone(),
             body_invoked: Arc::new(AtomicBool::new(false)),
+            body: Arc::default(),
             deferred_contexts: Arc::new(Mutex::new(Vec::new())),
             concluded: Arc::new(AtomicBool::new(false)),
             content_finalizer: Arc::new(Mutex::new(None)),
@@ -554,11 +570,48 @@ impl ToolRunContext {
         *self.signal.lock().expect("tool signal poisoned") = signal;
     }
 
+    /// How an around-dispatch wrapper runs the body. The call, its log and its
+    /// rendering keep [`Self::arguments`].
+    pub(crate) fn set_body(&self, body: BodyRun) {
+        *self.body.lock().expect("body run poisoned") = body;
+    }
+
+    pub(crate) fn body_arguments(&self) -> Value {
+        let chosen = self.body.lock().expect("body run poisoned").arguments.clone();
+        chosen.unwrap_or_else(|| self.arguments.clone())
+    }
+
+    pub(crate) fn body_owns_signal(&self) -> bool {
+        self.body.lock().expect("body run poisoned").own_signal
+    }
+
     pub fn defer_context(&self, context: UserMessage) {
         self.deferred_contexts
             .lock()
             .expect("deferred contexts poisoned")
             .push(context);
+    }
+
+    /// Let plugins that hold this call's exec object defer contexts and
+    /// conclude the Turn by its token, for as long as the call is alive.
+    pub fn share(&self) {
+        let mut shared = SHARED.lock().expect("shared tool calls poisoned");
+        shared.retain(|_, (contexts, _)| contexts.strong_count() > 0);
+        shared.insert(self.token, (Arc::downgrade(&self.deferred_contexts), Arc::downgrade(&self.concluded)));
+    }
+
+    pub fn defer_shared(token: ToolExecutionToken, context: UserMessage) {
+        let shared = SHARED.lock().expect("shared tool calls poisoned");
+        if let Some(contexts) = shared.get(&token).and_then(|(contexts, _)| contexts.upgrade()) {
+            contexts.lock().expect("deferred contexts poisoned").push(context);
+        }
+    }
+
+    pub fn conclude_shared(token: ToolExecutionToken) {
+        let shared = SHARED.lock().expect("shared tool calls poisoned");
+        if let Some(concluded) = shared.get(&token).and_then(|(_, concluded)| concluded.upgrade()) {
+            concluded.store(true, Ordering::SeqCst);
+        }
     }
 
     pub(crate) fn deferred_contexts(&self) -> Vec<UserMessage> {
@@ -760,6 +813,29 @@ pub enum ApprovalOutcome {
 mod tests {
     use super::*;
     use dsh_core_agent::{CancelCause, CancelSource};
+
+    #[test]
+    fn a_shared_call_takes_contexts_until_it_is_gone() {
+        let token = 987_654_321;
+        let input = ToolExecutionInput::root("call", "tool", Value::Null, ToolSignal::new());
+        let exec = ToolRunContext::from_input(&input, token);
+        let defer = || ToolRunContext::defer_shared(token, UserMessage::new(
+            "later".into(),
+            vec![ContentBlock::text_block("later")],
+            dsh_llm_llm::units::u085b::MessageSource::user(),
+        ));
+        defer();
+        assert!(exec.deferred_contexts().is_empty(), "the call was not shared yet");
+        exec.share();
+        defer();
+        assert_eq!(exec.deferred_contexts().len(), 1);
+        assert!(!exec.concluded.load(Ordering::SeqCst));
+        ToolRunContext::conclude_shared(token);
+        assert!(exec.concluded.load(Ordering::SeqCst));
+        drop(exec);
+        defer();
+        ToolRunContext::conclude_shared(token);
+    }
 
     #[test]
     fn linked_signal_observes_cancellation_without_a_forwarding_task() {

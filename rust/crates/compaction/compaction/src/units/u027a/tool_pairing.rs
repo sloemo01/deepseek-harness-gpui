@@ -299,7 +299,7 @@ mod tests {
             kind: kind.to_owned(),
             seq,
             time: 0,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

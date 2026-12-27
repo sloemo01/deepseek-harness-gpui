@@ -13,3 +13,6 @@ tokio = { workspace = true }
 dsh-ptc-runtime-ptc-runtime = { path = "../ptc-runtime" }
 dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }

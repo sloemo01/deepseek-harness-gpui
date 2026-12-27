@@ -5,6 +5,12 @@
 
 /// `zh` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_ZH: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "登录链接"),
+    ("dialog.identity.loginManual", "可以在任意浏览器中打开上面的链接完成登录；登录结果会自动回到 DeepSeek Harness。"),
+    ("manage.reconnect", "立即重连"),
+    ("manage.reconnecting", "正在重连…"),
+    ("manage.reconnectStopped", "自动重连已停止"),
+    ("manage.reconnectFailed", "无法重新连接，请重试"),
     ("header.action", "分享"),
     ("inputOrigin.sharedSession", "来自会话分享【{subjectId}】"),
     ("dialog.title", "分享会话"),
@@ -424,6 +430,12 @@ pub const LIVESHARE_ZH: &[(&str, &str)] = &[
 
 /// `en` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_EN: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Sign-in link"),
+    ("dialog.identity.loginManual", "Open the link above in any browser; the result returns to DeepSeek Harness automatically."),
+    ("manage.reconnect", "Reconnect now"),
+    ("manage.reconnecting", "Reconnecting…"),
+    ("manage.reconnectStopped", "Automatic reconnect stopped"),
+    ("manage.reconnectFailed", "Could not reconnect. Try again."),
     ("header.action", "Share"),
     (
         "inputOrigin.sharedSession",
@@ -966,6 +978,12 @@ pub const LIVESHARE_EN: &[(&str, &str)] = &[
 
 /// `ja` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_JA: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "ログインリンク"),
+    ("dialog.identity.loginManual", "上のリンクを任意のブラウザで開いてログインしてください。結果は DeepSeek Harness に自動で戻ります。"),
+    ("manage.reconnect", "今すぐ再接続"),
+    ("manage.reconnecting", "再接続中…"),
+    ("manage.reconnectStopped", "自動再接続は停止しました"),
+    ("manage.reconnectFailed", "再接続できませんでした。もう一度お試しください。"),
     ("header.action", "共有"),
     (
         "inputOrigin.sharedSession",
@@ -1529,6 +1547,12 @@ pub const LIVESHARE_JA: &[(&str, &str)] = &[
 
 /// `es` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_ES: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Enlace de inicio de sesión"),
+    ("dialog.identity.loginManual", "Abre el enlace de arriba en cualquier navegador; el resultado vuelve a DeepSeek Harness automáticamente."),
+    ("manage.reconnect", "Reconectar ahora"),
+    ("manage.reconnecting", "Reconectando…"),
+    ("manage.reconnectStopped", "Reconexión automática detenida"),
+    ("manage.reconnectFailed", "No se pudo reconectar. Inténtalo de nuevo."),
     ("header.action", "Compartir"),
     (
         "inputOrigin.sharedSession",
@@ -2113,6 +2137,12 @@ pub const LIVESHARE_ES: &[(&str, &str)] = &[
 
 /// `fr` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_FR: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Lien de connexion"),
+    ("dialog.identity.loginManual", "Ouvrez le lien ci-dessus dans n’importe quel navigateur ; le résultat revient automatiquement dans DeepSeek Harness."),
+    ("manage.reconnect", "Reconnecter maintenant"),
+    ("manage.reconnecting", "Reconnexion…"),
+    ("manage.reconnectStopped", "Reconnexion automatique arrêtée"),
+    ("manage.reconnectFailed", "Impossible de se reconnecter. Réessayez."),
     ("header.action", "Partager"),
     (
         "inputOrigin.sharedSession",
@@ -2688,6 +2718,12 @@ pub const LIVESHARE_FR: &[(&str, &str)] = &[
 
 /// `de` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_DE: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Anmeldelink"),
+    ("dialog.identity.loginManual", "Öffne den Link oben in einem beliebigen Browser; das Ergebnis kehrt automatisch zu DeepSeek Harness zurück."),
+    ("manage.reconnect", "Jetzt neu verbinden"),
+    ("manage.reconnecting", "Verbindung wird hergestellt…"),
+    ("manage.reconnectStopped", "Automatische Wiederverbindung gestoppt"),
+    ("manage.reconnectFailed", "Verbindung fehlgeschlagen. Versuchen Sie es erneut."),
     ("header.action", "Teilen"),
     (
         "inputOrigin.sharedSession",
@@ -3260,6 +3296,12 @@ pub const LIVESHARE_DE: &[(&str, &str)] = &[
 
 /// `ru` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_RU: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Ссылка для входа"),
+    ("dialog.identity.loginManual", "Откройте ссылку выше в любом браузере; результат автоматически вернётся в DeepSeek Harness."),
+    ("manage.reconnect", "Подключить снова"),
+    ("manage.reconnecting", "Подключение…"),
+    ("manage.reconnectStopped", "Автоподключение остановлено"),
+    ("manage.reconnectFailed", "Не удалось подключиться. Попробуйте ещё раз."),
     ("header.action", "Поделиться"),
     (
         "inputOrigin.sharedSession",
@@ -3820,6 +3862,12 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
 
 /// `pt` LiveShare owner and viewer copy, in declaration order.
 pub const LIVESHARE_PT: &[(&str, &str)] = &[
+    ("dialog.identity.loginLink", "Link de entrada"),
+    ("dialog.identity.loginManual", "Abra o link acima em qualquer navegador; o resultado volta automaticamente para o DeepSeek Harness."),
+    ("manage.reconnect", "Reconectar agora"),
+    ("manage.reconnecting", "Reconectando…"),
+    ("manage.reconnectStopped", "Reconexão automática interrompida"),
+    ("manage.reconnectFailed", "Não foi possível reconectar. Tente novamente."),
     ("header.action", "Compartilhar"),
     (
         "inputOrigin.sharedSession",
@@ -4395,6 +4443,12 @@ pub const LIVESHARE_PT: &[(&str, &str)] = &[
 
 /// Every LiveShare dictionary key in declaration order; `zh` carries the canonical key set.
 pub const LIVESHARE_KEYS: &[&str] = &[
+    "dialog.identity.loginLink",
+    "dialog.identity.loginManual",
+    "manage.reconnect",
+    "manage.reconnecting",
+    "manage.reconnectStopped",
+    "manage.reconnectFailed",
     "header.action",
     "inputOrigin.sharedSession",
     "dialog.title",

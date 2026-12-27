@@ -370,7 +370,7 @@ struct FillStyle {
     color: Option<ColorRef>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct AlignmentStyle {
     horizontal: Option<String>,
     vertical: Option<String>,
@@ -835,6 +835,7 @@ fn parse_worksheet(
                             styles,
                             themes,
                             &mut cells,
+                            &mut config.border_info,
                             &mut max_row,
                             &mut max_column,
                         )?;
@@ -868,6 +869,7 @@ fn parse_worksheet(
                             styles,
                             themes,
                             &mut cells,
+                            &mut config.border_info,
                             &mut max_row,
                             &mut max_column,
                         )?;
@@ -1006,6 +1008,7 @@ fn finish_cell(
     styles: &StyleTable,
     themes: &[Option<String>],
     cells: &mut BTreeMap<(usize, usize), CellData>,
+    borders: &mut Vec<BorderInfo>,
     max_row: &mut usize,
     max_column: &mut usize,
 ) -> Result<(), ExcelPreviewError> {
@@ -1074,6 +1077,9 @@ fn finish_cell(
     }
     if let Some(xf) = xf {
         apply_style(&mut cell, xf, styles, themes);
+        if let Some(border) = styles.borders.get(xf.border_id) {
+            borders.extend(border_info(r, c, border, themes));
+        }
     }
     let mut cell = format_cell(cell, &format_code);
     if cell.f.is_some() && !raw.has_value {
@@ -1115,6 +1121,9 @@ fn apply_style(cell: &mut Cell, xf: &XfStyle, styles: &StyleTable, themes: &[Opt
         }
     }
     let alignment = &xf.alignment;
+    if *alignment == AlignmentStyle::default() {
+        return;
+    }
     if let Some(horizontal) = &alignment.horizontal {
         cell.ht = Some(match horizontal.as_str() {
             "center" => 0,
@@ -1124,7 +1133,7 @@ fn apply_style(cell: &mut Cell, xf: &XfStyle, styles: &StyleTable, themes: &[Opt
     }
     cell.vt = Some(match alignment.vertical.as_deref() {
         Some("top") => 1,
-        Some("middle") => 0,
+        Some("center" | "middle") => 0,
         _ => 2,
     });
     cell.tb = Some(if alignment.wrap_text {
@@ -1229,6 +1238,52 @@ mod tests {
     fn parses_a1_references_and_ranges() {
         assert_eq!(parse_cell_reference("B12"), Some((11, 1)));
         assert_eq!(parse_range("A1:C3"), Some(((0, 0), (2, 2))));
+    }
+
+    #[test]
+    fn a_styled_cell_has_its_alignment_and_borders() {
+        let line = BorderSide {
+            style: Some("thin".into()),
+            color: None,
+        };
+        let styles = StyleTable {
+            borders: vec![BorderStyleSet {
+                bottom: line,
+                ..BorderStyleSet::default()
+            }],
+            xfs: vec![XfStyle {
+                alignment: AlignmentStyle {
+                    vertical: Some("center".into()),
+                    ..AlignmentStyle::default()
+                },
+                ..XfStyle::default()
+            }],
+            ..StyleTable::default()
+        };
+        let raw = RawCell {
+            reference: "B2".into(),
+            ..RawCell::default()
+        };
+        let (mut cells, mut borders) = (BTreeMap::new(), Vec::new());
+        let (mut rows, mut columns) = (1, 1);
+        finish_cell(
+            raw,
+            &[],
+            &styles,
+            &[],
+            &mut cells,
+            &mut borders,
+            &mut rows,
+            &mut columns,
+        )
+        .expect("a cell");
+        assert_eq!(cells[&(1, 1)].v.vt, Some(0));
+        assert_eq!(borders.len(), 1);
+        assert_eq!(
+            (borders[0].value.row_index, borders[0].value.col_index),
+            (1, 1)
+        );
+        assert!(borders[0].value.b.is_some() && borders[0].value.t.is_none());
     }
 
     #[test]

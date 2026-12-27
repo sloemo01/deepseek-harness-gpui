@@ -149,6 +149,7 @@ static ZH: &[(&str, &str)] = &[
     ("loadOlder.done", "已经是最早的记录"),
     ("loadOlder.failed", "加载失败，重试"),
     ("summary", "{turns} 轮 · {steps} 步"),
+    ("options.toggle", "显示选项"),
     ("table.showTotals", "显示合计行"),
     ("contextMode.label", "上下文口径"),
     ("contextMode.latest", "最新"),
@@ -413,6 +414,7 @@ static EN: &[(&str, &str)] = &[
     ("loadOlder.done", "Beginning of history reached"),
     ("loadOlder.failed", "Load failed, retry"),
     ("summary", "{turns} turns · {steps} steps"),
+    ("options.toggle", "Display options"),
     ("table.showTotals", "Show total row"),
     ("contextMode.label", "Context basis"),
     ("contextMode.latest", "Latest"),
@@ -701,6 +703,7 @@ static JA: &[(&str, &str)] = &[
     ("loadOlder.done", "履歴の先頭に到達しました"),
     ("loadOlder.failed", "読み込みに失敗しました。再試行"),
     ("summary", "{turns} ターン · {steps} ステップ"),
+    ("options.toggle", "表示オプション"),
     ("table.showTotals", "合計行を表示"),
     ("contextMode.label", "コンテキスト基準"),
     ("contextMode.latest", "最新"),
@@ -995,6 +998,7 @@ static ES: &[(&str, &str)] = &[
     ("loadOlder.done", "Se alcanzó el inicio del historial"),
     ("loadOlder.failed", "Error al cargar, reintentar"),
     ("summary", "{turns} turnos · {steps} pasos"),
+    ("options.toggle", "Opciones de visualización"),
     ("table.showTotals", "Mostrar fila de totales"),
     ("contextMode.label", "Base del contexto"),
     ("contextMode.latest", "Último"),
@@ -1289,6 +1293,7 @@ static FR: &[(&str, &str)] = &[
     ("loadOlder.done", "Début de l'historique atteint"),
     ("loadOlder.failed", "Échec du chargement, réessayer"),
     ("summary", "{turns} tours · {steps} étapes"),
+    ("options.toggle", "Options d'affichage"),
     ("table.showTotals", "Afficher la ligne de total"),
     ("contextMode.label", "Base du contexte"),
     ("contextMode.latest", "Dernier"),
@@ -1583,6 +1588,7 @@ static DE: &[(&str, &str)] = &[
     ("loadOlder.done", "Anfang des Verlaufs erreicht"),
     ("loadOlder.failed", "Laden fehlgeschlagen, erneut versuchen"),
     ("summary", "{turns} Runden · {steps} Schritte"),
+    ("options.toggle", "Anzeigeoptionen"),
     ("table.showTotals", "Summenzeile anzeigen"),
     ("contextMode.label", "Kontextbasis"),
     ("contextMode.latest", "Aktuell"),
@@ -1874,6 +1880,7 @@ static RU: &[(&str, &str)] = &[
     ("loadOlder.done", "Достигнуто начало истории"),
     ("loadOlder.failed", "Не удалось загрузить, повторите"),
     ("summary", "Ходов: {turns} · шагов: {steps}"),
+    ("options.toggle", "Параметры отображения"),
     ("table.showTotals", "Показывать строку итогов"),
     ("contextMode.label", "Учёт контекста"),
     ("contextMode.latest", "Последний"),
@@ -2165,6 +2172,7 @@ static PT: &[(&str, &str)] = &[
     ("loadOlder.done", "Início do histórico alcançado"),
     ("loadOlder.failed", "Falha ao carregar, tentar novamente"),
     ("summary", "{turns} turnos · {steps} etapas"),
+    ("options.toggle", "Opções de exibição"),
     ("table.showTotals", "Mostrar linha de total"),
     ("contextMode.label", "Base do contexto"),
     ("contextMode.latest", "Mais recente"),
@@ -2320,7 +2328,7 @@ pub fn copy(locale: &str, key: &str) -> Option<&'static str> {
 }
 
 /// Number of keys in each complete dictionary.
-pub const KEY_COUNT: usize = 177;
+pub const KEY_COUNT: usize = 178;
 
 /// Substitute `{name}` placeholders with the provided arguments, matching the
 /// oracle `translate` semantics exactly: the placeholder name must be one or
@@ -2373,6 +2381,22 @@ mod tests {
         for table in [EN, JA, ES, FR, DE, RU, PT] {
             let keys: std::collections::BTreeSet<&str> = table.iter().map(|(k, _)| *k).collect();
             assert_eq!(keys, zh_keys);
+        }
+    }
+
+    #[test]
+    fn display_options_are_localized_in_all_eight_languages() {
+        for (locale, label) in [
+            ("zh", "显示选项"),
+            ("en", "Display options"),
+            ("ja", "表示オプション"),
+            ("es", "Opciones de visualización"),
+            ("fr", "Options d'affichage"),
+            ("de", "Anzeigeoptionen"),
+            ("ru", "Параметры отображения"),
+            ("pt", "Opções de exibição"),
+        ] {
+            assert_eq!(copy(locale, "options.toggle"), Some(label));
         }
     }
 

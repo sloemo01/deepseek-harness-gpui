@@ -15,8 +15,8 @@ pub const FAIL_LOUD_RELEASE_TIMEOUT_MS: u64 = 2_000;
 pub fn required_startup_entry_ids() -> BTreeSet<&'static str> {
     [
         "agent-loop",
-        "tool-executor-native",
-        "tool-executor-ptc",
+        "tool-registry-native",
+        "tool-registry-ptc",
         "webserver",
         "web-runtime",
         "modules",

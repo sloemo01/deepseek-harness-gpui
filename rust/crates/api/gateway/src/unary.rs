@@ -322,6 +322,27 @@ pub enum ServerResponseBody {
     },
 }
 
+impl ServerResponseBody {
+    /// The media type and the bytes of this body.
+    pub fn into_http(self) -> (String, Vec<u8>) {
+        let (parts, metadata) = match self {
+            Self::Json(text) => return ("application/json".to_owned(), text.into_bytes()),
+            Self::Multipart { parts, metadata } => (parts, metadata),
+        };
+        let boundary = format!("----dsh-rpc-{}", uuid::Uuid::new_v4().simple());
+        let mut body = Vec::new();
+        for (name, bytes) in parts {
+            body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
+            body.extend_from_slice(&bytes);
+            body.extend_from_slice(b"\r\n");
+        }
+        body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n").as_bytes());
+        body.extend_from_slice(metadata.as_bytes());
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        (format!("multipart/form-data; boundary={boundary}"), body)
+    }
+}
+
 impl ServerResponse {
     pub fn failure(rpc_id: RpcId, failure: RemoteFailure) -> Self {
         Self {

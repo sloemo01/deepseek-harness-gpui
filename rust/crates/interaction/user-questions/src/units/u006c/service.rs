@@ -20,7 +20,7 @@ use crate::units::u006c::error::{
     ErrorFacts, ProviderFailure, UserQuestionError, UserQuestionServiceError, aborted_question,
 };
 use crate::units::u006c::facades::{
-    AgentRuntime, AnswerFuture, AskUserQuestionRequest, LiveAgentRegistry, UserQuestionAnswerer,
+    AgentResolver, AgentRuntime, AnswerFuture, AskUserQuestionRequest, UserQuestionAnswerer,
     UserQuestionProjectionStore,
 };
 use crate::units::u006c::signal::AbortSignal;
@@ -30,6 +30,10 @@ use crate::units::u006c::types::{
     ContentBlock, MessageSource, TimedUserQuestionResult, UserMessage, UserQuestionState,
     create_user_message,
 };
+
+#[path = "deadline.rs"]
+mod deadline;
+pub use deadline::TimeoutStream;
 
 const MAX_PLATFORM_TIMER_MS: f64 = 2_147_483_647.0;
 
@@ -54,10 +58,11 @@ struct RegisteredAnswerer {
 }
 
 struct ServiceInner {
-    agents: Option<Arc<LiveAgentRegistry>>,
+    agents: Option<Arc<dyn AgentResolver>>,
     projections: Option<Arc<UserQuestionProjectionStore>>,
     answerers: RwLock<Vec<RegisteredAnswerer>>,
     next_answerer_registration: AtomicU64,
+    deadlines: Mutex<HashMap<String, Arc<deadline::Deadline>>>,
     waits: Mutex<HashMap<AgentId, HashMap<ToolCallId, TimedQuestionWait>>>,
     queued_replies: Mutex<HashMap<SessionId, HashMap<ToolCallId, QueuedReply>>>,
 }
@@ -99,7 +104,7 @@ impl UserQuestionService {
     /// Passing `None` intentionally models a composition without those plugins: calls
     /// requiring their authority fail or answer `false` exactly as the TypeScript service does.
     pub fn new(
-        agents: Option<Arc<LiveAgentRegistry>>,
+        agents: Option<Arc<dyn AgentResolver>>,
         projections: Option<Arc<UserQuestionProjectionStore>>,
     ) -> Self {
         Self {
@@ -108,6 +113,7 @@ impl UserQuestionService {
                 projections,
                 answerers: RwLock::new(Vec::new()),
                 next_answerer_registration: AtomicU64::new(1),
+                deadlines: Mutex::new(HashMap::new()),
                 waits: Mutex::new(HashMap::new()),
                 queued_replies: Mutex::new(HashMap::new()),
             }),
@@ -158,6 +164,9 @@ impl UserQuestionService {
 
     /// Close every foreground wait when the owning plugin effect is disposed.
     pub fn close(&self) {
+        if let Ok(mut entries) = self.inner.deadlines.lock() {
+            for (_, deadline) in entries.drain() { deadline.close(); }
+        }
         let waits = {
             let Ok(mut waits) = self.inner.waits.lock() else {
                 return;
@@ -788,6 +797,10 @@ mod tests {
                 .unwrap_or(false)
         }
 
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
         fn steer(&self, message: UserMessage) -> Result<(), ErrorFacts> {
             self.steered
                 .lock()
@@ -806,7 +819,7 @@ mod tests {
             kind: kind.to_owned(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: seq as i64,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,
@@ -839,11 +852,11 @@ mod tests {
         id: &str,
     ) -> (
         UserQuestionService,
-        Arc<LiveAgentRegistry>,
+        Arc<crate::units::u006c::facades::LiveAgentRegistry>,
         Arc<UserQuestionProjectionStore>,
         Arc<TestAgent>,
     ) {
-        let registry = Arc::new(LiveAgentRegistry::new());
+        let registry = Arc::new(crate::units::u006c::facades::LiveAgentRegistry::new());
         let projections = Arc::new(UserQuestionProjectionStore::new());
         let service = UserQuestionService::new(Some(registry.clone()), Some(projections.clone()));
         let agent = Arc::new(TestAgent::new(id));
@@ -963,6 +976,7 @@ mod tests {
                 approve: "Task".to_owned(),
                 reject: "Deny".to_owned(),
                 always: Some("Always".to_owned()),
+                remember: None,
                 subject: None,
                 display: None,
             }),
@@ -975,6 +989,7 @@ mod tests {
             approve: "Unknown".to_owned(),
             reject: "Deny".to_owned(),
             always: Some("Always".to_owned()),
+            remember: None,
             subject: None,
             display: None,
         });
@@ -1054,6 +1069,76 @@ mod tests {
             error.message(),
             "the answer batch for call_ask_1 must name each of its 1 questions exactly once"
         );
+    }
+
+    fn blocking_request(owner: Arc<TestAgent>) -> AskUserQuestionRequest {
+        let question = serde_json::from_value(json!({
+            "id":"choice", "question":"Choice?", "detail":"Test only",
+            "options":[{"label":"Once"},{"label":"No"},{"label":"Always"},{"label":"Never"}],
+            "intent":{"kind":"approval", "approve":"Once", "reject":"No",
+                      "remember":{"approve":"Always", "reject":"Never"}}
+        })).unwrap();
+        let mut request = AskUserQuestionRequest::new(vec![question]);
+        request.agent = Some(owner);
+        request
+    }
+
+    #[tokio::test]
+    async fn blocking_deadline_is_owned_observable_and_held_without_answering() {
+        use futures::StreamExt;
+        let (service, registry, _, owner) = live_context("owner");
+        registry.enter(Arc::new(TestAgent::new("other")));
+        let seen = Arc::new(StdMutex::new(None));
+        let capture = seen.clone();
+        let _provider = service.register_answerer(Arc::new(DirectAnswerer {
+            ask: move |request: AskUserQuestionRequest| -> AnswerFuture {
+                *capture.lock().unwrap() = Some(request.timeout.unwrap().id);
+                Box::pin(futures::future::pending())
+            },
+        }));
+        let mut ask = Box::pin(service.ask_with_timeout(blocking_request(owner), 60_000.0));
+        assert!(futures::poll!(ask.as_mut()).is_pending());
+        let id = seen.lock().unwrap().clone().unwrap();
+        assert!(!service.hold_timeout("other", &id).unwrap());
+        assert!(service.watch_timeout("other", &id).unwrap().next().await.is_none());
+        let mut frames = service.watch_timeout("owner", &id).unwrap();
+        assert!(frames.next().await.unwrap()["remainingMs"].as_u64().is_some());
+        assert!(service.hold_timeout("owner", &id).unwrap());
+        assert_eq!(frames.next().await, Some(json!({"held":true})));
+        assert_eq!(service.watch_timeout("owner", &id).unwrap().next().await, Some(json!({"held":true})));
+        assert!(futures::poll!(ask.as_mut()).is_pending());
+        drop(ask);
+        assert!(!service.hold_timeout("owner", &id).unwrap());
+    }
+
+    #[tokio::test]
+    async fn wrapped_waterfall_observes_only_the_host_handle_and_returns_its_own_reply() {
+        let (service, _, _, owner) = live_context("owner");
+        let reply = service.dispatch_with_timeout(blocking_request(owner), 60_000.0, |request| async move {
+            let timeout = serde_json::to_value(request.timeout).unwrap();
+            assert!(timeout["id"].as_str().is_some_and(|id| !id.is_empty()));
+            assert_eq!(timeout.as_object().unwrap().len(), 1);
+            assert!(request.wait.is_none());
+            "mock reply"
+        }).await.unwrap();
+        assert_eq!(reply, "mock reply");
+        assert!(service.inner.deadlines.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn blocking_timeout_rejects_bad_options_and_does_not_synthesize_answers() {
+        let (service, _, _, owner) = live_context("owner");
+        let _provider = service.register_answerer(Arc::new(DirectAnswerer {
+            ask: |_: AskUserQuestionRequest| -> AnswerFuture { Box::pin(futures::future::pending()) },
+        }));
+        let mut request = blocking_request(owner);
+        let invalid = service.ask_with_timeout(request.clone(), 0.5).await.unwrap_err();
+        assert_eq!(invalid.code(), Some("BAD_TIMEOUT"));
+        let expired = service.ask_with_timeout(request.clone(), 1.0).await.unwrap_err();
+        assert_eq!(expired.code(), Some("ASK_TIMED_OUT"));
+        assert!(service.inner.deadlines.lock().unwrap().is_empty());
+        request.questions[0].options.as_mut().unwrap().pop();
+        assert_eq!(service.validate_ask(&request).unwrap_err().code, "BAD_INTENT");
     }
 
     #[tokio::test]

@@ -25,12 +25,16 @@ pub struct SessionToolResultsConfig {
     /// Maximum retained results per Session, including values awaiting a
     /// result event. The TypeScript default is 1000 and the minimum is 1.
     pub max_results_per_session: usize,
+    /// Most bytes of JSON retained per Session. The oracle has no such limit,
+    /// so by default there is none.
+    pub max_bytes_per_session: usize,
 }
 
 impl Default for SessionToolResultsConfig {
     fn default() -> Self {
         Self {
             max_results_per_session: 1000,
+            max_bytes_per_session: usize::MAX,
         }
     }
 }
@@ -61,26 +65,41 @@ type ResultListener = Arc<dyn Fn(Option<u64>) + Send + Sync + 'static>;
 
 #[derive(Default)]
 struct LiveResults {
-    values: HashMap<LiveResultKey, JsonValue>,
+    /// Each value with its size.
+    values: HashMap<LiveResultKey, (JsonValue, usize)>,
+    bytes: usize,
     insertion_order: VecDeque<LiveResultKey>,
     listeners: HashMap<u64, ResultListener>,
     next_listener: u64,
 }
 
 impl LiveResults {
-    fn set(&mut self, key: LiveResultKey, value: JsonValue) {
-        if !self.values.contains_key(&key) {
-            self.insertion_order.push_back(key.clone());
+    fn set(&mut self, key: LiveResultKey, value: (JsonValue, usize)) {
+        self.bytes += value.1;
+        match self.values.insert(key.clone(), value) {
+            Some((_, size)) => self.bytes -= size,
+            None => self.insertion_order.push_back(key),
         }
-        self.values.insert(key, value);
     }
 
-    fn remove(&mut self, key: &LiveResultKey) -> Option<JsonValue> {
-        let removed = self.values.remove(key);
-        if removed.is_some() {
-            self.insertion_order.retain(|entry| entry != key);
+    fn remove(&mut self, key: &LiveResultKey) -> Option<(JsonValue, usize)> {
+        let removed = self.values.remove(key)?;
+        self.bytes -= removed.1;
+        self.insertion_order.retain(|entry| entry != key);
+        Some(removed)
+    }
+
+    /// Drop the oldest values beyond the limits and name their event seqs.
+    fn evict(&mut self, limits: &SessionToolResultsConfig) -> Vec<u64> {
+        let mut evicted = Vec::new();
+        while self.values.len() > limits.max_results_per_session || self.bytes > limits.max_bytes_per_session {
+            let Some(oldest) = self.insertion_order.front().cloned() else { break };
+            self.remove(&oldest);
+            if let LiveResultKey::Seq(seq) = oldest {
+                evicted.push(seq);
+            }
         }
-        removed
+        evicted
     }
 
     fn add_listener(&mut self, listener: ResultListener) -> u64 {
@@ -100,6 +119,23 @@ struct ResultsInner {
     disposed: bool,
 }
 
+/// Bytes of `value` as JSON text.
+fn json_size(value: &JsonValue) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    let _always_ok = dsh_prelude::serde_json::to_writer(&mut count, value);
+    count.0
+}
+
 /// Read-only live inspection service. It intentionally knows nothing about
 /// durable Session history.
 pub struct SessionToolResults {
@@ -114,6 +150,7 @@ impl SessionToolResults {
         Arc::new(Self {
             config: SessionToolResultsConfig {
                 max_results_per_session,
+                ..config
             },
             inner: RwLock::new(ResultsInner::default()),
             next_instance: AtomicU64::new(1),
@@ -157,24 +194,17 @@ impl SessionToolResults {
         if is_error || !self.handle_is_live(session) {
             return false;
         }
-        let mut evicted_seq = None;
-        {
+        let size = json_size(&value);
+        let evicted = {
             let mut inner = self.inner.write().expect("tool results poisoned");
             if inner.disposed {
                 return false;
             }
             let state = inner.results.entry(session.instance).or_default();
-            state.set(LiveResultKey::Call(call_id.into()), value);
-            if state.values.len() > self.config.max_results_per_session {
-                if let Some(oldest) = state.insertion_order.pop_front() {
-                    state.values.remove(&oldest);
-                    if let LiveResultKey::Seq(seq) = oldest {
-                        evicted_seq = Some(seq);
-                    }
-                }
-            }
-        }
-        if let Some(seq) = evicted_seq {
+            state.set(LiveResultKey::Call(call_id.into()), (value, size));
+            state.evict(&self.config)
+        };
+        for seq in evicted {
             self.notify_instance(session.instance, Some(seq));
         }
         true
@@ -275,7 +305,7 @@ impl SessionToolResults {
             .and_then(|instance| inner.results.get(instance))
             .and_then(|state| state.values.get(&LiveResultKey::Seq(seq)));
         match value {
-            Some(value) => SessionToolResultValue::Available(value.clone()),
+            Some((value, _)) => SessionToolResultValue::Available(value.clone()),
             None => SessionToolResultValue::Unavailable,
         }
     }
@@ -389,6 +419,7 @@ mod tests {
     fn values_rekey_and_dispose_with_the_exact_instance() {
         let service = SessionToolResults::new(SessionToolResultsConfig {
             max_results_per_session: 2,
+            ..Default::default()
         });
         let session = service.register_session("s");
         assert!(service.record_tool_result(&session, "call", json!(null), false));
@@ -405,9 +436,28 @@ mod tests {
     }
 
     #[test]
+    fn a_large_value_pushes_out_as_many_old_ones_as_it_needs() {
+        let service = SessionToolResults::new(SessionToolResultsConfig {
+            max_bytes_per_session: 100,
+            ..Default::default()
+        });
+        let session = service.register_session("s");
+        let mut add = |call: &str, seq: u64, length: usize| {
+            service.record_tool_result(&session, call, json!("x".repeat(length)), false);
+            service.apply_result_event(&session, LiveResultKey::Call(call.into()), seq);
+        };
+        add("a", 1, 40);
+        add("b", 2, 40);
+        add("c", 3, 90);
+        let kept = |seq| matches!(service.current_value("s", seq), SessionToolResultValue::Available(_));
+        assert_eq!([1, 2, 3].map(kept), [false, false, true]);
+    }
+
+    #[test]
     fn insertion_order_eviction_removes_the_oldest_value() {
         let service = SessionToolResults::new(SessionToolResultsConfig {
             max_results_per_session: 1,
+            ..Default::default()
         });
         let session = service.register_session("s");
         service.record_tool_result(&session, "a", json!(1), false);

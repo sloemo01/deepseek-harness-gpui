@@ -146,8 +146,8 @@ mod tests {
                 "op": "get-content-chunk",
                 "scriptKey": "k",
                 "content": "source-map",
-                "offset": 0,
-                "maxBytes": 1024
+                "offset": 0.0,
+                "maxBytes": 1024.0
             })
         );
     }

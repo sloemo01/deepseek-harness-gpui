@@ -6,6 +6,12 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-interaction-permission-presets = { path = "../../interaction/permission-presets" }
 dsh-prelude = { path = "../../prelude" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+dsh-core = { path = "../../core" }

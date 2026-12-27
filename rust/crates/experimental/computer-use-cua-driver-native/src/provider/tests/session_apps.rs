@@ -1,0 +1,347 @@
+//! The applications a chat's Session panel lists.
+use super::*;
+use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_core_tools::units::u022b::{
+    ResolvedToolSet, ScheduledToolDispatch, ScheduledToolPreparation, ToolExecutionInput,
+    ToolExecutionPipeline, ToolExecutionResult, ToolSignal,
+};
+
+/// Allows every application for its chat, as a person who agrees.
+struct Agrees;
+
+#[async_trait]
+impl Host for Agrees {
+    async fn ask(&self, _: &Arc<Agent>, _: &ToolRunContext, _: Value) -> Result<Value, AskFailure> {
+        Ok(json!({"answers":[{"id":"cua-app-access","selected":["Allow for this session"]}]}))
+    }
+
+    fn root_chat(&self, agent: &Arc<Agent>) -> Option<String> {
+        agent
+            .id()
+            .to_string()
+            .strip_suffix("-helper")
+            .map(str::to_owned)
+    }
+
+    fn attachments(&self) -> Arc<dyn AttachmentStore> {
+        panic!("unexpected image persisted")
+    }
+}
+
+/// A provider with the applications "One" (process 1) and "Two" (2).
+fn provider() -> Arc<ComputerUse> {
+    let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
+    helper.respond = Some(Box::new(|call| {
+        if call["method"] == "application" {
+            let two = call["pid"] == 2 || call["name"] == "Two";
+            let (name, pid) = if two { ("Two", 2) } else { ("One", 1) };
+            return Ok(
+                json!({ "name": name, "pid": pid, "bundleId": format!("test.{name}"),
+                "path": format!("/Applications/{name}.app") }),
+            );
+        }
+        let mut answer = json!({ "content": [text("done")] });
+        if call["tool"] == "list_windows" {
+            answer["structuredContent"] = json!({ "windows": [window(70)] });
+        }
+        if call["tool"] == "list_apps" {
+            answer["structuredContent"] = json!({ "apps": [
+                { "name": "One", "bundle_id": "test.One", "pid": 1, "running": true, "windows": [{ "window_id": 70, "title": "Private" }] },
+                { "name": "Three", "bundle_id": "test.Three", "pid": 0, "running": false },
+            ] });
+        }
+        Ok(answer)
+    }));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = ComputerUse::new(helper, access, Arc::new(Agrees));
+    provider.pictures.store(false, Ordering::Relaxed);
+    provider.permitted.store(true, Ordering::Relaxed);
+    Arc::new(provider)
+}
+
+/// Run a tool as the model does, through every check.
+async fn act(
+    provider: &Arc<ComputerUse>,
+    agent: &Arc<Agent>,
+    tool: &str,
+    arguments: Value,
+) -> ToolExecutionResult {
+    let name = format!("{PREFIX}{tool}");
+    let tools = provider
+        .tools()
+        .unwrap()
+        .into_iter()
+        .filter(|tool| tool.name == name);
+    let pipeline = Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new(
+        tools.map(Arc::new),
+    )));
+    let mut input = ToolExecutionInput::root("call", name, arguments, ToolSignal::new());
+    input.agent = Some(agent.clone());
+    let ScheduledToolPreparation::Dispatch { exec } = pipeline.prepare(input).await else {
+        panic!("the call was refused");
+    };
+    match pipeline.dispatch(exec).await {
+        ScheduledToolDispatch::PostResult { result }
+        | ScheduledToolDispatch::FinalResult { result } => result,
+    }
+}
+
+fn shown(list: &Value) -> Vec<(String, String)> {
+    let text = |app: &Value, key: &str| app[key].as_str().unwrap().to_owned();
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|app| (text(app, "appName"), text(app, "status")))
+        .collect()
+}
+
+fn now(session: &str) -> Vec<(String, String)> {
+    shown(&apps::list(session, Instant::now()).0)
+}
+
+fn rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
+    rows.iter()
+        .map(|(name, status)| ((*name).to_owned(), (*status).to_owned()))
+        .collect()
+}
+
+fn end_turn(agent: &Arc<Agent>, turn: u64, kind: &str) {
+    let mut reason = json!({ "kind": kind });
+    if kind == "aborted" {
+        reason["reason"] = json!({ "kind": "user" });
+    }
+    let end = json!({ "type": "turn/end", "data": { "turn": turn, "reason": reason } });
+    let end: SessionEventInput = dsh_prelude::serde_json::from_value(end).unwrap();
+    agent.session().append(end).unwrap();
+    agent.end_driver_turn(turn);
+}
+
+fn begin_turn(agent: &Arc<Agent>, turn: u64) {
+    let start = json!({ "type": "turn/start", "data": { "turn": turn } });
+    let start: SessionEventInput = dsh_prelude::serde_json::from_value(start).unwrap();
+    agent.session().append(start).unwrap();
+    std::mem::forget(agent.begin_driver_turn(turn).unwrap());
+}
+
+/// A plugin that watches computer use reads which application each call meant.
+#[tokio::test]
+async fn a_result_names_the_application_and_its_windows_for_plugins() {
+    let _live = LIVE.lock().await;
+    let provider = provider();
+    let agent = live_session("test-described");
+    begin_turn(&agent, 1);
+    let described = async |tool: &str, arguments: Value| {
+        let result = act(&provider, &agent, tool, arguments).await;
+        assert!(!result.is_error, "{:?}", result.content);
+        result.value.unwrap()["structuredContent"].take()
+    };
+    assert_eq!(
+        described("list_apps", json!({})).await,
+        json!({ "apps": [{ "name": "One", "pid": 1, "bundle_id": "test.One" }] })
+    );
+    let one = json!({
+        "name": "One", "pid": 1, "bundle_id": "test.One", "launch_path": "/Applications/One.app",
+        "windows": [{
+            "app_name": "One", "pid": 1, "bundle_id": "test.One", "launch_path": "/Applications/One.app",
+            "window_id": 70, "title": window(70)["title"].as_str().unwrap_or_default(),
+        }],
+    });
+    assert_eq!(described("list_windows", json!({ "app": "One" })).await, one);
+    let read = described("get_window_state", json!({ "pid": 1, "window_id": 70 })).await;
+    assert_eq!((&read["pid"], &read["window_id"]), (&json!(1), &json!(70)));
+    let pressed = described("press_key", json!({ "pid": 1, "window_id": 70, "key": "a" })).await;
+    assert_eq!((&pressed["windows"], &pressed["window_id"]), (&one["windows"], &json!(70)));
+    end_turn(&agent, 1, "completed");
+}
+
+#[tokio::test]
+async fn an_application_is_active_while_it_is_used_then_idle_and_finished_after_stop() {
+    let _live = LIVE.lock().await;
+    let (session, provider) = ("test-apps", provider());
+    let agent = live_session(session);
+    begin_turn(&agent, 1);
+    let mut panel = apps::follow(session.into());
+    assert_eq!(panel.next().await, json!([]));
+
+    // Looking for windows is no use of an application.
+    act(&provider, &agent, "list_windows", json!({ "app": "One" })).await;
+    assert_eq!(now(session), []);
+
+    let result = act(
+        &provider,
+        &agent,
+        "get_window_state",
+        json!({ "app": "One" }),
+    )
+    .await;
+    assert!(!result.is_error, "{:?}", result.content);
+    assert_eq!(shown(&panel.next().await), rows(&[("One", "running")]));
+    act(
+        &provider,
+        &agent,
+        "press_key",
+        json!({ "pid": 2, "window_id": 70, "key": "a" }),
+    )
+    .await;
+    assert_eq!(
+        now(session),
+        rows(&[("One", "running"), ("Two", "running")])
+    );
+
+    // Both rest a minute after their last operation, though the turn goes on.
+    let (list, expires) = apps::list(session, Instant::now());
+    let later = Instant::now() + apps::ACTIVE;
+    assert!(expires.is_some_and(|at| at <= later));
+    assert_eq!(
+        shown(&apps::list(session, later).0),
+        rows(&[("One", "done"), ("Two", "done")])
+    );
+    assert_eq!(
+        apps::list(session, later).1,
+        None,
+        "nothing left to wait for"
+    );
+    assert!(list[0]["lastUsedAt"].as_u64().unwrap() > 1_700_000_000_000);
+
+    end_turn(&agent, 1, "completed");
+    assert_eq!(now(session), rows(&[("One", "done"), ("Two", "done")]));
+    assert_eq!(
+        apps::list(session, Instant::now()).1,
+        None,
+        "no clock runs between turns"
+    );
+
+    begin_turn(&agent, 2);
+    act(
+        &provider,
+        &agent,
+        "press_key",
+        json!({ "pid": 2, "window_id": 70, "key": "a" }),
+    )
+    .await;
+    end_turn(&agent, 2, "aborted");
+    assert_eq!(
+        now(session),
+        rows(&[("One", "inactive"), ("Two", "inactive")])
+    );
+
+    // Used again after the Stop.
+    begin_turn(&agent, 3);
+    act(
+        &provider,
+        &agent,
+        "press_key",
+        json!({ "pid": 2, "window_id": 70, "key": "a" }),
+    )
+    .await;
+    assert_eq!(
+        now(session),
+        rows(&[("One", "inactive"), ("Two", "running")])
+    );
+    end_turn(&agent, 3, "completed");
+
+    // The chat closes, and its panel hears of it.
+    agent.dispose();
+    until("the list is empty", || now(session).is_empty()).await;
+    assert!(
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while panel.next().await != json!([]) {}
+        })
+        .await
+        .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn an_operation_that_takes_minutes_stays_active() {
+    let (session, provider) = ("test-apps-long", provider());
+    let agent = live_session(session);
+    begin_turn(&agent, 1);
+    let one = Application::from_helper(&json!({ "name": "One", "pid": 1 }));
+    let operation = apps::Operation::begin(&provider, &agent, None, &one);
+    let later = Instant::now() + 5 * apps::ACTIVE;
+    assert_eq!(
+        shown(&apps::list(session, later).0),
+        rows(&[("One", "running")])
+    );
+    assert_eq!(apps::list(session, later).1, None);
+    drop(operation);
+    assert_eq!(now(session), rows(&[("One", "running")]));
+    assert_eq!(
+        shown(&apps::list(session, later).0),
+        rows(&[("One", "done")])
+    );
+    end_turn(&agent, 1, "completed");
+}
+
+#[tokio::test]
+async fn ended_access_finishes_one_application_and_the_plugins_end_removes_all() {
+    let _live = LIVE.lock().await;
+    let (session, provider, other) = ("test-apps-access", provider(), provider());
+    let agent = live_session(session);
+    begin_turn(&agent, 1);
+    act(
+        &provider,
+        &agent,
+        "get_window_state",
+        json!({ "app": "One" }),
+    )
+    .await;
+    act(
+        &provider,
+        &agent,
+        "get_window_state",
+        json!({ "app": "Two" }),
+    )
+    .await;
+    let one = apps::list(session, Instant::now()).0[0]["appId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        apps::application(session, &one).unwrap().path.as_deref(),
+        Some("/Applications/One.app")
+    );
+    apps::end(&other, &one);
+    assert_eq!(
+        now(session),
+        rows(&[("One", "running"), ("Two", "running")]),
+        "another provider's"
+    );
+    provider.revoke(&one).await.unwrap();
+    assert_eq!(
+        now(session),
+        rows(&[("One", "inactive"), ("Two", "running")])
+    );
+    provider.stop().await;
+    assert_eq!(now(session), []);
+}
+
+#[tokio::test]
+async fn the_chat_of_a_subagent_lists_what_the_subagent_uses() {
+    let _live = LIVE.lock().await;
+    let (chat, provider) = ("test-apps-root", provider());
+    let helper = live_session("test-apps-root-helper");
+    begin_turn(&helper, 1);
+    act(
+        &provider,
+        &helper,
+        "get_window_state",
+        json!({ "app": "One" }),
+    )
+    .await;
+    assert_eq!(now(chat), rows(&[("One", "running")]));
+    assert_eq!(now("test-apps-root-helper"), rows(&[("One", "running")]));
+    end_turn(&helper, 1, "completed");
+    assert_eq!(now(chat), rows(&[("One", "done")]));
+    helper.dispose();
+    until("the subagent is gone", || {
+        now("test-apps-root-helper").is_empty()
+    })
+    .await;
+    assert_eq!(
+        now(chat),
+        rows(&[("One", "inactive")]),
+        "its chat still names the application"
+    );
+}

@@ -20,11 +20,44 @@ pub enum SenseVoicePrecision {
     Fp32,
 }
 
+/// Which recognizer the provider runs. Both run on the same sherpa-onnx
+/// runtime, Silero VAD, and data root; only the model files differ.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SpeechModel {
+    /// Qwen3-ASR-0.6B (int8): 30 languages and 22 Chinese dialects.
+    #[default]
+    Qwen3Asr,
+    /// SenseVoice-Small: Mandarin, English, Cantonese, Japanese, Korean.
+    SenseVoice,
+}
+
+impl SpeechModel {
+    /// `DSH_SPEECH_MODEL=sensevoice` selects SenseVoice; anything else keeps Qwen3-ASR.
+    pub fn from_env() -> Self {
+        match std::env::var("DSH_SPEECH_MODEL") {
+            Ok(value) if value.trim().eq_ignore_ascii_case("sensevoice") => Self::SenseVoice,
+            _ => Self::Qwen3Asr,
+        }
+    }
+
+    /// Default model archive for this model.
+    pub const fn default_archive_url(self) -> &'static str {
+        match self {
+            Self::Qwen3Asr => DEFAULT_QWEN3_ASR_ARCHIVE_URL,
+            Self::SenseVoice => DEFAULT_MODEL_ARCHIVE_URL,
+        }
+    }
+}
+
 /// Local runtime, inference, and retention settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SenseVoiceConfig {
     pub provider_id: String,
     pub data_root: String,
+    /// Recognizer to run. Older saved configs without it get Qwen3-ASR.
+    #[serde(default)]
+    pub model: SpeechModel,
     pub model_directory: Option<String>,
     pub vad_model_path: Option<String>,
     pub precision: SenseVoicePrecision,
@@ -56,11 +89,12 @@ impl SenseVoiceConfig {
         Self {
             provider_id: "sensevoice-local".into(),
             data_root: data_root.into(),
+            model: SpeechModel::Qwen3Asr,
             model_directory: None,
             vad_model_path: None,
             precision: SenseVoicePrecision::Int8,
             native_library_url: DEFAULT_NATIVE_LIBRARY_URL.into(),
-            model_archive_url: DEFAULT_MODEL_ARCHIVE_URL.into(),
+            model_archive_url: DEFAULT_QWEN3_ASR_ARCHIVE_URL.into(),
             vad_model_url: DEFAULT_VAD_MODEL_URL.into(),
             threads: 2,
             segment_seconds: 30.0,
@@ -77,6 +111,37 @@ impl SenseVoiceConfig {
             max_log_bytes: 64 * 1024,
             max_response_bytes: 128 * 1024,
             progress_interval_ms: 100,
+        }
+    }
+
+    /// Switch the recognizer, resetting the model archive URL to that model's default.
+    pub fn with_model(mut self, model: SpeechModel) -> Self {
+        self.model = model;
+        self.model_archive_url = model.default_archive_url().into();
+        self
+    }
+
+    /// Provider label shown in the voice settings.
+    pub fn display_name(&self) -> String {
+        match self.model {
+            SpeechModel::Qwen3Asr => "Qwen3-ASR-0.6B (INT8)".into(),
+            SpeechModel::SenseVoice => format!(
+                "SenseVoiceSmall ({})",
+                match self.precision {
+                    SenseVoicePrecision::Int8 => "INT8",
+                    SenseVoicePrecision::Fp32 => "FP32",
+                }
+            ),
+        }
+    }
+
+    /// Planning estimate of disk and resident memory for the selected model.
+    /// Qwen3-ASR ships int8 only: about 0.9 GB of model files on disk and in memory.
+    pub fn estimated_model_bytes(&self) -> u64 {
+        match (self.model, self.precision) {
+            (SpeechModel::Qwen3Asr, _) => 1_000_000_000,
+            (SpeechModel::SenseVoice, SenseVoicePrecision::Int8) => 1_000_000_000,
+            (SpeechModel::SenseVoice, SenseVoicePrecision::Fp32) => 2_000_000_000,
         }
     }
 
@@ -161,6 +226,8 @@ pub const DEFAULT_NATIVE_LIBRARY_URL: &str = match crate::assets::native_release
 };
 /// SenseVoice int8/fp32 model archive from the sherpa-onnx `asr-models` release.
 pub const DEFAULT_MODEL_ARCHIVE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2";
+/// Qwen3-ASR-0.6B int8 archive from the sherpa-onnx `asr-models` release.
+pub const DEFAULT_QWEN3_ASR_ARCHIVE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2";
 /// Silero VAD model from the sherpa-onnx `asr-models` release.
 pub const DEFAULT_VAD_MODEL_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx";
 
@@ -199,7 +266,9 @@ pub struct SenseVoiceDownloadFailure {
     pub resource: String,
     pub source: String,
     pub reason: DownloadFailureReason,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
 }
 
@@ -363,6 +432,7 @@ pub enum PreparationPhase {
 pub struct SenseVoicePreparationState {
     #[serde(flatten)]
     pub phase: PreparationPhase,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<PreparationStepKind>,
     pub steps: Vec<PreparationStep>,
 }

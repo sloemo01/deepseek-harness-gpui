@@ -51,33 +51,7 @@ pub struct InitializeResult {
     pub capabilities: Value,
 }
 
-/// Canonical UTC/IANA zone validation. Rust does not carry ICU's full tzdb in
-/// stdlib, so this enforces the stable lexical contract and delegates semantic
-/// zone existence to the runtime facade embedding the host tz database.
-pub fn canonical_client_time_zone(value: &str) -> Option<String> {
-    if value == "UTC" {
-        return Some("UTC".into());
-    }
-    let mut parts = value.split('/');
-    let area = parts.next()?;
-    let location = parts.next()?;
-    if parts.next().is_some() || area.is_empty() || location.is_empty() {
-        return None;
-    }
-    let valid = |part: &str| {
-        part.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'+'))
-            && !part.starts_with('.')
-            && !part.contains("..")
-    };
-    if !valid(area) || !valid(location) {
-        return None;
-    }
-    if area.eq_ignore_ascii_case("etc") && location.eq_ignore_ascii_case("unknown") {
-        return None;
-    }
-    Some(format!("{area}/{location}"))
-}
+pub use dsh_util_time::units::u078b::canonical_client_time_zone;
 
 /// Resolve the canonical zone recorded on one SDK prompt. Explicit invalid
 /// zones are caller errors; omitted zones use the sampled runtime zone only
@@ -399,6 +373,13 @@ mod tests {
             canonical_client_time_zone("America/New_York").unwrap(),
             "America/New_York"
         );
+        // Plugins compare with their Node's spelling, which keeps the old name.
+        assert_eq!(canonical_client_time_zone("Asia/Kolkata").as_deref(), Some("Asia/Calcutta"));
+        assert_eq!(
+            canonical_client_time_zone("America/Argentina/Buenos_Aires").as_deref(),
+            Some("America/Buenos_Aires")
+        );
+        assert_eq!(canonical_client_time_zone("Etc/UTC").as_deref(), Some("UTC"));
         assert_eq!(canonical_client_time_zone("Etc/Unknown"), None);
     }
 }

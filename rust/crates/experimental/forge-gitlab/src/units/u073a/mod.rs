@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::u073b::*;
@@ -172,6 +173,42 @@ fn process_failure(error: GlabError) -> ForgeFailure {
     }
 }
 
+/// Bounded, cancellable `glab` execution dependency, equivalent to the
+/// TypeScript `glabRunner` function type.
+#[async_trait]
+pub trait GlabRunner: Send + Sync {
+    async fn run(
+        &self,
+        args: &[String],
+        cancellation: Cancellation,
+        input: Option<&str>,
+    ) -> Result<GlabOutput, GlabError>;
+}
+
+/// Production runner backed by the process implementation above.
+#[derive(Clone, Debug, Default)]
+pub struct NativeGlabRunner {
+    pub config: GlabConfig,
+}
+
+impl NativeGlabRunner {
+    pub fn new(config: GlabConfig) -> Self {
+        Self { config }
+    }
+}
+
+#[async_trait]
+impl GlabRunner for NativeGlabRunner {
+    async fn run(
+        &self,
+        args: &[String],
+        cancellation: Cancellation,
+        input: Option<&str>,
+    ) -> Result<GlabOutput, GlabError> {
+        run_glab(&self.config, args, cancellation, input).await
+    }
+}
+
 fn last_line(text: &str) -> Option<String> {
     text.lines()
         .map(|line| {
@@ -261,11 +298,20 @@ impl Default for GitLabLimits {
 /// GitLab REST and GraphQL transport through `glab api`.
 pub struct GitLabApi {
     config: GlabConfig,
+    runner: Arc<dyn GlabRunner>,
 }
 
 impl GitLabApi {
     pub fn new(config: GlabConfig) -> Self {
-        Self { config }
+        Self {
+            runner: Arc::new(NativeGlabRunner::new(config.clone())),
+            config,
+        }
+    }
+
+    /// Construct the transport around an injected runner.
+    pub fn with_runner(config: GlabConfig, runner: Arc<dyn GlabRunner>) -> Self {
+        Self { config, runner }
     }
 
     pub async fn raw(
@@ -277,7 +323,8 @@ impl GitLabApi {
     ) -> Result<GlabOutput, ForgeFailure> {
         let mut all = vec!["api".into(), "--hostname".into(), host.into()];
         all.extend(args.iter().cloned());
-        run_glab(&self.config, &all, cancellation, input)
+        self.runner
+            .run(&all, cancellation, input)
             .await
             .map_err(process_failure)
     }
@@ -386,17 +433,18 @@ impl GitLabApi {
         cancellation: Cancellation,
         input: Option<&str>,
     ) -> Result<Value, ForgeActionFailure> {
-        let output = match run_glab(
-            &self.config,
-            &{
-                let mut all = vec!["api".into(), "--hostname".into(), host.into()];
-                all.extend(args.iter().cloned());
-                all
-            },
-            cancellation,
-            input,
-        )
-        .await
+        let output = match self
+            .runner
+            .run(
+                &{
+                    let mut all = vec!["api".into(), "--hostname".into(), host.into()];
+                    all.extend(args.iter().cloned());
+                    all
+                },
+                cancellation,
+                input,
+            )
+            .await
         {
             Ok(output) => output,
             Err(error @ (GlabError::Timeout(_) | GlabError::OutputLimit(_))) => {
@@ -520,7 +568,26 @@ impl GitLabProvider {
         hosts: Vec<String>,
         limits: GitLabLimits,
     ) -> Result<Self, String> {
-        if config.glab_command.trim().is_empty() {
+        Self::with_api(GitLabApi::new(config), hosts, limits)
+    }
+
+    /// Construct a provider around an injected `glab` runner, matching the
+    /// TypeScript constructor's dependency-injection shape.
+    pub fn with_runner(
+        config: GlabConfig,
+        runner: Arc<dyn GlabRunner>,
+        hosts: Vec<String>,
+        limits: GitLabLimits,
+    ) -> Result<Self, String> {
+        Self::with_api(GitLabApi::with_runner(config, runner), hosts, limits)
+    }
+
+    fn with_api(
+        api: GitLabApi,
+        hosts: Vec<String>,
+        limits: GitLabLimits,
+    ) -> Result<Self, String> {
+        if api.config.glab_command.trim().is_empty() {
             return Err("forge-gitlab: glabCommand must not be empty".into());
         }
         if hosts.is_empty() {
@@ -564,7 +631,7 @@ impl GitLabProvider {
             brief_batch_size: None,
         };
         Ok(Self {
-            api: GitLabApi::new(config),
+            api,
             hosts: unique,
             served,
             limits,

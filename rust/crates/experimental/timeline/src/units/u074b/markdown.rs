@@ -10,7 +10,7 @@ use dsh_ui_prelude::gpui::{
     AnyElement, App, ClipboardItem, FontStyle, FontWeight, HighlightStyle, InteractiveText,
     StrikethroughStyle, StyledText, UnderlineStyle, Window, div, px,
 };
-use dsh_ui_prelude::markdown::{MarkdownKind, MarkdownNode, Tag, parse};
+use dsh_ui_prelude::markdown::{MarkdownKind, MarkdownNode, Tag, parse_with_html_text as parse};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, icon,
@@ -78,7 +78,7 @@ fn push_inline(
     for node in nodes {
         let start = out.text.len();
         match &node.kind {
-            MarkdownKind::Text(text) => out.text.push_str(text),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.text.push_str(text),
             MarkdownKind::InlineCode(code) => {
                 out.text.push_str(code);
                 let end = out.text.len();
@@ -409,7 +409,7 @@ pub fn markdown_block(
                     .into_any_element(),
             }
         }
-        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+        MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => div().child(text.clone()).into_any_element(),
         MarkdownKind::InlineCode(code) => div()
             .font_family("monospace")
             .bg(p.alias_bg_layer_2)
@@ -456,7 +456,9 @@ pub fn markdown_plain_text(text: &str) -> String {
     fn flatten(nodes: &[MarkdownNode], out: &mut String) {
         for node in nodes {
             match &node.kind {
-                MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+                MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => out.push_str(text),
                 MarkdownKind::CodeBlock { text, .. } => out.push_str(text),
                 MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push('\n'),
                 MarkdownKind::Rule => out.push_str("───"),
@@ -482,10 +484,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn raw_html_is_not_presented() {
+    fn raw_html_shows_as_literal_text() {
+        // Like the shared Markdown renderer without `omitHtml`: raw HTML is
+        // displayed as its source text and never interpreted.
         assert_eq!(
             markdown_plain_text("safe <script>alert(1)</script>"),
-            "safe "
+            "safe <script>alert(1)</script>"
         );
     }
 

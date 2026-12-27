@@ -253,7 +253,7 @@ fn decode_receipt(value: &Value, history: bool) -> LogResult<(ScheduleDeliveryRe
     }
     let prompt = if history {
         match object.get("prompt") {
-            None | Some(Value::Null) => None,
+            None => None,
             Some(value) => Some(
                 value
                     .as_str()
@@ -333,6 +333,16 @@ fn receipt_eq(left: &ScheduleDeliveryRecord, right: &ScheduleDeliveryReceipt) ->
         && left.target_session_id == right.target_session_id
 }
 
+/// Read one optional member with the durable schema's optional semantics: an
+/// absent key is absent, while an explicit `null` violates the schema.
+fn optional_member<'a>(object: &'a Map<String, Value>, key: &str) -> LogResult<Option<&'a Value>> {
+    match object.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => log(format!("schedule task {key} must not be null")),
+        Some(value) => Ok(Some(value)),
+    }
+}
+
 /// Decode and normalize one durable task row. The input may be version 1 or
 /// current version 2; the output is always current and detached.
 pub fn decode_schedule_task(value: &Value) -> LogResult<ScheduleTask> {
@@ -404,7 +414,7 @@ pub fn decode_schedule_task(value: &Value) -> LogResult<ScheduleTask> {
     };
 
     let mut last_delivery = None;
-    if let Some(value) = object.get("lastDelivery").filter(|value| !value.is_null()) {
+    if let Some(value) = optional_member(object, "lastDelivery")? {
         let (mut receipt, had_target) = decode_receipt(value, false)?;
         if !had_target {
             if !has_receipt_target {
@@ -424,10 +434,7 @@ pub fn decode_schedule_task(value: &Value) -> LogResult<ScheduleTask> {
         last_delivery = Some(receipt.receipt());
     }
 
-    let mut history = match object
-        .get("deliveryHistory")
-        .filter(|value| !value.is_null())
-    {
+    let mut history = match optional_member(object, "deliveryHistory")? {
         None => ScheduleDeliveryHistory {
             records: last_delivery
                 .as_ref()
@@ -472,10 +479,7 @@ pub fn decode_schedule_task(value: &Value) -> LogResult<ScheduleTask> {
         return log("Last delivery must match the latest saved delivery receipt");
     }
 
-    let involved_session_ids = match object
-        .get("involvedSessionIds")
-        .filter(|value| !value.is_null())
-    {
+    let involved_session_ids = match optional_member(object, "involvedSessionIds")? {
         None => target
             .session_id()
             .map(|id| vec![id.to_owned()])
@@ -498,18 +502,15 @@ pub fn decode_schedule_task(value: &Value) -> LogResult<ScheduleTask> {
         Some("ended") | Some("inactive") => ScheduleStatus::Ended,
         _ => return log("schedule task status must be active, paused, ended, or inactive"),
     };
-    let created_at = match object.get("createdAt").filter(|value| !value.is_null()) {
+    let created_at = match optional_member(object, "createdAt")? {
         None => None,
         value => Some(canonical_stored_instant(value)?),
     };
-    let updated_at = match object.get("updatedAt").filter(|value| !value.is_null()) {
+    let updated_at = match optional_member(object, "updatedAt")? {
         None => None,
         value => Some(canonical_stored_instant(value)?),
     };
-    let pending_delivery = match object
-        .get("pendingDelivery")
-        .filter(|value| !value.is_null())
-    {
+    let pending_delivery = match optional_member(object, "pendingDelivery")? {
         None => None,
         Some(value) => {
             let pending = self::object(value, "pending delivery")?;

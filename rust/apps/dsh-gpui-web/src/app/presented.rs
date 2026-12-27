@@ -1,9 +1,10 @@
-//! Native file actions of presented files: the serving-desktop status line,
-//! per-card Open and Reveal, and the file context menu. Ported from the
+//! Native file actions: the serving-desktop status line, Open and Reveal of
+//! presented and previewed files, and the file context menu. Ported from the
 //! oracle's `PresentedOpenController`, `FileRouteAction` and
-//! `OpenTargetButton`; the Host side is `/api/present.host` and
-//! `/api/present.open`.
+//! `OpenInAppPathController`. Presented files go through `/api/present.host`
+//! and `/api/present.open`, previewed ones through the `session` Remote.
 
+use dsh_ui_prelude::menu_style::MenuStyle;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -12,9 +13,9 @@ use gpui::{
     AnyElement, Context, IntoElement, MouseButton, ParentElement, Pixels, Point, SharedString,
     Styled, Window, div, prelude::*, px,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::Hero;
+use super::{Hero, shared_preferences};
 use crate::transport;
 
 /// Serving-desktop metadata, or its read state.
@@ -32,8 +33,15 @@ pub(super) enum HostState {
 }
 
 impl HostState {
+    /// Whether a read answered or failed.
+    pub(super) fn settled(&self) -> bool {
+        matches!(self, Self::Error | Self::Ready { .. })
+    }
+
+    /// Whether files can be opened and shown there. The apps open on the Mac,
+    /// out of sight of a phone.
     pub(super) fn usable(&self) -> bool {
-        matches!(self, Self::Ready { available: true, .. })
+        !dsh_ui_prelude::touch::is() && matches!(self, Self::Ready { available: true, .. })
     }
 }
 
@@ -78,6 +86,8 @@ pub(super) struct App {
     pub(super) default: bool,
     /// The handler's own icon from its desktop entry or bundle.
     pub(super) icon: Option<AppIcon>,
+    /// A directory application of the Host's catalog, opened by its id.
+    pub(super) catalog: bool,
 }
 
 /// A decoded handler icon, compared by identity.
@@ -108,8 +118,7 @@ fn decode_icon(url: &str) -> Option<AppIcon> {
         return None;
     }
 
-    let binary = web_sys::window()?.atob(data).ok()?;
-    let bytes: Vec<u8> = binary.chars().map(|byte| byte as u8).collect();
+    let bytes = crate::platform::base64_decode(data)?;
     Some(AppIcon(Arc::new(gpui::Image::from_bytes(format, bytes))))
 }
 
@@ -157,6 +166,13 @@ pub(super) fn file_url(session: &str, seq: i64, index: usize) -> String {
     format!("/api/present.open?sessionId={session}&seq={seq}&index={index}")
 }
 
+const PATH_TARGET: &str = "path:";
+
+/// Key of a Host path among the targets that `file_url` also names.
+pub(super) fn path_target(path: &str) -> String {
+    format!("{PATH_TARGET}{path}")
+}
+
 impl PresentedUi {
     pub(super) fn view(&self, url: String) -> FileView {
         FileView {
@@ -167,8 +183,7 @@ impl PresentedUi {
     }
 }
 
-fn parse_apps(body: &str) -> Option<Vec<App>> {
-    let list: Value = serde_json::from_str(body).ok()?;
+fn parse_apps(list: &Value) -> Option<Vec<App>> {
     list.as_array()?
         .iter()
         .map(|entry| {
@@ -180,7 +195,32 @@ fn parse_apps(body: &str) -> Option<Vec<App>> {
                     .get("icon")
                     .and_then(Value::as_str)
                     .and_then(decode_icon),
+                catalog: entry.get("catalog").and_then(Value::as_bool) == Some(true),
             })
+        })
+        .collect()
+}
+
+/// Names the catalog's applications and makes the last chosen one the default.
+/// Entries this client cannot name are dropped.
+fn name_directory_apps(apps: Vec<App>, cx: &gpui::App) -> Vec<App> {
+    if !apps.iter().any(|app| app.catalog) {
+        return apps;
+    }
+    let choice = shared_preferences::get(shared_preferences::DIRECTORY_APP)
+        .and_then(|value| serde_json::from_str::<String>(&value).ok())
+        .filter(|choice| apps.iter().any(|app| app.id == *choice));
+    apps.into_iter()
+        .filter_map(|mut app| {
+            let key = format!("app.{}", app.id);
+            app.name = cx.t("open-in-app", &key).to_string();
+            if app.name == key {
+                return None;
+            }
+            if let Some(choice) = &choice {
+                app.default = app.id == *choice;
+            }
+            Some(app)
         })
         .collect()
 }
@@ -192,7 +232,7 @@ impl Hero {
     }
 
     /// Read the serving-desktop metadata once; a retry re-reads after a failure.
-    pub(super) fn load_present_host(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn load_present_host(&mut self, cx: &mut Context<Self>) {
         if matches!(
             self.turn.presented.host,
             HostState::Loading | HostState::Ready { .. }
@@ -200,9 +240,9 @@ impl Hero {
             return;
         }
         self.turn.presented.host = HostState::Loading;
-        cx.spawn_in(window, async move |owner, cx| {
+        cx.spawn(async move |owner, cx| {
             let result = transport::http("GET", "/api/present.host").await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
+            let _ = owner.update(cx, |hero, cx| {
                 let host = match result {
                     Ok((200, body)) => serde_json::from_str::<Value>(&body)
                         .ok()
@@ -222,7 +262,11 @@ impl Hero {
                 let usable = host.usable();
                 hero.turn.presented.host = host;
                 if usable {
-                    hero.load_all_apps(window, cx);
+                    hero.load_all_apps(cx);
+                    hero.prepare_directory_apps(cx);
+                    if let Some(menu) = hero.turn.presented.menu.clone() {
+                        hero.load_apps(menu.url, cx);
+                    }
                 }
                 hero.sync_presented(cx);
             });
@@ -231,13 +275,13 @@ impl Hero {
     }
 
     /// Retry after a failed metadata read.
-    pub(super) fn retry_present_host(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn retry_present_host(&mut self, cx: &mut Context<Self>) {
         self.turn.presented.host = HostState::Unknown;
-        self.load_present_host(window, cx);
+        self.load_present_host(cx);
         self.sync_presented(cx);
     }
 
-    fn load_all_apps(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn load_all_apps(&mut self, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
@@ -248,32 +292,60 @@ impl Hero {
             .map(|file| file_url(&session, file.seq, file.index))
             .collect();
         for url in urls {
-            self.load_apps(url, window, cx);
+            self.load_apps(url, cx);
         }
     }
 
     /// Query the registered handlers of one file; unavailable routes leave
     /// reveal as the fallback.
-    pub(super) fn load_apps(&mut self, url: String, window: &Window, cx: &mut Context<Self>) {
-        if matches!(self.turn.presented.apps.get(&url), Some(Apps::Loading)) {
-            return;
+    pub(super) fn load_apps(&mut self, url: String, cx: &mut Context<Self>) {
+        // A refresh keeps the known list on screen.
+        let known = self.turn.presented.apps.entry(url.clone());
+        match &known {
+            std::collections::hash_map::Entry::Occupied(entry) if *entry.get() == Apps::Loading => {
+                return;
+            }
+            _ => drop(known.or_insert(Apps::Loading)),
         }
-        self.turn
-            .presented
-            .apps
-            .insert(url.clone(), Apps::Loading);
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::http("GET", &url).await;
-            let _ = owner.update_in(cx, |hero, _, cx| {
-                let apps = match result {
-                    Ok((200, body)) => parse_apps(&body).map_or(Apps::Failed, Apps::Loaded),
-                    _ => Apps::Failed,
+        cx.spawn(async move |owner, cx| {
+            let list = match url.strip_prefix(PATH_TARGET) {
+                Some(path) => transport::unary::<Value>(
+                    "session/workspacePathApplications",
+                    json!({"request": {"path": path}}),
+                )
+                .await
+                .ok(),
+                None => match transport::http("GET", &url).await {
+                    Ok((200, body)) => serde_json::from_str(&body).ok(),
+                    _ => None,
+                },
+            };
+            let apps = list
+                .as_ref()
+                .and_then(parse_apps)
+                .map_or(Apps::Failed, Apps::Loaded);
+            let _ = owner.update(cx, |hero, cx| {
+                let apps = match apps {
+                    Apps::Loaded(list) => {
+                        let list = name_directory_apps(list, cx);
+                        hero.keep_directory_apps(&list);
+                        Apps::Loaded(list)
+                    }
+                    other => other,
                 };
                 hero.turn.presented.apps.insert(url, apps);
                 hero.sync_presented(cx);
             });
         })
         .detach();
+    }
+
+    /// Read what the button of a previewed file needs, once.
+    pub(super) fn prepare_open_target(&mut self, target: String, cx: &mut Context<Self>) {
+        self.load_present_host(cx);
+        if self.turn.presented.host.usable() && !self.turn.presented.apps.contains_key(&target) {
+            self.load_apps(target, cx);
+        }
     }
 
     /// Run one native gesture; a repeat while the same file is busy is dropped.
@@ -301,10 +373,45 @@ impl Hero {
             },
         );
         self.sync_presented(cx);
+        if let Some(path) = url.strip_prefix(PATH_TARGET) {
+            let mut request = json!({"path": path});
+            let mut chosen = None;
+            if reveal {
+                request["action"] = json!("reveal");
+            } else if let Some(application) = application {
+                request["application"] = json!(application);
+                chosen = self
+                    .directory_apps()
+                    .is_some_and(|apps| apps.iter().any(|app| app.id == application))
+                    .then_some(application);
+            }
+            cx.spawn_in(window, async move |owner, cx| {
+                let result =
+                    transport::call("session/openWorkspacePath", json!({"request": request})).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    hero.turn.presented.phase.remove(&url);
+                    if let (Ok(_), Some(chosen)) = (&result, chosen) {
+                        hero.choose_directory_app(&chosen);
+                    }
+                    if let Err(error) = result {
+                        log::warn!("{error}");
+                        let key = if reveal {
+                            "path.revealError"
+                        } else {
+                            "path.openError"
+                        };
+                        hero.show_warning_toast(cx.t("open-in-app", key), window, cx);
+                    }
+                    hero.sync_presented(cx);
+                });
+            })
+            .detach();
+            return;
+        }
         let target = if reveal {
             format!("{url}&action=reveal")
         } else if let Some(application) = &application {
-            let encoded: String = js_sys::encode_uri_component(application).into();
+            let encoded = crate::platform::encode_uri_component(application);
             format!("{url}&application={encoded}")
         } else {
             url.clone()
@@ -337,22 +444,37 @@ impl Hero {
         .detach();
     }
 
-    /// Open the split button's menu, refreshing the handler list first.
-    pub(super) fn open_present_menu(
-        &mut self,
-        menu: MenuState,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.turn.presented.menu.as_ref() == Some(&menu) {
-            self.turn.presented.menu = None;
-        } else {
-            if !menu.context {
-                self.load_apps(menu.url.clone(), window, cx);
+    /// Keeps the application a directory was last opened in as the default of
+    /// every directory.
+    fn choose_directory_app(&mut self, id: &str) {
+        shared_preferences::set(shared_preferences::DIRECTORY_APP, json!(id).to_string());
+        for apps in self.turn.presented.apps.values_mut() {
+            if let Apps::Loaded(apps) = apps
+                && apps.iter().any(|app| app.catalog)
+            {
+                for app in apps {
+                    app.default = app.id == id;
+                }
             }
-            self.turn.presented.menu = Some(menu);
         }
+    }
+
+    /// Open the split button's menu, refreshing the handler list first.
+    pub(super) fn open_present_menu(&mut self, menu: MenuState, cx: &mut Context<Self>) {
+        if !menu.context || self.turn.presented.host.usable() {
+            self.load_apps(menu.url.clone(), cx);
+        }
+        self.turn.presented.menu = Some(menu);
         self.sync_presented(cx);
+    }
+
+    /// Returns whether a file menu was open.
+    pub(super) fn close_present_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.turn.presented.menu.take().is_some();
+        if open {
+            self.sync_presented(cx);
+        }
+        open
     }
 
     /// Download the file's original bytes through the browser, like the
@@ -360,26 +482,24 @@ impl Hero {
     fn download_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         self.turn.presented.menu = None;
         self.sync_presented(cx);
-        let Some(session) = self.turn.session.clone() else {
+        let Some(session) = self.file_scope() else {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {
-            #[derive(serde::Deserialize)]
-            struct Bytes {
-                data: Vec<u8>,
-            }
-            let result = transport::unary::<Bytes>(
-                "workspaceFiles/readBytes",
-                serde_json::json!({"workspaceFileScopeId": session, "path": path, "options": {}}),
-            )
-            .await;
-            let name = path.rsplit(['/', '\\']).next().unwrap_or("download").to_owned();
-            let outcome = result.and_then(|bytes| browser_download(&name, &bytes.data));
+            let result = transport::read_file_bytes(&session, &path).await;
+            let name = path
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or("download")
+                .to_owned();
+            let outcome = result.and_then(|bytes| browser_download(&name, &bytes));
             let _ = this.update_in(cx, |hero, window, cx| match outcome {
-                Ok(()) => hero.show_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx),
+                Ok(()) => {
+                    hero.show_success_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx)
+                }
                 Err(error) => {
                     log::warn!("{error}");
-                    hero.show_toast(cx.t("fileActions", "menu.saveFailed"), window, cx);
+                    hero.show_warning_toast(cx.t("fileActions", "menu.saveFailed"), window, cx);
                 }
             });
         })
@@ -415,14 +535,7 @@ impl Hero {
                    cx: &mut Context<Hero>| {
             div()
                 .id(id)
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .h(px(34.0))
-                .px(px(8.0))
-                .rounded(px(radius::MD))
-                .text_size(px(13.0))
-                .line_height(px(20.0))
+                .menu_row()
                 .text_color(p.alias_label_primary)
                 .when(enabled, |row| {
                     row.cursor_pointer()
@@ -433,15 +546,19 @@ impl Hero {
                 .child(match glyph {
                     Lead::Glyph(name) => icon(name)
                         .size(14.0)
-                        .color(p.alias_label_secondary)
+                        .color(p.alias_menu_icon)
                         .into_any_element(),
-                    Lead::App(image) => gpui::img(image)
+                    Lead::App(image) if menu.context => gpui::img(image)
                         .size(px(16.0))
                         .mx(px(-1.0))
                         .flex_none()
                         .into_any_element(),
+                    Lead::App(image) => gpui::img(image)
+                        .size(px(14.0))
+                        .flex_none()
+                        .into_any_element(),
                 })
-                .child(label)
+                .child(div().flex_none().whitespace_nowrap().child(label))
         };
         let url = menu.url.clone();
         let path = menu.path.clone();
@@ -487,50 +604,53 @@ impl Hero {
                 )
                 .into_any_element(),
             );
-            let reveal_url = url.clone();
-            rows.push(
-                row(
-                    SharedString::from("present-reveal"),
-                    Lead::Glyph("folder-open-outline"),
-                    cx.t(
-                        "open-in-app",
-                        if manager == "finder" {
-                            "menu.finder"
-                        } else {
-                            "menu.reveal"
-                        },
-                    ),
-                    usable,
-                    Box::new(move |hero, window, cx| {
-                        hero.present_action(reveal_url.clone(), true, None, window, cx)
-                    }),
-                    cx,
-                )
-                .into_any_element(),
-            );
-            let open_url = url.clone();
-            let open_with = preferred.as_ref().map(|app| app.id.clone());
-            rows.push(
-                row(
-                    SharedString::from("present-default"),
-                    preferred
-                        .as_ref()
-                        .and_then(|app| app.icon.clone())
-                        .map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
-                    preferred.as_ref().map_or_else(
-                        || cx.t("open-in-app", "menu.defaultApp"),
-                        |app| {
-                            cx.t_with("open-in-app", "open.title", &[("app", app.name.as_str())])
-                        },
-                    ),
-                    usable,
-                    Box::new(move |hero, window, cx| {
-                        hero.present_action(open_url.clone(), false, open_with.clone(), window, cx)
-                    }),
-                    cx,
-                )
-                .into_any_element(),
-            );
+            // A phone would not see what these open on the Mac.
+            if !dsh_ui_prelude::touch::is() {
+                let reveal_url = url.clone();
+                rows.push(
+                    row(
+                        SharedString::from("present-reveal"),
+                        Lead::Glyph("folder-open-outline"),
+                        cx.t(
+                            "open-in-app",
+                            if manager == "finder" {
+                                "menu.finder"
+                            } else {
+                                "menu.reveal"
+                            },
+                        ),
+                        usable,
+                        Box::new(move |hero, window, cx| {
+                            hero.present_action(reveal_url.clone(), true, None, window, cx)
+                        }),
+                        cx,
+                    )
+                    .into_any_element(),
+                );
+                let open_url = url.clone();
+                let open_with = preferred.as_ref().map(|app| app.id.clone());
+                rows.push(
+                    row(
+                        SharedString::from("present-default"),
+                        preferred
+                            .as_ref()
+                            .and_then(|app| app.icon.clone())
+                            .map_or(Lead::Glyph("right-up-outline"), |icon| {
+                                Lead::App(icon.into_image())
+                            }),
+                        preferred.as_ref().map_or_else(
+                            || cx.t("open-in-app", "menu.defaultApp"),
+                            |app| cx.t_with("open-in-app", "open.title", &[("app", app.name.as_str())]),
+                        ),
+                        usable,
+                        Box::new(move |hero, window, cx| {
+                            hero.present_action(open_url.clone(), false, open_with.clone(), window, cx)
+                        }),
+                        cx,
+                    )
+                    .into_any_element(),
+                );
+            }
             let downloaded = path.clone();
             let copied = path.clone();
             rows.push(
@@ -539,10 +659,10 @@ impl Hero {
                     Lead::Glyph("copy-outline"),
                     cx.t("open-in-app", "menu.copyPath"),
                     true,
-                    Box::new(move |hero, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copied.clone()));
+                    Box::new(move |hero, window, cx| {
                         hero.turn.presented.menu = None;
                         hero.sync_presented(cx);
+                        hero.copy_with_notice(hero.host_path(&copied), window, cx);
                     }),
                     cx,
                 )
@@ -561,14 +681,7 @@ impl Hero {
                 )
                 .into_any_element(),
             );
-            rows.push(
-                div()
-                    .h(px(1.0))
-                    .mx(px(8.0))
-                    .my(px(4.0))
-                    .bg(p.alias_border_l2)
-                    .into_any_element(),
-            );
+            rows.push(super::menu::separator(cx).into_any_element());
             let referenced = path.clone();
             rows.push(
                 row(
@@ -590,18 +703,32 @@ impl Hero {
                 let open_url = url.clone();
                 let id = app.id.clone();
                 let label = if preferred.as_ref().is_some_and(|best| best.id == app.id) {
-                    cx.t_with("open-in-app", "path.appDefault", &[("app", app.name.as_str())])
+                    cx.t_with(
+                        "open-in-app",
+                        "path.appDefault",
+                        &[("app", app.name.as_str())],
+                    )
                 } else {
                     app.name.clone().into()
                 };
                 rows.push(
                     row(
                         SharedString::from(format!("present-app-{ix}")),
-                        app.icon.clone().map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
+                        app.icon
+                            .clone()
+                            .map_or(Lead::Glyph("right-up-outline"), |icon| {
+                                Lead::App(icon.into_image())
+                            }),
                         label,
                         true,
                         Box::new(move |hero, window, cx| {
-                            hero.present_action(open_url.clone(), false, Some(id.clone()), window, cx)
+                            hero.present_action(
+                                open_url.clone(),
+                                false,
+                                Some(id.clone()),
+                                window,
+                                cx,
+                            )
                         }),
                         cx,
                     )
@@ -621,44 +748,49 @@ impl Hero {
                     .into_any_element(),
                 );
             }
-            let reveal_url = url.clone();
-            rows.push(
-                row(
-                    SharedString::from("present-reveal"),
-                    Lead::Glyph("folder-open-outline"),
-                    if preferred.is_none() {
-                        cx.t_with(
-                            "open-in-app",
-                            "path.appDefault",
-                            &[("app", cx.t("open-in-app", "path.reveal").as_ref())],
-                        )
-                    } else {
-                        cx.t("open-in-app", "path.reveal")
-                    },
-                    true,
-                    Box::new(move |hero, window, cx| {
-                        hero.present_action(reveal_url.clone(), true, None, window, cx)
-                    }),
-                    cx,
-                )
-                .into_any_element(),
-            );
-        }
-        let anchor = if menu.context {
-            menu.point
-        } else {
-            Point {
-                x: menu.point.x,
-                y: menu.point.y,
+            if !apps.iter().any(|app| app.catalog) {
+                rows.push(
+                    div()
+                        .my(px(3.0))
+                        .h(dsh_ui_prelude::components::hairline())
+                        .bg(p.alias_border_l2)
+                        .into_any_element(),
+                );
+                let reveal_url = url.clone();
+                rows.push(
+                    row(
+                        SharedString::from("present-reveal"),
+                        Lead::Glyph("folder-open-outline"),
+                        if preferred.is_none() {
+                            cx.t_with(
+                                "open-in-app",
+                                "path.appDefault",
+                                &[("app", cx.t("open-in-app", "path.reveal").as_ref())],
+                            )
+                        } else {
+                            cx.t("open-in-app", "path.reveal")
+                        },
+                        true,
+                        Box::new(move |hero, window, cx| {
+                            hero.present_action(reveal_url.clone(), true, None, window, cx)
+                        }),
+                        cx,
+                    )
+                    .into_any_element(),
+                );
             }
-        };
+        }
+        let context = menu.context;
         Some(
             div()
                 .absolute()
                 .inset_0()
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|hero, _, _, cx| {
+                    cx.listener(move |hero, event: &gpui::MouseDownEvent, _, cx| {
+                        if !context {
+                            super::press::dismissed(super::open_target::MENU, event.position);
+                        }
                         hero.turn.presented.menu = None;
                         hero.sync_presented(cx);
                     }),
@@ -673,21 +805,16 @@ impl Hero {
                 .child(
                     gpui::deferred(
                         gpui::anchored()
-                            .position(anchor)
-                            .snap_to_window_with_margin(px(8.0))
+                            .position(menu.point)
+                            .when(!context, |seat| seat.anchor(gpui::Corner::TopRight))
+                            .snap_to_window_with_margin(px(if context { 8.0 } else { 12.0 }))
                             .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w(px(204.0))
-                                    .p(px(4.0))
-                                    .rounded(px(radius::MD))
-                                    .bg(super::more_menu::flattened_menu_fill(&p))
-                                    .shadow(cx.theme().elevation_soft(p.alias_border_l3))
+                                super::motion::menu("presented-menu", super::menu::surface(cx)
+                                    .when(context, |card| card.rounded(px(radius::MD)))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
-                                    .children(rows),
+                                    .children(rows)),
                             ),
                     )
                     .with_priority(3),
@@ -697,26 +824,11 @@ impl Hero {
     }
 }
 
-/// Hands `data` to the browser as a file download named `name`.
+/// Hands `data` to the platform as a file download named `name`.
 fn browser_download(name: &str, data: &[u8]) -> Result<(), String> {
-    use wasm_bindgen::JsCast;
-    let js_error = |error: wasm_bindgen::JsValue| format!("{error:?}");
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type("application/octet-stream");
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-        .map_err(js_error)?;
-    let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(js_error)?;
-    let document = web_sys::window()
-        .and_then(|window| window.document())
-        .ok_or("browser document is unavailable")?;
-    let anchor = document
-        .create_element("a")
-        .map_err(js_error)?
-        .dyn_into::<web_sys::HtmlAnchorElement>()
-        .map_err(|_| "anchor element is unavailable".to_owned())?;
-    anchor.set_href(&url);
-    anchor.set_download(name);
-    anchor.click();
-    web_sys::Url::revoke_object_url(&url).map_err(js_error)
+    let blob = crate::platform::blob_from_bytes(data, "application/octet-stream")
+        .ok_or("the download could not be prepared")?;
+    save_blob(name, &blob)
 }
+
+pub(super) use crate::platform::save_blob;

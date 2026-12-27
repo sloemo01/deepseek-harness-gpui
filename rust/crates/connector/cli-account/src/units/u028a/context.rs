@@ -231,7 +231,7 @@ impl PromptContextText {
 
 /// Narrow system-prompt registration seam needed by this package. The system-prompt
 /// lane owns the concrete registry; integrations only need to adapt these two calls.
-pub trait CliPathContextRegistry {
+pub trait CliPathContextRegistry: Send + Sync {
     fn context_order(&self, key: &str) -> i64;
     fn register_context(
         &self,

@@ -3,7 +3,17 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  /* What shows where the canvas does not reach: a phone's status bar and
+     the strip below a standalone window. */
+  background: #151517;
+  overscroll-behavior: none;
+}
+
+@media (prefers-color-scheme: light) {
+  html,
+  body {
+    background: #fff;
+  }
 }
 
 #dsh-gpui {
@@ -11,7 +21,108 @@ body {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   display: block;
   outline: none;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* What the page shows until the program draws its first picture. */
+#dsh-start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  color: #eee;
+  font: 15px/22px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", Helvetica, Arial, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The whale is drawn in black; a dark page shows it in white. */
+#dsh-start img {
+  width: 64px;
+  height: 64px;
+  filter: invert(1);
+  animation: dsh-start 1.6s ease-in-out infinite alternate;
+}
+
+#dsh-start [role="progressbar"] {
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 12%);
+}
+
+#dsh-start [role="progressbar"] i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #4d6bfe;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+
+#dsh-start p {
+  margin: 0;
+}
+
+#dsh-start button {
+  height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #eee;
+  color: #1b1b1c;
+  font: inherit;
+  font-weight: 500;
+}
+
+#dsh-start:not(.failed) :is(p, button),
+#dsh-start.failed [role="progressbar"] {
+  display: none;
+}
+
+#dsh-start.failed img {
+  animation: none;
+}
+
+@keyframes dsh-start {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  #dsh-start {
+    color: #222;
+  }
+
+  #dsh-start img {
+    filter: none;
+  }
+
+  #dsh-start [role="progressbar"] {
+    background: rgb(0 0 0 / 8%);
+  }
+
+  #dsh-start button {
+    background: #222;
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dsh-start img {
+    animation: none;
+  }
 }

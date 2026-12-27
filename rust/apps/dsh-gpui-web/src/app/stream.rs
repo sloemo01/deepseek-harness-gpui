@@ -1,0 +1,1187 @@
+//! How the rows and texts of a running turn come into the transcript.
+//!
+//! Received text is shown at a speed that follows what is still to be shown, so
+//! it trails the model by about the same time at any number of tokens a second.
+//! Every row eases to its height, which moves the rows under it and, at the
+//! floor, the whole transcript.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::ops::Range;
+use std::rc::Rc;
+use std::time::Duration;
+
+use dsh_client_ui_core::spring::Spring;
+use dsh_ui_prelude::markdown;
+use gpui::{
+    AnyElement, App, Bounds, ContentMask, Element, ElementId, GlobalElementId, HighlightStyle,
+    InspectorElementId, Instant, IntoElement, LayoutId, ParentElement, Pixels, SharedString, Style,
+    Styled, WeakEntity, Window, div, point, px, relative,
+};
+
+use super::chat::ChatLine;
+
+/// Seconds that shown text trails received text by, for a steady stream.
+const LAG: f32 = 0.14;
+/// Longest lag, for a stream that arrives in widely spaced parts.
+const LAG_MAX: f32 = 0.45;
+/// Seconds over which the speed changes.
+const EASE: f32 = 0.07;
+/// Lag of a text that is complete, and when its rest is shown at once.
+const END_LAG: f32 = 0.09;
+const END_MAX: f32 = 0.7;
+/// Least speed in bytes a second.
+const CRAWL: f32 = 40.0;
+/// Seconds in which a new word becomes opaque.
+const FADE: f32 = 0.24;
+/// Words that appear within this time fade together.
+const FADE_STEP: f32 = 0.024;
+/// How long after a row came its texts still start empty. One that is opened or
+/// scrolled to later shows what it has.
+const FRESH: f32 = 0.5;
+/// Longest run of bytes held back to show a word as a whole.
+const WORD: usize = 32;
+/// How long an unfinished word is held back when nothing more arrives.
+const HOLD: f32 = 0.15;
+
+/// Least seconds a preview stays: some, and more for each character it has.
+const LINE_HOLD: f32 = 0.45;
+const LINE_READ: f32 = 0.012;
+const LINE_HOLD_MAX: f32 = 1.4;
+/// Seconds in which the next preview takes over.
+const LINE_SWAP: f32 = 0.28;
+
+/// Spring seconds of a row's height.
+const GROW: f32 = 0.26;
+/// Farthest a row's height may be from where it goes.
+const GROW_MAX: f32 = 320.0;
+/// Seconds in which a new row becomes opaque.
+const ENTER: f32 = 0.2;
+/// Delay between rows that come together, and how many of them take part.
+const STAGGER: f32 = 0.03;
+const ENTERING: usize = 8;
+/// How long the rows of a chat that was just opened take their height at once,
+/// while its pictures load.
+const SETTLING: Duration = Duration::from_millis(1_200);
+/// The same for a row whose column became wider or narrower. The parts of it
+/// that are out of sight are measured a frame later.
+const REFLOWING: Duration = Duration::from_millis(100);
+
+/// Why the rows of a transcript change.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Change {
+    /// Another session, loaded history or a change of settings: nothing moves.
+    #[default]
+    Placed,
+    /// A running turn added them.
+    Arrived,
+    /// The reader opened or closed something.
+    Toggled,
+}
+
+/// What of a text shows now.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Pace {
+    /// Byte where the shown part ends.
+    pub(super) end: usize,
+    /// Bytes that are not opaque yet, with how transparent they are.
+    pub(super) fades: Vec<(Range<usize>, f32)>,
+}
+
+impl Pace {
+    /// Highlights of the fading part of `text`, which starts at byte `source`
+    /// of the paced text and at byte `at` of the drawn one.
+    pub(super) fn highlights(
+        &self,
+        source: usize,
+        at: usize,
+        text: &str,
+    ) -> Vec<(Range<usize>, HighlightStyle)> {
+        let inside = |offset: usize| {
+            let mut offset = offset.saturating_sub(source).min(text.len());
+            while !text.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            at + offset
+        };
+        self.fades
+            .iter()
+            .map(|(range, out)| (inside(range.start)..inside(range.end), *out))
+            .filter(|(range, _)| !range.is_empty())
+            .map(|(range, out)| {
+                (range, HighlightStyle { fade_out: Some(out), ..HighlightStyle::default() })
+            })
+            .collect()
+    }
+}
+
+/// One text on its way into the transcript.
+struct Reveal {
+    text: String,
+    shown: f32,
+    /// Bytes a second.
+    speed: f32,
+    at: Instant,
+    arrived: Instant,
+    /// Seconds between arrivals.
+    gap: f32,
+    ended: Option<Instant>,
+    /// Where the shown part ended, and when.
+    trail: VecDeque<(Instant, usize)>,
+    /// Byte before which everything is opaque.
+    opaque: usize,
+    done: bool,
+}
+
+impl Reveal {
+    fn new(now: Instant) -> Self {
+        Self {
+            text: String::new(),
+            shown: 0.0,
+            speed: 0.0,
+            at: now,
+            arrived: now,
+            gap: 0.0,
+            ended: None,
+            trail: VecDeque::new(),
+            opaque: 0,
+            done: false,
+        }
+    }
+
+    /// A text of which `text` was shown before.
+    fn after(text: &str, now: Instant) -> Self {
+        Self {
+            text: text.to_owned(),
+            shown: text.len() as f32,
+            opaque: text.len(),
+            ..Self::new(now)
+        }
+    }
+
+    fn receive(&mut self, text: &str, live: bool, now: Instant) {
+        if self.text != text {
+            if let Some(more) = text.strip_prefix(self.text.as_str()) {
+                if self.shown >= self.text.len() as f32 {
+                    // Nothing was left to show, so the time since does not count.
+                    self.at = now;
+                    self.speed *= 0.5;
+                }
+                self.text.push_str(more);
+            } else {
+                let kept = shared_prefix(&self.text, text);
+                self.text = text.to_owned();
+                self.shown = self.shown.min(kept as f32);
+                self.opaque = self.opaque.min(kept);
+                self.trail.retain(|(_, end)| *end <= kept);
+                self.at = now;
+            }
+            let gap = seconds(self.arrived, now).min(1.0);
+            self.gap += (gap - self.gap) * if gap > self.gap { 0.5 } else { 0.1 };
+            self.arrived = now;
+            self.done = false;
+        }
+        if live {
+            self.ended = None;
+        } else {
+            self.ended.get_or_insert(now);
+        }
+    }
+
+    fn step(&mut self, now: Instant) {
+        let whole = self.text.len() as f32;
+        let mut left = seconds(self.at, now);
+        self.at = now;
+        let ended = self.ended.map(|at| seconds(at, now));
+        if left > 1.0 || ended.is_some_and(|since| since > END_MAX) {
+            self.shown = whole;
+        }
+        let lag = match ended {
+            Some(_) => END_LAG,
+            None => (self.gap * 1.6).clamp(LAG, LAG_MAX),
+        };
+        while left > 0.0 && self.shown < whole {
+            let dt = left.min(1.0 / 120.0);
+            left -= dt;
+            let wanted = ((whole - self.shown) / lag).max(CRAWL);
+            self.speed += (wanted - self.speed) * (1.0 - (-dt / EASE).exp());
+            self.shown = (self.shown + self.speed.max(CRAWL) * dt).min(whole);
+        }
+    }
+
+    fn pace(&mut self, text: &str, live: bool, now: Instant) -> Option<Pace> {
+        self.receive(text, live, now);
+        if self.done {
+            return None;
+        }
+        self.step(now);
+        let all = self.shown >= self.text.len() as f32
+            && (!live || seconds(self.arrived, now) > HOLD);
+        let last = self.trail.back().map_or(self.opaque, |(_, end)| *end);
+        let end = if all {
+            self.text.len()
+        } else {
+            word_end(&self.text, self.shown as usize).max(last)
+        };
+        if end > last {
+            match self.trail.back_mut() {
+                Some((at, to)) if seconds(*at, now) < FADE_STEP => *to = end,
+                _ => self.trail.push_back((now, end)),
+            }
+        }
+        while let Some((at, to)) = self.trail.front().copied()
+            && seconds(at, now) >= FADE
+        {
+            self.opaque = to;
+            self.trail.pop_front();
+        }
+        if !live && end == self.text.len() && self.trail.is_empty() {
+            self.done = true;
+            return None;
+        }
+        let mut from = self.opaque;
+        let fades = self
+            .trail
+            .iter()
+            .map(|&(at, to)| {
+                let share = seconds(at, now) / FADE;
+                let range = from..to;
+                from = to;
+                (range, (1.0 - share) * (1.0 - share))
+            })
+            .collect();
+        Some(Pace { end, fades })
+    }
+
+    fn moving(&self) -> bool {
+        !self.done && (self.shown < self.text.len() as f32 || !self.trail.is_empty() || {
+            let last = self.trail.back().map_or(self.opaque, |(_, end)| *end);
+            last < self.text.len()
+        })
+    }
+}
+
+/// Seconds that preview `line` stays at least.
+fn hold(line: &str) -> f32 {
+    (LINE_HOLD + line.chars().count() as f32 * LINE_READ).min(LINE_HOLD_MAX)
+}
+
+fn seconds(from: Instant, to: Instant) -> f32 {
+    to.saturating_duration_since(from).as_secs_f32()
+}
+
+/// Bytes that `a` and `b` start with alike.
+fn shared_prefix(a: &str, b: &str) -> usize {
+    a.char_indices()
+        .zip(b.chars())
+        .find(|((_, a), b)| a != b)
+        .map_or(a.len().min(b.len()), |((at, _), _)| at)
+}
+
+/// The last place at or before `at` where `text` can end without cutting a
+/// word, or a character where no word ends near.
+fn word_end(text: &str, at: usize) -> usize {
+    let mut at = at.min(text.len());
+    while !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    let mut place = at;
+    while place > 0 && at - place < WORD {
+        let next = text[place..].chars().next();
+        let before = text[..place].chars().next_back();
+        let joins = |c: char| {
+            matches!(c as u32, 0x200d | 0xfe00..=0xfe0f | 0x0300..=0x036f | 0x1f3fb..=0x1f3ff | 0x20e3)
+        };
+        // Scripts without spaces, and symbols, may end anywhere between them.
+        let wide = |c: char| c as u32 >= 0x2e80;
+        let free = match next {
+            Some(next) => {
+                !joins(next)
+                    && before.is_none_or(|before| before as u32 != 0x200d)
+                    && (next.is_whitespace() || wide(next) || before.is_some_and(wide))
+            }
+            // More of the last word may come.
+            None => before.is_none_or(|before| before.is_whitespace() || wide(before)),
+        };
+        if free {
+            return place;
+        }
+        place -= before.map_or(1, char::len_utf8);
+    }
+    if place == 0 && at < WORD { 0 } else { at }
+}
+
+#[derive(Default)]
+struct Row {
+    /// When it came with the running turn. Its texts start empty then.
+    came: Option<Instant>,
+    born: Option<Instant>,
+    height: Option<Height>,
+    /// Height that rows which went away leave above this one.
+    hole: Option<Spring>,
+    texts: Vec<(&'static str, Reveal)>,
+    preview: Option<Preview>,
+}
+
+/// A line that gives way to others as a whole.
+struct Preview {
+    shown: SharedString,
+    before: SharedString,
+    since: Instant,
+}
+
+/// A preview on screen.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Previewed {
+    pub(super) text: SharedString,
+    /// The line that `text` takes over from.
+    pub(super) before: SharedString,
+    /// How far it has, from 0 to 1.
+    pub(super) share: f32,
+}
+
+struct Height {
+    spring: Spring,
+    /// Width of the transcript.
+    column: f32,
+    /// End of [`REFLOWING`].
+    reflows: Option<Instant>,
+    /// [`State::frame`] in which it was drawn last.
+    frame: u64,
+    at: Instant,
+}
+
+#[derive(Default)]
+struct State {
+    rows: HashMap<String, Row>,
+    frame: u64,
+    moving: bool,
+    /// End of [`SETTLING`].
+    still: Option<Instant>,
+}
+
+/// The rows of one transcript that move, or may.
+#[derive(Clone, Default)]
+pub(super) struct Rows(Rc<RefCell<State>>);
+
+/// The rows of the transcript `hero` shows.
+pub(super) fn of(hero: &WeakEntity<super::Hero>, cx: &App) -> Option<Rows> {
+    Some(hero.upgrade()?.read(cx).turn.moving_rows.clone())
+}
+
+/// A row's key, and those of the steps inside it.
+fn keys(line: &ChatLine) -> impl Iterator<Item = &str> {
+    let members: &[super::steps::Member] = match line {
+        ChatLine::Summary { members, .. } => members,
+        _ => &[],
+    };
+    line.key().into_iter().chain(members.iter().map(|member| member.key.as_str()))
+}
+
+impl Rows {
+    /// Another transcript is shown.
+    pub(super) fn clear(&self) {
+        self.0.borrow_mut().rows.clear();
+    }
+
+    /// A frame that builds every row in sight is about to be drawn.
+    pub(super) fn begin_frame(&self) {
+        self.0.borrow_mut().frame += 1;
+    }
+
+    /// When the row `key` came with the running turn; `None` for one that was
+    /// there when the chat was opened.
+    pub(super) fn came(&self, key: &str) -> Option<Instant> {
+        self.0.borrow().rows.get(key)?.came
+    }
+
+    /// Whether a text drawn since the last call has more to show.
+    pub(super) fn take_moving(&self) -> bool {
+        std::mem::take(&mut self.0.borrow_mut().moving)
+    }
+
+    /// The transcript's rows `before` become `next`.
+    pub(super) fn update(&self, before: &[ChatLine], next: &[ChatLine], change: Change) {
+        let mut state = self.0.borrow_mut();
+        let state = &mut *state;
+        let old: HashSet<&str> = before.iter().flat_map(keys).collect();
+        let new: HashSet<&str> = next.iter().flat_map(keys).collect();
+        let added = |key: &&str| !old.contains(key);
+        let gone: Vec<(usize, &ChatLine)> = before
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.key().is_some_and(|key| !new.contains(key)))
+            .collect();
+        // A saved row takes over from the live one it replaces.
+        let mut taken: HashSet<&str> = HashSet::new();
+        let mut arrivals: Vec<(usize, &ChatLine)> = Vec::new();
+        for (ix, line) in next.iter().enumerate() {
+            let Some(key) = line.key().filter(added) else {
+                continue;
+            };
+            let from = gone.iter().map(|(_, line)| *line).find(|old| {
+                old.key().is_some_and(|key| !taken.contains(key)) && replaces(old, line)
+            });
+            match from.and_then(ChatLine::key) {
+                Some(from) => {
+                    taken.insert(from);
+                    if let Some(row) = state.rows.remove(from) {
+                        state.rows.insert(key.to_owned(), row);
+                    }
+                }
+                None => arrivals.push((ix, line)),
+            }
+        }
+        if change != Change::Placed && !super::motion::reduced() {
+            let now = Instant::now();
+            let fresh = change == Change::Arrived;
+            for key in next.iter().flat_map(keys).filter(added) {
+                let row = state.rows.entry(key.to_owned()).or_default();
+                row.came = row.came.or(fresh.then_some(now));
+            }
+            arrivals.retain(|(_, line)| !matches!(line, ChatLine::Live { .. }) && !line.flying());
+            // Rows out of sight need no entrance: those of a turn are read at
+            // its end, those of a fold from its start.
+            let skip = if fresh { arrivals.len().saturating_sub(ENTERING) } else { 0 };
+            for (nth, (_, line)) in arrivals.iter().skip(skip).take(ENTERING).enumerate() {
+                let row = state.rows.entry(line.key().unwrap_or_default().to_owned()).or_default();
+                row.born = Some(now + Duration::from_secs_f32(nth as f32 * STAGGER));
+                row.height = None;
+            }
+            let shown = state.frame;
+            let room: f32 = gone
+                .iter()
+                .filter_map(|(_, line)| line.key())
+                .filter(|key| !taken.contains(key))
+                .filter_map(|key| state.rows.get(key)?.height.as_ref())
+                .filter(|height| height.frame + 1 >= shown)
+                .map(|height| height.spring.value())
+                .sum();
+            let first = gone
+                .iter()
+                .find(|(_, line)| line.key().is_some_and(|key| !taken.contains(key)))
+                .map(|(ix, _)| *ix);
+            if let Some(first) = first.filter(|_| room > 0.0 && !next.iter().any(ChatLine::flying)) {
+                let after = before[first..]
+                    .iter()
+                    .filter_map(ChatLine::key)
+                    .find(|key| new.contains(key));
+                let holder = after.or_else(|| next.iter().rev().find_map(ChatLine::key));
+                if let Some(holder) = holder {
+                    let row = state.rows.entry(holder.to_owned()).or_default();
+                    let room = room + row.hole.map_or(0.0, |hole| hole.value());
+                    let mut hole = Spring::from_duration(room.min(GROW_MAX), GROW, 0.0);
+                    hole.set_target(0.0);
+                    row.hole = Some(hole);
+                }
+            }
+        }
+        let live = |line: &ChatLine| {
+            matches!(line, ChatLine::Live { .. } | ChatLine::Assistant { live: true, .. })
+        };
+        match change {
+            Change::Placed if before.is_empty() => state.still = Some(Instant::now() + SETTLING),
+            Change::Placed => {}
+            Change::Arrived if !new.iter().any(added) && !next.iter().any(live) => {}
+            Change::Arrived | Change::Toggled => state.still = None,
+        }
+        state.rows.retain(|key, _| new.contains(key.as_str()));
+    }
+
+    /// What shows of `text`, the `part` of row `key`; all of it when `None`.
+    /// `live` while more of it may arrive.
+    pub(super) fn pace(&self, key: &str, part: &'static str, text: &str, live: bool) -> Option<Pace> {
+        if super::motion::reduced() {
+            return None;
+        }
+        self.pace_at(key, part, text, live, gpui::frame_now())
+    }
+
+    fn pace_at(
+        &self,
+        key: &str,
+        part: &'static str,
+        text: &str,
+        live: bool,
+        now: Instant,
+    ) -> Option<Pace> {
+        let mut state = self.0.borrow_mut();
+        let state = &mut *state;
+        if !live && !state.rows.contains_key(key) {
+            return None;
+        }
+        let row = state.rows.entry(key.to_owned()).or_default();
+        let at = match row.texts.iter().position(|(name, _)| *name == part) {
+            Some(at) => at,
+            None => {
+                let start = if row.came.is_some_and(|came| seconds(came, now) < FRESH) {
+                    Reveal::new(now)
+                } else if live {
+                    Reveal::after(text, now)
+                } else {
+                    return None;
+                };
+                row.texts.push((part, start));
+                row.texts.len() - 1
+            }
+        };
+        let reveal = &mut row.texts[at].1;
+        let pace = reveal.pace(text, live, now);
+        state.moving |= reveal.moving();
+        pace
+    }
+
+    /// [`Self::pace`] of one line of plain text.
+    pub(super) fn line(
+        &self,
+        key: &str,
+        part: &'static str,
+        text: SharedString,
+        live: bool,
+    ) -> SharedString {
+        match self.pace(key, part, &text, live) {
+            Some(pace) if pace.end < text.len() => text[..pace.end].trim_end().to_owned().into(),
+            _ => text,
+        }
+    }
+
+    /// [`Self::pace`] of a Markdown text, of which nothing shows that more of
+    /// it could turn into something else.
+    pub(super) fn document(
+        &self,
+        key: &str,
+        part: &'static str,
+        text: &str,
+        live: bool,
+    ) -> Option<Pace> {
+        let ready = if live { markdown::tail(text).ready } else { text.len() };
+        self.pace(key, part, &text[..ready], live)
+    }
+
+    /// The preview that row `key` shows while `next` is the newest one. Each
+    /// stays long enough to read, so some are passed over in a fast stream.
+    pub(super) fn preview(&self, key: &str, next: SharedString, live: bool) -> Previewed {
+        self.preview_at(key, next, live, gpui::frame_now())
+    }
+
+    fn preview_at(&self, key: &str, next: SharedString, live: bool, now: Instant) -> Previewed {
+        let whole = |text| Previewed { text, before: SharedString::default(), share: 1.0 };
+        let mut state = self.0.borrow_mut();
+        let state = &mut *state;
+        if super::motion::reduced() || (!live && !state.rows.contains_key(key)) {
+            return whole(next);
+        }
+        let row = state.rows.entry(key.to_owned()).or_default();
+        let fresh = row.came.is_some_and(|came| seconds(came, now) < FRESH);
+        let Some(preview) = &mut row.preview else {
+            if live {
+                let shown = if fresh { SharedString::default() } else { next.clone() };
+                // Long ago, so nothing holds the next one back.
+                let since = now.checked_sub(Duration::from_secs_f32(LINE_HOLD_MAX)).unwrap_or(now);
+                row.preview = Some(Preview { shown, before: SharedString::default(), since });
+                state.moving |= fresh && !next.is_empty();
+                return whole(if fresh { SharedString::default() } else { next });
+            }
+            return whole(next);
+        };
+        let held = !live || preview.shown.is_empty() || seconds(preview.since, now) >= hold(&preview.shown);
+        if preview.shown != next && held {
+            preview.before = std::mem::replace(&mut preview.shown, next.clone());
+            preview.since = now;
+        }
+        let share = (seconds(preview.since, now) / LINE_SWAP).min(1.0);
+        state.moving |= share < 1.0 || preview.shown != next;
+        if share >= 1.0 {
+            return whole(preview.shown.clone());
+        }
+        Previewed { text: preview.shown.clone(), before: preview.before.clone(), share }
+    }
+
+    /// `row`, drawn under `key` in a transcript `column` wide, with its height
+    /// easing to the one it needs.
+    pub(super) fn seat(&self, key: &str, row: AnyElement, column: f32) -> AnyElement {
+        if super::motion::reduced() {
+            return row;
+        }
+        let now = gpui::frame_now();
+        let born = self.0.borrow().rows.get(key).and_then(|row| row.born);
+        let share = born.map_or(1.0, |born| (seconds(born, now) / ENTER).min(1.0));
+        let row = if share < 1.0 {
+            div().w_full().opacity(share * (2.0 - share)).child(row).into_any_element()
+        } else {
+            row
+        };
+        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0 }.into_any_element()
+    }
+}
+
+/// Whether `new` shows what `old` did under another key.
+pub(super) fn replaces(old: &ChatLine, new: &ChatLine) -> bool {
+    match (old, new) {
+        (
+            ChatLine::Assistant { text: old, live: true, .. },
+            ChatLine::Assistant { text: new, .. },
+        ) => {
+            let same = shared_prefix(old, new);
+            same > 0 && same * 10 >= old.len().min(new.len()) * 9
+        }
+        (ChatLine::User { text: old, .. }, ChatLine::User { text: new, .. }) => old == new,
+        _ => {
+            // A turn's rows are named after the turn until its message is saved.
+            let rest = |line: &ChatLine| {
+                let key = line.key()?;
+                let at = [":step:", ":live", ":trigger", ":process"]
+                    .iter()
+                    .find_map(|mark| key.find(mark))?;
+                Some((key.starts_with("turn:"), key[at..].to_owned()))
+            };
+            match (rest(old), rest(new)) {
+                (Some((true, old)), Some((false, new))) => old == new,
+                _ => false,
+            }
+        }
+    }
+}
+
+/// A row in its place.
+struct Seat {
+    rows: Rows,
+    key: String,
+    row: AnyElement,
+    column: f32,
+    hole: f32,
+}
+
+impl Seat {
+    /// The height to draw now; `None` for the one the row needs.
+    fn height(&mut self, window: &mut Window) -> Option<f32> {
+        let mut state = self.rows.0.borrow_mut();
+        let now = gpui::frame_now();
+        if state.still.is_some_and(|until| now < until) {
+            return None;
+        }
+        let frame = state.frame;
+        let row = state.rows.get_mut(&self.key)?;
+        if let Some(hole) = &mut row.hole {
+            let moving = hole.tick();
+            self.hole = hole.value();
+            if moving {
+                window.request_frame_here();
+            } else {
+                row.hole = None;
+            }
+        }
+        let waiting = row.born.is_some_and(|born| born > now);
+        if row.born.is_some_and(|born| seconds(born, now) < ENTER) {
+            window.request_frame_here();
+        } else if row.height.is_some() {
+            row.born = None;
+        }
+        let Some(height) = &mut row.height else {
+            return row.born.is_some().then_some(0.0);
+        };
+        // A row that was out of sight did not move.
+        if height.frame + 1 < frame {
+            row.height = None;
+            return None;
+        }
+        if height.column != self.column {
+            height.column = self.column;
+            height.reflows = Some(now + REFLOWING);
+        }
+        if height.reflows.is_some_and(|until| now < until) {
+            return None;
+        }
+        let dt = seconds(std::mem::replace(&mut height.at, now), now);
+        if !waiting && height.spring.step(dt) {
+            window.request_frame_here();
+        }
+        Some(height.spring.value())
+    }
+
+    /// Ease to the height the row needs from the one `shown`, if it differs.
+    fn settle(&self, natural: f32, shown: Option<f32>, window: &mut Window) {
+        let mut state = self.rows.0.borrow_mut();
+        let frame = state.frame;
+        let row = state.rows.entry(self.key.clone()).or_default();
+        let start = if row.born.is_some() { (natural - GROW_MAX).max(0.0) } else { natural };
+        let height = row.height.get_or_insert_with(|| Height {
+            spring: Spring::from_duration(start, GROW, 0.0),
+            column: self.column,
+            reflows: None,
+            frame,
+            at: gpui::frame_now(),
+        });
+        height.frame = frame;
+        if shown.is_none() {
+            height.spring.snap(natural);
+        }
+        if height.spring.target() == natural && height.spring.value() == natural {
+            return;
+        }
+        if height.spring.resting() {
+            height.at = gpui::frame_now();
+        }
+        height.spring.set_target(natural);
+        height.spring.hold_within(GROW_MAX);
+        window.request_frame_here();
+    }
+}
+
+impl IntoElement for Seat {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for Seat {
+    type RequestLayoutState = (Option<f32>, LayoutId);
+    type PrepaintState = Option<ContentMask<Pixels>>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let height = self.height(window);
+        let row = self.row.request_layout(window, cx);
+        // Stacked from the top, a row keeps its own height under a smaller one.
+        let mut inner = Style {
+            display: gpui::Display::Flex,
+            flex_direction: gpui::FlexDirection::Column,
+            flex_shrink: 0.0,
+            ..Style::default()
+        };
+        inner.size.width = relative(1.0).into();
+        let inner = window.request_layout(inner, [row], cx);
+        let mut style = Style {
+            display: gpui::Display::Flex,
+            flex_direction: gpui::FlexDirection::Column,
+            ..Style::default()
+        };
+        style.size.width = relative(1.0).into();
+        style.padding.top = px(self.hole).into();
+        if let Some(height) = height {
+            style.size.height = px(height + self.hole).into();
+        }
+        (window.request_layout(style, [inner], cx), (height, inner))
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (height, inner): &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<ContentMask<Pixels>> {
+        let natural = window.layout_bounds(*inner).size.height;
+        self.settle(f32::from(natural), *height, window);
+        let cut = height.is_some_and(|height| height + 0.5 < f32::from(natural));
+        // Only the bottom is cut: shadows and marks reach over the sides.
+        let mask = cut.then(|| {
+            let all = window.content_mask().bounds;
+            ContentMask {
+                bounds: Bounds::from_corners(
+                    all.origin,
+                    point(all.right(), bounds.bottom().max(all.top())),
+                ),
+            }
+        });
+        window.with_content_mask(mask.clone(), |window| self.row.prepaint(window, cx));
+        mask
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        mask: &mut Option<ContentMask<Pixels>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.with_content_mask(mask.take(), |window| self.row.paint(window, cx));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{
+        Context, InteractiveElement, ListAlignment, ListState, Render,
+        TestAppContext, VisualTestContext, list, size,
+    };
+
+    const FRAME: f32 = 1.0 / 120.0;
+
+    fn after(start: Instant, seconds: f32) -> Instant {
+        start + Duration::from_secs_f32(seconds)
+    }
+
+    /// Bytes shown in each frame of a text of `rate` bytes a second, which
+    /// arrives every `every` seconds for `length` seconds and then ends.
+    fn run(rate: f32, every: f32, length: f32) -> (Vec<usize>, f32) {
+        let start = Instant::now();
+        let mut reveal = Reveal::new(start);
+        let (mut text, mut parts) = (String::new(), 0);
+        let mut shown = Vec::new();
+        for frame in 0.. {
+            let time = frame as f32 * FRAME;
+            while parts as f32 * every <= time.min(length) {
+                parts += 1;
+                let wanted = (parts as f32 * every * rate) as usize;
+                while text.len() < wanted {
+                    text.push(if text.len() % 6 == 5 { ' ' } else { 'a' });
+                }
+            }
+            match reveal.pace(&text, time <= length, after(start, time)) {
+                Some(pace) => shown.push(pace.end),
+                None => return (shown, time - length),
+            }
+            assert!(time < length + 3.0, "it ends");
+        }
+        unreachable!()
+    }
+
+    #[test]
+    fn a_preview_stays_and_never_goes_blank() {
+        let rows = Rows::default();
+        let start = Instant::now();
+        rows.0.borrow_mut().rows.entry("r".into()).or_default().came = Some(start);
+        let show = |next: &str, live, time| {
+            rows.preview_at("r", next.to_owned().into(), live, after(start, time))
+        };
+        assert_eq!(show("", true, 0.0).text, "");
+        let first = show("one", true, 0.1);
+        assert_eq!((first.text.as_ref(), first.share), ("one", 0.0));
+        // Lines that come too soon wait, and only the newest of them shows.
+        assert_eq!(show("two", true, 0.1 + hold("one") - 0.01), Previewed { text: "one".into(), before: "".into(), share: 1.0 });
+        assert!(rows.take_moving());
+        let next = show("three", true, 0.1 + hold("one") + 0.01);
+        assert_eq!((next.text.as_ref(), next.before.as_ref()), ("three", "one"));
+        // The end does not wait.
+        let last = show("one", false, 1.2);
+        assert_eq!((last.text.as_ref(), last.before.as_ref()), ("one", "three"));
+        // It is still coming in for a frame that did not build its row.
+        rows.begin_frame();
+        assert!(rows.take_moving());
+        assert_eq!(show("one", false, 2.0).share, 1.0);
+        assert!(!rows.take_moving());
+        // A row that is opened again shows its line at once.
+        rows.clear();
+        assert_eq!(show("one", true, 3.0).text, "one");
+    }
+
+    #[test]
+    fn text_keeps_up_with_any_number_of_tokens() {
+        for rate in [20.0, 80.0, 400.0, 4_000.0, 40_000.0, 400_000.0] {
+            for every in [0.005, 0.05, 0.25] {
+                let (shown, rest) = run(rate, every, 2.0);
+                assert!(shown.windows(2).all(|pair| pair[0] <= pair[1]), "it only grows");
+                // Half way through it trails by a short time, not by an amount.
+                let behind = rate - shown[(1.0 / FRAME) as usize] as f32;
+                assert!(behind <= rate * 0.75 + WORD as f32, "{rate} {every}: {behind}");
+                assert!(rest <= END_MAX + FADE + 0.1, "{rate} {every}: {rest}");
+                // No frame shows much more than its share of the stream.
+                let most = shown.windows(2).map(|pair| pair[1] - pair[0]).max().unwrap() as f32;
+                let share = (rate * FRAME).max(rate * every / LAG * FRAME);
+                assert!(most <= share * 4.0 + 12.0, "{rate} {every}: {most} in a frame");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_answer_at_once_still_comes_in() {
+        let start = Instant::now();
+        let mut reveal = Reveal::new(start);
+        let text = "word ".repeat(40_000);
+        let first = reveal.pace(&text, false, after(start, FRAME)).unwrap();
+        assert!(first.end < text.len() / 10);
+        let mut frames = 1;
+        while reveal.pace(&text, false, after(start, frames as f32 * FRAME)).is_some() {
+            frames += 1;
+        }
+        assert!((0.2..1.1).contains(&(frames as f32 * FRAME)), "{frames}");
+    }
+
+    #[test]
+    fn words_show_as_a_whole() {
+        let text = "Hello wonderful world";
+        assert_eq!(word_end(text, 3), 0);
+        assert_eq!(word_end(text, 5), 5);
+        assert_eq!(word_end(text, 12), 5);
+        // The last word may go on.
+        assert_eq!(word_end(text, 21), 15);
+        assert_eq!(word_end("你好世界", 7), 6);
+        let flag = "👩\u{200d}🚀 ok";
+        assert_eq!(word_end(flag, 7), 0);
+        let long = "a".repeat(100);
+        assert_eq!(word_end(&long, 50), 50);
+    }
+
+    #[test]
+    fn a_pause_shows_the_last_word_and_a_changed_text_keeps_what_is_alike() {
+        let start = Instant::now();
+        let mut reveal = Reveal::new(start);
+        let mut end = 0;
+        for frame in 0..60 {
+            end = reveal.pace("Hello wor", true, after(start, frame as f32 * FRAME)).unwrap().end;
+            assert!(end != 8, "no part of a word");
+        }
+        assert_eq!(end, 9);
+        let now = after(start, 60.0 * FRAME);
+        assert!(reveal.pace("Hello you", true, now).unwrap().end <= 6);
+        assert!(!Reveal::after("shown", start).moving());
+    }
+
+    fn step(key: &str) -> ChatLine {
+        ChatLine::MaxTokens { key: key.into() }
+    }
+
+    fn reply(key: &str, text: &str, live: bool) -> ChatLine {
+        ChatLine::Assistant {
+            key: key.into(),
+            top: 0.0,
+            text: SharedString::from(text.to_owned()),
+            live,
+            stopped: false,
+            files: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_saved_reply_goes_on_where_the_live_one_was() {
+        let rows = Rows::default();
+        let now = Instant::now();
+        let text = "one two three four five six seven eight nine ten".repeat(20);
+        let live = [reply("live:a:0", &text, true)];
+        rows.update(&[], &live, Change::Arrived);
+        let shown = |key: &str, live: bool, seconds: f32| {
+            rows.pace_at(key, "", &text, live, after(now, seconds)).map(|pace| pace.end)
+        };
+        shown("live:a:0", true, 0.0);
+        let before = shown("live:a:0", true, 0.05).unwrap();
+        assert!(before > 0 && before < text.len());
+        let saved = [reply("seq:4:0", &text, false)];
+        rows.update(&live, &saved, Change::Arrived);
+        let next = shown("seq:4:0", false, 0.06).unwrap();
+        assert!(next >= before && next < text.len(), "{before} {next}");
+        assert_eq!(shown("seq:4:0", false, 2.0), Some(text.len()));
+        assert_eq!(shown("seq:4:0", false, 3.0), None);
+    }
+
+    #[test]
+    fn only_what_a_running_turn_adds_comes_in() {
+        let text = "some words that were there before".to_owned();
+        let shown = |change: Change, live: bool| {
+            let rows = Rows::default();
+            rows.update(&[], &[reply("r", &text, live)], change);
+            rows.pace("r", "", &text, live).map(|pace| pace.end)
+        };
+        assert_eq!(shown(Change::Arrived, false), Some(0));
+        assert_eq!(shown(Change::Placed, false), None);
+        assert_eq!(shown(Change::Toggled, false), None);
+        let came = |change: Change| {
+            let rows = Rows::default();
+            rows.update(&[], &[reply("r", &text, false)], change);
+            rows.came("r").is_some()
+        };
+        assert!(came(Change::Arrived));
+        assert!(!came(Change::Placed) && !came(Change::Toggled));
+        // A turn that runs when the chat opens goes on from what it has.
+        assert_eq!(shown(Change::Placed, true), Some(text.len()));
+    }
+
+    /// A chat of 40 px rows at its floor, with a last row under the new ones.
+    struct Chat {
+        list: ListState,
+        lines: Vec<ChatLine>,
+        rows: Rows,
+        tall: f32,
+    }
+
+    impl Render for Chat {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.rows.begin_frame();
+            self.list.scroll_to(gpui::ListOffset { item_ix: self.lines.len(), offset_in_item: px(0.0) });
+            let keys: Vec<String> = self.lines.iter().map(|line| line.key().unwrap().to_owned()).collect();
+            let (rows, tall) = (self.rows.clone(), self.tall);
+            // 40 px high in a wide column and 80 px in a narrow one.
+            let wrapping = |ix: u64| {
+                let word = || div().w(px(150.0)).h(px(40.0));
+                gpui::lazy_block(ix as usize, 9000 + ix, px(0.0), move |_, _| {
+                    div().flex().flex_wrap().child(word()).child(word()).into_any_element()
+                })
+                .within(px(0.0))
+            };
+            list(self.list.clone(), move |at, window, _| {
+                let name = keys[at].clone();
+                let row = match name.as_str() {
+                    "long" => div().flex().flex_col().children((0..8).map(wrapping)),
+                    "tall" => div().h(px(tall)),
+                    _ => div().h(px(40.0)),
+                };
+                let row = row.w_full().debug_selector(move || name.clone());
+                rows.seat(&keys[at], row.into_any_element(), f32::from(window.viewport_size().width))
+            })
+            .size_full()
+        }
+    }
+
+    impl Chat {
+        fn set(&mut self, keys: &[&str], change: Change, cx: &mut Context<Self>) {
+            let next: Vec<ChatLine> = keys.iter().map(|key| step(key)).collect();
+            self.rows.update(&self.lines, &next, change);
+            let before = self.lines.len();
+            let kept = before.min(next.len());
+            for ix in (0..kept).filter(|&ix| self.lines[ix] != next[ix]) {
+                self.list.remeasure(ix..ix + 1);
+            }
+            self.list.splice(kept..before, next.len() - kept);
+            self.lines = next;
+            cx.notify();
+        }
+    }
+
+    fn chat(cx: &mut TestAppContext) -> (gpui::Entity<Chat>, &mut VisualTestContext) {
+        let (view, cx) = cx.add_window_view(|_, _| Chat {
+            list: ListState::new(0, ListAlignment::Top, px(200.0)),
+            lines: Vec::new(),
+            rows: Rows::default(),
+            tall: 40.0,
+        });
+        cx.simulate_resize(size(px(400.0), px(200.0)));
+        view.update(cx, |chat, cx| {
+            chat.set(&["a", "b", "c", "d", "e", "f", "tall", "last"], Change::Placed, cx);
+            // It was opened long ago.
+            chat.rows.0.borrow_mut().still = None;
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    /// Tops of the rows `names` in every frame until nothing moves.
+    /// Where the rows were in each frame, and how long the frame let wait.
+    struct Frames<const N: usize>(Vec<[f32; N]>, Vec<Duration>);
+
+    impl<const N: usize> std::ops::Deref for Frames<N> {
+        type Target = Vec<[f32; N]>;
+
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+
+    impl<const N: usize> Frames<N> {
+        /// No jump in the way of the first row. The rows follow the clock, so
+        /// a frame that came late may show a longer step.
+        fn smooth(&self) {
+            for (pair, waited) in self.0.windows(2).zip(&self.1[1..]) {
+                let step = 12.0 * (waited.as_secs_f32() / 0.016).max(1.0);
+                assert!((pair[1][0] - pair[0][0]).abs() < step, "{waited:?} {:?}", self.0);
+            }
+        }
+    }
+
+    fn watch<const N: usize>(names: [&'static str; N], cx: &mut VisualTestContext) -> Frames<N> {
+        let mut frames = Frames(Vec::new(), Vec::new());
+        let mut last = Instant::now();
+        for _ in 0..80 {
+            let now = Instant::now();
+            frames.1.push(now - std::mem::replace(&mut last, now));
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            frames.0.push(names.map(|name| cx.debug_bounds(name).map_or(0.0, |at| f32::from(at.top()))));
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        frames
+    }
+
+    #[gpui::test]
+    fn a_new_row_moves_the_chat_and_not_the_row_under_it(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        assert_eq!(watch(["f", "last"], cx)[0], [80.0, 160.0]);
+        view.update(cx, |chat, cx| {
+            chat.set(&["a", "b", "c", "d", "e", "f", "tall", "new", "last"], Change::Arrived, cx);
+        });
+        let frames = watch(["f", "last"], cx);
+        assert_eq!(frames.last(), Some(&[40.0, 160.0]));
+        assert!(frames[0][0] > 70.0, "it starts where it was: {:?}", *frames);
+        frames.smooth();
+        assert!(frames.iter().all(|frame| (frame[1] - 160.0).abs() < 1.0), "{:?}", *frames);
+    }
+
+    #[gpui::test]
+    fn a_row_that_grows_or_goes_moves_smoothly(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        watch(["f"], cx);
+        view.update(cx, |chat, cx| {
+            chat.tall = 90.0;
+            cx.notify();
+        });
+        let frames = watch(["f", "last"], cx);
+        assert_eq!(frames.last(), Some(&[30.0, 160.0]));
+        frames.smooth();
+        view.update(cx, |chat, cx| {
+            chat.set(&["a", "b", "c", "d", "e", "f", "last"], Change::Toggled, cx);
+        });
+        let frames = watch(["f", "last"], cx);
+        assert_eq!(frames.last(), Some(&[120.0, 160.0]));
+        frames.smooth();
+    }
+
+    #[gpui::test]
+    fn a_picture_that_loads_in_an_opened_chat_takes_its_room_at_once(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        watch(["f"], cx);
+        view.update(cx, |chat, cx| {
+            chat.rows.0.borrow_mut().still = Some(Instant::now() + SETTLING);
+            chat.tall = 90.0;
+            cx.notify();
+        });
+        assert!(watch(["f", "last"], cx).iter().all(|frame| *frame == [30.0, 160.0]));
+    }
+
+    #[gpui::test]
+    fn rows_of_an_opened_chat_do_not_move(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        view.update(cx, |chat, cx| {
+            chat.set(&["a", "b", "c", "d", "e", "f", "g", "tall", "last"], Change::Placed, cx);
+        });
+        assert!(watch(["last", "f"], cx).iter().all(|frame| *frame == [160.0, 40.0]));
+    }
+
+    #[gpui::test]
+    fn a_reply_that_wraps_anew_leaves_no_gap(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        view.update(cx, |chat, cx| chat.set(&["a", "long", "last"], Change::Placed, cx));
+        watch(["last"], cx);
+        for width in [250.0, 400.0] {
+            cx.simulate_resize(size(px(width), px(200.0)));
+            let gaps: Vec<f32> = (0..30)
+                .map(|_| {
+                    let (long, last) = (cx.debug_bounds("long").unwrap(), cx.debug_bounds("last").unwrap());
+                    cx.update(|window, _| window.refresh());
+                    cx.run_until_parked();
+                    std::thread::sleep(Duration::from_millis(8));
+                    f32::from(last.top() - long.bottom())
+                })
+                .collect();
+            assert!(gaps.iter().all(|gap| *gap == 0.0), "at {width}: {gaps:?}");
+        }
+    }
+}

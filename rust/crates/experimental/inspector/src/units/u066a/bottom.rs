@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use dsh_prelude::serde::{Deserialize, Serialize};
-use dsh_ui_prelude::gpui::{Context, Render, SharedString, Window, div, prelude::*, px, relative};
+use dsh_ui_prelude::gpui::{self, Context, Render, SharedString, Window, div, prelude::*, px};
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::{ActiveTheme, icon};
 
 use crate::units::u046a::ids::InspectorSourceId;
@@ -31,6 +32,10 @@ pub struct InspectorPanelCopy {
     pub close: &'static str,
     pub resize: &'static str,
     pub frame_title: &'static str,
+    pub tabs_label: &'static str,
+    pub tab_error: &'static str,
+    pub panel_error: &'static str,
+    pub retry: &'static str,
 }
 
 pub const ZH: InspectorPanelCopy = InspectorPanelCopy {
@@ -39,6 +44,10 @@ pub const ZH: InspectorPanelCopy = InspectorPanelCopy {
     close: "收起",
     resize: "调整 NodeJS 诊断面板高度",
     frame_title: "NodeJS 诊断",
+    tabs_label: "开发者工具视图",
+    tab_error: "此标签页渲染失败",
+    panel_error: "此面板渲染失败",
+    retry: "重试",
 };
 pub const EN: InspectorPanelCopy = InspectorPanelCopy {
     title: "NodeJS inspector",
@@ -46,6 +55,10 @@ pub const EN: InspectorPanelCopy = InspectorPanelCopy {
     close: "Collapse",
     resize: "Resize NodeJS inspector panel",
     frame_title: "NodeJS inspector",
+    tabs_label: "Developer tools views",
+    tab_error: "This tab failed to render.",
+    panel_error: "This panel failed to render.",
+    retry: "Retry",
 };
 pub const JA: InspectorPanelCopy = InspectorPanelCopy {
     title: "NodeJS インスペクター",
@@ -53,6 +66,10 @@ pub const JA: InspectorPanelCopy = InspectorPanelCopy {
     close: "折りたたむ",
     resize: "NodeJS インスペクターパネルのサイズ変更",
     frame_title: "NodeJS インスペクター",
+    tabs_label: "開発者ツールのビュー",
+    tab_error: "このタブを表示できませんでした",
+    panel_error: "このパネルを表示できませんでした",
+    retry: "再試行",
 };
 pub const ES: InspectorPanelCopy = InspectorPanelCopy {
     title: "Inspector NodeJS",
@@ -60,6 +77,10 @@ pub const ES: InspectorPanelCopy = InspectorPanelCopy {
     close: "Contraer",
     resize: "Cambiar el tamaño del panel inspector NodeJS",
     frame_title: "Inspector NodeJS",
+    tabs_label: "Vistas de herramientas de desarrollo",
+    tab_error: "No se pudo representar esta pestaña.",
+    panel_error: "No se pudo representar este panel.",
+    retry: "Reintentar",
 };
 pub const FR: InspectorPanelCopy = InspectorPanelCopy {
     title: "Inspecteur NodeJS",
@@ -67,6 +88,10 @@ pub const FR: InspectorPanelCopy = InspectorPanelCopy {
     close: "Réduire",
     resize: "Redimensionner le panneau d'inspection NodeJS",
     frame_title: "Inspecteur NodeJS",
+    tabs_label: "Vues des outils de développement",
+    tab_error: "Impossible d'afficher cet onglet.",
+    panel_error: "Impossible d'afficher ce panneau.",
+    retry: "Réessayer",
 };
 pub const DE: InspectorPanelCopy = InspectorPanelCopy {
     title: "NodeJS-Inspektor",
@@ -74,6 +99,10 @@ pub const DE: InspectorPanelCopy = InspectorPanelCopy {
     close: "Einklappen",
     resize: "Größe des NodeJS-Inspektorfelds ändern",
     frame_title: "NodeJS-Inspektor",
+    tabs_label: "Ansichten der Entwicklerwerkzeuge",
+    tab_error: "Dieser Tab konnte nicht angezeigt werden.",
+    panel_error: "Dieses Panel konnte nicht angezeigt werden.",
+    retry: "Erneut versuchen",
 };
 pub const RU: InspectorPanelCopy = InspectorPanelCopy {
     title: "NodeJS инспектор",
@@ -81,6 +110,10 @@ pub const RU: InspectorPanelCopy = InspectorPanelCopy {
     close: "Свернуть",
     resize: "Изменение размера панели инспектора NodeJS",
     frame_title: "NodeJS инспектор",
+    tabs_label: "Представления инструментов разработчика",
+    tab_error: "Не удалось отобразить эту вкладку.",
+    panel_error: "Не удалось отобразить эту панель.",
+    retry: "Повторить",
 };
 pub const PT: InspectorPanelCopy = InspectorPanelCopy {
     title: "NodeJS inspetor",
@@ -88,6 +121,10 @@ pub const PT: InspectorPanelCopy = InspectorPanelCopy {
     close: "Recolher",
     resize: "Redimensionar painel do inspetor NodeJS",
     frame_title: "NodeJS inspetor",
+    tabs_label: "Visualizações das ferramentas de desenvolvimento",
+    tab_error: "Não foi possível renderizar esta aba.",
+    panel_error: "Não foi possível renderizar este painel.",
+    retry: "Tentar novamente",
 };
 
 /// Small locale facade until the application locale catalog owns runtime selection.
@@ -291,10 +328,10 @@ pub fn default_inspector_binding() -> InspectorShortcutBinding {
     InspectorShortcutBinding {
         code: "Period".to_owned(),
         second_code: None,
-        control: true,
+        control: !cfg!(target_os = "macos"),
         alt: false,
         shift: true,
-        meta: false,
+        meta: cfg!(target_os = "macos"),
     }
 }
 
@@ -308,6 +345,8 @@ pub struct InspectorPanelView {
     pub model: InspectorPanelModel,
     pub locale: InspectorLocale,
     pub content: Option<SharedString>,
+    resize: InspectorResizeModel,
+    divider: Option<gpui::FocusHandle>,
     pub on_close: Option<Rc<dyn Fn(&mut Context<Self>)>>,
 }
 
@@ -317,22 +356,25 @@ impl InspectorPanelView {
             model: InspectorPanelModel::default(),
             locale,
             content: None,
+            resize: InspectorResizeModel::default(),
+            divider: None,
             on_close: None,
         }
     }
 }
 
 impl Render for InspectorPanelView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
         let copy = self.locale.copy();
-        let height = self.model.height as f32 / 100.0;
+        let height = f32::from(window.viewport_size().height) * self.model.height as f32 / 100.0;
         let mut root = div()
             .relative()
             .flex()
             .flex_col()
             .w_full()
-            .h(relative(height))
+            .flex_none()
+            .h(px(height))
             .min_h(px(0.0))
             .overflow_hidden()
             .bg(palette.alias_bg_base)
@@ -340,32 +382,27 @@ impl Render for InspectorPanelView {
             .border_color(palette.alias_border_l3)
             .text_color(palette.alias_label_primary);
         if self.model.state != PanelState::Visible {
-            return root.hidden();
+            self.resize.pointer_end(0);
+            return div().h(px(0.)).hidden();
         }
-        root = root.child(
-            div()
-                .absolute()
-                .top(px(0.0))
-                .left(px(0.0))
-                .right(px(0.0))
-                .h(px(6.0))
-                .cursor_row_resize()
-                .id("inspector-resize-handle")
-                .hover(|style| style.bg(palette.alias_interactive_bg_hover)),
-        );
         root = root.child(
             div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .justify_between()
-                .pl(px(12.0))
-                .pr(px(12.0))
-                .pt(px(6.0))
-                .pb(px(4.0))
-                .text_size(px(12.0))
-                .h(px(30.0))
-                .child(copy.title)
+                .px(px(8.0))
+                .gap(px(8.0))
+                .border_b(px(0.5))
+                .border_color(palette.alias_border_l2)
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .h(px(34.0))
+                .child(div().mx(px(10.0)).h_full().flex().items_center()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(palette.alias_state_business_primary)
+                    .border_b(px(2.)).border_color(palette.alias_state_business_primary)
+                    .child(copy.title))
                 .child(
                     div()
                         .id("inspector-close")
@@ -375,7 +412,8 @@ impl Render for InspectorPanelView {
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .child(icon("close-outline").size(14.0))
+                        .child(icon("close-outline").size(14.0).color(palette.alias_label_tertiary))
+                        .child(hint("inspector-close-label", copy.close, Side::Top))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.model.close();
                             if let Some(callback) = this.on_close.clone() {
@@ -394,7 +432,65 @@ impl Render for InspectorPanelView {
                 ),
             );
         }
-        root
+        let focus = self.divider.get_or_insert_with(|| cx.focus_handle()).clone();
+        let panel = cx.weak_entity();
+        root.child(
+            div().id("inspector-resize-handle")
+                .absolute().top_0().left_0().right_0().h(px(6.))
+                .track_focus(&focus).tab_stop(true).cursor_row_resize()
+                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+                .child(hint("inspector-resize-label", copy.resize, Side::Top))
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, ev: &gpui::MouseDownEvent, window, cx| {
+                    window.focus(&focus);
+                    this.resize.height = this.model.height;
+                    this.resize.pointer_down(0, 0, f32::from(ev.position.y) as f64);
+                    cx.stop_propagation();
+                }))
+                .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, _, cx| {
+                    let action = match ev.keystroke.key.as_str() {
+                        "up" => "ArrowUp", "down" => "ArrowDown", "home" => "Home", "end" => "End", _ => return,
+                    };
+                    this.resize.height = this.model.height;
+                    this.resize.key(action);
+                    this.model.resize(this.resize.height);
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
+                // Register before the first press so a move/release in one
+                // frame, including outside this six-pixel strip, is handled.
+                .child(gpui::canvas(|_, _, _| (), move |_, (), window, _| {
+                    let moved = panel.clone();
+                    window.on_mouse_event(move |ev: &gpui::MouseMoveEvent, phase, window, cx| {
+                        if phase != gpui::DispatchPhase::Capture { return; }
+                        let _ = moved.update(cx, |this, cx| {
+                            if this.resize.drag.is_none() { return; }
+                            if ev.pressed_button != Some(gpui::MouseButton::Left) {
+                                this.resize.pointer_end(0);
+                                return;
+                            }
+                            this.drag_to(ev.position.y, window, cx);
+                        });
+                    });
+                    let ended = panel.clone();
+                    window.on_mouse_event(move |ev: &gpui::MouseUpEvent, phase, window, cx| {
+                        if phase != gpui::DispatchPhase::Capture || ev.button != gpui::MouseButton::Left { return; }
+                        let _ = ended.update(cx, |this, cx| {
+                            this.drag_to(ev.position.y, window, cx);
+                            this.resize.pointer_end(0);
+                        });
+                    });
+                }).absolute().inset_0()),
+        )
+    }
+}
+
+impl InspectorPanelView {
+    fn drag_to(&mut self, y: gpui::Pixels, window: &Window, cx: &mut Context<Self>) {
+        let viewport = f32::from(window.viewport_size().height) as f64;
+        if self.resize.pointer_move(0, f32::from(y) as f64, viewport) {
+            self.model.resize(self.resize.height);
+            cx.notify();
+        }
     }
 }
 
@@ -457,10 +553,10 @@ mod tests {
         let event = InspectorKeyEvent {
             key: ">".to_owned(),
             code: "Period".to_owned(),
-            control: true,
+            control: binding.control,
             alt: false,
             shift: true,
-            meta: false,
+            meta: binding.meta,
             repeat: true,
             default_prevented: false,
             composing: false,
@@ -469,7 +565,7 @@ mod tests {
         assert!(inspector_binding_matches(&event, Some(&binding)));
         assert!(!inspector_binding_matches(
             &InspectorKeyEvent {
-                control: false,
+                control: !binding.control,
                 ..event.clone()
             },
             Some(&binding)

@@ -1,4 +1,4 @@
-//! Native composition of PTC execution: `@deepseek-ai/dsh-tool-executor-ptc`
+//! Native composition of PTC execution: `@deepseek-ai/dsh-tool-registry-ptc`
 //! selects `run_code` execution in the mounting scope over a Node process
 //! runtime it builds from the composition's `sandbox` and `sandboxPolicy`
 //! services. The legacy `@deepseek-ai/dsh-ptc-runtime-node` row keeps providing
@@ -7,24 +7,28 @@
 //! context error, and an unusable sandbox backend settles as a
 //! `sandbox-unavailable` run failure.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use dsh_attachment_attachment::units::u009a::store::{
     ATTACHMENTS_SERVICE_KEY, AttachmentStore, AttachmentStoreProvider,
 };
 use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
+use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade};
 use dsh_cordis::{Context, Plugin, WeakServices};
 use dsh_llm_llm::units::u085b::ImageAttachmentRef;
 use dsh_core_agent::Agent;
 use dsh_core_system_prompt::units::u042a::{ContributionText, PromptSection, SystemPrompt};
+use dsh_core_tool_executor_ptc::dispatch_log::{PtcDispatchLog, PtcDispatchLogOutput};
 use dsh_core_tool_executor_ptc::executor::{PtcExecutor, PLUGIN_NAME};
 use dsh_core_tool_executor_ptc::run_code::{PtcHost, RunCodeConfig, context_unavailable};
+use dsh_core_tools::units::u022a::js_hooks::{DISPATCH_LOG, shape_dispatch_log};
 use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
 use dsh_core_tools::units::u022b::{
-    HarnessError, ToolExecutor, ToolPromptSectionText, ToolRunContext,
+    BoxFuture, HarnessError, Next, ToolExecutor, ToolPromptSectionText, ToolRunContext, WaterfallListener,
 };
 use dsh_interaction_user_approval::units::u009c::ApprovalService as UserApprovalService;
-use dsh_prelude::serde_json::Value;
+use dsh_prelude::serde_json::{Value, json};
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
@@ -37,9 +41,11 @@ use dsh_sandbox_sandbox::units::u110b::{
 };
 use dsh_sandbox_sandbox_local::units::u110b::LocalSandboxProvider;
 use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
+use dsh_shell_shell_env::units::u114a::DSH_NODE_EXECUTABLE_KEY;
 use dsh_spill_spill_policy::plugin::{ImagePathsFactory, SpillPolicyConfig, SpillPolicyPlugin};
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
+use super::factories::has_only;
 use super::sandbox_factories::{ComposedEscalationApprover, escalation_failure_to_harness};
 
 fn ptc_mode(mode: SandboxMode) -> ptc::SandboxMode {
@@ -90,15 +96,17 @@ impl ComposedImageAccess {
         Self::new(services, Arc::new(LocalAttachmentStore::open(dsh_home)))
     }
 
+    /// The mounted store, or the local one without a mount.
+    pub(crate) fn store(&self) -> Arc<dyn AttachmentStore> {
+        self.services
+            .get::<AttachmentStoreProvider>(ATTACHMENTS_SERVICE_KEY)
+            .map_or_else(|| self.fallback.clone(), |provider| provider.0.clone())
+    }
+
     /// Readonly program path for `reference`, or `None` when no store can
     /// locate it or the path is not absolute.
     pub(crate) fn readable_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
-        let mounted = self.services.get::<AttachmentStoreProvider>(ATTACHMENTS_SERVICE_KEY);
-        let store: &dyn AttachmentStore = match &mounted {
-            Some(provider) => provider.0.as_ref(),
-            None => self.fallback.as_ref(),
-        };
-        let host_path = store.image_host_path(reference)?;
+        let host_path = self.store().image_host_path(reference)?;
         std::path::Path::new(&host_path)
             .is_absolute()
             .then_some(host_path)
@@ -195,6 +203,12 @@ impl PtcHost for ComposedPtcHost {
     }
 }
 
+/// Whether native `run_code` keeps program memory for an Agent across calls.
+/// [`NodePtcRuntime`] runs each program in a fresh Node process, so the
+/// executor's runtime never retains state, whatever the legacy `ptc-runtime`
+/// row's `executionMode` says. Hosts report this as the PTC execution mode.
+pub const NATIVE_RUN_CODE_RETAINS_STATE: bool = false;
+
 struct ToolExecutorPtcPlugin {
     config: RunCodeConfig,
     runtime: NodeRuntimeConfig,
@@ -237,7 +251,7 @@ impl Plugin for ToolExecutorPtcPlugin {
                     let section_text = section.text.clone();
                     let registry = registry.clone();
                     ContributionText::Dynamic(Arc::new(move |context| {
-                        Ok(section_text.render(&registry.definitions(context.scope)))
+                        Ok(section_text.render(&registry.prompt_definitions(context.scope)))
                     }))
                 }
             };
@@ -251,14 +265,42 @@ impl Plugin for ToolExecutorPtcPlugin {
         let calls = executor.calls().clone();
         // Plugins reshape the durable copy of nested calls through this service.
         ctx.provide("ptcDispatchLog", executor.dispatch_log().clone())?;
+        let plugins = ctx.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY).map(|facade| {
+            let (bridge, asked) = (facade.bridge().clone(), facade.bridge().clone());
+            executor
+                .dispatch_log()
+                .register_while(Arc::new(PluginDispatchLog(bridge)), move || asked.listens_to(DISPATCH_LOG))
+        });
         let registration = registry
             .set_executor(scope, Arc::new(executor))
             .map_err(|error| anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
-            drop(registration);
+            drop((registration, plugins));
             calls.dispose().await;
         })?;
         Ok(())
+    }
+}
+
+/// The worker's plugins as one listener of the dispatch log.
+struct PluginDispatchLog(Arc<dyn JsBridge>);
+
+impl WaterfallListener<PtcDispatchLog, PtcDispatchLogOutput> for PluginDispatchLog {
+    fn call<'a>(
+        &'a self,
+        dispatch: &'a PtcDispatchLog,
+        _next: Next<'a, PtcDispatchLogOutput>,
+    ) -> BoxFuture<'a, PtcDispatchLogOutput> {
+        Box::pin(shape_dispatch_log(
+            &self.0,
+            &dispatch.exec,
+            json!({
+                "subCallId": dispatch.sub_call_id,
+                "name": dispatch.name,
+                "isError": dispatch.is_error,
+                "content": dispatch.content,
+            }),
+        ))
     }
 }
 
@@ -267,6 +309,10 @@ struct ToolExecutorPtcFactory([String; 4]);
 impl NativeFactory for ToolExecutorPtcFactory {
     fn required_services(&self) -> &[String] {
         &self.0
+    }
+
+    fn covers(&self, config: &Value) -> bool {
+        has_only(config, &["maxSubCallsPerMinute", "maxParallelSubCalls", "runtime"])
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
@@ -291,11 +337,21 @@ impl NativeFactory for ToolExecutorPtcFactory {
     }
 }
 
+/// The Node that DSH ships, named by its launcher, or the one on `PATH`. An app
+/// started from the Dock has none on `PATH`.
+fn node_executable(shipped: Option<std::ffi::OsString>) -> PathBuf {
+    match shipped.filter(|node| !node.is_empty()) {
+        Some(node) => std::fs::canonicalize(&node).unwrap_or_else(|_| node.into()),
+        None => NodeRuntimeConfig::default().executable,
+    }
+}
+
 /// Node runtime limits from the executor row's optional `runtime` object.
 fn runtime_config(config: &Value) -> Result<NodeRuntimeConfig> {
     let row = config.get("runtime").cloned().unwrap_or(Value::Null);
     let defaults = NodeRuntimeConfig::default();
     let mut parsed = NodeRuntimeConfig {
+        executable: node_executable(std::env::var_os(DSH_NODE_EXECUTABLE_KEY)),
         timeout_ms: number(&row, "timeoutMs", defaults.timeout_ms)?,
         max_timeout_ms: number(&row, "maxTimeoutMs", defaults.max_timeout_ms)?,
         max_output_bytes: number(&row, "maxOutputBytes", defaults.max_output_bytes as f64)? as usize,
@@ -348,15 +404,18 @@ pub fn register_ptc_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-spill-policy",
         Arc::new(SpillPolicyFactory(["tools".into()])),
     );
-    registry.register_default(
-        "@deepseek-ai/dsh-tool-executor-ptc",
-        Arc::new(ToolExecutorPtcFactory([
-            "tools".into(),
-            "systemPrompt".into(),
-            "sandbox".into(),
-            "sandboxPolicy".into(),
-        ])),
-    );
+    // Plugins still compose rows of the name the package had before rc.4.
+    for name in ["@deepseek-ai/dsh-tool-registry-ptc", "@deepseek-ai/dsh-tool-executor-ptc"] {
+        registry.register_default(
+            name,
+            Arc::new(ToolExecutorPtcFactory([
+                "tools".into(),
+                "systemPrompt".into(),
+                "sandbox".into(),
+                "sandboxPolicy".into(),
+            ])),
+        );
+    }
 }
 
 #[cfg(test)]
@@ -374,8 +433,29 @@ mod tests {
     fn registers_the_native_executor_factory_and_leaves_the_legacy_runtime_row() {
         let registry = registry();
         assert!(!registry.has_native("@deepseek-ai/dsh-ptc-runtime-node"));
-        assert!(registry.has_native("@deepseek-ai/dsh-tool-executor-ptc"));
         assert!(registry.has_native("@deepseek-ai/dsh-spill-policy"));
+    }
+
+    /// A setting the factories do not know, such as a list of allowed tools,
+    /// belongs to the package's own module.
+    #[test]
+    fn a_tool_registry_row_is_native_only_with_settings_the_factory_knows() {
+        let mut registry = Registry::default();
+        super::super::register_builtin_factories(&mut registry);
+        for name in ["registry", "executor"] {
+            let native = |config| registry.native_factory(&format!("@deepseek-ai/dsh-tool-{name}-native"), &config).is_some();
+            let ptc = |config| registry.native_factory(&format!("@deepseek-ai/dsh-tool-{name}-ptc"), &config).is_some();
+            assert!(native(json!({})) && native(Value::Null) && !native(json!({ "allow": ["read"] })));
+            assert!(ptc(json!({})) && ptc(json!({ "maxParallelSubCalls": 2 })) && !ptc(json!({ "allow": ["read"] })));
+        }
+    }
+
+    #[test]
+    fn programs_run_on_the_shipped_node() {
+        assert_eq!(node_executable(Some("/missing/runtime/node".into())), PathBuf::from("/missing/runtime/node"));
+        assert_eq!(node_executable(Some("/bin/../bin/sh".into())), PathBuf::from("/bin/sh"));
+        assert_eq!(node_executable(Some("".into())), PathBuf::from("node"));
+        assert_eq!(node_executable(None), PathBuf::from("node"));
     }
 
     #[test]
@@ -385,6 +465,15 @@ mod tests {
         assert!(factory.create(json!({})).is_ok(), "no budget disables retention");
         let error = factory.create(json!({"maxInlineTokens": -1})).err().expect("negative rejected");
         assert_eq!(error.to_string(), "spill-policy: maxInlineTokens must be a non-negative integer (got -1)");
+    }
+
+    #[test]
+    fn reported_retention_matches_the_executor_runtime() {
+        let runtime = NodePtcRuntime::new(
+            NodeRuntimeConfig::default(),
+            Arc::new(LocalSandboxProvider::for_host(None)),
+        );
+        assert_eq!(ptc::PtcRuntime::retains_state(&runtime), NATIVE_RUN_CODE_RETAINS_STATE);
     }
 
     #[test]

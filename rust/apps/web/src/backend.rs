@@ -4,7 +4,7 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -28,13 +28,17 @@ use dsh_api_remotes::units::u010b::events::{
     EmitEventError, EmitListener, EventListenerDisposer, HostEventRegistry, WaterfallListener,
 };
 use dsh_api_session_controller::units::u002::catalog::{
-    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
-    build_model_catalog,
+    ConfigurableProviderSettings, CredentialsFacade, LlmModelListEntry, LlmRegistryFacade,
+    LlmResolvedModel, LlmResolvedReasoning, SettingsFacade, build_model_catalog,
+    has_provider_api_key,
+};
+use dsh_api_session_controller::units::u002::suggestions::{
+    PromptSuggestion, PromptSuggestionBackend, PromptSuggestionConfig, PromptSuggestionRequest,
 };
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
 use dsh_api_session_controller::units::u002::commands::LlmCommandFacade;
 use dsh_api_session_controller::units::u002::composer::{
-    ModelApiKeyResolver, TurnCompositionServices,
+    ModelApiKeyResolver, ProviderRecovery, TurnCompositionServices,
 };
 use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
@@ -43,15 +47,17 @@ use dsh_api_session_controller::units::u003::host::{
     SessionCommandServing, canonical_client_time_zone,
 };
 use dsh_api_session_controller::units::u003::wire::{
-    AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
-    SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
-    SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
-    SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
-    SessionId as WireSessionId, SessionListValue, SessionPageRequest, SessionProjectionBaseline,
+    AssistantStreamOutcome, LlmAttemptId, OpenWorkspacePathAction, SESSION_SEARCH_RESULT_LIMIT,
+    SessionAddress, SessionAssistantStreamFrame,
+    SessionCancelRequest, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
+    SessionCreateValue, SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
+    SessionId as WireSessionId, SessionListValue, SessionOpenWorkspacePathRequest,
+    SessionPageRequest, SessionProjectionBaseline,
     SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
     SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
     SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
-    SessionSelectModelRequest, SessionSummary, SessionTurnWindow, SessionWireEvent,
+    SessionSelectModelRequest, SessionStateRequest, SessionSummary, SessionTurnWindow,
+    SessionWaitRequest, SessionWireEvent,
     SessionWireHeader, SubagentMode,
 };
 use dsh_api_session_controller::units::u003::wire::{
@@ -68,6 +74,7 @@ use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
 use dsh_api_workspace_controller::units::u005a::{
+    WorkspaceArchiveAllSessionsRequest, WorkspaceArchiveAllSessionsValue,
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
     WorkspaceFollowFrame, WorkspaceInsertBeforeRequest, WorkspaceInsertSessionBeforeRequest,
@@ -76,6 +83,12 @@ use dsh_api_workspace_controller::units::u005a::{
     default_workspace_directory,
 };
 use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
+use dsh_api_session_controller::units::u010b::remotes::SubagentPromptRequest;
+use dsh_boot_app_boot::units::u093a::session_controller_bridge::SessionControllerBackend;
+use dsh_boot_app_boot::units::u093a::subagent_service::{
+    NativeSubagentService, SubagentPromptError,
+};
+use dsh_boot_app_boot::units::u093a::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
 use dsh_boot_plugin_manager::units::u094b::manager::{
     OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
     RustOfficialCatalog,
@@ -90,18 +103,21 @@ use dsh_client_ui_session_status::units::u145c::{
 };
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
-use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+use dsh_core::session_header::{SessionHeader as CoreSessionHeader, SessionOrigin as CoreOrigin, find_inherited_event_count};
 use dsh_core_agent::AgentLifecycleEdge;
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
 use dsh_core_system_prompt::units::u042a::SystemPrompt;
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
-use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+use dsh_credentials_credentials::units::u007a::{
+    CredentialInfo, CredentialProvider as _, CredentialRef, CredentialStoreError, is_claude_sign_in,
+};
 use dsh_feedback_message_feedback::units::u011a::{
-    DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackRating, PutOutcome,
+    DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackItem, MessageFeedbackRating, PutOutcome,
     current_items, plan_delete, plan_put, resolve_note,
 };
+use dsh_feedback_command_feedback::units::u004c::SessionFeedbackRecordRequest;
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
 };
@@ -117,9 +133,10 @@ use dsh_interaction_commands::units::u007c::{
     CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
 };
 use dsh_llm_llm::units::u085b::types::{LlmCallConfig, LlmModelDiscoveryRequest};
-use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+use dsh_attachment_attachment::units::u009a::{AttachmentStore, FileAttachmentRef};
+use dsh_llm_llm::units::u085c::runtime::{FileReadPathResolver, LlmRuntime};
 use dsh_session_session_persistence::{
-    SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+    SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError, off_worker,
 };
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
@@ -151,6 +168,17 @@ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 use crate::workspace_files::{
     ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
 };
+
+struct LocalFileReadPathResolver {
+    attachments: Arc<dyn AttachmentStore>,
+}
+
+impl FileReadPathResolver for LocalFileReadPathResolver {
+    fn file_read_path(&self, reference: &FileAttachmentRef) -> Option<String> {
+        let host_path = self.attachments.file_host_path(reference)?;
+        Path::new(&host_path).is_absolute().then_some(host_path)
+    }
+}
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -273,6 +301,48 @@ fn principal_of(
         dsh_api_gateway::units::u001::types::PrincipalKind::Owner => None,
         _ => invocation.peer.principal.id.clone(),
     }
+}
+
+/// What a page may do, in the original's `RemoteAccessBaseline` fields.
+pub(crate) fn remote_access_baseline(owner: bool) -> Value {
+    if owner {
+        json!({ "type": "baseline", "owner": true })
+    } else {
+        json!({ "type": "baseline", "owner": false, "grants": [] })
+    }
+}
+
+/// `remoteAccess/follow` for JavaScript Clients (the plugin runtime page): the
+/// owner's baseline grants everything; another Peer's baseline grants nothing,
+/// since this host registers no access policies. Grants never change while the
+/// stream is open, so it stays open without further frames.
+fn remote_access_stream(
+    invocation: &GatewayInvocation,
+) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+    let owner =
+        invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner;
+    Box::pin(stream! {
+        yield Ok(Some(remote_access_baseline(owner)));
+        futures::future::pending::<()>().await;
+    })
+}
+
+fn require_owner(invocation: &GatewayInvocation, what: &str) -> Result<(), RemoteFailure> {
+    if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+        Ok(())
+    } else {
+        Err(failure("remote-access/denied", format!("{what} requires owner access")))
+    }
+}
+
+/// Oracle `RemoteConnection.requireOwner`, asked by every one of its calls.
+fn require_connection_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
+    require_owner(invocation, "").map_err(|_| {
+        failure(
+            "remote-connection/owner-required",
+            "Only an authenticated owner can authorize browser access.",
+        )
+    })
 }
 
 fn require_reading_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
@@ -416,9 +486,18 @@ pub(crate) fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHe
             .as_ref()
             .map(|id| WorkspaceSessionId::from(id.as_str())),
         is_seeded: header.is_seeded,
-        origin: header.origin.map(|_| "subagent".to_owned()),
+        origin: header.origin.map(|origin| origin.as_str().to_owned()),
         delegation_depth: header.delegation_depth.map(|depth| depth as u64),
         agent_preset: header.agent_preset.clone(),
+    }
+}
+
+fn wire_origin(origin: CoreOrigin) -> dsh_api_session_controller::units::u003::wire::SessionOrigin {
+    use dsh_api_session_controller::units::u003::wire::SessionOrigin;
+    match origin {
+        CoreOrigin::Subagent => SessionOrigin::Subagent,
+        CoreOrigin::Side => SessionOrigin::Side,
+        CoreOrigin::Rewind => SessionOrigin::Rewind,
     }
 }
 
@@ -430,9 +509,7 @@ fn wire_header(header: &CoreSessionHeader) -> SessionWireHeader {
         cwd: header.cwd.clone(),
         parent_session: header.parent_session.as_ref().map(|id| id.as_str().into()),
         is_seeded: header.is_seeded,
-        origin: header
-            .origin
-            .map(|_| dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent),
+        origin: header.origin.map(wire_origin),
         delegation_depth: header.delegation_depth.map(|depth| depth as u32),
         agent_preset: header.agent_preset.clone(),
     }
@@ -443,7 +520,7 @@ fn wire_event(event: &EventEnvelope) -> SessionWireEvent {
         event_type: event.kind.clone(),
         seq: event.seq.get() as i64,
         time: event.time,
-        data: event.data.clone(),
+        data: event.data.clone().into(),
         ignorable: event.ignorable,
         source_event_seqs: event.source_event_seqs.clone(),
         surface_op: event.surface_op.clone(),
@@ -451,6 +528,9 @@ fn wire_event(event: &EventEnvelope) -> SessionWireEvent {
 }
 
 const DEFAULT_HISTORY_MAX_MESSAGES: usize = 50;
+/// How long a follow stream holds the event after an answer's settlement for
+/// the end of that answer, which is published directly after it.
+const ASSISTANT_END_WAIT: Duration = Duration::from_millis(250);
 const JSON_SAFE_INTEGER_MAX: i64 = 9_007_199_254_740_991;
 
 fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), RemoteFailure> {
@@ -568,13 +648,16 @@ fn paginate_session_history<'a>(
     (events[cut..end].iter().collect(), cut > 0)
 }
 
+/// A Session that is not there. A plugin or page finds its id in the details.
+fn session_not_found(session_id: &str, message: impl Into<String>) -> RemoteFailure {
+    failure_with_details("session/not-found", message, json!({ "sessionId": session_id }))
+}
+
 fn session_page_not_found(address: &SessionAddress) -> RemoteFailure {
     match address {
-        SessionAddress::Session { session_id } => failure_with_details(
-            "session/not-found",
-            format!("session \"{}\" not found", session_id.as_str()),
-            json!({ "sessionId": session_id.as_str() }),
-        ),
+        SessionAddress::Session { session_id } => {
+            session_not_found(session_id.as_str(), format!("session \"{}\" not found", session_id.as_str()))
+        }
         SessionAddress::Subagent {
             parent_session_id,
             child_session_id,
@@ -590,6 +673,48 @@ fn session_page_not_found(address: &SessionAddress) -> RemoteFailure {
     }
 }
 
+/// The `session/events` page `request` selects from a Session's `events`:
+/// the newest message-aligned page before `beforeSeq` at the inclusive cut
+/// `throughSeq`, or at the log end when the request names none.
+fn history_page(
+    request: &SessionPageRequest,
+    events: &[EventEnvelope],
+) -> Result<SessionEventsPage, RemoteFailure> {
+    let observed_cursor = events
+        .last()
+        .map(|event| event.seq.get() as i64)
+        .unwrap_or(-1);
+    let cursor = match request.through_seq {
+        None => observed_cursor,
+        Some(-1) => -1,
+        Some(value) => value,
+    };
+    if cursor > observed_cursor {
+        return Err(bad_request(format!(
+            "session history cut {cursor} exceeds {observed_cursor}"
+        )));
+    }
+    let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+    let before_seq = request.before_seq.map(|value| value as usize);
+    let (page_events, has_more) = paginate_session_history(
+        events,
+        before_seq,
+        max_messages,
+        cursor,
+        request.turn_window.as_ref(),
+    );
+    Ok(SessionEventsPage {
+        records: page_events
+            .into_iter()
+            .map(|event| SessionEventEntry {
+                event: wire_event(event),
+            })
+            .collect(),
+        has_more,
+        cursor,
+    })
+}
+
 fn validate_history_address(
     address: &SessionAddress,
     header: &CoreSessionHeader,
@@ -598,7 +723,7 @@ fn validate_history_address(
 ) -> Result<(), RemoteFailure> {
     match address {
         SessionAddress::Session { .. } => {
-            if header.origin.is_some() {
+            if header.origin == Some(CoreOrigin::Subagent) {
                 return Err(failure_with_details(
                     "session/agent-busy",
                     "subagent Sessions require their durable parent address",
@@ -612,7 +737,7 @@ fn validate_history_address(
             child_session_id,
             mode,
         } => {
-            if header.origin.is_none()
+            if header.origin != Some(CoreOrigin::Subagent)
                 || header.parent_session.as_ref().map(|id| id.as_str())
                     != Some(parent_session_id.as_str())
             {
@@ -684,7 +809,7 @@ fn event(kind: &str, seq: u64, data: Value) -> Result<EventEnvelope, RemoteFailu
         kind: kind.to_owned(),
         seq: SessionSeq::try_from(seq).map_err(|error| internal(error))?,
         time: now_ms(),
-        data,
+        data: data.into(),
         ignorable: None,
         surface_op: if matches!(
             kind,
@@ -715,6 +840,322 @@ fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) 
         created_at: workspace.created_at(),
         updated_at: workspace.updated_at(),
     }
+}
+
+/// Wire view of `workspace` without its trashed sessions.
+fn untrashed_workspace_view(
+    trash: &crate::session_trash::TrashStore,
+    workspace: &dsh_workspace_workspace::units::u036b::Workspace,
+) -> WorkspaceView {
+    let mut view = workspace_view(workspace);
+    let trashed = trash.ids();
+    if !trashed.is_empty() {
+        view.session_ids.retain(|id| !trashed.contains(id));
+    }
+    view
+}
+
+/// The Workspace browser baseline without trashed sessions.
+fn workspace_baseline(
+    workspace: &WorkspaceRegistry,
+    trash: &crate::session_trash::TrashStore,
+) -> WorkspaceBaseline {
+    WorkspaceBaseline {
+        items: workspace
+            .list()
+            .iter()
+            .map(|workspace| untrashed_workspace_view(trash, workspace))
+            .collect(),
+        archived_session_ids: workspace
+            .archived_session_ids()
+            .into_iter()
+            .map(|id| id.as_str().to_owned())
+            .filter(|id| !trash.contains(id))
+            .collect(),
+        pinned_session_ids: workspace
+            .pinned_session_ids()
+            .into_iter()
+            .map(|id| id.as_str().to_owned())
+            .filter(|id| !trash.contains(id))
+            .collect(),
+    }
+}
+
+/// Ids hidden from lists: trashed sessions and their subagents.
+fn trash_hidden(
+    trash: &crate::session_trash::TrashStore,
+    headers: &[&CoreSessionHeader],
+) -> HashSet<String> {
+    let trashed = trash.ids();
+    if trashed.is_empty() {
+        return trashed;
+    }
+    let parents = headers
+        .iter()
+        .map(|header| {
+            (
+                header.id.as_str(),
+                header.parent_session.as_ref()
+                    .filter(|_| header.origin == Some(CoreOrigin::Subagent))
+                    .map(|id| id.as_str()),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let mut hidden = trashed.clone();
+    for header in headers {
+        let mut current = Some(header.id.as_str());
+        for _ in 0..=parents.len() {
+            let Some(id) = current else { break };
+            if trashed.contains(id) {
+                hidden.insert(header.id.as_str().to_owned());
+                break;
+            }
+            current = parents.get(id).copied().flatten();
+        }
+    }
+    hidden
+}
+
+/// The stores a Session list reads.
+struct ListStores<'a> {
+    persistence: &'a JsonlSessionPersistence,
+    trash: &'a crate::session_trash::TrashStore,
+    index: &'a crate::session_list_index::SessionListIndex,
+    sessions_root: PathBuf,
+}
+
+/// The log-derived fields of one list row.
+struct DecodedListRow {
+    updated_at: i64,
+    blank: bool,
+    projections: Option<SessionProjectionHints>,
+}
+
+/// What a Session list reads besides its stores: live Sessions, and rows a
+/// live Session can fold when the verified index misses it.
+#[async_trait]
+trait ListRowSource: Send + Sync {
+    /// Whether the Session folds from a live attachment; the index never
+    /// serves such a row.
+    fn live(&self, header: &CoreSessionHeader) -> bool;
+    /// Whether the Session has a materialized agent.
+    fn agent_available(&self, header: &CoreSessionHeader) -> bool;
+    /// Whether the Session's agent is running.
+    fn running(&self, header: &CoreSessionHeader) -> bool;
+    /// Decode a row the index missed. `None` refuses the whole list;
+    /// `Some(None)` is an unreadable row, listed from its header.
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>>;
+}
+
+#[async_trait]
+impl ListRowSource for BrowserBackend {
+    fn live(&self, header: &CoreSessionHeader) -> bool {
+        self.attached(&header.id)
+    }
+
+    fn agent_available(&self, header: &CoreSessionHeader) -> bool {
+        self.runtime.materialized_session(&header.id).is_some()
+    }
+
+    fn running(&self, header: &CoreSessionHeader) -> bool {
+        CommandAgentResolver::live_agent(&self.agent_host, header.id.as_str())
+            .is_some_and(|agent| agent.status() == "running")
+    }
+
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
+        let core = CoreSessionId::from(id);
+        if let Some(session) = self.runtime.materialized_session(&core) {
+            let header = session.header();
+            let events = session.events();
+            return Some(Some(DecodedListRow {
+                updated_at: list_updated_at(header.created_at as i64, &events),
+                blank: !events.iter().any(|event| event.kind == "turn/start"),
+                projections: self.projection_hints_for_session(id, &header, Arc::new(events)),
+            }));
+        }
+        // A cold row the index missed is decoded from its stored log, whose
+        // committed projections carry the row's title. Listing it from the
+        // header alone would drop `updatedAt`, `blank`, and every summary
+        // hint, and the sidebar would paint a titled Session as untitled.
+        let Ok(inspection) = self.runtime.inspect_session(&core).await else {
+            return Some(None);
+        };
+        let (header, events) = (inspection.meta, inspection.events);
+        let events = Arc::new(events);
+        let facade = self.projection_facade(id, &header, events.clone());
+        Some(Some(DecodedListRow {
+            updated_at: list_updated_at(header.created_at as i64, &events),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            projections: self.projection_hints(&facade),
+        }))
+    }
+}
+
+/// Session-list rows, newest first: the listed Sessions, or only the trashed
+/// roots when `trashed_only`. Cold rows come from the verified index while
+/// every file they were computed from is unchanged; `None` when `source`
+/// refuses to decode a row the index missed.
+async fn list_rows(
+    stores: &ListStores<'_>,
+    summary_keys: &[String],
+    view_inputs: &Value,
+    source: &dyn ListRowSource,
+    trashed_only: bool,
+) -> Result<Option<Vec<SessionSummary>>, RemoteFailure> {
+    let snapshots = stores
+        .persistence
+        .list()
+        .await
+        .map_err(|error| failure("session/list-failed", error.to_string()))?;
+    let headers = snapshots.iter().map(|snapshot| &snapshot.header).collect::<Vec<_>>();
+    let hidden = trash_hidden(stores.trash, &headers);
+    let trashed = stores.trash.ids();
+    let session_dir = |header: &CoreSessionHeader| {
+        dsh_session_session_persistence_jsonl::session_dir(
+            &stores.sessions_root,
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .ok()
+    };
+    let dirs_by_id = snapshots
+        .iter()
+        .filter_map(|snapshot| {
+            Some((snapshot.header.id.as_str().to_owned(), session_dir(&snapshot.header)?))
+        })
+        .collect::<HashMap<_, _>>();
+    let mut children = HashMap::<&str, Vec<&str>>::new();
+    for snapshot in &snapshots {
+        if let Some(parent) = &snapshot.header.parent_session {
+            children
+                .entry(parent.as_str())
+                .or_default()
+                .push(snapshot.header.id.as_str());
+        }
+    }
+    // The files a row's log-derived fields depend on: the Session's own
+    // directory and, while its log is in an older format, its parent's and its
+    // children's. `None` when one of them cannot be named, which disables the
+    // index for that row.
+    let related_dirs = |header: &CoreSessionHeader| -> Option<Vec<PathBuf>> {
+        let id = header.id.as_str();
+        let mut dirs = vec![dirs_by_id.get(id)?.clone()];
+        if crate::session_list_index::holds_current_log(&dirs[0]) {
+            return Some(dirs);
+        }
+        if let Some(parent) = &header.parent_session {
+            dirs.push(dirs_by_id.get(parent.as_str())?.clone());
+        }
+        for child in children.get(id).into_iter().flatten() {
+            dirs.push(dirs_by_id.get(*child)?.clone());
+        }
+        Some(dirs)
+    };
+    let mut items = Vec::new();
+    for snapshot in &snapshots {
+        let header = &snapshot.header;
+        let id = header.id.as_str();
+        let wanted = if trashed_only {
+            trashed.contains(id)
+        } else {
+            !hidden.contains(id)
+        };
+        if !wanted {
+            continue;
+        }
+        let mut updated_at = header.created_at as i64;
+        let mut blank = false;
+        let mut projections = None;
+        // Live Sessions fold from their attachment; only cold rows use the index.
+        let index_key = (!source.live(header))
+            .then(|| related_dirs(header))
+            .flatten()
+            .and_then(|dirs| {
+                stores
+                    .index
+                    .key(summary_keys, view_inputs, &dirs)
+                    .map(|key| (key, dirs))
+            });
+        let indexed = index_key
+            .as_ref()
+            .and_then(|(key, _)| stores.index.read(id, key))
+            .and_then(|row| serde_json::from_value::<IndexedListRow>(row).ok());
+        if let Some(row) = indexed {
+            updated_at = row.updated_at;
+            blank = row.blank;
+            projections = row.projections;
+        } else {
+            let Some(decoded) = source.decode(id).await else {
+                return Ok(None);
+            };
+            if let Some(row) = decoded {
+                updated_at = row.updated_at;
+                blank = row.blank;
+                projections = row.projections;
+                // Store the row only when no file changed while it was computed.
+                if let Some((key, dirs)) = &index_key
+                    && stores.index.key(summary_keys, view_inputs, dirs).as_ref() == Some(key)
+                    && let Ok(row) = serde_json::to_value(IndexedListRow {
+                        updated_at,
+                        blank,
+                        projections: projections.clone(),
+                    })
+                {
+                    stores.index.write(id, key, row);
+                }
+            }
+        }
+        // The oracle reports `current` for live Sessions and for cold rows
+        // whose stored format matches; a row that reaches this point decoded
+        // successfully, which is the native proof of a current format.
+        items.push(SessionSummary {
+            agent_available: source.agent_available(header),
+            format_status: snapshot.format_status.map(|status| match status {
+                dsh_session_session_persistence::SessionFormatStatus::Current => {
+                    dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current
+                }
+                dsh_session_session_persistence::SessionFormatStatus::MigrationRequired => {
+                    dsh_api_session_controller::units::u003::wire::SessionFormatStatus::MigrationRequired
+                }
+            }),
+            session_id: id.into(),
+            updated_at,
+            running: source.running(header),
+            blank,
+            parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
+            origin: header.origin.map(wire_origin),
+            cwd: header.cwd.clone(),
+            projections,
+        });
+    }
+    items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+    Ok(Some(items))
+}
+
+/// `workspace/follow`: the baseline, then every Workspace change frame.
+fn workspace_follow_stream(
+    workspace: &WorkspaceRegistry,
+    trash: &crate::session_trash::TrashStore,
+    events: &broadcast::Sender<WorkspaceFollowFrame>,
+) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+    // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+    // mutation in the inverse order can otherwise be absent from both frames.
+    let mut receiver = events.subscribe();
+    let baseline = workspace_baseline(workspace, trash);
+    stream! {
+        yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
+        loop {
+            match receiver.recv().await {
+                Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    yield Err(failure("gateway/internal", "workspace follow stream lagged"));
+                    break;
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    }
+    .boxed()
 }
 
 fn write_json_atomic(path: &Path, value: &impl Serialize) -> Result<(), WorkspaceError> {
@@ -903,6 +1344,9 @@ fn parameter(name: &str) -> InvocationParameterDescriptor {
     }
 }
 
+/// Methods whose result the original declares as a value or `undefined`.
+const VALUE_OR_VOID: [&str; 3] = ["commands/execute", "goals/get", "workspace/initializeDefault"];
+
 fn descriptor(
     namespace: &str,
     method: &str,
@@ -920,7 +1364,11 @@ fn descriptor(
         parameters: parameters.into_iter().map(parameter).collect(),
         uplink: None,
         cancellation: false,
-        result: TypertCodec::SrcJson,
+        result: if VALUE_OR_VOID.contains(&format!("{namespace}/{method}").as_str()) {
+            TypertCodec::ValueOrVoid
+        } else {
+            TypertCodec::SrcJson
+        },
         scope: None,
     }
 }
@@ -952,6 +1400,29 @@ fn register_stream_with_uplink(
         resources: Vec::new(),
         handler: Arc::new(StreamHandler { function }),
     });
+}
+
+/// The dynamic Cordis runner (`@deepseek-ai/dsh-cordis-host-runner`) where no
+/// JS Remote reaches a worker (the browser compositions and the bridgeless
+/// desktop): it holds no dynamic Plugins, and the Client inspect manifest it
+/// mirrors has no Host consumer. With a desktop worker bridge, the legacy
+/// runner serves `dynamicCordisRunner` through [`JS_REMOTE_METHODS`] instead.
+fn register_dynamic_cordis_runner(dispatcher: &mut TypertGatewayDispatcher) {
+    register_unary_required(dispatcher, "dynamicCordisRunner", "inventory", vec![], {
+        Arc::new(move |_args, _invocation| Box::pin(async move { dynamic_cordis_inventory() }))
+    });
+    register_unary_required(
+        dispatcher,
+        "dynamicCordisRunner",
+        "syncInspectManifest",
+        vec!["providers"],
+        Arc::new(move |_args, _invocation| Box::pin(async move { encode(Value::Null) })),
+    );
+}
+
+/// `dynamicCordisRunner/inventory`: no dynamic Plugins exist.
+fn dynamic_cordis_inventory() -> Result<Value, RemoteFailure> {
+    encode(Vec::<Value>::new())
 }
 
 fn register_unary(
@@ -1084,6 +1555,36 @@ fn job_frames<T: Serialize + Send + 'static>(
         .boxed()
 }
 
+/// The profile's native background jobs, resolved on first use: the
+/// `jobs-local` plugin may provide its service after the backend opens, so a
+/// lookup made only at open would miss it for the whole process.
+struct BackgroundJobsCell {
+    resolved: std::sync::OnceLock<Arc<crate::background_jobs::Registry>>,
+    services: Option<dsh_cordis::WeakServices>,
+}
+
+impl BackgroundJobsCell {
+    /// Whether a profile is mounted that can provide the jobs service.
+    fn available(&self) -> bool {
+        self.services.is_some()
+    }
+
+    fn get(&self) -> Option<Arc<crate::background_jobs::Registry>> {
+        if let Some(jobs) = self.resolved.get() {
+            return Some(jobs.clone());
+        }
+        let service = self
+            .services
+            .as_ref()?
+            .get::<dsh_boot_app_boot::units::u093a::jobs_factories::JobsService>("jobs")?;
+        Some(
+            self.resolved
+                .get_or_init(|| crate::background_jobs::Registry::new(service.registry().clone()))
+                .clone(),
+        )
+    }
+}
+
 fn decode<T: DeserializeOwned>(
     args: &[Value],
     index: usize,
@@ -1106,6 +1607,25 @@ fn decode_optional<T: DeserializeOwned>(
         Some(value) => serde_json::from_value(value.clone())
             .map(Some)
             .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+    }
+}
+
+/// A path of this computer from a `workspaceFiles` call: text, or `{ path, hostId? }`,
+/// the form of 0.4.0. No chat here works on another computer.
+fn local_path(args: &[Value], index: usize, what: &str) -> Result<String, RemoteFailure> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Location {
+        Path(String),
+        #[serde(rename_all = "camelCase")]
+        On { path: String, host_id: Option<String> },
+    }
+    match decode(args, index, what)? {
+        Location::Path(path) | Location::On { path, host_id: None } => Ok(path),
+        Location::On { host_id: Some(host), .. } => {
+            let message = format!("Execution host \"{host}\" is not authorized for this Session");
+            Err(failure_with_details("workspace-file/host-not-authorized", message, json!({ "host": host })))
+        }
     }
 }
 
@@ -1135,7 +1655,7 @@ fn json_wire_len(value: &Value) -> usize {
 
 const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
 const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
-const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
+const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_secs(1);
 
 /// RAII owner for the settings document observer. The task is aborted when the
 /// last backend clone releases this owner; it never keeps the backend alive.
@@ -1149,9 +1669,11 @@ impl SettingsFileWatch {
         state: Arc<SyncMutex<Value>>,
         events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
         io: Arc<AsyncMutex<()>>,
+        changes: tokio::sync::watch::Sender<()>,
+        services: Arc<SyncMutex<Option<dsh_cordis::WeakServices>>>,
     ) -> Self {
         let task = tokio::spawn(async move {
-            watch_settings_file(file, state, events, io).await;
+            watch_settings_file(file, state, events, io, changes, services).await;
         });
         Self { task }
     }
@@ -1168,8 +1690,40 @@ pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    subagents: Arc<SyncMutex<Option<Arc<NativeSubagentService>>>>,
+    /// The booted profile's services, consulted when a subagent control first
+    /// needs the child service: a profile may provide it after the backend opens.
+    subagent_services: Arc<SyncMutex<Option<dsh_cordis::WeakServices>>>,
+    session_log: Arc<std::sync::OnceLock<Arc<SessionLogUpload>>>,
     io: Arc<AsyncMutex<()>>,
+    /// Marked after every change to the saved rows.
+    changes: tokio::sync::watch::Sender<()>,
     _watch: Arc<SettingsFileWatch>,
+}
+
+/// Preferences of the interface that its windows share. The keys belong to the
+/// interface, and every value is a text it wrote.
+const UI_PREFERENCES_NAMESPACE: &str = "ui-preferences";
+const MAX_UI_PREFERENCES_BYTES: usize = 1 << 20;
+
+fn validate_ui_preferences(value: &Value) -> Result<(), String> {
+    let mut bytes = 0;
+    for (key, value) in value.as_object().ok_or("ui-preferences must be an object")? {
+        bytes += key.len() + value.as_str().ok_or_else(|| format!("{key} must be a text"))?.len();
+    }
+    if bytes > MAX_UI_PREFERENCES_BYTES {
+        return Err(format!("ui-preferences holds at most {MAX_UI_PREFERENCES_BYTES} bytes, got {bytes}"));
+    }
+    Ok(())
+}
+
+const SOURCE_PREVIEW_SETTINGS: &str = "ui-sidebar-documentpreview";
+
+fn validate_source_preview(value: &Value) -> Result<(), String> {
+    if !value.is_object() || value.get("newFilePreview").is_some_and(|field| !field.is_boolean()) {
+        return Err("newFilePreview must be a boolean".to_owned());
+    }
+    Ok(())
 }
 
 fn settings_defaults() -> Value {
@@ -1180,12 +1734,19 @@ fn settings_defaults() -> Value {
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
         "ui-settings": {"enabled": true},
-        "locale": {"preference": null},
+        "codex-subscription": {},
+        "locale": {},
         "ui-theme": {"preference": "system"},
         "permission": {"defaultPreset": null},
         "action-cards": {"enabled": true},
-        "session-log-deepseek": {"enabled": false},
+        "session-log-deepseek": {"enabled": true},
+        (SOURCE_PREVIEW_SETTINGS): {"newFilePreview": false},
+        (crate::session_trash::SETTINGS_NAMESPACE): {},
+        (UI_PREFERENCES_NAMESPACE): {},
         "llm": {"providers": {}},
+        "forge-github": {},
+        "forge-gitlab": {},
+        "worktree": {},
         "agent-loop": {},
         "bash-sandbox": {},
         "subagent": {},
@@ -1194,7 +1755,131 @@ fn settings_defaults() -> Value {
         "web-deepseek-api": {},
         "web-search-deepseek": {},
         (SHORTCUTS_SETTINGS_NAMESPACE): null,
+        "agent-preset-registry": {},
+        "agent-team": {},
+        "app-cast": {},
+        "connection": {},
+        "product-analytics": {},
+        "shortcuts-sequence": {},
+        "system-prompt": {},
+        "ui-account-notifications": {},
+        "ui-context-menu": {},
+        "ui-cua": {},
+        "ui-workspace": {},
     })
+}
+
+/// Configuration of the plugin row a settings namespace edits, before any saved
+/// value: the plugin's own schema defaults and the base bundle's row config.
+fn plugin_row_defaults(ns: &str) -> Option<Value> {
+    Some(match ns {
+        "forge-github" => json!({"hosts": ["github.com"]}),
+        "forge-gitlab" => json!({"hosts": ["gitlab.com"]}),
+        "worktree" => json!({"retainOnArchive": false}),
+        "agent-loop" => json!({"maxParallelToolCalls": 10}),
+        // `@deepseek-ai/dsh-client-ui-theme` schema defaults.
+        "ui-theme" => json!({
+            "preference": "system", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13,
+            "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""
+        }),
+        "bash-sandbox" => json!({
+            "timeoutMs": 60_000, "maxTimeoutMs": 600_000, "maxOutputBytes": 64_000,
+            "maxSpillBytes": 67_108_864, "graceMs": 3_000
+        }),
+        "subagent" => json!({"maxDepth": 1, "maxActiveSubagents": 8}),
+        "subagent-model-selection-settings" => json!({"enabled": false, "allowedModels": []}),
+        "web" => json!({"fetchProvider": "http"}),
+        "web-deepseek-api" => json!({
+            "count": 10, "searchRequestsPerSecond": 5, "sendOriginalQuestion": true,
+            "searchBilling": "auto", "fetchBilling": "auto"
+        }),
+        "web-search-deepseek" => json!({
+            "apiKeyEnv": "DEEPSEEK_API_KEY", "model": "deepseek-v4-flash",
+            "apiVersion": "2023-06-01", "maxTokens": 4096, "maxUses": 5
+        }),
+        original_settings::PRESETS | original_settings::SYSTEM_PROMPT | original_settings::TEAM => {
+            return original_settings::base(ns);
+        }
+        _ => return None,
+    })
+}
+
+/// A namespace's effective value and the base its saved fields override.
+/// `profile` holds what the composed profile sets in this row.
+fn settings_layers(ns: &str, profile: &Value, saved: &Value) -> (Value, Value) {
+    let mut base = plugin_row_defaults(ns)
+        .or_else(|| original_settings::base(ns))
+        .unwrap_or_else(|| settings_namespace_base(ns));
+    if profile.is_object() {
+        merge_json(&mut base, profile.clone());
+    }
+    let mut value = base.clone();
+    merge_json(&mut value, original_settings::set_fields(ns, saved));
+    original_settings::pin(ns, &mut value);
+    original_settings::pin(ns, &mut base);
+    (value, base)
+}
+
+/// Merge saved plugin settings into the profile rows they edit, before the
+/// profile boots. A later save reaches plugins in the worker through
+/// [`SettingsBackend::apply_plugin_row`].
+pub async fn apply_saved_plugin_settings(
+    state_root: &Path,
+    entries: &mut [Value],
+    profile: &ProfileRows,
+) -> Result<(), String> {
+    profile.note(entries);
+    if let Some(document) = saved_settings_document(state_root).await? {
+        merge_saved_plugin_settings(&document, entries);
+    }
+    Ok(())
+}
+
+/// The settings document below `state_root`, or `None` before the first save.
+pub async fn saved_settings_document(state_root: &Path) -> Result<Option<Value>, String> {
+    let bytes = read_settings_document_bytes(&state_root.join("settings.json")).await?;
+    bytes
+        .map(|bytes| serde_json::from_slice(&bytes))
+        .transpose()
+        .map_err(|error| format!("invalid settings store: {error}"))
+}
+
+/// Merge a settings document's plugin settings into the rows they edit.
+pub fn merge_saved_plugin_settings(document: &Value, entries: &mut [Value]) {
+    for entry in entries {
+        let Some(id) = entry.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let saved = plugin_row_defaults(id)
+            .and_then(|_| document.get(id)?.get("value"))
+            .filter(|saved| forge_settings::matches_plugin(id, entry) && forge_settings::validate(id, saved).is_ok())
+            .map(|saved| original_settings::set_fields(id, saved))
+            .and_then(|saved| {
+                let edited = document[id]["revision"].as_u64().unwrap_or(0) > 0;
+                if let Some(mut config) = original_settings::reset_row(id).filter(|_| edited) {
+                    merge_json(&mut config, saved);
+                    Some(config)
+                } else if saved.as_object().is_some_and(|saved| !saved.is_empty()) {
+                    Some(saved)
+                } else if forge_settings::ROWS.contains(&id) && edited {
+                    // An explicit unset restores the same default at boot as live,
+                    // even when the profile patch still names an older host.
+                    plugin_row_defaults(id)
+                } else { None }
+            });
+        let Some(row) = entry.as_object_mut() else {
+            continue;
+        };
+        if let Some(saved) = saved {
+            let config = row.entry("config").or_insert_with(|| json!({}));
+            if config.is_null() {
+                *config = json!({});
+            }
+            merge_json(config, saved);
+        } else if let Some(Value::Array(children)) = row.get_mut("config") {
+            merge_saved_plugin_settings(document, children);
+        }
+    }
 }
 
 fn merge_json(target: &mut Value, patch: Value) {
@@ -1206,6 +1891,80 @@ fn merge_json(target: &mut Value, patch: Value) {
         }
         (target, patch) => *target = patch,
     }
+}
+
+/// Seed a missing settings document from the profile patch, so choices another
+/// client of the same profile already made carry over instead of resetting to
+/// the built-in defaults. Each patch row whose id is a durable settings
+/// namespace deep-merges into that namespace's defaults; later rows win, as
+/// the Loader's overlay order does. An older document only inherits the rows
+/// supported since then that it does not yet contain; never replace saved choices.
+pub async fn seed_settings_from_profile_patch(state_root: &Path, patch: &Path) -> Result<(), String> {
+    let file = state_root.join("settings.json");
+    let previous = saved_settings_document(state_root).await?;
+    let migrating = previous.is_some();
+    let mut document = match previous {
+        Some(Value::Object(rows)) => rows,
+        Some(_) => return Err("invalid settings store: root must be an object".into()),
+        None => serde_json::Map::new(),
+    };
+    let added = || forge_settings::ROWS.iter().chain(&original_settings::ADDED);
+    if migrating && added().all(|ns| document.contains_key(*ns)) {
+        return Ok(());
+    }
+    if !patch.try_exists().map_err(|error| error.to_string())? {
+        return Ok(());
+    }
+    let rows = dsh_boot_app_boot::units::u093a::load_overlay_patches("dsh", patch)?;
+    let mut overrides: BTreeMap<String, Value> = BTreeMap::new();
+    for row in &rows {
+        let Some(id) = row.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        if row.get("insert").is_some() {
+            continue;
+        }
+        let Some(config) = row.get("config").filter(|config| config.is_object()) else {
+            continue;
+        };
+        let id = original_settings::row_name(id);
+        if migrating && (!added().any(|ns| *ns == id) || document.contains_key(id)) { continue; }
+        if row.get("name").is_some() && !forge_settings::matches_plugin(id, row) { continue; }
+        // These providers also have private, non-editable options. Never copy those
+        // into the public settings directory or overwrite them on a later boot.
+        let config = original_settings::project(id, &forge_settings::project(id, config));
+        if forge_settings::validate(id, &config).is_err() { continue; }
+        let accumulated = overrides.entry(id.to_owned()).or_insert_with(|| json!({}));
+        merge_json(accumulated, config);
+    }
+    let defaults = settings_defaults();
+    let defaults = defaults.as_object().expect("defaults object");
+    let previous_len = document.len();
+    for (id, config) in overrides {
+        let Some(default) = defaults.get(&id) else {
+            continue;
+        };
+        let mut value = default.clone();
+        if value.is_object() {
+            merge_json(&mut value, config);
+        } else {
+            value = config;
+        }
+        document.insert(id, json!({"value": value, "revision": 0}));
+    }
+    if document.len() == previous_len {
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&Value::Object(document))
+        .map_err(|error| error.to_string())?;
+    // Settings can hold secret fields, so the file is owner-only like the oracle's.
+    dsh_util_atomic_write::write_file_atomic(
+        &file,
+        text,
+        dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
+    )
+    .await
+    .map_err(|error| error.to_string())
 }
 
 async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
@@ -1255,7 +2014,9 @@ fn parse_external_settings_document(
                 "invalid settings store: namespace \"{ns}\" has no value"
             ));
         }
-        rows.insert(ns.clone(), row.get("value").cloned().unwrap_or(Value::Null));
+        let value = row.get("value").cloned().unwrap_or(Value::Null);
+        forge_settings::validate(ns, &value)?;
+        rows.insert(ns.clone(), value);
     }
     Ok(rows)
 }
@@ -1274,7 +2035,13 @@ fn apply_external_settings_rows(
     retired: &mut BTreeMap<String, u64>,
 ) -> Vec<(String, u64)> {
     let mut rows = state.lock().expect("settings state poisoned");
-    let object = rows.as_object_mut().expect("settings object");
+    // A corrupt document (not an object) must not panic while the store lock is
+    // held: that would poison settings for the whole process. The incoming
+    // document replaces the rows wholesale below, so start from empty.
+    if !rows.is_object() {
+        *rows = Value::Object(serde_json::Map::new());
+    }
+    let object = rows.as_object_mut().expect("settings object was just ensured");
     let current = object
         .iter()
         .map(|(ns, row)| {
@@ -1342,11 +2109,13 @@ fn publish_settings_changes(
     else {
         return;
     };
-    for (ns, revision) in changes {
-        broker.publish_notification(
-            "settings/document-updated",
-            vec![json!(ns), json!(revision)],
-        );
+    for (row, revision) in &changes {
+        for ns in original_settings::announced(row) {
+            broker.publish_notification(
+                "settings/document-updated",
+                vec![json!(ns), json!(revision)],
+            );
+        }
     }
 }
 
@@ -1366,6 +2135,8 @@ async fn watch_settings_file(
     state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     io: Arc<AsyncMutex<()>>,
+    changed: tokio::sync::watch::Sender<()>,
+    services: Arc<SyncMutex<Option<dsh_cordis::WeakServices>>>,
 ) {
     let mut interval = tokio::time::interval(SETTINGS_WATCH_INTERVAL);
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -1383,6 +2154,14 @@ async fn watch_settings_file(
             }
         };
         if observed.as_ref() == Some(&bytes) {
+            // Written only over a file that has been read, so no outside edit is lost.
+            if let Some(change) = original_settings::follow_computer_use(&state, &services) {
+                if let Err(error) = write_settings_document(&file, &state).await {
+                    warn_settings_reload_once(&mut last_error, error);
+                }
+                changed.send_replace(());
+                publish_settings_changes(&events, vec![change]);
+            }
             continue;
         }
         observed = Some(bytes.clone());
@@ -1394,9 +2173,75 @@ async fn watch_settings_file(
             }
         };
         let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+        if !changes.is_empty() {
+            changed.send_replace(());
+        }
         publish_settings_changes(&events, changes);
         last_error = None;
     }
+}
+
+async fn write_settings_document(file: &Path, state: &SyncMutex<Value>) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(&*state.lock().expect("settings state poisoned"))
+        .map_err(|error| error.to_string())?;
+    // Settings can hold secret fields, so the file is owner-only like the oracle's.
+    dsh_util_atomic_write::write_file_atomic(
+        file,
+        text,
+        dsh_util_atomic_write::WriteFileAtomicOptions { mode: 0o600, dir_mode: Some(0o700) },
+    )
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// Settings fields the original declares `role('secret')`, by namespace. A
+/// remote settings read never carries their values; it reports only whether
+/// each one is set (oracle `settings-controller` `redactSecrets: true`).
+const SECRET_SETTINGS: &[(&str, &str, SecretShape)] = &[
+    ("web-search-deepseek", "apiKey", SecretShape::Field),
+    ("account", "requestHeaders", SecretShape::Dict),
+    ("account", "accountRequestHeaders", SecretShape::Dict),
+    ("deepseek-account", "requestHeaders", SecretShape::Dict),
+    ("deepseek-account", "accountRequestHeaders", SecretShape::Dict),
+    ("browser-use-stagehand-native", "apiKey", SecretShape::Field),
+];
+
+/// Where a secret sits under its field.
+#[derive(Clone, Copy)]
+enum SecretShape {
+    /// The field's own value is secret.
+    Field,
+    /// Every entry of the field's dictionary is secret; the empty dictionary stays.
+    Dict,
+}
+
+/// Remove the secret values of `ns` from `value`, returning each removed or
+/// declared position and whether it held a value (oracle `redactSecrets`:
+/// object properties always, dictionary entries only where present).
+fn redact_settings(ns: &str, value: &mut Value) -> Vec<(Vec<String>, bool)> {
+    let mut secrets = Vec::new();
+    for (_, field, shape) in SECRET_SETTINGS.iter().filter(|(owner, ..)| *owner == ns) {
+        let object = value.as_object_mut();
+        match shape {
+            SecretShape::Field => {
+                let set = object
+                    .and_then(|object| object.remove(*field))
+                    .is_some_and(|removed| !removed.is_null());
+                secrets.push((vec![(*field).to_owned()], set));
+            }
+            SecretShape::Dict => {
+                if let Some(entries) = object
+                    .and_then(|object| object.get_mut(*field))
+                    .and_then(Value::as_object_mut)
+                {
+                    for (key, _) in std::mem::take(entries) {
+                        secrets.push((vec![(*field).to_owned(), key], true));
+                    }
+                }
+            }
+        }
+    }
+    secrets
 }
 
 impl SettingsBackend {
@@ -1416,52 +2261,200 @@ impl SettingsBackend {
                 .entry(ns.clone())
                 .or_insert_with(|| json!({"value": value, "revision": 0}));
         }
+        for ns in forge_settings::ROWS {
+            forge_settings::validate(ns, &rows[ns]["value"])?;
+        }
+        codex_web::migrate(&mut rows);
+        if let Some(saved) = rows
+            .get(crate::session_trash::SETTINGS_NAMESPACE)
+            .and_then(|row| row.get("value"))
+        {
+            crate::session_trash::validate_settings(saved)
+                .map_err(|message| format!("invalid settings store: {message}"))?;
+        }
         let file = Arc::new(file);
         let state = Arc::new(SyncMutex::new(rows));
         let events = Arc::new(SyncMutex::new(None));
         let io = Arc::new(AsyncMutex::new(()));
+        let changes = tokio::sync::watch::channel(()).0;
+        let subagent_services = Arc::default();
         let watch = Arc::new(SettingsFileWatch::spawn(
             file.clone(),
             state.clone(),
             events.clone(),
             io.clone(),
+            changes.clone(),
+            Arc::clone(&subagent_services),
         ));
         let backend = Self {
             file,
             state,
             events,
+            subagents: Arc::default(),
+            subagent_services,
+            session_log: Arc::default(),
             io,
+            changes,
             _watch: watch,
         };
         backend.persist().await.map_err(|error| error.message)?;
         Ok(backend)
     }
 
-    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
+    /// Saved value of the `session-trash` namespace, or an empty object.
+    fn trash_settings(&self) -> Value {
+        self.state
+            .lock()
+            .expect("settings state poisoned")
+            .get(crate::session_trash::SETTINGS_NAMESPACE)
+            .and_then(|row| row.get("value"))
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    }
+
+    /// Days a trashed session is kept: the saved setting, else `fallback`.
+    pub(crate) fn trash_retention_days(&self, fallback: u32) -> u32 {
+        crate::session_trash::saved_retention_days(&self.trash_settings()).unwrap_or(fallback)
+    }
+
+    /// Age below which an unreferenced attachment is kept: the saved setting, else `fallback`.
+    pub(crate) fn attachment_sweep_grace(&self, fallback: Duration) -> Duration {
+        crate::session_trash::saved_sweep_grace(&self.trash_settings()).unwrap_or(fallback)
+    }
+
+    /// Apply saved subagent limits to the running service, now and on each write.
+    pub(crate) fn bind_subagents(&self, service: Arc<NativeSubagentService>) {
+        *self.subagents.lock().expect("subagent service poisoned") = Some(service);
+        self.apply_subagent_limits();
+    }
+
+    /// Make the saved Session log switch control the uploader, now and on each write.
+    pub(crate) fn bind_session_log(&self, upload: Arc<SessionLogUpload>) {
+        let _ = self.session_log.set(upload);
+        self.apply_session_log();
+    }
+
+    fn apply_session_log(&self) {
+        if let Some(upload) = self.session_log.get() {
+            let rows = self.state.lock().expect("settings state poisoned");
+            upload.set(rows.pointer("/session-log-deepseek/value/enabled") == Some(&json!(true)));
+        }
+    }
+
+    /// Make the profile's child service reachable by later lookups.
+    pub(crate) fn bind_profile_services(&self, services: dsh_cordis::WeakServices) {
+        *self
+            .subagent_services
+            .lock()
+            .expect("subagent services poisoned") = Some(services);
+        if self.subagents_ready() {
+            self.apply_subagent_limits();
+        }
+    }
+
+    fn profile_service<T: std::any::Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
+        let services = self.subagent_services.lock().expect("subagent services poisoned").clone();
+        services?.get(key)
+    }
+
+    fn subagents_ready(&self) -> bool {
+        self.subagents
+            .lock()
+            .expect("subagent service poisoned")
+            .is_some()
+    }
+
+    fn subagents(&self) -> Option<Arc<NativeSubagentService>> {
+        if let Some(service) = self
+            .subagents
+            .lock()
+            .expect("subagent service poisoned")
+            .clone()
+        {
+            return Some(service);
+        }
+        // A profile plugin provides the child service after the backend opens,
+        // so the first use resolves it instead of reporting no children at all.
+        let services = self
+            .subagent_services
+            .lock()
+            .expect("subagent services poisoned")
+            .clone()?;
+        let service = services.get::<NativeSubagentService>("subagents.runtime")?;
+        *self
+            .subagents
+            .lock()
+            .expect("subagent service poisoned") = Some(service.clone());
+        self.apply_subagent_limits();
+        Some(service)
+    }
+
+    /// Give a running worker plugin the saved value of the row it reads.
+    async fn apply_plugin_row(&self, ns: &str, before: &Value, after: &Value) {
+        use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+        if plugin_row_defaults(ns).is_none() {
+            return;
+        }
+        let Some(worker) = self.profile_service::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) else {
+            return;
+        };
+        let profile = self.profile_row(ns);
+        let (before, _) = settings_layers(ns, &profile, before);
+        let (mut config, _) = settings_layers(ns, &profile, after);
+        if let (Some(before), Some(config)) = (before.as_object(), config.as_object_mut()) {
+            for key in before.keys() {
+                config.entry(key.clone()).or_insert(Value::Null);
+            }
+        }
+        worker.bridge().push_event("loader/config", json!({"id": ns, "config": config})).await;
+    }
+
+    fn apply_subagent_limits(&self) {
+        let service = self.subagents.lock().expect("subagent service poisoned");
+        let Some(service) = service.as_ref() else {
+            return;
+        };
+        let stored = {
+            let rows = self.state.lock().expect("settings state poisoned");
+            rows.pointer("/subagent/value").cloned().unwrap_or_default()
+        };
+        let (value, _) = settings_layers("subagent", &self.profile_row("subagent"), &stored);
+        let limit = |key| {
+            value
+                .get(key)
+                .and_then(Value::as_u64)
+                .and_then(|limit| usize::try_from(limit).ok())
+        };
+        if let (Some(depth), Some(active)) = (limit("maxDepth"), limit("maxActiveSubagents")) {
+            service.set_limits(depth, active);
+        }
+    }
+
+    fn namespace_row(&self, rows: &Value, ns: &str) -> Value {
+        let original_settings::Layers { mut value, mut base, mut user } =
+            original_settings::layers(rows, &self.profile_row(ns), ns);
+        let secrets = redact_settings(ns, &mut value);
+        redact_settings(ns, &mut base);
+        redact_settings(ns, &mut user);
+        let secrets: Vec<Value> = secrets
+            .into_iter()
+            .map(|(path, set)| json!({"path": path, "set": set}))
+            .collect();
         json!({
             "ns": ns,
             "autoGenerate": false,
-            "schema": {"type": "object"},
+            "schema": forge_settings::schema(ns),
             "value": value,
-            "base": value,
-            "user": value,
-            "revision": revision,
+            "base": base,
+            "user": user,
+            "revision": rows[ns]["revision"].as_u64().unwrap_or(0),
             "applies": "live",
-            "secrets": []
+            "secrets": secrets
         })
     }
 
     async fn persist_unlocked(&self) -> Result<(), RemoteFailure> {
-        let text =
-            serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
-                .map_err(|error| internal(error.to_string()))?;
-        let tmp = self.file.with_extension("json.tmp");
-        tokio::fs::write(&tmp, text)
-            .await
-            .map_err(|error| internal(error.to_string()))?;
-        tokio::fs::rename(&tmp, &*self.file)
-            .await
-            .map_err(|error| internal(error.to_string()))
+        write_settings_document(&self.file, &self.state).await.map_err(internal)
     }
 
     async fn persist(&self) -> Result<(), RemoteFailure> {
@@ -1479,16 +2472,31 @@ impl SettingsBackend {
         expected: Option<u64>,
         change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
+        self.commit(ns, expected, |section, _| change(section)).await
+    }
+
+    /// Change one row. `change` also keeps the names of the fields the person
+    /// has set, which a value equal to the one DSH fills in does not tell.
+    async fn commit(
+        &self,
+        ns: String,
+        expected: Option<u64>,
+        change: impl FnOnce(&mut Value, &mut BTreeSet<String>) -> Result<(), RemoteFailure>,
+    ) -> Result<Value, RemoteFailure> {
         let _serialized = self.io.lock().await;
         let namespace = ns.clone();
+        if forge_settings::ROWS.contains(&ns.as_str()) && !forge_settings::available(self).contains(&ns.as_str()) {
+            return Err(bad_request("forge settings row is unavailable"));
+        }
         // Oracle write semantics: the change is produced against a detached
         // section and committed only when every edit succeeds — a rejected
         // write never leaves partial values in the visible document — and the
         // revision clock advances only when the stored value actually changes,
         // so a no-op write emits no `settings/document-updated` and a reader
         // holding the current revision may still write after one.
-        let changed = {
+        let (changed, before) = {
             let mut rows = self.state.lock().expect("settings state poisoned");
+            let known = original_settings::chosen(&rows, &ns);
             let row = rows
                 .as_object_mut()
                 .ok_or_else(|| internal("invalid settings store"))?
@@ -1506,16 +2514,7 @@ impl SettingsBackend {
             let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
             if let Some(expected) = expected {
                 if expected != revision {
-                    return Err(RemoteFailure::with_details(
-                        "settings/conflict",
-                        format!(
-                            "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {revision})"
-                        ),
-                        json!({"ns": ns, "expected": expected, "actual": revision})
-                            .as_object()
-                            .expect("details object")
-                            .clone(),
-                    ));
+                    return Err(settings_conflict(&ns, expected, revision));
                 }
             }
             let before = row
@@ -1523,7 +2522,8 @@ impl SettingsBackend {
                 .cloned()
                 .ok_or_else(|| internal("invalid settings namespace"))?;
             let mut next = before.clone();
-            change(&mut next).map_err(|error| {
+            let mut chosen = known.clone();
+            change(&mut next, &mut chosen).map_err(|error| {
                 RemoteFailure::with_details(
                     if error.code == "settings/conflict" {
                         "settings/conflict"
@@ -1534,15 +2534,35 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
-            if next == before {
-                false
-            } else {
+            let valid = match namespace.as_str() {
+                crate::session_trash::SETTINGS_NAMESPACE => crate::session_trash::validate_settings(&next),
+                UI_PREFERENCES_NAMESPACE => validate_ui_preferences(&next),
+                SOURCE_PREVIEW_SETTINGS => validate_source_preview(&next),
+                _ => forge_settings::validate(&namespace, &next),
+            };
+            valid.and_then(|()| original_settings::validate(&namespace, &before, &next)).map_err(|message| {
+                RemoteFailure::with_details(
+                    "settings/rejected",
+                    message,
+                    json!({"ns": namespace}).as_object().expect("details object").clone(),
+                )
+            })?;
+            let filled = settings_namespace_base(&namespace);
+            chosen.retain(|name| next.get(name).is_some_and(|value| filled.get(name) == Some(value)));
+            let changed = next != before || chosen != known;
+            if changed {
                 row["value"] = next;
                 row["revision"] = json!(advanced_revision(revision));
-                true
+                if chosen != known {
+                    original_settings::remember_chosen(&mut rows, &namespace, &chosen);
+                }
+                if namespace == dsh_experimental_codex_subscription::web_settings::WEB {
+                    codex_web::remember(&mut rows, &before);
+                }
             }
+            (changed, before)
         };
-        let (value, revision) = {
+        let (value, revision, view) = {
             let rows = self.state.lock().expect("settings state poisoned");
             let row = rows
                 .get(&namespace)
@@ -1550,14 +2570,29 @@ impl SettingsBackend {
             (
                 row.get("value").cloned().unwrap_or_else(|| json!({})),
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                self.namespace_row(&rows, &namespace),
             )
         };
         if !changed {
-            return Ok(Self::namespace_row(&namespace, &value, revision));
+            return Ok(view);
         }
         self.persist_unlocked().await?;
-        publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
-        Ok(Self::namespace_row(&namespace, &value, revision))
+        if namespace == "subagent" {
+            self.apply_subagent_limits();
+        }
+        if namespace == "session-log-deepseek" {
+            self.apply_session_log();
+        }
+        self.apply_row(&namespace, &before, &value);
+        self.apply_plugin_row(&namespace, &before, &value).await;
+        self.changes.send_replace(());
+        publish_settings_changes(&self.events, vec![(namespace, revision)]);
+        Ok(view)
+    }
+
+    async fn edit(&self, ns: String, edit: SettingsEdit, expected: Option<u64>) -> Result<Value, RemoteFailure> {
+        let filled = settings_namespace_base(&ns);
+        self.commit(ns, expected, |section, chosen| edit.apply(section, &filled, chosen)).await
     }
 
     pub(crate) async fn update(
@@ -1566,72 +2601,34 @@ impl SettingsBackend {
         patch: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |value| {
-            if !patch.is_object() {
-                return Err(bad_request("settings patch must be an object"));
-            }
-            merge_json(value, patch);
-            Ok(())
-        })
-        .await
+        self.edit(ns, SettingsEdit::Update(patch), expected).await
     }
 
-    async fn replace(
+    pub(crate) async fn replace(
         &self,
         ns: String,
         replacement: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        let base_ns = ns.clone();
-        self.write(ns, expected, move |value| {
-            if !replacement.is_object() {
-                return Err(bad_request("settings section must be an object"));
-            }
-            // Oracle `replace` resets live form fields onto the inherited
-            // entry config rather than erasing that ordinary configuration.
-            // This backend's inherited layer is the composed namespace default;
-            // profile/plugin schema layering beyond that is a documented gap.
-            let mut merged = settings_namespace_base(&base_ns);
-            merge_json(&mut merged, replacement);
-            *value = merged;
-            Ok(())
-        })
-        .await
+        self.edit(ns, SettingsEdit::Replace(replacement), expected).await
     }
 
+    #[cfg(test)]
     async fn mutate(
         &self,
         ns: String,
         ops: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        let base_ns = ns.clone();
-        self.write(ns, expected, move |value| {
-            let Some(ops) = ops.as_array() else {
-                return Err(bad_request("settings ops must be an array"));
-            };
-            // Apply the batch to one detached section and commit it only after
-            // every operation succeeds, matching the oracle's in-memory reduce
-            // before the provider write. The input document is already bounded
-            // by the unary body and settings-document byte limits; no cache or
-            // intermediate outlives this call.
-            let base = settings_namespace_base(&base_ns);
-            let mut next = value.clone();
-            for op in ops {
-                let effective_op = oracle_effective_settings_op(&next, &base, op);
-                next = apply_settings_path_op(&next, &effective_op)?;
-            }
-            *value = next;
-            Ok(())
-        })
-        .await
+        self.edit(ns, SettingsEdit::Mutate(ops), expected).await
     }
 }
 
+/// What DSH fills a namespace in with; saved documents hold these values.
 fn settings_namespace_base(ns: &str) -> Value {
-    settings_defaults()
-        .as_object()
-        .and_then(|defaults| defaults.get(ns))
+    static FILLED: std::sync::LazyLock<Value> = std::sync::LazyLock::new(settings_defaults);
+    FILLED
+        .get(ns)
         .cloned()
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}))
@@ -1748,6 +2745,19 @@ fn apply_settings_path_op(section: &Value, op: &Value) -> Result<Value, RemoteFa
     }
 }
 
+fn settings_conflict(ns: &str, expected: u64, actual: u64) -> RemoteFailure {
+    RemoteFailure::with_details(
+        "settings/conflict",
+        format!(
+            "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {actual})"
+        ),
+        json!({"ns": ns, "expected": expected, "actual": actual})
+            .as_object()
+            .expect("details object")
+            .clone(),
+    )
+}
+
 fn settings_write_error(error: RemoteFailure, ns: &str) -> settings_controller::SettingsWriteError {
     if error.code == "settings/conflict" {
         let expected = error
@@ -1780,27 +2790,7 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
     }
 
     fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
-        let rows = self.state.lock().expect("settings state poisoned");
-        let mut namespaces = rows
-            .as_object()
-            .map(|rows| {
-                rows.iter()
-                    .map(|(ns, row)| settings_controller::SettingsDescriptor {
-                        ns: ns.clone(),
-                        auto_generate: false,
-                        schema: json!({"type": "object"}),
-                        value: row.get("value").cloned().unwrap_or(Value::Null),
-                        base: row.get("value").cloned(),
-                        user: row.get("value").cloned(),
-                        revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-                        applies: settings_controller::SettingsApplies::Live,
-                        secrets: Some(Vec::new()),
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        namespaces.sort_by(|left, right| left.ns.cmp(&right.ns));
-        Ok(namespaces)
+        Ok(self.served())
     }
 
     async fn update(
@@ -1809,9 +2799,8 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
         patch: serde_json::Map<String, Value>,
         expected_revision: Option<u64>,
     ) -> Result<(), settings_controller::SettingsWriteError> {
-        SettingsBackend::update(self, ns.to_owned(), Value::Object(patch), expected_revision)
+        self.edit_served(ns, SettingsEdit::Update(Value::Object(patch)), expected_revision)
             .await
-            .map(|_| ())
             .map_err(|error| settings_write_error(error, ns))
     }
 
@@ -1821,15 +2810,9 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
         section: serde_json::Map<String, Value>,
         expected_revision: Option<u64>,
     ) -> Result<(), settings_controller::SettingsWriteError> {
-        SettingsBackend::replace(
-            self,
-            ns.to_owned(),
-            Value::Object(section),
-            expected_revision,
-        )
-        .await
-        .map(|_| ())
-        .map_err(|error| settings_write_error(error, ns))
+        self.edit_served(ns, SettingsEdit::Replace(Value::Object(section)), expected_revision)
+            .await
+            .map_err(|error| settings_write_error(error, ns))
     }
 
     async fn mutate(
@@ -1841,9 +2824,8 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
         let ops = serde_json::to_value(ops).map_err(|error| {
             settings_controller::SettingsWriteError::Rejected(error.to_string())
         })?;
-        SettingsBackend::mutate(self, ns.to_owned(), ops, expected_revision)
+        self.edit_served(ns, SettingsEdit::Mutate(ops), expected_revision)
             .await
-            .map(|_| ())
             .map_err(|error| settings_write_error(error, ns))
     }
 
@@ -1895,17 +2877,24 @@ impl CredentialsBackend {
                 dsh_credentials_credentials_local::units::u005b::Config {
                     path: Some(path.to_string_lossy().into_owned()),
                     dsh_home: None,
-                    watch: Some(false),
+                    watch: None,
                     debounce_ms: None,
                 },
             )
             .await
             .map_err(|error| error.to_string())?;
-        Ok(Self {
-            provider: Arc::new(provider),
+        Ok(Self::with_provider(Arc::new(provider)))
+    }
+
+    /// Serve an already open store, such as the mounted profile's.
+    fn with_provider(
+        provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    ) -> Self {
+        Self {
+            provider,
             events: Arc::new(SyncMutex::new(None)),
             write_serialization: Arc::new(AsyncMutex::new(())),
-        })
+        }
     }
 
     fn set_event_broker(&self, broker: RemoteEventBroker) {
@@ -1955,6 +2944,22 @@ impl CredentialsBackend {
     }
 }
 
+/// What the store holds for one reference. DSH refuses a Claude sign-in token, so a
+/// variable with one counts as not set.
+async fn usable_credential(
+    provider: &dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider,
+    reference: &CredentialRef,
+) -> Result<CredentialInfo, CredentialStoreError> {
+    let mut info = provider.describe(reference).await?;
+    if info.source.as_deref().is_some_and(|source| source != "file")
+        && let Some(found) = provider.resolve(reference).await?
+        && is_claude_sign_in(&found.value)
+    {
+        (info.configured, info.source) = (false, None);
+    }
+    Ok(info)
+}
+
 #[async_trait]
 impl settings_controller::CredentialProviderPort for CredentialsBackend {
     async fn describe(
@@ -1962,9 +2967,7 @@ impl settings_controller::CredentialProviderPort for CredentialsBackend {
         reference: &str,
     ) -> Result<settings_controller::CredentialInfo, String> {
         let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
-        let info = self
-            .provider
-            .describe(&reference)
+        let info = usable_credential(&self.provider, &reference)
             .await
             .map_err(|error| error.to_string())?;
         Ok(settings_controller::CredentialInfo {
@@ -2112,11 +3115,57 @@ fn follower_failure(
 /// incrementally instead of refolding — and the cells of one session never
 /// duplicate. Events are shared by reference-counted slice rather than copied
 /// into the facade.
+/// The log-derived fields of one list row, as the verified index stores them.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IndexedListRow {
+    updated_at: i64,
+    blank: bool,
+    projections: Option<SessionProjectionHints>,
+}
+
 struct BackendProjectionSession {
     token: u64,
     header_json: Value,
     inherited: u64,
     events: Arc<Vec<EventEnvelope>>,
+}
+
+/// What a stored Session's projections were last folded from: its directory,
+/// the identity of the files in it, and the number of events they held.
+struct FoldedLog {
+    dir: PathBuf,
+    identity: Value,
+    event_count: u64,
+}
+
+/// A stored Session known only by its length, for asking whether its
+/// projections are already folded.
+struct FoldedSession {
+    token: u64,
+    event_count: u64,
+}
+
+impl ProjectionSession for FoldedSession {
+    fn token(&self) -> u64 {
+        self.token
+    }
+
+    fn header(&self) -> Value {
+        Value::Null
+    }
+
+    fn inherited_event_count(&self) -> u64 {
+        0
+    }
+
+    fn seq(&self) -> u64 {
+        self.event_count
+    }
+
+    fn events_in(&self, _start: u64, _end: u64) -> Vec<ProjectionEvent> {
+        Vec::new()
+    }
 }
 
 impl ProjectionSession for BackendProjectionSession {
@@ -2136,10 +3185,11 @@ impl ProjectionSession for BackendProjectionSession {
         self.events.len() as u64
     }
 
-    fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
+    fn events_in(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
         self.events
             .iter()
-            .skip(from as usize)
+            .skip(start as usize)
+            .take(end.saturating_sub(start) as usize)
             .map(projection_event)
             .collect()
     }
@@ -2263,12 +3313,262 @@ impl HostEventRegistry for WebHostEventBus {
     }
 }
 
+/// The file-backed stores a backend serves Session lists and Workspace state
+/// from. A Host opens them before its profile boots so it can answer those
+/// reads early, then hands the same instances to [`BrowserBackend`], whose
+/// mutations every earlier reader therefore observes.
+#[derive(Clone)]
+pub struct BackendStores {
+    trash: Arc<crate::session_trash::TrashStore>,
+    persistence: JsonlSessionPersistence,
+    stored: Vec<WorkspaceSessionHeader>,
+    catalog: Arc<MemorySessionCatalog>,
+    workspace: WorkspaceRegistry,
+    workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+    /// The services of the running profile, once the backend is connected.
+    live: Arc<std::sync::OnceLock<dsh_cordis::WeakServices>>,
+}
+
+impl BackendStores {
+    /// Open (creating when absent) the stores below `state_root` and start
+    /// the Workspace registry.
+    pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
+        let trash = crate::session_trash::TrashStore::open(&state_root.join("session-trash.json"))?;
+        let workspace_root = state_root.join("workspace");
+        let session_root = state_root.join("sessions");
+        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
+        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
+        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
+            .map_err(|error| error.to_string())?;
+        let stored = persistence
+            .list()
+            .await
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .map(|snapshot| workspace_header(&snapshot.header))
+            .collect::<Vec<_>>();
+        let catalog = Arc::new(MemorySessionCatalog::new(stored.clone()));
+        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+            .map_err(|error| error.to_string())?;
+        let workspace_persistence = Arc::new(FileWorkspacePersistence {
+            root: workspace_root,
+        });
+        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+            catalog.clone() as Arc<dyn SessionCatalog>,
+            snapshot,
+            workspace_persistence,
+        );
+        workspace.start().await.map_err(|error| error.to_string())?;
+        let (workspace_events, _) = broadcast::channel(256);
+        Ok(Arc::new(Self {
+            trash: Arc::new(trash),
+            persistence,
+            stored,
+            catalog,
+            workspace,
+            workspace_events,
+            live: Arc::default(),
+        }))
+    }
+
+    /// A Session that a plugin made itself is in no list yet.
+    fn learn_session(&self, id: &str) {
+        let sessions = self
+            .live
+            .get()
+            .and_then(|services| services.get::<dsh_core_session::units::u023a::SessionStore>("sessions"));
+        if let Some(session) = sessions.and_then(|sessions| sessions.get(&CoreSessionId::from(id))) {
+            self.catalog.add_live(workspace_header(&session.header()));
+        }
+    }
+
+    /// Show a Workspace a plugin created or named in every open window.
+    fn announce(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) {
+        let _ = self.workspace_events.send(WorkspaceFollowFrame::Upsert {
+            workspace: Box::new(untrashed_workspace_view(&self.trash, workspace)),
+        });
+        let _ = self.workspace_events.send(WorkspaceFollowFrame::Order {
+            workspace_ids: self.workspace.list().iter().map(|workspace| workspace.id.as_str().to_owned()).collect(),
+        });
+    }
+}
+
+/// The Session list and Workspace state a desktop Host serves before its
+/// profile has booted, read from the [`BackendStores`] the backend later owns.
+/// Every row comes from the verified list index under the summary keys and
+/// view inputs recorded for the exact composition being booted; a list with
+/// any other row is refused, and the request waits for the backend.
+pub struct EarlySurface {
+    stores: Arc<BackendStores>,
+    index: crate::session_list_index::SessionListIndex,
+    sessions_root: PathBuf,
+}
+
+/// Every row decoded from its stored log, as a cold launch decodes it, after
+/// the backend's writers are flushed; used to refresh the index at shutdown.
+struct StoredRows<'a>(&'a BrowserBackend);
+
+#[async_trait]
+impl ListRowSource for StoredRows<'_> {
+    fn live(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn agent_available(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn running(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
+        let Ok(inspection) = self.0.runtime.inspect_session(&CoreSessionId::from(id)).await else {
+            return Some(None);
+        };
+        let (header, events) = (inspection.meta, inspection.events);
+        let facade = self.0.projection_facade(id, &header, Arc::new(events.clone()));
+        Some(Some(DecodedListRow {
+            updated_at: list_updated_at(header.created_at as i64, &events),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            projections: self.0.projection_hints(&facade),
+        }))
+    }
+}
+
+/// No Session is live before the backend opens, and no log is decoded.
+struct EarlyRows;
+
+#[async_trait]
+impl ListRowSource for EarlyRows {
+    fn live(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn agent_available(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    fn running(&self, _: &CoreSessionHeader) -> bool {
+        false
+    }
+
+    async fn decode(&self, _: &str) -> Option<Option<DecodedListRow>> {
+        None
+    }
+}
+
+impl EarlySurface {
+    pub fn new(state_root: &Path, stores: Arc<BackendStores>) -> Self {
+        Self {
+            stores,
+            index: crate::session_list_index::SessionListIndex::new(state_root),
+            sessions_root: state_root.join("sessions"),
+        }
+    }
+
+    /// The `session/list` value for the composition with `fingerprint`, or
+    /// `None` when that composition has no record or any row misses the index.
+    pub async fn session_list(&self, fingerprint: &str) -> Option<Value> {
+        let (summary_keys, view_inputs) = self.index.profile(fingerprint)?;
+        let items = list_rows(
+            &ListStores {
+                persistence: &self.stores.persistence,
+                trash: &self.stores.trash,
+                index: &self.index,
+                sessions_root: self.sessions_root.clone(),
+            },
+            &summary_keys,
+            &view_inputs,
+            &EarlyRows,
+            false,
+        )
+        .await
+        .ok()??;
+        encode(SessionListValue { items }).ok()
+    }
+
+    /// The `session/events` value for the newest history page of a top-level
+    /// Session (`request` names no `throughSeq` or `beforeSeq`), read from its
+    /// stored log as the backend reads a Session that is not live. `None` for
+    /// any other request, a trashed Session, or a failed read; the backend
+    /// then answers it.
+    pub async fn session_events(&self, request: &Value) -> Option<Value> {
+        let request = serde_json::from_value::<SessionPageRequest>(request.clone()).ok()?;
+        let SessionAddress::Session { session_id } = &request.address else {
+            return None;
+        };
+        if request.through_seq.is_some() || request.before_seq.is_some() {
+            return None;
+        }
+        validate_history_page_request(&request).ok()?;
+        if self.stores.trash.contains(session_id.as_str()) {
+            return None;
+        }
+        let inspection = SessionPersistenceRuntime::new(Arc::new(self.stores.persistence.clone()))
+            .inspect_session(&CoreSessionId::from(session_id.as_str()))
+            .await
+            .ok()?;
+        let (header, events) = (inspection.meta, inspection.events);
+        header.cwd.as_ref()?;
+        validate_history_address(
+            &request.address,
+            &header,
+            find_inherited_event_count(&events).get() as usize,
+            None,
+        )
+        .ok()?;
+        encode(history_page(&request, &events).ok()?).ok()
+    }
+
+    /// A gateway serving `workspace/follow` from these stores, through the
+    /// same descriptor the backend's dispatcher registers.
+    pub fn workspace_gateway(
+        &self,
+    ) -> Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime> {
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        let stores = self.stores.clone();
+        register_stream(&mut dispatcher, "workspace", "follow", vec![], {
+            Arc::new(move |_args, _invocation| {
+                let stores = stores.clone();
+                Box::pin(async move {
+                    Ok(workspace_follow_stream(
+                        &stores.workspace,
+                        &stores.trash,
+                        &stores.workspace_events,
+                    ))
+                })
+            })
+        });
+        Arc::new(dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+            dispatcher,
+            RemoteEventBroker::default(),
+        ))
+    }
+}
+
 pub struct BrowserBackendOptions {
+    /// Stores opened ahead of the backend below the same state root; opened
+    /// here when absent.
+    pub stores: Option<Arc<BackendStores>>,
+    /// Harness home whose attachment store receives uploads; the state root
+    /// without one. Profile plugins read attachments below `DSH_HOME`.
+    pub attachment_home: Option<PathBuf>,
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
     pub profile_tooling: Option<ProfileTooling>,
+    /// Late lookups into the booted profile's services, for services such as
+    /// background jobs that a profile plugin provides after the backend opens.
+    pub profile_services: Option<dsh_cordis::WeakServices>,
+    /// The profile's own scheduler, when it stores its tasks below this state
+    /// root and the page can reach it. The tasks are then its own.
+    pub schedule_row: Option<crate::schedule::ScheduleRow>,
+    /// Sessions directory of the Harness home, where profile plugins such as
+    /// the subagent tool store the Sessions they create. Read only: a Session
+    /// missing from this backend's own store is inspected there.
+    pub harness_session_root: Option<PathBuf>,
     pub profile_llm: Option<Arc<LlmRuntime>>,
     pub profile_default_model:
         Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
@@ -2280,31 +3580,62 @@ pub struct BrowserBackendOptions {
     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
     /// set this false and inject the booted profile's manager instead.
     pub compose_plugin_manager: bool,
+    /// Directory of the booted profile, whose packages the Loader composes.
+    /// `pluginManager` installs and lists there; without one, a managed
+    /// profile below the state root.
+    pub plugin_profile_dir: Option<PathBuf>,
+    /// Credential store of a profile booted outside this backend. Desktop
+    /// Hosts pass theirs so Settings writes the keys its model routes read.
+    pub profile_credentials:
+        Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
     pub workspace_file_max_entries: usize,
+    /// Days a trashed session is kept before it is purged; validated by
+    /// [`crate::session_trash::validate_retention_days`] when the backend opens.
+    pub trash_retention_days: u32,
+    /// Age below which an unreferenced attachment object is kept, so an upload
+    /// that no session log mentions yet survives the cleanup.
+    pub attachment_sweep_grace: Duration,
+    /// Next-prompt suggestions requested after each completed top-level turn.
+    pub prompt_suggestions: PromptSuggestionConfig,
 }
 
 impl Default for BrowserBackendOptions {
     fn default() -> Self {
         Self {
+            stores: None,
+            attachment_home: None,
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
             profile_tooling: None,
+            profile_services: None,
+            schedule_row: None,
+            harness_session_root: None,
             profile_llm: None,
             profile_default_model: None,
             command_runtime: None,
             profile_settings: None,
             compose_plugin_manager: true,
+            plugin_profile_dir: None,
+            profile_credentials: None,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+            trash_retention_days: crate::session_trash::DEFAULT_RETENTION_DAYS,
+            prompt_suggestions: PromptSuggestionConfig::resolve(
+                PromptSuggestionRequest::default(),
+            )
+            .expect("default prompt suggestion policy is valid"),
+            attachment_sweep_grace: Duration::from_secs(24 * 60 * 60),
         }
     }
 }
 
 pub struct ProfileTooling {
     pub tools: Arc<ToolRegistry>,
-    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+    /// Absent when a plugin's patch disabled the registry row. Chats then see
+    /// the profile's unscoped tools.
+    pub presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
     pub agents: dsh_core_agent::LiveAgentRegistry,
 }
 
@@ -2804,17 +4135,8 @@ fn register_native_skill_tool(
                         "INVALID_ARGS",
                     ));
                 }
-                let cwd = exec
-                    .agent
-                    .as_ref()
-                    .and_then(|agent| {
-                        cwd_by_scope
-                            .lock()
-                            .expect("session cwd map poisoned")
-                            .get(&agent.scope_key())
-                            .cloned()
-                    })
-                    .unwrap_or(fallback_cwd);
+                let scope = exec.agent.as_ref().map(|agent| agent.scope_key());
+                let cwd = crate::session_content::cwd_for_scope(&cwd_by_scope, scope, &fallback_cwd);
                 let options = skill_registry::SkillViewOptions {
                     cwd: Some(cwd),
                     ..Default::default()
@@ -2896,7 +4218,7 @@ fn register_native_skill_tool(
 /// (official, optional, usable bundles); the `personalized-pages` splice
 /// passes every official bundle.
 fn recommendation_plugin_catalog_json(
-    state_root: &Path,
+    profile: &Path,
     picker_kind: DirectoryPickerBackendKind,
     eligible_only: bool,
 ) -> String {
@@ -2908,8 +4230,7 @@ fn recommendation_plugin_catalog_json(
             crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
         }
     };
-    let profile = state_root.join("profile");
-    let bundles = crate::plugin_inventory::list_bundles(&profile, picker).unwrap_or(Value::Null);
+    let bundles = crate::plugin_inventory::list_bundles(profile, picker).unwrap_or(Value::Null);
     let Some(items) = bundles.as_array() else {
         return "[]".to_owned();
     };
@@ -3084,6 +4405,37 @@ async fn activate_legacy_tooling(
     })
 }
 
+/// `session/delete` arguments.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionDeleteRequest {
+    session_id: String,
+}
+
+/// `session/deleteMany` arguments.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionDeleteManyRequest {
+    session_ids: Vec<String>,
+}
+
+/// Add the attachments the stored log of `id` refers to; `false` when it must
+/// be read as events, for an older format or a torn end.
+fn stored_references(store: &JsonlSessionPersistence, id: &CoreSessionId, referenced: &mut HashSet<String>) -> bool {
+    use dsh_attachment_attachment_local::units::u009b::sweep::collect_referenced_in_line;
+    off_worker(|| store.scan_stored_lines(id, &mut |line| collect_referenced_in_line(line, referenced)))
+        .unwrap_or(false)
+}
+
+/// Add the attachments `events` refer to.
+fn event_references(events: Vec<EventEnvelope>, referenced: &mut HashSet<String>) -> Result<(), String> {
+    for event in events {
+        let text = serde_json::to_string(&event).map_err(|error| error.to_string())?;
+        dsh_attachment_attachment_local::units::u009b::sweep::collect_referenced(&text, referenced);
+    }
+    Ok(())
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -3091,7 +4443,9 @@ pub struct BrowserBackend {
     catalog: Arc<MemorySessionCatalog>,
     session_cwds: TerminalSessionCwdMap,
     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
-    background_jobs: Option<Arc<crate::background_jobs::Registry>>,
+    background_jobs: BackgroundJobsCell,
+    /// Read-only store of [`BrowserBackendOptions::harness_session_root`].
+    harness_sessions: Option<JsonlSessionPersistence>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
@@ -3106,8 +4460,23 @@ pub struct BrowserBackend {
     workspace_changes_observers: SyncMutex<HashMap<CoreSessionId, u64>>,
     permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
+    /// The stored logs whose projections are folded, by Session id.
+    folded_logs: SyncMutex<HashMap<String, FoldedLog>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     session_create_lock: AsyncMutex<()>,
+    /// Trashed sessions: hidden from every list, restorable until purged.
+    trash: Arc<crate::session_trash::TrashStore>,
+    /// Days a trashed session is kept before the automatic purge.
+    trash_retention_days: u32,
+    /// Versioned attachment store root swept for unreferenced objects.
+    attachment_root: PathBuf,
+    /// Sessions directory beside a shared attachment store; its logs count as
+    /// references when the store is swept.
+    attachment_sessions: Option<PathBuf>,
+    /// Unreferenced attachment objects younger than this are kept.
+    attachment_sweep_grace: Duration,
+    /// Spill store of the booted profile, when it has one.
+    spill: SyncMutex<Option<Arc<dyn dsh_spill_spill::units::u029b::SpillStore>>>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     /// Canonical slash-command registry owning the `commands/list` Remote
     /// surface. Command plugins register into this one runtime as their
@@ -3119,99 +4488,83 @@ pub struct BrowserBackend {
     /// every Remote call, never cached into a second growing authority.
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
+    session_agents: Arc<dsh_api_session_controller::units::u002::agent::ApiSessionAgentController>,
+    state_invalidation_hub: crate::session_state::SessionStateInvalidationHub,
+    state_broker: SyncMutex<Option<RemoteEventBroker>>,
     agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+    codex_subscription: Option<Arc<dsh_experimental_codex_subscription::Subscription>>,
+    codex_remote: std::sync::OnceLock<Arc<codex_remote::Remote>>,
+    #[cfg(unix)]
+    claude_chats: Option<Arc<claude_chats::ClaudeChats>>,
+    _claude_route: Option<dsh_llm_llm::units::u085c::runtime::AdapterRegistrationHandle>,
+    subagent_desk: std::sync::OnceLock<Arc<subagent_desk::SubagentDesk>>,
+    codex_calls: codex_voice::Calls,
+    _codex_tools: codex_tools::Bindings,
+    _codex_route: Option<dsh_llm_llm::units::u085c::runtime::AdapterRegistrationHandle>,
     profile_llm: Option<Arc<LlmRuntime>>,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
-    file_uploads: Arc<dyn dsh_client_file_upload::units::u167a::FileUploadIntake>,
+    file_uploads: Arc<file_uploads::Owner>,
+    attachments: Arc<crate::command_plane::StoreAttachments>,
+    export_store: Arc<dyn AttachmentStore>,
+    chat_import_seat: chat_import::DesktopSeat,
+    chat_import_ready: Arc<std::sync::atomic::AtomicBool>,
     model_registry: Arc<dyn LlmRegistryFacade>,
     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+    /// Open follow streams per chat and how long each loaded chat has been idle.
+    chat_residency: Arc<crate::chat_residency::ChatResidency>,
     reading: SessionStatusService,
     feedback_mutations: AsyncMutex<()>,
-    account: AccountBackend,
+    pub(crate) account: AccountBackend,
     settings: SettingsBackend,
     profile_settings: Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)>,
+    plugin_forms: Option<Arc<crate::plugin_settings_forms::PluginSettingsForms>>,
+    plugin_projections: Option<Arc<crate::plugin_projections::PluginProjections>>,
     shortcuts: BrowserShortcutsBackend,
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
     state_root: PathBuf,
+    /// Verified list rows; see [`crate::session_list_index`].
+    list_index: crate::session_list_index::SessionListIndex,
+    chat_texts: session_search::ChatTexts,
+    /// Inputs besides fold state that summary views read, by projection key;
+    /// part of every list-index key.
+    summary_view_inputs: SyncMutex<serde_json::Map<String, Value>>,
+    /// Profile directory whose packages `pluginManager` installs and lists.
+    plugin_profile_dir: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
     pub(crate) plugin_market: crate::plugin_market::WebPluginMarket,
     speech: Arc<crate::speech::SpeechHost>,
-    host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
+    host_event_bus: Arc<SyncMutex<Option<Arc<WebHostEventBus>>>>,
+    /// Kept alive for the backend's lifetime; generation stops when dropped.
+    prompt_suggestions: Arc<PromptSuggestionBackend>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
     schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
+    schedule_row: Option<crate::schedule::ScheduleRow>,
     _schedule_storage_registration: dsh_storage_storage::units::u034c::BackendRegistration,
+    /// Present while the profile selects the session auto-resume bundle.
+    session_auto_resume: Option<Arc<crate::session_auto_resume::SessionAutoResume>>,
+    /// Read aloud, built from the profile's rows on each call and bound with the profile's `deepseekAuth`.
+    read_aloud: crate::read_aloud::host::ReadAloudSlot,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
     _title_plane: crate::title_plane::TitlePlane,
 }
 
-fn truncate_code_points(text: &str, limit: usize) -> String {
-    text.chars().take(limit).collect()
-}
-
-fn event_content_text(data: &Value) -> String {
-    data.get("content")
-        .or_else(|| {
-            data.get("message")
-                .and_then(|message| message.get("content"))
-        })
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|part| {
-            (part.get("type").and_then(Value::as_str) == Some("text"))
-                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn search_snippet(text: &str, needle: &str) -> Option<String> {
-    let folded = text.to_lowercase();
-    let index = folded.find(needle)?;
-    let byte_index = folded[..index].chars().count();
-    let before = byte_index.saturating_sub(80);
-    let snippet = text
-        .chars()
-        .skip(before)
-        .take(SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS)
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    Some(if before == 0 {
-        snippet
-    } else {
-        format!("…{snippet}")
-    })
-}
-
-fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
-    match event.kind.as_str() {
-        "session/title" => event
-            .data
-            .get("title")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        "user/message" | "assistant/message" => {
-            let text = event_content_text(&event.data);
-            (!text.trim().is_empty()).then_some(text)
-        }
-        _ => None,
-    }
-}
-
 impl Drop for BrowserBackend {
     fn drop(&mut self) {
+        self.file_uploads.disconnect();
         self.reading.close();
         let runtime = self.runtime.clone();
         let schedule = self.schedule.clone();
+        if let Some(auto_resume) = &self.session_auto_resume {
+            auto_resume.close();
+        }
+        self.read_aloud.close();
         let prompt_runtime = self
             .session_content_runtime
             .lock()
@@ -3273,7 +4626,7 @@ impl BrowserBackend {
 
     async fn open_with_profile(
         state_root: &Path,
-        options: BrowserBackendOptions,
+        mut options: BrowserBackendOptions,
         profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
     ) -> Result<Arc<Self>, String> {
         let profile_settings = options
@@ -3298,19 +4651,20 @@ impl BrowserBackend {
         if options.workspace_file_max_entries == 0 {
             return Err("workspaceFileMaxEntries must be at least 1".into());
         }
-        let workspace_root = state_root.join("workspace");
-        let session_root = state_root.join("sessions");
-        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
-        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
-        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
-            .map_err(|error| error.to_string())?;
-        let stored = persistence
-            .list()
-            .await
-            .map_err(|error| error.to_string())?
-            .into_iter()
-            .map(|snapshot| workspace_header(&snapshot.header))
-            .collect::<Vec<_>>();
+        crate::session_trash::validate_retention_days(options.trash_retention_days)?;
+        let stores = match options.stores.take() {
+            Some(stores) => stores,
+            None => BackendStores::open(state_root).await?,
+        };
+        let BackendStores {
+            trash,
+            persistence,
+            stored,
+            catalog,
+            workspace,
+            workspace_events,
+            ..
+        } = (*stores).clone();
         let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
         {
             let mut cwds = session_cwds
@@ -3323,25 +4677,26 @@ impl BrowserBackend {
             }
         }
         let stored_schedule_headers = stored.clone();
-        let catalog = Arc::new(MemorySessionCatalog::new(stored));
-        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
-            .map_err(|error| error.to_string())?;
-        let workspace_persistence = Arc::new(FileWorkspacePersistence {
-            root: workspace_root,
-        });
-        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
-            catalog.clone() as Arc<dyn SessionCatalog>,
-            snapshot,
-            workspace_persistence,
-        );
-        workspace.start().await.map_err(|error| error.to_string())?;
-        let (workspace_events, _) = broadcast::channel(256);
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
         let account = AccountBackend::open(state_root).await?;
+        // The services of the booted profile, which a desktop Host boots itself
+        // and passes as lookups.
+        let booted = profile
+            .as_ref()
+            .map(|(profile, _)| profile.weak_services())
+            .or_else(|| options.profile_services.clone());
         let projections = if let Some((profile, _)) = &profile {
             profile.get::<SessionProjectionRuntime>("sessionProjectionRuntime")
                 .ok_or("web profile has no sessionProjectionRuntime service")?
+        } else if let Some(projections) = options
+            .profile_services
+            .as_ref()
+            .and_then(|services| services.get("sessionProjectionRuntime"))
+        {
+            // Plan mode, goals and teams read a Session's state from the
+            // profile's own runtime.
+            projections
         } else {
             let projections = SessionProjectionRuntime::new();
             projections
@@ -3355,6 +4710,9 @@ impl BrowserBackend {
         projections
             .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
             .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+        projections
+            .register_projection(Arc::new(dsh_boot_app_boot::units::u093a::team::TeamProjectionUnit))
+            .map_err(|error| format!("agentTeam projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -3398,12 +4756,34 @@ impl BrowserBackend {
             .unwrap_or_else(std::env::temp_dir)
             .display()
             .to_string();
-        let cwd = std::env::current_dir()
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|_| "/".to_owned());
+        let cwd = dsh_boot_app_boot::units::u093a::directory_access::launch_directory();
         let settings = SettingsBackend::open(state_root).await?;
+        if let Some(services) = booted.clone() {
+            settings.bind_profile_services(services);
+        }
+        let plugin_forms = match &booted {
+            Some(services) => crate::plugin_settings_forms::PluginSettingsForms::follow(services).await,
+            None => None,
+        };
+        let plugin_projections = booted.as_ref().and_then(|services| {
+            crate::plugin_projections::PluginProjections::follow(
+                services,
+                projections.registry().clone(),
+                control_events.clone(),
+                state_root.join("plugin-list-values.json"),
+            )
+        });
         let shortcuts = BrowserShortcutsBackend::new(settings.clone());
-        let credentials = CredentialsBackend::open(state_root).await?;
+        // A mounted profile owns `$DSH_HOME/.credentials.yaml`, which its model
+        // routes read; Settings must write that same store.
+        let credentials = match profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>(
+                "credentials.local",
+            )
+        }).or_else(|| options.profile_credentials.clone()) {
+            Some(provider) => CredentialsBackend::with_provider(provider),
+            None => CredentialsBackend::open(state_root).await?,
+        };
         let runtime = if let Some((profile, _)) = &profile {
             let sessions = profile
                 .get::<SessionStore>("sessions")
@@ -3417,22 +4797,25 @@ impl BrowserBackend {
                 (*agents).clone(),
             )
         } else if let Some(tooling) = &options.profile_tooling {
+            let sessions = booted.as_ref().and_then(|services| services.get::<SessionStore>("sessions"));
             SessionPersistenceRuntime::with_stores(
                 Arc::new(persistence.clone()),
-                SessionStore::new(),
+                sessions.map_or_else(SessionStore::new, |sessions| (*sessions).clone()),
                 tooling.agents.clone(),
             )
         } else {
             SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
         };
-        let background_jobs = profile
-            .as_ref()
-            .and_then(|(runtime, _)| {
-                runtime.get::<dsh_boot_app_boot::units::u093a::jobs_factories::JobsService>("jobs")
-            })
-            .map(|service| crate::background_jobs::Registry::new(service.registry().clone()));
+        let background_jobs = BackgroundJobsCell {
+            resolved: std::sync::OnceLock::new(),
+            services: booted.clone(),
+        };
         let terminals = TerminalController::new(
-            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+            LocalTerminalRuntime::with_sandbox(
+                cwd.clone(),
+                Arc::clone(&session_cwds),
+                booted.clone(),
+            ),
             TerminalControllerConfig::default(),
         );
         let directory_picker = match options.directory_picker {
@@ -3453,21 +4836,43 @@ impl BrowserBackend {
         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
             credentials.provider.clone(),
         ));
-        let advertised_url = std::env::var("DSH_WEB_ADVERTISED_URL")
-            .unwrap_or_else(|_| "http://127.0.0.1:3080".to_owned());
+        let advertised_url = std::env::var("DSH_WEB_ADVERTISED_URL").unwrap_or_default();
         let session_cwd_by_scope: crate::session_content::SessionCwdByScope =
             Arc::new(SyncMutex::new(HashMap::new()));
         let session_web_url: crate::session_content::SessionWebUrl =
             Arc::new(SyncMutex::new(String::new()));
         let system_prompt_composition = crate::session_content::compose_system_prompt(
             &cwd,
-            &default_model.model,
             &advertised_url,
             session_cwd_by_scope.clone(),
             session_web_url.clone(),
+            crate::session_content::SessionPolicies {
+                agents: Some(runtime.agents()),
+                sandbox: booted.as_ref().and_then(|services| services.get("sandboxPolicy")),
+                approval: booted.as_ref().and_then(|services| services.get("approval")),
+            },
+            booted.as_ref().and_then(|services| services.get("systemPrompt")),
         )
         .await?;
-        let attachments = crate::command_plane::open_attachment_store(state_root);
+        if let Some(home) = options.attachment_home.as_deref().filter(|home| *home != state_root) {
+            let versioned = |home: &Path| home.join("attachments").join("v1");
+            match dsh_attachment_attachment_local::units::u009b::sweep::move_objects(
+                &versioned(state_root),
+                &versioned(home),
+            ) {
+                Ok(0) => {}
+                Ok(moved) => tracing::info!("moved {moved} attachments to the Harness home"),
+                Err(error) => tracing::warn!("moving attachments to the Harness home failed: {error}"),
+            }
+        }
+        let attachments = crate::command_plane::open_attachment_store(
+            options.attachment_home.as_deref().unwrap_or(state_root),
+        );
+        projections
+            .register_projection(Arc::new(
+                crate::command_plane::ImageLimitsProjectionUnit(attachments.clone()),
+            ))
+            .map_err(|error| format!("imageLimits projection registration failed: {error}"))?;
         let standalone_tooling = profile
             .as_ref()
             .map(|(profile, _)| {
@@ -3475,17 +4880,22 @@ impl BrowserBackend {
                     tools: profile
                         .get::<ToolRegistry>("tools")
                         .ok_or("web profile has no tools service")?,
-                    presets: profile
-                        .get("agentPresets")
-                        .ok_or("web profile has no agentPresets service")?,
+                    presets: profile.get("agentPresets"),
                     agents: runtime.agents(),
                 })
             })
             .transpose()?;
         let skill_assets = crate::skill_assets::materialize_skill_assets(state_root)?;
+        // A booted profile's plugins are managed in its own directory, the one
+        // its Loader composes; the standalone backend keeps a managed profile
+        // below the state root.
+        let plugin_profile_dir = options
+            .plugin_profile_dir
+            .clone()
+            .unwrap_or_else(|| state_root.join("profile"));
         let recommendation_catalogs = {
-            let official_root = state_root.to_path_buf();
-            let pages_root = state_root.to_path_buf();
+            let official_root = plugin_profile_dir.clone();
+            let pages_root = plugin_profile_dir.clone();
             let picker = options.directory_picker;
             crate::skills::RecommendationCatalogs {
                 official_plugins: Arc::new(move || {
@@ -3500,7 +4910,16 @@ impl BrowserBackend {
             &skill_assets.bundled,
             &skill_assets.office,
             recommendation_catalogs,
-        )?;
+        )?
+        .with_badge(&skill_assets.badge, {
+            // The legacy worker row adds `dsh-badge` to the worker's registry
+            // only. This catalog backs `skills/list` (the composer's `/` menu)
+            // and, without a profile bridge, the model's skill catalog and tool.
+            let profile_dir = plugin_profile_dir.clone();
+            Arc::new(move || {
+                crate::plugin_inventory::bundle_enabled(&profile_dir, crate::skills::BADGE_BUNDLE)
+            })
+        })?;
         let (tool_registry, live_presets, builtin_tool_registrations) =
             match standalone_tooling.or(options.profile_tooling) {
                 Some(profile) => {
@@ -3510,7 +4929,7 @@ impl BrowserBackend {
                                 .into(),
                         );
                     }
-                    (profile.tools, Some(profile.presets), Vec::new())
+                    (profile.tools, profile.presets, Vec::new())
                 }
                 None => {
                     let registry = Arc::new(ToolRegistry::new());
@@ -3530,6 +4949,11 @@ impl BrowserBackend {
                     dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
                 ))
                 .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
+            projections
+                .register_projection(Arc::new(
+                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetSelectableProjection,
+                ))
+                .map_err(|error| format!("agentPresetSelectable projection registration failed: {error}"))?;
         }
         let legacy_runtime = match &options.legacy_tools {
             Some(tooling) => {
@@ -3544,7 +4968,29 @@ impl BrowserBackend {
             projections.as_ref(),
             runtime.agents(),
             api_key_resolver.clone(),
+            {
+                use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+                let profile_dir = plugin_profile_dir.clone();
+                let bridge = booted.as_ref().and_then(|services| services.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY));
+                Arc::new(move || {
+                    // A plugin that provides titles runs them in the worker.
+                    if bridge.as_ref().is_some_and(|bridge| bridge.bridge().listens_to("sessionTitle/provider")) {
+                        return crate::title_plane::TitleStrategy::Off;
+                    }
+                    crate::title_plane::TitleStrategy::of_profile(&profile_dir)
+                })
+            },
         )?;
+        crate::timeline_plane::install_timeline_projection(
+            projections.as_ref(),
+            &plugin_profile_dir,
+        )?;
+        if crate::plugin_inventory::bundle_enabled(
+            &plugin_profile_dir,
+            "@deepseek-ai/dsh-experimental-forge-bundle",
+        ) {
+            dsh_boot_app_boot::units::u093a::forge_summary::register(projections.as_ref())?;
+        }
         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
             title_plane.service(),
             runtime.agents(),
@@ -3554,10 +5000,83 @@ impl BrowserBackend {
                 .as_ref()
                 .and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"))
         });
+        if let Some(runtime) = &profile_llm {
+            runtime.set_file_read_path_resolver(Arc::new(LocalFileReadPathResolver {
+                attachments: attachments.clone(),
+            }));
+        }
+        // Do not capture a route configured by the user or a different adapter.
+        let (codex_subscription, codex_route) = if let Some(llm) = profile_llm.as_ref().filter(|llm| {
+            !llm.list_providers().iter().any(|p| p.id == dsh_experimental_codex_subscription::PROVIDER)
+        }) {
+            let state = settings.state.clone();
+            let prefs = state.clone();
+            let profile = settings.subagent_services.clone();
+            let subscription = Arc::new(dsh_experimental_codex_subscription::Subscription::new(
+                credentials.provider.clone(), state_root, move |session| {
+                    use dsh_experimental_codex_subscription::web_settings::{WEB, view};
+                    let web = original_settings::profile_row(&profile, WEB);
+                    prefs.lock().ok().map(|rows| view(&rows, &web, session)).unwrap_or_default()
+                }, move || {
+                    state.lock().ok().and_then(|rows| {
+                        rows.pointer("/locale/value/preference")?.as_str().map(str::to_owned)
+                    }).unwrap_or_else(|| "en".into())
+                },
+            ).map_err(|e| e.failure.message)?.with_images(
+                dsh_boot_app_boot::units::u093a::request_context(attachments.clone()),
+            ));
+            let route = llm.register_adapter(
+                &[dsh_experimental_codex_subscription::PROVIDER.to_owned()], subscription.clone(),
+            ).map_err(|e| e.failure.message)?;
+            (Some(subscription), Some(route))
+        } else {
+            (None, None)
+        };
+        #[cfg(unix)]
+        let claude_chats = profile_llm
+            .as_ref()
+            .filter(|llm| !llm.list_providers().iter().any(|p| p.id == claude_chats::PROVIDER))
+            .and_then(|_| {
+                claude_chats::ClaudeChats::new(settings.subagent_services.clone(), attachments.clone(), state_root)
+            });
+        #[cfg(unix)]
+        let claude_route = match (&profile_llm, &claude_chats) {
+            (Some(llm), Some(chats)) => Some(
+                llm.register_adapter(&[claude_chats::PROVIDER.to_owned()], chats.clone())
+                    .map_err(|e| e.failure.message)?,
+            ),
+            _ => None,
+        };
+        #[cfg(not(unix))]
+        let claude_route = None;
+        if let Some(host) = &codex_subscription {
+            runtime.on_created(codex_context::freeze_preferences(host.clone(), settings.clone()));
+        }
+        if let Some(services) = &booted {
+            workspace_bridge::install(services, stores.clone());
+        }
+        let codex_calls = codex_voice::Calls::default();
+        let codex_tools = if let Some(host) = &codex_subscription {
+            let services = booted.clone();
+            if let Some(services) = &services {
+                codex_web::install(services, host.clone());
+                settings.bind_profile_services(services.clone());
+            }
+            let approval = services.and_then(|services| services.get("approval"));
+            let mut tools = codex_tools::register(
+                &tool_registry, host.clone(), attachments.clone(), state_root.to_owned(), approval,
+                settings.clone(),
+            )?;
+            tools.extend(codex_voice::register(&tool_registry, &codex_calls)?);
+            tools
+        } else { Vec::new() };
         let profile_default_model = options.profile_default_model.or_else(|| {
             profile
                 .as_ref()
                 .and_then(|(profile, _)| profile.get("agentDefaultModel"))
+        });
+        let profile_editor = profile.as_ref().and_then(|(profile, _)| {
+            profile.get(crate::profile_settings::PROFILE_DEFAULT_MODEL_EDITOR)
         });
         let profile_models = profile_llm.as_ref().map(|runtime| {
             let models = Arc::new(RuntimeLlmRegistryFacade {
@@ -3568,9 +5087,7 @@ impl BrowserBackend {
                 models as Arc<dyn LlmCommandFacade>,
             )
         });
-        let workspace_changes = profile
-            .as_ref()
-            .and_then(|(profile, _)| profile.get("workspaceChanges"));
+        let workspace_changes = booted.as_ref().and_then(|services| services.get("workspaceChanges"));
         if let Some(changes) = &workspace_changes {
             crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
         }
@@ -3586,6 +5103,58 @@ impl BrowserBackend {
                 None,
             ),
         };
+        if let Some(subscription) = codex_subscription.clone() {
+            let codex = subscription.clone();
+            turn_composition.provider_recovery = Some(Arc::new(move |request| {
+                let subscription = subscription.clone();
+                Box::pin(async move {
+                    use dsh_experimental_codex_subscription::failover::{Decision, Failed, MAX_RETRIES};
+                    if request.provider != "openai-codex" { return ProviderRecovery::Delegate; }
+                    // Another account that can serve now beats waiting for this one.
+                    let failed = Failed {
+                        code: request.code,
+                        session: request.session,
+                        turn: request.turn,
+                        step: request.step,
+                    };
+                    match subscription.fail_over(&failed).await {
+                        Decision::Retry { attempt, reason } => return ProviderRecovery::Scheduled {
+                            delay_ms: 0,
+                            wait: Box::pin(std::future::ready(true)),
+                            reason: Some(reason.into()),
+                            attempt,
+                            limit: MAX_RETRIES,
+                        },
+                        Decision::Stop => return ProviderRecovery::Stop,
+                        Decision::Pass => (),
+                    }
+                    let code = failed.code;
+                    match code.as_str() {
+                        "RATE_LIMIT" | "QUOTA" => match subscription.quota_wait().await {
+                            Some((delay_ms, wait)) => ProviderRecovery::Scheduled {
+                                delay_ms,
+                                wait,
+                                reason: Some(dsh_experimental_codex_subscription::failover::waiting(delay_ms)),
+                                attempt: 1,
+                                limit: 1,
+                            },
+                            None if code == "QUOTA" => ProviderRecovery::Stop,
+                            None => ProviderRecovery::Delegate,
+                        },
+                        // Even an unlimited retry policy cannot repeat a refused request.
+                        "CODEX_RESPONSE" | "AUTH" | "ABORTED" | "CODEX_REQUEST" => ProviderRecovery::Stop,
+                        _ => ProviderRecovery::Delegate,
+                    }
+                })
+            }));
+            turn_composition.provider_context =
+                Some(codex_context::provider_context(codex, turn_composition.tool_registry.clone(), settings.clone()));
+        }
+        #[cfg(unix)]
+        if let Some(chats) = &claude_chats {
+            turn_composition =
+                turn_composition.with_agent_program(Arc::new(claude_chats::Program(chats.clone())));
+        }
         title_plane.set_model(turn_composition.model.clone());
         if let Some(runtime) = &profile_llm {
             title_plane.set_llm(runtime.clone());
@@ -3595,20 +5164,39 @@ impl BrowserBackend {
         if let Some(changes) = &workspace_changes {
             turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
         }
-        if let Some(rounds) = profile.as_ref().and_then(|(profile, _)| {
-            profile.get::<dsh_goal_goal::units::u039b::rounds::GoalRounds>(
+        // Profile plugins flush through the profile's runtime; this Host's
+        // runtime holds the writers of the Sessions it creates.
+        if let Some(profile_runtime) = booted.as_ref().and_then(|services| {
+            services.get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY)
+        }) {
+            profile_runtime.bind_host(&runtime);
+        }
+        if let Some(rounds) = booted.as_ref().and_then(|services| {
+            services.get::<dsh_goal_goal::units::u039b::rounds::GoalRounds>(
                 dsh_goal_goal::units::u039b::rounds::SERVICE,
             )
         }) {
             rounds.bind_host_persistence(runtime.clone()).map_err(|error| error.to_string())?;
             turn_composition = turn_composition.with_goal_rounds(rounds);
         }
-        if let Some(compaction) = profile.as_ref().and_then(|(profile, _)| {
-            profile.get::<dsh_api_session_controller::units::u002::compaction::CompactionSettings>(
+        if let Some(compaction) = booted.as_ref().and_then(|services| {
+            services.get::<dsh_api_session_controller::units::u002::compaction::CompactionSettings>(
                 "compaction",
             )
         }) {
             turn_composition = turn_composition.with_compaction(compaction);
+        }
+        // Every Host with presets runs the services they mount, whether it
+        // booted the profile here or was handed a booted one.
+        if let Some(presets) = &live_presets {
+            turn_composition = turn_composition.with_preset_registry(presets.clone());
+        }
+        if let Some(recovery) = booted.as_ref().and_then(|services| {
+            services.get::<dsh_api_session_controller::units::u002::image_offload::ImageOffloadRecovery>(
+                dsh_api_session_controller::units::u002::image_offload::IMAGE_OFFLOAD_SERVICE,
+            )
+        }) {
+            turn_composition = turn_composition.with_image_offload(recovery);
         }
         let profile_commands = profile
             .as_ref()
@@ -3616,12 +5204,12 @@ impl BrowserBackend {
         let profile_plugin_manager = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+        // The booted profile's manager reads its directory's installed bundles,
+        // third-party ones included; the embedded inventory serves only a
+        // backend without one.
+        let booted_plugin_manager = profile_plugin_manager.is_some();
         let mut legacy_pre_step_bridge = false;
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
-            let system_prompt = profile
-                .get::<SystemPrompt>("systemPrompt")
-                .ok_or("web profile has no systemPrompt service")?;
-            turn_composition = turn_composition.with_system_prompt(system_prompt);
             let bridge = profile
                 .get::<dsh_cordis::js_bridge::JsCompatFacade>(
                     dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
@@ -3629,22 +5217,31 @@ impl BrowserBackend {
                 .ok_or("web profile has no JS compatibility bridge")?;
             turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
             legacy_pre_step_bridge = true;
-            let registry = live_presets
-                .as_ref()
-                .ok_or("web profile has no agentPresets service")?;
-            turn_composition = turn_composition.with_preset_registry(registry.clone());
-            let default = registry
-                .resolve(None)
-                .await
-                .map_err(|error| error.to_string())?;
-            if let Some(error) = default.broken {
-                return Err(format!(
-                    "Agent preset {} is unavailable: {error}",
-                    default.id
-                ));
+            // A plugin may switch the registry off; Agents then run without a preset.
+            if let Some(registry) = &live_presets {
+                let default = registry
+                    .resolve(None)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                if let Some(error) = default.broken {
+                    return Err(format!(
+                        "Agent preset {} is unavailable: {error}",
+                        default.id
+                    ));
+                }
             }
             Some(dispatcher)
         } else {
+            // A host that booted the profile itself hands over its bridge, so
+            // the plugins it runs take part in its chats.
+            if let Some(bridge) = booted.as_ref().and_then(|services| {
+                services.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+                    dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+                )
+            }) {
+                turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+                legacy_pre_step_bridge = true;
+            }
             None
         };
         let (services, shared) = crate::command_plane::command_plane_services(
@@ -3653,17 +5250,19 @@ impl BrowserBackend {
             projections.clone(),
             settings.clone(),
             api_key_resolver.clone(),
-            attachments,
+            attachments.clone(),
             runtime.clone(),
             turn_composition,
             default_model.clone(),
             profile_default_model,
+            profile_editor,
             profile_models,
             cwd.clone(),
             Some(titles),
         );
         runtime.install_projection_runtime(projections.clone());
         let model_registry = services.llm.clone();
+        let suggestion_model = services.turn_composition.model.clone();
         let composition =
             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
                 services,
@@ -3676,7 +5275,23 @@ impl BrowserBackend {
         // composition is fully assembled before any command can execute.
         let _ = shared.host.set(composition.host.clone());
         let default_model_service = shared.default_model.clone();
+        #[cfg(unix)]
+        {
+            let default = default_model_service.clone();
+            title_plane.set_stand_in(move |provider| {
+                let is_claude = |provider: &str| provider == claude_chats::PROVIDER;
+                let model = is_claude(provider).then(|| default.current_model())?;
+                if is_claude(&model.provider) {
+                    return Some(claude_chats::title_model());
+                }
+                Some((model.provider, model.model))
+            });
+        }
         let agent_host = composition.host.clone();
+        let state_invalidation_hub = crate::session_state::SessionStateInvalidationHub::install(
+            agent_host.live_registry(),
+        );
+        let session_agents = composition.agents.clone();
         let command_port = composition.command_port.clone();
         let schedule_host = Arc::new(crate::schedule::WebScheduleHostFacade::new(
             agent_host.clone(),
@@ -3686,9 +5301,18 @@ impl BrowserBackend {
             catalog.clone(),
             &stored_schedule_headers,
             title_plane.service(),
+            options.schedule_row.clone(),
         ));
         let (schedule, schedule_storage_registration) =
             crate::schedule::open_schedule_service(state_root, schedule_host.clone()).await?;
+        let session_auto_resume = crate::session_auto_resume::SessionAutoResume::open(
+            &plugin_profile_dir,
+            state_root,
+            agent_host.clone(),
+            runtime.clone(),
+        )
+        .await?;
+        let read_aloud = crate::read_aloud::host::ReadAloudSlot::new(&plugin_profile_dir);
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,
@@ -3723,7 +5347,65 @@ impl BrowserBackend {
         } else {
             None
         };
+        let host_event_bus: Arc<SyncMutex<Option<Arc<WebHostEventBus>>>> =
+            Arc::new(SyncMutex::new(None));
+        if let Some(host) = &codex_subscription {
+            let bus = host_event_bus.clone();
+            host.on_models_updated(move || {
+                let Some(bus) = bus.lock().expect("poisoned").clone() else { return };
+                if let Err(error) = bus.emit("llm/models-updated", Vec::new()) {
+                    tracing::debug!(error = %error.message, "could not announce codex models");
+                }
+            });
+            let agents = agent_host.live_registry();
+            host.on_history(move |session, all| {
+                let agent = agents.get(&CoreSessionId::from(session))?;
+                let session = agent.session();
+                let messages = if all { Some(session.derive_messages().ok()?) } else { None };
+                Some((session.surface_content_generation().ok()?, messages))
+            });
+            let (agents, default) = (agent_host.live_registry(), default_model_service.clone());
+            host.on_pinned(move || {
+                use dsh_experimental_codex_subscription::PROVIDER;
+                let used = agents
+                    .list()
+                    .iter()
+                    .filter_map(|agent| agent.model_current())
+                    .filter(|model| model.provider == PROVIDER)
+                    .map(|model| model.model)
+                    .collect();
+                let default = default.current_model();
+                (used, (default.provider == PROVIDER).then_some(default.model))
+            });
+        }
+        let prompt_suggestions = {
+            let bus = host_event_bus.clone();
+            PromptSuggestionBackend::install(
+                &agent_host.live_registry(),
+                suggestion_model,
+                options.prompt_suggestions.clone(),
+                Arc::new(move |suggestion: PromptSuggestion| {
+                    let Some(bus) = bus.lock().expect("poisoned").clone() else {
+                        return;
+                    };
+                    let payload = json!({
+                        "sessionId": suggestion.session_id,
+                        "turn": suggestion.turn,
+                        "text": suggestion.text,
+                    });
+                    if let Err(error) = bus.emit("prompt-suggestion/ready", vec![payload]) {
+                        tracing::debug!(error = %error.message, "could not publish prompt suggestion");
+                    }
+                }),
+            )
+        };
+        let harness_sessions = options
+            .harness_session_root
+            .as_deref()
+            .filter(|root| root.is_dir())
+            .and_then(|root| JsonlSessionPersistence::open_root(root, JsonlCompression::Zstd).ok());
         let backend = Arc::new(Self {
+            prompt_suggestions,
             workspace,
             persistence,
             runtime,
@@ -3731,6 +5413,7 @@ impl BrowserBackend {
             session_cwds,
             terminals,
             background_jobs,
+            harness_sessions,
             workspace_events,
             session_events,
             control_events,
@@ -3744,8 +5427,23 @@ impl BrowserBackend {
             workspace_changes_observers: SyncMutex::new(HashMap::new()),
             permissions: SyncMutex::new(None),
             projection_tokens: SyncMutex::new(HashMap::new()),
+            folded_logs: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             session_create_lock: AsyncMutex::new(()),
+            trash,
+            trash_retention_days: options.trash_retention_days,
+            attachment_root: options
+                .attachment_home
+                .clone()
+                .unwrap_or_else(|| state_root.to_path_buf())
+                .join("attachments")
+                .join("v1"),
+            attachment_sessions: options
+                .attachment_home
+                .as_deref()
+                .map(|home| home.join("sessions")),
+            attachment_sweep_grace: options.attachment_sweep_grace,
+            spill: SyncMutex::new(None),
             command_serving: SyncMutex::new(None),
             skills: browser_skills,
             command_runtime: options
@@ -3754,49 +5452,128 @@ impl BrowserBackend {
                 .unwrap_or_default(),
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
+            session_agents,
+            state_invalidation_hub,
+            state_broker: SyncMutex::new(None),
             agent_presets: live_presets,
+            codex_subscription,
+            #[cfg(unix)]
+            claude_chats,
+            _claude_route: claude_route,
+            subagent_desk: std::sync::OnceLock::new(),
+            codex_remote: std::sync::OnceLock::new(),
+            codex_calls,
+            _codex_tools: codex_tools,
+            _codex_route: codex_route,
             profile_llm,
             default_model,
             default_model_service,
-            file_uploads: shared.uploads,
+            file_uploads: file_uploads::Owner::new(shared.uploads, shared.upload_agents),
+            attachments: shared.attachments,
+            chat_import_seat: Default::default(),
+            chat_import_ready: Default::default(),
+            export_store: attachments,
             model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
+            chat_residency: Arc::default(),
             reading: SessionStatusService::new(),
             feedback_mutations: AsyncMutex::new(()),
             account,
             settings,
             profile_settings,
+            plugin_forms,
+            plugin_projections,
             shortcuts,
             credentials,
             home,
             cwd,
             state_root: state_root.to_path_buf(),
-            plugin_market: crate::plugin_market::WebPluginMarket::new(state_root.join("profile")),
+            list_index: crate::session_list_index::SessionListIndex::new(state_root),
+            chat_texts: session_search::ChatTexts::new(state_root),
+            summary_view_inputs: SyncMutex::new(serde_json::Map::new()),
+            plugin_profile_dir: plugin_profile_dir.clone(),
+            plugin_market: crate::plugin_market::WebPluginMarket::new(plugin_profile_dir.clone()),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
             session_content_hooks,
             session_content_runtime,
-            plugin_management: match crate::plugin_management::compose_plugin_management(state_root)
-            {
-                Ok(management) => Some(management),
-                Err(error) => {
-                    tracing::warn!("plugin management composition failed: {error}");
-                    None
+            plugin_management: if booted_plugin_manager || !options.compose_plugin_manager {
+                None
+            } else {
+                match crate::plugin_management::compose_plugin_management_in(
+                    state_root,
+                    &plugin_profile_dir,
+                ) {
+                    Ok(management) => Some(management),
+                    Err(error) => {
+                        tracing::warn!("plugin management composition failed: {error}");
+                        None
+                    }
                 }
             },
             speech: Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
                 state_root,
-                &state_root.join("profile"),
+                &plugin_profile_dir,
             )?)),
-            host_event_bus: SyncMutex::new(None),
+            host_event_bus,
             schedule,
             schedule_host,
+            schedule_row: options.schedule_row,
             _schedule_storage_registration: schedule_storage_registration,
+            session_auto_resume,
+            read_aloud,
             _builtin_tool_registrations: builtin_tool_registrations,
             _legacy_runtime: legacy_runtime,
             _title_plane: title_plane,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        backend.workspace.register_activity_provider(Arc::new(
+            archive_admission::ArchiveAdmission(Arc::downgrade(&backend)),
+        ));
+        codex_subtasks::install(&backend);
+        codex_remote::install(&backend, state_root);
         let weak = Arc::downgrade(&backend);
+        {
+            // Purge expired trash at startup and once a day while the backend lives.
+            let weak = weak.clone();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(Duration::from_secs(24 * 60 * 60));
+                loop {
+                    tick.tick().await;
+                    let Some(backend) = weak.upgrade() else {
+                        return;
+                    };
+                    backend.purge_expired_trash(now_ms()).await;
+                }
+            });
+        }
+        if let Some(idle_after) = crate::chat_residency::idle_after_from_env() {
+            // Unload chats nobody has open and that stayed idle for `idle_after`.
+            let weak = weak.clone();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(crate::chat_residency::SWEEP_EVERY);
+                tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                loop {
+                    tick.tick().await;
+                    let Some(backend) = weak.upgrade() else {
+                        return;
+                    };
+                    backend.unload_idle_chats(idle_after).await;
+                }
+            });
+        }
+        #[cfg(unix)]
+        if let Some(chats) = &backend.claude_chats {
+            chats.bind(&backend);
+        }
+        let session_weak = weak.clone();
+        backend
+            .runtime
+            .sessions()
+            .observe_lifecycle(move |session| {
+                if let Some(backend) = session_weak.upgrade() {
+                    backend.observe_live_session(session.clone());
+                }
+            });
         backend
             .agent_host
             .live_registry()
@@ -3805,6 +5582,8 @@ impl BrowserBackend {
                     match edge {
                         dsh_core_agent::AgentLifecycleEdge::Created => {
                             backend.observe_live_session(agent.session());
+                            backend.emit_session_added(&agent.session());
+                            backend.emit_plugin_projections(agent.session());
                             if let Some(changes) = &backend.workspace_changes {
                                 let session = agent.session();
                                 let current_cwd = backend.projected_working_directory(
@@ -3826,6 +5605,7 @@ impl BrowserBackend {
                             }
                         }
                         dsh_core_agent::AgentLifecycleEdge::Disposed => {
+                            file_uploads::dispose(&backend.file_uploads.uploads, agent.session().object_id());
                             if let Some(changes) = &backend.workspace_changes {
                                 if let Some(observer) = backend
                                     .workspace_changes_observers
@@ -3841,9 +5621,95 @@ impl BrowserBackend {
                     }
                 }
             });
+        backend
+            .account
+            .install_tasks(Arc::new(WebAccountTasks(Arc::downgrade(&backend))));
+        if let Some(services) = &booted {
+            backend.bind_profile(services)?;
+        }
+        file_uploads::connect(&backend, booted.as_ref()).await?;
+        if let Some(services) = &booted {
+            agent_terminals::connect(&backend, services);
+            plugin_chats::connect(&backend, services);
+            session_search::plugins::connect(&backend, services);
+        }
+        if let (Some(owner), Some(services)) = (&backend.session_auto_resume, &booted) {
+            resume_projection::connect(services, owner.clone()).await?;
+        }
         Ok(backend)
     }
 
+    /// Connect the booted profile's services to this backend. A profile boots
+    /// before its backend opens, so these services wait for their owner:
+    /// subagents run on this backend's Session storage and turn composition,
+    /// and account credentials, Session log upload and spilled output use its
+    /// state.
+    fn bind_profile(self: &Arc<Self>, services: &dsh_cordis::WeakServices) -> Result<(), String> {
+        if let Some(seat) = services.get::<dsh_boot_app_boot::units::u093a::AccountCredentialSeat>(
+            dsh_boot_app_boot::units::u093a::ACCOUNT_CREDENTIALS_SERVICE,
+        ) {
+            seat.bind(Arc::new(self.account.clone()));
+        }
+        if let Some(subagents) = services.get::<NativeSubagentService>("subagents.runtime") {
+            let host = self.agent_host.clone();
+            subagents.bind_host(
+                self.runtime.clone(),
+                Arc::new(move |agent| host.facade_for(agent).turn_composer()),
+            )?;
+            self.settings.bind_subagents(subagents);
+        }
+        if let Some(upload) = services.get::<SessionLogUpload>(SESSION_LOG_UPLOAD_SERVICE) {
+            self.settings.bind_session_log(upload);
+        }
+        if let Some(provider) = services.get::<dsh_spill_spill::units::u029b::SpillStoreProvider>(
+            dsh_spill_spill::units::u029b::SERVICE_KEY,
+        ) {
+            *self.spill.lock().expect("spill cell poisoned") = Some(provider.0.clone());
+        }
+        match services.get::<dsh_account_deepseek_auth::units::u004a::DeepSeekAuth>("deepseekAuth") {
+            Some(auth) => {
+                let account = self.account.clone();
+                let provider = self.credentials.provider.clone();
+                self.read_aloud.bind(
+                    Arc::new(move |idle| {
+                        Arc::new(crate::read_aloud::deepseek::DeepSeekSpeech::new(auth.clone(), idle))
+                            as Arc<dyn crate::read_aloud::deepseek::Synthesizer>
+                    }),
+                    Arc::new(move || credential_changes(&account, &provider)),
+                );
+            }
+            None => tracing::warn!("read aloud is unavailable: the profile provides no deepseekAuth service"),
+        }
+        Ok(())
+    }
+
+    /// Bind read aloud to a synthesizer; tests use one that never reaches a network.
+    #[cfg(test)]
+    fn bind_read_aloud(&self, synthesizer: crate::read_aloud::host::SynthesizerFactory) {
+        self.read_aloud.bind(synthesizer, Arc::new(|| futures::stream::pending().boxed()));
+    }
+}
+
+/// One item whenever a stored credential or the account sign-in changes.
+fn credential_changes(
+    account: &AccountBackend,
+    provider: &Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+) -> futures::stream::BoxStream<'static, ()> {
+    {
+        let account = account.watch().map(|_| ());
+        let store = futures::stream::unfold(provider.subscribe(), |mut receiver| async move {
+            loop {
+                match receiver.recv().await {
+                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => return Some(((), receiver)),
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+                }
+            }
+        });
+        futures::stream::select(account, store).boxed()
+    }
+}
+
+impl BrowserBackend {
     /// Install the production Session command-plane serving adapter. When a
     /// full command plane is present it owns the oracle command semantics;
     /// otherwise this backend still executes prompt and cancel through the
@@ -3864,6 +5730,15 @@ impl BrowserBackend {
         self.plugin_manager.lock().expect("poisoned").clone()
     }
 
+    /// The manager that answers `pluginManager` calls and owns the package
+    /// files their details come from.
+    pub(crate) fn plugin_detail_manager(&self) -> Option<Arc<PluginManager>> {
+        match &self.plugin_management {
+            Some(management) => Some(management.shared_manager()),
+            None => self.plugin_manager(),
+        }
+    }
+
     fn inventory_picker(&self) -> crate::plugin_inventory::DirectoryPickerInventoryKind {
         match &self.directory_picker {
             ComposedDirectoryPicker::Native(_) => {
@@ -3875,19 +5750,27 @@ impl BrowserBackend {
         }
     }
 
-    fn inventory_profile_dir(&self) -> std::path::PathBuf {
-        self.state_root.join("profile")
+    pub(crate) fn inventory_profile_dir(&self) -> std::path::PathBuf {
+        self.plugin_profile_dir.clone()
     }
 
     /// Oracle `pluginInventory/list`: project the same composed catalog the
     /// manager read surface uses. Composition data is embedded, while profile
     /// patch enablement is reread at this request boundary.
     async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
-        crate::plugin_inventory::inventory_snapshot(
-            &self.inventory_profile_dir(),
-            self.inventory_picker(),
-        )
-        .map_err(internal)
+        let mut inventory = crate::plugin_inventory::inventory_snapshot(
+            &self.inventory_profile_dir(), self.inventory_picker(),
+        ).map_err(internal)?;
+        if self.codex_subscription.is_some() {
+            let entries = inventory["entries"].as_array_mut().ok_or_else(|| internal("pluginInventory/list"))?;
+            let mut titles = json!({});
+            for language in ["en", "zh", "de", "es", "fr", "ja", "pt", "ru"] {
+                titles[language] = json!(dsh_experimental_codex_subscription::locale::text(language, "title").replace("Codex", "ChatGPT"));
+            }
+            entries.push(json!({"entryId":"codex-subscription", "moduleName":"dsh-codex-subscription",
+                "meta":{"title":titles}, "enabled":true, "fiberPhase":"active"}));
+        }
+        Ok(inventory)
     }
 
     /// Forward committed settings and credential revisions through the Host's
@@ -3896,7 +5779,27 @@ impl BrowserBackend {
     /// the store events observed by their serialized write generation.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
         self.settings.set_event_broker(broker.clone());
-        self.credentials.set_event_broker(broker);
+        if let Some(forms) = &self.plugin_forms {
+            forms.set_event_broker(broker.clone());
+        }
+        self.credentials.set_event_broker(broker.clone());
+        *self.state_broker.lock().expect("poisoned") = Some(broker);
+    }
+
+    /// The gateway broker carrying pending Remote input, when the host has
+    /// installed it. Before installation there is no pending input to report.
+    pub fn state_event_broker(&self) -> Option<RemoteEventBroker> {
+        self.state_broker.lock().expect("poisoned").clone()
+    }
+
+    /// The invalidation hub feeding passive-state waits.
+    pub fn state_invalidation_hub(&self) -> &crate::session_state::SessionStateInvalidationHub {
+        &self.state_invalidation_hub
+    }
+
+    /// The live-agent host, exposed crate-internally for passive state reads.
+    pub(crate) fn live_agent_host(&self) -> &LiveAgentHost {
+        &self.agent_host
     }
 
     /// Install the production host event bus carrying this application's
@@ -3909,6 +5812,11 @@ impl BrowserBackend {
 
     fn schedule_endpoints(&self) -> crate::schedule::ScheduleEndpoints {
         crate::schedule::ScheduleEndpoints::new(self.schedule.clone())
+    }
+
+    /// Whether this Host's scheduler has the tasks, and not the profile's row.
+    fn owns_scheduled_tasks(&self) -> bool {
+        self.schedule_row.as_ref().is_none_or(|row| !row.owns_tasks())
     }
 
     /// Deployment home directory advertised in the `$events` ready frame.
@@ -3943,6 +5851,22 @@ impl BrowserBackend {
         self.command_runtime.clone()
     }
 
+    fn permission_presets(
+        &self,
+    ) -> Result<Arc<dsh_interaction_permission_presets::units::u006b::PermissionPresetService>, RemoteFailure>
+    {
+        let slot = self.permissions.lock().expect("permission plane poisoned");
+        slot.as_ref().map(|plane| plane.service()).ok_or_else(|| {
+            failure("gateway/service-unavailable", "permission presets are not ready")
+        })
+    }
+
+    pub fn workspace_changes(
+        &self,
+    ) -> Option<Arc<dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry>> {
+        self.workspace_changes.clone()
+    }
+
     pub fn install_session_permissions(
         self: &Arc<Self>,
         service: Arc<dsh_interaction_permission_presets::units::u006b::PermissionPresetService>,
@@ -3952,6 +5876,12 @@ impl BrowserBackend {
         if slot.is_some() {
             return Err("session permissions already installed".into());
         }
+        // The `permissions` view derives from the preset table, sandbox mode and
+        // approval default as well as its state.
+        self.summary_view_inputs
+            .lock()
+            .expect("summary view inputs poisoned")
+            .insert("permissions".into(), Value::String(service.derivation_inputs()));
         *slot = Some(crate::permission_plane::PermissionPlane::install(
             service,
             approval,
@@ -3996,8 +5926,19 @@ impl BrowserBackend {
             .agent_host
             .live_registry()
             .get(&CoreSessionId::from(agent_id))
-            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+            .ok_or_else(|| session_not_found(agent_id, "command target is no longer live"))?;
         self.forward_live_session_events(agent_id);
+        #[cfg(unix)]
+        if claude_chats::runs_itself(&agent, line) {
+            let message = dsh_core_agent::UserMessage::new_text(line.trim(), "user");
+            return match agent.followup(message) {
+                Ok(_) => Ok(json!({
+                    "commandId": uuid::Uuid::new_v4().to_string(),
+                    "result": { "kind": "success" },
+                })),
+                Err(error) => Err(failure("commands/execute-failed", error.to_string())),
+            };
+        }
         let preset = self.command_preset_scope(&agent);
         let (controller, signal) = AbortController::new();
         let cancellation = invocation.signal.clone();
@@ -4029,6 +5970,30 @@ impl BrowserBackend {
                 error.message,
             )
         })?)
+    }
+
+    /// Save a root Session's Agent teamwork selection.
+    async fn set_team_enabled(&self, agent_id: &str, enabled: bool) -> Result<Value, RemoteFailure> {
+        self.agent_host
+            .resolve_agent(agent_id)
+            .await
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+        let id = CoreSessionId::from(agent_id);
+        let agent = self
+            .agent_host
+            .live_registry()
+            .get(&id)
+            .ok_or_else(|| session_not_found(agent_id, "team target is no longer live"))?;
+        self.forward_live_session_events(agent_id);
+        dsh_boot_app_boot::units::u093a::team::select_mode(&agent, &self.projections, enabled)
+            .map_err(|(code, message)| failure(code, message))?;
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.runtime
+                .flush_session(&session)
+                .await
+                .map_err(|error| failure("agentTeams/set-enabled-failed", error.to_string()))?;
+        }
+        Ok(Value::Null)
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4086,7 +6051,7 @@ impl BrowserBackend {
     /// registry's watermark cells advance incrementally across calls, so a
     /// repeated read folds only events committed since the previous read.
     fn projection_baseline(&self, facade: &dyn ProjectionSession) -> SessionProjectionBaseline {
-        let snapshot = self.projections.registry().snapshot(facade, None);
+        let snapshot = off_worker(|| self.projections.registry().snapshot(facade, None));
         SessionProjectionBaseline {
             as_of_seq: snapshot.as_of_seq,
             values: snapshot.values.into_iter().collect(),
@@ -4116,7 +6081,7 @@ impl BrowserBackend {
     /// session's own sequence space and the kind is `sequenced`.
     fn projection_hints(&self, facade: &dyn ProjectionSession) -> Option<SessionProjectionHints> {
         let keys = self.projections.registry().summary_keys();
-        let snapshot = self.projections.registry().snapshot(facade, Some(&keys));
+        let snapshot = off_worker(|| self.projections.registry().snapshot(facade, Some(&keys)));
         if snapshot.values.is_empty() {
             return None;
         }
@@ -4127,22 +6092,13 @@ impl BrowserBackend {
         })
     }
 
+    /// Wire view of `workspace` without its trashed sessions.
+    fn workspace_view(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
+        untrashed_workspace_view(&self.trash, workspace)
+    }
+
     fn baseline(&self) -> WorkspaceBaseline {
-        WorkspaceBaseline {
-            items: self.workspace.list().iter().map(workspace_view).collect(),
-            archived_session_ids: self
-                .workspace
-                .archived_session_ids()
-                .into_iter()
-                .map(|id| id.as_str().to_owned())
-                .collect(),
-            pinned_session_ids: self
-                .workspace
-                .pinned_session_ids()
-                .into_iter()
-                .map(|id| id.as_str().to_owned())
-                .collect(),
-        }
+        workspace_baseline(&self.workspace, &self.trash)
     }
 
     fn emit_workspace(&self, frame: WorkspaceFollowFrame) {
@@ -4151,7 +6107,7 @@ impl BrowserBackend {
 
     fn emit_workspace_upsert(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) {
         self.emit_workspace(WorkspaceFollowFrame::Upsert {
-            workspace: Box::new(workspace_view(workspace)),
+            workspace: Box::new(self.workspace_view(workspace)),
         });
     }
 
@@ -4200,8 +6156,30 @@ impl BrowserBackend {
         }
         let sender = self.session_events.clone();
         let key = session_id.to_owned();
+        let bus = Arc::clone(&self.host_event_bus);
+        let uploads = Arc::downgrade(&self.file_uploads.uploads);
         let _observer = session.observe(Arc::new(move |event| {
+            if event.kind == "user/message" && let Some(uploads) = uploads.upgrade() {
+                file_uploads::observe(&uploads, object_id, event);
+            }
             let _ = sender.send((key.clone(), wire_event(event)));
+            let (name, value) = match event.kind.as_str() {
+                "turn/start" => ("api-session/status", json!(true)),
+                "turn/end" => ("api-session/status", json!(false)),
+                "user/message"
+                    if event.data.pointer("/source/kind").and_then(Value::as_str)
+                        == Some("user") =>
+                {
+                    ("api-session/activity", json!(event.time))
+                }
+                _ => return,
+            };
+            let bus = bus.lock().expect("poisoned").clone();
+            if let Some(bus) = bus
+                && let Err(error) = bus.emit(name, vec![json!(key), value])
+            {
+                tracing::warn!("{name} listener failed: {}", error.message);
+            }
         }));
         let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
         forwarded.insert(session_id, (object_id, reading));
@@ -4271,6 +6249,11 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
+    /// Most bytes one picture of a message may have.
+    pub fn max_picture_bytes(&self) -> u64 {
+        self.export_store.image_limits().max_image_bytes
+    }
+
     /// Absolute path of one file a `deliverables/presented` event declared,
     /// verified as a regular file under the Session workspace.
     pub async fn presented_file_path(
@@ -4280,7 +6263,7 @@ impl BrowserBackend {
         index: usize,
     ) -> Result<PathBuf, RemoteFailure> {
         let (header, events) = self.read_session(session_id).await?;
-        let not_found = |message: &str| failure("session/not-found", message.to_owned());
+        let not_found = |message: &str| session_not_found(session_id, message);
         let event = events
             .iter()
             .find(|event| event.seq.get() as i64 == seq)
@@ -4308,6 +6291,11 @@ impl BrowserBackend {
         Ok(path)
     }
 
+    /// The folder dialog this Host offers, `native` or `browse`.
+    pub fn directory_picker_kind(&self) -> &'static str {
+        self.directory_picker.kind()
+    }
+
     pub fn file_uploads(&self) -> Arc<dyn dsh_client_file_upload::units::u167a::FileUploadIntake> {
         self.file_uploads.clone()
     }
@@ -4316,16 +6304,46 @@ impl BrowserBackend {
         self.remote_connection.clone()
     }
 
-    async fn mutate_message_feedback(
+    /// Append one `feedback/record` event to a live Session, or report that no
+    /// live Session carries the id. The envelope is the oracle service result
+    /// (`{ok, value}` / `{ok, error}`), and a failed append is a Remote error
+    /// exactly like the oracle synchronous `session.append` throw.
+    pub(crate) fn record_session_feedback(
         &self,
-        mutation: FeedbackMutation,
+        request: &SessionFeedbackRecordRequest,
     ) -> Result<Value, RemoteFailure> {
-        let (session_id, message_id) = match &mutation {
-            FeedbackMutation::Put(request) => (&request.session_id, &request.message_id),
-            FeedbackMutation::Delete(request) => (&request.session_id, &request.message_id),
+        use dsh_feedback_command_feedback::plugin::{record_feedback, record_response};
+        use dsh_feedback_command_feedback::units::u004c::{
+            FeedbackRecord, SessionFeedbackFailure, SessionFeedbackRecorded,
+            SessionFeedbackRecordResult,
         };
-        let _guard = self.feedback_mutations.lock().await;
-        let id = CoreSessionId::from(session_id.as_str());
+        let Some(agent) = self
+            .agent_host
+            .live_registry()
+            .get(&CoreSessionId::from(request.session_id.clone()))
+        else {
+            let result: SessionFeedbackRecordResult =
+                Err(SessionFeedbackFailure::SessionNotFound {
+                    session_id: request.session_id.clone(),
+                });
+            return Ok(record_response(&result));
+        };
+        let entry = FeedbackRecord {
+            text: request.text.clone(),
+            category: request.category,
+        };
+        record_feedback(&agent.session(), &entry)
+            .map(|()| record_response(&Ok(SessionFeedbackRecorded { recorded: true })))
+            .map_err(|error| failure("sessionFeedback/append-failed", error.to_string()))
+    }
+
+    /// The live Session and its current feedback items in log order. The
+    /// caller holds `feedback_mutations`.
+    async fn message_feedback_items(
+        &self,
+        session_id: &str,
+    ) -> Result<(LiveSession, Vec<MessageFeedbackItem>), RemoteFailure> {
+        let id = CoreSessionId::from(session_id);
         let session = match self.runtime.materialized_session(&id) {
             Some(session) => session,
             None => self
@@ -4352,7 +6370,26 @@ impl BrowserBackend {
                 }
             })
             .collect::<Vec<_>>();
-        let current = current_items(session_id, &feedback);
+        Ok((session, current_items(session_id, &feedback)))
+    }
+
+    async fn list_message_feedback(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        let _guard = self.feedback_mutations.lock().await;
+        let (_, items) = self.message_feedback_items(session_id).await?;
+        Ok(json!({"ok": true, "value": {"items": items}}))
+    }
+
+    async fn mutate_message_feedback(
+        &self,
+        mutation: FeedbackMutation,
+    ) -> Result<Value, RemoteFailure> {
+        let (session_id, message_id) = match &mutation {
+            FeedbackMutation::Put(request) => (&request.session_id, &request.message_id),
+            FeedbackMutation::Delete(request) => (&request.session_id, &request.message_id),
+        };
+        let _guard = self.feedback_mutations.lock().await;
+        let (session, current) = self.message_feedback_items(session_id).await?;
+        let events = session.events();
         let existing = current
             .iter()
             .find(|item| item.message_id == message_id.as_str());
@@ -4434,7 +6471,7 @@ impl BrowserBackend {
         Ok(json!({"ok": true, "value": value}))
     }
 
-    async fn read_session(
+    pub(crate) async fn read_session(
         &self,
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
@@ -4442,11 +6479,18 @@ impl BrowserBackend {
         if let Some(session) = self.runtime.materialized_session(&id) {
             return Ok((session.header(), session.events()));
         }
-        let inspection = self
-            .runtime
-            .inspect_session(&id)
-            .await
-            .map_err(|error| failure("session/not-found", error.to_string()))?;
+        let inspection = match self.runtime.inspect_session(&id).await {
+            Ok(inspection) => inspection,
+            Err(error) => {
+                let Some(store) = &self.harness_sessions else {
+                    return Err(session_not_found(session_id, error.to_string()));
+                };
+                SessionPersistenceRuntime::new(Arc::new(store.clone()))
+                    .inspect_session(&id)
+                    .await
+                    .map_err(|_| session_not_found(session_id, error.to_string()))?
+            }
+        };
         Ok((inspection.meta, inspection.events))
     }
 
@@ -4474,6 +6518,12 @@ impl BrowserBackend {
         fn finish(root: Option<String>, fallback: &str) -> String {
             root.filter(|path| valid_root(path))
                 .unwrap_or_else(|| fallback.to_owned())
+        }
+        if let Some(path) = self.workspace_scope_path(session_id) {
+            return Ok(Some(WorkspaceFileScope {
+                session_id: session_id.to_owned(),
+                workspace_root: path?,
+            }));
         }
         let id = CoreSessionId::from(session_id);
         if let Some(session) = self.runtime.materialized_session(&id) {
@@ -4527,20 +6577,20 @@ impl BrowserBackend {
             return Ok(Vec::new());
         }
         let id = CoreSessionId::from(session_id);
-        let session = match self.runtime.materialized_session(&id) {
-            Some(session) => session,
-            None => self
-                .runtime
-                .resume_session(&id)
-                .await
-                .map_err(|error| failure("session/unavailable", error.to_string()))?,
-        };
+        self.agent_host
+            .resolve_agent(session_id)
+            .await
+            .map_err(|error| failure("session/unavailable", error.to_string()))?;
+        let session = self
+            .runtime
+            .materialized_session(&id)
+            .ok_or_else(|| internal("activated agent has no materialized session"))?;
         self.forward_live_session_events(session_id);
         let inputs = events
             .iter()
             .map(|event| SessionEventInput {
                 kind: event.kind.clone(),
-                data: event.data.clone(),
+                data: event.data.clone().into(),
                 surface_op: event.surface_op.clone(),
                 source_event_seqs: event.source_event_seqs.clone(),
                 ignorable: event.ignorable,
@@ -4626,39 +6676,7 @@ impl BrowserBackend {
             inherited_event_count,
             projections.as_ref(),
         )?;
-        let observed_cursor = events
-            .last()
-            .map(|event| event.seq.get() as i64)
-            .unwrap_or(-1);
-        let cursor = match request.through_seq {
-            None => observed_cursor,
-            Some(-1) => -1,
-            Some(value) => value,
-        };
-        if cursor > observed_cursor {
-            return Err(bad_request(format!(
-                "session history cut {cursor} exceeds {observed_cursor}"
-            )));
-        }
-        let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
-        let before_seq = request.before_seq.map(|value| value as usize);
-        let (page_events, has_more) = paginate_session_history(
-            &events,
-            before_seq,
-            max_messages,
-            cursor,
-            request.turn_window.as_ref(),
-        );
-        encode(SessionEventsPage {
-            records: page_events
-                .into_iter()
-                .map(|event| SessionEventEntry {
-                    event: wire_event(event),
-                })
-                .collect(),
-            has_more,
-            cursor,
-        })
+        encode(history_page(&request, &events)?)
     }
 
     /// One non-activating projection read: the exact sequenced baseline at
@@ -4670,12 +6688,96 @@ impl BrowserBackend {
         request: SessionProjectionsRequest,
     ) -> Result<Value, RemoteFailure> {
         let session_id = request.session_id.as_str().to_owned();
-        let (header, events) = self.read_session(&session_id).await?;
-        let baseline = self.projection_baseline_for_session(&session_id, &header, Arc::new(events));
+        let mut baseline = match self.folded_projections(&session_id) {
+            Some(baseline) => baseline,
+            None => match self.read_projections(&session_id).await {
+                Ok(baseline) => baseline,
+                Err(error) if error.code == "session/not-found" => {
+                    return encode(None::<SessionProjectionsValue>);
+                }
+                Err(error) => return Err(error),
+            },
+        };
+        self.join_plugin_projections(&session_id, &mut baseline).await;
         encode(Some(SessionProjectionsValue::Sequenced {
             as_of_seq: baseline.as_of_seq,
             values: baseline.values,
         }))
+    }
+
+    /// Add to a chat's baseline what plugins keep for it.
+    async fn join_plugin_projections(&self, session_id: &str, baseline: &mut SessionProjectionBaseline) {
+        let Some(plugins) = self.plugin_projections.as_ref().filter(|plugins| plugins.any()) else { return };
+        let mut stored = None;
+        if self.runtime.materialized_session(&CoreSessionId::from(session_id)).is_none() {
+            if plugins.join_stored(session_id, baseline) {
+                return;
+            }
+            let Ok((header, events)) = self.read_session(session_id).await else { return };
+            stored = Some(crate::plugin_projections::StoredLog {
+                header: serde_json::to_value(&header).unwrap_or(Value::Null),
+                inherited: find_inherited_event_count(&events).get(),
+                events: events.iter().filter_map(|event| serde_json::to_value(event).ok()).collect(),
+            });
+        }
+        plugins.join(vec![(session_id, stored, baseline)]).await;
+    }
+
+    /// Whether a Session has an attachment that its reads come from.
+    fn attached(&self, id: &CoreSessionId) -> bool {
+        self.runtime.materialized_session(id).is_some() || self.projections.facade_of(id).is_some()
+    }
+
+    /// The projections of a stored Session whose files are unchanged since
+    /// [`Self::read_projections`] folded them.
+    fn folded_projections(&self, session_id: &str) -> Option<SessionProjectionBaseline> {
+        if self.attached(&CoreSessionId::from(session_id)) {
+            return None;
+        }
+        let logs = self.folded_logs.lock().expect("folded logs poisoned");
+        let log = logs.get(session_id)?;
+        if crate::session_list_index::directory_identity(&log.dir) != log.identity {
+            return None;
+        }
+        let session = FoldedSession {
+            token: self.projection_token(session_id),
+            event_count: log.event_count,
+        };
+        let snapshot = self.projections.registry().folded_snapshot(&session)?;
+        Some(SessionProjectionBaseline {
+            as_of_seq: snapshot.as_of_seq,
+            values: snapshot.values.into_iter().collect(),
+        })
+    }
+
+    /// Fold a Session's projections from its events, remembering the files of
+    /// a stored one when they held the events alone and stayed unchanged.
+    async fn read_projections(
+        &self,
+        session_id: &str,
+    ) -> Result<SessionProjectionBaseline, RemoteFailure> {
+        use crate::session_list_index::directory_identity;
+        let id = CoreSessionId::from(session_id);
+        let dir = if self.attached(&id) {
+            None
+        } else {
+            let log = self.persistence.resolve_current_log(&id).await.ok().flatten();
+            log.and_then(|path| path.parent().map(Path::to_path_buf))
+        };
+        let before = dir.as_deref().map(directory_identity);
+        let (header, events) = self.read_session(session_id).await?;
+        let event_count = events.len() as u64;
+        let baseline = self.projection_baseline_for_session(session_id, &header, Arc::new(events));
+        let mut logs = self.folded_logs.lock().expect("folded logs poisoned");
+        logs.remove(session_id);
+        if let Some((dir, identity)) = dir.zip(before)
+            && !identity.is_null()
+            && !self.attached(&id)
+            && directory_identity(&dir) == identity
+        {
+            logs.insert(session_id.to_owned(), FoldedLog { dir, identity, event_count });
+        }
+        Ok(baseline)
     }
 
     /// Host-wide live control stream: one baseline of every live agent-attached
@@ -4686,7 +6788,7 @@ impl BrowserBackend {
         &self,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
         let mut receiver = self.control_events.subscribe();
-        let mut blocks = std::collections::BTreeMap::new();
+        let mut blocks: BTreeMap<_, SessionProjectionBaseline> = BTreeMap::new();
         for session in self.runtime.sessions().list() {
             let session_id = session.id().as_str().to_owned();
             let baseline = self.projection_baseline_for_session(
@@ -4695,6 +6797,12 @@ impl BrowserBackend {
                 Arc::new(session.events()),
             );
             blocks.insert(session_id.into(), baseline);
+        }
+        if let Some(plugins) = &self.plugin_projections {
+            let chats = blocks.iter_mut().map(|(id, baseline): (&dsh_api_session_controller::units::u003::wire::SessionId, _)| {
+                (id.as_str(), None, baseline)
+            });
+            plugins.join(chats.collect()).await;
         }
         Ok(stream! {
             yield Ok(Some(serde_json::to_value(SessionControlFrame::Baseline {
@@ -4719,11 +6827,46 @@ impl BrowserBackend {
     /// `workingDirectory` projection state, then the header directory, then
     /// the deployment fallback. The client-sent root inside the wire scope is
     /// never trusted for read authority.
+    /// The file a Session's workspace path names.
+    pub async fn workspace_document_path(
+        &self,
+        session_id: &str,
+        path: &str,
+    ) -> Result<PathBuf, RemoteFailure> {
+        let scope = WorkspaceFileScopeWire {
+            session_id: session_id.to_owned(),
+            workspace_root: None,
+        };
+        let root = self.workspace_file_root(&scope).await?;
+        crate::workspace_files::WorkspaceFilesHost::locate_file(&root, path).map(|(path, _)| path)
+    }
+
+    /// Folder of a `workspace:<workspaceId>` scope, which a new session uses for
+    /// files and terminals until it exists. `None` for a session id.
+    fn workspace_scope_path(&self, scope: &str) -> Option<Result<String, RemoteFailure>> {
+        let id = scope.strip_prefix("workspace:")?;
+        let workspace = self
+            .workspace
+            .list()
+            .iter()
+            .map(workspace_view)
+            .find(|workspace| workspace.workspace_id.as_str() == id);
+        Some(workspace.map(|workspace| workspace.path).ok_or_else(|| {
+            failure(
+                "workspace/not-found",
+                format!("no registered workspace \"{id}\""),
+            )
+        }))
+    }
+
     async fn workspace_file_root(
         &self,
         scope: &WorkspaceFileScopeWire,
     ) -> Result<PathBuf, RemoteFailure> {
         let session = scope.session_id.as_str();
+        if let Some(path) = self.workspace_scope_path(session) {
+            return path.map(PathBuf::from);
+        }
         let (header, events) = self.read_session(session).await.map_err(|_| {
             failure(
                 "workspace-file/not-found",
@@ -4752,9 +6895,59 @@ impl BrowserBackend {
             .unwrap_or_else(|| self.cwd.clone())
     }
 
+    /// Whose model answers the next message of a chat with these events.
+    #[cfg(unix)]
+    fn provider_of(&self, session: &str, events: &[EventEnvelope]) -> String {
+        let mut model = dsh_core_agent::units::u031b::ModelSelectionProjectionState::default();
+        events.iter().for_each(|event| model.apply(event));
+        if let Some(recorded) = model.recorded() {
+            return recorded.provider.clone();
+        }
+        let agent = self.agent_host.live_registry().get(&CoreSessionId::from(session));
+        match agent.and_then(|agent| agent.model_current()) {
+            Some(model) => model.provider,
+            None => self.default_model_service.current_model().provider,
+        }
+    }
+
+    /// What fills the context of a chat with Claude: `context` is `null` before
+    /// its first answer and in any other chat.
+    async fn claude_context(&self, session: &str) -> Result<Value, RemoteFailure> {
+        #[cfg(unix)]
+        if let Some(chats) = &self.claude_chats {
+            if let Some((context, live)) = chats.context(session).await {
+                let mut context = encode(context)?;
+                context["live"] = json!(live);
+                return Ok(json!({ "context": context }));
+            }
+        }
+        Ok(json!({ "context": null }))
+    }
+
     async fn list_skills(&self, session: &str) -> Result<Value, RemoteFailure> {
         let (header, events) = self.read_session(session).await?;
+        #[cfg(unix)]
+        let claude = self
+            .claude_chats
+            .as_ref()
+            .filter(|_| self.provider_of(session, &events) == claude_chats::PROVIDER);
         let cwd = self.projected_working_directory(session, &header, events);
+        // Claude Code runs its own commands and skills and knows none of DSH's.
+        #[cfg(unix)]
+        if let Some(chats) = claude {
+            // Without its agent, a chat's own commands of DSH are not known.
+            let _ = self.agent_host.resolve_agent(session).await;
+            let agent = self.agent_host.live_registry().get(&CoreSessionId::from(session));
+            let preset = agent.and_then(|agent| self.command_preset_scope(&agent));
+            let scope = ScopeKey::new(session);
+            let ours = self.command_runtime().list_with_preset(Some(&scope), preset.as_ref());
+            let ours: Vec<_> = ours.into_iter().map(|command| command.name).collect();
+            let commands = chats.commands(cwd.into(), &ours).await;
+            let rows = commands.into_iter().map(|command| {
+                json!({ "name": command.name, "description": command.description, "modelInvocable": true })
+            });
+            return Ok(json!({ "skills": rows.collect::<Vec<_>>() }));
+        }
         let catalog = self.skills.list(cwd).await.map_err(|error| {
             failure("session/internal", format!("skill listing failed: {error}"))
         })?;
@@ -4766,6 +6959,13 @@ impl BrowserBackend {
     /// spawn resolution. Null projection state means the deployment fallback,
     /// exactly as `workingDirectory.get` applies `defaultDirectory`.
     async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
+        if let Some(path) = self.workspace_scope_path(session) {
+            self.session_cwds
+                .lock()
+                .expect("terminal session cwd map poisoned")
+                .insert(session.to_owned(), path?);
+            return Ok(());
+        }
         let (header, events) = self.read_session(session).await?;
         let facade = self.projection_facade(session, &header, Arc::new(events));
         let cwd = self
@@ -4993,7 +7193,7 @@ impl BrowserBackend {
                 self.emit_workspace_order();
             }
             encode(Some(WorkspaceValue {
-                workspace: workspace_view(workspace),
+                workspace: self.workspace_view(workspace),
             }))
         } else {
             Ok(Value::Null)
@@ -5026,7 +7226,7 @@ impl BrowserBackend {
             .await
             .map_err(invalid_path)?;
         let created = before != Some(workspace.id.as_str().to_owned());
-        let view = workspace_view(&workspace);
+        let view = self.workspace_view(&workspace);
         if created {
             self.emit_workspace_upsert(&workspace);
             self.emit_workspace_order();
@@ -5073,7 +7273,7 @@ impl BrowserBackend {
             self.emit_workspace_upsert(&workspace);
         }
         encode(WorkspaceValue {
-            workspace: workspace_view(&workspace),
+            workspace: self.workspace_view(&workspace),
         })
     }
 
@@ -5160,7 +7360,7 @@ impl BrowserBackend {
             })?;
         self.emit_workspace_upsert(&workspace);
         encode(WorkspaceValue {
-            workspace: workspace_view(&workspace),
+            workspace: self.workspace_view(&workspace),
         })
     }
 
@@ -5191,6 +7391,53 @@ impl BrowserBackend {
                 .into_iter()
                 .map(|id| id.as_str().to_owned())
                 .collect(),
+        })
+    }
+
+    /// rc.3 `WorkspaceCommands.archiveAllSessions`: an active member refuses
+    /// the whole request as `workspace/sessions-active` without writing.
+    async fn workspace_archive_all(
+        &self,
+        request: WorkspaceArchiveAllSessionsRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let workspace_id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let archived = match self.workspace.archive_all_sessions(&workspace_id).await {
+            Ok(Some(archived)) => archived,
+            Ok(None) => return Err(workspace_not_found(&request.workspace_id)),
+            Err(WorkspaceError::ActiveSessions(active)) => {
+                let mut details = serde_json::Map::new();
+                details.insert("workspaceId".into(), json!(request.workspace_id));
+                let sessions = active
+                    .sessions
+                    .iter()
+                    .map(|session| {
+                        json!({
+                            "sessionId": session.session_id.as_str(),
+                            "activity": serde_json::to_value(&session.activity).unwrap_or(Value::Null),
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                details.insert("sessions".into(), Value::Array(sessions));
+                return Err(RemoteFailure::with_details(
+                    "workspace/sessions-active",
+                    active.to_string(),
+                    details,
+                ));
+            }
+            Err(error) => return Err(workspace_command_failure(error)),
+        };
+        if !archived.is_empty() {
+            self.emit_archive_pin();
+        }
+        encode(WorkspaceArchiveAllSessionsValue {
+            archived_session_ids: self
+                .workspace
+                .archived_session_ids()
+                .into_iter()
+                .map(|id| id.as_str().to_owned())
+                .collect(),
+            newly_archived_session_ids: archived.into_iter().map(|id| id.as_str().to_owned()).collect(),
         })
     }
 
@@ -5379,131 +7626,194 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
-        // mutation in the inverse order can otherwise be absent from both frames.
-        let mut receiver = self.workspace_events.subscribe();
-        let baseline = self.baseline();
-        stream! {
-            yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
-            loop {
-                match receiver.recv().await {
-                    Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
-                    Err(broadcast::error::RecvError::Lagged(_)) => {
-                        yield Err(failure("gateway/internal", "workspace follow stream lagged"));
-                        break;
-                    }
-                    Err(broadcast::error::RecvError::Closed) => break,
+        workspace_follow_stream(&self.workspace, &self.trash, &self.workspace_events)
+    }
+
+    /// Announce a live Session's list row as `api-session/added`.
+    fn emit_session_added(&self, session: &LiveSession) {
+        self.emit_session_row(self.session_row(session));
+    }
+
+    /// Announce it once more with what plugins keep for the Session, which
+    /// their own process has to be asked for.
+    fn emit_plugin_projections(self: &Arc<Self>, session: LiveSession) {
+        if !self.plugin_projections.as_ref().is_some_and(|plugins| plugins.any()) {
+            return;
+        }
+        let weak = Arc::downgrade(self);
+        tokio::spawn(async move {
+            let Some(backend) = weak.upgrade() else { return };
+            let plain = backend.session_row(&session);
+            let mut joined = [plain.clone()];
+            if let (Some(plugins), Some(hints)) = (&backend.plugin_projections, &mut joined[0].projections) {
+                plugins.list_open(vec![(session.id().as_str(), hints)]).await;
+            }
+            let [joined] = joined;
+            let values = |row: &SessionSummary| row.projections.as_ref().map(|hints| hints.values.len());
+            if values(&joined) == values(&plain) || backend.runtime.materialized_session(&session.id()).is_none() {
+                return;
+            }
+            // The rest of the row may have changed meanwhile.
+            let row = SessionSummary { projections: joined.projections, ..backend.session_row(&session) };
+            backend.emit_session_row(row);
+        });
+    }
+
+    fn session_row(&self, session: &LiveSession) -> SessionSummary {
+        let id = session.id();
+        let header = session.header();
+        let events = session.events();
+        SessionSummary {
+            agent_available: true,
+            format_status: Some(
+                dsh_api_session_controller::units::u003::wire::SessionFormatStatus::Current,
+            ),
+            session_id: id.as_str().into(),
+            updated_at: list_updated_at(header.created_at as i64, &events),
+            running: CommandAgentResolver::live_agent(&self.agent_host, id.as_str())
+                .is_some_and(|agent| agent.status() == "running"),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
+            origin: header.origin.map(wire_origin),
+            cwd: header.cwd.clone(),
+            projections: self.projection_hints_for_session(id.as_str(), &header, Arc::new(events)),
+        }
+    }
+
+    fn emit_session_row(&self, summary: SessionSummary) {
+        match serde_json::to_value(summary) {
+            Ok(summary) => {
+                if let Err(error) = self.emit_host_event("api-session/added", vec![summary]) {
+                    tracing::warn!("api-session/added listener failed: {error}");
                 }
             }
+            Err(error) => tracing::warn!("session summary: {error}"),
         }
-        .boxed()
     }
 
     async fn session_list(&self) -> Result<Value, RemoteFailure> {
-        let snapshots = self
-            .persistence
-            .list()
-            .await
-            .map_err(|error| failure("session/list-failed", error.to_string()))?;
-        let mut items = Vec::new();
-        for snapshot in snapshots {
-            let mut updated_at = snapshot.header.created_at as i64;
-            let mut blank = snapshot.event_count.unwrap_or(0) == 0;
-            let mut projections = None;
-            if let Ok((header, events)) = self.read_session(snapshot.header.id.as_str()).await {
-                if let Some(last) = events.last() {
-                    updated_at = last.time;
-                }
-                blank = !events.iter().any(|event| event.kind == "turn/start");
-                projections = self.projection_hints_for_session(
-                    snapshot.header.id.as_str(),
-                    &header,
-                    Arc::new(events),
-                );
-            }
-            items.push(SessionSummary {
-                agent_available: self
-                    .runtime
-                    .materialized_session(&snapshot.header.id)
-                    .is_some(),
-                format_status: None,
-                session_id: snapshot.header.id.as_str().into(),
-                updated_at,
-                running: CommandAgentResolver::live_agent(
-                    &self.agent_host,
-                    snapshot.header.id.as_str(),
-                )
-                .is_some_and(|agent| agent.status() == "running"),
-                blank,
-                parent_session_id: snapshot
-                    .header
-                    .parent_session
-                    .as_ref()
-                    .map(|id| id.as_str().into()),
-                origin: snapshot.header.origin.map(|_| {
-                    dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent
-                }),
-                cwd: snapshot.header.cwd.clone(),
-                projections,
-            });
-        }
-        items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
-        encode(SessionListValue { items })
+        encode(SessionListValue {
+            items: self.summary_rows(false).await?,
+        })
     }
 
-    async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
-        let normalized = request.query.trim();
-        if normalized.is_empty() {
-            return Err(bad_request("session search query must not be empty"));
+    /// Ids hidden from lists: trashed sessions and their subagents.
+    fn trash_hidden(&self, headers: &[&CoreSessionHeader]) -> HashSet<String> {
+        trash_hidden(&self.trash, headers)
+    }
+
+    /// The summary keys and the non-state inputs their views read, which key
+    /// every verified list-index row.
+    fn list_key_inputs(&self) -> (Vec<String>, Value) {
+        let mut summary_keys = self
+            .projections
+            .registry()
+            .summary_keys()
+            .into_iter()
+            .collect::<Vec<_>>();
+        summary_keys.sort();
+        let view_inputs = Value::Object(
+            self.summary_view_inputs
+                .lock()
+                .expect("summary view inputs poisoned")
+                .clone(),
+        );
+        (summary_keys, view_inputs)
+    }
+
+    /// Record this backend's summary keys and view inputs for the booted
+    /// composition with `fingerprint`, which an [`EarlySurface`] keys rows on
+    /// at the next launch of the same composition. A different record under
+    /// the same fingerprint means the fingerprint misses an input; it is
+    /// replaced and reported.
+    pub fn record_list_profile(&self, fingerprint: &str) {
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        let uncovered =
+            crate::session_list_index::uncovered_keys(&summary_keys, &view_inputs);
+        if !uncovered.is_empty() {
+            tracing::error!(
+                "session list index: off, every list decodes every stored Session; summary keys without known inputs: {}",
+                uncovered.join(", ")
+            );
         }
-        if normalized.encode_utf16().count() > 500 {
-            return Err(bad_request(
-                "session search query must contain at most 500 UTF-16 code units",
-            ));
+        if !self
+            .list_index
+            .record_profile(fingerprint, &summary_keys, &view_inputs)
+        {
+            tracing::error!(
+                "session list index: composition {fingerprint} produced different summary keys or view inputs than recorded; replaced the record"
+            );
         }
-        if normalized.contains('\0') {
-            return Err(bad_request("session search query must not contain NUL"));
+    }
+
+    /// Flush every live writer, then store the list row of every listed
+    /// Session as decoded from its stored log, so the next launch's
+    /// [`EarlySurface`] finds rows for Sessions changed during this one. Rows
+    /// of Sessions appended to after the pass miss and are decoded then.
+    pub async fn refresh_list_index(&self) {
+        if let Err(error) = self.runtime.flush_all().await {
+            tracing::warn!("session list index: flush before refresh failed: {error}");
+            return;
         }
-        let needle = normalized.to_lowercase();
-        let snapshots = self
-            .persistence
-            .list()
-            .await
-            .map_err(|error| failure("session/list-failed", error.to_string()))?;
-        let mut items = Vec::new();
-        let mut has_more = false;
-        for snapshot in snapshots {
-            if snapshot.header.cwd.is_none() {
-                continue;
-            }
-            let Ok((_header, events)) = self.read_session(snapshot.header.id.as_str()).await else {
-                continue;
-            };
-            let mut found = None;
-            for event in &events {
-                let Some(text) = session_event_search_text(event) else {
-                    continue;
-                };
-                if let Some(snippet) = search_snippet(&text, &needle) {
-                    found = Some(truncate_code_points(
-                        &snippet,
-                        SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
-                    ));
-                    break;
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        let stores = ListStores {
+            persistence: &self.persistence,
+            trash: &self.trash,
+            index: &self.list_index,
+            sessions_root: self.state_root.join("sessions"),
+        };
+        if let Err(error) =
+            list_rows(&stores, &summary_keys, &view_inputs, &StoredRows(self), false).await
+        {
+            tracing::warn!("session list index: refresh failed: {error:?}");
+        }
+        if let Some(plugins) = &self.plugin_projections
+            && let Ok(stored) = self.persistence.list().await
+        {
+            let ids: HashSet<&str> = stored.iter().map(|snapshot| snapshot.header.id.as_str()).collect();
+            plugins.save(|id| ids.contains(id));
+        }
+    }
+
+    /// Summary rows, newest first: the listed sessions, or only the trashed
+    /// roots when `trashed_only`.
+    async fn summary_rows(&self, trashed_only: bool) -> Result<Vec<SessionSummary>, RemoteFailure> {
+        let (summary_keys, view_inputs) = self.list_key_inputs();
+        let rows = list_rows(
+            &ListStores {
+                persistence: &self.persistence,
+                trash: &self.trash,
+                index: &self.list_index,
+                sessions_root: self.state_root.join("sessions"),
+            },
+            &summary_keys,
+            &view_inputs,
+            self,
+            trashed_only,
+        )
+        .await?;
+        let mut rows = rows.expect("a backend decodes every row the index misses");
+        self.list_plugin_projections(&mut rows).await;
+        Ok(rows)
+    }
+
+    /// Add to rows of the chat list what plugins keep for these chats.
+    async fn list_plugin_projections(&self, rows: &mut [SessionSummary]) {
+        let Some(plugins) = self.plugin_projections.as_ref().filter(|plugins| plugins.any()) else { return };
+        let mut open = Vec::new();
+        for SessionSummary { session_id, projections, .. } in rows {
+            let Some(projections) = projections else { continue };
+            if self.runtime.materialized_session(&CoreSessionId::from(session_id.as_str())).is_some() {
+                if !plugins.list_told(session_id.as_str(), projections) {
+                    open.push((session_id.as_str(), projections));
                 }
-            }
-            if let Some(snippet) = found {
-                if items.len() == SESSION_SEARCH_RESULT_LIMIT {
-                    has_more = true;
-                    break;
-                }
-                items.push(SessionSearchItem {
-                    session_id: snapshot.header.id.as_str().into(),
-                    snippet,
-                });
+            } else {
+                plugins.list_kept(session_id.as_str(), projections);
             }
         }
-        encode(SessionSearchValue { items, has_more })
+        if !open.is_empty() {
+            plugins.list_open(open).await;
+        }
     }
 
     async fn resolve_session_create(
@@ -5530,7 +7840,7 @@ impl BrowserBackend {
                     }
                 }
             };
-        if header.origin.is_some() {
+        if header.origin == Some(CoreOrigin::Subagent) {
             let mut details = serde_json::Map::new();
             details.insert(
                 "reason".into(),
@@ -5647,7 +7957,8 @@ impl BrowserBackend {
         }
         let _create_guard = self.session_create_lock.lock().await;
         let reusable = |session_id: &str| {
-            !self
+            !self.trash.contains(session_id)
+                && !self
                 .workspace
                 .archived_session_ids()
                 .iter()
@@ -5715,22 +8026,13 @@ impl BrowserBackend {
             header
                 .validate(Some(&id))
                 .map_err(|error| bad_request(error.to_string()))?;
-            let permission_seed = self
-                .permissions
-                .lock()
-                .expect("permission plane poisoned")
-                .as_ref()
-                .map(|plane| plane.seed(&id))
-                .transpose()
-                .map_err(|error| failure("session/create-failed", error))?
-                .unwrap_or_default()
-                .into_iter()
-                .enumerate()
-                .map(|(seq, item)| event(&item.kind, seq as u64, item.data))
-                .collect::<Result<Vec<_>, _>>()?;
             let session = self
                 .runtime
-                .create_session_with_seed(header.clone(), permission_seed, None, None)
+                .create_session_with_seed(header.clone(), Vec::new(), None, None)
+                .await
+                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.agent_host
+                .resolve_agent(id.as_str())
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
             self.runtime
@@ -5741,6 +8043,17 @@ impl BrowserBackend {
             self.remember_stored_header(&header);
         }
 
+        // The oracle's create ends with the Agent live in memory — both the
+        // minted and the reused-blank paths — so a state read right after
+        // create observes active: true. Resolve through the same controller
+        // resolveAgent uses; it is a no-op when the Session is already live.
+        self.session_agents
+            .resolve_agent(id.as_str())
+            .await
+            .map_err(|error| {
+                let details = error.details.as_object().cloned().unwrap_or_default();
+                RemoteFailure::with_details(error.code, error.message, details)
+            })?;
         if let Some(workspace) = &workspace {
             workspace
                 .attach_session(WorkspaceSessionId::from(id.as_str()))
@@ -5760,6 +8073,9 @@ impl BrowserBackend {
                     )
                 })?;
             self.emit_workspace_upsert(workspace);
+        }
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.emit_session_added(&session);
         }
         encode(SessionCreateValue {
             session_id: id.as_str().into(),
@@ -5801,6 +8117,775 @@ impl BrowserBackend {
         })
     }
 
+    /// The session `root` and its subagents, parents before children. A fork
+    /// also names its parent, but it is a conversation of its own.
+    async fn session_tree(&self, root: &str) -> Result<Vec<CoreSessionId>, RemoteFailure> {
+        let root = CoreSessionId::from(root);
+        let headers = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?
+            .into_iter()
+            .map(|snapshot| snapshot.header)
+            .collect::<Vec<_>>();
+        if !headers.iter().any(|header| header.id == root) {
+            return Err(failure_with_details(
+                "session/not-found",
+                format!("session \"{root}\" not found"),
+                json!({ "sessionId": root.as_str() }),
+            ));
+        }
+        let mut seen = HashSet::from([root.clone()]);
+        let mut doomed = vec![root];
+        let mut next = 0;
+        while let Some(parent) = doomed.get(next).cloned() {
+            next += 1;
+            doomed.extend(
+                headers
+                    .iter()
+                    .filter(|header| {
+                        header.origin == Some(CoreOrigin::Subagent)
+                            && header.parent_session.as_ref() == Some(&parent)
+                            && seen.insert(header.id.clone())
+                    })
+                    .map(|header| header.id.clone()),
+            );
+        }
+        Ok(doomed)
+    }
+
+    /// Unload loaded chats that no client follows and that stayed idle for
+    /// `idle_after`: no turn or maintenance, no live subagent child, no
+    /// unfinished background job, no queued message and no uploaded file the
+    /// draft has not sent. The Agent is disposed and the log writer closed,
+    /// the state a relaunch leaves a chat in; the next open or prompt resumes
+    /// it from disk. A chat that cannot be saved stays loaded. Subagent
+    /// children stay with their parent.
+    async fn unload_idle_chats(&self, idle_after: Duration) {
+        let registry = self.agent_host.live_registry();
+        let agents = registry.list();
+        // Subagent children by parent, at any depth below a top-level chat.
+        let mut children: HashMap<String, Vec<Arc<dsh_core_agent::Agent>>> = HashMap::new();
+        for agent in &agents {
+            if let Some(parent) = agent.header().parent_session.filter(|_| agent.is_subagent()) {
+                children.entry(parent.to_string()).or_default().push(agent.clone());
+            }
+        }
+        fn descendants(
+            id: &str,
+            children: &HashMap<String, Vec<Arc<dsh_core_agent::Agent>>>,
+            found: &mut Vec<Arc<dsh_core_agent::Agent>>,
+        ) {
+            for child in children.get(id).into_iter().flatten() {
+                if found.iter().any(|known| known.id() == child.id()) {
+                    continue;
+                }
+                found.push(child.clone());
+                descendants(child.id().as_str(), children, found);
+            }
+        }
+        let now = std::time::Instant::now();
+        let mut idle = Vec::new();
+        for agent in &agents {
+            let header = agent.header();
+            if header.origin == Some(CoreOrigin::Subagent) {
+                continue;
+            }
+            let id = agent.id().to_string();
+            let mut tree = Vec::new();
+            descendants(&id, &children, &mut tree);
+            let pinned = self.holds_live_state(agent)
+                || tree.iter().any(|child| self.holds_live_state(child));
+            if self.chat_residency.idle_for(&id, pinned, now, idle_after) {
+                idle.push((id, tree));
+            }
+        }
+        drop(agents);
+        for (id, tree) in idle {
+            let _claim = self.session_agents.hold_claim(&id).await;
+            let core_id = CoreSessionId::from(id.as_str());
+            let Some(agent) = registry.get(&core_id) else {
+                continue;
+            };
+            // Save first: disposal drops what the log does not hold yet. The
+            // checks follow, since saving yields.
+            let mut saved = true;
+            for member in std::iter::once(&agent).chain(&tree) {
+                if let Err(error) = self.runtime.flush_session(&member.session()).await {
+                    tracing::warn!(
+                        "chat \"{}\" stays loaded because it could not be saved: {error}",
+                        member.id()
+                    );
+                    saved = false;
+                    break;
+                }
+            }
+            if !saved
+                || self.chat_residency.followed(&id)
+                || self.holds_live_state(&agent)
+                || tree.iter().any(|child| self.holds_live_state(child))
+            {
+                continue;
+            }
+            drop(agent);
+            // Children first, deepest last-found first, then the chat itself.
+            // Disposal refuses new turns at once; each close flushes and
+            // releases the writer before the claim is released.
+            let mut unloaded: Vec<CoreSessionId> =
+                tree.iter().rev().map(|child| child.id()).collect();
+            drop(tree);
+            unloaded.push(core_id);
+            self.close_chats(&unloaded).await;
+            tracing::info!("unloaded idle chat \"{id}\" with {} subagent sessions", unloaded.len() - 1);
+        }
+        self.chat_residency
+            .retain_loaded(&|id| registry.get(&CoreSessionId::from(id)).is_some());
+    }
+
+    /// Dispose the agents of `sessions` and close their logs. The caller holds
+    /// the claim, so nothing opens them meanwhile.
+    async fn close_chats(&self, sessions: &[CoreSessionId]) {
+        let registry = self.agent_host.live_registry();
+        for session in sessions {
+            registry.dispose(session);
+        }
+        for session in sessions {
+            if let Err(error) = self.runtime.close_session(session).await {
+                tracing::warn!("closing chat \"{session}\" failed: {error}");
+            }
+            self.session_event_objects
+                .lock()
+                .expect("poisoned")
+                .remove(session.as_str());
+        }
+    }
+
+    /// Whether unloading the agent would stop or lose something: a turn, a
+    /// background job, a queued message (disposal cancels those in the log) or
+    /// a file attached to an unsent draft.
+    /// Claude Code keeps its conversation itself, so a chat that has begun
+    /// changes neither to it nor away from it.
+    #[cfg(unix)]
+    async fn keep_program(&self, chat: &str, provider: &str) -> Result<(), RemoteFailure> {
+        self.agent_host
+            .resolve_agent(chat)
+            .await
+            .map_err(|error| internal(error.to_string()))?;
+        let Some(agent) = self.agent_host.live_registry().get(&CoreSessionId::from(chat)) else {
+            return Ok(());
+        };
+        let is_claude = |provider: &str| provider == claude_chats::PROVIDER;
+        let now = agent.model_current().map(|model| model.provider);
+        let changes = now.is_some_and(|now| is_claude(&now) != is_claude(provider));
+        if changes && agent.events().iter().any(|event| event.kind == "turn/start") {
+            return Err(failure(
+                "session/provider-fixed",
+                "Start a new chat to switch providers",
+            ));
+        }
+        Ok(())
+    }
+
+    /// The subagents that Claude Code leads, inside DSH and outside.
+    pub fn subagent_desk(self: &Arc<Self>) -> Arc<subagent_desk::SubagentDesk> {
+        self.subagent_desk
+            .get_or_init(|| subagent_desk::SubagentDesk::new(self))
+            .clone()
+    }
+
+    fn holds_live_state(&self, agent: &dsh_core_agent::Agent) -> bool {
+        #[cfg(unix)]
+        if self.claude_chats.as_ref().is_some_and(|chats| chats.works(agent.id().as_str())) {
+            return true;
+        }
+        !agent.is_settled()
+            || self.has_running_jobs(agent.id().as_str())
+            || agent.inbox_state().has_pending()
+            || file_uploads::has_unsent(&self.file_uploads.uploads, agent.session().object_id())
+    }
+
+    fn has_running_jobs(&self, session_id: &str) -> bool {
+        use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
+        self.background_jobs
+            .get()
+            .is_some_and(|jobs| jobs.list(session_id).iter().any(|job| !job.status.terminal()))
+    }
+
+    /// Stop the running work of `ids` the way archiving does: cancel the
+    /// agent, close the log, dispose the live agent and kill background jobs.
+    /// Parents stop first so none of them reacts to a child ending, and tasks
+    /// before their session: a due one would start it again.
+    async fn stop_session_work(&self, ids: &[CoreSessionId]) {
+        const STOP_GRACE: Duration = Duration::from_secs(5);
+        let agents = self.agent_host.live_registry();
+        for id in ids {
+            self.stop_session_tasks(id.as_str()).await;
+            if let Some(agent) = agents.get(id) {
+                let _ = agent.cancel(dsh_core_agent::CancelCause::User, false);
+                if tokio::time::timeout(STOP_GRACE, agent.when_idle())
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("session \"{id}\" did not stop before leaving the sidebar");
+                }
+            }
+            // Disposal closes the log in the background; closing it first means
+            // the write lock is free when the directory is removed.
+            if let Err(error) = self.runtime.close_session(id).await {
+                tracing::warn!("closing session \"{id}\" failed: {error}");
+            }
+            agents.dispose(id);
+            if let Some(jobs) = self.background_jobs.get() {
+                use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
+                for job in jobs.list(id.as_str()) {
+                    // A finished job answers `AlreadyFinished`.
+                    let _ = jobs.kill(id.as_str(), job.id.as_str());
+                }
+            }
+        }
+    }
+
+    /// Tell open clients that the workspaces listing `ids` changed.
+    fn emit_workspaces_containing(&self, ids: &[String]) {
+        for workspace in self.workspace.list() {
+            if workspace
+                .session_ids()
+                .iter()
+                .any(|member| ids.iter().any(|id| id == member.as_str()))
+            {
+                self.emit_workspace_upsert(&workspace);
+            }
+        }
+        self.emit_archive_pin();
+    }
+
+    /// Refuse a write to `session_id` while it, or the session it is a
+    /// subagent of, is in the trash. A client that still shows a trashed
+    /// session would otherwise restart its agent and write to a log that
+    /// `session/purge` is about to remove.
+    async fn refuse_trashed(&self, session_id: &str) -> Result<(), RemoteFailure> {
+        if self.trash.ids().is_empty() {
+            return Ok(());
+        }
+        let parents = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?
+            .into_iter()
+            .filter(|snapshot| snapshot.header.origin == Some(CoreOrigin::Subagent))
+            .filter_map(|snapshot| {
+                let parent = snapshot.header.parent_session?;
+                Some((snapshot.header.id.as_str().to_owned(), parent.as_str().to_owned()))
+            })
+            .collect::<HashMap<_, _>>();
+        let mut current = session_id.to_owned();
+        for _ in 0..=parents.len() {
+            if self.trash.contains(&current) {
+                return Err(failure_with_details(
+                    "session/trashed",
+                    format!("session \"{session_id}\" is in the trash; restore it first"),
+                    json!({ "sessionId": session_id, "trashedSessionId": current }),
+                ));
+            }
+            match parents.get(&current) {
+                Some(parent) => current = parent.clone(),
+                None => break,
+            }
+        }
+        Ok(())
+    }
+
+    /// `session/delete`: move one session to the trash. Its running work stops
+    /// as for archiving; its log, workspace membership and order stay, so
+    /// `session/restore` brings it back unchanged until `session/purge` or the
+    /// retention period removes it. The oracle has no counterpart.
+    async fn session_delete(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let _create_guard = self.session_create_lock.lock().await;
+        let _mutation = self.workspace_mutations.lock().await;
+        let tree = self.session_tree(&request.session_id).await?;
+        self.stop_session_work(&tree).await;
+        self.trash
+            .insert(&[request.session_id.clone()], now_ms())
+            .map_err(|error| failure("session/trash-failed", error))?;
+        self.emit_workspaces_containing(&[request.session_id.clone()]);
+        if let Err(error) = self.emit_host_event("api-session/removed", vec![json!(request.session_id)])
+        {
+            tracing::warn!("api-session/removed listener failed: {error}");
+        }
+        encode(json!({ "trashedSessionIds": [request.session_id] }))
+    }
+
+    /// `session/deleteMany`: [`Self::session_delete`] for each id in order.
+    /// One failure does not stop the rest. `deleted` lists the trashed
+    /// requested ids and `failed` each refused id with its code and message.
+    async fn session_delete_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let (deleted, failed) = self
+            .each_session(request.session_ids, |id| {
+                self.session_delete(SessionDeleteRequest { session_id: id })
+            })
+            .await;
+        encode(json!({ "deleted": deleted, "trashedSessionIds": deleted, "failed": failed }))
+    }
+
+    /// Run `action` for each id, collecting the ids that succeeded and a
+    /// `{sessionId, code, message}` row for each that failed.
+    async fn each_session<F, Fut>(&self, ids: Vec<String>, action: F) -> (Vec<String>, Vec<Value>)
+    where
+        F: Fn(String) -> Fut,
+        Fut: std::future::Future<Output = Result<Value, RemoteFailure>>,
+    {
+        let mut done = Vec::new();
+        let mut failed = Vec::new();
+        for session_id in ids {
+            match action(session_id.clone()).await {
+                Ok(_) => done.push(session_id),
+                Err(error) => failed.push(json!({
+                    "sessionId": session_id,
+                    "code": error.code,
+                    "message": error.message,
+                })),
+            }
+        }
+        (done, failed)
+    }
+
+    /// `session/restore`: take one session out of the trash. Workspace
+    /// membership, order, pin and archive state were never touched.
+    async fn session_restore(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let _mutation = self.workspace_mutations.lock().await;
+        let removed = self
+            .trash
+            .remove(&[request.session_id.clone()])
+            .map_err(|error| failure("session/restore-failed", error))?;
+        if removed.is_empty() {
+            return Err(failure_with_details(
+                "session/not-trashed",
+                format!("session \"{}\" is not in the trash", request.session_id),
+                json!({ "sessionId": request.session_id }),
+            ));
+        }
+        self.emit_workspaces_containing(&removed);
+        if let Ok(rows) = self.summary_rows(false).await {
+            for row in rows.into_iter().filter(|row| row.session_id.as_str() == request.session_id) {
+                match serde_json::to_value(row) {
+                    Ok(summary) => {
+                        if let Err(error) = self.emit_host_event("api-session/added", vec![summary]) {
+                            tracing::warn!("api-session/added listener failed: {error}");
+                        }
+                    }
+                    Err(error) => tracing::warn!("session summary: {error}"),
+                }
+            }
+        }
+        encode(json!({ "restoredSessionIds": [request.session_id] }))
+    }
+
+    /// `session/restoreMany`: [`Self::session_restore`] for each id in order.
+    async fn session_restore_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let (restored, failed) = self
+            .each_session(request.session_ids, |id| {
+                self.session_restore(SessionDeleteRequest { session_id: id })
+            })
+            .await;
+        encode(json!({ "restored": restored, "failed": failed }))
+    }
+
+    /// `session/purge`: permanently remove one trashed session, its subagents'
+    /// logs, its workspace entries and the per-session data other stores keep.
+    ///
+    /// Logs go before workspace entries: startup drops an entry without a log,
+    /// so an interrupted purge never leaves a session that cannot open.
+    /// Children go before their parent, so a failure keeps the parent purgeable.
+    async fn session_purge(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        let outcome = self.purge_one(&request.session_id).await;
+        self.sweep_attachments().await;
+        outcome
+    }
+
+    /// Purge one session without the attachment sweep, which batch callers
+    /// run once at the end.
+    async fn purge_one(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        let _create_guard = self.session_create_lock.lock().await;
+        let _mutation = self.workspace_mutations.lock().await;
+        self.purge_locked(session_id).await
+    }
+
+    /// Delete attachment objects that no session log references, trashed
+    /// sessions included. Does nothing when any log cannot be read, because the
+    /// referenced set would be incomplete. Objects younger than the grace
+    /// period stay.
+    pub async fn sweep_attachments(&self) {
+        use dsh_attachment_attachment_local::units::u009b::sweep;
+        let grace = self.settings.attachment_sweep_grace(self.attachment_sweep_grace);
+        // Only these can go, so logs are read until all of them are found.
+        let mut open = match sweep::removable(&self.attachment_root, grace, std::time::SystemTime::now()) {
+            Ok(open) => open,
+            Err(error) => {
+                tracing::warn!("attachment cleanup failed: {error}");
+                return;
+            }
+        };
+        if open.is_empty() {
+            return;
+        }
+        let snapshots = match self.persistence.list().await {
+            Ok(snapshots) => snapshots,
+            Err(error) => {
+                tracing::warn!("attachment cleanup skipped, listing sessions failed: {error}");
+                return;
+            }
+        };
+        let mut referenced = HashSet::new();
+        for snapshot in snapshots {
+            if let Err(error) = self.session_references(&snapshot.header.id, &mut referenced).await {
+                tracing::warn!("attachment cleanup skipped, reading session \"{}\" failed: {error}", snapshot.header.id);
+                return;
+            }
+            open.retain(|digest| !referenced.contains(digest));
+            if open.is_empty() {
+                return;
+            }
+            // Many logs are read in a row; other work goes first.
+            tokio::task::yield_now().await;
+        }
+        if let Err(error) = self.harness_references(&mut referenced).await {
+            tracing::warn!("attachment cleanup skipped, reading Harness sessions failed: {error}");
+            return;
+        }
+        let root = self.attachment_root.clone();
+        let swept = tokio::task::spawn_blocking(move || {
+            sweep::sweep_unreferenced(&root, &referenced, grace, std::time::SystemTime::now())
+        })
+        .await;
+        match swept {
+            Ok(Ok(report)) if report.removed > 0 => {
+                tracing::info!("attachment cleanup removed {} objects", report.removed);
+            }
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => tracing::warn!("attachment cleanup failed: {error}"),
+            Err(error) => tracing::warn!("attachment cleanup task failed: {error}"),
+        }
+    }
+
+    /// Add the attachments one Session refers to. The events of a live one are
+    /// taken from memory, the log of any other is read as text.
+    async fn session_references(&self, id: &CoreSessionId, referenced: &mut HashSet<String>) -> Result<(), String> {
+        if self.runtime.materialized_session(id).is_none()
+            && stored_references(&self.persistence, id, referenced)
+        {
+            return Ok(());
+        }
+        let (_header, events) = self.read_session(id.as_str()).await.map_err(|error| error.message)?;
+        off_worker(|| event_references(events, referenced))
+    }
+
+    /// Add the attachments that Sessions beside a shared store refer to, such
+    /// as the ones a subagent tool stores itself.
+    async fn harness_references(&self, referenced: &mut HashSet<String>) -> Result<(), String> {
+        let Some(root) = self.attachment_sessions.as_deref().filter(|root| root.exists()) else {
+            return Ok(());
+        };
+        let store = JsonlSessionPersistence::open_root(root, JsonlCompression::Zstd)
+            .map_err(|error| error.to_string())?;
+        let snapshots = store.list().await.map_err(|error| error.to_string())?;
+        let runtime = SessionPersistenceRuntime::new(Arc::new(store.clone()));
+        for snapshot in snapshots {
+            let id = &snapshot.header.id;
+            if stored_references(&store, id, referenced) {
+                continue;
+            }
+            let session = runtime.inspect_session(id).await.map_err(|error| error.to_string())?;
+            off_worker(|| event_references(session.events, referenced))?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::session_purge`] with both session locks held by the caller.
+    ///
+    /// Safe against work that is still running when the purge starts:
+    /// - the subagent tree is read again after each round of stopping and
+    ///   deleting, so a child created while its parent was stopping is purged
+    ///   too instead of being left as an orphan log;
+    /// - a log whose write handle is still closing (`AlreadyOwned`) is retried
+    ///   with backoff before the purge fails;
+    /// - a log that reappears after deletion, from a write that landed late,
+    ///   is deleted again;
+    /// - the trash entry is removed only after every other store is cleaned,
+    ///   so an interrupted purge is resumed by the next purge of the same id.
+    async fn purge_locked(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        const MAX_ROUNDS: usize = 8;
+        if !self.trash.contains(session_id) {
+            return Err(failure_with_details(
+                "session/not-trashed",
+                format!("session \"{session_id}\" is not in the trash"),
+                json!({ "sessionId": session_id }),
+            ));
+        }
+        let mut deleted: Vec<WorkspaceSessionId> = Vec::new();
+        let mut root_log_missing = false;
+        let mut outcome = Ok(());
+        #[cfg(unix)]
+        let (mut open_claude, mut claude_conversations) = (Vec::new(), Vec::new());
+        for round in 0.. {
+            let doomed = match self.session_tree(session_id).await {
+                Ok(doomed) => doomed,
+                // The root log is gone: deleted earlier, here or by an
+                // interrupted purge. Its children were deleted before it.
+                Err(error) if error.code == "session/not-found" => {
+                    root_log_missing = true;
+                    break;
+                }
+                Err(error) => {
+                    outcome = Err(error);
+                    break;
+                }
+            };
+            if round >= MAX_ROUNDS {
+                outcome = Err(failure_with_details(
+                    "session/purge-unstable",
+                    format!("session \"{session_id}\" kept gaining subagents while it was purged"),
+                    json!({ "sessionId": session_id }),
+                ));
+                break;
+            }
+            #[cfg(unix)]
+            if let Some(chats) = &self.claude_chats {
+                open_claude.extend(chats.open_ones(&doomed));
+            }
+            self.stop_session_work(&doomed).await;
+            // The root goes only in a round whose fresh read found no
+            // subagents, so a child created during this round is still seen.
+            let targets = if doomed.len() == 1 { &doomed[..] } else { &doomed[1..] };
+            for id in targets.iter().rev() {
+                // Claude Code lists the person's own chats, but no subagents, so
+                // nobody else can delete those.
+                #[cfg(unix)]
+                let conversations = match &self.claude_chats {
+                    Some(_) if id.as_str() != session_id => match self.read_session(id.as_str()).await {
+                        Ok((_, events)) => claude_chats::conversations(id.as_str(), &events),
+                        Err(_) => Vec::new(),
+                    },
+                    _ => Vec::new(),
+                };
+                if let Err(error) = self.delete_log_settled(id).await {
+                    outcome = Err(failure_with_details(
+                        "session/delete-failed",
+                        error,
+                        json!({ "sessionId": id.as_str() }),
+                    ));
+                    break;
+                }
+                #[cfg(unix)]
+                claude_conversations.extend(conversations);
+                #[cfg(unix)]
+                if let Some(chats) = &self.claude_chats {
+                    chats.forget_context(id.as_str()).await;
+                }
+                let workspace_id = WorkspaceSessionId::from(id.as_str());
+                self.catalog.remove(&workspace_id);
+                self.session_cwds
+                    .lock()
+                    .expect("terminal session cwd map poisoned")
+                    .remove(id.as_str());
+                self.session_event_objects
+                    .lock()
+                    .expect("poisoned")
+                    .remove(id.as_str());
+                if !deleted.contains(&workspace_id) {
+                    deleted.push(workspace_id);
+                }
+            }
+            if outcome.is_err() {
+                break;
+            }
+        }
+        #[cfg(unix)]
+        if let Some(chats) = self.claude_chats.clone() {
+            tokio::spawn(async move { chats.forget(open_claude, claude_conversations).await });
+        }
+        if deleted.is_empty() && root_log_missing {
+            deleted.push(WorkspaceSessionId::from(session_id));
+        }
+        let changed = self
+            .workspace
+            .forget_sessions(&deleted)
+            .await
+            .map_err(workspace_command_failure)?;
+        let deleted_ids = deleted
+            .iter()
+            .map(|id| id.as_str().to_owned())
+            .collect::<Vec<_>>();
+        self.purge_session_data(&deleted_ids).await;
+        if outcome.is_ok() {
+            if let Err(error) = self.trash.remove(&[session_id.to_owned()]) {
+                tracing::warn!("removing purged session \"{session_id}\" from the trash failed: {error}");
+            }
+        }
+        for workspace in &changed {
+            self.emit_workspace_upsert(workspace);
+        }
+        self.emit_archive_pin();
+        for id in &deleted_ids {
+            if let Err(error) = self.emit_host_event("api-session/removed", vec![json!(id)]) {
+                tracing::warn!("api-session/removed listener failed: {error}");
+            }
+        }
+        outcome?;
+        encode(json!({ "deletedSessionIds": deleted_ids }))
+    }
+
+    /// Delete one session log, waiting out a write handle that is still
+    /// closing, and delete it again if a late write recreated it.
+    async fn delete_log_settled(&self, id: &CoreSessionId) -> Result<(), String> {
+        const ATTEMPTS: u32 = 6;
+        let mut delay = Duration::from_millis(50);
+        for attempt in 1..=ATTEMPTS {
+            match self.persistence.delete_session(id).await {
+                Ok(_) => {
+                    // A write admitted before the stop can land after the
+                    // directory is removed; settle once, then check.
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    match self.persistence.has_stored_jsonl(id).await {
+                        Ok(false) => return Ok(()),
+                        Ok(true) if attempt < ATTEMPTS => {}
+                        Ok(true) => return Err(format!("session \"{id}\" was written again after deletion")),
+                        Err(error) => return Err(error.to_string()),
+                    }
+                }
+                Err(dsh_session_session_persistence::SessionPersistenceError::AlreadyOwned { .. })
+                    if attempt < ATTEMPTS => {}
+                Err(error) => return Err(error.to_string()),
+            }
+            tokio::time::sleep(delay).await;
+            delay = (delay * 2).min(Duration::from_secs(1));
+        }
+        Err(format!("session \"{id}\" is still being written"))
+    }
+
+    /// `session/purgeMany`: [`Self::session_purge`] for each id in order. An id
+    /// already removed as an earlier session's subagent counts as deleted.
+    /// `deleted` lists the requested ids that are gone, `deletedSessionIds`
+    /// every removed session, subagents included, and `failed` each refused id.
+    async fn session_purge_many(
+        &self,
+        request: SessionDeleteManyRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let mut deleted = Vec::new();
+        let mut removed: Vec<String> = Vec::new();
+        let mut failed = Vec::new();
+        for session_id in request.session_ids {
+            if removed.contains(&session_id) {
+                deleted.push(session_id);
+                continue;
+            }
+            match self.purge_one(&session_id).await {
+                Ok(value) => {
+                    if let Some(ids) = value["deletedSessionIds"].as_array() {
+                        removed.extend(ids.iter().filter_map(Value::as_str).map(str::to_owned));
+                    }
+                    deleted.push(session_id);
+                }
+                Err(error) => failed.push(json!({
+                    "sessionId": session_id,
+                    "code": error.code,
+                    "message": error.message,
+                })),
+            }
+        }
+        self.sweep_attachments().await;
+        encode(json!({
+            "deleted": deleted,
+            "deletedSessionIds": removed,
+            "failed": failed,
+        }))
+    }
+
+    /// Purge every trashed session trashed `trash_retention_days` or more
+    /// before `now_ms`; returns the purged ids. Failures are logged and the
+    /// session stays trashed for the next run.
+    pub async fn purge_expired_trash(&self, now_ms: i64) -> Vec<String> {
+        let mut purged = Vec::new();
+        for id in self.trash.expired(now_ms, self.settings.trash_retention_days(self.trash_retention_days)) {
+            match self.purge_one(&id).await {
+                Ok(_) => purged.push(id),
+                Err(error) => tracing::warn!("auto-purging trashed session \"{id}\" failed: {}", error.message),
+            }
+        }
+        self.sweep_attachments().await;
+        purged
+    }
+
+    /// Remove the data other stores keep for the purged `ids`.
+    ///
+    /// Plan, todo and goal state are folded from the session log, jobs are
+    /// owned by the disposed live agent and the sidebar sets are updated by
+    /// the caller, so this covers the stores that outlive the log: schedule
+    /// rows, spilled tool output and live terminals. Failures are logged; the
+    /// log is already gone and a leftover is swept by its own store's cleanup.
+    async fn purge_session_data(&self, ids: &[String]) {
+        let spill = self.spill.lock().expect("spill cell poisoned").clone();
+        if !ids.is_empty()
+            && let Err(error) = self.purge_session_tasks(ids).await
+        {
+            tracing::warn!("removing the schedule rows of the purged sessions failed: {error}");
+        }
+        for id in ids {
+            self.chat_texts.forget(id);
+            if let Some(spill) = &spill {
+                if let Err(error) = spill.purge_session(id).await {
+                    tracing::warn!("removing the spill files of purged session \"{id}\" failed: {error}");
+                }
+            }
+            for terminal in self.terminals.list(id) {
+                if let Err(error) = self.terminals.close(id, &terminal.id).await {
+                    tracing::warn!("closing terminal of purged session \"{id}\" failed: {error}");
+                }
+            }
+        }
+    }
+
+    /// `session/trashList`: trashed sessions, newest first, with the summary
+    /// row the sidebar uses for titles, the owning workspace and the days kept.
+    async fn session_trash_list(&self) -> Result<Value, RemoteFailure> {
+        let rows = self.summary_rows(true).await?;
+        let mut items = Vec::new();
+        for entry in self.trash.list() {
+            let Some(row) = rows
+                .iter()
+                .find(|row| row.session_id.as_str() == entry.session_id)
+            else {
+                continue;
+            };
+            let owner = self.workspace.list().into_iter().find(|workspace| {
+                workspace
+                    .session_ids()
+                    .iter()
+                    .any(|id| id.as_str() == entry.session_id)
+            });
+            items.push(json!({
+                "sessionId": entry.session_id,
+                "trashedAtMs": entry.trashed_at_ms,
+                "workspaceId": owner.as_ref().map(|workspace| workspace.id.as_str().to_owned()),
+                "workspaceTitle": owner.as_ref().map(|workspace| workspace.title()),
+                "workspacePath": owner.as_ref().map(|workspace| workspace.path()),
+                "summary": row,
+            }));
+        }
+        encode(json!({
+            "items": items,
+            "retentionDays": self.settings.trash_retention_days(self.trash_retention_days),
+            "nowMs": now_ms(),
+        }))
+    }
+
     /// `session/selectModel` through the oracle command plane. Validation,
     /// durable `model/selection` admission, and background default persistence
     /// all remain in the Session command controller; this adapter only carries
@@ -5809,6 +8894,7 @@ impl BrowserBackend {
         &self,
         request: SessionSelectModelRequest,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -5816,6 +8902,10 @@ impl BrowserBackend {
             ));
         };
         let session_id = request.session_id.as_str().to_owned();
+        #[cfg(unix)]
+        if self.claude_chats.is_some() {
+            self.keep_program(&session_id, request.provider.as_str()).await?;
+        }
         let value = serving
             .select_model(request)
             .await
@@ -5829,6 +8919,7 @@ impl BrowserBackend {
         request: SessionPromptRequest,
         invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         if let Some(serving) = self.command_serving() {
             // The command plane carries no cancellation token of its own, so
             // the carrier signal propagates as the admission-time cancellation
@@ -5926,6 +9017,16 @@ impl BrowserBackend {
     }
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
+        let accepted = self.cancel_turn(session_id.clone()).await?;
+        // Claude can work without a turn, which nothing else ends.
+        #[cfg(unix)]
+        if let Some(chats) = &self.claude_chats {
+            chats.stop(&session_id);
+        }
+        Ok(accepted)
+    }
+
+    async fn cancel_turn(&self, session_id: String) -> Result<Value, RemoteFailure> {
         if let Some(serving) = self.command_serving() {
             let value = serving
                 .cancel(
@@ -5938,8 +9039,8 @@ impl BrowserBackend {
         }
         self.read_session(&session_id).await?;
         let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) else {
-            return Err(failure(
-                "session/not-found",
+            return Err(session_not_found(
+                &session_id,
                 format!("session \"{session_id}\" not found (not attached)"),
             ));
         };
@@ -5950,9 +9051,125 @@ impl BrowserBackend {
         encode(json!({"accepted": true}))
     }
 
+    /// `subagents/prompt`: a person's message to one child, delivered through
+    /// its live tree. The root conversation is activated when it is not live.
+    async fn subagent_prompt(
+        &self,
+        request: SubagentPromptRequest,
+    ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.child_session_id.as_str()).await?;
+        use dsh_api_session_controller::units::u002::commands::AttachmentFacade as _;
+        use dsh_api_session_controller::units::u003::wire::{PromptContentPart, PromptMode};
+        let child_id = request.child_session_id.as_str();
+        let child_failure = |code: &str, message: String| {
+            failure_with_details(code, message, json!({ "childSessionId": child_id }))
+        };
+        let mut content = Vec::with_capacity(request.content.len());
+        for part in &request.content {
+            if matches!(part, PromptContentPart::File { .. }) {
+                return Err(failure_with_details(
+                    "subagent/attachment-invalid",
+                    "a message to a subagent takes images, not other files",
+                    json!({ "reason": "FILE_NOT_STAGED" }),
+                ));
+            }
+            content.push(encode(part)?);
+        }
+        if request.content.iter().all(|part| {
+            matches!(part, PromptContentPart::Text { text } if text.trim().is_empty())
+        }) {
+            return Err(bad_request("a subagent prompt needs content"));
+        }
+        let mut source = json!({ "kind": "user", "rpcId": request.request_id.as_str() });
+        if let Some(value) = &request.client_time_zone {
+            let Some(zone) = canonical_client_time_zone(value) else {
+                return Err(failure_with_details(
+                    "subagent/invalid-time-zone",
+                    "clientTimeZone must be UTC or a valid IANA Area/Location name",
+                    json!({ "value": value }),
+                ));
+            };
+            source["clientTimeZone"] = json!(zone);
+        }
+        let Some(service) = self.settings.subagents() else {
+            return Err(child_failure(
+                "subagent/delivery-unavailable",
+                "this host runs no subagents".to_owned(),
+            ));
+        };
+        let mut root = child_id.to_owned();
+        loop {
+            let (header, _) = self
+                .read_session(&root)
+                .await
+                .map_err(|error| child_failure("subagent/unauthorized", error.message))?;
+            match header.parent_session.filter(|_| header.origin == Some(CoreOrigin::Subagent)) {
+                Some(parent) => root = parent.to_string(),
+                None => break,
+            }
+        }
+        if root == child_id {
+            return Err(child_failure(
+                "subagent/unauthorized",
+                "the session is not a subagent".to_owned(),
+            ));
+        }
+        self.agent_host
+            .resolve_agent(&root)
+            .await
+            .map_err(|error| child_failure("subagent/delivery-unavailable", error.to_string()))?;
+        self.forward_live_session_events(&root);
+        let content = self
+            .attachments
+            .admit_prompt_content(content)
+            .await
+            .map_err(|error| {
+                failure_with_details(
+                    "subagent/attachment-invalid",
+                    error.message,
+                    json!({ "reason": error.code }),
+                )
+            })?;
+        let message_id = service
+            .prompt_child(
+                child_id,
+                Value::Array(content),
+                source,
+                request.delivery == PromptMode::Steer,
+            )
+            .await
+            .map_err(|error| match error {
+                SubagentPromptError::NotResumable => child_failure(
+                    "subagent/not-resumable",
+                    "the subagent cannot be continued".to_owned(),
+                ),
+                SubagentPromptError::Unauthorized => child_failure(
+                    "subagent/unauthorized",
+                    "the subagent does not belong to a live conversation".to_owned(),
+                ),
+                SubagentPromptError::Unavailable(reason) => {
+                    child_failure("subagent/delivery-unavailable", reason)
+                }
+            })?;
+        self.forward_live_session_events(child_id);
+        encode(json!({ "messageId": message_id }))
+    }
+
+    /// `subagents/interruptByUser`: stop a child's current turn. A child that
+    /// is absent or idle needs no work.
+    fn subagent_interrupt(&self, child_id: &str) -> Result<Value, RemoteFailure> {
+        if let Some(service) = self.settings.subagents() {
+            service
+                .interrupt_child(child_id)
+                .map_err(|error| failure("gateway/internal", error))?;
+        }
+        encode(json!({ "accepted": true }))
+    }
+
     /// `session/fork` through the serving adapter. Without an installed command
     /// plane the endpoint fails loudly rather than fabricating a forked log.
     async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -5983,6 +9200,7 @@ impl BrowserBackend {
         &self,
         request: SessionUpdateQueueRequest,
     ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
         let Some(serving) = self.command_serving() else {
             return Err(failure(
                 "session/agent-unavailable",
@@ -6000,20 +9218,24 @@ impl BrowserBackend {
         &self,
         request: SessionFollowRequest,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
-        let session_id = match request.address {
-            SessionAddress::Session { session_id } => session_id,
-            SessionAddress::Subagent { .. } => {
-                return Err(failure(
-                    "session/unavailable",
-                    "subagent follow is not composed by the Rust browser backend yet",
-                ));
-            }
+        let session_id = match &request.address {
+            SessionAddress::Session { session_id } => session_id.clone(),
+            SessionAddress::Subagent {
+                child_session_id, ..
+            } => child_session_id.clone(),
         };
+        let is_child = matches!(request.address, SessionAddress::Subagent { .. });
         // Oracle opening order (`WebController.follow`): the committed-event
         // subscription and the assistant-stream binding both exist before the
         // opening read, so nothing committed or streamed in between is lost.
         let mut receiver = self.session_events.subscribe();
-        if request.activate == Some(true) {
+        // Counted before the resolve, so an idle unload re-checks and skips it.
+        let follower = self.chat_residency.follow(session_id.as_str());
+        // A child comes back through a prompt to its parent's tree, never here.
+        if request.activate == Some(true) && !is_child {
+            // The claim orders this resume after an unload in progress and
+            // against a concurrent resume of the same chat by the worker.
+            let _claim = self.session_agents.hold_claim(session_id.as_str()).await;
             self.agent_host
                 .resolve_agent(session_id.as_str())
                 .await
@@ -6034,20 +9256,54 @@ impl BrowserBackend {
         let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
             (agent.header(), agent.events())
         } else {
-            self.read_session(session_id.as_str()).await?
+            self.read_session(session_id.as_str())
+                .await
+                .map_err(|error| {
+                    if is_child && error.code == "session/not-found" {
+                        session_page_not_found(&request.address)
+                    } else {
+                        error
+                    }
+                })?
         };
         let cursor = events
             .last()
             .map(|event| event.seq.get() as i64)
             .unwrap_or(-1);
         let events = Arc::new(events);
-        let projections =
+        let mut projections =
             self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
-        let records = events
-            .iter()
+        if is_child {
+            validate_history_address(
+                &request.address,
+                &header,
+                find_inherited_event_count(&events).get() as usize,
+                Some(&projections.values),
+            )?;
+        }
+        self.join_plugin_projections(session_id.as_str(), &mut projections).await;
+        // Oracle `resolveHistoryRequest`: the opening snapshot is the newest
+        // history page under the request's message budget and turn window.
+        let (page_events, has_more) = paginate_session_history(
+            &events,
+            None,
+            request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES),
+            cursor,
+            request.turn_window.as_ref(),
+        );
+        let compact_durable_streams = request.compact_durable_streams == Some(true);
+        let records = page_events
+            .into_iter()
             .map(
                 |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
-                    event: wire_event(event),
+                    event: {
+                        let event = wire_event(event);
+                        if compact_durable_streams {
+                            event.compact_durable_stream()
+                        } else {
+                            event
+                        }
+                    },
                 },
             )
             .collect::<Vec<_>>();
@@ -6061,12 +9317,14 @@ impl BrowserBackend {
             header: wire_header(&header),
             cursor,
             records,
-            has_more: false,
+            has_more,
             projections,
             assistant_stream,
         };
         let session_key = session_id.as_str().to_owned();
         Ok(stream! {
+            // Keeps the chat loaded until the stream is dropped.
+            let _follower = follower;
             yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
             // Dropping the stream cancels the binding signal, completing the
             // hub's cancellation watcher instead of leaking it per connection.
@@ -6088,14 +9346,27 @@ impl BrowserBackend {
                 AssistantClosed,
                 Closed,
             }
-            // Events drained past a settlement point wait here; being older
-            // than anything that can still arrive, they always flush first.
-            let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
+            use dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame as Frame;
+            let event_frame = |event: dsh_api_session_controller::units::u003::wire::SessionWireEvent| {
+                let event = if compact_durable_streams { event.compact_durable_stream() } else { event };
+                Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)))
+            };
+            let assistant_frame = |frame: Frame| {
+                Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame }).unwrap_or(Value::Null)))
+            };
+            // Events and frames arrive on two channels, the original has one
+            // queue. A frame names the event it follows, so they are joined by
+            // position and never by which channel was read first: a page stops
+            // following the chat when an answer's end comes after a later event.
+            let mut stashed_assistant: Option<dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry> = None;
+            let mut delivered = cursor;
+            // The attempt being streamed, and whether its settlement was delivered
+            // while its end is still to come.
+            let (mut streaming, mut settling) = (false, false);
             loop {
-                while let Some(pending) = pending_events.pop_front() {
-                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
-                }
-                let selected = tokio::select! {
+                let selected = if let Some(entry) = stashed_assistant.take() {
+                    Follow::Assistant(entry)
+                } else { tokio::select! {
                     received = receiver.recv() => {
                         match received {
                             Ok((id, event)) => Follow::Event(id, event),
@@ -6114,67 +9385,58 @@ impl BrowserBackend {
                             None => Follow::AssistantClosed,
                         }
                     }
-                };
+                } };
                 match selected {
                     Follow::Event(id, event) => {
                         if id != session_key || event.seq <= cursor {
                             continue;
                         }
-                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
-                    }
-                    Follow::Assistant(entry) => {
-                        // A terminal frame is published only after its durable
-                        // settlement commit returns, and both sends are
-                        // synchronous in the one producer task, so the committed
-                        // event is already buffered in the broadcast channel
-                        // whenever the end frame exists. Draining up to that
-                        // settlement seq first preserves the oracle's
-                        // single-queue commit-before-end invariant across the
-                        // two transport channels; anything newer stays pending.
-                        let settlement_seq = match &entry.frame {
-                            dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
-                                outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
-                                ..
-                            } => Some(*seq),
-                            _ => None,
-                        };
-                        if let Some(settlement_seq) = settlement_seq {
-                            let mut lagged = false;
-                            let mut settled = false;
-                            while !settled {
-                                match receiver.try_recv() {
-                                    Ok((id, event)) => {
-                                        if id == session_key && event.seq <= cursor {
-                                            settled = event.seq == settlement_seq;
-                                            continue;
-                                        }
-                                        if id != session_key {
-                                            continue;
-                                        }
-                                        settled = event.seq == settlement_seq;
-                                        pending_events.push_back(event);
-                                    }
-                                    Err(broadcast::error::TryRecvError::Empty) => break,
-                                    Err(broadcast::error::TryRecvError::Lagged(_)) => {
-                                        lagged = true;
-                                        break;
-                                    }
-                                    Err(broadcast::error::TryRecvError::Closed) => break,
+                        if let Some(listener) = listener.filter(|_| assistant_open) {
+                            while stashed_assistant.is_none() {
+                                // The end follows its settlement at once, but another
+                                // task can commit an event in between.
+                                let entry = if settling {
+                                    tokio::time::timeout(ASSISTANT_END_WAIT, listener.next()).await.ok().flatten()
+                                } else {
+                                    listener.try_next()
+                                };
+                                let Some(entry) = entry else { break };
+                                if entry.after_seq < event.seq {
+                                    streaming = !matches!(entry.frame, Frame::End { .. });
+                                    settling &= streaming;
+                                    yield assistant_frame(entry.frame);
+                                } else {
+                                    stashed_assistant = Some(entry);
                                 }
-                            }
-                            if lagged {
-                                yield Err(failure("gateway/internal", "session follow stream lagged"));
-                                break;
-                            }
-                            while let Some(front) = pending_events.front() {
-                                if front.seq > settlement_seq {
-                                    break;
-                                }
-                                let event = pending_events.pop_front().expect("front exists");
-                                yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
                             }
                         }
-                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
+                        delivered = event.seq;
+                        settling = streaming && matches!(event.event_type.as_str(), "assistant/message" | "assistant/attempt");
+                        yield event_frame(event);
+                    }
+                    Follow::Assistant(entry) => {
+                        let mut lagged = false;
+                        while delivered < entry.after_seq {
+                            match receiver.try_recv() {
+                                Ok((id, event)) if id == session_key && event.seq > cursor => {
+                                    delivered = event.seq;
+                                    yield event_frame(event);
+                                }
+                                Ok(_) => {}
+                                Err(broadcast::error::TryRecvError::Lagged(_)) => {
+                                    lagged = true;
+                                    break;
+                                }
+                                Err(_) => break,
+                            }
+                        }
+                        if lagged {
+                            yield Err(failure("gateway/internal", "session follow stream lagged"));
+                            break;
+                        }
+                        streaming = !matches!(entry.frame, Frame::End { .. });
+                        settling &= streaming;
+                        yield assistant_frame(entry.frame);
                     }
                     Follow::AssistantClosed => {
                         assistant_open = false;
@@ -6187,6 +9449,557 @@ impl BrowserBackend {
                 }
             }
         }.boxed())
+    }
+
+    /// Expose the cold Session list/projections/rename surface as the
+    /// late-bound backend consumed by the `sessionController` worker bridge.
+    ///
+    /// The adapter is intentionally a trait object: `dsh-boot-app-boot` owns
+    /// the bridge abstraction and cannot depend back on this concrete backend.
+    /// Call this on a cloned `Arc`; the underlying backend remains shared by
+    /// the gateway and every other host surface.
+    pub fn session_controller_backend(self: Arc<Self>) -> Arc<dyn SessionControllerBackend> {
+        Arc::new(BrowserSessionControllerBackend { backend: self })
+    }
+}
+
+/// [`BrowserBackend`] adapter behind the boot crate's narrow
+/// `sessionController` bridge trait. Keeping this glue in `dsh-app-web` is
+/// what avoids a circular dependency back into the boot crate.
+struct BrowserSessionControllerBackend {
+    backend: Arc<BrowserBackend>,
+}
+
+#[async_trait]
+impl SessionControllerBackend for BrowserSessionControllerBackend {
+    async fn list(&self) -> Result<Value, String> {
+        self.backend
+            .session_list()
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
+        self.backend
+            .session_projections(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
+        self.backend
+            .session_rename(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn prompt(&self, request: SessionPromptRequest) -> Result<Value, String> {
+        // Worker calls carry no gateway invocation; the oracle records the
+        // caller principal only when it differs from the owner, and no worker
+        // identity crosses this transport, so `None` is the faithful value.
+        self.backend
+            .session_prompt(request, None)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn cancel(&self, request: SessionCancelRequest) -> Result<Value, String> {
+        self.backend
+            .session_cancel(request.session_id.as_str().to_owned())
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn fork(&self, request: SessionForkRequest) -> Result<Value, String> {
+        self.backend
+            .session_fork(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
+        self.backend
+            .session_create(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
+        self.backend
+            .session_select_model(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn search(&self, request: SessionSearchRequest) -> Result<Value, String> {
+        self.backend
+            .session_search(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn attachment(&self, request: SessionAttachmentRequest) -> Result<Value, String> {
+        self.backend
+            .session_attachment(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn update_queue(&self, request: SessionUpdateQueueRequest) -> Result<Value, String> {
+        self.backend
+            .session_update_queue(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn page(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend
+            .session_events(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn events(&self, request: SessionPageRequest) -> Result<Value, String> {
+        self.backend
+            .session_events(request)
+            .await
+            .map_err(remote_failure_text)
+    }
+
+    async fn model_catalog(&self) -> Result<Value, String> {
+        let default = self.backend.default_model_service.current_model();
+        encode(build_model_catalog(self.backend.model_registry.as_ref(), &default).await)
+            .map_err(remote_failure_text)
+    }
+
+    async fn initialize_default_model(&self) -> Result<Value, String> {
+        // The oracle keeps the existing default when any non-account provider
+        // has a configured API key, otherwise it saves the first available
+        // deepseek-account catalog model as the selection.
+        let settings_facade = BridgeSettingsFacade {
+            state: self.backend.settings.state.clone(),
+        };
+        let credentials_facade = BridgeCredentialsFacade {
+            provider: self.backend.credentials.provider.clone(),
+        };
+        let configurable: Vec<ConfigurableProviderSettings> = self
+            .backend
+            .profile_llm
+            .as_ref()
+            .map(|llm| {
+                llm.list_configurable_providers()
+                    .iter()
+                    .map(|row| ConfigurableProviderSettings {
+                        provider: row.provider.clone(),
+                        settings_ns: row.settings_ns.clone(),
+                        settings_path: row.settings_path.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let keyed = has_provider_api_key(
+            Some(&settings_facade),
+            Some(&credentials_facade),
+            &configurable,
+        )
+        .await
+        .map_err(|error| remote_error_text(&error))?;
+        if keyed {
+            return Ok(Value::Null);
+        }
+        let default = self.backend.default_model_service.current_model();
+        let catalog = build_model_catalog(self.backend.model_registry.as_ref(), &default).await;
+        let provider = "deepseek-account";
+        let model = catalog
+            .groups
+            .iter()
+            .find(|group| group.id == provider)
+            .and_then(|group| group.models.first())
+            .ok_or_else(|| {
+                remote_error_text(&dsh_api_session_controller::units::u002::error::RemoteError::new(
+                    "session/provider-models-unavailable",
+                    format!("provider \"{provider}\" has no available models"),
+                    serde_json::json!({ "provider": provider }),
+                ))
+            })?;
+        let selection = dsh_api_session_controller::units::u002::wire::ModelSelection {
+            provider: provider.to_owned(),
+            model: model.id.clone(),
+            reasoning_effort: model
+                .reasoning
+                .as_ref()
+                .and_then(|reasoning| reasoning.default_effort.clone()),
+        };
+        dsh_api_session_controller::units::u002::commands::AgentDefaultModelFacade::save_selection(
+            self.backend.default_model_service.as_ref(),
+            selection,
+        )
+        .await
+            .map_err(|message| {
+                remote_error_text(&dsh_api_session_controller::units::u002::error::RemoteError::new(
+                    "gateway/internal",
+                    message,
+                    serde_json::json!({}),
+                ))
+            })?;
+        Ok(Value::Null)
+    }
+
+    async fn resolve_agent(&self, session_id: String) -> Result<Value, String> {
+        match self.backend.session_agents.resolve_agent(&session_id).await {
+            Ok(_facade) => {
+                self.backend.forward_live_session_events(&session_id);
+                let core_id = CoreSessionId::from(session_id.as_str());
+                match self.backend.agent_host.live_registry().get(&core_id) {
+                    Some(agent) => {
+                        // The oracle hands the caller the live Agent with its
+                        // complete in-memory log; the worker mirror is bare
+                        // unless the events travel with the resolution. They
+                        // serialize exactly as the pre-step invocation suffix,
+                        // which the mirror already reconciles by sequence.
+                        let events: Vec<Value> = agent
+                            .events()
+                            .iter()
+                            .filter_map(|event| serde_json::to_value(event).ok())
+                            .collect();
+                        Ok(serde_json::json!({
+                            "agent": dsh_boot_app_boot::units::u093a::agent_plane_bridge::agent_facts(&agent),
+                            "events": events,
+                        }))
+                    }
+                    None => Err(serde_json::json!({
+                        "code": "gateway/internal",
+                        "message": "resolved agent is absent from the live registry",
+                        "data": {},
+                    })
+                    .to_string()),
+                }
+            }
+            Err(error) => Ok(serde_json::json!({ "error": error })),
+        }
+    }
+
+    async fn state(&self, request: SessionStateRequest) -> Result<Value, String> {
+        let invalidations = self.backend.state_invalidation_hub().subscribe();
+        let runtime = crate::session_state::BackendStateRuntime::new(&self.backend, invalidations);
+        let controller =
+            dsh_api_session_controller::units::u002::state::StateController::new(runtime);
+        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+        controller
+            .state(request.session_id.as_str(), &cancel)
+            .await
+            .map_err(|error| {
+                serde_json::json!({
+                    "code": error.code,
+                    "message": error.message,
+                    "data": error.details,
+                })
+                .to_string()
+            })
+            .and_then(|state| {
+                serde_json::to_value(state).map_err(|error| error.to_string())
+            })
+    }
+
+    async fn wait(&self, request: SessionWaitRequest) -> Result<Value, String> {
+        let invalidations = self.backend.state_invalidation_hub().subscribe();
+        let runtime = crate::session_state::BackendStateRuntime::new(&self.backend, invalidations);
+        let controller =
+            dsh_api_session_controller::units::u002::state::StateController::new(runtime);
+        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+        controller
+            .wait(
+                request.session_id.as_str(),
+                request.timeout_ms,
+                request.after_seq,
+                request.max_messages,
+                &cancel,
+            )
+            .await
+            .map_err(|error| {
+                serde_json::json!({
+                    "code": error.code,
+                    "message": error.message,
+                    "data": error.details,
+                })
+                .to_string()
+            })
+            .and_then(|value| {
+                serde_json::to_value(value).map_err(|error| error.to_string())
+            })
+    }
+
+    async fn open_stream(
+        &self,
+        operation: &str,
+        request: Value,
+        sink: dsh_boot_app_boot::units::u093a::session_controller_bridge::StreamSink,
+    ) -> Result<(), String> {
+        let stream = self.frames(operation, request).await?;
+        let close = sink.close_token();
+        tokio::spawn(async move {
+            tokio::pin!(stream);
+            loop {
+                tokio::select! {
+                    _ = close.cancelled() => break,
+                    item = stream.next() => {
+                        match item {
+                            Some(Ok(Some(frame))) => sink.push(frame),
+                            Some(Ok(None)) => {}
+                            Some(Err(failure)) => {
+                                sink.error(remote_failure_text(failure));
+                                return;
+                            }
+                            None => {
+                                sink.end();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        Ok(())
+    }
+}
+
+impl BrowserSessionControllerBackend {
+    async fn frames(
+        &self,
+        operation: &str,
+        request: Value,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, String> {
+        Ok(match operation {
+            "follow" => {
+                let request: SessionFollowRequest = serde_json::from_value(request)
+                    .map_err(|error| format!("invalid follow request: {error}"))?;
+                self.backend
+                    .session_follow_stream(request)
+                    .await
+                    .map_err(remote_failure_text)?
+            }
+            "searchStream" => {
+                let request = serde_json::from_value(request)
+                    .map_err(|error| format!("invalid searchStream request: {error}"))?;
+                self.backend.session_search_stream(request).map_err(remote_failure_text)?
+            }
+            "control" => self
+                .backend
+                .session_control_stream()
+                .await
+                .map_err(remote_failure_text)?,
+            "observeEvent" => {
+                let request: dsh_api_session_controller::units::u003::wire::SessionObserveEventRequest =
+                    serde_json::from_value(request)
+                        .map_err(|error| format!("invalid observeEvent request: {error}"))?;
+                let session_id = match &request.address {
+                    SessionAddress::Session { session_id } => session_id.as_str().to_owned(),
+                    SessionAddress::Subagent { child_session_id, .. } => {
+                        child_session_id.as_str().to_owned()
+                    }
+                };
+                self.backend.forward_live_session_events(&session_id);
+                let mut receiver = self.backend.session_events.subscribe();
+                stream! {
+                    yield Ok(Some(serde_json::to_value(
+                        dsh_api_session_controller::units::u003::wire::SessionEventFrame::Ready,
+                    ).unwrap_or(Value::Null)));
+                    loop {
+                        match receiver.recv().await {
+                            Ok((id, event)) => {
+                                if id == session_id {
+                                    yield Ok(Some(serde_json::to_value(
+                                        dsh_api_session_controller::units::u003::wire::SessionEventFrame::Event { event },
+                                    ).unwrap_or(Value::Null)));
+                                }
+                            }
+                            Err(broadcast::error::RecvError::Lagged(_)) => {
+                                yield Err(failure("gateway/internal", "session event stream lagged"));
+                                break;
+                            }
+                            Err(broadcast::error::RecvError::Closed) => break,
+                        }
+                    }
+                }
+                .boxed()
+            }
+            "observeState" => {
+                let request: SessionStateRequest = serde_json::from_value(request)
+                    .map_err(|error| format!("invalid observeState request: {error}"))?;
+                let backend = self.backend.clone();
+                stream! {
+                    let session_id = request.session_id.as_str().to_owned();
+                    let mut receiver = backend.state_invalidation_hub().subscribe();
+                    // The oracle yields the current state first, then one complete
+                    // replacement per invalidation of this Session.
+                    loop {
+                        let runtime = crate::session_state::BackendStateRuntime::new(
+                            &backend,
+                            backend.state_invalidation_hub().subscribe(),
+                        );
+                        let cancel = dsh_api_session_controller::units::u002::lifecycle::CancellationToken::new();
+                        match dsh_api_session_controller::units::u002::state::SessionStateRuntime::read_state(&runtime, session_id.as_str(), &cancel).await {
+                            Ok(state) => yield Ok(Some(serde_json::to_value(state).unwrap_or(Value::Null))),
+                            Err(error) => {
+                                yield Err(RemoteFailure {
+                                    code: error.code.clone(),
+                                    message: error.message.clone(),
+                                    details: match &error.details {
+                                        Value::Object(entries) => entries.clone(),
+                                        _ => Default::default(),
+                                    },
+                                });
+                                break;
+                            }
+                        }
+                        loop {
+                            match receiver.recv().await {
+                                Ok(id) => {
+                                    if id == session_id { break; }
+                                }
+                                Err(broadcast::error::RecvError::Lagged(_)) => {
+                                    // A lagged observer lost invalidations; re-read
+                                    // immediately so no replacement is skipped.
+                                    break;
+                                }
+                                Err(broadcast::error::RecvError::Closed) => return,
+                            }
+                        }
+                    }
+                }
+                .boxed()
+            }
+            other => {
+                return Err(format!(
+                    "sessionController stream operation {other} is not yet composed"
+                ))
+            }
+        })
+    }
+}
+
+/// Coded failures cross the worker bridge as a JSON envelope so the worker
+/// can rebuild an `Error` carrying the oracle's `code` and `data`, exactly as
+/// a `RemoteError` behaves in the oracle's in-process service calls.
+/// `SettingsFacade` over the backend's JSON settings state; secrets are never
+/// read because the provider scan only inspects `apiKeyEnv` references, exactly
+/// like the oracle's redacted read.
+struct BridgeSettingsFacade {
+    state: Arc<SyncMutex<Value>>,
+}
+
+impl SettingsFacade for BridgeSettingsFacade {
+    fn describe_redacted(&self) -> Vec<(String, Value)> {
+        self.state
+            .lock()
+            .expect("settings state poisoned")
+            .as_object()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// `CredentialsFacade` over the local credential provider store.
+struct BridgeCredentialsFacade {
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+#[async_trait]
+impl CredentialsFacade for BridgeCredentialsFacade {
+    async fn configured(&self, credential_ref: &str) -> bool {
+        let Ok(reference) = CredentialRef::new(credential_ref) else {
+            return false;
+        };
+        usable_credential(&self.provider, &reference)
+            .await
+            .is_ok_and(|info| info.configured)
+    }
+}
+
+/// Encode a u002 `RemoteError` in the same worker-codable envelope the
+/// `RemoteFailure` path uses.
+fn remote_error_text(error: &dsh_api_session_controller::units::u002::error::RemoteError) -> String {
+    serde_json::json!({
+        "code": error.code,
+        "message": error.message,
+        "data": error.details,
+    })
+    .to_string()
+}
+
+/// Inverse of [`remote_failure_text`]; other text is an internal failure.
+fn remote_failure_from_text(text: &str) -> RemoteFailure {
+    match serde_json::from_str::<Value>(text) {
+        Ok(error) if error["code"].is_string() && error["message"].is_string() => failure_with_details(
+            error["code"].as_str().unwrap_or_default(),
+            error["message"].as_str().unwrap_or_default().to_owned(),
+            error["data"].clone(),
+        ),
+        _ => internal(text.to_owned()),
+    }
+}
+
+fn remote_failure_text(error: RemoteFailure) -> String {
+    serde_json::json!({
+        "code": error.code,
+        "message": error.message,
+        "data": Value::Object(error.details),
+    })
+    .to_string()
+}
+
+/// Running work and client events the account service reaches through the backend.
+struct WebAccountTasks(std::sync::Weak<BrowserBackend>);
+
+impl WebAccountTasks {
+    /// Running agents whose latest request used the account route.
+    fn account_agents(&self) -> Vec<Arc<dsh_core_agent::Agent>> {
+        let Some(backend) = self.0.upgrade() else {
+            return Vec::new();
+        };
+        backend
+            .runtime
+            .agents()
+            .list()
+            .into_iter()
+            .filter(|agent| {
+                agent.status() == dsh_core_agent::units::u031b::AgentRuntimeStatus::Running
+                    && agent.session().request_context().ok().flatten().is_some_and(
+                        // The account model route's provider id.
+                        |context| context.provider == "deepseek-account",
+                    )
+            })
+            .collect()
+    }
+}
+
+impl crate::account_backend::AccountTasks for WebAccountTasks {
+    fn running(&self) -> bool {
+        !self.account_agents().is_empty()
+    }
+
+    fn cancel(&self) {
+        for agent in self.account_agents() {
+            let cause = dsh_core_agent::CancelCause::Hook {
+                reason: "deepseek-account/signed-out".into(),
+            };
+            let _ = agent.cancel(cause, true);
+        }
+        // For plugins only: it is not among the events clients receive.
+        if let Some(backend) = self.0.upgrade() {
+            let _ = backend.emit_host_event("deepseek-account/signed-out", Vec::new());
+        }
+    }
+
+    fn session_expired(&self) {
+        if let Some(backend) = self.0.upgrade() {
+            let _ = backend.emit_host_event("deepseek-account/session-expired", Vec::new());
+        }
     }
 }
 
@@ -6379,7 +10192,7 @@ pub async fn compose_dispatcher_for_host(
     bind_host: &str,
     allows_remote_authorities: bool,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
-    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None).await
+    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None, None).await
 }
 
 pub async fn compose_dispatcher_for_profile_host(
@@ -6389,6 +10202,7 @@ pub async fn compose_dispatcher_for_profile_host(
     permissions: Option<
         dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile,
     >,
+    profile_dir: Option<&Path>,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let facts = sample_host_facts(
@@ -6399,15 +10213,35 @@ pub async fn compose_dispatcher_for_profile_host(
     );
     let state_root = state_root();
     let mut dispatcher = TypertGatewayDispatcher::new();
+    let user_home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let attachment_home = profile
+        .map(|_| {
+            dsh_boot_app_boot::units::u093a::resolve_home(
+                None,
+                std::env::var("DSH_HOME").ok().as_deref(),
+                &user_home,
+            )
+        })
+        .transpose()
+        .map_err(|error| error.to_string())?;
     let backend = BrowserBackend::open_with_profile(
         &state_root,
         BrowserBackendOptions {
+            attachment_home,
             directory_picker: resolve_directory_picker_backend(&facts),
+            plugin_profile_dir: profile_dir.map(Path::to_path_buf),
+            trash_retention_days: crate::session_trash::retention_days_from_env()?,
+            attachment_sweep_grace: crate::session_trash::sweep_grace_from_env()?,
             ..BrowserBackendOptions::default()
         },
         profile.map(|profile| (profile, &mut dispatcher)),
     )
     .await?;
+    if let Some(profile) = profile {
+        register_web_providers(&mut dispatcher, profile);
+    }
     if let Some(file) = permissions {
         use dsh_cordis::js_bridge::JsServiceValue;
         use dsh_interaction_permission_presets::units::u006b::{
@@ -6470,10 +10304,20 @@ pub async fn compose_dispatcher_for_profile_host(
             }),
         );
     }
+    register_profile_state(&mut dispatcher, &backend);
+    let mut dispatcher = finish_dispatcher(dispatcher, backend.clone(), None);
+    // `dsh-web` bridges no JS Remote, so no worker runner can serve the
+    // Cordis panel's inventory read.
+    register_dynamic_cordis_runner(&mut dispatcher);
+    Ok((dispatcher, backend))
+}
+
+/// `workspaceChanges/*` and `goals/*`, which read services of the booted profile.
+fn register_profile_state(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
     if let Some(changes) = &backend.workspace_changes {
         let summary_changes = changes.clone();
         register_unary(
-            &mut dispatcher,
+            dispatcher,
             "workspaceChanges",
             "summary",
             vec!["sessionId", "seq"],
@@ -6499,7 +10343,7 @@ pub async fn compose_dispatcher_for_profile_host(
         );
         let diff_changes = changes.clone();
         register_unary(
-            &mut dispatcher,
+            dispatcher,
             "workspaceChanges",
             "diff",
             vec!["sessionId", "seq", "index"],
@@ -6531,11 +10375,612 @@ pub async fn compose_dispatcher_for_profile_host(
         );
     }
     use dsh_goal_goal::units::u039b::runtime::{GoalRuntime, SERVICE as GOAL_SERVICE};
-    if let Some(goals) = profile.and_then(|profile| profile.get::<GoalRuntime>(GOAL_SERVICE)) {
-        register_goals(&mut dispatcher, &backend, goals);
+    let services = backend.background_jobs.services.as_ref();
+    if let Some(goals) = services.and_then(|services| services.get::<GoalRuntime>(GOAL_SERVICE)) {
+        register_goals(dispatcher, backend, goals);
     }
-    let dispatcher = finish_dispatcher(dispatcher, backend.clone());
-    Ok((dispatcher, backend))
+}
+
+/// `web/listProviders`, answered by the `web` plugin in the JavaScript worker.
+fn register_web_providers(dispatcher: &mut TypertGatewayDispatcher, profile: &dsh_cordis::Runtime) {
+    use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+    let Some(bridge) = profile.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) else {
+        return;
+    };
+    register_web_providers_with_bridge(dispatcher, bridge);
+}
+
+fn register_web_providers_with_bridge(
+    dispatcher: &mut TypertGatewayDispatcher,
+    bridge: std::sync::Arc<dsh_cordis::js_bridge::JsCompatFacade>,
+) {
+    use dsh_cordis::js_bridge::EvalScope;
+    let readers = bridge.clone();
+    register_unary_required_cancellable(
+        dispatcher,
+        "codexSubscription",
+        "fetch.sources",
+        vec!["payload"],
+        Arc::new(move |_, invocation| {
+            let bridge = readers.clone();
+            Box::pin(async move {
+                if invocation.peer.principal.kind
+                    != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+                {
+                    return Err(failure("remote-access/denied", "codexSubscription"));
+                }
+                let scope = EvalScope {
+                    service_names: vec!["web".to_owned()],
+                    ..EvalScope::default()
+                };
+                bridge
+                    .bridge()
+                    .eval_expression("ctx.web.subscriptionFetchSources()", &scope)
+                    .await
+                    .map(|sources| json!({"ok":true,"value":sources.into_json()}))
+                    .map_err(|error| {
+                        tracing::warn!(%error, "reading the webpage sources failed");
+                        internal(error.to_string())
+                    })
+            })
+        }),
+    );
+    register_unary(
+        dispatcher,
+        "web",
+        "listProviders",
+        vec![],
+        Arc::new(move |_, _| {
+            let bridge = bridge.clone();
+            Box::pin(async move {
+                let scope = EvalScope {
+                    service_names: vec!["web".to_owned()],
+                    ..EvalScope::default()
+                };
+                bridge
+                    .bridge()
+                    .eval_expression("ctx.web.subscriptionProviders()", &scope)
+                    .await
+                    .map(|providers| providers.into_json())
+                    .map_err(|error| internal(error.to_string()))
+            })
+        }),
+    );
+}
+
+/// One oracle `@Remote` method of a `TypertRemoteService` that runs in the JS
+/// worker. Parameters are the oracle names in order; `@agent` / `@session`
+/// mark `TypertLookupMap` lookups whose wire field is `<key>Id`.
+struct JsRemoteMethod {
+    namespace: &'static str,
+    service_key: &'static str,
+    method: &'static str,
+    /// The JS method the worker calls: `method` unless `@Remote('name')`
+    /// exports the method under another wire name.
+    js_method: &'static str,
+    stream: bool,
+    /// The method's final parameter is `signal: AbortSignal`.
+    cancellation: bool,
+    /// Wire names in call order; `@agent` and `@session` are lookups, and a
+    /// trailing `?` marks an optional value that reaches JS as `undefined`.
+    parameters: &'static [&'static str],
+}
+
+const fn js_remote(
+    namespace: &'static str,
+    service_key: &'static str,
+    method: &'static str,
+    stream: bool,
+    cancellation: bool,
+    parameters: &'static [&'static str],
+) -> JsRemoteMethod {
+    JsRemoteMethod { namespace, service_key, method, js_method: method, stream, cancellation, parameters }
+}
+
+/// A Remote method whose wire name differs from its JS method name.
+const fn js_remote_as(
+    namespace: &'static str,
+    service_key: &'static str,
+    method: &'static str,
+    js_method: &'static str,
+    cancellation: bool,
+    parameters: &'static [&'static str],
+) -> JsRemoteMethod {
+    JsRemoteMethod { namespace, service_key, method, js_method, stream: false, cancellation, parameters }
+}
+
+/// Remote surfaces of experimental JS plugins with no native Host owner:
+/// `client-ui-cot-translation`, `deepseek-chat-import`, `claude-code-mods`,
+/// `cua` (`cuaAccess`, except the PTC rows [`cua_ptc`] serves natively),
+/// `liveshare` (`liveshareShares`), `client-ui-exec-host` (`execHostOption`),
+/// `client-ui-forge` (`forgePanel`), and
+/// rc.3 `client-ui-connectors` (`connectors`). Bounded by those oracle
+/// declarations.
+const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
+    // The default desktop profile keeps deadlines on the worker's Agent.
+    // A native question service, when mounted, claims these before the bridge.
+    js_remote("userQuestions", "userQuestions", "watchTimeout", true, true, &["@agent", "id"]),
+    js_remote("userQuestions", "userQuestions", "holdTimeout", false, false, &["@agent", "id"]),
+    js_remote("userQuestions", "userQuestions", "answer", false, false, &["@agent", "callId", "answer"]),
+    js_remote("userQuestions", "userQuestions", "attachWait", true, true, &["@agent", "callId"]),
+    js_remote("fileReferences", "fileReferences", "list", false, true, &["@agent", "query"]),
+    js_remote_as("sessionReferenceResolver", "sessionReferenceResolver", "candidates", "remoteExportCandidates", true, &["@agent", "query"]),
+    js_remote("actionCards", "actionCards", "act", false, false, &["@agent", "cardId", "verb", "payload?"]),
+    js_remote("pluginRecommendations", "pluginRecommendations", "describe", false, false, &["@agent", "cardId"]),
+    js_remote("subagents", "subagents", "selectModelByUser", false, true, &["request"]),
+    js_remote_as("officeKit", "officeKit", "generation", "getGeneration", true, &[]),
+    js_remote("mcpManager", "mcpManager", "restart", false, false, &["name"]),
+    // rc.3 `client-ui-connectors` Host half: the custom MCP server rows.
+    js_remote("connectorAccounts", "connectorAccounts", "watch", true, true, &[]),
+    js_remote("connectorAccounts", "connectorAccounts", "start", false, false, &["key", "operation"]),
+    js_remote("connectorAccounts", "connectorAccounts", "cancel", false, false, &["key", "id"]),
+    js_remote("connectors", "connectors", "watchServers", true, true, &[]),
+    js_remote("connectors", "connectors", "saveServer", false, false, &["draft", "revision", "id?"]),
+    js_remote("connectors", "connectors", "removeServer", false, false, &["id", "revision"]),
+    js_remote("connectors", "connectors", "setServerEnabled", false, false, &["id", "enabled", "revision"]),
+    js_remote("connectors", "connectors", "scanImports", false, false, &[]),
+    js_remote("connectors", "connectors", "importServers", false, false, &["picks"]),
+    // rc.3 `mcp-manager`: the connection test of the server form, exported as `probe`.
+    js_remote_as("mcpManager", "mcpManager", "probe", "probeFromClient", true, &["name"]),
+    js_remote("cotTranslation", "cotTranslation", "limits", false, true, &[]),
+    js_remote("cotTranslation", "cotTranslation", "translate", false, true, &["request"]),
+    // chat_import::register_limits owns both native limits and the worker fallback.
+    js_remote("claudeCodeMods", "claudeCodeMods", "watchBand", true, true, &["@agent"]),
+    js_remote("claudeCodeMods", "claudeCodeMods", "pressBand", false, false, &["@agent", "generation", "actionId"]),
+    js_remote("cuaAccess", "cuaAccess", "systemInputConfiguration", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "setSystemInputBlocked", false, false, &["blocked"]),
+    js_remote("cuaAccess", "cuaAccess", "previewAvailable", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "animationsAvailable", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "sessionAppIcon", false, false, &["sessionId", "id"]),
+    js_remote("cuaAccess", "cuaAccess", "sessionApps", true, true, &["sessionId"]),
+    js_remote("execHostOption", "execHostOption", "state", false, true, &["@session"]),
+    js_remote("execHostOption", "execHostOption", "listDirectories", false, true, &["handle", "path?"]),
+    js_remote("execHostOption", "execHostOption", "setSelection", false, true, &["@session", "handle", "cwd"]),
+    js_remote("execHostOption", "execHostOption", "clearSelection", false, true, &["@session"]),
+    js_remote("cuaAccess", "cuaAccess", "applications", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "systemStatus", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "applicationIcons", false, false, &[]),
+    js_remote("cuaAccess", "cuaAccess", "requestPermission", false, false, &["permission", "locale"]),
+    js_remote("cuaAccess", "cuaAccess", "openSettings", false, false, &["permission", "locale"]),
+    js_remote("cuaAccess", "cuaAccess", "revoke", false, false, &["id"]),
+    js_remote("cuaAccess", "cuaAccess", "retryApproval", false, false, &["id"]),
+    js_remote("liveshareShares", "liveshareShares", "create", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "addSessions", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "removeSessions", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "setPrimarySession", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "list", false, false, &[]),
+    js_remote("liveshareShares", "liveshareShares", "stop", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "reconnect", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "updatePermissions", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "setCapabilities", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "capabilities", false, false, &[]),
+    js_remote("liveshareShares", "liveshareShares", "relay", false, false, &[]),
+    js_remote("liveshareShares", "liveshareShares", "setRelay", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "identity", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "audit", false, false, &["request"]),
+    js_remote("liveshareShares", "liveshareShares", "testRelay", false, false, &[]),
+    js_remote("liveshareShares", "liveshareShares", "testPublish", false, false, &["request"]),
+    js_remote("forgePanel", "forgePanel", "follow", true, true, &["@session"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestStates", true, true, &[]),
+    js_remote("forgePanel", "forgePanel", "reviewLists", true, true, &["query"]),
+    js_remote("forgePanel", "forgePanel", "reviewCount", true, true, &[]),
+    js_remote("forgePanel", "forgePanel", "providerHosts", true, true, &[]),
+    js_remote("forgePanel", "forgePanel", "hostReadiness", false, true, &["forge", "host"]),
+    js_remote("forgePanel", "forgePanel", "reviewRefresh", false, true, &[]),
+    js_remote("forgePanel", "forgePanel", "reviewPoll", false, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewChangeRequest", true, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewDescription", false, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewActivity", false, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewComment", false, true, &["url", "body"]),
+    js_remote("forgePanel", "forgePanel", "reviewChecks", false, true, &["url", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "reviewThreads", false, true, &["url", "headSha", "fresh"]),
+    js_remote("forgePanel", "forgePanel", "reviewThreadWrite", false, true, &["url", "write"]),
+    js_remote("forgePanel", "forgePanel", "reviewSubmit", false, true, &["url", "request"]),
+    js_remote("forgePanel", "forgePanel", "reviewDiff", false, true, &["url", "commits"]),
+    js_remote("forgePanel", "forgePanel", "reviewCommits", false, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewText", false, true, &["url", "commit", "path"]),
+    js_remote("forgePanel", "forgePanel", "reviewViewed", false, true, &["url", "headSha", "fresh"]),
+    js_remote("forgePanel", "forgePanel", "reviewSetViewed", false, true, &["url", "request"]),
+    js_remote("forgePanel", "forgePanel", "reviewMarkReady", false, true, &["url"]),
+    js_remote("forgePanel", "forgePanel", "reviewChangeState", false, true, &["url", "change"]),
+    js_remote("forgePanel", "forgePanel", "reviewMerge", false, true, &["url", "method", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "reviewSetAutoMerge", false, true, &["url", "request"]),
+    js_remote("forgePanel", "forgePanel", "reviewRerunChecks", false, true, &["url", "request"]),
+    js_remote("forgePanel", "forgePanel", "reviewRequestReviews", false, true, &["url", "reviewers"]),
+    js_remote("forgePanel", "forgePanel", "reviewReviewerCandidates", false, true, &["url", "query"]),
+    js_remote("forgePanel", "forgePanel", "reviewUpdateBranch", false, true, &["url", "method", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "reviewStage", false, true, &["sessionId", "url"]),
+    js_remote("forgePanel", "forgePanel", "worktreeCleanup", false, false, &["sessionId", "revision"]),
+    js_remote("forgePanel", "forgePanel", "worktreeBases", false, true, &["@session", "query"]),
+    js_remote("forgePanel", "forgePanel", "diffBases", false, true, &["@session", "head", "query"]),
+    js_remote("forgePanel", "forgePanel", "track", false, true, &["@session", "url"]),
+    js_remote("forgePanel", "forgePanel", "dismiss", false, true, &["@session", "url"]),
+    js_remote("forgePanel", "forgePanel", "refresh", false, true, &["sessionId"]),
+    js_remote("forgePanel", "forgePanel", "revisit", false, true, &["sessionId"]),
+    js_remote("forgePanel", "forgePanel", "localDiff", false, true, &["@session", "scope"]),
+    js_remote("forgePanel", "forgePanel", "localCommits", false, true, &["@session", "head", "base"]),
+    js_remote("forgePanel", "forgePanel", "localText", false, true, &["@session", "scope", "path"]),
+    js_remote("forgePanel", "forgePanel", "localWrite", false, true, &["@session", "write"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestChecks", false, true, &["@session", "url", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestCommits", false, true, &["@session", "url"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestDiff", false, true, &["@session", "url", "commits"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestText", false, true, &["@session", "url", "commit", "path"]),
+    js_remote("forgePanel", "forgePanel", "extensions", true, true, &[]),
+    js_remote("forgePanel", "forgePanel", "changesLens", true, true, &["@session", "request"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestViewed", false, true, &["@session", "url", "headSha", "fresh"]),
+    js_remote("forgePanel", "forgePanel", "setFileViewed", false, true, &["@session", "url", "request"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestReview", false, true, &["@session", "url", "headSha", "fresh"]),
+    js_remote("forgePanel", "forgePanel", "submitReview", false, true, &["@session", "url", "request"]),
+    js_remote("forgePanel", "forgePanel", "changeRequestReviewWrite", false, true, &["@session", "url", "write"]),
+    js_remote("forgePanel", "forgePanel", "markReady", false, true, &["@session", "url"]),
+    js_remote("forgePanel", "forgePanel", "merge", false, true, &["@session", "url", "method", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "setAutoMerge", false, true, &["@session", "url", "request"]),
+    js_remote("forgePanel", "forgePanel", "rerunChecks", false, true, &["@session", "url", "request"]),
+    js_remote("forgePanel", "forgePanel", "requestReviews", false, true, &["@session", "url", "reviewers"]),
+    js_remote("forgePanel", "forgePanel", "reviewerCandidates", false, true, &["@session", "url", "query"]),
+    js_remote("forgePanel", "forgePanel", "updateBranch", false, true, &["@session", "url", "method", "headSha"]),
+    js_remote("forgePanel", "forgePanel", "requestWorktree", false, true, &["@session", "from", "name"]),
+    js_remote("forgePanel", "forgePanel", "cancelWorktree", false, true, &["@session"]),
+    js_remote("forgePanel", "forgePanel", "stopCreation", false, true, &["@session"]),
+    js_remote("forgePanel", "forgePanel", "retryWorktree", false, true, &["@session", "fetch"]),
+    js_remote("forgePanel", "forgePanel", "restoreWorktree", false, true, &["@session"]),
+    js_remote("forgePanel", "forgePanel", "continueInProject", false, true, &["@session"]),
+    // `cordis-host-runner` (`DynamicCordisRunnerService`): the legacy JS
+    // runner owns the dynamic Plugins the `cordis_*` tools define, so the
+    // Cordis panel reads and drives them here. No method takes a signal.
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "undefineFromPanel", false, false, &["@agent", "pluginId"]),
+    js_remote(
+        "dynamicCordisRunner",
+        "dynamicCordisRunner",
+        "runHostHalf",
+        false,
+        false,
+        &["@agent", "pluginId", "packageId", "mode", "requestId", "approveFutureVersions"],
+    ),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "getClientCode", false, false, &["@agent", "pluginId", "pluginRunId"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "resolveRequestRun", false, false, &["requestId", "resolution"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "settleUserRun", false, false, &["@agent", "pluginId", "resolution"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "stopFromPanel", false, false, &["@agent", "pluginId"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "syncInspectManifest", false, false, &["providers"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "resolveInspectQuery", false, false, &["agentId", "requestId", "resolution"]),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "inventory", false, false, &[]),
+    js_remote(
+        "dynamicCordisRunner",
+        "dynamicCordisRunner",
+        "reportRenderFailure",
+        false,
+        false,
+        &["@agent", "pluginId", "pluginRunId", "failure"],
+    ),
+    js_remote(
+        "dynamicCordisRunner",
+        "dynamicCordisRunner",
+        "reportClientGuardFailure",
+        false,
+        false,
+        &["@agent", "pluginId", "pluginRunId", "failure"],
+    ),
+    js_remote("dynamicCordisRunner", "dynamicCordisRunner", "invoke", false, false, &["pluginId", "pluginRunId", "method", "args"]),
+];
+
+/// The `schedule` Remote surface of the JS `@deepseek-ai/dsh-schedule` row.
+/// On the desktop that row owns the agent's schedule tools and delivers the
+/// tasks, so the Automation tasks page reads and edits the same store. While
+/// the row never ran, the Host's own scheduler has the tasks and answers.
+const JS_SCHEDULE_METHODS: &[JsRemoteMethod] = &[
+    js_remote("schedule", "schedule", "deliveryLimits", false, false, &[]),
+    js_remote_as("schedule", "schedule", "create", "remoteCreate", true, &["request"]),
+    js_remote_as("schedule", "schedule", "list", "remoteList", false, &["request"]),
+    js_remote("schedule", "schedule", "catalog", false, false, &[]),
+    js_remote("schedule", "schedule", "view", false, false, &["request"]),
+    js_remote_as("schedule", "schedule", "history", "remoteHistory", false, &["request"]),
+    js_remote("schedule", "schedule", "run", false, true, &["request"]),
+    js_remote("schedule", "schedule", "deleteInactive", false, false, &[]),
+    js_remote_as("schedule", "schedule", "edit", "remoteEdit", true, &["request"]),
+];
+
+fn js_remote_parameter_kind(parameter: &str) -> dsh_cordis::js_bridge::JsRemoteParameter {
+    use dsh_cordis::js_bridge::JsRemoteParameter;
+    match parameter {
+        "@agent" => JsRemoteParameter::Agent,
+        "@session" => JsRemoteParameter::Session,
+        _ if parameter.ends_with('?') => JsRemoteParameter::Optional,
+        _ => JsRemoteParameter::Json,
+    }
+}
+
+fn js_remote_descriptor(entry: &JsRemoteMethod) -> InvocationDescriptor {
+    let mut descriptor = descriptor(entry.namespace, entry.method, Vec::new(), entry.stream);
+    descriptor.service = entry.service_key.to_owned();
+    descriptor.cancellation = entry.cancellation;
+    descriptor.parameters = entry
+        .parameters
+        .iter()
+        .map(|parameter| match parameter.strip_prefix('@') {
+            // The lookup id is required; the worker reports a malformed one as
+            // `gateway/input-invalid` because SRC JSON admits any value here.
+            Some(key) => InvocationParameterDescriptor {
+                name: key.to_owned(),
+                wire: format!("{key}Id"),
+                source: InvocationParameterSource::Json,
+                lookup: None,
+                codec: TypertCodec::SrcJson,
+                accepts_undefined: false,
+            },
+            None => self::parameter(parameter.strip_suffix('?').unwrap_or(parameter)),
+        })
+        .collect();
+    if entry.namespace == "connectorAccounts" {
+        connector_accounts::strict_contract(&mut descriptor);
+    }
+    rest_remotes::contract(entry, &mut descriptor);
+    descriptor
+}
+
+fn js_remote_failure(
+    endpoint: &str,
+    reply: dsh_cordis::js_bridge::JsRemoteReply,
+) -> RemoteFailure {
+    use dsh_api_gateway::units::u001::error::{TypertGatewayError, TypertGatewayErrorCode};
+    use dsh_cordis::js_bridge::JsRemoteReply;
+    match reply {
+        JsRemoteReply::Failure { code, message, details } => {
+            RemoteFailure::with_details(&code, message, details)
+        }
+        JsRemoteReply::Unavailable { reason, message } => {
+            let code = match reason.as_str() {
+                "method" => TypertGatewayErrorCode::MethodUnavailable,
+                "binding" => TypertGatewayErrorCode::BindingInvalid,
+                _ => TypertGatewayErrorCode::ServiceUnavailable,
+            };
+            // The worker writes the oracle `typert gateway: <endpoint>:` prefix itself.
+            let prefix = format!("typert gateway: {endpoint}: ");
+            let message = message.strip_prefix(&prefix).unwrap_or(&message).to_owned();
+            TypertGatewayError::new(code, endpoint, message).remote_failure()
+        }
+        other => internal(format!("unexpected JS Remote reply {other:?}")),
+    }
+}
+
+fn js_remote_call(
+    entry: &JsRemoteMethod,
+    args: Vec<Value>,
+    invocation_id: String,
+) -> dsh_cordis::js_bridge::JsRemoteCall {
+    let mut args = args;
+    args.resize(entry.parameters.len(), Value::Null);
+    dsh_cordis::js_bridge::JsRemoteCall {
+        service_key: entry.service_key.to_owned(),
+        namespace: entry.namespace.to_owned(),
+        method: entry.js_method.to_owned(),
+        args,
+        parameters: entry.parameters.iter().map(|parameter| js_remote_parameter_kind(parameter)).collect(),
+        cancellation: entry.cancellation,
+        invocation_id,
+    }
+}
+
+/// The JS Services read caller identity from `ctx.invocation`, which the
+/// worker leaves unset (owner). Every surface here is owner-only in the
+/// oracle classification, so a non-owner caller is refused before it reaches
+/// a Service that would treat it as the owner.
+fn require_js_remote_owner(endpoint: &str, invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
+    if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+        return Ok(());
+    }
+    Err(failure_with_details(
+        "remote-access/denied",
+        format!("remote access: {endpoint}: access denied (owner-only)"),
+        json!({ "action": endpoint, "reason": "owner-only" }),
+    ))
+}
+
+/// Closes a worker stream iterator when the Gateway drops the stream: client
+/// cancellation, Peer disposal, or a carrier failure.
+struct JsRemoteStreamGuard {
+    bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge>,
+    stream_id: Option<String>,
+}
+
+impl Drop for JsRemoteStreamGuard {
+    fn drop(&mut self) {
+        let Some(stream_id) = self.stream_id.take() else {
+            return;
+        };
+        let bridge = self.bridge.clone();
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                let _ = bridge
+                    .invoke_remote(dsh_cordis::js_bridge::JsRemoteRequest::StreamClose { stream_id })
+                    .await;
+            });
+        }
+    }
+}
+
+mod connector_accounts;
+mod page_framing;
+mod plain_calls;
+mod page_config;
+mod plugin_chats;
+mod plugin_events;
+mod replaced_chats;
+mod tool_results;
+mod rest_remotes;
+mod sketch_board;
+pub mod file_uploads;
+pub mod resume_projection;
+pub(crate) mod upload_bridge;
+mod codex_context;
+mod codex_remote;
+mod codex_subtasks;
+mod codex_tools;
+mod codex_voice;
+mod codex_web;
+pub mod subagent_desk;
+#[cfg(unix)]
+pub mod claude_chats;
+#[cfg(unix)]
+mod claude_jobs;
+mod workspace_bridge;
+pub use workspace_bridge::starting_workspaces;
+mod forge_settings;
+mod original_settings;
+pub use original_settings::{PROFILE_ROWS, ProfileRows};
+use original_settings::SettingsEdit;
+mod session_export;
+mod session_search;
+pub(crate) mod chat_import;
+#[cfg(target_os = "macos")]
+mod agent_terminals;
+mod archive_admission;
+mod cua_access;
+mod cua_ptc;
+#[cfg(target_os = "macos")]
+mod live_view;
+
+/// Serve [`JS_REMOTE_METHODS`] from the Services the JS worker hosts. An
+/// endpoint the dispatcher already claims keeps its native owner. A call to a
+/// Service that is not live (plugin disabled or not yet active) fails with
+/// `gateway/service-unavailable`, as the oracle Gateway reports a missing receiver.
+#[cfg(test)]
+fn register_js_remote_services(
+    dispatcher: &mut TypertGatewayDispatcher,
+    bridge: Arc<dsh_cordis::js_bridge::JsCompatFacade>,
+    entries: &'static [JsRemoteMethod],
+) {
+    register_scoped_js_remotes(dispatcher, bridge, entries, None, None);
+}
+
+fn register_scoped_js_remotes(
+    dispatcher: &mut TypertGatewayDispatcher,
+    bridge: Arc<dsh_cordis::js_bridge::JsCompatFacade>,
+    entries: &'static [JsRemoteMethod],
+    agents: Option<dsh_core_agent::LiveAgentRegistry>,
+    backend: Option<Arc<BrowserBackend>>,
+) {
+    use dsh_cordis::js_bridge::{JsRemoteReply, JsRemoteRequest};
+    static NEXT_INVOCATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    for entry in entries {
+        let endpoint = format!("{}/{}", entry.namespace, entry.method);
+        if dispatcher.claims_endpoint(&endpoint) {
+            continue;
+        }
+        let descriptor = js_remote_descriptor(entry);
+        let handler: Arc<dyn RemoteMethodHandler> = if entry.stream {
+            let bridge = bridge.clone();
+            let function: StreamHandlerFn = Arc::new(move |args, invocation| {
+                let bridge = bridge.bridge().clone();
+                let endpoint = format!("{}/{}", entry.namespace, entry.method);
+                Box::pin(async move {
+                    require_js_remote_owner(&endpoint, &invocation)?;
+                    if invocation.signal.is_cancelled() {
+                        return Err(failure("gateway/cancelled", "the Remote call was cancelled"));
+                    }
+                    let id = NEXT_INVOCATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let call = js_remote_call(entry, args, format!("remote-{id}"));
+                    let opened = bridge
+                        .invoke_remote(JsRemoteRequest::StreamStart(call))
+                        .await
+                        .map_err(|error| internal(error.to_string()))?;
+                    let stream_id = match opened {
+                        JsRemoteReply::Opened { stream_id } => stream_id,
+                        other => return Err(js_remote_failure(&endpoint, other)),
+                    };
+                    let mut guard = JsRemoteStreamGuard {
+                        bridge: bridge.clone(),
+                        stream_id: Some(stream_id.clone()),
+                    };
+                    let signal = invocation.signal.clone();
+                    Ok(stream! {
+                        loop {
+                            let next = tokio::select! {
+                                next = bridge.invoke_remote(JsRemoteRequest::StreamNext { stream_id: stream_id.clone() }) => next,
+                                () = signal.wait() => break,
+                            };
+                            match next {
+                                Ok(JsRemoteReply::Ok { value }) if entry.namespace == "connectorAccounts" => {
+                                    match connector_accounts::view(value) {
+                                        Ok(view) => yield Ok(Some(view)),
+                                        Err(error) => {
+                                            yield Err(error);
+                                            break;
+                                        }
+                                    }
+                                }
+                                Ok(JsRemoteReply::Ok { value }) => match rest_remotes::project(entry, value) {
+                                    Ok(value) => yield Ok(Some(value)),
+                                    Err(error) => { yield Err(error); break; }
+                                },
+                                Ok(JsRemoteReply::Done) => {
+                                    guard.stream_id = None;
+                                    break;
+                                }
+                                Ok(other) => {
+                                    guard.stream_id = None;
+                                    yield Err(js_remote_failure(&endpoint, other));
+                                    break;
+                                }
+                                Err(error) => {
+                                    yield Err(internal(error.to_string()));
+                                    break;
+                                }
+                            }
+                        }
+                        drop(guard);
+                    }
+                    .boxed())
+                })
+            });
+            Arc::new(StreamHandler { function })
+        } else {
+            let bridge = bridge.clone();
+            let agents = agents.clone();
+            let backend = backend.clone();
+            let function: UnitHandlerFn = Arc::new(move |args, invocation| {
+                let agents = agents.clone();
+                let backend = backend.clone();
+                let bridge = bridge.bridge().clone();
+                let endpoint = format!("{}/{}", entry.namespace, entry.method);
+                Box::pin(async move {
+                    require_js_remote_owner(&endpoint, &invocation)?;
+                    if invocation.signal.is_cancelled() {
+                        return Err(failure("gateway/cancelled", "the Remote call was cancelled"));
+                    }
+                    let id = NEXT_INVOCATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if let Some(backend) = &backend {
+                        if entry.namespace == "schedule" && backend.owns_scheduled_tasks() {
+                            return native_schedule(backend, entry.method, &args, &invocation).await;
+                        }
+                        rest_remotes::open_agent(entry, &args, backend).await?;
+                    }
+                    rest_remotes::check_session(entry, &args, agents.as_ref())?;
+                    let invocation_id = format!("remote-{id}");
+                    let call = js_remote_call(entry, args, invocation_id.clone());
+                    let reply = tokio::select! {
+                        reply = bridge.invoke_remote(JsRemoteRequest::Call(call)) => reply,
+                        () = invocation.signal.wait() => {
+                            let _ = bridge.abort_invocation(&invocation_id, invocation.signal.reason()).await;
+                            return Err(failure("gateway/cancelled", "the Remote call was cancelled"));
+                        }
+                    };
+                    match reply.map_err(|error| internal(error.to_string()))? {
+                        JsRemoteReply::Ok { value } if entry.namespace == "connectorAccounts" => {
+                            connector_accounts::unary(entry.method, value)
+                        }
+                        JsRemoteReply::Ok { value } => rest_remotes::project(entry, value),
+                        other => Err(js_remote_failure(&endpoint, other)),
+                    }
+                })
+            });
+            Arc::new(UnaryHandler { function })
+        };
+        dispatcher.register(RegisteredRemoteMethod {
+            descriptor,
+            resources: Vec::new(),
+            handler,
+        });
+    }
 }
 
 fn register_goals(
@@ -6603,7 +11048,63 @@ fn register_goals(
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
-    finish_dispatcher(TypertGatewayDispatcher::new(), backend)
+    let mut dispatcher = finish_dispatcher(TypertGatewayDispatcher::new(), backend, None);
+    register_dynamic_cordis_runner(&mut dispatcher);
+    dispatcher
+}
+
+/// Compose the desktop backend and its profile-owned web-provider endpoint.
+pub fn compose_desktop_dispatcher_with_backend(
+    backend: Arc<BrowserBackend>,
+    web_bridge: Option<std::sync::Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+) -> TypertGatewayDispatcher {
+    let mut dispatcher = TypertGatewayDispatcher::new();
+    if let Some(bridge) = &web_bridge {
+        register_web_providers_with_bridge(&mut dispatcher, bridge.clone());
+    }
+    register_profile_state(&mut dispatcher, &backend);
+    if let Some(presets) = &backend.agent_presets {
+        dsh_api_session_controller::units::u002::presets::register_desktop_preset_actions(
+            &mut dispatcher, presets.clone(), &backend.agent_host.live_registry(),
+        );
+    }
+    // Before the native surface, so the JS schedule row that the agent's tools
+    // write to answers the page too; see [`JS_SCHEDULE_METHODS`].
+    if let Some(bridge) = &web_bridge {
+        register_scoped_js_remotes(&mut dispatcher, bridge.clone(), JS_SCHEDULE_METHODS, None, Some(backend.clone()));
+        if let Some(row) = &backend.schedule_row {
+            bridge.bridge().add_host_service_handler(Arc::new(crate::schedule::TaskAlarm::new(
+                crate::schedule::tasks_file(&backend.state_root),
+                row.clone(),
+            )));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    let services = backend.background_jobs.services.clone();
+    let remote_agents = backend.agent_host.live_registry();
+    let remote_backend = backend.clone();
+    let import_seat = backend.chat_import_seat.clone();
+    let import_ready = backend.chat_import_ready.clone();
+    let mut dispatcher = finish_dispatcher(dispatcher, backend, web_bridge.clone());
+    cua_ptc::register(&mut dispatcher);
+    #[cfg(target_os = "macos")]
+    if let Some(services) = services {
+        cua_access::register(&mut dispatcher, &services);
+        live_view::register(&mut dispatcher, &services);
+    }
+    if !dispatcher.claims_endpoint("deepseekChatImport/limits") && let Some(bridge) = &web_bridge {
+        import_seat.connect(bridge.bridge().clone());
+    }
+    chat_import::register_limits(&mut dispatcher, import_ready, web_bridge.clone());
+    // After the native surface, so an endpoint with a native owner keeps it.
+    if let Some(bridge) = web_bridge {
+        register_scoped_js_remotes(&mut dispatcher, bridge, JS_REMOTE_METHODS, Some(remote_agents), Some(remote_backend));
+    } else {
+        // Without a worker the legacy runner cannot exist; the stub keeps the
+        // Cordis panel's inventory read answering.
+        register_dynamic_cordis_runner(&mut dispatcher);
+    }
+    dispatcher
 }
 
 fn native_models_settings(
@@ -6612,7 +11113,11 @@ fn native_models_settings(
     let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
         crate::profile_settings::PROFILE_MODELS_SETTINGS,
     )?;
-    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
+    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone())
+        .with_namespace_alias(
+            crate::profile_settings::DEEPSEEK_API_KEY_NAMESPACE,
+            crate::profile_settings::DEEPSEEK_API_KEY_PLUGIN,
+        );
     Some((settings.namespaces.clone(), Arc::new(owner)))
 }
 
@@ -6678,9 +11183,193 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
     }
 }
 
+fn read_aloud_failure(error: crate::read_aloud::host::ReadAloudError) -> RemoteFailure {
+    if error.code == "gateway/internal" {
+        return internal(error.message);
+    }
+    RemoteFailure::with_details(error.code, error.message, error.details.as_object().cloned().unwrap_or_default())
+}
+
+/// The profile's read aloud now; while the bundle is off the method fails as the gateway fails a method no active
+/// Remote exports.
+fn read_aloud_now(
+    backend: &BrowserBackend,
+    endpoint: &str,
+) -> Result<Arc<crate::read_aloud::host::ReadAloud>, RemoteFailure> {
+    backend.read_aloud.current().map_err(internal)?.ok_or_else(|| {
+        RemoteFailure::new(
+            "gateway/invocation-unavailable",
+            format!("typert gateway: {endpoint}: no active Remote method exports this endpoint"),
+        )
+    })
+}
+
+/// The stored events of a reply's Session; a Session that does not exist holds no reply.
+async fn read_aloud_events(backend: &BrowserBackend, session_id: &str) -> Result<Vec<EventEnvelope>, RemoteFailure> {
+    match backend.read_session(session_id).await {
+        Ok((_, events)) => Ok(events),
+        Err(error) if error.code == "session/not-found" => Ok(Vec::new()),
+        Err(error) => Err(error),
+    }
+}
+
+/// The experimental `readAloud` namespace (oracle `ReadAloudController`). Its methods exist on every backend and
+/// answer while the profile selects the read-aloud bundle, which the desktop Host switches without reopening the
+/// backend. `plan` and `synthesize` read one Session, so the gateway checks that Session's access; `follow`,
+/// `configure` and `sample` name none.
+fn register_read_aloud(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
+    use dsh_api_gateway::units::u001::access::{ResourceArgument, ResourceReaders, ResourceValue};
+    let session = || -> ResourceReaders {
+        vec![(
+            "session".into(),
+            Arc::new(|args| {
+                let Some(ResourceArgument::Value(request)) = args.first() else {
+                    return Err("missing read-aloud target".into());
+                };
+                Ok(request.get("sessionId").cloned().map_or(ResourceValue::Absent, ResourceValue::Value))
+            }),
+        )]
+    };
+    register_stream(dispatcher, "readAloud", "follow", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let read_aloud = read_aloud_now(&backend, "readAloud/follow")?;
+                let signal = invocation.signal.clone();
+                Ok(read_aloud.follow().map(|status| Ok(Some(status))).take_until(async move { signal.wait().await }).boxed())
+            })
+        })
+    });
+    register_unary_required(dispatcher, "readAloud", "configure", vec!["selection"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let read_aloud = read_aloud_now(&backend, "readAloud/configure")?;
+                let selection: Value = decode(&args, 0, "readAloud/configure selection")?;
+                let voice = selection["voice"]
+                    .as_str()
+                    .ok_or_else(|| bad_request("readAloud/configure selection needs a voice"))?;
+                read_aloud.configure(voice).await.map_err(read_aloud_failure)?;
+                Ok(Value::Null)
+            })
+        })
+    });
+    let plan: UnitHandlerFn = {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let read_aloud = read_aloud_now(&backend, "readAloud/plan")?;
+                let target: crate::read_aloud::host::ReadingTarget = decode(&args, 0, "readAloud/plan target")?;
+                let events = read_aloud_events(&backend, &target.session_id).await?;
+                encode(read_aloud.plan(&events, &target).map_err(read_aloud_failure)?)
+            })
+        })
+    };
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: descriptor("readAloud", "plan", vec!["target"], false),
+        resources: session(),
+        handler: Arc::new(UnaryHandler { function: plan }),
+    });
+    let synthesize: StreamHandlerFn = {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let read_aloud = read_aloud_now(&backend, "readAloud/synthesize")?;
+                let request: crate::read_aloud::host::SegmentRequest =
+                    decode(&args, 0, "readAloud/synthesize request")?;
+                let events = read_aloud_events(&backend, &request.session_id).await?;
+                let frames = read_aloud.synthesize(&events, &request).map_err(read_aloud_failure)?;
+                let signal = invocation.signal.clone();
+                Ok(frames
+                    .map(|frame| frame.map(Some).map_err(read_aloud_failure))
+                    .take_until(async move { signal.wait().await })
+                    .boxed())
+            })
+        })
+    };
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: descriptor("readAloud", "synthesize", vec!["request"], true),
+        resources: session(),
+        handler: Arc::new(StreamHandler { function: synthesize }),
+    });
+    register_stream(dispatcher, "readAloud", "sample", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let read_aloud = read_aloud_now(&backend, "readAloud/sample")?;
+                let request: crate::read_aloud::host::SampleRequest = decode(&args, 0, "readAloud/sample request")?;
+                let frames = read_aloud.sample(&request).map_err(read_aloud_failure)?;
+                let signal = invocation.signal.clone();
+                Ok(frames
+                    .map(|frame| frame.map(Some).map_err(read_aloud_failure))
+                    .take_until(async move { signal.wait().await })
+                    .boxed())
+            })
+        })
+    });
+}
+
+/// The native `schedule` Remote surface over the Host's schedule store, for
+/// hosts without the JS schedule row.
+fn register_native_schedule(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
+    let handler = |method: &'static str| -> UnitHandlerFn {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { native_schedule(&backend, method, &args, &invocation).await })
+        })
+    };
+    for method in ["deliveryLimits", "catalog", "deleteInactive"] {
+        register_unary(dispatcher, "schedule", method, vec![], handler(method));
+    }
+    for method in ["list", "view", "history"] {
+        register_unary_required(dispatcher, "schedule", method, vec!["request"], handler(method));
+    }
+    for method in ["create", "run", "edit"] {
+        register_unary_required_cancellable(dispatcher, "schedule", method, vec!["request"], handler(method));
+    }
+}
+
+/// One `schedule` method answered by the Host's own scheduler.
+async fn native_schedule(
+    backend: &BrowserBackend,
+    method: &str,
+    args: &[Value],
+    invocation: &GatewayInvocation,
+) -> Result<Value, RemoteFailure> {
+    let endpoints = backend.schedule_endpoints();
+    let cancellation = || crate::schedule::schedule_cancellation(&invocation.signal);
+    match method {
+        "deliveryLimits" => endpoints.delivery_limits(),
+        "create" => endpoints.create(decode(args, 0, "schedule/create request")?, cancellation()).await,
+        "list" => endpoints.list(decode(args, 0, "schedule/list request")?).await,
+        "catalog" => endpoints.catalog(),
+        "view" => endpoints.view(decode(args, 0, "schedule/view request")?),
+        "history" => endpoints.history(decode(args, 0, "schedule/history request")?),
+        "run" => endpoints.run(decode(args, 0, "schedule/run request")?, cancellation()).await,
+        "deleteInactive" => endpoints.delete_inactive().await,
+        "edit" => endpoints.edit(decode(args, 0, "schedule/edit request")?, cancellation()).await,
+        other => Err(internal(format!("unknown schedule method {other}"))),
+    }
+}
+
+/// The namespace a settings write names. Callers may still use the name DSH
+/// gave the DeepSeek API-key settings before it took the original's.
+fn settings_namespace(args: &[Value]) -> Result<String, RemoteFailure> {
+    use crate::profile_settings::{DEEPSEEK_API_KEY_NAMESPACE, DEEPSEEK_API_KEY_PLUGIN};
+    let ns: String = decode(args, 0, "settings namespace")?;
+    Ok(if ns == DEEPSEEK_API_KEY_PLUGIN { DEEPSEEK_API_KEY_NAMESPACE.to_owned() } else { ns })
+}
+
 fn finish_dispatcher(
     mut dispatcher: TypertGatewayDispatcher,
     backend: Arc<BrowserBackend>,
+    plugins: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 ) -> TypertGatewayDispatcher {
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
         match &backend.profile_settings {
@@ -6691,6 +11380,16 @@ fn finish_dispatcher(
             }),
             None => Arc::new(backend.settings.clone()),
         };
+    let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> = match &backend.plugin_forms {
+        Some(plugins) => {
+            plugins.serve_host(settings_provider.clone());
+            Arc::new(crate::plugin_settings_forms::WithPluginForms {
+                host: settings_provider,
+                plugins: plugins.clone(),
+            })
+        }
+        None => settings_provider,
+    };
     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
         Arc::new(backend.credentials.clone());
     let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
@@ -6702,6 +11401,11 @@ fn finish_dispatcher(
         .register_lookup(Arc::new(WorkspaceFileScopeLookup {
             backend: backend.clone(),
         }));
+
+    file_uploads::register(&mut dispatcher, &backend.file_uploads);
+    plain_calls::register(&mut dispatcher, &backend);
+    page_framing::register(&mut dispatcher);
+    sketch_board::register(&mut dispatcher);
 
     // Oracle plugin management surface. Registration is conditional because an
     // oracle profile without pluginManager has no Remote surface at all; when
@@ -6717,7 +11421,7 @@ fn finish_dispatcher(
                 &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
             ),
             ("listPlugins", &[]),
-            ("listBundles", &[]),
+            ("listBundles", &["options"]),
             ("registries", &[]),
             ("inspect", &["spec", "options"]),
             ("listVersions", &["name", "options"]),
@@ -6757,6 +11461,7 @@ fn finish_dispatcher(
                                     &backend.inventory_profile_dir(),
                                     backend.inventory_picker(),
                                 )
+                                .map(|bundles| crate::plugin_inventory::only_named(bundles, &args))
                                 .map_err(internal),
                                 _ => {
                                     management
@@ -6784,14 +11489,7 @@ fn finish_dispatcher(
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move {
-                if backend.plugin_manager().is_some() {
-                    return backend.plugin_inventory_list().await;
-                }
-                crate::plugin_inventory::inventory_snapshot(
-                    &backend.inventory_profile_dir(),
-                    backend.inventory_picker(),
-                )
-                .map_err(internal)
+                backend.plugin_inventory_list().await
             })
         })
     });
@@ -6881,6 +11579,22 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let request = decode(&args, 0, "workspace/archiveSession request")?;
                     backend.workspace_archive(request, true).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspace",
+        "archiveAllSessions",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "workspace/archiveAllSessions request")?;
+                    backend.workspace_archive_all(request).await
                 })
             })
         },
@@ -6996,7 +11710,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/read scope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/read path")?;
+                    let path = local_path(&args, 1, "workspaceFiles/read path")?;
                     let range: Option<PageRange> =
                         decode_optional(&args, 2, "workspaceFiles/read range")?;
                     let root = backend.workspace_file_root(&scope).await?;
@@ -7019,7 +11733,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/readBytes scope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/readBytes path")?;
+                    let path = local_path(&args, 1, "workspaceFiles/readBytes path")?;
                     let options: Option<ByteReadOptions> =
                         decode_optional(&args, 2, "workspaceFiles/readBytes options")?;
                     let root = backend.workspace_file_root(&scope).await?;
@@ -7042,7 +11756,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/stat scope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/stat path")?;
+                    let path = local_path(&args, 1, "workspaceFiles/stat path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     encode(host.stat(root, path).await?)
                 })
@@ -7063,7 +11777,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/list scope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
+                    let path = local_path(&args, 1, "workspaceFiles/list path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     encode(host.list(root, path).await?)
                 })
@@ -7105,7 +11819,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/changes scope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/changes path")?;
+                    let path = local_path(&args, 1, "workspaceFiles/changes path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     host.changes(root, path, invocation.signal.clone())
                 })
@@ -7115,9 +11829,10 @@ fn finish_dispatcher(
 
     register_unary(&mut dispatcher, "remoteConnection", "status", vec!["id"], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
+                require_connection_owner(&invocation)?;
                 crate::remote_connection::remote_connection_status(
                     &backend.remote_connection,
                     args.first().cloned().unwrap_or(Value::Null),
@@ -7127,9 +11842,10 @@ fn finish_dispatcher(
     });
     register_unary(&mut dispatcher, "remoteConnection", "loginUrl", vec![], {
         let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
+        Arc::new(move |_args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
+                require_connection_owner(&invocation)?;
                 crate::remote_connection::remote_connection_login_url(&backend.remote_connection)
             })
         })
@@ -7141,9 +11857,10 @@ fn finish_dispatcher(
         vec![],
         {
             let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
+            Arc::new(move |_args, invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
+                    require_connection_owner(&invocation)?;
                     crate::remote_connection::remote_connection_pairing_requests(
                         &backend.remote_connection,
                     )
@@ -7161,14 +11878,7 @@ fn finish_dispatcher(
             Arc::new(move |args, invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    if invocation.peer.principal.kind
-                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
-                    {
-                        return Err(failure(
-                            "remote-connection/owner-required",
-                            "Only an authenticated owner can authorize browser access.",
-                        ));
-                    }
+                    require_connection_owner(&invocation)?;
                     crate::remote_connection::remote_connection_decide_pairing(
                         &backend.remote_connection,
                         args.first().unwrap_or(&Value::Null),
@@ -7189,7 +11899,7 @@ fn finish_dispatcher(
     register_plugin_market(&mut dispatcher, &backend);
     register_speech(&mut dispatcher, &backend);
 
-    for method in ["put", "delete"] {
+    for method in ["list", "put", "delete"] {
         let backend = backend.clone();
         register_unary(
             &mut dispatcher,
@@ -7207,6 +11917,11 @@ fn finish_dispatcher(
                             "Message feedback requires owner access",
                         ));
                     }
+                    if method == "list" {
+                        let session_id = args.first().and_then(|request| request["sessionId"].as_str())
+                            .ok_or_else(|| bad_request("messageFeedback/list requires sessionId"))?;
+                        return backend.list_message_feedback(session_id).await;
+                    }
                     let mutation = if method == "put" {
                         FeedbackMutation::Put(decode(&args, 0, "feedback request")?)
                     } else {
@@ -7216,6 +11931,71 @@ fn finish_dispatcher(
                 })
             }),
         );
+    }
+    // `sessionFeedback/record`: append one `feedback/record` event to a live
+    // Session and report a missing one as a value, as the oracle service does
+    // (dsh-command-feedback/lib/index.js:141-155).
+    {
+        let backend = backend.clone();
+        register_unary(
+            &mut dispatcher,
+            "sessionFeedback",
+            "record",
+            vec!["request"],
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    require_reading_owner(&invocation)?;
+                    let request: SessionFeedbackRecordRequest =
+                        decode(&args, 0, "feedback request")?;
+                    backend.record_session_feedback(&request)
+                })
+            }),
+        );
+    }
+
+    if let Some(services) = &backend.background_jobs.services {
+        let page_connected = tool_results::register(&mut dispatcher, &backend, services.clone());
+        plugin_events::register(&mut dispatcher, services.clone(), page_connected);
+        page_config::follow(&backend, services.clone());
+    }
+    register_stream(&mut dispatcher, "remoteAccess", "follow", vec![], {
+        Arc::new(move |_, invocation| {
+            Box::pin(async move { Ok(remote_access_stream(&invocation)) })
+        })
+    });
+    // Never resolve or start an Agent for an old question. Leave both routes
+    // unclaimed for the worker unless this profile owns native deadlines.
+    if let Some(services) = backend.background_jobs.services.as_ref()
+        && dsh_boot_app_boot::units::u093a::user_questions::has_native_timeout_service(services)
+    {
+        use dsh_boot_app_boot::units::u093a::user_questions::{hold_timeout, watch_timeout};
+        register_stream(&mut dispatcher, "userQuestions", "watchTimeout", vec!["agentId", "id"], {
+            let services = services.clone();
+            Arc::new(move |args, invocation| {
+                let services = services.clone();
+                Box::pin(async move {
+                    require_owner(&invocation, "userQuestions/watchTimeout")?;
+                    let agent: String = decode(&args, 0, "userQuestions/watchTimeout agentId")?;
+                    let id: String = decode(&args, 1, "userQuestions/watchTimeout id")?;
+                    let frames = watch_timeout(&services, &agent, &id).map_err(bad_request)?;
+                    Ok(frames.take_until(async move { invocation.signal.wait().await })
+                        .map(|frame| Ok(Some(frame))).boxed())
+                })
+            })
+        });
+        register_unary(&mut dispatcher, "userQuestions", "holdTimeout", vec!["agentId", "id"], {
+            let services = services.clone();
+            Arc::new(move |args, invocation| {
+                let services = services.clone();
+                Box::pin(async move {
+                    require_owner(&invocation, "userQuestions/holdTimeout")?;
+                    let agent: String = decode(&args, 0, "userQuestions/holdTimeout agentId")?;
+                    let id: String = decode(&args, 1, "userQuestions/holdTimeout id")?;
+                    hold_timeout(&services, &agent, &id).map_err(bad_request).and_then(encode)
+                })
+            })
+        });
     }
     register_stream(&mut dispatcher, "sessionStatus", "follow", vec![], {
         let backend = backend.clone();
@@ -7257,11 +12037,23 @@ fn finish_dispatcher(
     });
     register_unary(&mut dispatcher, "session", "exportLog", vec!["sessionId"], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
+                require_owner(&invocation, "session/exportLog")?;
                 let session_id: String = decode(&args, 0, "session/exportLog sessionId")?;
                 backend.session_export_log(&session_id).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "exportAttachment", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                require_owner(&invocation, "session/exportAttachment")?;
+                let request = decode(&args, 0, "session/exportAttachment request")?;
+                backend.export_attachment(request).await
             })
         })
     });
@@ -7272,6 +12064,16 @@ fn finish_dispatcher(
             Box::pin(async move {
                 let request = decode(&args, 0, "session/search request")?;
                 backend.session_search(request).await
+            })
+        })
+    });
+    register_stream(&mut dispatcher, "session", "searchStream", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                require_owner(&invocation, "session/searchStream")?;
+                backend.session_search_stream(decode(&args, 0, "session/searchStream request")?)
             })
         })
     });
@@ -7339,13 +12141,82 @@ fn finish_dispatcher(
             })
         },
     );
-    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+    register_unary(
+        &mut dispatcher,
+        "agentTeams",
+        "setEnabled",
+        vec!["agentId", "enabled"],
+        {
             let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let agent_id: String = decode(&args, 0, "agentTeams/setEnabled agentId")?;
+                    let enabled: bool = decode(&args, 1, "agentTeams/setEnabled enabled")?;
+                    backend.set_team_enabled(&agent_id, enabled).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "canOpenWorkspacePath",
+        vec![],
+        Arc::new(|_args, _invocation| {
+            Box::pin(async { Ok(json!(crate::present_host::available())) })
+        }),
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "workspacePathApplications",
+        vec!["request"],
+        Arc::new(|args, _invocation| {
+            Box::pin(async move {
+                let request: SessionOpenWorkspacePathRequest =
+                    decode(&args, 0, "session/workspacePathApplications request")?;
+                if !crate::present_host::available() {
+                    return Ok(json!([]));
+                }
+                let path = crate::present_host::verified_path(&request.path)?;
+                crate::present_host::applications(&path)
+                    .await
+                    .map_err(|_| internal("file application query failed"))
+            })
+        }),
+    );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "openWorkspacePath",
+        vec!["request"],
+        Arc::new(|args, _invocation| {
+            Box::pin(async move {
+                let request: SessionOpenWorkspacePathRequest =
+                    decode(&args, 0, "session/openWorkspacePath request")?;
+                let path = crate::present_host::verified_path(&request.path)?;
+                let action = match request.action {
+                    Some(OpenWorkspacePathAction::Reveal) => crate::present_host::FileAction::Reveal,
+                    None => crate::present_host::FileAction::Open,
+                };
+                crate::present_host::open(&path, action, request.application.as_deref())
+                    .await
+                    .map_err(|_| internal("path open failed"))?;
+                Ok(json!({"opened": true}))
+            })
+        }),
+    );
+    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+        let (backend, plugins) = (backend.clone(), plugins.clone());
+        Arc::new(move |args, _invocation| {
+            let (backend, plugins) = (backend.clone(), plugins.clone());
             Box::pin(async move {
                 let request = decode(&args, 0, "session/create request")?;
-                backend.session_create(request).await
+                match replaced_chats::answer(plugins.as_deref(), "create", &args[0]).await? {
+                    Some(answer) => Ok(answer),
+                    None => backend.session_create(request).await,
+                }
             })
         })
     });
@@ -7373,6 +12244,73 @@ fn finish_dispatcher(
                 let request = decode(&args, 0, "session/rename request")?;
                 backend.session_rename(request).await
             })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "delete", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/delete request")?;
+                backend.session_delete(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "deleteMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/deleteMany request")?;
+                backend.session_delete_many(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "restore", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/restore request")?;
+                backend.session_restore(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "restoreMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/restoreMany request")?;
+                backend.session_restore_many(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "purge", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/purge request")?;
+                backend.session_purge(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "purgeMany", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/purgeMany request")?;
+                backend.session_purge_many(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "trashList", vec!["_request"], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.session_trash_list().await })
         })
     });
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
@@ -7406,12 +12344,15 @@ fn finish_dispatcher(
         })
     });
     register_unary(&mut dispatcher, "session", "fork", vec!["request"], {
-        let backend = backend.clone();
+        let (backend, plugins) = (backend.clone(), plugins.clone());
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let (backend, plugins) = (backend.clone(), plugins.clone());
             Box::pin(async move {
                 let request = decode(&args, 0, "session/fork request")?;
-                backend.session_fork(request).await
+                match replaced_chats::answer(plugins.as_deref(), "fork", &args[0]).await? {
+                    Some(answer) => Ok(answer),
+                    None => backend.session_fork(request).await,
+                }
             })
         })
     });
@@ -7455,6 +12396,32 @@ fn finish_dispatcher(
             })
         })
     });
+    register_unary(&mut dispatcher, "subagents", "prompt", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "subagents/prompt request")?;
+                backend.subagent_prompt(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "subagents",
+        "interruptByUser",
+        vec!["childSessionId"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let child: String = decode(&args, 0, "subagents/interruptByUser child id")?;
+                    backend.subagent_interrupt(&child)
+                })
+            })
+        },
+    );
     register_stream(&mut dispatcher, "session", "follow", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -7506,7 +12473,7 @@ fn finish_dispatcher(
             Arc::new(move |args, _invocation| {
                 let controller = controller.clone();
                 Box::pin(async move {
-                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ns = settings_namespace(&args)?;
                     let patch = decode(&args, 1, "settings patch")?;
                     let expected_revision =
                         decode_optional(&args, 2, "settings expected revision")?;
@@ -7527,7 +12494,7 @@ fn finish_dispatcher(
             Arc::new(move |args, _invocation| {
                 let controller = controller.clone();
                 Box::pin(async move {
-                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ns = settings_namespace(&args)?;
                     let section = decode(&args, 1, "settings section")?;
                     let expected_revision =
                         decode_optional(&args, 2, "settings expected revision")?;
@@ -7548,7 +12515,7 @@ fn finish_dispatcher(
             Arc::new(move |args, _invocation| {
                 let controller = controller.clone();
                 Box::pin(async move {
-                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ns = settings_namespace(&args)?;
                     let ops = decode(&args, 1, "settings operations")?;
                     let expected_revision =
                         decode_optional(&args, 2, "settings expected revision")?;
@@ -7627,6 +12594,214 @@ fn finish_dispatcher(
         },
     );
 
+    if backend.codex_subscription.is_some() {
+        register_unary_required_cancellable(&mut dispatcher, "codexSubscription", "image.original.chunk", vec!["payload"], {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                        return Err(failure("remote-access/denied", "codexSubscription"));
+                    }
+                    let input: Value = decode(&args, 0, "image.original.chunk")?;
+                    let denied = || failure("image/unavailable", "imageDownloadFailed");
+                    let session = input["sessionId"].as_str().filter(|s| (1..=512).contains(&s.len())).ok_or_else(denied)?.to_owned();
+                    let asset = input["assetId"].as_str().filter(|id| id.len() == 36).ok_or_else(denied)?;
+                    let offset = input["offset"].as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(denied)?;
+                    backend.refuse_trashed(&session).await?;
+                    let (_, events) = backend.read_session(&session).await?;
+                    let logged = events.iter().rev().filter(|e| matches!(e.kind.as_str(), "tool/result" | "tool/ptc-dispatch"))
+                        .filter_map(|e| e.data.get("meta"))
+                        .find(|m| m["kind"] == "codex-subscription-image" && m["schemaVersion"] == 1 && m["original"]["assetId"] == asset)
+                        .map(|m| m["original"].clone()).ok_or_else(denied)?;
+                    drop(events);
+                    let root = backend.state_root.clone();
+                    let chunk = tokio::task::spawn_blocking(move || {
+                        dsh_experimental_codex_subscription::original::chunk(&root, &session, &logged, offset)
+                    }).await.map_err(|_| denied())?.map_err(|_| denied())?;
+                    Ok(json!({"ok":true,"value":chunk}))
+                })
+            })
+        });
+        for method in ["default-model.status", "default-model.select", "default-model.reset"] {
+            let backend = backend.clone();
+            register_unary_required_cancellable(&mut dispatcher, "codexSubscription", method, vec!["payload"],
+                Arc::new(move |args, invocation| {
+                    let backend = backend.clone();
+                    Box::pin(async move {
+                        if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                            return Err(failure("remote-access/denied", "codexSubscription"));
+                        }
+                        let service = &backend.default_model_service;
+                        if method == "default-model.select" {
+                            let input: Value = decode(&args, 0, method)?;
+                            let model = input["model"].as_str().ok_or_else(|| bad_request("model"))?;
+                            let host = backend.codex_subscription.as_ref().ok_or_else(|| internal(method))?;
+                            let models = host.rpc("preferences/models", json!({"cached":true})).await;
+                            // An unreadable list cannot rule a model out.
+                            if models["value"]["availableModels"].as_array().is_some_and(|rows| !rows.is_empty() && !rows.iter().any(|m| m["id"] == model)) {
+                                return Err(bad_request("defaultModelUnavailable"));
+                            }
+                            let previous = service.current_model();
+                            let reasoning_effort = if previous.provider == "openai-codex" && previous.model == model {
+                                previous.reasoning_effort
+                            } else { None };
+                            dsh_api_session_controller::units::u002::commands::AgentDefaultModelFacade::save_selection(
+                                service.as_ref(), AgentModelSelection { provider: "openai-codex".into(), model: model.into(), reasoning_effort },
+                            ).await.map_err(|_| internal("defaultModelFailed"))?;
+                            let applied = service.current_model();
+                            if applied.provider != "openai-codex" || applied.model != model {
+                                return Err(internal("defaultModelFailed"));
+                            }
+                        } else if method == "default-model.reset" {
+                            service.reset_inherited().await.map_err(|_| internal("defaultModelFailed"))?;
+                        }
+                        let current = service.current_model();
+                        Ok(json!({"ok":true,"value":{"provider":current.provider,"model":current.model,
+                            "reasoningEffort":current.reasoning_effort,"resetAvailable":service.reset_available(),
+                            "available":true,"managed":current.provider=="openai-codex"}}))
+                    })
+                }));
+        }
+        for method in ["preferences/status", "preferences/update"] {
+            let wake = backend.codex_subscription.clone();
+            let settings = backend.settings.clone();
+            register_unary_required_cancellable(
+                &mut dispatcher, "codexSubscription", &method.replace('/', "."), vec!["payload"],
+                Arc::new(move |args, invocation| {
+                    let wake = wake.clone();
+                    let settings = settings.clone();
+                    Box::pin(async move {
+                        use dsh_experimental_codex_subscription::{preferences::{NS, update}, web_settings};
+                        if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                            return Err(failure("remote-access/denied", "codexSubscription"));
+                        }
+                        let payload: Value = decode(&args, 0, "codexSubscription")?;
+                        let session = match payload.get("sessionId") {
+                            None | Some(Value::Null) if payload.is_object() => None,
+                            Some(Value::String(id)) if !id.is_empty() && id.len() <= 256 => Some(id.as_str()),
+                            _ => return Err(failure("invalid-argument", "sessionId")),
+                        };
+                        if method == "preferences/update" {
+                            let rejected = || failure("settings/rejected", NS);
+                            let mut own = payload["patch"].clone();
+                            // DSH's own web settings hold the search source.
+                            let shared = session.is_none()
+                                && own.as_object_mut().is_some_and(|own| own.remove("webSearchProvider").is_some());
+                            if let (Some(host), Some(id)) = (&wake, own["connectorAccount"].as_str())
+                                && !id.is_empty() && !host.has_account(id).await
+                            {
+                                return Err(rejected());
+                            }
+                            if let Some(host) = &wake
+                                && !host.accepts_subtasks(&own).await
+                            {
+                                return Err(rejected());
+                            }
+                            if !shared || own != json!({}) {
+                                settings.write(NS.into(), None, |profile| {
+                                    update(profile, session, &own).then_some(()).ok_or_else(rejected)
+                                }).await?;
+                            }
+                            if session.is_none() {
+                                settings.write(web_settings::WEB.into(), None, |web| {
+                                    web_settings::change(web, &payload["patch"]).ok_or_else(rejected)
+                                }).await?;
+                            }
+                            if let Some(host) = wake {
+                                let changed = |keys: &[&str]| keys.iter().any(|key| payload["patch"].get(key).is_some());
+                                if changed(&["autoQuotaRetry"]) {
+                                    host.wake_retries();
+                                }
+                                if changed(&["defaultReasoningEffort", "contextMode", "customContextModels", "disabledModels"]) {
+                                    host.models_updated();
+                                }
+                            }
+                        }
+                        let rows = settings.state.lock().map_err(|_| internal(NS))?;
+                        let web = settings.profile_row(web_settings::WEB);
+                        Ok(json!({"ok":true, "value":web_settings::view(&rows, &web, session)}))
+                    })
+                }),
+            );
+        }
+    }
+
+    for &method in codex_remote::METHODS.iter().chain(codex_voice::METHODS) {
+        let Some(remote) = backend.codex_remote.get().cloned() else { break };
+        register_unary_required_cancellable(
+            &mut dispatcher, "codexSubscription", &method.replace('/', "."), vec!["payload"],
+            Arc::new(move |args, invocation| {
+                let remote = remote.clone();
+                Box::pin(async move {
+                    if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                        return Err(failure("remote-access/denied", "codexSubscription"));
+                    }
+                    let payload: Value = decode(&args, 0, "codexSubscription")?;
+                    let stop = TokioCancellationToken::new();
+                    // A call that nobody waits for any more is not joined.
+                    let _ends = stop.clone().drop_guard();
+                    let value = async {
+                        if codex_voice::METHODS.contains(&method) {
+                            remote.voice(method, &payload, &stop).await
+                        } else {
+                            remote.rpc(method, &payload).await
+                        }
+                    };
+                    tokio::select! {
+                        biased;
+                        _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "codexSubscription")),
+                        value = value => Ok(value),
+                    }
+                })
+            }),
+        );
+    }
+    if let Some(subscription) = &backend.codex_subscription {
+        for &method in dsh_experimental_codex_subscription::METHODS {
+            let subscription = subscription.clone();
+            let remote = backend.codex_remote.get().cloned();
+            register_unary_required_cancellable(
+                // The native gateway parses exactly namespace/method. Preserve the
+                // plugin's slash-separated name behind this reversible wire mapping.
+                &mut dispatcher, "codexSubscription", &method.replace('/', "."), vec!["payload"],
+                Arc::new(move |args, invocation| {
+                    let subscription = subscription.clone();
+                    let remote = remote.clone();
+                    Box::pin(async move {
+                        if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                            return Err(failure("remote-access/denied", "codexSubscription"));
+                        }
+                        let payload: Value = decode(&args, 0, "codexSubscription")?;
+                        tokio::select! {
+                            biased;
+                            _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "codexSubscription")),
+                            value = subscription.rpc(method, payload) => {
+                                let login = &value["value"];
+                                if method.starts_with("login/") && login["phase"] == "failed" {
+                                    // Fixed kinds only: provider text can carry credentials.
+                                    tracing::warn!(
+                                        method = login["method"].as_str(),
+                                        failure = login["failure"].as_str(),
+                                        "ChatGPT sign-in failed",
+                                    );
+                                }
+                                if let Some(remote) = &remote
+                                    && value["ok"] == true
+                                    && (matches!(method, "account/select" | "account/remove" | "logout")
+                                        || method == "login/status" && login["phase"] == "authenticated")
+                                {
+                                    remote.account_changed();
+                                }
+                                Ok(value)
+                            }
+                        }
+                    })
+                }),
+            );
+        }
+    }
+
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
         let controller = controller.clone();
         Arc::new(move |args, _invocation| {
@@ -7675,112 +12850,39 @@ fn finish_dispatcher(
         })
     });
 
-    register_unary(&mut dispatcher, "schedule", "deliveryLimits", vec![], {
-        let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.schedule_endpoints().delivery_limits() })
-        })
-    });
-    register_unary_required_cancellable(&mut dispatcher, "schedule", "create", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleCreateRequest =
-                    decode(&args, 0, "schedule/create request")?;
-                backend
-                    .schedule_endpoints()
-                    .create(
-                        request,
-                        crate::schedule::schedule_cancellation(&invocation.signal),
-                    )
-                    .await
+    if let Some(auto_resume) = backend.session_auto_resume.clone() {
+        register_stream(&mut dispatcher, "sessionAutoResume", "watch", vec![], {
+            let auto_resume = auto_resume.clone();
+            Arc::new(move |_args, invocation| {
+                let auto_resume = auto_resume.clone();
+                Box::pin(async move {
+                    require_owner(&invocation, "Session auto-resume")?;
+                    let signal = invocation.signal.clone();
+                    Ok(auto_resume
+                        .watch()
+                        .map(|frame| Ok(Some(frame)))
+                        .take_until(async move { signal.wait().await })
+                        .boxed())
+                })
             })
-        })
-    });
-    register_unary_required(&mut dispatcher, "schedule", "list", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleListRequest =
-                    decode(&args, 0, "schedule/list request")?;
-                backend.schedule_endpoints().list(request).await
+        });
+        register_unary_required(&mut dispatcher, "sessionAutoResume", "decide", vec!["decision"], {
+            Arc::new(move |args, invocation| {
+                let auto_resume = auto_resume.clone();
+                Box::pin(async move {
+                    require_owner(&invocation, "Session auto-resume")?;
+                    let decision: crate::session_auto_resume::Decision =
+                        decode(&args, 0, "sessionAutoResume/decide decision")?;
+                    auto_resume.decide(decision);
+                    Ok(Value::Null)
+                })
             })
-        })
-    });
-    register_unary(&mut dispatcher, "schedule", "catalog", vec![], {
-        let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.schedule_endpoints().catalog() })
-        })
-    });
-    register_unary_required(&mut dispatcher, "schedule", "view", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleViewRequest =
-                    decode(&args, 0, "schedule/view request")?;
-                backend.schedule_endpoints().view(request)
-            })
-        })
-    });
-    register_unary_required(&mut dispatcher, "schedule", "history", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleDeliveryHistoryRequest =
-                    decode(&args, 0, "schedule/history request")?;
-                backend.schedule_endpoints().history(request)
-            })
-        })
-    });
-    register_unary_required_cancellable(&mut dispatcher, "schedule", "run", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleRunRequest =
-                    decode(&args, 0, "schedule/run request")?;
-                backend
-                    .schedule_endpoints()
-                    .run(
-                        request,
-                        crate::schedule::schedule_cancellation(&invocation.signal),
-                    )
-                    .await
-            })
-        })
-    });
-    register_unary(&mut dispatcher, "schedule", "deleteInactive", vec![], {
-        let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.schedule_endpoints().delete_inactive().await })
-        })
-    });
-    register_unary_required_cancellable(&mut dispatcher, "schedule", "edit", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request: dsh_schedule_schedule::units::u024c::types::ScheduleEditRequest =
-                    decode(&args, 0, "schedule/edit request")?;
-                backend
-                    .schedule_endpoints()
-                    .edit(
-                        request,
-                        crate::schedule::schedule_cancellation(&invocation.signal),
-                    )
-                    .await
-            })
-        })
-    });
-
+        });
+    }
+    register_read_aloud(&mut dispatcher, &backend);
+    if !dispatcher.claims_endpoint("schedule/catalog") {
+        register_native_schedule(&mut dispatcher, &backend);
+    }
     register_unary(
         &mut dispatcher,
         "terminal",
@@ -7864,6 +12966,25 @@ fn finish_dispatcher(
     register_unary(
         &mut dispatcher,
         "terminal",
+        "handBack",
+        vec!["agentId", "id", "confirmed"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/handBack agentId")?;
+                    let id = decode(&args, 1, "terminal/handBack id")?;
+                    let confirmed = decode(&args, 2, "terminal/handBack confirmed")?;
+                    backend.terminals.hand_back(&session, &id, confirmed).await
+                        .map_err(terminal_failure).and_then(encode)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "terminal",
         "close",
         vec!["agentId", "id"],
         {
@@ -7931,7 +13052,16 @@ fn finish_dispatcher(
         },
     );
 
-    if let Some(jobs) = backend.background_jobs.clone() {
+    if backend.background_jobs.available() {
+        let jobs_of = {
+            let backend = backend.clone();
+            move || {
+                backend
+                    .background_jobs
+                    .get()
+                    .ok_or_else(|| bad_request("background jobs are not loaded".to_owned()))
+            }
+        };
         use dsh_api_gateway::units::u001::access::{
             ResourceArgument, ResourceReaders, ResourceValue,
         };
@@ -7951,10 +13081,11 @@ fn finish_dispatcher(
             )]
         };
         let list: StreamHandlerFn = {
-            let jobs = jobs.clone();
+            let jobs_of = jobs_of.clone();
             Arc::new(move |args, invocation| {
-                let jobs = jobs.clone();
+                let jobs = jobs_of();
                 Box::pin(async move {
+                    let jobs = jobs?;
                     let request: job::JobListRequest = decode(&args, 0, "job/list request")?;
                     let frames = job::stream_job_rows(
                         jobs,
@@ -7967,10 +13098,11 @@ fn finish_dispatcher(
             })
         };
         let follow: StreamHandlerFn = {
-            let jobs = jobs.clone();
+            let jobs_of = jobs_of.clone();
             Arc::new(move |args, invocation| {
-                let jobs = jobs.clone();
+                let jobs = jobs_of();
                 Box::pin(async move {
+                    let jobs = jobs?;
                     let request: job::JobFollowRequest = decode(&args, 0, "job/follow request")?;
                     let frames = job::observe_job_output(
                         jobs,
@@ -7987,10 +13119,22 @@ fn finish_dispatcher(
         };
         let kill: UnitHandlerFn = {
             Arc::new(move |args, _| {
-                let jobs = jobs.clone();
+                let jobs = jobs_of();
                 Box::pin(async move {
+                    let jobs = jobs?;
+                    let target = args.first().cloned().unwrap_or_default();
                     let request = decode(&args, 0, "job/kill request")?;
-                    encode(job::kill_job(jobs, request).await.map_err(bad_request)?)
+                    encode(job::kill_job(jobs, request).await.map_err(|message| {
+                        // rc.3 reports a job this Session does not list as one
+                        // story, and any other failure as the registry's own.
+                        if message.contains("unknown job") || message.contains("belongs to") {
+                            failure_with_details("job/not-found", message, json!({
+                                "sessionId": target["sessionId"], "jobId": target["jobId"],
+                            }))
+                        } else {
+                            bad_request(message)
+                        }
+                    })?)
                 })
             })
         };
@@ -8099,12 +13243,33 @@ fn finish_dispatcher(
             })
         },
     );
-    register_unary_cancellable(&mut dispatcher, "skills", "list", vec!["sessionId"], {
+    register_unary_cancellable(&mut dispatcher, "claude", "context", vec!["sessionId"], {
         let backend = backend.clone();
         Arc::new(move |args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
-                let session: String = decode(&args, 0, "skills/list sessionId")?;
+                let session = args.first().and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("claude/context requires sessionId"))?
+                    .to_owned();
+                tokio::select! {
+                    biased;
+                    _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "context question cancelled")),
+                    result = backend.claude_context(&session) => result,
+                }
+            })
+        })
+    });
+    register_unary_cancellable(&mut dispatcher, "skills", "list", vec!["request", "sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                // rc.3 sends `{ request: { sessionId } }`; DSH's own clients
+                // send `sessionId`.
+                let session = args.iter()
+                    .find_map(|value| value.as_str().or_else(|| value["sessionId"].as_str()))
+                    .ok_or_else(|| bad_request("skills/list requires request.sessionId"))?
+                    .to_owned();
                 tokio::select! {
                     biased;
                     _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "skill listing cancelled")),
@@ -8113,15 +13278,35 @@ fn finish_dispatcher(
             })
         })
     });
-    register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+    // rc.3 serves the catalog as `models/catalog`; older clients call
+    // `session/modelCatalog`.
+    for (namespace, method) in [("session", "modelCatalog"), ("models", "catalog")] {
+    register_unary(&mut dispatcher, namespace, method, vec![], {
         let model_registry = backend.model_registry.clone();
         let browser_default_model = backend.default_model_service.clone();
+        let codex = backend.codex_subscription.clone();
         Arc::new(move |_args, _invocation| {
+            let codex = codex.clone();
             let model_registry = model_registry.clone();
             let browser_default_model = browser_default_model.clone();
             Box::pin(async move {
                 let default = browser_default_model.current_model();
-                encode(build_model_catalog(model_registry.as_ref(), &default).await)
+                let mut catalog = encode(build_model_catalog(model_registry.as_ref(), &default).await)?;
+                if let Some(subscription) = codex { subscription.enrich(&mut catalog).await; }
+                Ok(catalog)
+            })
+        })
+    });
+    }
+    register_unary(&mut dispatcher, "models", "initializeDefaultModel", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                BrowserSessionControllerBackend { backend }
+                    .initialize_default_model()
+                    .await
+                    .map_err(|text| remote_failure_from_text(&text))
             })
         })
     });
@@ -8130,116 +13315,194 @@ fn finish_dispatcher(
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
-            Box::pin(async move { backend.account.get_state().await.map_err(|e| internal(e)) })
+            Box::pin(async move { backend.account.get_state().await.map_err(internal) })
+        })
+    });
+    register_stream(&mut dispatcher, "account", "watch", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { Ok(backend.account.watch().map(|frame| Ok(Some(frame))).boxed()) })
         })
     });
     register_unary(
         &mut dispatcher,
         "account",
         "startSignIn",
-        vec!["request"],
+        vec!["client", "callbackOrigin", "loginSource"],
         {
             let backend = backend.clone();
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    let client = decode::<Value>(&args, 0, "client")?;
+                    let origin = decode::<String>(&args, 1, "callbackOrigin")?;
+                    let source = decode::<String>(&args, 2, "loginSource")?;
                     backend
                         .account
-                        .start_sign_in(request)
+                        .start_sign_in(client, &origin, &source)
                         .await
-                        .map_err(|e| internal(e))
+                        .map_err(bad_request)
                 })
             })
         },
     );
+    register_unary(&mut dispatcher, "account", "cancelSignIn", vec!["attemptId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let attempt = decode::<String>(&args, 0, "attemptId")?;
+                backend.account.cancel_sign_in(&attempt).await.map_err(internal)
+            })
+        })
+    });
+    for method in ["signOut", "getProfile", "getBalance"] {
+        let backend = backend.clone();
+        register_unary(
+            &mut dispatcher,
+            "account",
+            method,
+            vec!["client"],
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let client = decode::<Value>(&args, 0, "client")?;
+                    let account = &backend.account;
+                    match method {
+                        "signOut" => account.sign_out(client).await,
+                        "getProfile" => account.get_profile(client).await,
+                        _ => account.get_balance(client).await,
+                    }
+                    .map_err(bad_request)
+                })
+            }),
+        );
+    }
+    for method in ["getNotifications", "getNotificationContent"] {
+        let backend = backend.clone();
+        let names = if method == "getNotifications" {
+            vec!["client"]
+        } else {
+            vec!["id", "client"]
+        };
+        register_unary(
+            &mut dispatcher,
+            "account",
+            method,
+            names,
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    match method {
+                        "getNotifications" => {
+                            let client = decode::<Value>(&args, 0, "client")?;
+                            backend.account.get_notifications(client).await
+                        }
+                        // Content reads re-localize a visible card; the
+                        // browser lab renders one locale, so none arrive.
+                        _ => Ok(Value::Null),
+                    }
+                    .map_err(internal)
+                })
+            }),
+        );
+    }
     register_unary(
         &mut dispatcher,
         "account",
-        "cancelSignIn",
-        vec!["request"],
+        "reportNotificationEvent",
+        vec!["id", "event", "client"],
         {
             let backend = backend.clone();
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    let id = decode::<String>(&args, 0, "id")?;
+                    let event = decode::<String>(&args, 1, "event")?;
+                    let client = decode::<Value>(&args, 2, "client")?;
                     backend
                         .account
-                        .cancel_sign_in(request)
+                        .report_notification_event(id, event, client)
                         .await
-                        .map_err(|e| internal(e))
+                        .map_err(internal)
                 })
             })
         },
     );
-    register_unary(&mut dispatcher, "account", "signOut", vec!["request"], {
+    register_unary(&mut dispatcher, "account", "hasRunningAccountTasks", vec![], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .sign_out(request)
-                    .await
-                    .map_err(|e| internal(e))
-            })
+            Box::pin(async move { Ok(backend.account.has_running_account_tasks()) })
         })
     });
-    register_unary(&mut dispatcher, "account", "getProfile", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .get_profile(request)
-                    .await
-                    .map_err(|e| failure("account/unauthorized", e))
-            })
-        })
-    });
-    register_unary(&mut dispatcher, "account", "getBalance", vec!["request"], {
-        let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                let request = args.first().cloned().unwrap_or_else(|| json!({}));
-                backend
-                    .account
-                    .get_balance(request)
-                    .await
-                    .map_err(|e| failure("account/unauthorized", e))
-            })
-        })
-    });
-    register_unary(
-        &mut dispatcher,
-        "account",
-        "hasRunningAccountTasks",
-        vec![],
-        {
-            let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
-                Box::pin(async move {
-                    backend
-                        .account
-                        .has_running_account_tasks()
-                        .await
-                        .map_err(|e| internal(e))
-                })
-            })
-        },
-    );
 
     dispatcher
 }
 
 #[cfg(test)]
 mod tests {
+
+    #[tokio::test]
+    async fn seed_settings_from_profile_patch_merges_patch_rows_into_defaults() {
+        let root = test_root();
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: verbose\n    performanceUsage: compact\n- id: llm-pi-ai\n  name: '@deepseek-ai/dsh-llm-pi-ai'\n  config:\n    providers:\n      p:\n        api: openai-completions\n",
+        )
+        .unwrap();
+        let state = root.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        seed_settings_from_profile_patch(&state, &profile.join("cordis.patch.yml"))
+            .await
+            .expect("seed");
+        let document: Value = serde_json::from_slice(
+            &std::fs::read(state.join("settings.json")).expect("settings document"),
+        )
+        .unwrap();
+        assert_eq!(
+            document["ui-chat"]["value"]["transcriptView"],
+            json!("verbose")
+        );
+        assert_eq!(
+            document["ui-chat"]["value"]["performanceUsage"],
+            json!("compact")
+        );
+        // Untouched keys of the namespace keep their defaults.
+        assert_eq!(
+            document["ui-chat"]["value"]["collapseTiming"],
+            json!("completion")
+        );
+        // Non-settings patch rows are not seeded.
+        assert!(document.get("llm-pi-ai").is_none());
+
+        // An existing document is never rewritten.
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: standard\n",
+        )
+        .unwrap();
+        seed_settings_from_profile_patch(&state, &profile.join("cordis.patch.yml"))
+            .await
+            .expect("reseed");
+        let again: Value = serde_json::from_slice(
+            &std::fs::read(state.join("settings.json")).expect("settings document"),
+        )
+        .unwrap();
+        assert_eq!(again["ui-chat"]["value"]["transcriptView"], json!("verbose"));
+
+        // A missing patch seeds nothing.
+        let bare = test_root();
+        std::fs::create_dir_all(&bare).unwrap();
+        seed_settings_from_profile_patch(&bare, &bare.join("absent.yml"))
+            .await
+            .expect("absent patch");
+        assert!(!bare.join("settings.json").exists());
+    }
+
     use super::*;
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::Ordering;
@@ -8249,11 +13512,1057 @@ mod tests {
         AgentCompositionRequest, AgentHostFacade,
     };
 
+    /// Answers every request with one text block and keeps what was asked. A
+    /// conversation that says `HOLD` gets no answer until it is cancelled.
+    #[derive(Default)]
+    pub(super) struct RecordingAdapter(pub(super) SyncMutex<Vec<Value>>);
+
+    #[async_trait]
+    impl dsh_llm_llm::units::u085c::runtime::LlmAdapter for RecordingAdapter {
+        async fn list_models(
+            &self,
+            provider: &str,
+        ) -> Result<Vec<dsh_llm_llm::units::u085b::types::LlmModelInfo>, dsh_llm_llm::units::u085c::error::LlmError> {
+            let model = |id: &str, name: &str| dsh_llm_llm::units::u085b::types::LlmModelInfo {
+                provider: provider.into(),
+                id: id.into(),
+                name: name.into(),
+                description: None,
+                input_modalities: None,
+                badge: None,
+            };
+            Ok(vec![model("alpha", "Alpha"), model("beta", "Beta")])
+        }
+
+        fn stream(
+            &self,
+            options: dsh_llm_llm::units::u085b::types::GenerateOptions,
+        ) -> dsh_llm_llm::units::u085c::runtime::LlmStream {
+            use dsh_llm_llm::units::u085b::types::{ContentBlock, FinishReason, StreamChunk};
+
+            self.0.lock().unwrap().push(json!({
+                "model": options.model,
+                "system": options.system,
+                "messages": options.messages,
+                "tools": options.tools,
+            }));
+            if json!(options.messages).to_string().contains("HOLD") {
+                return Box::pin(dsh_prelude::futures::stream::pending());
+            }
+            Box::pin(dsh_prelude::futures::stream::iter([
+                Ok(StreamChunk::BlockStart { index: 0.0, block_type: "text".into() }),
+                Ok(StreamChunk::TextDelta { index: 0.0, text: "done".into() }),
+                Ok(StreamChunk::BlockEnd {
+                    index: 0.0,
+                    block: ContentBlock::Text { text: "done".into(), extra: Default::default() },
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ]))
+        }
+    }
+
+    /// A profile booted the way the Mac app boots it: its own storage,
+    /// projections, plan mode and subagents, handed to the backend as services.
+    pub(super) struct DesktopProfile {
+        pub(super) root: PathBuf,
+        booted: dsh_vendor_loader::units::u101b::Booted,
+        pub(super) backend: Arc<BrowserBackend>,
+        pub(super) model: Arc<RecordingAdapter>,
+    }
+
+    impl DesktopProfile {
+        pub(super) async fn open() -> Self {
+            use dsh_boot_app_boot::units::u093a::{
+                LoaderPresetMounter, register_builtin_factories_without_ports, register_presets,
+            };
+            use dsh_cordis::js_bridge::{EvalScope, NodeJsBridge};
+            use dsh_vendor_loader::units::u101b::{Registry, activate};
+
+            let root = test_root();
+            let mut registry = Registry::default();
+            register_builtin_factories_without_ports(&mut registry);
+            let mut preset = Registry::default();
+            register_builtin_factories_without_ports(&mut preset);
+            let bridge = Arc::new(NodeJsBridge::default());
+            register_presets(
+                &mut registry,
+                Arc::new(LoaderPresetMounter::new(preset, bridge.clone(), EvalScope::default())),
+            )
+            .unwrap();
+            let booted = activate(
+                vec![
+                    json!({"id":"session","name":"@deepseek-ai/dsh-session"}),
+                    json!({"id":"agent","name":"@deepseek-ai/dsh-agent"}),
+                    json!({"id":"tools","name":"@deepseek-ai/dsh-tools"}),
+                    json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                    json!({"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","config":{"personaPrefix":"Profile persona."}}),
+                    json!({"id":"session-projection","name":"@deepseek-ai/dsh-session-projection"}),
+                    json!({"id":"session-persistence","name":"@deepseek-ai/dsh-session-persistence-jsonl","config":{"root":root.join("profile-sessions")}}),
+                    json!({"id":"subagent","name":"@deepseek-ai/dsh-subagent","config":{"maxDepth":2,"maxActiveSubagents":4}}),
+                    json!({"id":"spawn","name":"@deepseek-ai/dsh-subagent-spawn-in-process","config":{}}),
+                    json!({"id":"fork","name":"@deepseek-ai/dsh-subagent-fork-in-process","config":{}}),
+                    json!({"id":"agent-team","name":"@deepseek-ai/dsh-agent-team","config":{"maxTasks":256}}),
+                    json!({"id":"jobs","name":"@deepseek-ai/dsh-jobs-local"}),
+                    json!({"id":"tool-jobs","name":"@deepseek-ai/dsh-tool-jobs"}),
+                    json!({"id":"presets","name":"@deepseek-ai/dsh-agent-preset-registry","config":{"default":"standard"}}),
+                    json!({"id":"standard","name":"@deepseek-ai/dsh-agent-preset","config":{"id":"standard","plugins":[
+                        {"name":"@deepseek-ai/dsh-plan-mode","config":{"section":"Only plan."}},
+                    ]}}),
+                ],
+                &registry,
+                bridge,
+                EvalScope::default(),
+                &["spawn".into(), "fork".into(), "agent-team".into(), "standard".into(), "session-persistence".into()],
+            )
+            .await
+            .expect("the profile boots");
+            let runtime = &booted.runtime;
+            let llm = runtime.get::<LlmRuntime>("llm").unwrap();
+            let model = Arc::new(RecordingAdapter::default());
+            std::mem::forget(llm.register_adapter(&["fixture".into()], model.clone()).unwrap());
+            let default_model = dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
+                "fixture", "alpha", None, None,
+            )
+            .unwrap();
+            let backend = BrowserBackend::open_with_options(
+                &root.join("chats"),
+                BrowserBackendOptions {
+                    compose_plugin_manager: false,
+                    profile_tooling: Some(ProfileTooling {
+                        tools: runtime.get("tools").unwrap(),
+                        presets: runtime.get("agentPresets"),
+                        agents: (*runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents").unwrap()).clone(),
+                    }),
+                    profile_services: Some(runtime.weak_services()),
+                    profile_llm: Some(llm),
+                    profile_default_model: Some(Arc::new(default_model)),
+                    ..BrowserBackendOptions::default()
+                },
+            )
+            .await
+            .expect("the backend opens on the profile");
+            Self { root, booted, backend, model }
+        }
+
+        fn subagents(&self) -> Arc<NativeSubagentService> {
+            self.booted.runtime.get("subagents.runtime").unwrap()
+        }
+
+        pub(super) async fn chat(&self) -> Arc<dsh_core_agent::Agent> {
+            let created = invoke(
+                &compose_dispatcher_with_backend(self.backend.clone()),
+                "session",
+                "create",
+                json!({"request": {"cwd": self.root.display().to_string()}}),
+            )
+            .await
+            .expect("the chat is created");
+            self.agent(created["sessionId"].as_str().unwrap())
+        }
+
+        pub(super) fn agent(&self, id: &str) -> Arc<dsh_core_agent::Agent> {
+            self.backend.runtime.agents().get(&CoreSessionId::from(id)).expect("a live agent")
+        }
+
+        /// The reason the agent's next settled turn ended with.
+        async fn turn_end(&self, agent: &dsh_core_agent::Agent, after: usize) -> Value {
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                loop {
+                    let end = agent.events().into_iter().skip(after).find(|event| event.kind == "turn/end");
+                    if let Some(end) = end {
+                        break end.data["reason"].clone();
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the turn settles")
+        }
+
+        pub(super) async fn close(self) {
+            let _ = self.backend.runtime.close_all().await;
+            self.booted.runtime.shutdown().await;
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    /// A child's turn reads plan mode's state, so it completes only when the
+    /// child is stored with the chats this backend serves.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_desktop_profiles_subagents_run_on_the_backend() {
+        let desktop = DesktopProfile::open().await;
+        let subagents = desktop.subagents();
+        let resolved = desktop.backend.settings.subagents().expect("the profile's child service");
+        assert!(Arc::ptr_eq(&subagents, &resolved));
+        let parent = desktop.chat().await;
+        let runs = Arc::new(SyncMutex::new(Vec::new()));
+        let seen = runs.clone();
+        subagents.observe_runs(move |root, name, info| {
+            seen.lock().unwrap().push((root.to_owned(), name, info));
+        });
+        for provider in ["spawn", "fork"] {
+            let started = subagents
+                .start_activation(
+                    parent.clone(),
+                    json!({"provider": provider, "prompt": "Look around", "label": provider}),
+                )
+                .await
+                .expect("the subagent starts");
+            let child = desktop.agent(started["id"].as_str().unwrap());
+            // A fork begins with its parent's events, whose open turn ends as "forked".
+            let own = child.events().iter().position(|event| event.kind == "subagent/descriptor").unwrap();
+            assert_eq!(desktop.turn_end(&child, own).await, json!({"kind": "completed"}), "{provider}");
+            assert!(desktop.backend.runtime.holds(&child.id()), "{provider}");
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                while runs.lock().unwrap().len() < 2 {
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .expect("the run is announced");
+            let heard = std::mem::take(&mut *runs.lock().unwrap());
+            let mut info = heard[0].2.clone();
+            assert_eq!((heard[0].1, heard[1].1), ("subagent/start", "subagent/end"));
+            assert!(heard.iter().all(|(root, ..)| *root == parent.id().to_string()));
+            assert!(info["runId"].is_string());
+            assert_eq!(
+                (&info["provider"], &info["parentSessionId"], &info["id"], &info["local"]),
+                (&json!(provider), &json!(parent.id().to_string()), &started["id"], &json!(true))
+            );
+            info["stopReason"] = json!("completed");
+            info["lastAssistantMessage"] = json!([{"type": "text", "text": "done"}]);
+            assert_eq!(heard[1].2, info, "{provider}");
+        }
+        // The profile's own storage holds no chat of this application.
+        let stray = std::fs::read_dir(desktop.root.join("profile-sessions"))
+            .map_or(0, |entries| entries.count());
+        assert_eq!(stray, 0);
+
+        desktop.close().await;
+    }
+
+    /// Claude Code keeps its conversation itself, so only an empty chat changes
+    /// between it and the models DSH talks to.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_chat_that_has_begun_stays_with_its_program() {
+        let desktop = DesktopProfile::open().await;
+        let chat = desktop.chat().await;
+        let id = chat.id().to_string();
+        let keep = |provider: &'static str| desktop.backend.keep_program(&id, provider);
+        assert!(keep(claude_chats::PROVIDER).await.is_ok());
+
+        chat.followup(dsh_core_agent::UserMessage::new_text("hello", "user")).unwrap();
+        desktop.turn_end(&chat, 0).await;
+        assert!(keep("another").await.is_ok());
+        let refused = keep(claude_chats::PROVIDER).await.unwrap_err();
+        assert_eq!(refused.code, "session/provider-fixed");
+        desktop.close().await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_claude_chat_says_that_its_compaction_began() {
+        let desktop = DesktopProfile::open().await;
+        let dispatcher = compose_dispatcher_with_backend(desktop.backend.clone());
+        let chat = desktop.chat().await;
+        let id = chat.id().to_string();
+        let claude = json!({ "provider": claude_chats::PROVIDER, "model": "default" });
+        let claude = event("model/selection", 0, claude).unwrap();
+        desktop.backend.append_events(&id, vec![claude]).await.unwrap();
+        let request = json!({ "agentId": id, "line": "/compact", "submittedAttachments": [] });
+        let answer = invoke(&dispatcher, "commands", "execute", request).await.unwrap();
+        assert_eq!(answer["result"], json!({ "kind": "success" }));
+        desktop.turn_end(&chat, 0).await;
+        desktop.close().await;
+    }
+
+    /// Archiving asks before it ends running work: the refusal names the turn
+    /// and the subagent, and confirming stops both.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_running_chat_is_archived_only_after_its_work_is_stopped() {
+        use dsh_core_agent::units::u031b::AgentRuntimeStatus::Running;
+        let desktop = DesktopProfile::open().await;
+        let dispatcher = compose_dispatcher_with_backend(desktop.backend.clone());
+        let archive = |request: Value| invoke(&dispatcher, "workspace", "archiveSession", json!({"request": request}));
+        let chat = desktop.chat().await;
+        let id = chat.id().to_string();
+        chat.followup(dsh_core_agent::UserMessage::new_text("HOLD", "user")).unwrap();
+        let started = desktop
+            .subagents()
+            .start_activation(chat.clone(), json!({"provider": "spawn", "prompt": "HOLD", "label": "Look around"}))
+            .await
+            .expect("the subagent starts");
+        let child = desktop.agent(started["id"].as_str().unwrap());
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while chat.status() != Running || child.status() != Running {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("both turns run");
+
+        let refused = archive(json!({"sessionId": id})).await.unwrap_err();
+        assert_eq!(refused.code, "workspace/session-active");
+        assert_eq!(
+            refused.details["activity"],
+            json!([
+                {"kind": "turn"},
+                {"kind": "subagent", "items": [{"id": child.id().to_string(), "label": "Look around"}]},
+            ])
+        );
+        assert_eq!((chat.status(), child.status()), (Running, Running), "a refusal stops nothing");
+
+        let archived = archive(json!({"sessionId": id, "stopActivity": true})).await.unwrap();
+        assert_eq!(archived, json!({"archivedSessionIds": [id]}));
+        for agent in [&chat, &child] {
+            assert_eq!(desktop.turn_end(agent, 0).await["kind"], "aborted");
+        }
+
+        // The subagent is closed, and the archived chat gets no work from its end.
+        assert!(desktop.subagents().children_snapshot().is_empty());
+        assert!(desktop.backend.runtime.agents().get(&child.id()).is_none());
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let events = chat.events();
+        assert_eq!(events.iter().filter(|event| event.kind == "turn/start").count(), 1);
+        assert!(!json!(events).to_string().contains("subagent-settled"));
+        desktop.close().await;
+    }
+
+    /// Profile plugins such as Timeline check `sessions.flush` before every
+    /// write. A desktop chat's writer belongs to this backend, and the
+    /// profile's persistence runtime must reach it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_desktop_chat_is_durable_for_the_profiles_plugins() {
+        let desktop = DesktopProfile::open().await;
+        let chat = desktop.chat().await;
+        let profile = desktop
+            .booted
+            .runtime
+            .get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY)
+            .expect("the profile's persistence runtime");
+        assert!(!profile.holds(&chat.id()));
+        assert!(profile.flush_session(&chat.session()).await.unwrap());
+
+        desktop.close().await;
+    }
+
+    /// Native plugins declare their instructions on the profile's registry. The
+    /// model reads them beside DSH's own texts, which win over the profile's.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_desktop_chat_reads_its_profiles_instructions() {
+        let desktop = DesktopProfile::open().await;
+        let chat = desktop.chat().await;
+        let ask = async |text: &str| {
+            let before = chat.events().len();
+            chat.followup(dsh_core_agent::UserMessage::new_text(text, "user")).unwrap();
+            assert_eq!(desktop.turn_end(&chat, before).await, json!({"kind": "completed"}));
+            chat.when_idle().await;
+            // The session title is asked for in the background, so its request
+            // may land after the turn's.
+            let requests = desktop.model.0.lock().unwrap();
+            requests
+                .iter()
+                .rev()
+                .map(ToString::to_string)
+                .find(|request| !request.contains("dsh-session-title-llm"))
+                .unwrap()
+        };
+        let plain = ask("Hello").await;
+        assert!(plain.contains("Profile persona."), "{plain}");
+        assert!(plain.contains("You are an AI agent running in DSH"), "{plain}");
+        assert!(!plain.contains("powered by DeepSeek Harness"), "{plain}");
+        assert!(!plain.contains("Only plan."), "{plain}");
+        assert!(!plain.contains("tool:goal") && !plain.contains("create_goal"), "{plain}");
+
+        chat.append_event("plan/mode", json!({"active": true})).unwrap();
+        let planning = ask("Plan it").await;
+        assert!(planning.contains("Only plan."), "{planning}");
+
+        desktop.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_saved_team_default_is_for_new_main_chats_only() {
+        let desktop = DesktopProfile::open().await;
+        let dispatcher = compose_dispatcher_with_backend(desktop.backend.clone());
+        // As the window saves it. It takes over the answer.
+        let save = async |enabled: bool| {
+            let ops = json!([{"op": "set", "path": ["defaultEnabled"], "value": enabled}]);
+            let request = json!({"ns": "agent-team", "ops": ops});
+            let view = invoke(&dispatcher, "settings", "mutate", request).await.unwrap();
+            assert_eq!((&view["ns"], &view["value"]["defaultEnabled"]), (&json!("agent-team"), &json!(enabled)));
+            assert!(view["revision"].is_u64());
+        };
+        let modes = |agent: &Arc<dsh_core_agent::Agent>| {
+            let events = agent.events().into_iter().filter(|event| event.kind == "team/mode");
+            events.map(|event| event.data["enabled"].clone()).collect::<Vec<_>>()
+        };
+        let (before, unused) = (desktop.chat().await, desktop.chat().await);
+        save(true).await;
+        let after = desktop.chat().await;
+        assert_eq!(modes(&after), [json!(true)]);
+        let started = desktop
+            .subagents()
+            .start_activation(before.clone(), json!({"provider": "spawn", "prompt": "Look", "label": "Look"}))
+            .await
+            .expect("the subagent starts");
+        let child = desktop.agent(started["id"].as_str().unwrap());
+        assert!(modes(&child).is_empty() && modes(&before).is_empty());
+        // Also a chat nothing was said in is not new when it opens again.
+        let id = unused.id();
+        desktop.backend.close_chats(std::slice::from_ref(&id)).await;
+        desktop.backend.session_agents.resolve_agent(id.as_str()).await.unwrap();
+        assert!(modes(&desktop.agent(id.as_str())).is_empty());
+
+        save(false).await;
+        assert!(modes(&desktop.chat().await).is_empty());
+        assert_eq!(modes(&after), [json!(true)], "a chat keeps its own choice");
+        desktop.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_saved_persona_reaches_the_next_chat() {
+        let desktop = DesktopProfile::open().await;
+        let settings = &desktop.backend.settings;
+        for (patch, expected) in [
+            (json!({"personaSuffix": "Saved ending."}), ["Profile persona.", "Saved ending."]),
+            (json!({"personaPrefix": "Saved persona."}), ["Saved persona.", "Saved ending."]),
+        ] {
+            let patch = patch.as_object().unwrap().clone();
+            settings_controller::SettingsFormsPort::update(settings, "system-prompt", patch, None).await.unwrap();
+            let chat = desktop.chat().await;
+            let before = chat.events().len();
+            chat.followup(dsh_core_agent::UserMessage::new_text("Hello", "user")).unwrap();
+            assert_eq!(desktop.turn_end(&chat, before).await, json!({"kind": "completed"}));
+            let requests = std::mem::take(&mut *desktop.model.0.lock().unwrap());
+            // The first chat's suggestion can still come in the second round.
+            let own = |request: &String| !request.contains("dsh-session-title-llm") && !request.contains("prompt-suggestion");
+            let asked = requests.iter().map(ToString::to_string).find(own).unwrap();
+            assert!(expected.iter().all(|text| asked.contains(text)), "{asked}");
+        }
+        desktop.close().await;
+    }
+
+    /// A child that is no longer live comes back on the same storage.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_desktop_profiles_stored_subagent_answers_again() {
+        let desktop = DesktopProfile::open().await;
+        let subagents = desktop.subagents();
+        let parent = desktop.chat().await;
+        let started = subagents
+            .start_activation(parent.clone(), json!({"prompt": "Look around", "label": "Look"}))
+            .await
+            .expect("the subagent starts");
+        let id = started["id"].as_str().unwrap().to_owned();
+        let child = desktop.agent(&id);
+        assert_eq!(desktop.turn_end(&child, 0).await, json!({"kind": "completed"}));
+        child.when_idle().await;
+        let before = child.events().len();
+        subagents.dispose_member(&id).unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while desktop.backend.runtime.materialized_session(&child.id()).is_some()
+                || desktop.backend.runtime.holds(&child.id())
+            {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the child's log closes");
+        drop(child);
+
+        subagents
+            .prompt_child(
+                &id,
+                json!([{"type": "text", "text": "And now?"}]),
+                json!({"kind": "user", "rpcId": "r1"}),
+                false,
+            )
+            .await
+            .expect("the stored child takes the message");
+        let child = desktop.agent(&id);
+        assert_eq!(desktop.turn_end(&child, before).await, json!({"kind": "completed"}));
+
+        desktop.close().await;
+    }
+
+    /// A desktop Host passes service lookups instead of a profile. The worker's
+    /// router offers Codex pages only when the host answers `codexWeb/route`.
+    #[tokio::test]
+    async fn a_desktop_worker_reaches_the_chatgpt_web_owner() {
+        use dsh_cordis::js_bridge::{
+            EvalScope, JsBridge, JsBridgeProvider, JsPluginSpec, NodeJsBridge,
+        };
+        let root = test_root();
+        std::fs::create_dir_all(&root).unwrap();
+        let plugin = root.join("web.mjs");
+        std::fs::write(
+            &plugin,
+            r#"
+export function apply(ctx) {
+  ctx.provide('web', {
+    fetchProviders: new Map([['http', { id: 'http', available: () => true }]]),
+    selectSearchProvider() { throw new Error('unused'); },
+    selectFetchProvider() { return this.fetchProviders.get('http'); },
+  });
+}
+"#,
+        )
+        .unwrap();
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let mut profile = dsh_cordis::Runtime::new();
+        profile.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("web", plugin.to_string_lossy().into_owned()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let _backend = BrowserBackend::open_with_options(
+            &root.join("state"),
+            BrowserBackendOptions {
+                profile_llm: Some(Arc::new(LlmRuntime::new())),
+                profile_services: Some(profile.weak_services()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend");
+        let scope = EvalScope { service_names: vec!["web".to_owned()], ..EvalScope::default() };
+        let listed = bridge
+            .eval_expression("ctx.web.subscriptionFetchSources()", &scope)
+            .await
+            .unwrap()
+            .into_json();
+        assert_eq!(listed["order"], json!(["http"]));
+        assert_eq!(listed["sources"][1]["id"], "codex-subscription-fetch");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Saving a plugin's settings reaches the running worker, so "Allow agents
+    /// to choose models for Subagents" applies without a restart.
+    #[tokio::test]
+    async fn saved_plugin_settings_reach_the_running_worker() {
+        use dsh_cordis::js_bridge::{
+            EvalScope, JsBridge, JsBridgeProvider, JsPluginSpec, NodeJsBridge,
+        };
+        const ROW: &str = "subagent-model-selection-settings";
+        let root = test_root();
+        std::fs::create_dir_all(&root).unwrap();
+        let plugin = root.join("selection.mjs");
+        std::fs::write(
+            &plugin,
+            r#"
+const write = Symbol.for('cosmokit.volatile.write');
+const volatile = (value) => { let now = value; return { get: () => now, [write](next) { now = next; } }; };
+export const Config = { '~standard': { validate: (config) => ({ value: {
+  enabled: volatile(config.enabled ?? false), allowedModels: volatile(config.allowedModels ?? []) } }) } };
+export function apply(ctx, config) {
+  ctx.provide('selection', { read: () => [config.enabled.get(), config.allowedModels.get()] });
+}
+"#,
+        )
+        .unwrap();
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let mut profile = dsh_cordis::Runtime::new();
+        profile.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        let spec = JsPluginSpec::new(ROW, plugin.to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &EvalScope::default()).await.unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root.join("state"),
+            BrowserBackendOptions {
+                profile_llm: Some(Arc::new(LlmRuntime::new())),
+                profile_services: Some(profile.weak_services()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend");
+        let scope =
+            EvalScope { service_names: vec!["selection".to_owned()], ..EvalScope::default() };
+        let read = || async {
+            bridge.eval_expression("ctx.selection.read()", &scope).await.unwrap().into_json()
+        };
+        assert_eq!(read().await, json!([false, []]));
+        let routes = json!([{"provider": "cmdcode", "model": "deepseek/deepseek-v4-flash"}]);
+        backend
+            .settings
+            .update(ROW.into(), json!({"enabled": true, "allowedModels": routes}), None)
+            .await
+            .unwrap();
+        assert_eq!(read().await, json!([true, routes]));
+        backend.settings.replace(ROW.into(), json!({}), None).await.unwrap();
+        assert_eq!(read().await, json!([false, []]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn external_settings_rows_replace_a_non_object_document_without_panicking() {
+        let state = Arc::new(SyncMutex::new(json!("corrupt")));
+        let mut retired = std::collections::BTreeMap::new();
+        let changes = apply_external_settings_rows(
+            &state,
+            std::collections::BTreeMap::from([("ui-chat".to_owned(), json!({"a": 1}))]),
+            &mut retired,
+        );
+        assert_eq!(changes, vec![("ui-chat".to_owned(), 0)]);
+        assert_eq!(
+            state.lock().expect("settings state").get("ui-chat"),
+            Some(&json!({"value": {"a": 1}, "revision": 0}))
+        );
+    }
+
+    #[tokio::test]
+    async fn session_feedback_reports_a_session_that_is_not_live() {
+        use dsh_feedback_command_feedback::units::u004c::SessionFeedbackRecordRequest;
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let value = backend
+            .record_session_feedback(&SessionFeedbackRecordRequest {
+                session_id: "missing-session".into(),
+                text: Some("  ".into()),
+                category: None,
+            })
+            .expect("a missing session is a value, not a failure");
+        assert_eq!(
+            value,
+            json!({"ok": false, "error": {"code": "session-not-found", "sessionId": "missing-session"}})
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn an_account_that_signed_out_is_announced_to_plugins() {
+        use crate::account_backend::AccountTasks;
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let plane = Arc::new(dsh_cordis::EventPlane::new());
+        let heard = Arc::new(SyncMutex::new(Vec::new()));
+        let seen = heard.clone();
+        plane.event::<Vec<Value>>("deepseek-account/signed-out").observe(
+            move |args: &Vec<Value>| -> Result<(), dsh_cordis::EventError> {
+                seen.lock().unwrap().push(args.clone());
+                Ok(())
+            },
+        );
+        backend.install_host_event_bus(Arc::new(WebHostEventBus::forwarding_to_event_plane(plane)));
+        WebAccountTasks(Arc::downgrade(&backend)).cancel();
+        assert_eq!(*heard.lock().unwrap(), [Vec::<Value>::new()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    async fn auto_resume(
+        backend: &BrowserBackend,
+        state: &Path,
+        policy: crate::session_auto_resume::Policy,
+    ) -> Arc<crate::session_auto_resume::SessionAutoResume> {
+        crate::session_auto_resume::SessionAutoResume::open_with(
+            crate::session_auto_resume::Config {
+                policy,
+                unsettled_policy: policy,
+                settle_ms: 3_600_000,
+                ..Default::default()
+            },
+            state,
+            backend.agent_host.clone(),
+            backend.runtime.clone(),
+        )
+        .await
+        .expect("open session auto-resume")
+    }
+
+    async fn view_until(
+        service: &crate::session_auto_resume::SessionAutoResume,
+        done: impl Fn(&Value) -> bool,
+    ) -> Value {
+        for _ in 0..200 {
+            let view = service.current_view();
+            if done(&view) {
+                return view;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("view never matched: {}", service.current_view());
+    }
+
+    #[tokio::test]
+    async fn auto_resume_asks_about_a_session_whose_turn_never_ended_and_forgets_it_when_dismissed() {
+        use crate::session_auto_resume::{Decision, Policy};
+        let (backend, session_id, root) = backend_with_session().await;
+        let state = root.join("auto-resume");
+        let first = auto_resume(&backend, &state, Policy::Ask).await;
+        assert_eq!(first.current_view()["previousRun"], json!("settled"));
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started = event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend.append_events(&session_id, vec![started]).await.expect("append turn start");
+        assert_eq!(first.stored_markers().await, vec![(session_id.clone(), json!({}))]);
+        first.close();
+        drop(first);
+
+        // The first service never settled, so the next start applies the unsettled policy.
+        let second = auto_resume(&backend, &state, Policy::Ask).await;
+        let view = second.current_view();
+        assert_eq!(view["previousRun"], json!("unsettled"));
+        assert_eq!(view["selectionLimit"], json!(10));
+        assert_eq!(view["items"], json!([{"sessionId": session_id, "status": "awaiting-decision"}]));
+        assert_eq!(second.stored_markers().await, vec![(session_id.clone(), json!({"awaitingDecision": true}))]);
+        second.decide(Decision { resume: vec![], dismiss: vec![session_id.clone()], acknowledge: None });
+        assert_eq!(second.current_view()["items"], json!([]));
+        assert!(second.stored_markers().await.is_empty());
+        second.close();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn auto_resume_forgets_a_stale_marker_without_continuing_the_session() {
+        use crate::session_auto_resume::Policy;
+        let (backend, session_id, root) = backend_with_session().await;
+        let state = root.join("auto-resume");
+        let first = auto_resume(&backend, &state, Policy::Resume).await;
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started = event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend.append_events(&session_id, vec![started]).await.expect("append turn start");
+        assert_eq!(first.stored_markers().await.len(), 1);
+        first.close();
+        drop(first);
+        // The Turn ends while no service observes it, so its marker stays.
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let ended = event("turn/end", events.len() as u64, json!({"turn": 1, "reason": {"kind": "completed"}}))
+            .expect("turn/end event");
+        backend.append_events(&session_id, vec![ended]).await.expect("append turn end");
+        let before = backend.read_session(&session_id).await.expect("read").1.len();
+
+        let second = auto_resume(&backend, &state, Policy::Resume).await;
+        view_until(&second, |view| view["items"] == json!([])).await;
+        assert!(second.stored_markers().await.is_empty());
+        assert_eq!(backend.read_session(&session_id).await.expect("read").1.len(), before, "nothing was sent");
+        second.close();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A backend whose model runtime has no adapters, so a Turn fails before any network call.
+    async fn offline_backend(state: &Path) -> Arc<BrowserBackend> {
+        BrowserBackend::open_with_options(
+            state,
+            BrowserBackendOptions {
+                profile_llm: Some(Arc::new(LlmRuntime::new())),
+                profile_default_model: Some(Arc::new(
+                    dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
+                        "offline-fixture",
+                        "none",
+                        None,
+                        None,
+                    )
+                    .expect("default model is valid"),
+                )),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open backend")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn auto_resume_continues_a_session_interrupted_by_a_restart() {
+        use crate::session_auto_resume::Policy;
+        let root = test_root();
+        let state = root.join("state");
+        let auto_state = root.join("auto-resume");
+        let backend = offline_backend(&state).await;
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(std::env::temp_dir().display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let first = auto_resume(&backend, &auto_state, Policy::Resume).await;
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started = event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend.append_events(&session_id, vec![started]).await.expect("append turn start");
+        assert_eq!(first.stored_markers().await.len(), 1);
+        first.close();
+        drop(first);
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let backend = offline_backend(&state).await;
+        let second = auto_resume(&backend, &auto_state, Policy::Resume).await;
+        let view = view_until(&second, |view| {
+            matches!(view["items"][0]["status"].as_str(), Some("resumed" | "failed"))
+        })
+        .await;
+        assert_eq!(view["items"][0]["status"], json!("resumed"), "{view}");
+        assert_eq!(view["items"][0]["sessionId"], json!(session_id));
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let closed = events
+            .iter()
+            .position(|event| event.kind == "turn/end" && event.data.pointer("/reason/kind") == Some(&json!("interrupted")))
+            .expect("restoration closed the interrupted Turn");
+        let continued = events
+            .iter()
+            .position(|event| {
+                event.kind == "agent/inbox/spliced"
+                    && event.data.pointer("/inserted/0/source/kind") == Some(&json!("session-auto-resume"))
+                    && event.data.pointer("/inserted/0/content/0/text")
+                        == Some(&json!(crate::session_auto_resume::CONTINUATION_TEXT))
+            })
+            .unwrap_or_else(|| panic!("no continuation message in {:?}", events.iter().map(|e| (&e.kind, e.data.to_string())).collect::<Vec<_>>()));
+        assert!(closed < continued);
+        second.close();
+        backend.runtime.close_all().await.expect("close writers");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A synthesizer that is ready and has nothing to say; it never reaches a network.
+    struct SilentSpeech;
+
+    impl crate::read_aloud::deepseek::Synthesizer for SilentSpeech {
+        fn inspect(&self) -> futures::future::BoxFuture<'static, crate::read_aloud::deepseek::Availability> {
+            Box::pin(async { crate::read_aloud::deepseek::Availability::Ready })
+        }
+
+        fn synthesize(
+            &self,
+            _text: String,
+            _voice: String,
+        ) -> futures::stream::BoxStream<'static, Result<bytes::Bytes, crate::read_aloud::deepseek::SpeechError>> {
+            futures::stream::empty().boxed()
+        }
+    }
+
+    /// A synthesizer that answers every segment with 200 ms of 24 kHz silence; it never reaches a network.
+    struct QuietSpeech;
+
+    impl crate::read_aloud::deepseek::Synthesizer for QuietSpeech {
+        fn inspect(&self) -> futures::future::BoxFuture<'static, crate::read_aloud::deepseek::Availability> {
+            Box::pin(async { crate::read_aloud::deepseek::Availability::Ready })
+        }
+
+        fn synthesize(
+            &self,
+            _text: String,
+            _voice: String,
+        ) -> futures::stream::BoxStream<'static, Result<bytes::Bytes, crate::read_aloud::deepseek::SpeechError>> {
+            futures::stream::iter([Ok(bytes::Bytes::from(vec![0u8; 9_600]))]).boxed()
+        }
+    }
+
+    fn owner_request(namespace: &str, method: &str, args: Value) -> InvokeRemoteRequest {
+        InvokeRemoteRequest {
+            namespace: namespace.into(),
+            method: method.into(),
+            args: object(args),
+            uplink_window: None,
+            peer: PeerScope::owner(),
+            signal: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn read_aloud_plans_and_reads_a_logged_reply_by_its_message_id() {
+        let (backend, id, root) = backend_with_session().await;
+        let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
+        session
+            .append(SessionEventInput {
+                kind: "assistant/message".into(),
+                data: json!({
+                    "turn": 1, "step": 1, "stream": [],
+                    "message": {"id": "reply-1", "role": "assistant",
+                        "content": [{"type": "text", "text": "Hello there. This reply is read aloud."}],
+                        "source": {"kind": "model", "provider": "fixture", "model": "fixture"}}
+                }),
+                surface_op: Some(json!("append")),
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        let profile = backend.plugin_profile_dir.clone();
+        let mut bundles = crate::plugin_inventory::PROFILE_BUNDLES.to_vec();
+        bundles.push(crate::read_aloud::host::BUNDLE);
+        std::fs::write(
+            profile.join("package.json"),
+            json!({"name": "dsh-profile-web", "private": true, "dsh": {"profile": {"bundles": bundles}}}).to_string(),
+        )
+        .unwrap();
+        backend.bind_read_aloud(Arc::new(|_idle| {
+            Arc::new(QuietSpeech) as Arc<dyn crate::read_aloud::deepseek::Synthesizer>
+        }));
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+
+        let mut follow = dispatcher.stream(owner_request("readAloud", "follow", json!({})), None).await.unwrap();
+        // As rc.3's provider, the status reads sign-in-required until the first credential check answers.
+        let first = follow.next().await.unwrap().unwrap().expect("a status");
+        assert_eq!(first["state"], "sign-in-required", "{first}");
+        let status = tokio::time::timeout(std::time::Duration::from_secs(5), follow.next())
+            .await
+            .expect("the check answers")
+            .unwrap()
+            .unwrap()
+            .expect("a status");
+        assert_eq!(status["state"], "ready", "{status}");
+        assert_eq!(status["synthesis"]["sampleRate"], 24_000, "{status}");
+        assert!(status["synthesis"]["voices"].as_array().is_some_and(|voices| !voices.is_empty()), "{status}");
+
+        // The transcript reads a reply's id from `message.id`, as the client's action row sends it.
+        let plan = invoke(
+            &dispatcher,
+            "readAloud",
+            "plan",
+            json!({"target": {"sessionId": id, "messageId": "reply-1"}}),
+        )
+        .await
+        .expect("a plan for the logged reply");
+        let keys = plan.as_object().unwrap().keys().cloned().collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            keys,
+            ["dispatchBelowMs", "sampleRate", "segments", "seq", "voice"].map(String::from).into_iter().collect()
+        );
+        let segment = plan["segments"][0].clone();
+        assert!(segment["end"].as_u64().unwrap() > segment["start"].as_u64().unwrap(), "{plan}");
+
+        let request = json!({"request": {
+            "sessionId": id, "messageId": "reply-1", "seq": plan["seq"], "voice": plan["voice"],
+            "start": segment["start"], "end": segment["end"],
+        }});
+        let frames = dispatcher
+            .stream(owner_request("readAloud", "synthesize", request), None)
+            .await
+            .unwrap()
+            .collect::<Vec<_>>()
+            .await;
+        let frame = frames[0].clone().unwrap().expect("one frame");
+        assert_eq!(frame.as_object().unwrap().keys().collect::<Vec<_>>(), ["pcm"]);
+        let pcm = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, frame["pcm"].as_str().unwrap()).unwrap();
+        assert_eq!(pcm.len(), 9_600);
+
+        drop(follow);
+        backend.runtime.close_all().await.expect("close writers");
+        drop(dispatcher);
+        drop(backend);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn read_aloud_answers_once_the_profile_selects_its_bundle_without_reopening() {
+        let root = test_root();
+        let state = root.join("state");
+        let backend = BrowserBackend::open(&state).await.expect("open backend");
+        backend.bind_read_aloud(Arc::new(|_idle| {
+            Arc::new(SilentSpeech) as Arc<dyn crate::read_aloud::deepseek::Synthesizer>
+        }));
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let selection = json!({"selection": {"voice": "tide"}});
+        let absent = invoke(&dispatcher, "readAloud", "configure", selection.clone())
+            .await
+            .expect_err("no read aloud while the bundle is off");
+        assert_eq!(absent.code, "gateway/invocation-unavailable");
+        assert!(absent.message.contains("no active Remote method exports this endpoint"), "{}", absent.message);
+
+        let profile = backend.plugin_profile_dir.clone();
+        let mut bundles = crate::plugin_inventory::PROFILE_BUNDLES.to_vec();
+        bundles.push(crate::read_aloud::host::BUNDLE);
+        std::fs::write(
+            profile.join("package.json"),
+            json!({"name": "dsh-profile-web", "private": true, "dsh": {"profile": {"bundles": bundles}}}).to_string(),
+        )
+        .unwrap();
+        invoke(&dispatcher, "readAloud", "configure", selection).await.expect("configure once the bundle is on");
+        let patch = std::fs::read_to_string(profile.join("cordis.patch.yml")).unwrap();
+        assert!(patch.contains("voice: tide"), "{patch}");
+        let missing = invoke(&dispatcher, "readAloud", "plan", json!({"target": {"sessionId": "nope", "messageId": "m"}}))
+            .await
+            .expect_err("an unknown Session holds no reply");
+        assert!(
+            missing.code == "readAloud/message-not-found" && missing.details["reason"] == "message-not-found",
+            "{missing:?}"
+        );
+        backend.runtime.close_all().await.expect("close writers");
+        drop(dispatcher);
+        drop(backend);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn auto_resume_starts_only_when_the_profile_selects_its_bundle() {
+        let root = test_root();
+        let state = root.join("state");
+        let backend = BrowserBackend::open(&state).await.expect("open backend");
+        assert!(backend.session_auto_resume.is_none());
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let decision = json!({"decision": {"resume": [], "dismiss": []}});
+        let absent = invoke(&dispatcher, "sessionAutoResume", "decide", decision.clone())
+            .await
+            .expect_err("no method while the bundle is off");
+        assert_eq!(absent.code, "gateway/invocation-unavailable");
+        backend.runtime.close_all().await.expect("close writers");
+        drop(dispatcher);
+        drop(backend);
+
+        let profile = state.join("profile");
+        std::fs::create_dir_all(&profile).unwrap();
+        let mut bundles = crate::plugin_inventory::PROFILE_BUNDLES.to_vec();
+        bundles.push(crate::session_auto_resume::BUNDLE);
+        std::fs::write(
+            profile.join("package.json"),
+            json!({"name": "dsh-profile-web", "private": true, "dsh": {"profile": {"bundles": bundles}}}).to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: session-auto-resume\n  config:\n    selectionLimit: 3\n",
+        )
+        .unwrap();
+        let backend = BrowserBackend::open(&state).await.expect("open backend with the bundle");
+        let service = backend.session_auto_resume.clone().expect("the selected bundle starts the service");
+        let view = view_until(&service, |view| !view.is_null()).await;
+        assert_eq!(view["selectionLimit"], json!(3), "the profile's row config applies");
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        invoke(&dispatcher, "sessionAutoResume", "decide", decision).await.expect("decide is served");
+        service.close();
+        backend.runtime.close_all().await.expect("close writers");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn auto_resume_forgets_a_marker_whose_session_is_gone() {
+        use crate::session_auto_resume::{Decision, Policy};
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let state = root.join("auto-resume");
+        let (backend_with, session_id, other_root) = backend_with_session().await;
+        let first = auto_resume(&backend_with, &state, Policy::Ask).await;
+        let (_, events) = backend_with.read_session(&session_id).await.expect("read");
+        let started = event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend_with.append_events(&session_id, vec![started]).await.expect("append turn start");
+        assert_eq!(first.stored_markers().await.len(), 1);
+        first.close();
+        drop(first);
+
+        // A Host that has no such Session: the user continues it and the marker is dropped.
+        let second = auto_resume(&backend, &state, Policy::Ask).await;
+        assert_eq!(second.current_view()["items"][0]["status"], json!("awaiting-decision"));
+        second.decide(Decision { resume: vec![session_id.clone()], dismiss: vec![], acknowledge: None });
+        view_until(&second, |view| view["items"] == json!([])).await;
+        assert!(second.stored_markers().await.is_empty());
+        second.close();
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(other_root);
+    }
+
     fn test_root() -> PathBuf {
         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
     }
 
-    async fn backend_with_session() -> (Arc<BrowserBackend>, String, PathBuf) {
+    pub(super) async fn backend_with_session() -> (Arc<BrowserBackend>, String, PathBuf) {
         let root = test_root();
         let backend = BrowserBackend::open(&root).await.expect("open backend");
         let created = backend
@@ -8270,6 +14579,116 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[test]
+    fn settings_reads_strip_secret_values() {
+        let mut value = serde_json::json!({
+            "apiKey": "sk-secret-value",
+            "other": 1
+        });
+        let secrets = super::redact_settings("web-search-deepseek", &mut value);
+        assert_eq!(secrets, vec![(vec!["apiKey".to_owned()], true)]);
+        assert!(!value.to_string().contains("sk-secret-value"));
+        let mut headers = serde_json::json!({ "requestHeaders": { "Authorization": "Bearer x" } });
+        let secrets = super::redact_settings("account", &mut headers);
+        assert_eq!(secrets, vec![(vec!["requestHeaders".to_owned(), "Authorization".to_owned()], true)]);
+        assert_eq!(headers, serde_json::json!({ "requestHeaders": {} }));
+    }
+
+    #[tokio::test]
+    async fn deleting_a_created_session_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a created session is deletable");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a created session is deletable for good");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_listed_session_after_restart_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&session_id, vec![started])
+            .await
+            .expect("append turn start");
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a stored session is deletable after a restart");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a stored session is deletable after a restart for good");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_resumed_live_session_releases_its_write_handle() {
+        let (backend, session_id, root) = backend_with_session().await;
+        // Creation leaves the Session live, so release the writer and reopen
+        // the store: resuming the stored Session is what makes this row live.
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let agent = AgentHostFacade::live_agent(&backend.agent_host, &session_id)
+            .expect("live agent facade");
+        agent
+            .append_event("turn/start", json!({ "turn": 1 }))
+            .await
+            .expect("append live turn start");
+        backend
+            .session_delete(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a live session is deletable");
+        // Purging needs the write handle the live session held.
+        let deleted = backend
+            .session_purge(SessionDeleteRequest {
+                session_id: session_id.clone(),
+            })
+            .await
+            .expect("a live session is deletable for good");
+        assert_eq!(deleted["deletedSessionIds"], json!([session_id]));
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
@@ -8344,7 +14763,7 @@ mod tests {
             BrowserBackendOptions {
                 profile_tooling: Some(ProfileTooling {
                     tools: Arc::new(ToolRegistry::new()),
-                    presets,
+                    presets: Some(presets),
                     agents: dsh_core_agent::LiveAgentRegistry::new(),
                 }),
                 ..BrowserBackendOptions::default()
@@ -8371,7 +14790,14 @@ mod tests {
         let blank = minted_session_id();
         let mut header = CoreSessionHeader::new(blank.clone(), now_ms() as u64);
         header.cwd = Some(backend.cwd.clone());
+        let announced = Arc::new(SyncMutex::new(Vec::new()));
+        let seen = announced.clone();
+        backend.runtime.on_created(Box::new(move |header| {
+            seen.lock().unwrap().push(header.id.as_str().to_owned());
+            Box::pin(async {})
+        }));
         let session = backend.runtime.create_session(header).await.unwrap();
+        assert_eq!(*announced.lock().unwrap(), [blank.as_str()]);
         backend.runtime.flush_session(&session).await.unwrap();
         let reused = backend
             .session_create(SessionCreateRequest {
@@ -8500,7 +14926,7 @@ mod tests {
             BrowserBackendOptions {
                 profile_tooling: Some(ProfileTooling {
                     tools: Arc::new(ToolRegistry::new()),
-                    presets,
+                    presets: Some(presets),
                     agents: dsh_core_agent::LiveAgentRegistry::new(),
                 }),
                 command_runtime: Some(commands),
@@ -8517,15 +14943,20 @@ mod tests {
             json!({"request": {"cwd": root.display().to_string()}}),
         )
         .await
-        .expect("session creates cold");
+        .expect("session creates");
         let session_id = created["sessionId"].as_str().unwrap();
+        // Creation ends with the Session live, as the oracle's createSession
+        // does; releasing that Agent and its writer leaves the stored Session
+        // cold, so the catalog read below has to resume it first.
+        let core_id = CoreSessionId::from(session_id);
         assert!(
-            backend
-                .agent_host
-                .live_registry()
-                .get(&CoreSessionId::from(session_id))
-                .is_none(),
-            "session creation itself remains cold in this backend composition"
+            backend.agent_host.live_registry().dispose(&core_id).is_some(),
+            "session creation leaves the Session live"
+        );
+        backend.runtime.close_all().await.expect("close writers");
+        assert!(
+            backend.agent_host.live_registry().get(&core_id).is_none(),
+            "the stored Session is cold again"
         );
 
         let listed = invoke(
@@ -8543,6 +14974,144 @@ mod tests {
                 .iter()
                 .any(|row| row["name"] == "goal"),
             "preset-scoped command must be present on the first cold catalog read: {listed}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_handed_over_profile_compacts_a_resumed_session() {
+        use dsh_api_session_controller::units::u002::compaction::CompactionSettings;
+        use dsh_preset_agent_preset_registry::units::u103b::{
+            AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
+        };
+
+        struct CompactionMount(Arc<CompactionSettings>);
+
+        #[async_trait]
+        impl MountedPreset for CompactionMount {
+            async fn diagnostic(&self) -> Option<String> {
+                None
+            }
+
+            fn bind(&self, _: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                Ok(())
+            }
+
+            async fn dispose(&self) {}
+
+            fn service(&self, key: &str) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+                (key == "compaction").then(|| self.0.clone() as _)
+            }
+        }
+
+        #[async_trait]
+        impl PresetMounter for CompactionMount {
+            async fn mount(
+                &self,
+                _: &dsh_cordis::Context,
+                _: &Definition,
+            ) -> dsh_prelude::anyhow::Result<Arc<dyn MountedPreset>> {
+                Ok(Arc::new(Self(self.0.clone())))
+            }
+        }
+
+        struct DeclaredPreset(Arc<AgentPresetRegistry>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for DeclaredPreset {
+            fn name(&self) -> &'static str {
+                "test-compaction-preset"
+            }
+
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                self.0
+                    .register(
+                        ctx,
+                        Definition {
+                            id: "standard".into(),
+                            name: None,
+                            description: None,
+                            order: None,
+                            plugins: json!([{"name":"test-tool"}]),
+                        },
+                    )
+                    .await
+            }
+        }
+
+        let root = test_root();
+        let settings = Arc::new(CompactionSettings::default());
+        let presets = Arc::new(AgentPresetRegistry::new(
+            Arc::new(CompactionMount(settings.clone())),
+            "standard".into(),
+            None,
+        ));
+        struct Projections(Arc<SessionProjectionRuntime>, Arc<SessionStore>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for Projections {
+            fn name(&self) -> &'static str {
+                "test-projections"
+            }
+
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                ctx.provide("sessionProjectionRuntime", self.0.clone())?;
+                ctx.provide("sessions", self.1.clone())?;
+                Ok(())
+            }
+        }
+
+        let projections = SessionProjectionRuntime::new();
+        projections.register_ready_units().unwrap();
+        let mut profile = dsh_cordis::Runtime::new();
+        profile
+            .mount(&DeclaredPreset(presets.clone()))
+            .await
+            .unwrap();
+        let sessions = Arc::new(SessionStore::new());
+        profile.mount(&Projections(projections.clone(), sessions.clone())).await.unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                profile_tooling: Some(ProfileTooling {
+                    tools: Arc::new(ToolRegistry::new()),
+                    presets: Some(presets),
+                    agents: dsh_core_agent::LiveAgentRegistry::new(),
+                }),
+                profile_services: Some(profile.weak_services()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open profile backend");
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "session",
+            "create",
+            json!({"request": {"cwd": root.display().to_string()}}),
+        )
+        .await
+        .expect("session creates");
+        let session_id = created["sessionId"].as_str().unwrap();
+        assert!(settings.engine_for_agent(session_id).is_some());
+        assert!(
+            projections.facade_of(&session_id.into()).is_some(),
+            "the profile's plugins can read the session's state"
+        );
+        assert!(sessions.get(&session_id.into()).is_some(), "the profile's plugins see the session");
+
+        let core_id = CoreSessionId::from(session_id);
+        backend.agent_host.live_registry().dispose(&core_id);
+        backend.runtime.close_all().await.expect("close writers");
+        backend
+            .agent_host
+            .resolve_agent(session_id)
+            .await
+            .expect("stored session resumes");
+        assert!(
+            settings.engine_for_agent(session_id).is_some(),
+            "a resumed session can compact before its first turn"
         );
         let _ = std::fs::remove_dir_all(root);
     }
@@ -8643,6 +15212,9 @@ mod tests {
             .unwrap();
         assert_eq!(put["ok"], true);
         assert_eq!(put["value"]["note"], "useful");
+        let list = json!({"request": {"sessionId": id}});
+        let listed = invoke(&dispatcher, "messageFeedback", "list", list.clone()).await.unwrap();
+        assert_eq!(listed, json!({"ok": true, "value": {"items": [put["value"]]}}));
         assert_eq!(
             session.events().last().unwrap().kind,
             "feedback/message-put"
@@ -8655,6 +15227,8 @@ mod tests {
             "request": {"sessionId": id, "messageId": "target", "ifVersion": put["value"]["version"]}
         })).await.unwrap();
         assert_eq!(deleted["value"]["absent"], true);
+        let listed = invoke(&dispatcher, "messageFeedback", "list", list).await.unwrap();
+        assert_eq!(listed["value"]["items"], json!([]));
         assert_eq!(
             session.events().last().unwrap().kind,
             "feedback/message-delete"
@@ -8749,7 +15323,10 @@ mod tests {
             Some(session_id.as_str())
         );
         let (_header, events) = backend.read_session(&session_id).await.expect("read log");
-        assert!(events.is_empty(), "invalid rename must not append");
+        assert!(
+            !events.iter().any(|event| event.kind == "session/title"),
+            "invalid rename must not append a title event"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -8765,6 +15342,39 @@ mod tests {
         )
         .await
         .expect("write settings document");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn session_trash_settings_validate_on_write_and_override_the_fallback() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let fallback = Duration::from_secs(86_400);
+        assert_eq!(settings.trash_retention_days(30), 30);
+        assert_eq!(settings.attachment_sweep_grace(fallback), fallback);
+        for invalid in [
+            json!({"retentionDays": 0}),
+            json!({"retentionDays": "soon"}),
+            json!({"attachmentSweepGraceSeconds": -5}),
+            json!({"unknown": true}),
+        ] {
+            let rejected = settings
+                .update("session-trash".into(), invalid, None)
+                .await
+                .expect_err("invalid trash settings are rejected");
+            assert_eq!(rejected.code, "settings/rejected");
+        }
+        assert_eq!(settings.trash_retention_days(30), 30, "a rejected write saves nothing");
+        settings
+            .update(
+                "session-trash".into(),
+                json!({"retentionDays": 7, "attachmentSweepGraceSeconds": 90}),
+                None,
+            )
+            .await
+            .expect("valid trash settings are saved");
+        assert_eq!(settings.trash_retention_days(30), 7);
+        assert_eq!(settings.attachment_sweep_grace(fallback), Duration::from_secs(90));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -8841,6 +15451,190 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    #[test]
+    fn theme_and_locale_settings_serve_the_client_schema_defaults() {
+        let (value, base) = settings_layers("ui-theme", &Value::Null, &json!({"preference": "dark"}));
+        assert_eq!(
+            value,
+            json!({
+                "preference": "dark", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13,
+                "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""
+            })
+        );
+        assert_eq!(base["preference"], json!("system"));
+        let (value, base) = settings_layers("locale", &Value::Null, &json!({"preference": null}));
+        assert_eq!(value, json!({}));
+        assert_eq!(base, json!({}));
+        let (value, _) = settings_layers("locale", &Value::Null, &json!({"preference": "zh"}));
+        assert_eq!(value, json!({"preference": "zh"}));
+        assert_eq!(settings_defaults()["locale"], json!({}));
+    }
+
+    #[test]
+    fn source_preview_is_disabled_by_default_and_accepts_only_boolean_overrides() {
+        assert_eq!(settings_defaults()[SOURCE_PREVIEW_SETTINGS]["newFilePreview"], json!(false));
+        assert!(validate_source_preview(&json!({})).is_ok());
+        assert!(validate_source_preview(&json!({"newFilePreview":true})).is_ok());
+        assert!(validate_source_preview(&json!({"newFilePreview":"false"})).is_err());
+        assert!(validate_source_preview(&json!({"newFilePreview":null})).is_err());
+        assert!(validate_source_preview(&json!(false)).is_err());
+    }
+
+    #[test]
+    fn connectors_rows_pass_an_optional_id_and_call_the_exported_probe_method() {
+        let save = JS_REMOTE_METHODS
+            .iter()
+            .find(|entry| entry.namespace == "connectors" && entry.method == "saveServer")
+            .unwrap();
+        let descriptor = js_remote_descriptor(save);
+        let wires: Vec<&str> = descriptor.parameters.iter().map(|parameter| parameter.wire.as_str()).collect();
+        assert_eq!(wires, ["draft", "revision", "id"]);
+        assert!(descriptor.parameters[2].accepts_undefined);
+        let omitted = js_remote_call(save, vec![json!({"name": "x"}), json!("r1")], "remote-1".to_owned());
+        assert_eq!(omitted.args, [json!({"name": "x"}), json!("r1"), Value::Null]);
+        assert_eq!(omitted.parameters[2], dsh_cordis::js_bridge::JsRemoteParameter::Optional);
+        assert_eq!(omitted.parameters[0], dsh_cordis::js_bridge::JsRemoteParameter::Json);
+        let probe = JS_REMOTE_METHODS
+            .iter()
+            .find(|entry| entry.namespace == "mcpManager" && entry.method == "probe")
+            .unwrap();
+        let call = js_remote_call(probe, vec![json!("files")], "remote-2".to_owned());
+        assert_eq!(call.method, "probeFromClient");
+        assert!(call.cancellation);
+        assert_eq!(js_remote_descriptor(probe).method, "probe");
+    }
+
+    #[test]
+    fn the_worker_cordis_runner_takes_lookup_ids_and_an_explicit_null_request() {
+        let entry = JS_REMOTE_METHODS
+            .iter()
+            .find(|entry| entry.namespace == "dynamicCordisRunner" && entry.method == "runHostHalf")
+            .unwrap();
+        let descriptor = js_remote_descriptor(entry);
+        let wires: Vec<&str> = descriptor.parameters.iter().map(|parameter| parameter.wire.as_str()).collect();
+        assert_eq!(
+            wires,
+            ["agentId", "pluginId", "packageId", "mode", "requestId", "approveFutureVersions"]
+        );
+        assert!(!descriptor.cancellation);
+        let call = js_remote_call(
+            entry,
+            vec![json!("s1"), json!("p1"), json!("k1"), json!("run"), Value::Null, json!(false)],
+            "remote-1".to_owned(),
+        );
+        assert_eq!(call.args[4], Value::Null);
+        assert!(!call.cancellation);
+        assert_eq!(call.parameters[0], dsh_cordis::js_bridge::JsRemoteParameter::Agent);
+        // `resolveInspectQuery` reads its Session id as a plain value.
+        let inspect = JS_REMOTE_METHODS
+            .iter()
+            .find(|entry| entry.namespace == "dynamicCordisRunner" && entry.method == "resolveInspectQuery")
+            .unwrap();
+        assert_eq!(js_remote_descriptor(inspect).parameters[0].wire, "agentId");
+        assert_eq!(js_remote_parameter_kind(inspect.parameters[0]), dsh_cordis::js_bridge::JsRemoteParameter::Json);
+        assert!(JS_REMOTE_METHODS
+            .iter()
+            .filter(|entry| entry.namespace == "dynamicCordisRunner")
+            .all(|entry| !entry.cancellation && !entry.stream));
+    }
+
+    #[test]
+    fn schedule_rows_cover_the_native_surface_and_call_the_oracle_methods() {
+        // The oracle `ScheduleService` exports four methods under other names.
+        let rows: Vec<(&str, &str, bool)> = JS_SCHEDULE_METHODS
+            .iter()
+            .map(|entry| (entry.method, entry.js_method, entry.cancellation))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("deliveryLimits", "deliveryLimits", false),
+                ("create", "remoteCreate", true),
+                ("list", "remoteList", false),
+                ("catalog", "catalog", false),
+                ("view", "view", false),
+                ("history", "remoteHistory", false),
+                ("run", "run", true),
+                ("deleteInactive", "deleteInactive", false),
+                ("edit", "remoteEdit", true),
+            ]
+        );
+        assert!(JS_SCHEDULE_METHODS.iter().all(|entry| entry.namespace == "schedule"
+            && entry.service_key == "schedule"
+            && !entry.stream));
+        let edit = JS_SCHEDULE_METHODS.iter().find(|entry| entry.method == "edit").unwrap();
+        let call = js_remote_call(edit, vec![json!({"id": "s1"})], "remote-1".to_owned());
+        assert_eq!(call.method, "remoteEdit");
+        assert_eq!(call.args, [json!({"id": "s1"})]);
+    }
+
+    #[test]
+    fn dynamic_cordis_runner_answers_without_dynamic_plugins() {
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        register_dynamic_cordis_runner(&mut dispatcher);
+        let endpoints = dispatcher.unary_endpoints();
+        assert!(endpoints.iter().any(|endpoint| endpoint == "dynamicCordisRunner/inventory"));
+        assert!(endpoints.iter().any(|endpoint| endpoint == "dynamicCordisRunner/syncInspectManifest"));
+        assert_eq!(dynamic_cordis_inventory().unwrap(), json!([]));
+    }
+
+    #[test]
+    fn saved_plugin_settings_override_the_rows_they_edit() {
+        let (value, base) = settings_layers("subagent", &Value::Null, &json!({"maxDepth": 3}));
+        assert_eq!(value, json!({"maxDepth": 3, "maxActiveSubagents": 8}));
+        assert_eq!(base, json!({"maxDepth": 1, "maxActiveSubagents": 8}));
+
+        let mut entries = vec![
+            json!({"id": "web", "name": "web", "config": {"fetchProvider": "http"}}),
+            json!({"id": "subagent", "name": "subagent"}),
+            json!({"id": "group", "name": "group", "config": [{"id": "bash-sandbox"}]}),
+            json!({"id": "locale", "name": "locale"}),
+        ];
+        let document = json!({
+            "web": {"value": {"searchProvider": "deepseek-official"}, "revision": 1},
+            "subagent": {"value": {}, "revision": 0},
+            "bash-sandbox": {"value": {"timeoutMs": 5}, "revision": 1},
+            "locale": {"value": {"preference": "en"}, "revision": 1},
+        });
+        merge_saved_plugin_settings(&document, &mut entries);
+        assert_eq!(
+            entries,
+            [
+                json!({"id": "web", "name": "web", "config": {
+                    "fetchProvider": "http", "searchProvider": "deepseek-official"
+                }}),
+                json!({"id": "subagent", "name": "subagent"}),
+                json!({"id": "group", "name": "group", "config": [
+                    {"id": "bash-sandbox", "config": {"timeoutMs": 5}}
+                ]}),
+                json!({"id": "locale", "name": "locale"}),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_saved_session_log_switch_controls_the_uploader() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create state root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let upload = Arc::new(SessionLogUpload::new(false));
+        settings.bind_session_log(upload.clone());
+        // The plugin schema defaults `enabled` to true.
+        assert!(upload.enabled());
+        for enabled in [false, true] {
+            settings
+                .update(
+                    "session-log-deepseek".to_owned(),
+                    json!({ "enabled": enabled }),
+                    None,
+                )
+                .await
+                .expect("save the switch");
+            assert_eq!(upload.enabled(), enabled);
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     async fn await_settings_event(
         events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
         ns: &str,
@@ -8862,6 +15656,50 @@ mod tests {
         })
         .await
         .expect("settings file watch publishes document-updated")
+    }
+
+    #[tokio::test]
+    async fn shared_preferences_are_kept_and_announced() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let open_stream = || {
+            broker.open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+        };
+        let mut events = open_stream().expect("event stream opens");
+        let set = |value: Value| json!([{"op": "set", "path": ["dsh.model-picker.favorites"], "value": value}]);
+        let saved = settings
+            .mutate(UI_PREFERENCES_NAMESPACE.into(), set(json!("[]")), None)
+            .await
+            .expect("save a preference");
+        assert_eq!(saved["value"], json!({"dsh.model-picker.favorites": "[]"}));
+        await_settings_event(&mut events, UI_PREFERENCES_NAMESPACE).await;
+        for refused in [json!(["v4"]), json!("x".repeat(MAX_UI_PREFERENCES_BYTES))] {
+            assert!(settings.mutate(UI_PREFERENCES_NAMESPACE.into(), set(refused), None).await.is_err());
+        }
+        let reopened = SettingsBackend::open(&root).await.expect("open settings again");
+        let state = reopened.state.lock().expect("settings state poisoned").clone();
+        assert_eq!(state[UI_PREFERENCES_NAMESPACE]["value"], saved["value"]);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -9957,7 +16795,7 @@ mod tests {
                 BrowserBackendOptions {
                     profile_tooling: Some(ProfileTooling {
                         tools: Arc::new(ToolRegistry::new()),
-                        presets,
+                        presets: Some(presets),
                         agents: dsh_core_agent::LiveAgentRegistry::new(),
                     }),
                     ..BrowserBackendOptions::default()
@@ -10003,6 +16841,15 @@ mod tests {
             )
             .await
             .unwrap();
+        // The Models page builds its custom-endpoint form from this schema.
+        let schema = dsh_settings_settings::units::u041a::SchemaNode::from_json_value(
+            original.schema.clone(),
+        )
+        .unwrap();
+        let profile = schema.dict["providers"].inner.as_ref().unwrap();
+        assert_eq!(profile.dict["api"].list.len(), 4);
+        assert!(profile.dict.get("models").is_some());
+        assert!(profile.dict.get("retryPolicy").is_some());
         assert!(added.revision > original.revision);
         assert!(
             added.value["providers"]["local-custom"]
@@ -10076,7 +16923,7 @@ mod tests {
             .into_iter()
             .find(|row| row.ns == "agent-preset-registry")
             .unwrap();
-        assert_eq!(presets.default_id(), "standard");
+        assert_eq!(presets.default_id().as_deref(), Some("standard"));
         let select = |id| serde_json::from_value(json!({"selectedDefault":id})).unwrap();
         assert!(
             controller
@@ -10130,7 +16977,7 @@ mod tests {
             .runtime
             .get::<AgentPresetRegistry>("agentPresets")
             .unwrap();
-        assert_eq!(presets.default_id(), "minimal");
+        assert_eq!(presets.default_id().as_deref(), Some("minimal"));
         let backend = open_backend(presets, root.join("restarted-browser")).await;
         assert_eq!(
             backend
@@ -10357,28 +17204,19 @@ mod tests {
             "data": "printf 'terminal-%s' lifecycle-ok\\n\r"
         });
         uplink.push(Some(input.clone()), input.to_string().len());
-        let mut saw_output = false;
-        for _ in 0..30 {
-            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
-                .await
-                .expect("frame timeout")
-                .expect("frame")
-                .expect("frame result");
-            if let Some(frame) = frame {
-                if frame["type"] == "output"
-                    && frame["data"]
-                        .as_str()
-                        .is_some_and(|data| data.contains("terminal-lifecycle-ok"))
-                {
-                    saw_output = true;
-                    break;
-                }
-                if frame["type"] == "ack" && frame["sequence"] == 1 {
-                    continue;
+        // The shell redraws the typed command in frames of any size, so the
+        // text is looked for in all the output so far.
+        let mut output = String::new();
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while !output.contains("terminal-lifecycle-ok") {
+                let frame = stream.next().await.expect("frame").expect("frame result");
+                if let Some(frame) = frame.filter(|frame| frame["type"] == "output") {
+                    output.push_str(frame["data"].as_str().expect("output data"));
                 }
             }
-        }
-        assert!(saw_output, "terminal output did not echo lifecycle command");
+        })
+        .await
+        .expect("the command's output");
         drop(stream);
 
         dispatcher
@@ -10491,6 +17329,69 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn projections_read_returns_null_for_missing_session() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let value = backend
+            .session_projections(SessionProjectionsRequest {
+                session_id: "session-does-not-exist".into(),
+            })
+            .await
+            .expect("missing sessions produce the oracle null result");
+        assert_eq!(value, Value::Null);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_projections_carrier_returns_null_for_missing_session() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend),
+            "session/projections",
+            json!({ "request": { "sessionId": "session-does-not-exist" } }),
+        )
+        .await
+        .expect("missing sessions produce the oracle null result");
+        assert_eq!(value, Value::Null);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_stored_sessions_projections_are_folded_once_per_change_of_its_files() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let rename = |title: &str| SessionRenameRequest {
+            session_id: session_id.as_str().into(),
+            title: title.into(),
+        };
+        backend.session_rename(rename("first")).await.expect("rename");
+        let live = backend.read_projections(&session_id).await.expect("live read");
+        assert!(backend.folded_projections(&session_id).is_none(), "a live session");
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        assert!(backend.folded_projections(&session_id).is_none(), "not read yet");
+        let stored = backend.read_projections(&session_id).await.expect("stored read");
+        assert_eq!(stored.values["title"], live.values["title"]);
+        let folded = backend.folded_projections(&session_id).expect("folded");
+        assert_eq!(
+            serde_json::to_value(&folded).unwrap(),
+            serde_json::to_value(&stored).unwrap()
+        );
+
+        let log = backend
+            .persistence
+            .resolve_current_log(&CoreSessionId::from(session_id.as_str()))
+            .await
+            .unwrap()
+            .expect("current log");
+        std::fs::write(log.with_file_name("touched"), b"x").unwrap();
+        assert!(backend.folded_projections(&session_id).is_none(), "files changed");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn projections_read_serves_exact_registered_units() {
         let (backend, session_id, root) = backend_with_session().await;
         backend
@@ -10514,7 +17415,6 @@ mod tests {
             "todos",
             "turnOutline",
             "sessionStats",
-            "timeline",
             "modelSelection",
         ] {
             assert!(values.contains_key(key), "missing projection key {key}");
@@ -10534,6 +17434,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -10551,12 +17452,59 @@ mod tests {
             "todos",
             "turnOutline",
             "sessionStats",
-            "timeline",
             "modelSelection",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_opens_a_child_through_its_parent_only() {
+        let (backend, parent_id, root) = backend_with_session().await;
+        let child_id = minted_session_id();
+        let mut header = CoreSessionHeader::new(child_id.clone(), now_ms() as u64);
+        header.cwd = Some(backend.cwd.clone());
+        header.parent_session = Some(CoreSessionId::from(parent_id.as_str()));
+        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
+        let child = backend.runtime.create_session(header).await.unwrap();
+        child
+            .append(SessionEventInput {
+                kind: "subagent/descriptor".into(),
+                data: json!({
+                    "version": 3, "mode": "continuable", "provider": "spawn",
+                    "label": "Probe", "agentProvider": "test", "agentModel": "test",
+                }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        let follow = |parent: &str| {
+            backend.session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Subagent {
+                    parent_session_id: parent.into(),
+                    child_session_id: child_id.as_str().into(),
+                    mode: SubagentMode::Continuable,
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: None,
+                compact_durable_streams: None,
+            })
+        };
+        let mut stream = follow(parent_id.as_str()).await.expect("child follow");
+        let frame = stream.next().await.unwrap().unwrap().unwrap();
+        assert_eq!(frame["type"], json!("snapshot"));
+        assert_eq!(
+            frame["projections"]["values"]["subagent"]["label"],
+            json!("Probe")
+        );
+        let error = follow("another-parent").await.err().expect("wrong parent");
+        assert_eq!(error.code, "subagent/unauthorized");
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -10577,19 +17525,13 @@ mod tests {
     #[tokio::test]
     async fn follow_stream_publishes_live_agent_events_without_polling() {
         let (backend, session_id, root) = backend_with_session().await;
-        let composition = AgentCompositionRequest {
-            session_id: session_id.clone(),
-            cwd: None,
-            seed_events: None,
-            parent_source: None,
-            inherited_event_count: None,
-            agent_preset: None,
-            model: backend.default_model.clone(),
-            is_seeded: false,
-        };
-        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+        // Creation leaves the Session live; resolving through the controller
+        // returns that Agent instead of claiming a second writer.
+        backend
+            .session_agents
+            .resolve_agent(&session_id)
             .await
-            .expect("resume agent");
+            .expect("resolve the live agent create left");
         let mut stream = backend
             .session_follow_stream(SessionFollowRequest {
                 address: SessionAddress::Session {
@@ -10599,6 +17541,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -10629,19 +17572,13 @@ mod tests {
     #[tokio::test]
     async fn follow_stream_publishes_live_assistant_frames_before_settlement() {
         let (backend, session_id, root) = backend_with_session().await;
-        let composition = AgentCompositionRequest {
-            session_id: session_id.clone(),
-            cwd: None,
-            seed_events: None,
-            parent_source: None,
-            inherited_event_count: None,
-            agent_preset: None,
-            model: backend.default_model.clone(),
-            is_seeded: false,
-        };
-        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+        // Creation leaves the Session live; resolving through the controller
+        // returns that Agent instead of claiming a second writer.
+        backend
+            .session_agents
+            .resolve_agent(&session_id)
             .await
-            .expect("resume agent");
+            .expect("resolve the live agent create left");
         let mut stream = backend
             .session_follow_stream(SessionFollowRequest {
                 address: SessionAddress::Session {
@@ -10651,6 +17588,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -10725,6 +17663,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("reopened follow stream");
@@ -10761,21 +17700,60 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_follow_stream_joins_events_and_frames_by_position() {
+        let (backend, session_id, _root) = backend_with_session().await;
+        backend.session_agents.resolve_agent(&session_id).await.expect("live agent");
+        let request = SessionFollowRequest {
+            address: SessionAddress::Session { session_id: session_id.as_str().into() },
+            max_messages: None,
+            turn_window: None,
+            activate: None,
+            assistant_stream: Some(true),
+            compact_durable_streams: None,
+        };
+        let mut stream = backend.session_follow_stream(request).await.expect("follow stream");
+        assert_eq!(stream.next().await.unwrap().unwrap().unwrap()["type"], json!("snapshot"));
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let agent = backend.agent_host.live_registry().get(&core_id).expect("live agent");
+        let composer = backend.agent_host.facade_for(agent.clone()).turn_composer().expect("turn composer");
+        let turn = dsh_api_session_controller::units::u002::composer::LiveAgentTurnSession::new(agent.clone(), composer.frames());
+        use dsh_core_agent_loop::TurnSession as _;
+        let frame = |value: Value| turn.publish_assistant_frame(serde_json::from_value(value).unwrap());
+        let event = |kind: &str| agent.append_event(kind, json!({})).unwrap().seq.get() as i64;
+
+        // Everything is waiting on both channels when the page reads, so which
+        // one is read first is random: a wrong join shows within a few rounds.
+        for round in 0..60 {
+            let id = format!("attempt-{round}");
+            let mut expected = vec![json!(event("test/step"))];
+            frame(json!({ "type": "start", "attemptId": id, "revision": 1, "turn": 1, "step": round + 1 }));
+            for index in 0..2 {
+                frame(json!({ "type": "chunk", "attemptId": id, "revision": 2 + index, "index": index, "time": 1, "chunk": { "type": "text-delta", "index": 0, "text": "x" } }));
+            }
+            expected.extend([json!("start"), json!("chunk"), json!("chunk")]);
+            let settlement = event("test/settlement");
+            frame(json!({ "type": "end", "attemptId": id, "revision": 4, "index": 2, "outcome": { "kind": "committed", "eventType": "assistant/message", "seq": settlement } }));
+            expected.extend([json!(settlement), json!("end"), json!(event("test/tool"))]);
+            let mut seen = Vec::new();
+            for _ in 0..expected.len() {
+                let next = tokio::time::timeout(Duration::from_secs(2), stream.next()).await.expect("a frame in time");
+                let value = next.unwrap().unwrap().unwrap();
+                seen.push(if value["type"] == "event" { value["event"]["seq"].clone() } else { value["frame"]["type"].clone() });
+            }
+            assert_eq!(seen, expected, "round {round}");
+        }
+    }
+
+    #[tokio::test]
     async fn follow_stream_delivers_interrupted_turn_events_immediately() {
         let (backend, session_id, root) = backend_with_session().await;
-        let composition = AgentCompositionRequest {
-            session_id: session_id.clone(),
-            cwd: None,
-            seed_events: None,
-            parent_source: None,
-            inherited_event_count: None,
-            agent_preset: None,
-            model: backend.default_model.clone(),
-            is_seeded: false,
-        };
-        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+        // Creation leaves the Session live; resolving through the controller
+        // returns that Agent instead of claiming a second writer.
+        backend
+            .session_agents
+            .resolve_agent(&session_id)
             .await
-            .expect("resume agent");
+            .expect("resolve the live agent create left");
         let mut stream = backend
             .session_follow_stream(SessionFollowRequest {
                 address: SessionAddress::Session {
@@ -10785,6 +17763,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -10862,6 +17841,224 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    fn follow_request(session_id: &str, activate: bool) -> SessionFollowRequest {
+        SessionFollowRequest {
+            address: SessionAddress::Session {
+                session_id: session_id.into(),
+            },
+            max_messages: None,
+            turn_window: None,
+            activate: activate.then_some(true),
+            assistant_stream: None,
+            compact_durable_streams: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_chat_with_a_queued_message_stays_loaded() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let registry = backend.agent_host.live_registry();
+        let mut stream = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("follow stream");
+        stream.next().await.expect("snapshot frame").expect("frame ok");
+        drop(stream);
+        let agent = registry.get(&core_id).expect("loaded");
+        agent
+            .inbox_append(
+                dsh_core_agent::InboxTarget::NextTurn,
+                dsh_core_agent::UserMessage::new_text("later", "user"),
+            )
+            .expect("queued");
+        drop(agent);
+        backend.unload_idle_chats(Duration::ZERO).await;
+        assert!(registry.get(&core_id).is_some(), "its queue lives in memory only");
+        drop(backend);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn an_idle_unfollowed_chat_unloads_without_writing_and_opens_again() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let registry = backend.agent_host.live_registry();
+        let mut stream = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("follow stream");
+        stream.next().await.expect("snapshot frame").expect("frame ok");
+        let live = registry.get(&core_id).expect("an open chat is loaded");
+        let live_events = live.events();
+        drop(live);
+
+        backend.unload_idle_chats(Duration::ZERO).await;
+        assert!(registry.get(&core_id).is_some(), "a followed chat stays loaded");
+
+        drop(stream);
+        backend.unload_idle_chats(Duration::ZERO).await;
+        assert!(registry.get(&core_id).is_none(), "an idle unfollowed chat is unloaded");
+        assert!(
+            !backend
+                .session_event_objects
+                .lock()
+                .expect("poisoned")
+                .contains_key(&session_id),
+            "the unloaded chat's event forwarding is released"
+        );
+        let (_, on_disk) = backend.read_session(&session_id).await.expect("read from disk");
+        assert_eq!(
+            on_disk.iter().map(|event| event.seq.get()).collect::<Vec<_>>(),
+            live_events.iter().map(|event| event.seq.get()).collect::<Vec<_>>(),
+            "unloading writes nothing to the chat's log"
+        );
+
+        let mut reopened = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("an unloaded chat opens again");
+        let snapshot = reopened
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok")
+            .expect("snapshot value");
+        assert_eq!(snapshot["type"], json!("snapshot"));
+        assert!(registry.get(&core_id).is_some(), "opening it loads it again");
+        drop(reopened);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    fn session_log_bytes(root: &std::path::Path, session_id: &str) -> Vec<u8> {
+        fn find(dir: &std::path::Path, session_id: &str) -> Option<std::path::PathBuf> {
+            for entry in std::fs::read_dir(dir).ok()?.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name == session_id) {
+                        let log = std::fs::read_dir(&path).ok()?.flatten().map(|e| e.path()).find(|p| {
+                            p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("session."))
+                        });
+                        if log.is_some() {
+                            return log;
+                        }
+                    }
+                    if let Some(found) = find(&path, session_id) {
+                        return Some(found);
+                    }
+                }
+            }
+            None
+        }
+        std::fs::read(find(root, session_id).expect("session log file")).expect("read log")
+    }
+
+    #[tokio::test]
+    async fn a_chat_reopened_right_after_disposal_resumes_from_its_closed_log() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let registry = backend.agent_host.live_registry();
+        let stream = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("follow stream");
+        drop(stream);
+        let disposed = registry.get(&core_id).expect("loaded");
+        let disposed_object = disposed.session().object_id();
+        drop(disposed);
+        // Disposal closes the writer in the background; the reopen waits for it.
+        registry.dispose(&core_id);
+        let mut reopened = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("a chat reopened mid-close resumes instead of reporting a held writer");
+        reopened.next().await.expect("snapshot").expect("frame ok");
+        let agent = registry.get(&core_id).expect("reloaded");
+        assert_ne!(
+            agent.session().object_id(),
+            disposed_object,
+            "the reopened chat is read from disk, not the session being torn down"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn unloading_and_reopening_a_chat_with_a_finished_turn_leaves_its_log_unchanged() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let registry = backend.agent_host.live_registry();
+        let mut stream = backend
+            .session_follow_stream(follow_request(&session_id, true))
+            .await
+            .expect("follow stream");
+        stream.next().await.expect("snapshot").expect("frame ok");
+        backend
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-unload-cycle".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "hello".to_owned(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
+            .await
+            .expect("prompt accepted");
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                let frame = stream.next().await.expect("frame").expect("ok").expect("value");
+                if frame["type"] == json!("event") && frame["event"]["type"] == json!("turn/end") {
+                    break;
+                }
+            }
+        })
+        .await
+        .expect("the turn ends");
+        drop(stream);
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while !registry.get(&core_id).is_some_and(|agent| agent.is_settled()) {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the chat settles");
+        backend.unload_idle_chats(Duration::ZERO).await;
+        assert!(registry.get(&core_id).is_none(), "the finished chat unloads");
+        let (_, before_events) = backend.read_session(&session_id).await.expect("read");
+        let mut settled_log = None;
+        for cycle in 0..3 {
+            let mut reopened = backend
+                .session_follow_stream(follow_request(&session_id, true))
+                .await
+                .expect("reopen");
+            reopened.next().await.expect("snapshot").expect("frame ok");
+            drop(reopened);
+            backend.unload_idle_chats(Duration::ZERO).await;
+            assert!(registry.get(&core_id).is_none(), "unloads again");
+            let bytes = session_log_bytes(&root, &session_id);
+            match &settled_log {
+                // The first resume seals the log with an end-seed, as a relaunch does.
+                None => settled_log = Some(bytes),
+                Some(settled) => assert_eq!(&bytes, settled, "cycle {cycle} writes nothing to the log"),
+            }
+        }
+        let (_, after_events) = backend.read_session(&session_id).await.expect("read");
+        let added: Vec<_> = after_events[before_events.len()..]
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect();
+        assert!(
+            added.is_empty() || added == ["session/end-seed"],
+            "only the one end-seed a relaunch also writes is added: {added:?}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[tokio::test]
     async fn follow_stream_sees_events_when_prompt_activates_a_cold_session() {
         let (backend, session_id, root) = backend_with_session().await;
@@ -10874,6 +18071,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -10933,6 +18131,7 @@ mod tests {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                compact_durable_streams: None,
             })
             .await
             .expect("follow stream");
@@ -11151,6 +18350,297 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(root);
     }
+    #[tokio::test]
+    async fn cold_list_rows_decode_the_committed_title_the_index_misses() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend
+            .session_rename(SessionRenameRequest {
+                session_id: session_id.as_str().into(),
+                title: "Kept cold title".into(),
+            })
+            .await
+            .expect("commit a title");
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+        // Serve no verified row for the cold listing: the title then has to
+        // come from the stored log, exactly as it does when the index misses.
+        let index = root.join("session-list-index");
+        if index.exists() {
+            std::fs::remove_dir_all(&index).expect("drop index rows");
+        }
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let list = backend.session_list().await.expect("list");
+        let row = list["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .find(|item| item["sessionId"] == json!(session_id.as_str()))
+            .expect("cold row present")
+            .clone();
+        assert_eq!(
+            row["projections"]["values"]["title"],
+            json!("Kept cold title"),
+            "a cold list row carries the title its log commits"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn cold_list_rows_come_from_the_verified_index_until_a_file_changes() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let row_of = |list: &Value| {
+            list["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .find(|item| item["sessionId"] == json!(session_id.as_str()))
+                .expect("row present")
+                .clone()
+        };
+        let decoded = row_of(&backend.session_list().await.expect("first list"));
+        let entry = root.join("session-list-index").join(format!(
+            "{}.json",
+            dsh_session_session_persistence_jsonl::encode_segment(&session_id).unwrap()
+        ));
+        let mut stored: Value =
+            serde_json::from_slice(&std::fs::read(&entry).expect("index entry written")).unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("indexed list")), decoded);
+
+        // A row whose key still matches is served as stored.
+        stored["row"]["updatedAt"] = json!(42);
+        std::fs::write(&entry, serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("list"))["updatedAt"], json!(42));
+
+        // Any change in the Session's directory invalidates it.
+        let header = backend
+            .persistence
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|snapshot| snapshot.header.id.as_str() == session_id)
+            .unwrap()
+            .header;
+        let dir = dsh_session_session_persistence_jsonl::session_dir(
+            &root.join("sessions"),
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .unwrap();
+        // Taking the write lease refreshes its times but never its bytes.
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("session.lock"))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + Duration::from_secs(5))
+            .unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("list"))["updatedAt"], json!(42));
+        std::fs::write(dir.join("touched"), b"x").unwrap();
+        assert_eq!(row_of(&backend.session_list().await.expect("relist")), decoded);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_subagent_row_stays_indexed_while_only_its_parents_files_change() {
+        let (backend, parent_id, root) = backend_with_session().await;
+        let child_id = minted_session_id();
+        let mut header = CoreSessionHeader::new(child_id.clone(), now_ms() as u64);
+        header.cwd = Some(backend.cwd.clone());
+        header.parent_session = Some(CoreSessionId::from(parent_id.as_str()));
+        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
+        let child = backend.runtime.create_session(header).await.expect("create child");
+        child
+            .append(SessionEventInput {
+                kind: "subagent/descriptor".into(),
+                data: json!({
+                    "version": 3, "mode": "continuable", "provider": "spawn",
+                    "label": "Probe", "agentProvider": "test", "agentModel": "test",
+                }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        drop(child);
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        backend.session_list().await.expect("first list");
+        let entry = root.join("session-list-index").join(format!(
+            "{}.json",
+            dsh_session_session_persistence_jsonl::encode_segment(child_id.as_str()).unwrap()
+        ));
+        let mut stored: Value =
+            serde_json::from_slice(&std::fs::read(&entry).expect("child row indexed")).unwrap();
+        stored["row"]["updatedAt"] = json!(42);
+        std::fs::write(&entry, serde_json::to_vec(&stored).unwrap()).unwrap();
+
+        let log = backend
+            .persistence
+            .resolve_current_log(&CoreSessionId::from(parent_id.as_str()))
+            .await
+            .unwrap()
+            .expect("parent log");
+        std::fs::write(log.with_file_name("touched"), b"x").unwrap();
+        let list = backend.session_list().await.expect("relist");
+        let child = list["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .find(|item| item["sessionId"] == json!(child_id.as_str()))
+            .expect("child row");
+        assert_eq!(child["updatedAt"], json!(42));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn early_surface_lists_exactly_what_the_backend_lists_for_the_recorded_composition() {
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.runtime.close_all().await.expect("close sessions");
+        drop(backend);
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let early = EarlySurface::new(&root, stores.clone());
+        // Nothing is recorded before a backend has booted this composition.
+        assert_eq!(early.session_list("composition-a").await, None);
+
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                stores: Some(stores.clone()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend over the early stores");
+        backend.record_list_profile("composition-a");
+        let listed = backend.session_list().await.expect("backend list");
+        assert!(
+            listed["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .any(|item| item["sessionId"] == json!(session_id.as_str()))
+        );
+        assert_eq!(early.session_list("composition-a").await, Some(listed.clone()));
+        // Another composition, or a row whose files changed, is refused.
+        assert_eq!(early.session_list("composition-b").await, None);
+        let header = backend
+            .persistence
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|snapshot| snapshot.header.id.as_str() == session_id)
+            .unwrap()
+            .header;
+        let dir = dsh_session_session_persistence_jsonl::session_dir(
+            &root.join("sessions"),
+            header.cwd.as_deref(),
+            &header.id,
+        )
+        .unwrap();
+        std::fs::write(dir.join("touched"), b"x").unwrap();
+        assert_eq!(early.session_list("composition-a").await, None);
+        // The backend relists (and re-indexes) the changed row; the early
+        // surface then serves the same list again.
+        let relisted = backend.session_list().await.expect("relist");
+        assert_eq!(early.session_list("composition-a").await, Some(relisted));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_shutdown_refresh_lets_the_next_launch_list_sessions_changed_while_live() {
+        let root = test_root();
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let options = |stores: &Arc<BackendStores>| BrowserBackendOptions {
+            stores: Some(stores.clone()),
+            ..BrowserBackendOptions::default()
+        };
+        let backend = BrowserBackend::open_with_options(&root, options(&stores))
+            .await
+            .expect("open backend");
+        backend.record_list_profile("composition-a");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(std::env::temp_dir().display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        // The live Session is listed (its row is not indexed), then changes.
+        backend.session_list().await.expect("list while live");
+        let (_, events) = backend.read_session(&session_id).await.expect("read");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&session_id, vec![started])
+            .await
+            .expect("append turn start");
+        assert!(backend.live(&backend.persistence.list().await.unwrap()[0].header));
+
+        backend.refresh_list_index().await;
+        backend.runtime.close_all().await.expect("close writers");
+        drop(backend);
+
+        let early = EarlySurface::new(&root, stores.clone());
+        let served = early
+            .session_list("composition-a")
+            .await
+            .expect("every row hits after the refresh");
+        let backend = BrowserBackend::open_with_options(&root, options(&stores))
+            .await
+            .expect("reopen backend");
+        assert_eq!(served, backend.session_list().await.expect("cold list"));
+        assert_eq!(served["items"][0]["blank"], json!(false));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn early_workspace_follow_shares_the_backend_workspace_state() {
+        use futures::StreamExt as _;
+        let root = test_root();
+        let stores = BackendStores::open(&root).await.expect("open stores");
+        let early = EarlySurface::new(&root, stores.clone());
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                stores: Some(stores.clone()),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open backend over the early stores");
+        let mut early_stream =
+            workspace_follow_stream(&stores.workspace, &stores.trash, &stores.workspace_events);
+        let mut backend_stream = backend.workspace_follow_stream();
+        assert_eq!(
+            early_stream.next().await.unwrap().unwrap(),
+            backend_stream.next().await.unwrap().unwrap()
+        );
+        backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: root.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        // A backend mutation reaches a stream the early surface opened.
+        assert_eq!(
+            early_stream.next().await.unwrap().unwrap(),
+            backend_stream.next().await.unwrap().unwrap()
+        );
+        drop(early);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[tokio::test]
     async fn session_create_reuses_blank_after_restart_and_mints_after_turn_start() {
         let root = test_root();
@@ -11396,6 +18886,29 @@ mod tests {
             }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
+    }
+
+    /// The page tells `undefined` from `null`; the original never sends `null` here.
+    #[tokio::test]
+    async fn a_goal_that_is_not_set_is_left_out_of_the_answer() {
+        use dsh_api_gateway::units::u001::{host_api::*, host_events::RemoteEventBroker, types::*};
+        let answer = |namespace: &'static str, value: Value| async move {
+            let mut dispatcher = TypertGatewayDispatcher::new();
+            register_unary(&mut dispatcher, namespace, "get", vec![], {
+                Arc::new(move |_, _| {
+                    let value = value.clone();
+                    Box::pin(async move { Ok(value) })
+                })
+            });
+            TypertGatewayRuntime::new(dispatcher, RemoteEventBroker::new(None))
+                .invoke_carrier(&format!("{namespace}/get"), &json!({ "args": {} }), PeerScope::owner(), CancelToken::new())
+                .await
+                .unwrap()
+        };
+        let present = |value: Value| CarrierUnaryResult::Value { value, attachments: Vec::new() };
+        assert_eq!(answer("goals", Value::Null).await, CarrierUnaryResult::Absent);
+        assert_eq!(answer("goals", json!({ "id": "g" })).await, present(json!({ "id": "g" })));
+        assert_eq!(answer("other", Value::Null).await, present(Value::Null));
     }
 
     #[tokio::test]
@@ -11991,7 +19504,7 @@ mod tests {
             .await
             .expect("pluginInventory/list dispatches");
         assert_eq!(inventory["managementAvailable"], json!(true));
-        assert_eq!(inventory["entries"].as_array().unwrap().len(), 218);
+        assert_eq!(inventory["entries"].as_array().unwrap().len(), 223);
         assert_eq!(inventory["entries"][0]["entryId"], json!("include"));
         assert_eq!(
             inventory["entries"][0]["moduleName"],
@@ -12011,25 +19524,731 @@ mod tests {
         }));
         assert_eq!(
             inventory["agentPresets"].as_array().unwrap().len(),
-            4,
+            5,
             "composed preset inventory"
         );
 
         let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
             .await
             .expect("pluginManager/listPlugins dispatches");
-        assert_eq!(plugins.as_array().unwrap().len(), 218);
+        assert_eq!(plugins.as_array().unwrap().len(), 223);
         assert_eq!(plugins[0]["entryId"], json!("include"));
         assert_eq!(plugins[0]["fiberPhase"], json!("active"));
         let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
             .await
             .expect("pluginManager/listBundles dispatches");
-        assert_eq!(bundles.as_array().unwrap().len(), 25);
+        assert_eq!(bundles.as_array().unwrap().len(), 27);
+        let named = json!({"options":{"names":[bundles[1]["name"], "not-there"]}});
+        let named = invoke(&dispatcher, "pluginManager", "listBundles", named).await.unwrap();
+        assert_eq!(named, json!([bundles[1]]));
         let missing = invoke(&dispatcher, "pluginManager", "setBundleEnabled", json!({}))
             .await
             .expect_err("missing arguments fail through the oracle namespace");
         assert_eq!(missing.code, "plugin-manager/arguments-invalid");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn desktop_dispatcher_lists_bundles_from_the_installed_profile_manager() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = root.path().join("profile");
+        let package = profile.join("node_modules/dsh-test-bundle");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{"dependencies":{"dsh-test-bundle":"1.0.0"},"dsh":{"profile":{"bundles":["dsh-test-bundle"]}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            r#"{"name":"dsh-test-bundle","version":"1.0.0","dsh":{"bundle":{"patch":"cordis.patch.yml"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(package.join("cordis.patch.yml"), "[]\n").unwrap();
+        let anchor = root.path().join("package.json");
+        std::fs::write(&anchor, "{}").unwrap();
+
+        let backend = BrowserBackend::open_with_options(
+            &root.path().join("state"),
+            BrowserBackendOptions {
+                compose_plugin_manager: false,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+        backend.install_plugin_manager(Arc::new(PluginManager::new(PluginManagerConfig::new(
+            "desktop", profile, anchor,
+        ))));
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, None);
+        let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
+            .await
+            .unwrap();
+        let bundle = bundles
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == "dsh-test-bundle")
+            .unwrap();
+        assert_eq!(bundle["installed"], json!(true));
+        assert_eq!(bundle["enabled"], json!(true));
+        let named = json!({"options":{"names":["dsh-test-bundle", "not-there"]}});
+        let named = invoke(&dispatcher, "pluginManager", "listBundles", named).await.unwrap();
+        assert_eq!(named, json!([bundle]));
+    }
+
+    #[tokio::test]
+    async fn js_remote_table_matches_no_native_endpoint() {
+        let root = labeled_root("js-remote-table");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let native = compose_desktop_dispatcher_with_backend(backend, None);
+        // The bridgeless Cordis runner stub stands in only where no worker
+        // exists, so its endpoints are not native owners.
+        let mut stub = TypertGatewayDispatcher::new();
+        register_dynamic_cordis_runner(&mut stub);
+        let mut seen = HashSet::new();
+        for entry in JS_REMOTE_METHODS {
+            let endpoint = format!("{}/{}", entry.namespace, entry.method);
+            assert!(seen.insert(endpoint.clone()), "duplicate table row {endpoint}");
+            assert!(
+                !native.claims_endpoint(&endpoint) || stub.claims_endpoint(&endpoint),
+                "{endpoint} already has a native owner"
+            );
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn desktop_dispatcher_serves_the_cua_ptc_rows_natively_to_the_owner() {
+        use dsh_api_gateway::units::u001::types::{
+            CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+        };
+        let root = labeled_root("cua-ptc");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, None);
+        let configuration = dispatcher
+            .invoke(remote_namespace_request("cuaAccess", "ptcConfiguration", json!({})))
+            .await
+            .unwrap();
+        assert_eq!(configuration, json!({ "persistent": false, "writable": false }));
+        let refused = dispatcher
+            .invoke(remote_namespace_request("cuaAccess", "enablePersistentPtc", json!({})))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.message, "PTC runtime has no editable profile entry");
+
+        let mut guest = remote_namespace_request("cuaAccess", "ptcConfiguration", json!({}));
+        guest.peer = PeerScope::with_id(
+            "guest",
+            Principal { kind: PrincipalKind::Guest, id: None },
+            Interactions::None,
+            CancelToken::new(),
+        );
+        let denied = dispatcher.invoke(guest).await.unwrap_err();
+        assert_eq!(denied.code, "remote-access/denied");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn plugins_may_name_the_plain_calls_and_only_the_owner_is_answered() {
+        use dsh_api_gateway::units::u001::types::{
+            CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+        };
+        let root = labeled_root("plain-calls");
+        std::fs::create_dir_all(&root).unwrap();
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, None);
+        let folder = json!({ "request": { "cwd": root.display().to_string() } });
+        let created = invoke(&dispatcher, "session", "create", folder).await.unwrap();
+        let chat = json!({ "request": { "sessionId": created["sessionId"] } });
+        let state = invoke(&dispatcher, "session", "state", chat.clone()).await.unwrap();
+        let waited = invoke(&dispatcher, "session", "wait", chat.clone()).await.unwrap();
+        assert_eq!(waited["state"], state, "{waited}");
+        let unknown = json!({ "request": { "sessionId": "nobody" } });
+        let missing = invoke(&dispatcher, "session", "state", unknown).await.unwrap_err();
+        assert_eq!(missing.code, "session/not-found");
+        assert_eq!(json!(missing.details), json!({ "sessionId": "nobody" }));
+
+        let file = root.canonicalize().unwrap().join("file.txt");
+        std::fs::write(&file, "text").unwrap();
+        let link = root.canonicalize().unwrap().join("link.txt");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert!(invoke(&dispatcher, "desktopFiles", "canOpen", json!({})).await.unwrap().is_boolean());
+        for path in [link.to_str().unwrap(), ""] {
+            let opened = invoke(&dispatcher, "desktopFiles", "open", json!({ "request": { "path": path } })).await;
+            assert_eq!(opened.unwrap_err().code, "gateway/bad-request", "{path}");
+        }
+
+        for (namespace, method, args) in [
+            ("session", "state", chat.clone()),
+            ("session", "wait", chat.clone()),
+            ("desktopFiles", "canOpen", json!({})),
+            ("desktopFiles", "applications", json!({ "request": { "path": file } })),
+            ("desktopFiles", "open", json!({ "request": { "path": file } })),
+            ("permissionPresets", "catalog", json!({})),
+            ("permissionPresets", "set", json!({ "request": { "sessionId": created["sessionId"], "preset": "danger-full-access" } })),
+            ("remoteConnection", "status", json!({ "id": null })),
+            ("sidebarBrowser", "refusesFrame", json!({ "request": { "url": "http://127.0.0.1:9/", "origin": "http://127.0.0.1:1" } })),
+            ("sketchBoard", "act", json!({ "request": { "sessionId": "chat", "window": "guest", "act": { "act": "drafts" } } })),
+            ("remoteConnection", "loginUrl", json!({})),
+            ("remoteConnection", "pairingRequests", json!({})),
+        ] {
+            let mut guest = remote_namespace_request(namespace, method, args);
+            guest.peer = PeerScope::with_id(
+                "guest",
+                Principal { kind: PrincipalKind::Guest, id: None },
+                Interactions::None,
+                CancelToken::new(),
+            );
+            let denied = dispatcher.invoke(guest).await.unwrap_err().code;
+            assert_eq!(denied, "remote-access/denied", "{namespace}/{method}");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn worker_calls_that_name_a_chat_open_it_and_refuse_unknown_ones() {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, JsPluginSpec, NodeJsBridge};
+        let root = labeled_root("agent-calls");
+        std::fs::create_dir_all(&root).unwrap();
+        let backend = browse_backend(&root.join("state"), None).await;
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let facade = Arc::new(JsCompatFacade::new(bridge.clone()));
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, Some(facade));
+        std::fs::write(
+            root.join("calls.mjs"),
+            r#"
+export function apply(ctx) {
+  ctx.provide('fileReferences', { list: async (agent, query, signal) => [{ path: `${agent.id}:${query}`, kind: signal.aborted }] });
+  ctx.provide('sessionReferenceResolver', { remoteExportCandidates: async (agent, query) => [query] });
+  ctx.provide('userQuestions', { answer: (agent, callId, answer) => [agent.id, callId, answer] });
+  ctx.provide('actionCards', { act: (agent, card, verb, payload) => [card, verb, payload === undefined] });
+  ctx.provide('pluginRecommendations', { describe: async (agent, card) => ({ card }) });
+  ctx.provide('mcpManager', { restart: async (name) => { if (name !== 'one') throw new Error('unknown'); } });
+  ctx.provide('officeKit', { getGeneration: (signal) => signal.aborted });
+}
+"#,
+        )
+        .unwrap();
+        let spec = JsPluginSpec::new("calls", root.join("calls.mjs").to_string_lossy().into_owned())
+            .with_base_url(root.to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &EvalScope::default()).await.unwrap();
+        let folder = json!({ "request": { "cwd": root.display().to_string() } });
+        let created = invoke(&dispatcher, "session", "create", folder).await.unwrap();
+        let id = created["sessionId"].clone();
+        let list = |id: &Value| json!({ "agentId": id, "query": "src" });
+        let answer = |id: &Value| json!({ "agentId": id, "callId": "c1", "answer": { "answers": [] } });
+        let act = |id: &Value| json!({ "agentId": id, "cardId": "k", "verb": "go" });
+        let card = |id: &Value| json!({ "agentId": id, "cardId": "k" });
+        for (namespace, method, args, expected) in [
+            ("fileReferences", "list", &list as &dyn Fn(&Value) -> Value, json!([{ "path": format!("{}:src", id.as_str().unwrap()), "kind": false }])),
+            ("sessionReferenceResolver", "candidates", &list, json!(["src"])),
+            ("userQuestions", "answer", &answer, json!([id, "c1", { "answers": [] }])),
+            ("actionCards", "act", &act, json!(["k", "go", true])),
+            ("pluginRecommendations", "describe", &card, json!({ "card": "k" })),
+        ] {
+            let value = invoke(&dispatcher, namespace, method, args(&id)).await;
+            assert_eq!(value.unwrap(), expected, "{namespace}/{method}");
+            let unknown = invoke(&dispatcher, namespace, method, args(&json!("nobody"))).await;
+            let unknown = unknown.unwrap_err();
+            assert_eq!(unknown.code, "session/not-found", "{namespace}/{method}");
+            assert_eq!(json!(unknown.details), json!({ "sessionId": "nobody" }), "{namespace}/{method}");
+        }
+        assert_eq!(invoke(&dispatcher, "officeKit", "generation", json!({})).await.unwrap(), false);
+        assert_eq!(invoke(&dispatcher, "mcpManager", "restart", json!({ "name": "one" })).await.unwrap(), Value::Null);
+        assert!(invoke(&dispatcher, "mcpManager", "restart", json!({ "name": "two" })).await.is_err());
+        bridge.shutdown().await.unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// dsh-better-workspace gives new chats the mode of their workspace, and
+    /// dsh-zhou makes copies in its own way, by replacing these two methods.
+    #[tokio::test]
+    async fn a_plugin_answers_new_chat_and_fork_for_the_page() {
+        use dsh_boot_app_boot::units::u093a::session_controller_bridge::{SessionControllerBridgeHandler, SessionControllerBridgeService};
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, JsPluginSpec, NodeJsBridge};
+        let root = labeled_root("replaced-chats");
+        std::fs::create_dir_all(&root).unwrap();
+        let backend = browse_backend(&root.join("state"), None).await;
+        let worker = Arc::new(NodeJsBridge::default());
+        let bridge: Arc<dyn JsBridge> = worker.clone();
+        let service = Arc::new(SessionControllerBridgeService::default());
+        assert!(service.install_backend(backend.clone().session_controller_backend()));
+        bridge.add_host_service_handler(Arc::new(SessionControllerBridgeHandler::new(service)));
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, Some(Arc::new(JsCompatFacade::new(bridge.clone()))));
+        std::fs::write(
+            root.join("chats.mjs"),
+            r#"
+export function apply(ctx) {
+  const controller = ctx.sessionController, { create, fork } = controller;
+  Object.getPrototypeOf(controller).fork = fork;
+  if ('fork' in {}) throw new Error('every object has a fork');
+  globalThis.asked = [];
+  controller.create = async function (request) {
+    globalThis.asked.push(['create', typeof this.list, Object.keys(request)]);
+    if (request.sessionId === 'refused') throw new Error('not this one');
+    return { ...await create.call(controller, request), agentPreset: 'of-the-plugin' };
+  };
+  controller.fork = (request) => { globalThis.asked.push(['fork', request.sessionId]); return fork.call(controller, request); };
+  globalThis.restore = () => { delete controller.fork; controller.create = create; };
+}
+"#,
+        )
+        .unwrap();
+        let create = |id: &str| json!({ "request": { "cwd": root.display().to_string(), "sessionId": id } });
+        let before = invoke(&dispatcher, "session", "create", create("before")).await.unwrap();
+        assert_ne!(before["agentPreset"], "of-the-plugin", "no worker runs");
+        let spec = JsPluginSpec::new("chats", root.join("chats.mjs").to_string_lossy().into_owned())
+            .with_base_url(root.to_string_lossy().into_owned());
+        let scope = EvalScope { service_names: vec!["sessionController".to_owned()], ..EvalScope::default() };
+        bridge.activate_plugin(&spec, &scope).await.unwrap();
+        let made = invoke(&dispatcher, "session", "create", create("made")).await.unwrap();
+        assert_eq!(made, json!({ "sessionId": "made", "agentPreset": "of-the-plugin" }));
+        let refused = invoke(&dispatcher, "session", "create", create("refused")).await.unwrap_err();
+        assert_eq!((refused.code.as_str(), refused.message.as_str()), ("gateway/internal", "not this one"));
+        // The app's own failure keeps its code on the way through the plugin.
+        let lost = invoke(&dispatcher, "session", "fork", json!({ "request": { "sessionId": "nobody" } })).await.unwrap_err();
+        assert_eq!(lost.code, "session/not-found");
+        let asked = bridge.eval_expression("globalThis.asked", &EvalScope::default()).await.unwrap().into_json();
+        let keys = json!(["cwd", "sessionId"]);
+        assert_eq!(asked, json!([["create", "function", keys], ["create", "function", keys], ["fork", "nobody"]]));
+        // Stopped, the worker could not answer: it stays until the plugin puts the methods back.
+        let pinned = worker.suspend_if_idle(&|_| Ok(())).await.unwrap_err();
+        assert!(pinned.contains("2 chat method(s) replaced by a plugin"), "{pinned}");
+        bridge.eval_expression("void globalThis.restore()", &EvalScope::default()).await.unwrap();
+        let own = invoke(&dispatcher, "session", "create", create("own")).await.unwrap();
+        assert_eq!(own["agentPreset"], before["agentPreset"]);
+        let stop = async { worker.suspend_if_idle(&|_| Ok(())).await };
+        let (stopped, during) = tokio::join!(stop, invoke(&dispatcher, "session", "create", create("during")));
+        assert_eq!(during.unwrap()["agentPreset"], before["agentPreset"]);
+        if stopped.is_err() {
+            worker.suspend_if_idle(&|_| Ok(())).await.unwrap();
+        }
+        let asleep = invoke(&dispatcher, "session", "create", create("asleep")).await.unwrap();
+        assert_eq!(asleep["agentPreset"], before["agentPreset"]);
+        assert!(worker.is_suspended(), "a new chat does not start the worker for this");
+        bridge.shutdown().await.unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// dsh-agent-connect moves the Gateway's row into a realm of its own, and
+    /// answers there for the chats of other machines and for the app's.
+    #[tokio::test]
+    async fn a_plugin_in_the_gateways_realm_answers_the_page() {
+        use dsh_api_gateway::units::u001::{host_api::*, host_events::RemoteEventBroker, types::*, uplink::UplinkInbox};
+        use dsh_boot_app_boot::units::u093a::remote_service_bridge::{RemoteServiceBridge, RemoteServiceBridgeProvider};
+        use dsh_boot_app_boot::units::u093a::session_controller_bridge::{SessionControllerBridgeHandler, SessionControllerBridgeService};
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsPluginSpec, NodeJsBridge};
+        use std::time::Duration;
+        type Gateway = Arc<TypertGatewayRuntime>;
+        async fn ask_as(gateway: &Gateway, peer: PeerScope, endpoint: &str, args: Value) -> Result<Value, RemoteFailure> {
+            let payload = json!({ "args": args });
+            let asked = gateway.invoke_carrier(endpoint, &payload, peer, CancelToken::new());
+            match tokio::time::timeout(Duration::from_secs(20), asked).await.expect("no call hangs")? {
+                CarrierUnaryResult::Value { value, .. } => Ok(value),
+                CarrierUnaryResult::Absent => Ok(Value::Null),
+            }
+        }
+        async fn ask(gateway: &Gateway, endpoint: &str, args: Value) -> Result<Value, RemoteFailure> {
+            ask_as(gateway, PeerScope::owner(), endpoint, args).await
+        }
+        async fn follow(gateway: &Gateway, endpoint: &str) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+            let uplink = UplinkInbox::new(1024, endpoint, CancelToken::new(), |_| {});
+            let args = json!({ "args": {} });
+            gateway.open_wire_stream(endpoint, &args, uplink, PeerScope::owner(), CancelToken::new(), None).await.unwrap()
+        }
+        async fn next(stream: &mut BoxStream<'static, Result<Option<Value>, RemoteFailure>>) -> Option<Value> {
+            let item = tokio::time::timeout(Duration::from_secs(20), stream.next()).await.expect("no stream hangs");
+            item.map(|item| item.unwrap().unwrap())
+        }
+        let ids = |list: &Value| -> Vec<Value> {
+            list["items"].as_array().unwrap().iter().map(|item| item.get("sessionId").unwrap_or(item).clone()).collect()
+        };
+
+        let root = labeled_root("gateway-realm");
+        std::fs::create_dir_all(&root).unwrap();
+        let backend = browse_backend(&root.join("state"), None).await;
+        let worker = Arc::new(NodeJsBridge::default());
+        let bridge: Arc<dyn JsBridge> = worker.clone();
+        let sessions = Arc::new(SessionControllerBridgeService::default());
+        assert!(sessions.install_backend(backend.clone().session_controller_backend()));
+        bridge.add_host_service_handler(Arc::new(SessionControllerBridgeHandler::new(sessions)));
+        let service = Arc::new(RemoteServiceBridge::default());
+        let mut runtime = dsh_cordis::Runtime::new();
+        let provider = RemoteServiceBridgeProvider { bridge: worker.clone(), service: service.clone() };
+        runtime.mount(&provider).await.unwrap();
+        let gateway = Arc::new(TypertGatewayRuntime::new(compose_desktop_dispatcher_with_backend(backend, None), RemoteEventBroker::new(None)));
+        assert!(service.install_gateway(gateway.clone()));
+
+        // The app by itself. These answers must stay the same with the plugin.
+        let guest = || PeerScope::with_id("guest", Principal { kind: PrincipalKind::Guest, id: None }, Interactions::None, CancelToken::new());
+        let create = json!({ "request": { "cwd": root.display().to_string(), "sessionId": "own" } });
+        ask(&gateway, "session/create", create).await.unwrap();
+        let rename = |id: &str| json!({ "request": { "sessionId": id, "title": "Title" } });
+        let same = [
+            ("session/rename", rename("own")),
+            ("session/rename", rename("nobody")),
+            ("workspace/rename", json!({ "request": { "workspaceId": "nobody", "title": "Title" } })),
+        ];
+        let answers = async || {
+            let mut answers = Vec::new();
+            for (endpoint, args) in same.clone() {
+                let answer = ask(&gateway, endpoint, args).await;
+                // Each new title has the next number.
+                answers.push(answer.map(|value| value["title"].clone()).map_err(|error| (error.code, error.message, error.details)));
+            }
+            answers
+        };
+        let before = answers().await;
+        assert!(before[0].is_ok() && before[1].is_err() && before[2].is_err(), "{before:?}");
+        assert_eq!(ids(&ask(&gateway, "session/list", json!({})).await.unwrap()), [json!("own")]);
+        let refused = ask_as(&gateway, guest(), "session/list", json!({})).await.unwrap_err();
+        let mut early = follow(&gateway, "session/control").await;
+        let baseline = next(&mut early).await.unwrap();
+        assert_eq!(baseline["type"], "baseline");
+        assert_eq!(worker.worker_generation(), 0, "the app answers without a worker");
+
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/cordis/src/js_bridge/node_worker/tests/service_probes/typert_definitions");
+        let mut scope = EvalScope {
+            service_names: ["typert", "typertGateway", "loader", "sessionController", "workspaceController"].map(str::to_owned).into(),
+            services: [("loader".to_owned(), json!({ "entries": [{
+                "id": "typert-gateway", "name": "@deepseek-ai/dsh-api-gateway", "inject": [],
+                "realms": { "sessionController": "@area", "workspaceController": "@area" },
+            }] }))].into(),
+            ..EvalScope::default()
+        };
+        let start = async |file: &str, scope: &EvalScope| {
+            let spec = JsPluginSpec::new(file, format!("{folder}/{file}.mjs"));
+            bridge.activate_plugin(&spec, scope).await.unwrap().activation_id
+        };
+        for file in ["registry", "stand_ins/definitions", "stand_ins/chats"] {
+            start(file, &scope).await;
+        }
+        assert_eq!(ids(&ask(&gateway, "session/list", json!({})).await.unwrap()), [json!("own")]);
+        scope.isolation_realms = ["sessionController", "workspaceController"].map(|key| (key.to_owned(), "@area".to_owned())).into();
+        let endpoint = start("stand_ins/endpoint", &scope).await;
+        let mut stand_ins = worker.stand_ins();
+        let ready = async |stand_ins: &mut tokio::sync::watch::Receiver<StandIns>, there: bool| {
+            let changed = stand_ins.wait_for(|now| now.contains_key("session/control") == there);
+            drop(tokio::time::timeout(Duration::from_secs(20), changed).await.unwrap().unwrap());
+        };
+        ready(&mut stand_ins, true).await;
+
+        // The page opens its stream again, and now meets the plugin.
+        assert_eq!(next(&mut early).await, None);
+        let list = ask(&gateway, "session/list", json!({})).await.unwrap();
+        assert_eq!((ids(&list), &list["signal"]), (vec![json!("mine"), json!("own")], &json!(true)));
+        assert_eq!(ask(&gateway, "session/rename", rename("mine-1")).await.unwrap(), json!({ "mine": "Title" }));
+        let gone = ask(&gateway, "session/rename", rename("mine-gone")).await.unwrap_err();
+        assert_eq!((gone.code.as_str(), &gone.details["at"]), ("mine/gone", &json!(1)));
+        assert_eq!(answers().await, before, "what the plugin hands on");
+        let still = ask_as(&gateway, guest(), "session/list", json!({})).await.unwrap_err();
+        assert_eq!((still.code, still.message), (refused.code, refused.message));
+        let mut control = follow(&gateway, "session/control").await;
+        assert_eq!(next(&mut control).await.unwrap(), "mine");
+        assert_eq!(next(&mut control).await.unwrap()["type"], "baseline");
+        let pinned = worker.suspend_if_idle(&|_| Ok(())).await.unwrap_err();
+        assert!(pinned.contains("answered by a plugin") || pinned.contains("stream"), "{pinned}");
+
+        // The plugin stops, and later its whole process.
+        bridge.dispose_plugin(&endpoint).await.unwrap();
+        ready(&mut stand_ins, false).await;
+        assert_eq!(next(&mut control).await, None);
+        assert_eq!(answers().await, before);
+        assert_eq!(next(&mut follow(&gateway, "session/control").await).await.unwrap()["type"], "baseline");
+        start("stand_ins/endpoint", &scope).await;
+        ready(&mut stand_ins, true).await;
+        let mut control = follow(&gateway, "session/control").await;
+        assert_eq!(next(&mut control).await.unwrap(), "mine");
+        assert_eq!(next(&mut control).await.unwrap()["type"], "baseline");
+        let (slow, ended, _) = tokio::join!(ask(&gateway, "session/rename", rename("mine-slow")), next(&mut control), async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            bridge.eval_expression("setTimeout(() => process.exit(1), 0)", &EvalScope::default()).await
+        });
+        assert_eq!((slow.unwrap_err().code.as_str(), ended), ("gateway/internal", None));
+        ready(&mut stand_ins, false).await;
+        assert_eq!(answers().await, before);
+        assert_eq!(ids(&ask(&gateway, "session/list", json!({})).await.unwrap()), [json!("own")]);
+        let _ = bridge.shutdown().await;
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A stored task that starts a chat of its own when it is due.
+    fn stored_task(id: &str, scheduled_at: i64, folder: &Path) -> Value {
+        json!({
+            "record": {
+                "id": id, "kind": "every", "title": id, "prompt": "Prompt", "everySeconds": 3600,
+                "scheduledAt": iso_instant(scheduled_at),
+            },
+            "involvedSessionIds": [],
+            "status": "active",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "target": {
+                "kind": "new_once", "sessionId": format!("session-of-{id}"),
+                "create": { "cwd": folder.display().to_string() },
+            },
+            "deliveryHistory": {
+                "records": [], "earlierRecordsUnavailable": false, "earlierRecordsPruned": false,
+            },
+        })
+    }
+
+    fn iso_instant(epoch: i64) -> String {
+        chrono::DateTime::from_timestamp_millis(epoch).unwrap().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    }
+
+    fn write_tasks(state: &Path, tasks: &[Value]) {
+        let file = crate::schedule::tasks_file(state);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let rows: serde_json::Map<_, _> =
+            tasks.iter().map(|task| (task["record"]["id"].as_str().unwrap().to_owned(), task.clone())).collect();
+        let unit = json!({ "unit": { "name": "schedule", "version": 2 }, "global": null, "tables": { "tasks": rows } });
+        std::fs::write(file, unit.to_string()).unwrap();
+    }
+
+    fn read_tasks(state: &Path) -> Value {
+        let bytes = std::fs::read(crate::schedule::tasks_file(state)).unwrap();
+        serde_json::from_slice::<Value>(&bytes).unwrap()["tables"]["tasks"].take()
+    }
+
+    async fn schedule_backend(state: &Path, row: crate::schedule::ScheduleRow) -> Arc<BrowserBackend> {
+        BrowserBackend::open_with_options(
+            state,
+            BrowserBackendOptions { schedule_row: Some(row), ..BrowserBackendOptions::default() },
+        )
+        .await
+        .unwrap()
+    }
+
+    /// The plugin host's scheduler deletes, pauses and edits tasks of the file
+    /// both read. This Host must leave them so when they are due, and after a
+    /// restart; it used to write its older copy back and run them again.
+    #[tokio::test]
+    async fn tasks_of_the_profiles_scheduler_stay_as_it_left_them() {
+        let root = labeled_root("schedule-owner");
+        let state = root.join("state");
+        let running = || crate::schedule::ScheduleRow::new(|| true);
+        let due = now_ms() + 1_500;
+        let task = |id: &str| stored_task(id, due, &root);
+        write_tasks(&state, &[task("deleted"), task("paused"), task("edited")]);
+        for _start in 0..2 {
+            let backend = schedule_backend(&state, running()).await;
+            let mut paused = task("paused");
+            paused["status"] = json!("paused");
+            let mut edited = task("edited");
+            edited["record"]["title"] = json!("Another title");
+            write_tasks(&state, &[paused.clone(), edited.clone()]);
+            let left = Duration::from_millis(u64::try_from(due - now_ms()).unwrap_or(0) + 500);
+            tokio::time::sleep(left).await;
+            assert_eq!(read_tasks(&state), json!({ "paused": paused, "edited": edited }));
+            let chats = backend.session_list().await.unwrap();
+            assert_eq!(chats["items"], json!([]), "no task ran");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Without the plugin host's scheduler this Host delivers, once.
+    #[tokio::test]
+    async fn a_due_task_runs_once_without_the_profiles_scheduler() {
+        let root = labeled_root("schedule-native");
+        let state = root.join("state");
+        write_tasks(&state, &[stored_task("due", now_ms() - 1_000, &root)]);
+        let backend = schedule_backend(&state, crate::schedule::ScheduleRow::new(|| false)).await;
+        let records = || read_tasks(&state)["due"]["deliveryHistory"]["records"].as_array().unwrap().len();
+        for _ in 0..200 {
+            if records() > 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(records(), 1);
+        let stored = read_tasks(&state);
+        assert_eq!(stored["due"]["target"], json!({ "kind": "session", "sessionId": "session-of-due" }));
+        assert_eq!(backend.session_list().await.unwrap()["items"].as_array().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The page asks whichever scheduler has the tasks, also when the plugin
+    /// host's one starts while the app runs.
+    #[tokio::test]
+    async fn schedule_calls_go_to_the_scheduler_that_has_the_tasks() {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, JsPluginSpec, NodeJsBridge};
+        let root = labeled_root("schedule-calls");
+        let state = root.join("state");
+        write_tasks(&state, &[stored_task("mine", now_ms() + 3_600_000, &root)]);
+        let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = started.clone();
+        let row = crate::schedule::ScheduleRow::new(move || seen.load(Ordering::SeqCst));
+        let backend = schedule_backend(&state, row).await;
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let facade = Arc::new(JsCompatFacade::new(bridge.clone()));
+        let dispatcher = compose_desktop_dispatcher_with_backend(backend, Some(facade));
+        let catalog = async || {
+            let rows = invoke(&dispatcher, "schedule", "catalog", json!({})).await.unwrap();
+            rows.as_array().unwrap().iter().map(|row| row["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+        assert_eq!(catalog().await, ["mine"]);
+        let view = json!({ "request": { "id": "mine" } });
+        assert_eq!(invoke(&dispatcher, "schedule", "view", view.clone()).await.unwrap()["title"], "mine");
+
+        let plugin = root.join("schedule.mjs");
+        std::fs::write(
+            &plugin,
+            "export function apply(ctx) {
+               ctx.provide('schedule', { catalog: () => [{ id: 'theirs' }], view: ({ id }) => ({ id, title: 'theirs' }) });
+             }",
+        )
+        .unwrap();
+        let spec = JsPluginSpec::new("schedule", plugin.to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &EvalScope::default()).await.unwrap();
+        started.store(true, Ordering::SeqCst);
+        assert_eq!(catalog().await, ["theirs"]);
+        assert_eq!(invoke(&dispatcher, "schedule", "view", view).await.unwrap()["title"], "theirs");
+        bridge.shutdown().await.unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn desktop_dispatcher_serves_js_worker_remote_services() {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsCompatFacade, JsPluginSpec, NodeJsBridge};
+        let root = labeled_root("js-remote");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let import_ready = backend.chat_import_ready.clone();
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let dispatcher = compose_desktop_dispatcher_with_backend(
+            backend,
+            Some(Arc::new(JsCompatFacade::new(bridge.clone()))),
+        );
+        let press = || {
+            remote_namespace_request(
+                "claudeCodeMods",
+                "pressBand",
+                json!({ "agentId": "session-1", "generation": 3, "actionId": "go" }),
+            )
+        };
+        // No live Service: the oracle's missing-receiver failure.
+        let failure = dispatcher.invoke(press()).await.unwrap_err();
+        assert_eq!(failure.code, "gateway/service-unavailable");
+
+        let plugin = root.join("mods.mjs");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            &plugin,
+            r#"
+export function apply(ctx) {
+  let closed = false;
+  let owner;
+  ctx.provide('deepseekChatImport', { limits() { return { account: true }; } });
+  ctx.provide('userQuestions', {
+    async *watchTimeout(agent, id, signal) {
+      if (agent.session.id !== 'session-1' || id !== 'q1' || !signal || signal.aborted) return;
+      owner = agent;
+      yield { remainingMs: 1200 };
+    },
+    holdTimeout(agent, id) {
+      return owner === agent && id === 'q1' && arguments.length === 2;
+    },
+  });
+  ctx.provide('claudeCodeMods', {
+    typertRemote: { serviceKey: 'claudeCodeMods', namespace: 'claudeCodeMods' },
+    pressBand(agent, generation, actionId) {
+      if (actionId === 'refuse') {
+        throw Object.assign(new Error('no such action'), {
+          isDSHRemoteError: true, code: 'claudeCodeMods/unknown-action', details: { actionId },
+        });
+      }
+      return { sessionId: agent.session.id, generation, actionId, closed };
+    },
+    async *watchBand(agent, signal) {
+      try {
+        yield { sessionId: agent.session.id, generation: 1 };
+        await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      } finally {
+        closed = true;
+      }
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("mods", plugin.to_string_lossy().into_owned()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            dispatcher.invoke(press()).await.unwrap(),
+            json!({ "sessionId": "session-1", "generation": 3, "actionId": "go", "closed": false })
+        );
+        // Import limits have a single native owner which delegates to the
+        // plugin until the archive upload route is mounted.
+        let limits = || remote_namespace_request("deepseekChatImport", "limits", json!({}));
+        assert_eq!(dispatcher.invoke(limits()).await.unwrap(), json!({"account":true}));
+        import_ready.store(true, std::sync::atomic::Ordering::Release);
+        let native = dispatcher.invoke(limits()).await.unwrap();
+        assert_eq!(native["account"], false);
+        assert!(native["maxUploadBytes"].as_u64().unwrap() > 0);
+        // Both routes must reach this worker, not a missing native service.
+        let timeout = |method: &str, agent: &str| {
+            remote_namespace_request("userQuestions", method, json!({"agentId": agent, "id": "q1"}))
+        };
+        let mut deadlines = dispatcher.stream(timeout("watchTimeout", "session-1"), None).await.unwrap();
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(5), deadlines.next())
+            .await.unwrap().unwrap().unwrap();
+        assert_eq!(frame, Some(json!({"remainingMs": 1200})));
+        for (agent, expected) in [("session-2", false), ("session-1", true)] {
+            assert_eq!(dispatcher.invoke(timeout("holdTimeout", agent)).await.unwrap(), json!(expected));
+        }
+        drop(deadlines);
+        let refused = dispatcher
+            .invoke(remote_namespace_request(
+                "claudeCodeMods",
+                "pressBand",
+                json!({ "agentId": "session-1", "generation": 3, "actionId": "refuse" }),
+            ))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, "claudeCodeMods/unknown-action");
+        assert_eq!(refused.details.get("actionId"), Some(&json!("refuse")));
+
+        let mut stream = dispatcher
+            .stream(
+                remote_namespace_request("claudeCodeMods", "watchBand", json!({ "agentId": "session-1" })),
+                None,
+            )
+            .await
+            .expect("watchBand opens");
+        let first = tokio::time::timeout(std::time::Duration::from_secs(5), stream.next())
+            .await
+            .expect("first frame")
+            .expect("frame")
+            .expect("frame result");
+        assert_eq!(first, Some(json!({ "sessionId": "session-1", "generation": 1 })));
+        // Dropping the stream closes the worker iterator.
+        drop(stream);
+        let mut closed = false;
+        for _ in 0..50 {
+            let value = dispatcher.invoke(press()).await.unwrap();
+            if value["closed"] == json!(true) {
+                closed = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert!(closed, "the worker generator's finally block must run");
+
+        bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+        assert_eq!(
+            dispatcher.invoke(press()).await.unwrap_err().code,
+            "gateway/service-unavailable"
+        );
+        let _ = bridge.shutdown().await;
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
@@ -12070,6 +20289,13 @@ mod tests {
         )
         .await
         .unwrap();
+        assert_eq!(
+            invoke(&dispatcher, "skills", "list", json!({"request": {"sessionId": session["sessionId"]}}))
+                .await
+                .unwrap(),
+            value,
+            "rc.3 sends the Session inside `request`"
+        );
         let rows = value["skills"].as_array().unwrap();
         let guide = rows
             .iter()
@@ -12110,6 +20336,7 @@ mod tests {
             .as_str()
             .unwrap()
             .to_owned();
+        let workspace_scope = workspace_id.clone();
         let created = backend
             .session_create(SessionCreateRequest {
                 workspace_id: Some(workspace_id.into()),
@@ -12129,6 +20356,23 @@ mod tests {
         )
         .await
         .expect("workspace root listing");
+        let before_the_session = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": format!("workspace:{workspace_scope}"), "path": "."}),
+        )
+        .await
+        .expect("listing of a registered workspace");
+        assert_eq!(before_the_session["entries"], listing["entries"]);
+        invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": "workspace:unknown", "path": "."}),
+        )
+        .await
+        .expect_err("only registered workspaces are readable");
         assert_eq!(listing["path"], json!(""));
         assert_eq!(listing["truncated"], json!(false));
         let names = listing["entries"]
@@ -12169,6 +20413,13 @@ mod tests {
         .await
         .expect_err("workspace escape rejected");
         assert_eq!(outside.code, "workspace-file/outside-workspace");
+        let there = |location: Value| json!({"workspaceFileScopeId": session_id, "path": location});
+        let here = there(json!({"path": workspace_path.display().to_string()}));
+        assert_eq!(invoke(&dispatcher, "workspaceFiles", "list", here).await.unwrap(), absolute);
+        let elsewhere = there(json!({"path": "/srv", "hostId": "dev"}));
+        let refused = invoke(&dispatcher, "workspaceFiles", "list", elsewhere).await.unwrap_err();
+        assert_eq!(refused.code, "workspace-file/host-not-authorized");
+        assert_eq!(json!(refused.details), json!({"host": "dev"}));
         let unknown = invoke(
             &dispatcher,
             "workspaceFiles",
@@ -12223,6 +20474,7 @@ mod tests {
         assert_eq!(
             endpoints,
             vec![
+                "workspace/archiveAllSessions",
                 "workspace/archiveSession",
                 "workspace/create",
                 "workspace/delete",
@@ -12267,6 +20519,725 @@ mod tests {
             json!(missing_path.display().to_string())
         );
         assert!(!missing_path.exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn deleting_a_session_removes_its_log_subagents_and_workspace_entries() {
+        let root = labeled_root("session-delete");
+        let state = root.join("state");
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let logs = |id: &str| {
+            std::fs::read_dir(state.join("sessions"))
+                .unwrap()
+                .any(|project| project.unwrap().path().join(id).exists())
+        };
+        let backend = browse_backend(&state, None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": workspace_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let workspace_id = created["workspace"]["workspaceId"].as_str().unwrap();
+        for session_id in ["doomed", "kept"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(workspace_id.into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+            invoke(
+                &dispatcher,
+                "session",
+                "rename",
+                json!({"request": {"sessionId": session_id, "title": session_id}}),
+            )
+            .await
+            .unwrap();
+        }
+        // One subagent and one fork: both name the deleted session as parent.
+        let (parent, _) = backend.read_session("doomed").await.unwrap();
+        for (id, origin) in [
+            ("child", Some(dsh_core::session_header::SessionOrigin::Subagent)),
+            ("fork", None),
+        ] {
+            let mut header = parent.clone();
+            header.id = id.into();
+            header.parent_session = Some("doomed".into());
+            header.origin = origin;
+            let handle = backend
+                .persistence
+                .create(header, Default::default())
+                .await
+                .unwrap();
+            handle.flush().await.unwrap();
+            handle.close().await.unwrap();
+        }
+        invoke(
+            &dispatcher,
+            "workspace",
+            "pinSession",
+            json!({"request": {"sessionId": "doomed"}}),
+        )
+        .await
+        .unwrap();
+        for id in ["doomed", "kept", "child", "fork"] {
+            assert!(logs(id), "{id} should be stored");
+        }
+
+        let request = json!({"request": {"sessionId": "doomed"}});
+        // Delete only trashes: the logs stay and the session leaves every list.
+        let trashed = invoke(&dispatcher, "session", "delete", request.clone())
+            .await
+            .unwrap();
+        assert_eq!(trashed, json!({"trashedSessionIds": ["doomed"]}));
+        assert!(logs("doomed") && logs("child") && logs("fork"));
+        let listed = backend.session_list().await.unwrap();
+        let ids = listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["sessionId"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert!(!ids.contains(&"doomed") && !ids.contains(&"child"));
+        assert!(ids.contains(&"kept") && ids.contains(&"fork"));
+        let baseline = backend.baseline();
+        assert_eq!(baseline.items[0].session_ids, ["kept"]);
+        assert!(baseline.pinned_session_ids.is_empty());
+
+        let unlisted = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "kept"}}))
+            .await
+            .unwrap_err();
+        assert_eq!(unlisted.code, "session/not-trashed");
+
+        let deleted = invoke(&dispatcher, "session", "purge", request.clone())
+            .await
+            .unwrap();
+        assert_eq!(deleted, json!({"deletedSessionIds": ["child", "doomed"]}));
+        assert!(!logs("doomed") && !logs("child"));
+        assert!(logs("kept") && logs("fork"));
+        assert!(backend.read_session("doomed").await.is_err());
+
+        let again = invoke(&dispatcher, "session", "purge", request)
+            .await
+            .unwrap_err();
+        assert_eq!(again.code, "session/not-trashed");
+
+        // Many at once: a session outside the trash fails alone and the rest still go.
+        invoke(
+            &dispatcher,
+            "session",
+            "deleteMany",
+            json!({"request": {"sessionIds": ["fork", "kept"]}}),
+        )
+        .await
+        .unwrap();
+        let many = invoke(
+            &dispatcher,
+            "session",
+            "purgeMany",
+            json!({"request": {"sessionIds": ["fork", "doomed", "kept"]}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(many["deleted"], json!(["fork", "kept"]));
+        assert_eq!(many["deletedSessionIds"], json!(["fork", "kept"]));
+        assert_eq!(many["failed"][0]["sessionId"], json!("doomed"));
+        assert_eq!(many["failed"][0]["code"], json!("session/not-trashed"));
+        assert!(!logs("kept") && !logs("fork"));
+
+        backend.runtime.close_all().await.unwrap();
+        drop((dispatcher, backend));
+        let reopened = browse_backend(&state, None).await;
+        assert!(reopened.baseline().items[0].session_ids.is_empty());
+    }
+
+    /// Two sessions in one workspace, created in order `first`, `second`.
+    async fn trash_fixture(
+        label: &str,
+        retention_days: u32,
+    ) -> (PathBuf, Arc<BrowserBackend>, TypertGatewayDispatcher) {
+        let options = BrowserBackendOptions {
+            trash_retention_days: retention_days,
+            attachment_sweep_grace: Duration::ZERO,
+            ..BrowserBackendOptions::default()
+        };
+        trash_fixture_in(labeled_root(label), options).await
+    }
+
+    async fn trash_fixture_in(
+        root: PathBuf,
+        options: BrowserBackendOptions,
+    ) -> (PathBuf, Arc<BrowserBackend>, TypertGatewayDispatcher) {
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root.join("state"),
+            options,
+        )
+        .await
+        .unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": workspace_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let workspace_id = created["workspace"]["workspaceId"].as_str().unwrap();
+        for session_id in ["first", "second", "third"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(workspace_id.into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+        }
+        (root, backend, dispatcher)
+    }
+
+    #[tokio::test]
+    async fn session_export_requires_owner_and_an_exact_session_reference() {
+        use dsh_attachment_attachment::units::u009a::SaveFileAttachment;
+        use dsh_api_gateway::units::u001::types::PrincipalKind;
+        let (root, backend, dispatcher) = trash_fixture("session-export-files", 30).await;
+        let reference = backend.export_store.save_file(SaveFileAttachment {
+            data: b"hello".to_vec().into(), name: Some("hello.txt".into()),
+        }).await.unwrap();
+        let block = json!({"type":"file", "attachment":reference});
+        backend.append_events("first", vec![event("user/message", 0, json!({
+            "id":"export-file", "role":"user", "content":[block], "source":{"kind":"user"}
+        })).unwrap()]).await.unwrap();
+        let mut args = json!({"request":{"sessionId":"first", "kind":"file", "attachment":reference}});
+        let mut peer = PeerScope::owner();
+        peer.principal.kind = PrincipalKind::Guest;
+        let refused = dispatcher.invoke(InvokeRemoteRequest {
+            namespace: "session".into(), method: "exportAttachment".into(), args: object(args.clone()),
+            uplink_window: None, peer, signal: None,
+        }).await.unwrap_err();
+        assert_eq!(refused.code, "remote-access/denied");
+        let read = |args| invoke(&dispatcher, "session", "exportAttachment", args);
+        assert_eq!(read(args.clone()).await.unwrap(), json!({"data":"aGVsbG8="}));
+        args["request"]["sessionId"] = json!("second");
+        assert_eq!(read(args.clone()).await.unwrap(), Value::Null);
+        args["request"]["sessionId"] = json!("first");
+        args["request"]["attachment"]["name"] = json!("other.txt");
+        assert_eq!(read(args).await.unwrap(), Value::Null);
+        drop((dispatcher, backend));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn session_export_preserves_non_delegated_origins_in_cold_lists() {
+        let (root, backend, dispatcher) = trash_fixture("session-export-lineage", 30).await;
+        let (parent, _) = backend.read_session("first").await.unwrap();
+        for origin in [CoreOrigin::Side, CoreOrigin::Rewind, CoreOrigin::Subagent] {
+            let mut header = parent.clone();
+            header.id = origin.as_str().into();
+            header.parent_session = Some(parent.id.clone());
+            header.origin = Some(origin);
+            let writer = backend.persistence.create(header, Default::default()).await.unwrap();
+            writer.flush().await.unwrap();
+            writer.close().await.unwrap();
+        }
+        let list = backend.session_list().await.unwrap();
+        for id in ["side", "rewind", "subagent"] {
+            let row = list["items"].as_array().unwrap().iter().find(|row| row["sessionId"] == id).unwrap();
+            assert_eq!(row["parentSessionId"], "first");
+            assert_eq!(row["origin"], id);
+            assert_eq!(backend.session_export_log(id).await.unwrap()["header"]["origin"], id);
+        }
+        invoke(&dispatcher, "session", "delete", json!({"request":{"sessionId":"first"}})).await.unwrap();
+        let after = backend.session_list().await.unwrap();
+        let visible = |id: &str| after["items"].as_array().unwrap().iter().any(|row| row["sessionId"] == id);
+        assert!(visible("side") && visible("rewind") && !visible("subagent"));
+        drop((dispatcher, backend));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trash_hides_sessions_and_restore_keeps_workspace_order() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-restore", 30).await;
+        let order_before = backend.baseline().items[0].session_ids.clone();
+        assert_eq!(order_before.len(), 3);
+        let second = order_before[1].clone();
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": second}}))
+            .await
+            .unwrap();
+        let hidden = backend.baseline().items[0].session_ids.clone();
+        assert_eq!(hidden.len(), 2);
+        assert!(!hidden.contains(&second));
+        let list = invoke(&dispatcher, "session", "trashList", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(list["items"][0]["sessionId"], json!(second));
+        assert_eq!(list["items"][0]["workspaceId"], json!(backend.baseline().items[0].workspace_id));
+        assert_eq!(list["retentionDays"], json!(30));
+
+        let restored = invoke(&dispatcher, "session", "restoreMany", json!({"request": {"sessionIds": [second, "missing"]}}))
+            .await
+            .unwrap();
+        assert_eq!(restored["restored"], json!([second]));
+        assert_eq!(restored["failed"][0]["code"], json!("session/not-trashed"));
+        assert_eq!(backend.baseline().items[0].session_ids, order_before);
+        let list = invoke(&dispatcher, "session", "trashList", json!({}))
+            .await
+            .unwrap();
+        assert!(list["items"].as_array().unwrap().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A task must not start a chat in the trash. As for an archived chat, its
+    /// active tasks are deleted and restoring it does not bring them back; the
+    /// paused ones go when the chat is deleted for good.
+    async fn trash_ends_the_tasks_of(root: PathBuf, options: BrowserBackendOptions, bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge>) {
+        let (root, backend, dispatcher) = trash_fixture_in(root, options).await;
+        let facade = Arc::new(dsh_cordis::js_bridge::JsCompatFacade::new(bridge));
+        let tasks = compose_desktop_dispatcher_with_backend(backend.clone(), Some(facade));
+        let left = async || {
+            let rows = invoke(&tasks, "schedule", "catalog", json!({})).await.unwrap();
+            let mut ids: Vec<_> =
+                rows.as_array().unwrap().iter().map(|row| row["id"].as_str().unwrap().to_owned()).collect();
+            ids.sort();
+            ids
+        };
+        let request = json!({"request": {"sessionId": "first"}});
+        assert_eq!(left().await, ["active", "each", "other", "paused"]);
+        invoke(&dispatcher, "session", "delete", request.clone()).await.unwrap();
+        assert_eq!(left().await, ["each", "other", "paused"]);
+        invoke(&dispatcher, "session", "restoreMany", json!({"request": {"sessionIds": ["first"]}})).await.unwrap();
+        assert_eq!(left().await, ["each", "other", "paused"]);
+        invoke(&dispatcher, "session", "delete", request.clone()).await.unwrap();
+        invoke(&dispatcher, "session", "purge", request).await.unwrap();
+        assert_eq!(left().await, ["each", "other"]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trash_ends_the_tasks_of_a_chat() {
+        let root = labeled_root("session-trash-tasks");
+        let task = |id: &str, status: &str, target: Value| {
+            let mut task = stored_task(id, now_ms() + 3_600_000, &root);
+            (task["status"], task["target"]) = (json!(status), target);
+            task
+        };
+        let to = |session: &str| json!({ "kind": "session", "sessionId": session });
+        let new = json!({ "kind": "new", "create": { "cwd": root.display().to_string() } });
+        write_tasks(
+            &root.join("state"),
+            &[
+                task("active", "active", to("first")),
+                task("paused", "paused", to("first")),
+                task("other", "active", to("second")),
+                task("each", "active", new),
+            ],
+        );
+        let bridge = Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        trash_ends_the_tasks_of(root, BrowserBackendOptions::default(), bridge).await;
+    }
+
+    #[tokio::test]
+    async fn trash_ends_the_tasks_of_a_chat_at_the_profiles_scheduler() {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+        let root = labeled_root("session-trash-row-tasks");
+        std::fs::create_dir_all(&root).unwrap();
+        let plugin = root.join("schedule.mjs");
+        std::fs::write(
+            &plugin,
+            r#"
+const to = (sessionId) => ({ kind: 'session', sessionId });
+const tasks = new Map([
+  ['active', { status: 'active', target: to('first') }],
+  ['paused', { status: 'paused', target: to('first') }],
+  ['other', { status: 'active', target: to('second') }],
+  ['each', { status: 'active', target: { kind: 'new' } }],
+]);
+export function apply(ctx) {
+  globalThis.stops = [];
+  ctx.on('workspace/session-stop', async (request) => { globalThis.stops.push(request); });
+  ctx.provide('schedule', {
+    catalog: () => [...tasks].map(([id, task]) => ({ id, ...task })),
+    remoteEdit({ id, action }) {
+      if (action !== 'delete') throw new Error(`unexpected ${action}`);
+      tasks.delete(id);
+      return { id, deleted: true };
+    },
+  });
+  ctx.on('workspace/session-stop', async ({ sessionId }) => {
+    for (const [id, task] of tasks) {
+      if (task.status === 'active' && task.target.sessionId === sessionId) tasks.delete(id);
+    }
+  });
+}
+"#,
+        )
+        .unwrap();
+        let bridge: Arc<dyn JsBridge> = Arc::new(NodeJsBridge::default());
+        let mut profile = dsh_cordis::Runtime::new();
+        profile.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        let spec = JsPluginSpec::new("schedule", plugin.to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &EvalScope::default()).await.unwrap();
+        let options = BrowserBackendOptions {
+            profile_services: Some(profile.weak_services()),
+            schedule_row: Some(crate::schedule::ScheduleRow::new(|| true)),
+            ..BrowserBackendOptions::default()
+        };
+        trash_ends_the_tasks_of(root, options, bridge.clone()).await;
+        // Plugins from before 0.4.0-alpha.2 read `sessionId`, newer ones the list.
+        let stop = json!({ "sessionId": "first", "sessionIds": ["first"] });
+        let stops = bridge.eval_expression("globalThis.stops", &EvalScope::default()).await.unwrap();
+        let dsh_cordis::js_bridge::EvalValue::Value(Value::Array(stops)) = stops else { panic!("{stops:?}") };
+        assert!(!stops.is_empty() && stops.iter().all(|request| *request == stop), "{stops:?}");
+    }
+
+    #[tokio::test]
+    async fn expired_trash_is_purged_with_an_injected_clock() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-expiry", 30).await;
+        for id in ["first", "second"] {
+            invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": id}}))
+                .await
+                .unwrap();
+        }
+        let now = now_ms();
+        let day = 86_400_000;
+        assert!(backend.purge_expired_trash(now + 29 * day).await.is_empty());
+        let mut purged = backend.purge_expired_trash(now + 31 * day).await;
+        purged.sort();
+        assert_eq!(purged, ["first", "second"]);
+        assert!(backend.read_session("first").await.is_err());
+        assert!(backend.read_session("third").await.is_ok());
+        assert!(backend.trash.list().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Store a subagent log of `parent` the way the subagent runtime does.
+    async fn store_child(backend: &BrowserBackend, parent: &str, id: &str) {
+        let (header, _) = backend.read_session(parent).await.unwrap();
+        let mut header = header.clone();
+        header.id = id.into();
+        header.parent_session = Some(parent.into());
+        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
+        let handle = backend.persistence.create(header, Default::default()).await.unwrap();
+        handle.flush().await.unwrap();
+        handle.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_removes_nested_subagents_with_their_parent() {
+        let (root, backend, dispatcher) = trash_fixture("session-purge-tree", 30).await;
+        store_child(&backend, "first", "child").await;
+        store_child(&backend, "child", "grandchild").await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let purged = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let mut ids = purged["deletedSessionIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| id.as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        ids.sort();
+        assert_eq!(ids, ["child", "first", "grandchild"]);
+        for id in ["first", "child", "grandchild"] {
+            assert!(!backend.persistence.has_stored_jsonl(&id.into()).await.unwrap(), "{id} log");
+        }
+        assert!(!backend.trash.contains("first"));
+        assert!(backend.read_session("second").await.is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_waits_for_a_write_handle_that_is_still_closing() {
+        use dsh_session_session_persistence::SessionAccess;
+        let (root, backend, dispatcher) = trash_fixture("session-purge-busy", 30).await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        // A writer that is still finishing when the purge starts.
+        let writer = backend
+            .persistence
+            .open(&"first".into(), SessionAccess::Write)
+            .await
+            .unwrap();
+        let closing = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            writer.close().await.unwrap();
+        });
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        closing.await.unwrap();
+        assert!(!backend.persistence.has_stored_jsonl(&"first".into()).await.unwrap());
+        assert!(!backend.trash.contains("first"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_fails_and_keeps_the_trash_entry_while_a_writer_never_lets_go() {
+        use dsh_session_session_persistence::SessionAccess;
+        let (root, backend, dispatcher) = trash_fixture("session-purge-held", 30).await;
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        let writer = backend
+            .persistence
+            .open(&"first".into(), SessionAccess::Write)
+            .await
+            .unwrap();
+        let error = invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "session/delete-failed");
+        assert!(backend.trash.contains("first"), "a failed purge stays retryable");
+        assert!(backend.persistence.has_stored_jsonl(&"first".into()).await.unwrap());
+        assert!(backend.workspace.pinned_session_ids().iter().any(|id| id.as_str() == "first"));
+        assert!(backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == "first")));
+        writer.close().await.unwrap();
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(!backend.trash.contains("first"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_finishes_a_purge_interrupted_after_the_log_was_removed() {
+        let (root, backend, dispatcher) = trash_fixture("session-purge-resume", 30).await;
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        // The previous attempt removed the log and stopped there.
+        backend.persistence.delete_session(&"first".into()).await.unwrap();
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(!backend.trash.contains("first"));
+        assert!(!backend.workspace.pinned_session_ids().iter().any(|id| id.as_str() == "first"));
+        assert!(!backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == "first")));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trashed_sessions_and_their_subagents_refuse_writes() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-refuse", 30).await;
+        store_child(&backend, "first", "child").await;
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        for id in ["first", "child"] {
+            let error = backend.refuse_trashed(id).await.unwrap_err();
+            assert_eq!(error.code, "session/trashed", "{id}");
+        }
+        assert!(backend.refuse_trashed("second").await.is_ok());
+        let error = invoke(
+            &dispatcher,
+            "session",
+            "fork",
+            json!({"request": {"sessionId": "first"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, "session/trashed");
+        invoke(&dispatcher, "session", "restore", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(backend.refuse_trashed("child").await.is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purging_a_session_removes_it_from_every_session_keyed_store() {
+        struct RecordingSpill(SyncMutex<Vec<String>>);
+        #[async_trait::async_trait]
+        impl dsh_spill_spill::units::u029b::SpillStore for RecordingSpill {
+            async fn save_text(
+                &self,
+                _input: dsh_spill_spill::units::u029b::SaveTextSpill,
+            ) -> std::io::Result<dsh_spill_spill::units::u029b::SpillRef> {
+                Err(std::io::Error::other("unused"))
+            }
+            async fn purge_session(&self, session_id: &str) -> std::io::Result<()> {
+                self.0.lock().unwrap().push(session_id.to_owned());
+                Ok(())
+            }
+        }
+        let (root, backend, dispatcher) = trash_fixture("session-trash-stores", 30).await;
+        let spill = Arc::new(RecordingSpill(SyncMutex::new(Vec::new())));
+        *backend.spill.lock().unwrap() = Some(spill.clone());
+        invoke(&dispatcher, "workspace", "pinSession", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "second"}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": id}}))
+                .await
+                .unwrap();
+        }
+        invoke(
+            &dispatcher,
+            "session",
+            "purgeMany",
+            json!({"request": {"sessionIds": ["first", "second"]}}),
+        )
+        .await
+        .unwrap();
+        for id in ["first", "second"] {
+            assert!(backend.read_session(id).await.is_err(), "{id} log");
+            assert!(!backend.trash.contains(id), "{id} trash");
+            assert!(
+                !backend.workspace.pinned_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} pinned"
+            );
+            assert!(
+                !backend.workspace.archived_session_ids().iter().any(|p| p.as_str() == id),
+                "{id} archived"
+            );
+            assert!(
+                !backend.workspace.list().iter().any(|w| w.session_ids().iter().any(|m| m.as_str() == id)),
+                "{id} workspace order"
+            );
+            assert!(!backend.session_cwds.lock().unwrap().contains_key(id), "{id} cwd");
+            assert!(backend.terminals.list(&id.to_owned()).is_empty(), "{id} terminals");
+        }
+        assert_eq!(*spill.0.lock().unwrap(), ["first", "second"]);
+        assert_eq!(backend.baseline().items[0].session_ids, ["third"]);
+        assert!(backend.read_session("third").await.is_ok(), "other sessions stay");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_removes_orphaned_attachments_but_keeps_ones_a_fork_still_references() {
+        let (root, backend, dispatcher) = trash_fixture("session-trash-attachments", 30).await;
+        let objects = root.join("state/attachments/v1/objects");
+        let digest = |seed: char| std::iter::repeat_n(seed, 64).collect::<String>();
+        let object = |seed: char| {
+            let digest = digest(seed);
+            let path = objects.join(&digest[..2]).join(&digest);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"image").unwrap();
+            path
+        };
+        let (shared, only_first, orphan) = (object('a'), object('b'), object('c'));
+        let reference = |seed: char| {
+            event(
+                "session/title",
+                0,
+                json!({"title": "with image", "attachmentId": format!("sha256:{}", digest(seed))}),
+            )
+            .unwrap()
+        };
+        // `second` is a fork of `first`: both reference the shared object.
+        backend
+            .append_events("first", vec![reference('a'), reference('b')])
+            .await
+            .unwrap();
+        backend.append_events("second", vec![reference('a')]).await.unwrap();
+
+        // Nothing is purged yet, but the sweep already removes the orphan.
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists() && !orphan.exists());
+
+        // Trashed sessions still count as references.
+        invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        backend.sweep_attachments().await;
+        assert!(shared.exists() && only_first.exists());
+
+        invoke(&dispatcher, "session", "purge", json!({"request": {"sessionId": "first"}}))
+            .await
+            .unwrap();
+        assert!(shared.exists(), "the fork still references the shared image");
+        assert!(!only_first.exists(), "no log references it any more");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_shared_attachment_home_takes_old_uploads_and_keeps_harness_references() {
+        let root = labeled_root("shared-attachment-home");
+        let (state, home) = (root.join("state"), root.join("home"));
+        let digest = |seed: char| std::iter::repeat_n(seed, 64).collect::<String>();
+        let path = |base: &Path, seed: char| {
+            let digest = digest(seed);
+            base.join("attachments/v1/objects").join(&digest[..2]).join(&digest)
+        };
+        for seed in ['a', 'b'] {
+            let old = path(&state, seed);
+            std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+            std::fs::write(&old, b"image").unwrap();
+        }
+        // A subagent tool keeps its Session beside the shared store.
+        let harness = BrowserBackend::open_with_options(&home, BrowserBackendOptions::default()).await.unwrap();
+        let cwd = root.display().to_string();
+        harness
+            .session_create(SessionCreateRequest { cwd: Some(cwd), session_id: Some("child".into()), ..Default::default() })
+            .await
+            .unwrap();
+        let title = json!({"title": "image", "attachmentId": format!("sha256:{}", digest('a'))});
+        harness.append_events("child", vec![event("session/title", 0, title).unwrap()]).await.unwrap();
+        drop(harness);
+
+        let backend = BrowserBackend::open_with_options(
+            &state,
+            BrowserBackendOptions {
+                attachment_home: Some(home.clone()),
+                attachment_sweep_grace: Duration::ZERO,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(path(&home, 'a').exists() && path(&home, 'b').exists());
+        assert!(!path(&state, 'a').exists());
+        backend.sweep_attachments().await;
+        assert!(path(&home, 'a').exists(), "a Harness session refers to it");
+        assert!(!path(&home, 'b').exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn trash_retention_is_validated_when_opening() {
+        let root = labeled_root("session-trash-config");
+        let error = BrowserBackend::open_with_options(
+            &root.join("state"),
+            BrowserBackendOptions {
+                trash_retention_days: 0,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .err()
+        .expect("zero days is refused");
+        assert!(error.contains("trashRetentionDays"), "{error}");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -12961,11 +21932,15 @@ mod tests {
         let first = invoke(&dispatcher, "session", "modelCatalog", json!({}))
             .await
             .expect("first catalog succeeds");
+        assert_eq!(
+            invoke(&dispatcher, "models", "catalog", json!({})).await.unwrap(),
+            first,
+            "rc.3 serves the same catalog under `models`"
+        );
         assert_eq!(first["default"]["model"], json!("alpha"));
-        // The executable fallback route is genuinely routable in every
-        // deployment whose turn composer serves it, so the catalog admits it
-        // after the profile-registered providers.
-        assert_eq!(first["routableProviders"], json!(["fixture", "nvidia-nim"]));
+        // A profile that declares its default model owns the catalog, so the
+        // executable fallback route stays out of it.
+        assert_eq!(first["routableProviders"], json!(["fixture"]));
         assert_eq!(first["groups"][0]["name"], json!("Fixture provider"));
         assert_eq!(
             first["groups"][0]["models"][0]["id"],
@@ -13106,6 +22081,16 @@ mod tests {
         assert_eq!(context.data["model"], selection["selected"]["model"]);
         assert!(events.iter().any(|event| event.kind == "assistant/message"
             && event.data["message"]["content"][0]["text"] == "reasoning fixture"));
+        // The chosen model becomes the default of new chats in the background.
+        let saved = root.join("state/settings.json");
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while !std::fs::read_to_string(&saved).is_ok_and(|text| text.contains("fixture-model")) {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the chosen model is saved");
+        backend.stop_session_work(&[session_id.to_owned().into()]).await;
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -13579,17 +22564,41 @@ fn register_plugin_market(dispatcher: &mut TypertGatewayDispatcher, backend: &Ar
             }),
         );
     }
-    let backend = backend.clone();
+    let probe_backend = backend.clone();
     register_unary(
         dispatcher,
         "pluginRegistryProbe",
         "fastest",
         vec![],
         Arc::new(move |_, invocation| {
-            let backend = backend.clone();
+            let backend = probe_backend.clone();
             Box::pin(async move {
                 require_plugin_market_owner(&invocation)?;
                 backend.plugin_market.fastest_registry().await
+            })
+        }),
+    );
+    let backend = backend.clone();
+    register_unary(
+        dispatcher,
+        "promptSuggestion",
+        "latest",
+        vec!["sessionId"],
+        Arc::new(move |args, _| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let id = args
+                    .first()
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("expected session id"))?;
+                Ok(match backend.prompt_suggestions.latest(id) {
+                    Some(suggestion) => json!({
+                        "sessionId": suggestion.session_id,
+                        "turn": suggestion.turn,
+                        "text": suggestion.text,
+                    }),
+                    None => Value::Null,
+                })
             })
         }),
     );
@@ -13611,7 +22620,7 @@ fn require_plugin_market_owner(invocation: &GatewayInvocation) -> Result<(), Rem
 /// the namespace as absent.
 fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
     use dsh_experimental_client_ui_voice_input::units::u077a::types::{
-        SpeechSelectionPatch, TranscriptionRequest,
+        SpeechPreparationOptions, SpeechSelectionPatch, TranscriptionRequest,
     };
     let host = backend.speech.clone();
     let gate = {
@@ -13633,6 +22642,16 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
     let speech_failure = |error: crate::speech::SpeechFailure| {
         failure(error.code, error.message)
     };
+    register_unary(dispatcher, "speech", "catalog", vec![], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |_args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                encode(host.snapshot())
+            })
+        })
+    });
     register_stream(dispatcher, "speech", "follow", vec![], {
         let (host, gate) = (host.clone(), gate.clone());
         Arc::new(move |_args, _invocation| {
@@ -13682,26 +22701,53 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
             })
         })
     });
-    register_unary_required(dispatcher, "speech", "prepare", vec!["providerId", "options"], {
+    register_unary(dispatcher, "speech", "prepare", vec!["providerId", "options"], {
         let (host, gate) = (host.clone(), gate.clone());
-        Arc::new(move |_args, _invocation| {
+        Arc::new(move |args, _invocation| {
             let (host, gate) = (host.clone(), gate.clone());
             Box::pin(async move {
+                // `options` is optional in the oracle and omitted by the common
+                // bare-id call, so both are read here and forwarded.
+                let provider_id: String = decode(&args, 0, "speech/prepare providerId")?;
+                let options: Option<SpeechPreparationOptions> =
+                    decode_optional(&args, 1, "speech/prepare options")?;
                 gate()?;
-                host.prepare();
-                Ok(Value::Null)
+                host.prepare(&provider_id, options.and_then(|options| options.download_source))
+                    .map(|()| Value::Null)
+                    .map_err(speech_failure)
             })
         })
     });
-    register_unary_required(dispatcher, "speech", "cancelPreparation", vec!["providerId"], {
+    register_unary(dispatcher, "speech", "cancelPreparation", vec!["providerId"], {
         let (host, gate) = (host.clone(), gate.clone());
-        Arc::new(move |_args, _invocation| {
+        Arc::new(move |args, _invocation| {
             let (host, gate) = (host.clone(), gate.clone());
             Box::pin(async move {
+                let provider_id: String = decode(&args, 0, "speech/cancelPreparation providerId")?;
                 gate()?;
-                host.cancel_preparation();
-                Ok(Value::Null)
+                host.cancel_preparation(&provider_id)
+                    .map(|()| Value::Null)
+                    .map_err(speech_failure)
             })
         })
     });
+}
+
+/// A list row's recency: its creation or its latest human prompt, whichever
+/// is later, as the oracle `sessionListMetadata` folds `lastPromptAt`.
+fn list_updated_at(created_at: i64, events: &[EventEnvelope]) -> i64 {
+    events
+        .iter()
+        .rev()
+        .find(|event| {
+            event.kind == "user/message"
+                && event
+                    .data
+                    .get("source")
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("user")
+        })
+        .map_or(created_at, |event| created_at.max(event.time))
+
 }

@@ -17,6 +17,8 @@ pub const USAGE: &str = "Usage: dsh [--profile] <name> [options] [app-args...]\n
 
 /// Help for the private `desktop-host` carrier entry.
 pub const DESKTOP_HOST_USAGE: &str = "Usage: dsh desktop-host [<runtime-dir> <project-dir>]";
+/// Help for `mcp-server`, which the window's settings give the arguments of.
+pub const MCP_SERVER_USAGE: &str = "Usage: dsh mcp-server <socket>";
 
 /// `dsh plugin --help` output; mirrors the oracle subcommand's description.
 pub const PLUGIN_HELP: &str = "Usage: dsh plugin --profile <name> <pnpm-args...>\n\nmanage a profile's plugins by forwarding the remaining arguments to pnpm in the profile directory\n\nOptions:\n  -h, --help          show this help\n  --profile <name>    the profile whose plugins to manage (initialized on first use)\n\nArguments:\n  pnpm-args           pnpm arguments, forwarded verbatim (add <pkg>, remove <pkg>, why <pkg>, ...)\n\nDSH-owned commands:\n  allow-version <package@version> --dsh-version <exact> --accept-risk\n                        approve one exact plugin/DSH version pair\n  revoke-version <package@version> --dsh-version <exact>\n                        revoke one exact-version approval\n  version-exemptions    print the profile's exact-version approvals\n";
@@ -55,6 +57,8 @@ pub enum Command {
         runtime_dir: Option<PathBuf>,
         project_dir: Option<PathBuf>,
     },
+    /// The program through which Claude Code uses subagents in the open DSH.
+    McpServer { socket: PathBuf },
     Plugin {
         profile: String,
         args: Vec<String>,
@@ -224,6 +228,13 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> 
         return parse_plugin(&args);
     }
 
+    if args.first().map(String::as_str) == Some("mcp-server") {
+        let [_, socket] = args.as_slice() else {
+            anyhow::bail!("{MCP_SERVER_USAGE}");
+        };
+        return Ok(Command::McpServer { socket: PathBuf::from(socket) });
+    }
+
     if args.first().map(String::as_str) == Some("desktop-host") {
         let positional = &args[1..];
         anyhow::ensure!(
@@ -362,6 +373,11 @@ mod tests {
             }
         ));
         assert!(args(&["desktop-host", "/runtime"]).is_err());
+        assert!(matches!(
+            args(&["mcp-server", "/a b/tasks.sock"]).unwrap(),
+            Command::McpServer { socket } if socket == PathBuf::from("/a b/tasks.sock")
+        ));
+        assert!(args(&["mcp-server"]).is_err());
     }
 
     #[test]

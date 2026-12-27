@@ -14,6 +14,7 @@ use tokio_tungstenite::tungstenite;
 use tokio_tungstenite::tungstenite::Message as WireMessage;
 
 use super::WebHostState;
+use dsh_host_webserver::units::u007c::WebGate;
 
 fn incoming(message: AxumMessage) -> Option<WireMessage> {
     match message {
@@ -102,6 +103,7 @@ pub async fn handle(
     method: Method,
     headers: HeaderMap,
     uri: Uri,
+    extensions: axum::http::Extensions,
     ws: WebSocketUpgrade,
 ) -> Response<axum::body::Body> {
     let target = uri
@@ -124,6 +126,15 @@ pub async fn handle(
         Ok(peer) => peer,
         Err(response) => return response,
     };
+    if let Some(server) = state.plugin_gate(WebGate::Upgrade)
+        && let Some(refused) =
+            super::plugin_routes::refused(server, WebGate::Upgrade, &method, &uri, &headers, &[], Some(&peer.web), dsh_host::caller(&extensions)).await
+    {
+        if let Some(api) = &peer.api {
+            admission.release_api_socket(api).await;
+        }
+        return refused;
+    }
 
     let options = state.config().websocket;
     // Axum 0.8 deliberately exposes no permessage-deflate configuration. The
@@ -142,7 +153,10 @@ pub async fn handle(
         }
     });
     ws.write_buffer_size(128 * 1024)
-        .max_write_buffer_size(options.stream_outbox_bytes + 128 * 1024)
+        // No per-socket write cap: the gateway's outbox bounds the backlog
+        // between frames like the oracle's `backlogDrained`, and one frame
+        // larger than the outbox (a long Session's snapshot) must still send.
+        .max_write_buffer_size(usize::MAX)
         .on_upgrade(move |socket| {
             let gateway = gateway.clone();
             let admission = admission.clone();
@@ -202,6 +216,7 @@ mod integration_tests {
         AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
         InMemoryCredentialProvider, ProcessOwner,
     };
+    use dsh_host_webserver::units::u007c::{WebCompression, WebGate, WebResponse, WebServer, WebServerConfig};
     use futures::{SinkExt, StreamExt};
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -211,6 +226,18 @@ mod integration_tests {
     use url::Url;
 
     async fn running_host() -> (
+        std::net::SocketAddr,
+        String,
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<std::io::Result<()>>,
+        ForwardedRemoteEvents,
+    ) {
+        running_host_with(None).await
+    }
+
+    async fn running_host_with(
+        plugins: Option<Arc<WebServer>>,
+    ) -> (
         std::net::SocketAddr,
         String,
         tokio::sync::oneshot::Sender<()>,
@@ -240,6 +267,9 @@ mod integration_tests {
         ));
         let state =
             WebHostState::with_admission(config, Some(gateway.clone()), Some(admission)).unwrap();
+        if let Some(plugins) = plugins {
+            state.install_plugin_routes(plugins);
+        }
         let forwarded_events = activate_forwarded_remote_events(gateway).await.unwrap();
         let server_state = state.clone();
         let (stop, stopped) = tokio::sync::oneshot::channel();
@@ -337,6 +367,68 @@ mod integration_tests {
         let error = tokio_tungstenite::connect_async(request).await.unwrap_err();
         let text = error.to_string();
         assert!(text.contains("403"), "{text}");
+        let _ = stop.send(());
+        server.await.unwrap().unwrap();
+        forwarded_events.shutdown().await;
+    }
+
+    /// The status of `GET path`, asked with the headers of a page of the app.
+    async fn status(address: std::net::SocketAddr, path: &str, cookie: &str) -> String {
+        let mut socket = TcpStream::connect(address).await.unwrap();
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
+        );
+        socket.write_all(request.as_bytes()).await.unwrap();
+        let mut response = Vec::new();
+        socket.read_to_end(&mut response).await.unwrap();
+        String::from_utf8_lossy(&response)[9..12].to_owned()
+    }
+
+    /// A plugin sees calls and connections only after the host admitted them,
+    /// and its refusal is the answer.
+    #[tokio::test]
+    async fn plugins_hold_back_only_admitted_calls_and_connections() {
+        let plugins = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let closed = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let _gates = [WebGate::Api, WebGate::Upgrade].map(|gate| {
+            let (seen, closed) = (seen.clone(), closed.clone());
+            plugins.on_gate(gate, Arc::new(move |request, peer| {
+                seen.lock().unwrap().push((gate, request.url, peer.is_some()));
+                let refuse = closed.load(std::sync::atomic::Ordering::SeqCst);
+                Box::pin(async move {
+                    refuse.then(|| WebResponse { status: 429, status_text: None, headers: Vec::new(), body: Vec::new(), body_file: None, body_stream: None })
+                })
+            }))
+        });
+        let (address, token, stop, server, forwarded_events) = running_host_with(Some(plugins)).await;
+        let cookie = connect_cookie(address, &token).await;
+
+        assert_eq!(status(address, "/api/none", "").await, "401");
+        let refused = tokio_tungstenite::connect_async(websocket_request(address, "none=1")).await.unwrap_err();
+        assert!(refused.to_string().contains("401"), "{refused}");
+        assert!(seen.lock().unwrap().is_empty(), "a request without a login reached a plugin");
+
+        assert_eq!(status(address, "/api/none", &cookie).await, "429");
+        let refused = tokio_tungstenite::connect_async(websocket_request(address, &cookie)).await.unwrap_err();
+        assert!(refused.to_string().contains("429"), "{refused}");
+        closed.store(false, std::sync::atomic::Ordering::SeqCst);
+        // As in the original, a login ends with its refused connection.
+        assert!(tokio_tungstenite::connect_async(websocket_request(address, &cookie)).await.is_err());
+        let cookie = connect_cookie(address, &token).await;
+        assert_ne!(status(address, "/api/none", &cookie).await, "429");
+        tokio_tungstenite::connect_async(websocket_request(address, &cookie)).await.unwrap();
+        let (api, mux) = ((WebGate::Api, "/api/none".to_owned(), true), (WebGate::Upgrade, "/api/remote.mux".to_owned(), true));
+        assert_eq!(*seen.lock().unwrap(), [api.clone(), mux.clone(), api, mux]);
+
         let _ = stop.send(());
         server.await.unwrap().unwrap();
         forwarded_events.shutdown().await;

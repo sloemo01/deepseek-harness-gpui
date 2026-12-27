@@ -341,9 +341,9 @@ pub fn local_diff(
             }
             range.push(f.commit.clone())
         }
-        ForgeLocalScope::Uncommitted => range.push(head_or_empty_tree(&git)?),
-        ForgeLocalScope::Unstaged => {}
-        ForgeLocalScope::Staged => {
+        ForgeLocalScope::Uncommitted { .. } => range.push(head_or_empty_tree(&git)?),
+        ForgeLocalScope::Unstaged { .. } => {}
+        ForgeLocalScope::Staged { .. } => {
             range.push("--cached".into());
             range.push(head_or_empty_tree(&git)?)
         }
@@ -351,11 +351,12 @@ pub fn local_diff(
     let overrides = diff_filter_overrides(&git)?;
     let rr: Vec<&str> = range.iter().map(String::as_str).collect();
     let tracked = parse_diff(&run_diff(&git, &rr, &overrides)?.stdout);
-    if matches!(scope, ForgeLocalScope::Staged) {
+    if matches!(scope, ForgeLocalScope::Staged { .. }) {
         let spec = format!(":{ATTRIBUTES_PATH}");
         let shown = git.run("attributes", &["show", &spec], &[0, 128], &HashMap::new())?;
         return Ok(ForgeLocalDiff {
             base: None,
+            worktree: None,
             files: layers.classify(
                 &tracked,
                 if shown.exit_code == 0 {
@@ -379,6 +380,7 @@ pub fn local_diff(
             .then(|| fork.unwrap().label.clone()),
         files: layers.classify(&all, &attrs),
         omitted: omitted as u64,
+        worktree: None,
     })
 }
 fn commits_diff(
@@ -420,6 +422,7 @@ fn commits_diff(
             },
         ),
         omitted: 0,
+        worktree: None,
     })
 }
 fn branch_commits(
@@ -514,7 +517,7 @@ pub fn local_text(
         return Err(DiffError::OutsideCheckout(path.into()));
     }
     let commit = match scope {
-        ForgeLocalScope::Staged => Some(""),
+        ForgeLocalScope::Staged { .. } => Some(""),
         ForgeLocalScope::Branch {
             commits: Some(r), ..
         } => Some(r.to.as_str()),
@@ -565,8 +568,8 @@ pub fn local_old_text(
                 f.commit.clone()
             }
         }
-        ForgeLocalScope::Unstaged => String::new(),
-        ForgeLocalScope::Uncommitted | ForgeLocalScope::Staged => "HEAD".into(),
+        ForgeLocalScope::Unstaged { .. } => String::new(),
+        ForgeLocalScope::Uncommitted { .. } | ForgeLocalScope::Staged { .. } => "HEAD".into(),
     };
     let git = NativeGit::new(root, config).with_output_limit(config.max_diff_bytes);
     let spec = format!("{revision}:{path}");

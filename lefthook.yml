@@ -31,6 +31,14 @@ pre-commit:
     - name: vendor manifest guard
       run: scripts/check-vendor-manifest.sh
 
+    - name: rust platform layer lint (staged)
+      glob: 'rust/**/*.rs'
+      run: scripts/check-rust-platform-layer.sh {staged_files}
+
+    - name: dsh-gpui-web native + wasm32 checks
+      glob: 'rust/**'
+      run: scripts/check-dsh-gpui-web-targets.sh
+
 pre-merge-commit:
   jobs:
     - name: translation pairing (staged records)

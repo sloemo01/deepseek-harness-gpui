@@ -466,12 +466,14 @@ impl NodeSandboxActivation {
         let id = self.next_request.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().await.insert(id, tx);
-        let mut line = serde_json::to_string(&json!({
-            "id": id,
-            "method": method,
-            "params": params,
-        }))
-        .map_err(|error| SandboxError::Transport(error.to_string()))?;
+        let mut line = dsh_prelude::node_line(
+            json!({
+                "id": id,
+                "method": method,
+                "params": params,
+            })
+            .to_string(),
+        );
         line.push('\n');
         let write = {
             let mut stdin = self.stdin.lock().await;
@@ -1011,5 +1013,15 @@ mod tests {
         assert!(redirects["require"].contains("inject: ['fs']"));
         assert!(redirects["fetch"].contains("ctx.web"));
         assert!(redirects["setTimeout"].contains("ctx.timeout / ctx.interval"));
+    }
+
+    #[dsh_prelude::tokio::test(crate = "dsh_prelude::tokio")]
+    async fn line_and_paragraph_separators_do_not_end_a_request() {
+        let code = "return { name: 'a\u{2028}b\u{2029}c', apply() {} }";
+        let evaluated = NodeSandboxActivation::evaluate(code, "dyn", 5_000, Vec::new());
+        let evaluated = dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(20), evaluated).await;
+        let activation = evaluated.expect("the sandbox got the whole request").unwrap();
+        assert_eq!(activation.metadata.plugin_name, "a\u{2028}b\u{2029}c");
+        activation.dispose().await;
     }
 }

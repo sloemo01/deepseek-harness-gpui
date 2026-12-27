@@ -26,12 +26,16 @@ use dsh_api_terminal_controller::units::u004b::types::{
     SubprocessTerminalActivity, SubprocessTerminalActivityState, SubprocessTerminalEnvironment,
     SubprocessTerminalForeground, SubprocessTerminalSignal,
 };
+use dsh_boot_app_boot::units::u093a::sandbox_bridge::SandboxBridgeHandler;
+use dsh_cordis::WeakServices;
+use dsh_cordis::js_bridge::JsHostServiceHandler;
 use dsh_subprocess_subprocess::units::u111c::SubprocessTerminalPlatform;
 use dsh_subprocess_subprocess_local::units::u104a::{
     ShellActivity, ShellLaunchSpec, TerminalActivityState as LocalActivityState,
     local_terminal_environment, prepare_shell_activity, terminal_child_environment,
 };
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
+use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 
 /// Shared synchronous handoff from the backend's projection-aware working
@@ -47,13 +51,25 @@ pub type TerminalSessionCwdMap = Arc<Mutex<HashMap<String, String>>>;
 pub struct LocalTerminalRuntime {
     fallback_cwd: String,
     session_cwds: TerminalSessionCwdMap,
+    /// The booted profile, whose sandbox confines Agent terminals.
+    profile: Option<WeakServices>,
 }
 
 impl LocalTerminalRuntime {
     pub fn new(fallback_cwd: impl Into<String>, session_cwds: TerminalSessionCwdMap) -> Arc<Self> {
+        Self::with_sandbox(fallback_cwd, session_cwds, None)
+    }
+
+    /// A runtime that can also confine Agent terminals with the profile's sandbox.
+    pub fn with_sandbox(
+        fallback_cwd: impl Into<String>,
+        session_cwds: TerminalSessionCwdMap,
+        profile: Option<WeakServices>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             fallback_cwd: fallback_cwd.into(),
             session_cwds,
+            profile,
         })
     }
 
@@ -224,12 +240,28 @@ impl TerminalHostRuntime for LocalTerminalRuntime {
 
     async fn confine(
         &self,
-        _argv: Vec<String>,
-        _policy: SandboxExecutionPolicy,
+        argv: Vec<String>,
+        policy: SandboxExecutionPolicy,
         cancellation: &CancelToken,
     ) -> Result<Option<Vec<String>>, String> {
         cancellation.throw_if_aborted().map_err(|error| error.0)?;
-        Ok(None)
+        let Some(profile) = &self.profile else {
+            return Ok(None);
+        };
+        let confined = SandboxBridgeHandler::new(profile.clone())
+            .call("sandbox/confine", json!({ "argv": argv, "policy": policy }))
+            .await
+            .map_err(|error| {
+                serde_json::from_str::<Value>(&error)
+                    .ok()
+                    .and_then(|failure| failure["message"].as_str().map(str::to_owned))
+                    .unwrap_or(error)
+            })?;
+        cancellation.throw_if_aborted().map_err(|error| error.0)?;
+        confined
+            .map(|confined| serde_json::from_value(confined["argv"].clone()))
+            .transpose()
+            .map_err(|error| format!("the sandbox returned no command: {error}"))
     }
 
     async fn remove_file(&self, path: &str, _grace_ms: u64) -> Result<(), String> {
@@ -462,6 +494,15 @@ impl PortablePtyProcess {
         Err(format!("terminal process-group signal failed: {error}"))
     }
 
+    /// Kill the terminal's shell. One that has ended since is no failure.
+    fn kill_shell(&self) -> Result<(), String> {
+        match self.killer.lock().expect("terminal killer poisoned").kill() {
+            #[cfg(unix)]
+            Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
+            answer => answer.map_err(|error| error.to_string()),
+        }
+    }
+
     #[cfg(unix)]
     fn foreground_process_group(&self) -> Option<u32> {
         let fd = self
@@ -652,13 +693,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
         #[cfg(unix)]
         self.signal_process_group(libc::SIGTERM)?;
         #[cfg(not(unix))]
-        {
-            self.killer
-                .lock()
-                .expect("terminal killer poisoned")
-                .kill()
-                .map_err(|error| error.to_string())?;
-        }
+        self.kill_shell()?;
         if self
             .wait_outcome_for(std::time::Duration::from_millis(self.grace_ms))
             .await
@@ -668,11 +703,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
         }
         #[cfg(unix)]
         self.signal_process_group(libc::SIGKILL)?;
-        self.killer
-            .lock()
-            .expect("terminal killer poisoned")
-            .kill()
-            .map_err(|error| error.to_string())?;
+        self.kill_shell()?;
         self.dispose_shell_activity();
         Ok(())
     }
@@ -681,6 +712,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_api_terminal_controller::units::u004b::types::TerminalSandboxMode;
 
     #[cfg(unix)]
     #[tokio::test]
@@ -703,6 +735,46 @@ mod tests {
             .expect("symlinked working directory validates");
         assert_eq!(cwd, link.display().to_string());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// An Agent terminal in a confined mode writes inside its workspace only.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn the_profiles_sandbox_confines_an_agent_command() {
+        use dsh_sandbox_sandbox_local::units::u110b::{Config, LocalSandboxProvider};
+        struct Sandbox;
+        #[async_trait]
+        impl dsh_cordis::Plugin for Sandbox {
+            fn name(&self) -> &'static str {
+                "sandbox"
+            }
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                let provider = LocalSandboxProvider::new(Config::default());
+                ctx.provide("sandbox", Arc::new(provider.map_err(dsh_prelude::anyhow::Error::msg)?))?;
+                Ok(())
+            }
+        }
+        let mut profile = dsh_cordis::Runtime::new();
+        profile.mount(&Sandbox).await.unwrap();
+        // The temporary folder is writable in every mode, so the refused file
+        // goes beside this source file.
+        let work = tempfile::tempdir().unwrap();
+        let outside = Path::new(env!("CARGO_MANIFEST_DIR")).join("sandbox-probe-must-not-exist");
+        let runtime =
+            LocalTerminalRuntime::with_sandbox("/", TerminalSessionCwdMap::default(), Some(profile.weak_services()));
+        let script = format!("touch '{}/in'; touch '{}'", work.path().display(), outside.display());
+        let policy = SandboxExecutionPolicy {
+            mode: TerminalSandboxMode::WorkspaceWrite,
+            workspace_root: work.path().display().to_string(),
+            additional_writable_roots: None,
+            session_id: None,
+        };
+        let argv = vec!["/bin/sh".into(), "-c".into(), script];
+        let confined = runtime.confine(argv, policy, &CancelToken::new()).await.unwrap().unwrap();
+        std::process::Command::new(&confined[0]).args(&confined[1..]).output().unwrap();
+        let escaped = outside.exists();
+        let _ = std::fs::remove_file(&outside);
+        assert!(work.path().join("in").exists() && !escaped);
     }
 
     #[test]

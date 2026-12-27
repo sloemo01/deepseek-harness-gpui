@@ -6,4 +6,7 @@
 
 pub mod units;
 
+pub mod plugin;
+
+pub use plugin::{LlmRetryPlugin, PLUGIN_NAME, REQUIRED_SERVICES, validate_config};
 pub use units::u089a::LlmRetryExecutor;

@@ -78,7 +78,7 @@ impl Default for Config {
             max_concurrent: 2,
             timeout_ms: 120_000,
             max_response_bytes: 65_536,
-            task_prompt: String::new(),
+            task_prompt: crate::units::u057a::config::default_task_prompt(),
             summary_prompt: default_summary_prompt(),
             level_prompts: vec![],
             report_max_tokens: 4096,
@@ -89,7 +89,7 @@ impl Default for Config {
 
 impl Config {
     pub fn validate(&self) -> TimelineResult<()> {
-        if self.interval_ms < MINUTE_MS || self.interval_ms > 86_400_000.0 {
+        if self.interval_ms.fract() != 0.0 || !(MINUTE_MS..=86_400_000.0).contains(&self.interval_ms) {
             return Err(invalid("intervalMs", "must be one minute to one day"));
         }
         if self.rollup_factors.len() > 4
@@ -119,6 +119,9 @@ impl Config {
         if self.progress_decimals > 3 {
             return Err(invalid("progressDecimals", "must be 0–3"));
         }
+        if !(1..=9_007_199_254_740_991).contains(&self.reminder_iterations) {
+            return Err(invalid("reminderIterations", "expected a positive safe integer"));
+        }
         if self.max_tasks == 0 || self.max_tasks > 1000 {
             return Err(invalid("maxTasks", "must be 1–1000"));
         }
@@ -137,14 +140,14 @@ impl Config {
         if self.report_max_tokens == 0 || self.report_max_tokens > 32_768 {
             return Err(invalid("reportMaxTokens", "must be 1–32768"));
         }
-        if self.task_prompt.len() > PROMPT_LIMIT
-            || self.summary_prompt.len() > PROMPT_LIMIT
-            || self.summary_prompt.trim().is_empty()
+        if self.task_prompt.encode_utf16().count() > PROMPT_LIMIT
+            || self.summary_prompt.encode_utf16().count() > PROMPT_LIMIT
+            || self.summary_prompt.is_empty()
             || self.level_prompts.len() > 5
             || self
                 .level_prompts
                 .iter()
-                .any(|prompt| prompt.len() > PROMPT_LIMIT)
+                .any(|prompt| prompt.encode_utf16().count() > PROMPT_LIMIT)
         {
             return Err(invalid("prompts", "prompt bounds violated"));
         }
@@ -170,7 +173,7 @@ impl Config {
 }
 
 pub fn default_summary_prompt() -> String {
-    "Summarize session work as JSON with progress, uncertainties, and userActions arrays.".into()
+    crate::units::u057a::config::default_summary_prompt()
 }
 
 pub fn live_ui_language(locale: &str) -> OutputLanguage {

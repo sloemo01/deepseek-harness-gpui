@@ -129,11 +129,39 @@ pub fn row_text(row: &PackageRow, resolve: impl Fn(&LocalizedText) -> String) ->
     )
 }
 
+/// Show familiar names for known platforms, preserving other Node ids verbatim.
+pub fn platform_text(platforms: &[String], t: &Translate<'_>) -> String {
+    if platforms.is_empty() {
+        return t("reasonUnsupportedPlatform", &[]);
+    }
+    let mut list = String::new();
+    for (index, platform) in platforms.iter().enumerate() {
+        if index != 0 {
+            let separator = if index + 1 == platforms.len() {
+                "platformListLastSeparator"
+            } else {
+                "platformListSeparator"
+            };
+            list.push_str(&t(separator, &[]));
+        }
+        let label = match platform.as_str() {
+            "darwin" => t("platformDarwin", &[]),
+            "win32" => t("platformWin32", &[]),
+            "linux" => t("platformLinux", &[]),
+            "wsl" => t("platformWsl", &[]),
+            _ => platform.clone(),
+        };
+        list.push_str(&label);
+    }
+    t("reasonUnsupportedPlatformList", &[("platforms", &list)])
+}
+
 /// Render a refusal, preserving diagnostics only where the Host's operation-error calls for them.
 pub fn management_text(
     code: ErrorCode,
     diagnostic: Option<&str>,
     incompatible: &[IncompatiblePlugin],
+    platforms: &[String],
     installing: bool,
     t: &Translate<'_>,
 ) -> String {
@@ -149,7 +177,7 @@ pub fn management_text(
         ErrorCode::StopProfile => "reasonStopProfile",
         ErrorCode::BundleInUse => "reasonBundleInUse",
         ErrorCode::StaleApproval => "reasonStaleApproval",
-        ErrorCode::UnsupportedPlatform => "reasonUnsupportedPlatform",
+        ErrorCode::UnsupportedPlatform => return platform_text(platforms, t),
         ErrorCode::UnexpectedPackage => "reasonUnexpectedPackage",
         ErrorCode::OperationError => {
             return diagnostic
@@ -235,11 +263,12 @@ pub fn notice_text(notice: &Notice, t: &Translate<'_>) -> String {
             reason,
             code,
             incompatible,
+            platforms,
             ..
         } => {
             let mut reason = code.map_or_else(
                 || reason.clone(),
-                |code| management_text(code, Some(reason), incompatible, false, t),
+                |code| management_text(code, Some(reason), incompatible, platforms, false, t),
             );
             if reason.is_empty() {
                 reason = t("reasonOperationError", &[]);
@@ -280,6 +309,17 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_platform_copy_preserves_unknown_ids_and_localized_joiners() {
+        let en = |name: &str, args: &[(&str, &str)]| translate("en", name, args);
+        let zh = |name: &str, args: &[(&str, &str)]| translate("zh", name, args);
+        assert_eq!(platform_text(&[], &en), en("reasonUnsupportedPlatform", &[]));
+        assert_eq!(platform_text(&["wsl".into()], &en), "This plugin only supports WSL.");
+        let names = ["darwin", "win32", "linux", "freebsd"].map(str::to_owned);
+        assert_eq!(platform_text(&names, &en), "This plugin only supports macOS, Windows, Linux and freebsd.");
+        assert_eq!(platform_text(&names, &zh), "此插件仅支持 macOS、Windows、Linux 和 freebsd");
+    }
+
+    #[test]
     fn localization_keeps_separator_and_host_diagnostic() {
         let t = |key: &str, args: &[(&str, &str)]| translate("zh", key, args);
         assert_eq!(translate("fr", "sentenceSeparator", &[]), "  ");
@@ -289,12 +329,13 @@ mod tests {
                 ErrorCode::OperationError,
                 Some("pnpm stderr"),
                 &[],
+                &[],
                 false,
                 &t
             ),
             "pnpm stderr"
         );
-        let text = management_text(ErrorCode::IncompatibleVersion, None, &[], true, &t);
+        let text = management_text(ErrorCode::IncompatibleVersion, None, &[], &[], true, &t);
         assert_eq!(
             text,
             format!(

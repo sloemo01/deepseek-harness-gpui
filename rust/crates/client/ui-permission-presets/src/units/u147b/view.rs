@@ -523,6 +523,7 @@ impl Render for Picker {
                 .max_w(px(360.))
                 .p(px(4.))
                 .rounded(px(16.))
+                .backdrop_filter(px(40.0), 1.5)
                 .bg(p.menu_surface_fill)
                 .shadow(menu_shadow.clone())
                 .on_mouse_down_out(cx.listener(|this, _, window, cx| {

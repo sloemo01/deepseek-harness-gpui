@@ -391,7 +391,8 @@ mod tests {
             ),
         ];
         let view = timing_projection_view(fold_timing_state(&events));
-        assert_eq!(view.settled_ms, 40);
+        // The turn open at the descriptor counts from its own start.
+        assert_eq!(view.settled_ms, 50);
         assert_eq!(view.last_turn_completed, Some(false));
         assert_eq!(view.active, None);
     }

@@ -20,6 +20,7 @@
 use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 
+use dsh_core::events::EventData;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::Value;
 
@@ -115,7 +116,7 @@ pub struct SessionEventSnapshot {
     /// Event type discriminant, e.g. `workspace-root/change`.
     pub type_: String,
     /// Event payload; for `workspace-root/change` an object with `cwd`.
-    pub data: Value,
+    pub data: EventData,
 }
 
 /// The consumed surface of core `@deepseek-ai/dsh-session`.

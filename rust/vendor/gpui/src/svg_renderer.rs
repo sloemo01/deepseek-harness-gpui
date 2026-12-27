@@ -9,23 +9,26 @@ use std::{
 pub const SMOOTH_SVG_SCALE_FACTOR: f32 = 2.;
 
 #[derive(Clone, PartialEq, Hash, Eq)]
-pub(crate) struct RenderSvgParams {
-    pub(crate) path: SharedString,
-    pub(crate) size: Size<DevicePixels>,
+#[doc(hidden)]
+pub struct RenderSvgParams {
+    pub path: SharedString,
+    pub size: Size<DevicePixels>,
 }
 
+/// Turns SVG sources into pixels.
 #[derive(Clone)]
 pub struct SvgRenderer {
     asset_source: Arc<dyn AssetSource>,
     usvg_options: Arc<usvg::Options<'static>>,
 }
 
-pub enum SvgSize {
+pub(crate) enum SvgSize {
     Size(Size<DevicePixels>),
     ScaleFactor(f32),
 }
 
 impl SvgRenderer {
+    /// A renderer that reads icon files from `asset_source`.
     pub fn new(asset_source: Arc<dyn AssetSource>) -> Self {
         static FONT_DB: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
             let mut db = usvg::fontdb::Database::new();
@@ -95,7 +98,7 @@ impl SvgRenderer {
         Ok(Some((size, alpha_mask)))
     }
 
-    pub fn render_pixmap(&self, bytes: &[u8], size: SvgSize) -> Result<Pixmap, usvg::Error> {
+    pub(crate) fn render_pixmap(&self, bytes: &[u8], size: SvgSize) -> Result<Pixmap, usvg::Error> {
         let tree = usvg::Tree::from_data(bytes, &self.usvg_options)?;
         let svg_size = tree.size();
         let scale = match size {
@@ -105,8 +108,9 @@ impl SvgRenderer {
 
         // Render the SVG to a pixmap with the specified width and height.
         let mut pixmap = resvg::tiny_skia::Pixmap::new(
-            (svg_size.width() * scale) as u32,
-            (svg_size.height() * scale) as u32,
+            // The small addend keeps a size that is whole but for rounding.
+            (svg_size.width() * scale + 0.01) as u32,
+            (svg_size.height() * scale + 0.01) as u32,
         )
         .ok_or(usvg::Error::InvalidSize)?;
 

@@ -1,9 +1,9 @@
 use crate::{
     ActiveTooltip, AnyView, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
-    HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
+    HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
-    TextRun, TextStyle, TooltipId, WhiteSpace, Window, WrappedLine, WrappedLineLayout,
-    register_tooltip_mouse_handlers, set_tooltip_on_window,
+    TextRun, TextStyle, TooltipId, WhiteSpace, Window, WrappedLine, WrappedLineLayout, point, px,
+    register_tooltip_mouse_handlers, set_tooltip_on_window, size,
 };
 use anyhow::Context as _;
 use smallvec::SmallVec;
@@ -46,10 +46,10 @@ impl Element for &'static str {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self)
+        text_layout.prepaint(bounds, self, window)
     }
 
     fn paint(
@@ -112,10 +112,10 @@ impl Element for SharedString {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self.as_ref())
+        text_layout.prepaint(bounds, self.as_ref(), window)
     }
 
     fn paint(
@@ -150,7 +150,6 @@ pub struct StyledText {
     runs: Option<Vec<TextRun>>,
     delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
     layout: TextLayout,
-    #[cfg(target_family = "wasm")]
     glyph_highlight: Option<(crate::Hsla, f32)>,
 }
 
@@ -162,7 +161,6 @@ impl StyledText {
             runs: None,
             delayed_highlights: None,
             layout: TextLayout::default(),
-            #[cfg(target_family = "wasm")]
             glyph_highlight: None,
         }
     }
@@ -173,7 +171,6 @@ impl StyledText {
     }
 
     /// Overlay a diagonal sweep on the shaped glyphs, with an offset in text widths.
-    #[cfg(target_family = "wasm")]
     pub fn with_glyph_highlight(mut self, tint: crate::Hsla, offset: f32) -> Self {
         self.glyph_highlight = Some((tint, offset));
         self
@@ -290,10 +287,10 @@ impl Element for StyledText {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        self.layout.prepaint(bounds, &self.text)
+        self.layout.prepaint(bounds, &self.text, window)
     }
 
     fn paint(
@@ -306,11 +303,14 @@ impl Element for StyledText {
         window: &mut Window,
         cx: &mut App,
     ) {
-        #[cfg(target_family = "wasm")]
         if let Some((tint, offset)) = self.glyph_highlight {
-            return window.with_glyph_highlight(_bounds, tint, offset, |window| {
+            // Highlighted status text changes constantly and is not selectable.
+            let scope = window.text_scope.take();
+            window.with_glyph_highlight(_bounds, tint, offset, |window| {
                 self.layout.paint(&self.text, window, cx)
             });
+            window.text_scope = scope;
+            return;
         }
         self.layout.paint(&self.text, window, cx)
     }
@@ -336,10 +336,15 @@ struct TextLayoutInner {
     truncate_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
     bounds: Option<Bounds<Pixels>>,
+    align: crate::TextAlign,
+    /// Present while the text can be selected.
+    hitbox: Option<Hitbox>,
     /// Shaped truncations by measured width. Layout probes the same text at
     /// several widths and the last probe is not always the final one, so
     /// prepaint selects the variant that matches the final bounds.
     variants: Vec<TruncationVariant>,
+    /// The same for text that wraps: what each probe shaped.
+    wraps: Vec<TruncationVariant>,
 }
 
 #[derive(Clone)]
@@ -387,10 +392,7 @@ impl TextLayout {
                     if let Some(text_overflow) = text_style.text_overflow.clone() {
                         let width = known_dimensions.width.or(match available_space.width {
                             crate::AvailableSpace::Definite(x) if x.0 <= 1.0 => None,
-                            crate::AvailableSpace::Definite(x) => match text_style.line_clamp {
-                                Some(max_lines) => Some(x * max_lines),
-                                None => Some(x),
-                            },
+                            crate::AvailableSpace::Definite(x) => Some(x),
                             _ => None,
                         });
 
@@ -403,8 +405,10 @@ impl TextLayout {
 
                 if let Some(text_layout) = element_state.0.borrow().as_ref()
                     && text_layout.size.is_some()
-                    && (wrap_width.is_none() || wrap_width == text_layout.wrap_width)
-                    && (truncate_width.is_none() || truncate_width == text_layout.truncate_width)
+                    // An unlimited width is a width of its own: what a narrow
+                    // probe shaped or cut does not answer it.
+                    && wrap_width == text_layout.wrap_width
+                    && truncate_width == text_layout.truncate_width
                 {
                     return text_layout.size.unwrap();
                 }
@@ -413,7 +417,28 @@ impl TextLayout {
                 // `truncate_line` rewrites the runs it is given; each probe starts
                 // from the unmodified runs so a narrow probe cannot shorten them.
                 let mut probe_runs = runs.clone();
-                let text = if let Some(truncate_width) = truncate_width {
+                let clamp = text_style.line_clamp.filter(|lines| *lines > 1 && wrap_width.is_some());
+                let text = if let (Some(truncate_width), Some(max_lines)) = (truncate_width, clamp) {
+                    // Words that move to the next line leave room at the end of
+                    // one, so the cut text can need more lines than its width
+                    // suggests: shorten it until it fits with its suffix.
+                    let fits = |text: &SharedString, runs: &[TextRun]| {
+                        window
+                            .text_system()
+                            .shape_text(text.clone(), font_size, runs, wrap_width, Some(max_lines + 1))
+                            .is_ok_and(|lines| {
+                                lines.iter().map(|line| line.wrap_boundaries().len() + 1).sum::<usize>() <= max_lines
+                            })
+                    };
+                    let mut shown = text.clone();
+                    let mut room = truncate_width * max_lines;
+                    while !fits(&shown, &probe_runs) && room > truncate_width * 0.5 {
+                        probe_runs = runs.clone();
+                        shown = line_wrapper.truncate_line(text.clone(), room, &truncation_suffix, &mut probe_runs);
+                        room -= truncate_width * 0.04;
+                    }
+                    shown
+                } else if let Some(truncate_width) = truncate_width {
                     line_wrapper.truncate_line(
                         text.clone(),
                         truncate_width,
@@ -444,7 +469,10 @@ impl TextLayout {
                         truncate_width,
                         size: Some(Size::default()),
                         bounds: None,
+                        align: text_style.text_align,
+                        hitbox: None,
                         variants: Vec::new(),
+                        wraps: Vec::new(),
                     });
                     return Size::default();
                 };
@@ -474,6 +502,25 @@ impl TextLayout {
                         variants.remove(0);
                     }
                 }
+                let mut wraps = element_state
+                    .0
+                    .borrow_mut()
+                    .as_mut()
+                    .map(|state| std::mem::take(&mut state.wraps))
+                    .unwrap_or_default();
+                if truncate_width.is_none() && text_style.white_space == WhiteSpace::Normal {
+                    let width = wrap_width.unwrap_or(Pixels::MAX);
+                    wraps.retain(|variant| variant.width != width);
+                    wraps.push(TruncationVariant {
+                        width,
+                        len,
+                        lines: lines.clone(),
+                        size,
+                    });
+                    if wraps.len() > 4 {
+                        wraps.remove(0);
+                    }
+                }
                 element_state.0.borrow_mut().replace(TextLayoutInner {
                     lines,
                     len,
@@ -482,7 +529,10 @@ impl TextLayout {
                     truncate_width,
                     size: Some(size),
                     bounds: None,
+                    align: text_style.text_align,
+                    hitbox: None,
                     variants,
+                    wraps,
                 });
 
                 size
@@ -490,7 +540,7 @@ impl TextLayout {
         })
     }
 
-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
+    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &mut Window) {
         let mut element_state = self.0.borrow_mut();
         let element_state = element_state
             .as_mut()
@@ -498,12 +548,23 @@ impl TextLayout {
             .unwrap();
         element_state.bounds = Some(bounds);
         // Taffy sizes a measured leaf from its last probe, which can be the
-        // zero-width min-content probe; the widest probe is the width the
-        // parent offered, and the parent's overflow clip handles the rest.
-        let chosen = element_state
-            .variants
-            .iter()
-            .max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
+        // zero-width min-content probe or, in a parent with a limited width, the
+        // width around that parent. So the probe as wide as the parent's
+        // overflow clip wins, then the one as wide as the leaf; failing both,
+        // the widest one inside the clip, or the widest of all.
+        let room = window.content_mask().bounds.right() - bounds.left();
+        let near = |width: Pixels| {
+            let mut variants = element_state.variants.iter();
+            variants.find(|variant| (variant.width - width).abs() < crate::px(0.5))
+        };
+        let widest = |limit: Pixels| {
+            let fitting = element_state.variants.iter().filter(move |variant| variant.width <= limit);
+            fitting.max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
+        };
+        let chosen = near(room)
+            .or_else(|| near(bounds.size.width))
+            .or_else(|| widest(room))
+            .or_else(|| widest(Pixels::MAX))
             .cloned();
         if let Some(variant) = chosen
             && element_state.truncate_width != Some(variant.width)
@@ -513,15 +574,50 @@ impl TextLayout {
             element_state.lines = variant.lines;
             element_state.size = Some(variant.size);
         }
+        // Wrapped text whose last probe was not the one its box came from.
+        let fits = |size: Size<Pixels>| {
+            (size.height - bounds.size.height).abs() < crate::px(0.5)
+                && size.width <= bounds.size.width + crate::px(1.0)
+        };
+        if element_state.variants.is_empty()
+            && element_state.size.is_some_and(|size| !fits(size))
+            && let Some(wrap) = element_state.wraps.iter().find(|wrap| fits(wrap.size)).cloned()
+        {
+            element_state.wrap_width = (wrap.width != Pixels::MAX).then_some(wrap.width);
+            element_state.len = wrap.len;
+            element_state.lines = wrap.lines;
+            element_state.size = Some(wrap.size);
+        }
         // Paint bounds follow the chosen variant, not the probe-sized leaf box.
         if let Some(size) = element_state.size {
             let mut painted = bounds;
             painted.size.width = painted.size.width.max(size.width);
             element_state.bounds = Some(painted);
         }
+        element_state.hitbox = (window.text_scope.is_some() && !text.is_empty())
+            .then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
+    }
+
+    /// Paint the selection behind the text and make the text selectable.
+    fn paint_selection(&self, text: &str, window: &mut Window) {
+        let Some(hitbox) = self.0.borrow().as_ref().and_then(|state| state.hitbox.clone()) else {
+            return;
+        };
+        let Some(scope) = window.text_scope.clone() else {
+            return;
+        };
+        window.set_selectable_text_cursor(&hitbox);
+        let mask = window.content_mask().bounds;
+        if let Some((range, color)) = scope.add(self, text, mask) {
+            window.selection_paints = window.selection_paints.wrapping_add(1);
+            for bounds in self.range_bounds(range) {
+                window.paint_quad(crate::fill(bounds, color));
+            }
+        }
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
+        self.paint_selection(text, window);
         let element_state = self.0.borrow();
         let element_state = element_state
             .as_ref()
@@ -535,6 +631,12 @@ impl TextLayout {
         let line_height = element_state.line_height;
         let mut line_origin = bounds.origin;
         let text_style = window.text_style();
+        if text_style.white_space == WhiteSpace::Nowrap {
+            window.text_space = Some(match element_state.truncate_width {
+                Some(width) => crate::AvailableSpace::Definite(width),
+                None => crate::AvailableSpace::MaxContent,
+            });
+        }
         for line in &element_state.lines {
             line.paint_background(
                 line_origin,
@@ -592,6 +694,34 @@ impl TextLayout {
         Err(line_start_ix.saturating_sub(1))
     }
 
+    /// The character boundary closest to `position`.
+    pub fn closest_index_for_position(&self, position: Point<Pixels>) -> usize {
+        let element_state = self.0.borrow();
+        let element_state = element_state
+            .as_ref()
+            .expect("measurement has not been performed");
+        let mut origin = element_state
+            .bounds
+            .expect("prepaint has not been performed")
+            .origin;
+        if position.y < origin.y {
+            return 0;
+        }
+        let line_height = element_state.line_height;
+        let mut start = 0;
+        for line in &element_state.lines {
+            let bottom = origin.y + line.size(line_height).height;
+            if position.y < bottom {
+                let (Ok(index) | Err(index)) =
+                    line.closest_index_for_position(position - origin, line_height);
+                return start + index;
+            }
+            origin.y = bottom;
+            start += line.len() + 1;
+        }
+        start.saturating_sub(1)
+    }
+
     /// Get the pixel position for the given byte index.
     pub fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
         let element_state = self.0.borrow();
@@ -621,6 +751,61 @@ impl TextLayout {
         }
 
         None
+    }
+
+    /// The boxes a byte range covers, one per visual line. Spaces hanging at
+    /// the end of a wrapped line are left out.
+    pub fn range_bounds(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        let element_state = self.0.borrow();
+        let element_state = element_state
+            .as_ref()
+            .expect("measurement has not been performed");
+        let bounds = element_state
+            .bounds
+            .expect("prepaint has not been performed");
+        let mut origin = bounds.origin;
+        let line_height = element_state.line_height;
+        let mut line_start = 0;
+        let mut out = Vec::new();
+        for line in &element_state.lines {
+            let layout = &line.unwrapped_layout;
+            let mut row_start = 0;
+            let ends = line.wrap_boundaries().iter().map(|boundary| {
+                layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].index
+            });
+            for row_end in ends.chain([line.len()]) {
+                let start = range.start.saturating_sub(line_start).max(row_start);
+                let end = range.end.saturating_sub(line_start).min(row_end);
+                if start < end {
+                    let end = start + line.text[start..end].trim_end_matches(' ').len();
+                    let x = layout.x_for_index(start);
+                    let width = layout.x_for_index(end) - x;
+                    if width > px(0.) {
+                        let row_x = layout.x_for_index(row_start);
+                        let row_width = if row_end == line.len() {
+                            layout.width
+                        } else {
+                            layout.x_for_index(row_end)
+                        } - row_x;
+                        let spare = bounds.size.width - row_width;
+                        let left = x - row_x
+                            + match element_state.align {
+                                crate::TextAlign::Left => px(0.),
+                                crate::TextAlign::Center => spare / 2.0,
+                                crate::TextAlign::Right => spare,
+                            };
+                        out.push(Bounds {
+                            origin: point(origin.x + left, origin.y),
+                            size: size(width, line_height),
+                        });
+                    }
+                }
+                row_start = row_end;
+                origin.y += line_height;
+            }
+            line_start += line.len() + 1;
+        }
+        out
     }
 
     /// Retrieve the layout for the line containing the given byte index.
@@ -864,35 +1049,15 @@ impl Element for InteractiveText {
 
                     let text_layout = text_layout.clone();
                     let mouse_down = interactive_state.mouse_down_index.clone();
-                    if let Some(mouse_down_index) = mouse_down.get() {
-                        let hitbox = hitbox.clone();
-                        let clickable_ranges = mem::take(&mut self.clickable_ranges);
-                        window.on_mouse_event(
-                            move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-                                if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
-                                    if let Ok(mouse_up_index) =
-                                        text_layout.index_for_position(event.position)
-                                    {
-                                        click_listener(
-                                            &clickable_ranges,
-                                            InteractiveTextClickEvent {
-                                                mouse_down_index,
-                                                mouse_up_index,
-                                            },
-                                            window,
-                                            cx,
-                                        )
-                                    }
-
-                                    mouse_down.take();
-                                    window.refresh();
-                                }
-                            },
-                        );
-                    } else {
-                        let hitbox = hitbox.clone();
-                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, _| {
+                    // A tap can press and release within one frame, so both are
+                    // listened for at all times.
+                    window.on_mouse_event({
+                        let (hitbox, mouse_down) = (hitbox.clone(), mouse_down.clone());
+                        let text_layout = text_layout.clone();
+                        move |event: &MouseDownEvent, phase, window, _| {
+                            // The other buttons open menus.
                             if phase == DispatchPhase::Bubble
+                                && event.button == MouseButton::Left
                                 && hitbox.is_hovered(window)
                                 && let Ok(mouse_down_index) =
                                     text_layout.index_for_position(event.position)
@@ -900,8 +1065,33 @@ impl Element for InteractiveText {
                                 mouse_down.set(Some(mouse_down_index));
                                 window.refresh();
                             }
-                        });
-                    }
+                        }
+                    });
+                    let hitbox = hitbox.clone();
+                    let clickable_ranges = mem::take(&mut self.clickable_ranges);
+                    window.on_mouse_event(
+                        move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
+                            if phase == DispatchPhase::Bubble
+                                && let Some(mouse_down_index) = mouse_down.take()
+                            {
+                                if hitbox.is_hovered(window)
+                                    && let Ok(mouse_up_index) =
+                                        text_layout.index_for_position(event.position)
+                                {
+                                    click_listener(
+                                        &clickable_ranges,
+                                        InteractiveTextClickEvent {
+                                            mouse_down_index,
+                                            mouse_up_index,
+                                        },
+                                        window,
+                                        cx,
+                                    )
+                                }
+                                window.refresh();
+                            }
+                        },
+                    );
                 }
 
                 window.on_mouse_event({
@@ -990,5 +1180,137 @@ impl IntoElement for InteractiveText {
 
     fn into_element(self) -> Self::Element {
         self
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+    use crate::{
+        Context, Modifiers, ParentElement, Render, Styled, TestAppContext, div, live, px,
+    };
+    use std::time::Duration;
+
+    struct Label(f32, Rc<RefCell<Vec<TextLayout>>>);
+
+    impl Render for Label {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let drawn = self.1.clone();
+            let label = live("label", Duration::from_millis(400), move |_| {
+                let text = StyledText::new("notes.md");
+                drawn.borrow_mut().push(text.layout().clone());
+                text
+            });
+            let row = div().w(px(self.0)).whitespace_nowrap().text_ellipsis();
+            row.child(label)
+        }
+    }
+
+    /// A fitting label must not lose its end to "…" between two frames.
+    #[crate::test]
+    fn a_live_label_is_truncated_as_in_its_frame(cx: &mut TestAppContext) {
+        for (row, fits) in [(400., true), (50., false)] {
+            let drawn = Rc::default();
+            let (_, cx) = cx.add_window_view(|_, _| Label(row, Rc::clone(&drawn)));
+            cx.update(|window, cx| {
+                drawn.borrow_mut().clear();
+                window.draw(cx).clear();
+                std::thread::sleep(Duration::from_millis(30));
+                window.draw_live_paints(cx).clear();
+            });
+            let layouts: Vec<_> = drawn
+                .borrow()
+                .iter()
+                .map(|layout| {
+                    let layout = layout.0.borrow();
+                    let layout = layout.as_ref().unwrap();
+                    (layout.truncate_width, layout.len == "notes.md".len())
+                })
+                .collect();
+            assert_eq!(layouts, [(Some(px(row)), fits); 2]);
+        }
+    }
+
+    /// A page with a limited width beside a sidebar, whose rows shorten a text
+    /// before a switch.
+    struct Rows(Rc<RefCell<Vec<TextLayout>>>, f32);
+
+    impl Render for Rows {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use crate::{InteractiveElement, StatefulInteractiveElement};
+            let column = || div().flex().flex_col();
+            let text = StyledText::new("a description longer than its row".repeat(3));
+            self.0.borrow_mut().push(text.layout().clone());
+            let line = div().block().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(text);
+            let row = div().flex().items_center().child(column().flex_1().min_w_0().child(line));
+            let row = row.child(div().w(px(112.)).flex_none());
+            let page = column().flex_none().w_full().max_w(px(960.)).child(column().child(column().child(row)));
+            let body = InteractiveElement::id(column(), "body").flex_1().min_h_0().w_full().items_center();
+            let body = column().flex_1().min_h_0().w_full().child(body.overflow_y_scroll().child(page));
+            let root = column().items_center().size_full().child(body);
+            let main = div().flex_1().min_w_0().h_full().child(div().size_full().child(root));
+            div().w(px(self.1)).h(px(860.)).flex().child(div().w(px(200.)).flex_none()).child(main)
+        }
+    }
+
+    #[crate::test]
+    fn a_text_is_shortened_to_the_row_of_a_page_with_a_limited_width(cx: &mut TestAppContext) {
+        for (window_width, room) in [(1100., 788.), (1200., 848.), (1300., 848.), (1600., 848.)] {
+            let drawn = Rc::default();
+            let (_, cx) = cx.add_window_view(|_, _| Rows(Rc::clone(&drawn), window_width));
+            cx.update(|window, cx| window.draw(cx).clear());
+            let layout = drawn.borrow().last().unwrap().clone();
+            let layout = layout.0.borrow();
+            let layout = layout.as_ref().unwrap();
+            assert_eq!(layout.truncate_width, Some(px(room)), "in {window_width}");
+            assert!(layout.lines[0].width() <= px(room), "in {window_width}");
+        }
+    }
+
+    /// The width a text asks for is that of all of it, also right after a
+    /// narrower room shortened it.
+    #[crate::test]
+    fn a_shortened_text_still_asks_for_its_whole_width(cx: &mut TestAppContext) {
+        use crate::AvailableSpace::{Definite, MaxContent};
+        let cx = cx.add_empty_window();
+        let widths = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&widths);
+        cx.draw(point(px(0.), px(0.)), size(px(400.), px(40.)), move |window, cx| {
+            let line = || div().whitespace_nowrap().text_ellipsis().child("a title that is cut").into_any_element();
+            let mut line = [line(), line()];
+            let mut measure = |ix: usize, room| {
+                seen.borrow_mut().push(line[ix].layout_as_root(size(room, MaxContent), window, cx).width);
+            };
+            measure(0, MaxContent);
+            measure(1, Definite(px(40.)));
+            measure(1, MaxContent);
+            div()
+        });
+        let widths = widths.borrow();
+        assert!(widths[1] <= px(40.), "{widths:?}");
+        assert_eq!(widths[2], widths[0]);
+    }
+
+    struct Link(Rc<Cell<usize>>);
+
+    impl Render for Link {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let clicks = Rc::clone(&self.0);
+            InteractiveText::new("link", StyledText::new("notes.md"))
+                .on_click(vec![0.."notes.md".len()], move |_, _, _| clicks.set(clicks.get() + 1))
+        }
+    }
+
+    /// A right click opens the link's menu, not the link.
+    #[crate::test]
+    fn only_the_left_button_clicks_a_link(cx: &mut TestAppContext) {
+        let clicks = Rc::default();
+        let (_, cx) = cx.add_window_view(|_, _| Link(Rc::clone(&clicks)));
+        let at = point(px(4.), px(4.));
+        for (button, expected) in [(MouseButton::Right, 0), (MouseButton::Left, 1)] {
+            cx.simulate_mouse_down(at, button, Modifiers::default());
+            cx.simulate_mouse_up(at, button, Modifiers::default());
+            assert_eq!(clicks.get(), expected, "after {button:?}");
+        }
     }
 }

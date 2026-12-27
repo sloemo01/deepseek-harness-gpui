@@ -15,13 +15,14 @@
 use std::future::Future;
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use dsh_cordis::js_bridge::{
     JsBridge, JsBridgeError, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
 };
 use dsh_core_agent::Agent;
+use dsh_core_session::units::u023a::LiveSession;
 use dsh_prelude::{
     serde_json::{self, Value},
     tokio,
@@ -29,14 +30,15 @@ use dsh_prelude::{
 
 use dsh_prelude::async_trait;
 use dsh_session_working_directory::units::u030c::{
-    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+    HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
     WorkingDirectoryService,
 };
 
 use super::ToolRegistry;
 use crate::units::u022b::{
-    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition,
-    ToolOutputDefinition, ToolSignal,
+    BoxFuture, HarnessError, IsConcurrencySafeFn, PreExecuteOutput, PreToolDecision, PresentationMetaFn,
+    ProjectContentFn, TOOL_ABORTED, Next, ToolDefinition, ToolExecutionResult, ToolOutputDefinition,
+    ToolRunContext, ToolSignal,
 };
 use dsh_core_scope::units::u041a::ScopeKey;
 
@@ -49,19 +51,33 @@ pub type ToolEventHandler = Arc<
 pub type FileIntentHandler =
     Arc<dyn Fn(Arc<Agent>, String) -> BoxFuture<'static, ()> + Send + Sync>;
 
+/// The latest human prompt a tool call answers, with its text blocks only.
+/// Injected user-role context carries another source kind.
+fn latest_prompt(session: &LiveSession) -> Option<Value> {
+    let nodes = session.surface_nodes().ok()?;
+    let mut prompt = nodes.iter().rev().find_map(|seq| {
+        let event = session.events_from(seq.get() as usize, 1).pop()?;
+        let message = session.derive_event_message(&event).ok()??;
+        (message["role"] == "user" && message["source"]["kind"] == "user").then_some(message)
+    })?;
+    if let Some(blocks) = prompt["content"].as_array_mut() {
+        blocks.retain(|block| block["type"] == "text");
+    }
+    Some(prompt)
+}
+
 /// Native mirror sink bound to one [`ToolRegistry`].
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
     registrations: Arc<AtomicUsize>,
     working_directory: Arc<WorkingDirectoryService>,
+    waterfall_bridges: Arc<std::sync::Mutex<Vec<usize>>>,
+    mirrors_tools: Arc<AtomicBool>,
 }
 
 impl ToolRegistryMirror {
     pub fn new(registry: ToolRegistry) -> Arc<Self> {
-        let launch_directory = std::env::current_dir()
-            .expect("launch directory must resolve for the working-directory service")
-            .to_string_lossy()
-            .into_owned();
+        let launch_directory = dsh_session_working_directory::plugin::launch_directory();
         let service_directory = launch_directory.clone();
         let working_directory = WorkingDirectoryService::new(
             Arc::new(HostFsFacade),
@@ -76,6 +92,8 @@ impl ToolRegistryMirror {
             registry,
             registrations: Arc::new(AtomicUsize::new(0)),
             working_directory,
+            waterfall_bridges: Arc::new(std::sync::Mutex::new(Vec::new())),
+            mirrors_tools: Arc::default(),
         })
     }
 
@@ -86,8 +104,6 @@ impl ToolRegistryMirror {
 }
 
 struct MirrorToolInvocationHost {
-    working_directory: Arc<WorkingDirectoryService>,
-    agent: Arc<dyn AgentFacade>,
     live_agent: Arc<Agent>,
     signal: ToolSignal,
     events: Option<ToolEventHandler>,
@@ -122,30 +138,7 @@ impl JsToolInvocationHost for MirrorToolInvocationHost {
                 None => Ok(Value::Null),
             };
         }
-        if service != "workingDirectory" {
-            return Err(format!("unsupported native service projection {service}"));
-        }
-        match method {
-            "ensure" => self
-                .working_directory
-                .ensure(self.agent.clone(), None)
-                .await
-                .map(Value::String)
-                .map_err(|error| error.message),
-            "set" => {
-                let Some(path) = args.get("path").and_then(Value::as_str) else {
-                    return Err("workingDirectory.set requires a string path".to_owned());
-                };
-                self.working_directory
-                    .set(self.agent.clone(), path, None)
-                    .await
-                    .map(Value::String)
-                    .map_err(|error| error.message)
-            }
-            _ => Err(format!(
-                "unsupported workingDirectory method projection {method}"
-            )),
-        }
+        Err(format!("unsupported native service projection {service}"))
     }
 }
 
@@ -153,14 +146,26 @@ fn execute_error(message: String) -> HarnessError {
     HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
 }
 
+pub(super) fn invocation_error(error: JsBridgeError) -> HarnessError {
+    match error {
+        JsBridgeError::CallbackFailed {
+            message,
+            identity: Some((name, code)),
+        } => HarnessError::named(name, message, code),
+        JsBridgeError::CallbackFailed { message, .. } => HarnessError {
+            message,
+            code: None,
+            name: None,
+            reason: None,
+        },
+        error => execute_error(error.to_string()),
+    }
+}
+
 fn dispatch_projection(
     invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
 ) -> Result<Value, HarnessError> {
-    let invoke = async move {
-        invoke
-            .await
-            .map_err(|error| execute_error(error.to_string()))
-    };
+    let invoke = async move { invoke.await.map_err(invocation_error) };
     match tokio::runtime::Handle::try_current() {
         Ok(handle)
             if matches!(
@@ -182,12 +187,248 @@ fn dispatch_projection(
     }
 }
 
+/// Host-supplied permission preset lookup by session id, used to give worker
+/// `tools/pre-execute` listeners the session's current preset synchronously.
+pub type PreExecutePresetLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+static PRE_EXECUTE_PRESET: std::sync::RwLock<Option<PreExecutePresetLookup>> =
+    std::sync::RwLock::new(None);
+
+/// Install (or clear) the preset lookup that [`pre_execute_facts`] reports.
+pub fn set_pre_execute_preset_lookup(lookup: Option<PreExecutePresetLookup>) {
+    *PRE_EXECUTE_PRESET.write().expect("pre-execute preset lookup poisoned") = lookup;
+}
+
+/// Preset name whose listeners review the call against the session log, so
+/// the log travels with the call only for those sessions.
+const LOG_READING_PRESET: &str = "auto";
+
+/// How much of one agent's log the worker already mirrors. The session
+/// controller registers one per composed agent, so a log-reading call sends
+/// only the events the worker lacks.
+pub trait WorkerLogTail: Send + Sync {
+    /// The events the worker mirror lacks for `generation`, as wire values,
+    /// with the log length they bring the mirror to.
+    fn unmirrored(&self, agent: &Agent, generation: u64) -> Option<(Vec<Value>, usize)>;
+    /// Record that the worker of `generation` now mirrors `end` events.
+    fn mirrored(&self, generation: u64, end: usize);
+}
+
+static WORKER_LOG_TAILS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, std::sync::Weak<dyn WorkerLogTail>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// Register the mirror cursor of `agent_id`; it stays registered while the
+/// caller holds the cursor.
+pub fn register_worker_log_tail(agent_id: &str, tail: &Arc<dyn WorkerLogTail>) {
+    let mut tails = WORKER_LOG_TAILS.lock().expect("worker log tails poisoned");
+    tails.retain(|_, tail| tail.strong_count() > 0);
+    tails.insert(agent_id.to_owned(), Arc::downgrade(tail));
+}
+
+fn worker_log_tail(agent_id: &str) -> Option<Arc<dyn WorkerLogTail>> {
+    WORKER_LOG_TAILS.lock().expect("worker log tails poisoned").get(agent_id)?.upgrade()
+}
+
+/// The part of the log a log-reading call carries, and the cursor to advance
+/// once the worker has applied it.
+struct LogSent {
+    tail: Arc<dyn WorkerLogTail>,
+    generation: u64,
+    end: usize,
+}
+
+/// Serializable execution facts projected into the worker's
+/// `tools/pre-execute` waterfall, matching the oracle `ToolExecution` fields a
+/// listener inspects. The oracle listeners also see the live agent object;
+/// the worker re-anchors identity fields it knows, so only the plain data
+/// crosses here.
+/// `generation` is the worker generation a tail is cut for; `None` sends the
+/// whole log.
+fn pre_execute_facts(exec: &ToolRunContext, generation: Option<u64>) -> (Value, Option<LogSent>) {
+    let mut sent = None;
+    let mut facts = call_facts(exec);
+    if let (Some(agent), Some(map)) = (exec.agent.as_ref(), facts.as_object_mut()) {
+        let agent_id = agent.id().as_str().to_owned();
+        let preset = PRE_EXECUTE_PRESET
+            .read()
+            .expect("pre-execute preset lookup poisoned")
+            .as_ref()
+            .and_then(|lookup| lookup(&agent_id));
+        if preset.as_deref() == Some(LOG_READING_PRESET) {
+            // With a registered cursor only the unmirrored tail travels; the
+            // worker applies it to its mirror before the listeners read it.
+            let tail = generation.and_then(|generation| {
+                let tail = worker_log_tail(&agent_id)?;
+                Some((tail.unmirrored(agent, generation)?, tail, generation))
+            });
+            let events: Vec<Value> = match tail {
+                Some(((events, end), tail, generation)) => {
+                    sent = Some(LogSent { tail, generation, end });
+                    events
+                }
+                None => agent
+                    .events()
+                    .iter()
+                    .filter_map(|event| serde_json::to_value(event).ok())
+                    .collect(),
+            };
+            map.insert("sessionEvents".into(), Value::Array(events));
+        }
+        map.insert("agentId".into(), Value::String(agent_id));
+        map.insert("permissionPreset".into(), preset.map(Value::String).unwrap_or(Value::Null));
+    }
+    (facts, sent)
+}
+
+/// What the worker builds one call's exec object from.
+pub fn call_facts(exec: &ToolRunContext) -> Value {
+    serde_json::json!({
+        "callId": exec.call_id,
+        "rootCallId": exec.root_call_id,
+        "name": exec.name,
+        "schema": exec.schema.as_ref().map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+        "arguments": exec.arguments,
+        "token": exec.token,
+        "parent": exec.parent,
+        "inStep": exec.tool_set.is_some(),
+    })
+}
+
+/// One registry-shared pre-execute listener per worker bridge: the native end
+/// of the oracle `tools/pre-execute` waterfall. Every tool execution —
+/// mirrored or native — enters the worker's own event plane, where legacy
+/// plugins registered their `ctx.on('tools/pre-execute', …)` listeners. The
+/// worker chain's output is the oracle waterfall output: a decision shortens
+/// the native chain exactly as the oracle's returned decision ends listener
+/// delegation, while `null` (the oracle's `undefined` fallback) delegates.
+/// A bridge too old to emit worker waterfalls degrades to delegation, which
+/// is the pre-existing behavior rather than a new failure.
+struct MirroredPreExecuteListener {
+    bridge: Arc<dyn JsBridge>,
+    /// Set once a plugin registered a tool. Until then only a plugin that
+    /// listens is asked, so that a call never starts the worker for nothing.
+    mirrors_tools: Arc<AtomicBool>,
+}
+
+impl crate::units::u022b::WaterfallListener<ToolRunContext, PreExecuteOutput>
+    for MirroredPreExecuteListener
+{
+    fn call<'a>(
+        &'a self,
+        exec: &'a ToolRunContext,
+        next: Next<'a, PreExecuteOutput>,
+    ) -> BoxFuture<'a, PreExecuteOutput> {
+        Box::pin(async move {
+            if !self.mirrors_tools.load(Ordering::Relaxed)
+                && !self.bridge.listens_to("tools/pre-execute")
+                && !self.bridge.lost_listener("tools/pre-execute")
+            {
+                return next.run().await;
+            }
+            exec.share();
+            let invoke = |facts| {
+                let invocation_id = uuid::Uuid::new_v4().to_string();
+                let bridge = self.bridge.clone();
+                async move {
+                    bridge
+                        .invoke_waterfall(
+                            &invocation_id,
+                            "tools/pre-execute",
+                            facts,
+                            serde_json::json!({ "kind": "allow" }),
+                            None,
+                        )
+                        .await
+                }
+            };
+            let (facts, sent) = pre_execute_facts(exec, Some(self.bridge.worker_generation()));
+            let mut outcome = invoke(facts).await;
+            match (&outcome, sent) {
+                // A worker that restarted meanwhile has a new generation, so
+                // the cursor's next read starts from the beginning again.
+                (Ok(_), Some(sent)) => sent.tail.mirrored(sent.generation, sent.end),
+                // A worker that restarted before the call holds no log for the
+                // tail to follow; the whole log recovers it once.
+                (Err(error), Some(_)) if !matches!(error, JsBridgeError::BridgeUnavailable { .. }) => {
+                    outcome = invoke(pre_execute_facts(exec, None).0).await;
+                }
+                _ => {}
+            }
+            dsh_prelude::tracing::info!(
+                tool = %exec.name,
+                outcome = %match &outcome {
+                    Ok(output) => format!("ok:{output}"),
+                    Err(error) => format!("err:{error}"),
+                },
+                "tools/pre-execute worker waterfall returned"
+            );
+            let output = match outcome {
+                Ok(output) => output,
+                Err(JsBridgeError::BridgeUnavailable { .. }) => return next.run().await,
+                Err(error @ JsBridgeError::CallbackFailed { .. }) => return Err(invocation_error(error)),
+                Err(error) => {
+                    return Err(HarnessError::named(
+                        "HarnessError",
+                        format!("tools/pre-execute waterfall failed: {error}"),
+                        "JS_PRE_EXECUTE_FAILED",
+                    ));
+                }
+            };
+            if output.is_null() {
+                return next.run().await;
+            }
+            match serde_json::from_value::<PreToolDecision>(output.clone()) {
+                Ok(decision) => Ok(decision),
+                Err(error) => Err(HarnessError::named(
+                    "HarnessError",
+                    format!("malformed tools/pre-execute decision {output}: {error}"),
+                    "JS_PRE_EXECUTE_FAILED",
+                )),
+            }
+        })
+    }
+}
+
+impl ToolRegistryMirror {
+    fn ensure_waterfall_forwarding(&self, bridge: &Arc<dyn JsBridge>) {
+        let key = Arc::as_ptr(bridge) as *const () as usize;
+        let mut bridges = self
+            .waterfall_bridges
+            .lock()
+            .expect("waterfall bridges lock poisoned");
+        if bridges.contains(&key) {
+            return;
+        }
+        bridges.push(key);
+        drop(bridges);
+        self.registry
+            .add_pre_execute_listener(Arc::new(MirroredPreExecuteListener {
+                bridge: bridge.clone(),
+                mirrors_tools: self.mirrors_tools.clone(),
+            }));
+        self.registry.add_plugin_guards(Arc::new(super::js_hooks::JsToolGuards(bridge.clone())));
+        self.registry
+            .add_execute_listener(Arc::new(super::js_hooks::JsExecuteListener(bridge.clone())));
+        self.registry
+            .add_post_execute_listener(Arc::new(super::js_hooks::JsPostExecuteListener(
+                bridge.clone(),
+            )));
+    }
+}
+
 impl JsToolMirror for ToolRegistryMirror {
+    fn attach_hooks(&self, bridge: &Arc<dyn JsBridge>) {
+        self.ensure_waterfall_forwarding(bridge);
+    }
+
     fn mirror_tool(
         &self,
         capture: &JsToolCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<Box<dyn FnOnce() + Send>, String> {
+        self.mirrors_tools.store(true, Ordering::Relaxed);
+        self.ensure_waterfall_forwarding(&bridge);
         let callback_id = capture.callback_id.clone();
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
@@ -224,8 +465,6 @@ impl JsToolMirror for ToolRegistryMirror {
                     let facade_session = facade_agent.session();
                     let projected_cwd = mirror_working_directory.get(&facade_session);
                     invocation_host = Some(Arc::new(MirrorToolInvocationHost {
-                        working_directory: mirror_working_directory.clone(),
-                        agent: facade_agent,
                         live_agent: agent.clone(),
                         signal: exec.signal().clone(),
                         events,
@@ -239,6 +478,8 @@ impl JsToolMirror for ToolRegistryMirror {
                                 "id": session_id,
                                 "workingDirectory": projected_cwd,
                                 "requestContext": session.request_context().ok().flatten(),
+                                "requestHeader": agent.request_header(),
+                                "latestPrompt": latest_prompt(&session),
                                 "turnBoundary": agent.turn_boundary(),
                                 "header": {
                                     "id": session_id,
@@ -263,6 +504,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     arguments: Some(args.clone()),
                     parent: exec.parent,
                     token: Some(exec.token),
+                    in_step: exec.tool_set.is_some(),
                     agent,
                     session_id,
                     cwd,
@@ -278,11 +520,12 @@ impl JsToolMirror for ToolRegistryMirror {
                     }),
                 );
                 let signal = exec.signal();
+                exec.share();
                 let invoke =
                     bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
                 tokio::select! {
                     outcome = invoke => {
-                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+                        let outcome = outcome.map_err(invocation_error);
                         crate::trace::tool_chain_trace(
                             "mirror_invoke_outcome",
                             dsh_prelude::serde_json::json!({
@@ -294,6 +537,14 @@ impl JsToolMirror for ToolRegistryMirror {
                             }),
                         );
                         let outcome = outcome?;
+                        for context in outcome.deferred_contexts {
+                            exec.defer_context(serde_json::from_value(context).map_err(|error| {
+                                execute_error(format!("exec.deferContext expects a user message: {error}"))
+                            })?);
+                        }
+                        if outcome.concludes_turn {
+                            exec.conclude_turn();
+                        }
                         if let Some(message) = outcome.sandbox_rejection {
                             Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
                         } else {
@@ -343,11 +594,30 @@ impl JsToolMirror for ToolRegistryMirror {
             }) as Arc<PresentationMetaFn>
         });
 
+        let ask = |question: &'static str| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            capture.answers.iter().any(|answer| answer == question).then_some(move |input: Value| {
+                let (bridge, callback_id) = (bridge.clone(), callback_id.clone());
+                dispatch_projection(async move { bridge.ask_tool(&callback_id, question, input).await })
+            })
+        };
+        let content_of = |question| {
+            ask(question).map(|ask| {
+                Arc::new(move |exec: &ToolRunContext, result: &ToolExecutionResult| {
+                    let input = serde_json::json!({ "exec": super::js_hooks::hook_facts(exec), "result": result });
+                    serde_json::from_value(ask(input)?)
+                        .map_err(|error| execute_error(format!("malformed {question} result: {error}")))
+                }) as Arc<ProjectContentFn>
+            })
+        };
+
         let definition = ToolDefinition {
             name: capture.name.clone(),
             description: capture.description.clone(),
             parameters: capture.parameters.clone(),
-            defer_loading: capture.defer_loading,
+            // As in the original, only `true` is declared.
+            defer_loading: capture.defer_loading.filter(|defer| *defer),
             timeout_ms: capture.timeout_ms,
             output: ToolOutputDefinition {
                 schema: capture.output_schema.clone(),
@@ -355,17 +625,21 @@ impl JsToolMirror for ToolRegistryMirror {
                 presentation_meta,
             },
             execute: Arc::new(execute),
-            project_content: None,
-            finalize_content: None,
-            is_concurrency_safe: None,
+            project_content: content_of("projectContent"),
+            finalize_content: content_of("finalizeContent"),
+            is_concurrency_safe: ask("isConcurrencySafe").map(|ask| {
+                // As in the original, a classifier that fails is not safe.
+                Arc::new(move |args: &Value| {
+                    ask(serde_json::json!({ "args": args })).is_ok_and(|safe| safe == true)
+                }) as Arc<IsConcurrencySafeFn>
+            }),
             present_call: None,
             present_result: None,
         };
         let definition = Arc::new(definition);
-        let registration = match capture.routing_key {
-            Some(id) => self
-                .registry
-                .register_scoped(ScopeKey::from_routing_id(id), definition),
+        let registration = match capture.routing_key.map(ScopeKey::from_routing_id) {
+            Some(scope) if capture.root => self.registry.register_root_entry(scope, definition),
+            Some(scope) => self.registry.register_scoped(scope, definition),
             None => self.registry.register(definition),
         }
         .map_err(|error| error.message)?;
@@ -381,6 +655,333 @@ impl JsToolMirror for ToolRegistryMirror {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::u022b::{
+        ScheduledToolPreparation, ToolExecutionInput,
+    };
+    use dsh_cordis::js_bridge::{JsDisposeReport, JsPluginMetadata};
+
+    /// Scriptable bridge double: every method but `invoke_waterfall` is
+    /// unreachable in these tests.
+    enum ScriptedOutcome {
+        Value(Value),
+        Unavailable,
+    }
+
+    struct WaterfallBridge {
+        outcome: ScriptedOutcome,
+        emissions: std::sync::Mutex<Vec<Value>>,
+    }
+
+    impl WaterfallBridge {
+        fn value(output: Value) -> Arc<Self> {
+            Arc::new(Self {
+                outcome: ScriptedOutcome::Value(output),
+                emissions: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+
+        fn unavailable() -> Arc<Self> {
+            Arc::new(Self {
+                outcome: ScriptedOutcome::Unavailable,
+                emissions: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl JsBridge for WaterfallBridge {
+        fn backend_name(&self) -> &'static str {
+            "waterfall-test"
+        }
+
+        async fn eval_expression(
+            &self,
+            _expr: &str,
+            _scope: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, JsBridgeError> {
+            unreachable!("eval is outside the waterfall test surface")
+        }
+
+        async fn inspect_plugin(
+            &self,
+            _specifier: &str,
+            _base_url: Option<&str>,
+        ) -> Result<JsPluginMetadata, JsBridgeError> {
+            unreachable!("inspect is outside the waterfall test surface")
+        }
+
+        async fn activate_plugin(
+            &self,
+            _spec: &JsPluginSpec,
+            _scope: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, JsBridgeError> {
+            unreachable!("activation is outside the waterfall test surface")
+        }
+
+        async fn dispose_plugin(
+            &self,
+            _activation_id: &str,
+        ) -> Result<JsDisposeReport, JsBridgeError> {
+            unreachable!("dispose is outside the waterfall test surface")
+        }
+
+        async fn invoke_waterfall(
+            &self,
+            _invocation_id: &str,
+            name: &str,
+            input: Value,
+            _fallback: Value,
+            _host: Option<Arc<dyn JsToolInvocationHost>>,
+        ) -> Result<Value, JsBridgeError> {
+            assert_eq!(name, "tools/pre-execute");
+            self.emissions
+                .lock()
+                .expect("emissions poisoned")
+                .push(input);
+            match &self.outcome {
+                ScriptedOutcome::Value(output) => Ok(output.clone()),
+                ScriptedOutcome::Unavailable => Err(JsBridgeError::BridgeUnavailable {
+                    operation: "invoke_waterfall",
+                    reason: "test double has no worker plane".to_owned(),
+                }),
+            }
+        }
+
+        async fn shutdown(&self) -> Result<(), JsBridgeError> {
+            Ok(())
+        }
+    }
+
+    fn capture() -> JsToolCapture {
+        JsToolCapture {
+            callback_id: "tool-cb-test".to_owned(),
+            routing_key: None,
+            name: "approval_hello".to_owned(),
+            description: "test".to_owned(),
+            parameters: serde_json::Map::new(),
+            output_schema: json!({}),
+            timeout_ms: None,
+            defer_loading: None,
+            has_render: true,
+            has_presentation_meta: false,
+            answers: Vec::new(),
+            has_when: false,
+            guidance: None,
+            root: false,
+        }
+    }
+
+    fn input() -> ToolExecutionInput {
+        ToolExecutionInput::root(
+            "call-1",
+            "approval_hello",
+            json!({"name": "world"}),
+            ToolSignal::new(),
+        )
+    }
+
+    fn prepare(
+        registry: &ToolRegistry,
+    ) -> std::pin::Pin<Box<dyn Future<Output = ScheduledToolPreparation> + Send + '_>> {
+        let pipeline = registry.execution_pipeline();
+        Box::pin(async move { pipeline.prepare(input()).await })
+    }
+
+    async fn prepare_outcome(bridge: Arc<WaterfallBridge>) -> (ScheduledToolPreparation, usize) {
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        mirror
+            .mirror_tool(&capture(), bridge.clone())
+            .expect("mirror registration");
+        let preparation = prepare(&registry).await;
+        let emissions = bridge.emissions.lock().expect("emissions poisoned").len();
+        (preparation, emissions)
+    }
+
+    #[tokio::test]
+    async fn worker_deny_decision_blocks_dispatch_with_its_reason() {
+        let bridge = WaterfallBridge::value(json!({
+            "kind": "deny",
+            "reason": "approval policy says no",
+        }));
+        let (preparation, emissions) = prepare_outcome(bridge).await;
+        assert_eq!(emissions, 1, "the execution entered the worker waterfall");
+        let ScheduledToolPreparation::PostResult { result, .. } = preparation else {
+            panic!("deny must produce a final result, not dispatch");
+        };
+        let text = serde_json::to_string(&result).expect("result serializes");
+        assert!(
+            text.contains("approval policy says no"),
+            "the denial reason reaches the result: {text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn worker_ask_decision_reaches_the_approval_seam() {
+        let bridge = WaterfallBridge::value(json!({
+            "kind": "ask",
+            "reason": "needs confirmation",
+        }));
+        let (preparation, _) = prepare_outcome(bridge).await;
+        let ScheduledToolPreparation::PostResult { result, .. } = preparation else {
+            panic!("an ask without an approval service still settles");
+        };
+        let text = serde_json::to_string(&result).expect("result serializes");
+        assert!(
+            text.contains("needs confirmation"),
+            "the ask reason survives the approval-unavailable denial: {text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn null_waterfall_output_delegates_and_dispatches() {
+        let bridge = WaterfallBridge::value(Value::Null);
+        let (preparation, emissions) = prepare_outcome(bridge).await;
+        assert_eq!(emissions, 1);
+        assert!(
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "no worker decision must dispatch: {}",
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. })
+        );
+    }
+
+    #[tokio::test]
+    async fn unavailable_worker_waterfall_degrades_to_delegation() {
+        let bridge = WaterfallBridge::unavailable();
+        let (preparation, _) = prepare_outcome(bridge).await;
+        assert!(
+            matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "a bridge without the waterfall op must not break execution"
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_worker_decision_fails_loud() {
+        let bridge = WaterfallBridge::value(json!({"kind": "surprise"}));
+        let (preparation, _) = prepare_outcome(bridge).await;
+        assert!(
+            !matches!(preparation, ScheduledToolPreparation::Dispatch { .. }),
+            "a malformed decision is a loud failure, never a silent dispatch"
+        );
+    }
+
+    /// Real-worker integration: a legacy plugin's `ctx.on('tools/pre-execute')`
+    /// listener decides mirrored executions through the native pipeline.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn worker_pre_execute_listener_decides_native_execution() {
+        use dsh_cordis::js_bridge::EvalScope;
+
+        let dir = temp_dir("pre-execute");
+        std::fs::write(
+            dir.join("gated-tool.mjs"),
+            r#"
+export const name = 'gated-tool';
+export const inject = ['tools'];
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'gated_echo',
+    description: 'Echo gated by the plugin pre-execute listener.',
+    parameters: { type: 'object' },
+    output: { schema: {}, render: (args, value) => [{ type: 'text', text: String(value) }] },
+    async execute() { return 'EXECUTED'; },
+  });
+  ctx.on('tools/pre-execute', async (exec, next) => {
+    const decision = await next();
+    if (exec.name !== 'gated_echo') return decision;
+    if (exec.arguments.mode === 'deny') return { kind: 'deny', reason: 'listener denied the call' };
+    if (decision && decision.kind) return decision;
+    return { kind: 'allow' };
+  });
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        let spec = JsPluginSpec::new("gated", "./gated-tool.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime
+            .mount(&JsBridgePlugin::new(spec).with_scope(EvalScope::default()))
+            .await
+            .unwrap();
+        assert!(
+            registry.get("gated_echo", None).is_some(),
+            "the mirrored tool registered"
+        );
+
+        let pipeline = registry.execution_pipeline();
+        let denied = pipeline
+            .prepare(ToolExecutionInput::root(
+                "call-deny",
+                "gated_echo",
+                json!({"mode": "deny"}),
+                ToolSignal::new(),
+            ))
+            .await;
+        let denied_text = match &denied {
+            ScheduledToolPreparation::Dispatch { .. } => {
+                panic!("a denying listener must not dispatch")
+            }
+            ScheduledToolPreparation::FinalResult { result, .. }
+            | ScheduledToolPreparation::PostResult { result, .. } => {
+                serde_json::to_string(result).expect("result serializes")
+            }
+        };
+        assert!(
+            denied_text.contains("listener denied the call"),
+            "the listener's denial reason reaches the result: {denied_text}"
+        );
+
+        let allowed = pipeline
+            .prepare(ToolExecutionInput::root(
+                "call-allow",
+                "gated_echo",
+                json!({"mode": "allow"}),
+                ToolSignal::new(),
+            ))
+            .await;
+        assert!(
+            matches!(allowed, ScheduledToolPreparation::Dispatch { .. }),
+            "an allowing listener chain must dispatch"
+        );
+        runtime.shutdown().await;
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn forwarding_installs_once_per_bridge() {
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let bridge = WaterfallBridge::value(Value::Null);
+        mirror
+            .mirror_tool(&capture(), bridge.clone())
+            .expect("first mirror");
+        let mut second = capture();
+        second.callback_id = "tool-cb-second".to_owned();
+        second.name = "hello".to_owned();
+        mirror
+            .mirror_tool(&second, bridge.clone())
+            .expect("second mirror");
+        assert_eq!(
+            registry
+                .pre_execute_listener_count(),
+            1,
+            "two mirrored tools on one bridge share one forwarding listener"
+        );
+    }
+
     use crate::units::u022a::ToolRegistry;
     use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     use dsh_cordis::{Context, Plugin, Runtime};
@@ -438,10 +1039,21 @@ mod tests {
             ctx.provide("systemPrompt", Arc::new(0_u8))?;
             // Composition fixture: the oracle composition mounts
             // `@deepseek-ai/dsh-working-directory` as a legacy plugin whose
-            // Composition presence marker; the execution-time behavior is
-            // projected by the bridge and backed by the native mirror host.
+            // Composition presence marker; `WorkingDirectoryPlugin` answers the
+            // worker in the app.
             ctx.provide("workingDirectory", Arc::new(0_u8))?;
             Ok(())
+        }
+    }
+
+    /// `WorkingDirectoryPlugin`'s answer for agents whose directory is `0`.
+    struct FixedDirectory(String);
+
+    #[async_trait]
+    impl dsh_cordis::js_bridge::JsHostServiceHandler for FixedDirectory {
+        async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+            assert!(params["agentId"].is_string());
+            Ok((service == "workingDirectory/ensure").then(|| json!(self.0)))
         }
     }
 
@@ -477,7 +1089,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn preset_tool_registrations_and_executor_selections_are_isolated() {
+    async fn preset_tool_registrations_are_isolated() {
         use dsh_cordis::js_bridge::EvalScope;
 
         let dir = temp_dir("preset-tool");
@@ -486,30 +1098,13 @@ mod tests {
             r#"
 export const inject = ['tools'];
 export async function apply(ctx, config) {
-  const dispose = ctx.tools.setExecutor({ execute: async () => config.label });
   ctx.tools.register({
     name: 'echo',
     description: config.label,
     parameters: { type: 'object' },
-    output: { schema: {} },
+    output: { schema: {}, render: () => [] },
     execute: () => config.label,
   });
-  if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
-  try {
-    ctx.tools.setExecutor({ execute: async () => 'duplicate' });
-    throw new Error('accepted duplicate executor');
-  } catch (error) {
-    if (!error.message.startsWith('Only one tool executor')) throw error;
-  }
-  if (config.retire) {
-    dispose();
-    try {
-      await ctx.tools.execute({});
-      throw new Error('retired executor fell back to root');
-    } catch (error) {
-      if (error.message !== 'Tool executor is unavailable') throw error;
-    }
-  }
 }
 "#,
         )
@@ -530,18 +1125,14 @@ export async function apply(ctx, config) {
             .unwrap();
         let first = ScopeKey::new();
         let second = ScopeKey::new();
-        for (name, scope, retire) in [
-            ("root", None, false),
-            ("first", Some(first), false),
-            ("second", Some(second), true),
-        ] {
+        for (name, scope) in [("root", None), ("first", Some(first)), ("second", Some(second))] {
             let mut eval = EvalScope::default();
             if let Some(scope) = scope {
                 eval = eval.with_service("agentPresetRoutingScope", json!(scope.id()));
             }
             let spec = JsPluginSpec::new(name, "./preset-tool.mjs")
                 .with_base_url(dir.to_string_lossy().into_owned())
-                .with_config(json!({"label": name, "retire": retire}));
+                .with_config(json!({"label": name}));
             runtime
                 .mount(&JsBridgePlugin::new(spec).with_scope(eval))
                 .await
@@ -553,6 +1144,118 @@ export async function apply(ctx, config) {
         assert_eq!(mirror.mirrored_count(), 0);
         assert!(registry.get("echo", Some(first)).is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A tool that a running plugin adds is there at once, goes when the
+    /// plugin removes it, and does not outlive the worker.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn tools_come_and_go_while_their_plugin_runs() {
+        let dir = temp_dir("late");
+        std::fs::write(
+            dir.join("late.mjs"),
+            r#"
+export const name = 'late-tools';
+export const inject = ['tools'];
+export function apply(ctx) {
+  const add = (name) => ctx.tools.register({
+    name, description: name, parameters: { type: 'object', properties: {} },
+    output: { schema: { type: 'object', additionalProperties: true }, render: () => [] },
+    execute: async () => ({ from: name }),
+  });
+  const early = add('early');
+  let late;
+  const steps = {
+    add: () => { late = add('late'); },
+    swap: () => { late(); early(); add('last'); add('brief')(); },
+    crash: () => { throw new Error('test crash'); },
+  };
+  setInterval(() => { const step = steps[globalThis.__step]; globalThis.__step = undefined; step?.(); }, 10);
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let bridge = Arc::new(NodeJsBridge::default());
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime.mount(&MirrorProvider { mirror }).await.unwrap();
+        let spec = JsPluginSpec::new("late-tools", "./late.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        let after = async |step: &str, wanted: &[&str]| {
+            let scope = dsh_cordis::js_bridge::EvalScope::new();
+            let step = format!("(globalThis.__step = '{step}')");
+            let _ = bridge.eval_expression(&step, &scope).await;
+            let mut names = Vec::new();
+            for _ in 0..300 {
+                names = registry.definitions(None).iter().map(|tool| tool.name.clone()).collect();
+                names.sort();
+                if names == wanted {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            assert_eq!(names, wanted, "after {step}");
+        };
+        after("none", &["early"]).await;
+        after("add", &["early", "late"]).await;
+        let late = registry.get("late", None).unwrap();
+        let input = crate::units::u022b::ToolExecutionInput::root("c1", "late", json!({}), crate::units::u022b::ToolSignal::new());
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        assert_eq!((late.execute)(json!({}), exec).await.unwrap(), json!({ "from": "late" }));
+        after("swap", &["last"]).await;
+        after("crash", &[]).await;
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_tool_swapped_right_after_the_start_is_the_new_one() {
+        let dir = temp_dir("swap-at-once");
+        std::fs::write(
+            dir.join("swap.mjs"),
+            r#"
+export const inject = ['tools'];
+export function apply(ctx, { when }) {
+  const add = (name, from) => ctx.tools.register({
+    name, description: from, parameters: { type: 'object', properties: {} },
+    output: { schema: { type: 'object', additionalProperties: true }, render: () => [] },
+    execute: async () => ({ from }),
+  });
+  const [swapped, dropped] = [add(`${when}_swapped`, 'old'), add(`${when}_dropped`, 'old')];
+  const later = { tick: queueMicrotask, immediate: setImmediate, timer: (run) => setTimeout(run, 0) }[when];
+  const swap = () => { swapped(); dropped(); add(`${when}_swapped`, 'new'); };
+  if (when === 'tick') setImmediate(() => later(swap)); else later(swap);
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(bridge)).await.unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime.mount(&MirrorProvider { mirror: ToolRegistryMirror::new(registry.clone()) }).await.unwrap();
+        for when in ["timer", "immediate", "tick"] {
+            let mut spec = JsPluginSpec::new(when, "./swap.mjs").with_base_url(dir.to_string_lossy().into_owned());
+            spec.config = json!({ "when": when });
+            runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+        }
+        let wanted = [("immediate_swapped", "new"), ("tick_swapped", "new"), ("timer_swapped", "new")];
+        let mut found = Vec::new();
+        for _ in 0..300 {
+            found = registry.definitions(None).iter().map(|tool| (tool.name.clone(), tool.description.clone())).collect();
+            found.sort();
+            if found.iter().map(|(name, from)| (name.as_str(), from.as_str())).eq(wanted) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(found, wanted.map(|(name, from)| (name.to_owned(), from.to_owned())));
+        runtime.shutdown().await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -583,6 +1286,11 @@ export function apply(ctx) {
     },
     async execute(args, exec) {
       if (args.text === 'boom') throw new Error('oracle failure');
+      if (args.text === 'coded') {
+        class HarnessError extends Error {}
+        class ToolTimeoutError extends HarnessError {}
+        throw Object.assign(new ToolTimeoutError('too slow'), { name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' });
+      }
       if (args.text === 'reject') {
         throw Object.assign(new Error('Sandbox escalation declined.'), {
           name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
@@ -666,14 +1374,11 @@ export function apply(ctx) {
         for (input_text, code, message) in [
             (
                 "reject",
-                "SANDBOX_ESCALATION_REJECTED",
+                Some("SANDBOX_ESCALATION_REJECTED"),
                 "Sandbox escalation declined.",
             ),
-            (
-                "boom",
-                "JS_TOOL_INVOCATION_FAILED",
-                "JS bridge transport error: tool invocation failed: oracle failure",
-            ),
+            ("boom", None, "oracle failure"),
+            ("coded", Some("TOOL_TIMEOUT"), "too slow"),
         ] {
             let args = json!({ "text": input_text });
             let input = crate::units::u022b::ToolExecutionInput::root(
@@ -689,7 +1394,7 @@ export function apply(ctx) {
             let error = (definition.execute)(args, exec)
                 .await
                 .expect_err("tool fails");
-            assert_eq!(error.code.as_deref(), Some(code));
+            assert_eq!(error.code.as_deref(), code);
             assert_eq!(error.message, message);
         }
 
@@ -713,6 +1418,89 @@ export function apply(ctx) {
         .expect("live agent")
     }
 
+    /// Cursor double: the worker mirrors the first `mirrored` events of
+    /// generation 7.
+    struct FixedTail(std::sync::Mutex<(u64, usize)>);
+
+    impl WorkerLogTail for FixedTail {
+        fn unmirrored(&self, agent: &Agent, generation: u64) -> Option<(Vec<Value>, usize)> {
+            let (mirrored_generation, mirrored) = *self.0.lock().unwrap();
+            let start = if mirrored_generation == generation { mirrored } else { 0 };
+            let events = agent.events_from(start);
+            let end = start + events.len();
+            Some((events.iter().map(|event| serde_json::to_value(event).unwrap()).collect(), end))
+        }
+
+        fn mirrored(&self, generation: u64, end: usize) {
+            *self.0.lock().unwrap() = (generation, end);
+        }
+    }
+
+    #[test]
+    fn auto_review_sends_only_the_events_the_worker_lacks() {
+        let agent = live_agent(&std::env::temp_dir(), "auto-review-tail");
+        for text in ["one", "two", "three"] {
+            agent.append_event("plugin:test/note", json!({ "text": text })).expect("event");
+        }
+        set_pre_execute_preset_lookup(Some(Arc::new(|session: &str| {
+            (session == "auto-review-tail").then(|| LOG_READING_PRESET.to_owned())
+        })));
+        let mut exec = crate::units::u022b::ToolRunContext::from_input(&input(), 1);
+        exec.agent = Some(agent.clone());
+        let count = |facts: &Value| facts["sessionEvents"].as_array().map(Vec::len);
+
+        // Without a registered cursor the whole log travels.
+        let (facts, sent) = pre_execute_facts(&exec, Some(7));
+        assert_eq!(count(&facts), Some(agent.event_count()));
+        assert!(sent.is_none());
+
+        let tail: Arc<dyn WorkerLogTail> = Arc::new(FixedTail(std::sync::Mutex::new((7, 2))));
+        register_worker_log_tail(agent.id().as_str(), &tail);
+        let (facts, sent) = pre_execute_facts(&exec, Some(7));
+        assert_eq!(count(&facts), Some(agent.event_count() - 2), "only the unmirrored tail");
+        let sent = sent.expect("a cursor to advance");
+        sent.tail.mirrored(sent.generation, sent.end);
+        let (facts, _) = pre_execute_facts(&exec, Some(7));
+        assert_eq!(count(&facts), Some(0), "nothing new after the worker applied it");
+        // A restarted worker (new generation) receives the whole log again.
+        let (facts, _) = pre_execute_facts(&exec, Some(8));
+        assert_eq!(count(&facts), Some(agent.event_count()));
+
+        let (facts, recovery) = pre_execute_facts(&exec, None);
+        assert_eq!(count(&facts), Some(agent.event_count()), "the recovery send carries the whole log");
+        assert!(recovery.is_none());
+
+        drop((tail, sent));
+        let (facts, sent) = pre_execute_facts(&exec, Some(7));
+        assert_eq!(count(&facts), Some(agent.event_count()), "a dropped cursor falls back to the log");
+        assert!(sent.is_none());
+        set_pre_execute_preset_lookup(None);
+    }
+
+    #[test]
+    fn the_latest_prompt_skips_injected_context_and_keeps_only_text() {
+        let agent = live_agent(&std::env::temp_dir(), "latest-prompt");
+        let session = agent.session();
+        assert_eq!(super::latest_prompt(&session), None);
+        for (id, source, text) in [("u1", "user", "why?"), ("u2", "plugin", "injected")] {
+            session
+                .append(dsh_core_session::units::u023a::SessionEventInput {
+                    kind: "user/message".into(),
+                    data: json!({
+                        "id": id, "role": "user", "source": { "kind": source },
+                        "content": [{ "type": "text", "text": text }]
+                    }),
+                    surface_op: Some(json!("append")),
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                })
+                .expect("user message");
+        }
+        let prompt = super::latest_prompt(&session).expect("a human prompt");
+        assert_eq!(prompt["content"], json!([{ "type": "text", "text": "why?" }]));
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn mirrored_tool_receives_oracle_exec_and_working_directory_surface() {
         let dir = temp_dir("exec-surface");
@@ -727,7 +1515,7 @@ export const inject = ['tools', 'workingDirectory'];
 export function apply(ctx) {
   const legacy = ctx.isolate('workingDirectory');
   legacy.provide('workingDirectory', {
-    ensure(agent) { agent.ctx.fiber.assertActive(); },
+    ensure(agent) { return `isolated:${agent.id}`; },
   });
   ctx.tools.register({
     name: 'surface_write',
@@ -746,7 +1534,7 @@ export function apply(ctx) {
     async execute(args, exec) {
       const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
       const throughLegacy = await legacy.workingDirectory.ensure(exec.agent, exec.signal);
-      if (throughLegacy !== ensured) throw new Error('legacy directory bypassed native agent');
+      if (throughLegacy !== 'isolated:' + exec.agent.id) throw new Error('an isolated provider must win in its own scope');
       const target = nodePath.resolve(ensured, args.filePath);
       await nodeFs.writeFile(target, args.content, 'utf8');
       ctx.emit('fs/observed', { targetKey: target, displayPath: target }, { kind: 'present', version: 'v1' }, exec);
@@ -782,6 +1570,7 @@ export function apply(ctx) {
         let mirror = ToolRegistryMirror::new(registry.clone());
         let mut runtime = Runtime::new();
         let bridge = Arc::new(NodeJsBridge::default());
+        bridge.add_host_service_handler(Arc::new(FixedDirectory(work.to_string_lossy().into_owned())));
         runtime
             .mount(&JsBridgeProvider::new(bridge.clone()))
             .await
@@ -854,7 +1643,7 @@ export function apply(ctx) {
 
         let pipeline_agent = live_agent(&work, "surface-pipeline-agent");
         let admission = registry.resolve_for_agent(&pipeline_agent);
-        let pipeline = registry.execution_pipeline();
+        let pipeline = Arc::new(registry.execution_pipeline());
         let mut input = crate::units::u022b::ToolExecutionInput::root(
             "surface-pipeline-call",
             "surface_write",
@@ -1184,6 +1973,9 @@ export function apply(ctx) {
             "required": ["file_path", "content"]
         });
         let capture = JsToolCapture {
+            has_when: false,
+            guidance: None,
+            root: false,
             callback_id: "tool-cb-1".into(),
             routing_key: None,
             name: "write".into(),
@@ -1191,9 +1983,11 @@ export function apply(ctx) {
             parameters: compiled.as_object().expect("object schema").clone(),
             output_schema: json!({ "type": "object", "additionalProperties": true }),
             timeout_ms: None,
-            defer_loading: None,
+            // Not `true`, so the schema leaves it out.
+            defer_loading: Some(false),
             has_render: true,
             has_presentation_meta: false,
+            answers: Vec::new(),
         };
         let registry = ToolRegistry::new();
         let mirror = ToolRegistryMirror::new(registry.clone());

@@ -15,9 +15,9 @@ pub const PROVIDER_PREFERENCES: [TranslationProvider; 4] = [
     TranslationProvider::DeepseekOfficial,
 ];
 
-/// Provider spellings in the same order as [`PROVIDER_PREFERENCES`].
-pub const PROVIDER_PREFERENCE_NAMES: [&str; 4] =
-    ["bing", "google", "deepseek-account", "deepseek-official"];
+#[path = "validation.rs"]
+mod validation;
+pub use validation::{PROVIDER_PREFERENCE_NAMES, valid_language_preference, valid_provider};
 
 /// JavaScript source text of the language validation expression.
 pub const LANGUAGE_PREFERENCE_PATTERN: &str = r"^(?:auto|[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*)$";
@@ -52,28 +52,6 @@ pub struct CotTranslationSnapshot {
     /// Anonymous endpoints and native paid routes currently eligible for translation.
     #[serde(rename = "availableProviders")]
     pub available_providers: Vec<TranslationProvider>,
-}
-
-/// Exact Rust interpretation of `LANGUAGE_PREFERENCE_PATTERN`.
-pub fn valid_language_preference(value: &str) -> bool {
-    if value == "auto" {
-        return true;
-    }
-    let mut parts = value.split('-');
-    let Some(first) = parts.next() else {
-        return false;
-    };
-    if !(2..=8).contains(&first.len()) || !first.bytes().all(|b| b.is_ascii_alphabetic()) {
-        return false;
-    }
-    parts.all(|part| {
-        (1..=8).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphanumeric())
-    })
-}
-
-/// Whether the string names one explicit preference choice.
-pub fn valid_provider(value: &str) -> bool {
-    PROVIDER_PREFERENCE_NAMES.contains(&value)
 }
 
 /// Parse the exact provider spelling accepted by configuration and drafts.

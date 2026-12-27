@@ -129,6 +129,7 @@ mod tests {
             bytes: 10,
             media_type: ImageMediaType::Png,
             name: None,
+            coordinate_space: None,
             original_dimensions: None,
         }
     }

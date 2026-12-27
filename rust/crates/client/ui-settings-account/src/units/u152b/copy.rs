@@ -37,6 +37,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("en", "noResponse") => {
             Some("Something went wrong. Please check your network connection and try again.")
         }
+        ("en", "openInBrowser") => Some("Open in browser"),
+        ("en", "useOnPhone") => Some("Use on phone"),
         ("en", "onboardingArtworkLocale") => Some("en"),
         ("en", "onboardingBack") => Some("Back"),
         ("en", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -166,6 +168,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("zh", "more") => Some("更多"),
         ("zh", "nav") => Some("账号与余额"),
         ("zh", "noResponse") => Some("操作未完成，可能是网络异常，请检查你的网络状况后重试"),
+        ("zh", "openInBrowser") => Some("在浏览器中打开"),
+        ("zh", "useOnPhone") => Some("在手机上使用"),
         ("zh", "onboardingArtworkLocale") => Some("zh"),
         ("zh", "onboardingBack") => Some("上一步"),
         ("zh", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -289,6 +293,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ja", "noResponse") => {
             Some("問題が発生しました。ネットワーク接続を確認して、もう一度お試しください。")
         }
+        ("ja", "openInBrowser") => Some("ブラウザで開く"),
+        ("ja", "useOnPhone") => Some("スマートフォンで使う"),
         ("ja", "onboardingArtworkLocale") => Some("en"),
         ("ja", "onboardingBack") => Some("戻る"),
         ("ja", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -426,6 +432,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("es", "noResponse") => {
             Some("Algo salió mal. Verifique su conexión de red e inténtelo nuevamente.")
         }
+        ("es", "openInBrowser") => Some("Abrir en el navegador"),
+        ("es", "useOnPhone") => Some("Usar en el teléfono"),
         ("es", "onboardingArtworkLocale") => Some("en"),
         ("es", "onboardingBack") => Some("Atrás"),
         ("es", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -563,6 +571,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("fr", "noResponse") => Some(
             "Quelque chose s'est mal passé. Veuillez vérifier votre connexion réseau et réessayer.",
         ),
+        ("fr", "openInBrowser") => Some("Ouvrir dans le navigateur"),
+        ("fr", "useOnPhone") => Some("Utiliser sur le téléphone"),
         ("fr", "onboardingArtworkLocale") => Some("en"),
         ("fr", "onboardingBack") => Some("Retour"),
         ("fr", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -704,6 +714,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("de", "noResponse") => Some(
             "Etwas ist schief gelaufen. Bitte überprüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
         ),
+        ("de", "openInBrowser") => Some("Im Browser öffnen"),
+        ("de", "useOnPhone") => Some("Auf dem Handy nutzen"),
         ("de", "onboardingArtworkLocale") => Some("en"),
         ("de", "onboardingBack") => Some("Zurück"),
         ("de", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -843,6 +855,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ru", "noResponse") => Some(
             "Что-то пошло не так. Пожалуйста, проверьте сетевое соединение и повторите попытку.",
         ),
+        ("ru", "openInBrowser") => Some("Открыть в браузере"),
+        ("ru", "useOnPhone") => Some("Открыть на телефоне"),
         ("ru", "onboardingArtworkLocale") => Some("en"),
         ("ru", "onboardingBack") => Some("Назад"),
         ("ru", "onboardingBrand") => Some("DeepSeek Harness"),
@@ -978,6 +992,8 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("pt", "noResponse") => {
             Some("Algo deu errado. Verifique sua conexão de rede e tente novamente.")
         }
+        ("pt", "openInBrowser") => Some("Abrir no navegador"),
+        ("pt", "useOnPhone") => Some("Usar no celular"),
         ("pt", "onboardingArtworkLocale") => Some("en"),
         ("pt", "onboardingBack") => Some("Voltar"),
         ("pt", "onboardingBrand") => Some("DeepSeek Harness"),

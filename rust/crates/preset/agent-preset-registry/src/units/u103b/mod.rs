@@ -5,7 +5,7 @@ use dsh_prelude::{
     anyhow::{Result, anyhow, ensure},
     async_trait,
     serde::{Deserialize, Serialize},
-    serde_json::{Value, json},
+    serde_json::{Map, Value, json},
     tokio::sync::watch,
 };
 use std::{
@@ -26,6 +26,16 @@ pub struct Definition {
     pub description: Option<String>,
     pub order: Option<f64>,
     pub plugins: Value,
+}
+
+/// A preset as it is registered, with the rows its current revision runs.
+pub struct RegisteredPreset {
+    pub definition: Definition,
+    /// `None` while the preset starts, and when it failed.
+    pub rows: Option<Vec<Value>>,
+    pub broken: Option<String>,
+    /// The routing key of the revision these rows belong to.
+    pub key: Option<u64>,
 }
 
 fn validate_rows(rows: &Value, at: &str) -> Result<()> {
@@ -85,6 +95,21 @@ pub struct Document {
 pub trait PresetMounter: Send + Sync {
     async fn mount(&self, ctx: &Context, definition: &Definition)
     -> Result<Arc<dyn MountedPreset>>;
+
+    /// A routing key for a preset that is mounted later, with
+    /// [`Self::mount_reserved`]. `None` where a mount has no key of its own.
+    fn reserve(&self) -> Option<u64> {
+        None
+    }
+
+    async fn mount_reserved(
+        &self,
+        ctx: &Context,
+        definition: &Definition,
+        _key: u64,
+    ) -> Result<Arc<dyn MountedPreset>> {
+        self.mount(ctx, definition).await
+    }
 }
 
 #[async_trait]
@@ -113,6 +138,26 @@ pub trait MountedPreset: Send + Sync {
     fn leaked_services(&self) -> Vec<String> {
         Vec::new()
     }
+
+    /// Rows of this revision that run now, without groups.
+    fn modules(&self) -> Vec<composition::ActiveCompositionModule> {
+        Vec::new()
+    }
+
+    /// The rows of this revision with their current options, without groups.
+    fn rows(&self) -> Vec<Value> {
+        Vec::new()
+    }
+
+    /// Set options of the row `id` while this revision runs; `null` clears one.
+    async fn update_row(&self, id: &str, _options: &Map<String, Value>) -> Result<()> {
+        Err(anyhow!("row {id} of this preset cannot be changed"))
+    }
+
+    /// The plugin worker ended and a new one has the app's own rows. Mount the
+    /// rows of this revision that ran in it again, under the same routing key,
+    /// so that the chats bound to this revision have them back.
+    async fn worker_restarted(&self) {}
 }
 
 #[derive(Default)]
@@ -246,12 +291,15 @@ enum Activation {
 
 struct Entry {
     definition: Definition,
-    activation: watch::Receiver<Option<Activation>>,
+    /// Its place in the order the presets were declared or registered in.
+    place: u64,
+    /// Replaced when a broken preset is tried again.
+    activation: Mutex<watch::Receiver<Option<Activation>>>,
 }
 
 impl Entry {
     async fn activated(&self) -> Activation {
-        let mut activation = self.activation.clone();
+        let mut activation = self.activation.lock().unwrap().clone();
         let result = activation.wait_for(Option::is_some).await;
         match result {
             Ok(state) => state.clone().expect("ready preset"),
@@ -274,22 +322,32 @@ impl Entry {
     }
 }
 
+/// A preset whose rows start later. Its document can be read.
+struct Declared {
+    definition: Definition,
+    /// The key its revision is going to have, for a plugin that asks before.
+    key: Option<u64>,
+    place: u64,
+}
+
 struct ScopeBinding {
     _lease: Arc<Lease>,
 }
 
-/// Oracle configuration contract for the canonical registry. `default` is
-/// required deployment composition; `selectedDefault` is volatile user state.
+/// The deployment may omit a default (headless session adoption). A volatile
+/// user selection takes precedence until it is cleared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentPresetRegistryConfig {
-    pub default: String,
+    pub default: Option<String>,
     pub selected_default: Option<String>,
 }
 
 pub struct AgentPresetRegistry {
     mounter: Arc<dyn PresetMounter>,
     entries: Mutex<BTreeMap<String, Arc<Entry>>>,
-    deployment_default: String,
+    declared: Mutex<BTreeMap<String, Declared>>,
+    next_place: AtomicU64,
+    deployment_default: Option<String>,
     selected_default: Mutex<Option<String>>,
     next_generation: AtomicU64,
     /// semantic parent generation keyed by the bound scope's Cordis key.
@@ -306,11 +364,20 @@ impl AgentPresetRegistry {
         deployment_default: String,
         selected: Option<String>,
     ) -> Self {
+        Self::from_config(mounter, AgentPresetRegistryConfig {
+            default: Some(deployment_default),
+            selected_default: selected,
+        })
+    }
+
+    pub fn from_config(mounter: Arc<dyn PresetMounter>, config: AgentPresetRegistryConfig) -> Self {
         Self {
             mounter,
             entries: Mutex::default(),
-            deployment_default,
-            selected_default: Mutex::new(selected),
+            declared: Mutex::default(),
+            next_place: AtomicU64::new(0),
+            deployment_default: config.default,
+            selected_default: Mutex::new(config.selected_default),
             next_generation: AtomicU64::new(1),
             scope_parents: Mutex::new(HashMap::new()),
             scope_bindings: Mutex::new(HashMap::new()),
@@ -320,20 +387,22 @@ impl AgentPresetRegistry {
         }
     }
 
-    pub fn from_config(mounter: Arc<dyn PresetMounter>, config: AgentPresetRegistryConfig) -> Self {
-        Self::new(mounter, config.default, config.selected_default)
-    }
-
     pub fn set_default(&self, selection: Option<String>) {
         *self.selected_default.lock().unwrap() = selection;
     }
 
-    pub fn default_id(&self) -> String {
+    pub fn default_id(&self) -> Option<String> {
         self.selected_default
             .lock()
             .unwrap()
             .clone()
-            .unwrap_or_else(|| self.deployment_default.clone())
+            .or_else(|| self.deployment_default.clone())
+    }
+
+    fn requested_id(&self, requested: Option<&str>) -> Result<String> {
+        requested.map(str::to_owned).or_else(|| self.default_id()).ok_or_else(|| {
+            anyhow!("agent-preset/no-default: No default agent preset is configured. Specify a preset or configure `default`.")
+        })
     }
 
     fn get(&self, id: &str) -> Result<Arc<Entry>> {
@@ -345,19 +414,58 @@ impl AgentPresetRegistry {
             .ok_or_else(|| anyhow!("Unknown agent preset: {id}"))
     }
 
+    fn take_place(&self) -> u64 {
+        self.next_place.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Let the document of a preset be read before the preset is registered.
+    pub fn declare(&self, definition: Definition) {
+        self.declared.lock().unwrap().insert(definition.id.clone(), Declared { definition, key: None, place: self.take_place() });
+    }
+
+    /// Declare a preset whose scope can be leased before it is registered.
+    /// Returns its key, or `None` when another preset has the id.
+    fn reserve(&self, definition: &Definition) -> Option<u64> {
+        let entries = self.entries.lock().unwrap();
+        let mut declared = self.declared.lock().unwrap();
+        if entries.contains_key(&definition.id) || declared.contains_key(&definition.id) {
+            return None;
+        }
+        let key = self.mounter.reserve()?;
+        declared.insert(definition.id.clone(), Declared { definition: definition.clone(), key: Some(key), place: self.take_place() });
+        Some(key)
+    }
+
+    fn withdraw_reserved(&self, id: &str, key: u64) {
+        let mut declared = self.declared.lock().unwrap();
+        if declared.get(id).is_some_and(|preset| preset.key == Some(key)) {
+            declared.remove(id);
+        }
+    }
+
+    /// Forget a declared preset that is not going to be registered.
+    pub fn withdraw(&self, id: &str) {
+        self.declared.lock().unwrap().remove(id);
+    }
+
+    fn definition(&self, id: &str) -> Option<Definition> {
+        let registered = self.entries.lock().unwrap().get(id).map(|entry| entry.definition.clone());
+        registered.or_else(|| self.declared.lock().unwrap().get(id).map(|preset| preset.definition.clone()))
+    }
+
     pub async fn register(self: &Arc<Self>, ctx: &Context, definition: Definition) -> Result<()> {
         let id = definition.id.clone();
         ensure!(!id.trim().is_empty(), "Preset id must not be empty");
         let (ready, activation) = watch::channel(None);
-        let entry = Arc::new(Entry {
-            definition,
-            activation,
-        });
-        {
+        let (entry, reserved) = {
             let mut entries = self.entries.lock().unwrap();
             ensure!(!entries.contains_key(&id), "Duplicate agent preset: {id}");
+            let declared = self.declared.lock().unwrap().remove(&id);
+            let (key, place) = declared.map_or_else(|| (None, self.take_place()), |preset| (preset.key, preset.place));
+            let entry = Arc::new(Entry { definition, place, activation: Mutex::new(activation) });
             entries.insert(id.clone(), entry.clone());
-        }
+            (entry, key)
+        };
         let registry = self.clone();
         let effect_entry = entry.clone();
         let effect_id = id.clone();
@@ -370,11 +478,40 @@ impl AgentPresetRegistry {
             self.remove(&id, &entry);
             return Err(error.into());
         }
-        let activation = match validate_rows(&entry.definition.plugins, "") {
-            Ok(()) => self.mounter.mount(ctx, &entry.definition).await,
+        ready.send_replace(Some(self.mount(ctx, &entry.definition, reserved).await));
+        Ok(())
+    }
+
+    /// The plugin worker ended and a new one has the app's own rows. The
+    /// presets run their rows in it again, and those that could not start,
+    /// as when the worker ended while the app started, get another try.
+    pub async fn worker_restarted(self: &Arc<Self>, ctx: &Context) {
+        let mut revisions: Vec<_> = self.revisions_by_key.lock().unwrap().values().cloned().collect();
+        revisions.sort_by_key(|revision| revision.key);
+        for revision in revisions {
+            revision.mount.worker_restarted().await;
+        }
+        let entries: Vec<_> = self.entries.lock().unwrap().values().cloned().collect();
+        for entry in entries {
+            if !matches!(entry.activated().await, Activation::Broken(_)) {
+                continue;
+            }
+            let (ready, activation) = watch::channel(None);
+            *entry.activation.lock().unwrap() = activation;
+            ready.send_replace(Some(self.mount(ctx, &entry.definition, None).await));
+        }
+    }
+
+    async fn mount(self: &Arc<Self>, ctx: &Context, definition: &Definition, reserved: Option<u64>) -> Activation {
+        let id = definition.id.clone();
+        let activation = match validate_rows(&definition.plugins, "") {
+            Ok(()) => match reserved {
+                Some(key) => self.mounter.mount_reserved(ctx, definition, key).await,
+                None => self.mounter.mount(ctx, definition).await,
+            },
             Err(error) => Err(error),
         };
-        ready.send_replace(Some(match activation {
+        match activation {
             Ok(mount) => {
                 let leaked = mount.leaked_services();
                 if leaked.is_empty() {
@@ -404,8 +541,7 @@ impl AgentPresetRegistry {
                 dsh_prelude::tracing::warn!(preset = %id, %error, "agent preset activation failed");
                 Activation::Broken(error.to_string())
             }
-        }));
-        Ok(())
+        }
     }
 
     fn remove(&self, id: &str, entry: &Arc<Entry>) {
@@ -419,20 +555,44 @@ impl AgentPresetRegistry {
     }
 
     pub fn document(&self, id: &str) -> Result<Document> {
-        let entry = self.get(id)?;
-        let Definition {
-            id,
-            name,
-            description,
-            plugins,
-            ..
-        } = &entry.definition;
-        Ok(Document {
-            agent_preset: id.clone(),
-            name: name.clone(),
-            description: description.clone(),
-            content: stringify_entry_yaml(plugins),
-        })
+        let Definition { id, name, description, plugins, .. } =
+            self.definition(id).ok_or_else(|| anyhow!("Unknown agent preset: {id}"))?;
+        Ok(Document { content: stringify_preset_yaml(&plugins), agent_preset: id, name, description })
+    }
+
+    /// The plugin rows `id` declares, in composition order and without groups.
+    /// A row whose `disabled` is an expression counts as `conditional`.
+    pub fn composition_rows(&self, id: &str) -> Vec<Value> {
+        fn flatten(rows: &Value, outer: &Value, found: &mut Vec<Value>) {
+            for row in rows.as_array().into_iter().flatten() {
+                let condition = row["disabled"].get("__jsExpr");
+                let disabled = !matches!(&row["disabled"], Value::Null | Value::Bool(false))
+                    && row["disabled"] != 0
+                    && row["disabled"] != "";
+                let enabled = if outer == false || (disabled && condition.is_none()) {
+                    json!(false)
+                } else if condition.is_some() {
+                    json!("conditional")
+                } else {
+                    outer.clone()
+                };
+                if row["group"] == true {
+                    flatten(&row["config"], &enabled, found);
+                    continue;
+                }
+                let id = row["id"].as_str().filter(|id| !id.is_empty());
+                let mut entry = json!({ "entryId": id, "moduleName": row["name"], "enabled": enabled });
+                if let Some(condition) = condition {
+                    entry["condition"] = condition.clone();
+                }
+                found.push(entry);
+            }
+        }
+        let mut found = Vec::new();
+        if let Ok(entry) = self.get(id) {
+            flatten(&entry.definition.plugins, &json!(true), &mut found);
+        }
+        found
     }
 
     pub async fn roster(&self) -> Vec<RosterRow> {
@@ -452,7 +612,7 @@ impl AgentPresetRegistry {
                 description: description.clone(),
                 order: *order,
                 broken: entry.diagnostic().await,
-                is_default: id == &default_id,
+                is_default: default_id.as_ref() == Some(id),
             }
         }))
         .await;
@@ -471,9 +631,7 @@ impl AgentPresetRegistry {
         requested: Option<&str>,
         agent: &Context,
     ) -> Result<String> {
-        let id = requested
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.default_id());
+        let id = self.requested_id(requested)?;
         let entry = self.get(&id)?;
         let revision = match entry.activated().await {
             Activation::Ready(revision) => revision,
@@ -665,9 +823,10 @@ impl AgentPresetRegistry {
     /// returned lease releases and collects it even when its declaration was
     /// removed while the read was in flight.
     pub async fn acquire_scope(&self, requested: Option<&str>) -> Result<PresetScopeLease> {
-        let id = requested
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.default_id());
+        let id = self.requested_id(requested)?;
+        if let Some(key) = self.reserved_key(&id) {
+            return Ok(PresetScopeLease { id, key, lease: None });
+        }
         let entry = self.get(&id)?;
         let revision = match entry.activated().await {
             Activation::Ready(revision) => revision,
@@ -676,7 +835,11 @@ impl AgentPresetRegistry {
             }
         };
         let lease = Lease::new(revision).ok_or_else(|| anyhow!("Agent preset {id} was removed"))?;
-        Ok(PresetScopeLease { id, lease })
+        Ok(PresetScopeLease { id, key: lease.revision.key, lease: Some(lease) })
+    }
+
+    fn reserved_key(&self, id: &str) -> Option<u64> {
+        self.declared.lock().unwrap().get(id).and_then(|preset| preset.key)
     }
 
     /// Remote `agentPresets/list` projection payload.
@@ -711,7 +874,7 @@ impl AgentPresetRegistry {
         crate::units::u103b::types::AgentPresetRemoteError,
     > {
         use crate::units::u103b::types::{AgentPresetDocument, AgentPresetRemoteError};
-        if !self.entries.lock().unwrap().contains_key(id) {
+        if self.definition(id).is_none() {
             return Err(AgentPresetRemoteError::not_found(id, &self.available_ids()));
         }
         let document = self
@@ -734,22 +897,25 @@ impl AgentPresetRegistry {
     /// Resolve the effective id and report declaration health, as the remote
     /// resolution path does before session creation.
     pub async fn resolve(&self, requested: Option<&str>) -> Result<RosterRow> {
-        let id = requested
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.default_id());
-        let entry = self.get(&id)?;
-        let definition = entry.definition.clone();
+        let id = self.requested_id(requested)?;
+        let (definition, broken) = match self.reserved_key(&id).and_then(|_| self.definition(&id)) {
+            Some(definition) => (definition, None),
+            None => {
+                let entry = self.get(&id)?;
+                (entry.definition.clone(), entry.diagnostic().await)
+            }
+        };
         Ok(RosterRow {
             id: definition.id,
             name: definition.name,
             description: definition.description,
             order: definition.order,
-            broken: entry.diagnostic().await,
-            is_default: id == self.default_id(),
+            broken,
+            is_default: self.default_id().as_ref() == Some(&id),
         })
     }
 
-    /// Serialized blank-session selection with exact generation comparison,
+    /// Serialized preset selection with exact generation comparison,
     /// durable append, and tool-schema invalidation on recomposition.
     pub async fn select(
         self: &Arc<Self>,
@@ -803,9 +969,7 @@ impl AgentPresetRegistry {
         requested: Option<&str>,
         scope_key: u64,
     ) -> Result<String> {
-        let id = requested
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.default_id());
+        let id = self.requested_id(requested)?;
         let entry = self.get(&id)?;
         let revision = match entry.activated().await {
             Activation::Ready(revision) => revision,
@@ -854,6 +1018,55 @@ impl AgentPresetRegistry {
             .map(|revision| revision.preset_id.clone())
     }
 
+    /// Every preset, also one that has failed or that starts later, in the
+    /// order they were declared or registered in.
+    pub fn registered(&self) -> Vec<RegisteredPreset> {
+        let entries = self.entries.lock().unwrap();
+        let declared = self.declared.lock().unwrap();
+        let registered = entries
+            .values()
+            .map(|entry| {
+                let activation = entry.activation.lock().unwrap().borrow().clone();
+                let (rows, broken, key) = match activation {
+                    Some(Activation::Ready(revision)) => (Some(revision.mount.rows()), None, Some(revision.key)),
+                    Some(Activation::Broken(error)) => (None, Some(error), None),
+                    None => (None, None, None),
+                };
+                (entry.place, RegisteredPreset { definition: entry.definition.clone(), rows, broken, key })
+            });
+        let starting = declared.values().map(|preset| {
+            (preset.place, RegisteredPreset { definition: preset.definition.clone(), rows: None, broken: None, key: None })
+        });
+        let mut all: Vec<_> = registered.chain(starting).collect();
+        all.sort_by_key(|(place, _)| *place);
+        all.into_iter().map(|(_, preset)| preset).collect()
+    }
+
+    /// Set options of one running row of the preset `id`. The preset's
+    /// definition stays, so the next registration starts from it again.
+    pub async fn update_row(&self, id: &str, row: &str, options: &Map<String, Value>) -> Result<()> {
+        match self.get(id)?.activated().await {
+            Activation::Ready(revision) => revision.mount.update_row(row, options).await,
+            Activation::Broken(error) => Err(anyhow!(error)),
+        }
+    }
+
+    /// The revision an execution scope is composed from, or every one still held.
+    pub fn inspect_compositions(&self, scope_key: Option<u64>) -> Vec<AgentPresetInspection> {
+        let joined = scope_key.map(|scope| self.generation_key_for_scope(scope));
+        let mut revisions: Vec<_> = self.revisions_by_key.lock().unwrap().values().cloned().collect();
+        revisions.sort_by_key(|revision| revision.key);
+        revisions
+            .iter()
+            .filter(|revision| joined.is_none_or(|key| key == Some(revision.key)))
+            .map(|revision| AgentPresetInspection {
+                id: revision.preset_id.clone(),
+                modules: revision.mount.modules(),
+                leaked_services: revision.mount.leaked_services(),
+            })
+            .collect()
+    }
+
     /// Type-erased exact service lookup for an external execution scope.
     pub fn service_for_scope(
         &self,
@@ -896,6 +1109,40 @@ impl AgentPresetRegistry {
         Ok(Some(preset))
     }
 
+    /// Rebind an external child scope that already joined a preset to the
+    /// exact revision its parent retains. A native agent joins a preset when
+    /// it is created, while a plugin may later join it to its parent's
+    /// revision. Returns the parent's preset id, or `None` when the parent is
+    /// not composed (the child keeps its binding).
+    pub async fn rejoin_from_external(
+        self: &Arc<Self>,
+        child_scope_key: u64,
+        parent_scope_key: u64,
+    ) -> Result<Option<String>> {
+        if child_scope_key == parent_scope_key {
+            return Err(anyhow!("A scope cannot inherit its own agent preset"));
+        }
+        let Some(key) = self.generation_key_for_scope(parent_scope_key) else {
+            return Ok(None);
+        };
+        let revision = self.revision_by_key(key)?;
+        let preset = revision.preset_id.clone();
+        if self.generation_key_for_scope(child_scope_key) == Some(key) {
+            return Ok(Some(preset));
+        }
+        let lease = Lease::inherited(revision)
+            .ok_or_else(|| anyhow!("The inherited agent-preset revision is unavailable"))?;
+        self.release_external_scope(child_scope_key).await;
+        self.install_external_binding(child_scope_key, lease);
+        if let Some(plane) = self.event_plane.lock().unwrap().clone() {
+            let event = plane.event::<ToolsChangeNotice>("tools/change");
+            if let Err(error) = event.emit(&ToolsChangeNotice) {
+                dsh_prelude::tracing::warn!(%error, "tools/change listener failed during preset rejoin");
+            }
+        }
+        Ok(Some(preset))
+    }
+
     async fn release_external_scope(&self, scope_key: u64) {
         let binding = self.scope_bindings.lock().unwrap().remove(&scope_key);
         self.scope_parents.lock().unwrap().remove(&scope_key);
@@ -904,7 +1151,8 @@ impl AgentPresetRegistry {
         }
     }
 
-    /// Serialized blank-session selection for an external execution scope.
+    /// Legacy compatibility path for callers with a turn count and no event log.
+    /// Native Agent resolvers use `select_with_facts` for exact log commitment.
     /// `append` commits the durable session event and is invoked only after
     /// recomposition succeeds.
     pub async fn select_external<Fut>(
@@ -914,6 +1162,32 @@ impl AgentPresetRegistry {
         open_turn_start_seq: Option<u64>,
         last_turn: u64,
         recorded_agent_preset: Option<String>,
+        requested: &str,
+        append: impl FnOnce(&'static str, Value) -> Fut,
+    ) -> std::result::Result<String, crate::units::u103b::types::AgentPresetRemoteError>
+    where
+        Fut: std::future::Future<Output = Result<()>>,
+    {
+        self.select_with_facts(
+            session_id,
+            scope_key,
+            || {
+                let locked = open_turn_start_seq.is_some()
+                    || (last_turn > 0 && recorded_agent_preset.is_some());
+                (locked, recorded_agent_preset)
+            },
+            requested,
+            append,
+        ).await
+    }
+
+    /// Query live commitment and the current preset inside the switch queue,
+    /// after any earlier selection finished appending its record.
+    pub async fn select_with_facts<Fut>(
+        self: &Arc<Self>,
+        session_id: &str,
+        scope_key: u64,
+        facts: impl FnOnce() -> (bool, Option<String>),
         requested: &str,
         append: impl FnOnce(&'static str, Value) -> Fut,
     ) -> std::result::Result<String, crate::units::u103b::types::AgentPresetRemoteError>
@@ -934,7 +1208,8 @@ impl AgentPresetRegistry {
             session_id: session_id.to_owned(),
             lock: lock.clone(),
         };
-        if open_turn_start_seq.is_some() || last_turn > 0 {
+        let (locked, recorded_agent_preset) = facts();
+        if locked {
             return Err(AgentPresetRemoteError::locked(session_id, requested));
         }
         let current_key = self.generation_key_for_scope(scope_key);
@@ -949,7 +1224,7 @@ impl AgentPresetRegistry {
             && recorded_agent_preset.as_deref() == Some(requested);
         let target_key = match self.acquire_scope(Some(requested)).await {
             Ok(lease) => {
-                let key = lease.lease.revision.key;
+                let key = lease.generation_key();
                 lease.close().await;
                 key
             }
@@ -1062,7 +1337,7 @@ impl Drop for SelectionLockCleanup {
     }
 }
 
-/// Session facts needed by blank-session selection through an external
+/// Session facts needed by preset selection through an external
 /// execution scope. This is the production remote boundary: unlike
 /// [`AgentPresetAgent`], it does not require the core Agent to own a Cordis
 /// `Context` object.
@@ -1070,9 +1345,7 @@ impl Drop for SelectionLockCleanup {
 pub trait AgentPresetSelectionAgent: Send + Sync {
     fn session_id(&self) -> String;
     fn scope_key(&self) -> u64;
-    fn open_turn_start_seq(&self) -> Option<u64>;
-    fn last_turn(&self) -> u64;
-    fn recorded_agent_preset(&self) -> Option<String>;
+    fn selection_facts(&self) -> (bool, Option<String>);
     async fn append_event(&self, kind: &str, data: Value) -> Result<()>;
 }
 
@@ -1100,7 +1373,9 @@ pub struct ToolsChangeNotice;
 /// consumer of a retired generation.
 pub struct PresetScopeLease {
     id: String,
-    lease: Arc<Lease>,
+    key: u64,
+    /// `None` for a preset that is going to be registered under `key`.
+    lease: Option<Arc<Lease>>,
 }
 
 impl PresetScopeLease {
@@ -1109,11 +1384,13 @@ impl PresetScopeLease {
     }
 
     pub fn generation_key(&self) -> u64 {
-        self.lease.revision.key
+        self.key
     }
 
     pub async fn close(self) {
-        self.lease.close().await;
+        if let Some(lease) = self.lease {
+            lease.close().await;
+        }
     }
 }
 
@@ -1131,6 +1408,39 @@ pub struct SessionEventNotice {
 
 pub struct RegistryPlugin(pub Arc<AgentPresetRegistry>);
 
+/// Registers presets that bridged JS plugins pass to `ctx.agentPresets.register`.
+struct JsPresetMirror(Arc<AgentPresetRegistry>);
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsAgentPresetMirror for JsPresetMirror {
+    async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> Result<()> {
+        let definition: Definition = dsh_prelude::serde_json::from_value(definition.clone())
+            .map_err(|error| anyhow!("invalid agent preset definition: {error}"))?;
+        // A JS plugin applies in boot order, before rows of later groups
+        // provide the agent-level services a preset composes; native preset
+        // rows wait for a settled host, and so does this registration. The
+        // plugin can lease the preset's scope meanwhile.
+        match ctx.get_str::<dsh_cordis::HostSettled>(dsh_cordis::HOST_SETTLED_SERVICE_KEY) {
+            Some(settled) if !settled.is_settled() => {
+                let registry = self.0.clone();
+                if let Some(key) = registry.reserve(&definition) {
+                    let (registry, id) = (registry.clone(), definition.id.clone());
+                    ctx.effect(move || async move { registry.withdraw_reserved(&id, key) })?;
+                }
+                let ctx = ctx.clone();
+                dsh_prelude::tokio::spawn(async move {
+                    settled.wait().await;
+                    if let Err(error) = registry.register(&ctx, definition).await {
+                        dsh_prelude::tracing::warn!(%error, "deferred agent preset registration failed");
+                    }
+                });
+                Ok(())
+            }
+            _ => self.0.register(ctx, definition).await,
+        }
+    }
+}
+
 #[async_trait]
 impl Plugin for RegistryPlugin {
     fn name(&self) -> &'static str {
@@ -1139,6 +1449,24 @@ impl Plugin for RegistryPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide(SERVICE, self.0.clone())?;
+        // `agentPresets.defaultId` is a synchronous getter; every worker
+        // activation scope carries the default current when it is read.
+        let registry = Arc::downgrade(&self.0);
+        ctx.provide(
+            "agentPresetDefaultId",
+            Arc::new(dsh_cordis::js_bridge::JsServiceSource(Box::new(move || {
+                registry
+                    .upgrade()
+                    .and_then(|registry| registry.default_id())
+                    .map_or(Value::Null, Value::String)
+            }))),
+        )?;
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_AGENT_PRESET_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsAgentPresetMirrorService(Arc::new(
+                JsPresetMirror(self.0.clone()),
+            ))),
+        )?;
 
         // Durable projection registration is an activation effect. Keeping the
         // handle inside the effect preserves the oracle's unregister-without-
@@ -1149,7 +1477,10 @@ impl Plugin for RegistryPlugin {
         ) {
             let mut handle = projections
                 .register(Arc::new(crate::units::u103b::types::AgentPresetProjection))?;
+            let mut selectable = projections
+                .register(Arc::new(crate::units::u103b::types::AgentPresetSelectableProjection))?;
             ctx.effect(move || async move {
+                selectable.dispose();
                 handle.dispose();
             })?;
         }
@@ -1239,7 +1570,7 @@ pub use display::{
 /// state owner or retention ledger.
 pub type Registry = AgentPresetRegistry;
 
-pub use dsh_cordis::js_bridge::stringify_entry_yaml;
+use dsh_cordis::js_bridge::stringify_preset_yaml;
 
 /// Event payload appended when a blank session selects a preset.
 pub fn selection_event_data(agent_preset: &str) -> Value {
@@ -1424,6 +1755,34 @@ mod tests {
     }
 
     #[dsh_prelude::tokio::test]
+    async fn composition_rows_are_flat_and_inherit_their_groups_state() {
+        let (registry, contexts, _runtime, _disposed) = registry().await;
+        let host = contexts.lock().unwrap()[0].clone();
+        let mut rows = definition("rows", None);
+        rows.plugins = json!([
+            { "id": "one", "name": "tool" },
+            { "name": "off", "disabled": true },
+            { "id": "group", "name": "group", "group": true, "disabled": { "__jsExpr": "!env.X" }, "config": [
+                { "id": "maybe", "name": "inner" },
+                { "id": "never", "name": "inner", "disabled": 1 },
+            ] },
+            { "id": "asks", "name": "tool", "disabled": { "__jsExpr": "env.Y" } },
+        ]);
+        registry.register(&host, rows).await.unwrap();
+        assert_eq!(
+            json!(registry.composition_rows("rows")),
+            json!([
+                { "entryId": "one", "moduleName": "tool", "enabled": true },
+                { "entryId": null, "moduleName": "off", "enabled": false },
+                { "entryId": "maybe", "moduleName": "inner", "enabled": "conditional" },
+                { "entryId": "never", "moduleName": "inner", "enabled": false },
+                { "entryId": "asks", "moduleName": "tool", "enabled": "conditional", "condition": "env.Y" },
+            ])
+        );
+        assert!(registry.composition_rows("none").is_empty());
+    }
+
+    #[dsh_prelude::tokio::test]
     async fn roster_sorting_and_duplicate_rejection_match_the_oracle() {
         let (registry, _contexts, runtime, _disposed) = registry().await;
         let ids = registry
@@ -1440,6 +1799,14 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("Duplicate agent preset: a"));
+        // Plugins see them in the order they were declared or registered in.
+        registry.declare(definition("later", None));
+        registry.register(&host, definition("b", None)).await.unwrap();
+        for _ in 0..2 {
+            let ids: Vec<_> = registry.registered().into_iter().map(|preset| preset.definition.id).collect();
+            assert_eq!(ids, ["z", "standard", "a", "later", "b"]);
+            let _ = registry.register(&host, definition("later", None)).await;
+        }
         runtime.shutdown().await;
     }
 
@@ -1472,6 +1839,64 @@ mod tests {
         );
         runtime.shutdown().await;
         assert!(disposed.load(AtomicOrdering::Relaxed) >= 1);
+    }
+
+    /// Mounts nothing while the plugin worker is gone.
+    #[derive(Default)]
+    struct WorkerMounter {
+        gone: std::sync::atomic::AtomicBool,
+        restarted: Arc<AtomicUsize>,
+    }
+
+    struct WorkerMount(Arc<AtomicUsize>);
+
+    #[async_trait]
+    impl PresetMounter for WorkerMounter {
+        async fn mount(&self, _: &Context, _: &Definition) -> Result<Arc<dyn MountedPreset>> {
+            dsh_prelude::anyhow::ensure!(!self.gone.load(AtomicOrdering::Relaxed), "the worker is gone");
+            Ok(Arc::new(WorkerMount(self.restarted.clone())))
+        }
+    }
+
+    #[async_trait]
+    impl MountedPreset for WorkerMount {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        fn bind(&self, _: &Context) -> Result<()> {
+            Ok(())
+        }
+
+        async fn dispose(&self) {}
+
+        async fn worker_restarted(&self) {
+            self.0.fetch_add(1, AtomicOrdering::Relaxed);
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_new_worker_brings_back_every_preset() {
+        let (runtime, contexts) = runtime_contexts().await;
+        let (host, open, new) = {
+            let contexts = contexts.lock().unwrap();
+            (contexts[0].clone(), contexts[1].clone(), contexts[0].clone())
+        };
+        let mounter = Arc::new(WorkerMounter::default());
+        let registry = Arc::new(AgentPresetRegistry::new(mounter.clone(), "standard".into(), None));
+        registry.register(&host, definition("standard", None)).await.unwrap();
+        registry.bind(None, &open).await.unwrap();
+        let revision = registry.generation_key_of(&open);
+        mounter.gone.store(true, AtomicOrdering::Relaxed);
+        registry.register(&host, definition("late", None)).await.unwrap();
+        assert!(registry.bind(Some("late"), &new).await.is_err());
+
+        mounter.gone.store(false, AtomicOrdering::Relaxed);
+        registry.worker_restarted(&host).await;
+        assert_eq!(mounter.restarted.load(AtomicOrdering::Relaxed), 1, "the one that ran");
+        assert_eq!(registry.generation_key_of(&open), revision, "the open chat keeps its revision");
+        assert_eq!(registry.bind(Some("late"), &new).await.unwrap(), "late");
+        runtime.shutdown().await;
     }
 
     #[dsh_prelude::tokio::test]

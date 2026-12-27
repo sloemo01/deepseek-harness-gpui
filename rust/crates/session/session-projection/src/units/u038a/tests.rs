@@ -31,7 +31,7 @@ impl MemorySession {
             kind: kind.to_owned(),
             seq: events.len() as u64,
             time: events.len() as i64,
-            data,
+            data: data.into(),
             surface_op: None,
         };
         events.push(event.clone());
@@ -83,7 +83,7 @@ impl SessionProjection for MarksUnit {
     }
     fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
         if event.kind == "test/mark" {
-            event.data.clone()
+            event.data.clone().into()
         } else {
             state.clone()
         }
@@ -156,7 +156,7 @@ impl SessionProjection for QuietMarksUnit {
     }
     fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
         if event.kind == "test/mark" {
-            event.data.clone()
+            event.data.clone().into()
         } else {
             state.clone()
         }
@@ -181,7 +181,7 @@ fn ev(kind: &str, seq: u64, data: Value) -> ProjectionEvent {
         kind: kind.to_owned(),
         seq,
         time: seq as i64,
-        data,
+        data: data.into(),
         surface_op: None,
     }
 }
@@ -285,6 +285,32 @@ fn notifies_on_event_changed_once_per_event_with_every_changed_key() {
     assert_eq!(hits[0].0.len(), 1);
     assert_eq!(hits[0].0[0].0, "test/marks");
     assert_eq!(hits[0].1, 0);
+}
+
+/// A page that follows the changes hears every value of a Session with the
+/// first event it hears of it, also of a stored one, and only once.
+#[test]
+fn the_first_event_of_a_session_brings_every_value() {
+    let registry = registry();
+    let _marks = registry.register(Arc::new(MarksUnit)).unwrap();
+    let hits = Arc::new(StdMutex::new(Vec::<(String, u64)>::new()));
+    let sink = hits.clone();
+    registry.on_event_changed(move |session, changes, seq| {
+        assert_eq!(changes.len(), 1);
+        sink.lock().unwrap().push((session.to_owned(), seq));
+    });
+    let fresh = MemorySession::new("fresh");
+    registry.notify_session_created(&fresh);
+    let stored = MemorySession::new("stored");
+    stored.push("test/mark", json!({ "marks": ["y"] }));
+    stored.push("turn/start", json!({}));
+    for session in [&fresh, &stored] {
+        for _ in 0..2 {
+            let event = session.push("turn/start", json!({}));
+            registry.drive(session, &event).unwrap();
+        }
+    }
+    assert_eq!(*hits.lock().unwrap(), [("fresh".to_owned(), 0), ("stored".to_owned(), 2)]);
 }
 
 #[test]
@@ -634,6 +660,21 @@ fn cached_snapshot_reflects_only_materialized_cells() {
 }
 
 #[test]
+fn folded_snapshot_answers_only_when_every_unit_reached_the_last_event() {
+    let registry = registry();
+    let _marks = registry.register(Arc::new(MarksUnit)).unwrap();
+    let session = MemorySession::new("s1");
+    session.push("test/mark", json!({ "marks": ["a"] }));
+    assert!(registry.folded_snapshot(&session).unwrap().is_none());
+
+    let read = registry.snapshot(&session, None).unwrap();
+    assert_eq!(registry.folded_snapshot(&session).unwrap(), Some(read));
+
+    session.push("test/mark", json!({ "marks": ["b"] }));
+    assert!(registry.folded_snapshot(&session).unwrap().is_none());
+}
+
+#[test]
 fn checkpoint_includes_released_predecessor_cells_but_restore_omits_them() {
     let registry = registry();
     let session = MemorySession::new("s1");
@@ -693,4 +734,61 @@ fn listeners_unsubscribe_by_token() {
 fn cursor_before_zero_is_minus_one() {
     assert_eq!(cursor_before(0), -1);
     assert_eq!(cursor_before(5), 4);
+}
+
+/// A Session whose reads count the events they copy.
+struct CountingSession {
+    events: Vec<ProjectionEvent>,
+    copied: std::sync::atomic::AtomicUsize,
+}
+
+impl CountingSession {
+    fn new(length: u64) -> Self {
+        Self {
+            events: (0..length)
+                .map(|seq| ProjectionEvent {
+                    kind: "test/mark".into(),
+                    seq,
+                    time: seq as i64,
+                    data: json!({ "marks": [seq] }).into(),
+                    surface_op: None,
+                })
+                .collect(),
+            copied: Default::default(),
+        }
+    }
+}
+
+impl ProjectionSession for CountingSession {
+    fn token(&self) -> u64 {
+        7
+    }
+    fn header(&self) -> Value {
+        Value::Null
+    }
+    fn inherited_event_count(&self) -> u64 {
+        0
+    }
+    fn seq(&self) -> u64 {
+        self.events.len() as u64
+    }
+    fn events_in(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
+        let end = end.min(self.seq()) as usize;
+        let events = self.events[(start as usize).min(end)..end].to_vec();
+        self.copied
+            .fetch_add(events.len(), std::sync::atomic::Ordering::SeqCst);
+        events
+    }
+}
+
+/// A list row read again after a long conversation catches up in one pass.
+#[test]
+fn a_fold_that_is_behind_copies_each_missed_event_once() {
+    let registry = SessionProjectionRegistry::new();
+    registry.register_projection(Arc::new(MarksUnit)).unwrap();
+    registry.snapshot(&CountingSession::new(1), None);
+    let grown = CountingSession::new(1_000);
+    let snapshot = registry.snapshot(&grown, None);
+    assert_eq!(snapshot.as_of_seq, 999);
+    assert_eq!(grown.copied.into_inner(), 999);
 }

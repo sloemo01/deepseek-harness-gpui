@@ -22,8 +22,10 @@ use super::listing::ModelListing;
 use super::listing_cache::{ListingCacheDependencies, ModelListingCache};
 use super::listing_config::ListingSettings;
 use super::model_info::model_info;
-use super::types::{BoxFutureSend, DeepSeekConnectionOptions, DeepSeekRequestAuth, Headers};
-use crate::units::u087a::DeepSeekAdapter;
+use super::types::{
+    BoxFutureSend, DeepSeekConnectionOptions, DeepSeekRequestAuth, Headers, RequestDefaults,
+};
+use crate::units::u087a::{DeepSeekAdapter, RouteImageInput};
 
 /// Connection facts of one operation: protocol settings plus the catalog
 /// resolved with them. This is the concrete form of the oracle's generic `C`:
@@ -70,6 +72,8 @@ pub struct DeepSeekProviderDependencies {
     >,
     /// Request-body extension contributor shared by every route; `None` adds no fields.
     pub prepare_extensions: Option<super::types::PrepareExtensions>,
+    /// Stored pictures; `None` refuses requests that contain one.
+    pub images: Option<super::images::DeepSeekImages>,
 }
 
 fn canonical_error(error: &LlmError) -> canonical_runtime::LlmError {
@@ -103,6 +107,21 @@ fn canonical_resolved_info(
         })
 }
 
+/// The oracle `serialize.ts` effort for one request: the requested effort,
+/// else the connection default, else `off` when thinking is disabled and
+/// `high` otherwise. A thinking-disabled connection accepts only `off`; the
+/// rejected effort is returned as the error.
+fn request_effort(defaults: &RequestDefaults, requested: Option<String>) -> Result<String, String> {
+    let thinking_disabled = defaults.thinking.as_deref() == Some("disabled");
+    let effort = requested
+        .or_else(|| defaults.reasoning_effort.clone())
+        .unwrap_or_else(|| if thinking_disabled { "off" } else { "high" }.into());
+    if thinking_disabled && effort != "off" {
+        return Err(effort);
+    }
+    Ok(effort)
+}
+
 /// Provider-wire adapter bound to one route's live configuration, mirroring
 /// the oracle adapter's connection-generation semantics: `resolveModel` and
 /// `prepareCall` bind one `connect()` snapshot; `stream` connects per call.
@@ -116,11 +135,25 @@ impl DeepSeekRouteAdapter {
     fn connection_stream(
         &self,
         connection: RouteConnection,
-        options: canonical_types::GenerateOptions,
+        mut options: canonical_types::GenerateOptions,
     ) -> canonical_runtime::LlmStream {
+        match request_effort(&connection.protocol.defaults, options.reasoning_effort.take()) {
+            Ok(effort) => options.reasoning_effort = Some(effort),
+            Err(effort) => {
+                let error = canonical_runtime::LlmError::new(
+                    format!("DeepSeek Messages does not support reasoning effort {effort}"),
+                    "UNSUPPORTED_REASONING_EFFORT",
+                );
+                return Box::pin(futures::stream::once(async move { Err(error) }));
+            }
+        }
         let mut inner = self.template.clone();
         inner.provider = self.provider.clone();
         inner.base_url = connection.protocol.base_url.clone();
+        inner.image_input = Some(RouteImageInput {
+            connection: connection.protocol.clone(),
+            images: self.dependencies.images.clone(),
+        });
         let resolve_auth = self.dependencies.resolve_auth.clone();
         let protocol = connection.protocol.clone();
         inner.request_auth = Some(Arc::new(move |endpoint: String| {
@@ -425,4 +458,25 @@ pub fn create_model_listing_cache(
         disposal.dispose().await;
     })?;
     Ok(cache)
+}
+
+#[cfg(test)]
+mod request_effort_tests {
+    use super::{RequestDefaults, request_effort};
+
+    fn defaults(thinking: Option<&str>, effort: Option<&str>) -> RequestDefaults {
+        RequestDefaults {
+            thinking: thinking.map(str::to_owned),
+            reasoning_effort: effort.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn request_effort_follows_the_oracle_serializer() {
+        assert_eq!(request_effort(&defaults(None, None), None), Ok("high".into()));
+        assert_eq!(request_effort(&defaults(None, Some("max")), None), Ok("max".into()));
+        assert_eq!(request_effort(&defaults(None, Some("max")), Some("low".into())), Ok("low".into()));
+        assert_eq!(request_effort(&defaults(Some("disabled"), None), None), Ok("off".into()));
+        assert_eq!(request_effort(&defaults(Some("disabled"), None), Some("high".into())), Err("high".into()));
+    }
 }

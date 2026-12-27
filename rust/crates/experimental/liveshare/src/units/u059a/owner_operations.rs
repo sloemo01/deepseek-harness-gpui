@@ -10,7 +10,9 @@ use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use dsh_experimental_liveshare_protocol::units::u083a::{ShareRpcActor, TunnelShareSpec};
 use serde_json::{Value, json};
-use tokio::sync::RwLock;
+use tokio::sync::{OnceCell, RwLock};
+use std::sync::{Mutex, Weak};
+use crate::units::u058d::{RelayAuthority, RelayAuthorityRead};
 
 use crate::units::u049d::{
     AccessMode, AddShareSessionsRequest, CreateShareRequest, CreatedShare, ForkRegistry,
@@ -266,6 +268,7 @@ pub fn owner_share_view(share: &OwnerShare) -> OwnerShareView {
         viewer_plugin_access: share.viewer_plugin_access,
         viewer_plugins: share.viewer_plugins.clone().unwrap_or_default(),
         online: share.online,
+        reconnect_stopped: share.reconnect_stopped,
         access: share.access.clone().map(|mut access| {
             access.mode = access.mode.stored();
             access
@@ -337,7 +340,18 @@ pub trait TunnelSupervisionPort: Send + Sync {
 /// Relay authority facade owned by the relay-authority migration unit.
 #[async_trait]
 pub trait RelayAuthorityOperationsPort: Send + Sync {
-    async fn read_relay_authority(&self, share: &OwnerShare);
+    async fn read_relay_authority(&self, share: &OwnerShare) -> RelayAuthorityRead;
+    fn drivable_mode_of(&self, share_id: &str) -> Option<ViewerSessionMode>;
+}
+
+#[async_trait]
+impl RelayAuthorityOperationsPort for RelayAuthority {
+    async fn read_relay_authority(&self, share: &OwnerShare) -> RelayAuthorityRead {
+        RelayAuthority::read_relay_authority(self, share).await
+    }
+    fn drivable_mode_of(&self, share_id: &str) -> Option<ViewerSessionMode> {
+        RelayAuthority::drivable_mode_of(self, share_id)
+    }
 }
 
 /// Viewer-reader lifecycle facade.
@@ -408,14 +422,37 @@ pub struct OwnerShareOperationDeps {
     pub host: Arc<dyn OwnerOperationHostPort>,
 }
 
-/// The twelve owner share-management operations.
+type Attempt = OnceCell<LiveshareResult<()>>;
+type Stopping = Mutex<std::collections::HashSet<String>>;
+
+// Cancellation must also release the stop fence.
+struct StopFence<'a>(&'a Stopping, String);
+impl Drop for StopFence<'_> {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().remove(&self.1);
+    }
+}
+
+fn reconnectable<'a>(share: Option<&'a OwnerShare>, id: &str, stopping: bool, now: i64) -> LiveshareResult<&'a OwnerShare> {
+    let share = share.filter(|_| !stopping).ok_or_else(|| detailed_remote_error(
+        "share-not-found", format!("share {id} is not published"), json!({"shareId":id}),
+    ))?;
+    if crate::units::u049d::is_expired(share.expires_at.as_deref(), now) {
+        return Err(detailed_remote_error("share-expired", format!("share {id} has expired"), json!({"shareId":id})));
+    }
+    Ok(share)
+}
+
+/// The owner share-management operations.
 pub struct OwnerShareOperations {
     deps: OwnerShareOperationDeps,
+    stopping: Stopping,
+    reconnecting: Mutex<HashMap<String, Weak<Attempt>>>,
 }
 
 impl OwnerShareOperations {
     pub fn new(deps: OwnerShareOperationDeps) -> Self {
-        Self { deps }
+        Self { deps, stopping: Mutex::default(), reconnecting: Mutex::default() }
     }
 
     fn assert_owner_state_free(&self) -> LiveshareResult<()> {
@@ -537,6 +574,7 @@ impl OwnerShareOperations {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: false,
+            reconnect_stopped: false,
         };
         let spec = self
             .deps
@@ -703,6 +741,68 @@ impl OwnerShareOperations {
         })
     }
 
+    /// Reconnect only an existing publication. A handshake without a prior authority
+    /// read could silently recreate a deleted Relay row or restore revoked access.
+    pub async fn reconnect(&self, request: crate::units::u049d::ReconnectShareRequest) -> LiveshareResult<()> {
+        self.assert_owner_state_free()?;
+        let id = request.share_id;
+        let share = {
+            let shares = self.deps.owner_shares.read().await;
+            reconnectable(shares.get(&id), &id, self.stopping.lock().unwrap().contains(&id), Utc::now().timestamp_millis())?.clone()
+        };
+        if share.online { return Ok(()); }
+        let attempt = {
+            let mut attempts = self.reconnecting.lock().unwrap();
+            attempts.retain(|_, weak| weak.strong_count() != 0);
+            let entry = attempts.entry(id.clone()).or_default();
+            entry.upgrade().unwrap_or_else(|| {
+                let next = Arc::new(Attempt::new());
+                *entry = Arc::downgrade(&next);
+                next
+            })
+        };
+        attempt.get_or_init(|| self.reconnect_once(&share)).await.clone()
+    }
+
+    async fn reconnect_once(&self, share: &OwnerShare) -> LiveshareResult<()> {
+        let id = share.share_id.as_str();
+        let authority = self.deps.relay.read_relay_authority(share).await;
+        let unavailable = || detailed_remote_error("relay-unavailable", "cannot confirm the existing share on the Relay", json!({"relay":share.relay}));
+        let wait = self.deps.tunnel.wait_for_share(id, 15_000);
+        tokio::pin!(wait);
+        {
+            let shares = self.deps.owner_shares.read().await;
+            self.assert_owner_state_free()?;
+            let stopping = self.stopping.lock().unwrap();
+            let current = reconnectable(shares.get(id), id, stopping.contains(id), Utc::now().timestamp_millis())?;
+            if current.online { return Ok(()); }
+            if share.relay != current.relay || share.gateway_token != current.gateway_token {
+                return Err(unavailable());
+            }
+            match authority {
+                RelayAuthorityRead::Missing => return Err(detailed_remote_error("share-not-found", "share no longer published", json!({"shareId":id}))),
+                RelayAuthorityRead::Failed => return Err(unavailable()),
+                RelayAuthorityRead::Ok { .. } => {}
+            }
+            let mut registration = current.clone();
+            registration.session_mode = self.deps.relay.drivable_mode_of(id).ok_or_else(unavailable)?;
+            let mut spec = self.deps.tunnel.share_spec(&registration, self.deps.host.stored_credential().as_ref());
+            spec.allowed_subject_ids.clone_from(&current.allowed_subject_ids);
+            // Poll once before dispatch: async ports do not register their waiter until polled.
+            if futures::FutureExt::now_or_never(wait.as_mut()).is_some() { return Err(unavailable()); }
+            self.deps.tunnel.send_add_share(spec);
+        }
+        let result = wait.await;
+        let shares = self.deps.owner_shares.read().await;
+        self.assert_owner_state_free()?;
+        let current = reconnectable(shares.get(id), id, self.stopping.lock().unwrap().contains(id), Utc::now().timestamp_millis())?;
+        if !result.ok || share.relay != current.relay || share.gateway_token != current.gateway_token {
+            // Tunnel errors can contain private diagnostics; never forward them to a peer.
+            return Err(unavailable());
+        }
+        Ok(())
+    }
+
     /// Stop one share locally before owing or delivering its Relay row deletion.
     pub async fn stop(&self, request: StopShareRequest) -> LiveshareResult<StopShareResult> {
         self.assert_owner_state_free()?;
@@ -721,6 +821,10 @@ impl OwnerShareOperations {
                 )
             })?;
         let share_id = share.share_id.clone();
+        if !self.stopping.lock().unwrap().insert(share_id.clone()) {
+            return Err(remote_error("share-not-found", "share already stopping"));
+        }
+        let _fence = StopFence(&self.stopping, share_id.clone());
         self.deps.tunnel.send_remove_share(&share_id);
         self.deps.viewer_read.close_share(&share_id);
         self.deps.source_access.cancel_share_turn(&share_id);
@@ -1203,6 +1307,7 @@ impl OwnerShareOperations {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: false,
+            reconnect_stopped: false,
         };
         let spec = self.deps.tunnel.share_spec(&probe, credential.as_ref());
         Ok(self.deps.tunnel.probe_relay_publish(&relay, spec).await)
@@ -1272,7 +1377,20 @@ mod tests {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: true,
+            reconnect_stopped: false,
         }
+    }
+
+    #[test]
+    fn reconnect_refuses_missing_stopping_and_expired_rows() {
+        let mut row = workspace_share();
+        assert!(reconnectable(Some(&row), "share", false, 0).is_ok());
+        for value in [None, Some(&row)] {
+            assert_eq!(reconnectable(value, "share", true, 0).unwrap_err().code, "liveshareShares/share-not-found");
+        }
+        row.expires_at = Some("1970-01-01T00:00:01Z".into());
+        assert!(reconnectable(Some(&row), "share", false, 999).is_ok());
+        assert_eq!(reconnectable(Some(&row), "share", false, 1000).unwrap_err().code, "liveshareShares/share-expired");
     }
 
     #[test]

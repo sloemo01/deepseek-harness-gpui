@@ -133,7 +133,7 @@ pub fn place_threads(review: Option<&ForgeReviewData>, view: Option<&ThreadView>
         match &place {
             ThreadPlace::Line { .. } => group.lines.push((thread.clone(), place.clone())),
             ThreadPlace::File => group.file.push(thread.clone()),
-            ThreadPlace::Outdated => group.outdated.push(thread.clone()),
+            ThreadPlace::Outdated { .. } => group.outdated.push(thread.clone()),
             ThreadPlace::Elsewhere => {}
         }
         if !thread.resolved {
@@ -150,6 +150,7 @@ pub fn place_threads(review: Option<&ForgeReviewData>, view: Option<&ThreadView>
 mod tests {
     use super::*;
     use crate::units::u044::types::{DiffSide, ForgeAnchor, ReviewThreadSubject};
+    use crate::units::u050c::review_threads::ShownCommits;
 
     fn data(head: &str) -> ForgeReviewData {
         ForgeReviewData {
@@ -261,7 +262,8 @@ mod tests {
         let view = ThreadView {
             head: "h".into(),
             end: "h".into(),
-            commits: None,
+            commits: ShownCommits::All,
+            gone: Default::default(),
         };
         let placed = place_threads(Some(&review), Some(&view));
         assert_eq!(placed.entries.len(), 3);

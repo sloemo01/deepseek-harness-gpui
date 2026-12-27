@@ -92,6 +92,7 @@ pub static API_REMOTE_FORWARDED_EVENTS: &[ForwardedEventEntry] = &[
     emit("plugin-manager/install-state"),
     emit("plugin-manager/update-state"),
     emit("plugin-market/changed"),
+    emit("prompt-suggestion/ready"),
     emit("settings/document-updated"),
     emit("schedule/changed"),
     waterfall("user-questions/request"),
@@ -128,6 +129,7 @@ pub enum ApiRemoteForwardedEvent {
     PluginManagerInstallState,
     PluginManagerUpdateState,
     PluginMarketChanged,
+    PromptSuggestionReady,
     SettingsDocumentUpdated,
     ScheduleChanged,
     UserQuestionsRequest,
@@ -165,6 +167,7 @@ impl ApiRemoteForwardedEvent {
             Self::PluginManagerInstallState => "plugin-manager/install-state",
             Self::PluginManagerUpdateState => "plugin-manager/update-state",
             Self::PluginMarketChanged => "plugin-market/changed",
+            Self::PromptSuggestionReady => "prompt-suggestion/ready",
             Self::SettingsDocumentUpdated => "settings/document-updated",
             Self::ScheduleChanged => "schedule/changed",
             Self::UserQuestionsRequest => "user-questions/request",
@@ -190,7 +193,7 @@ impl ApiRemoteForwardedEvent {
     }
 
     /// All variants in allowlist order.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::AgentPresetSelected,
         Self::ApprovalRequest,
         Self::ApiSessionActivity,
@@ -218,6 +221,7 @@ impl ApiRemoteForwardedEvent {
         Self::PluginManagerInstallState,
         Self::PluginManagerUpdateState,
         Self::PluginMarketChanged,
+        Self::PromptSuggestionReady,
         Self::SettingsDocumentUpdated,
         Self::ScheduleChanged,
         Self::UserQuestionsRequest,
@@ -245,6 +249,6 @@ mod tests {
                 Some(*variant)
             );
         }
-        assert_eq!(API_REMOTE_FORWARDED_EVENTS.len(), 31);
+        assert_eq!(API_REMOTE_FORWARDED_EVENTS.len(), 32);
     }
 }

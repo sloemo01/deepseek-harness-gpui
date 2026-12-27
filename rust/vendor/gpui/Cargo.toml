@@ -52,6 +52,9 @@ macos-blade = [
     "objc2-metal",
 ]
 runtime_shaders = []
+# The wgpu renderer (src/platform/wgpu), shared by the browser and macOS.
+# wgpu is the only renderer on macOS and the web; kept so dependents still build.
+wgpu-renderer = []
 screen-capture = ["scap"]
 test-support = [
     "leak-detection",
@@ -266,8 +269,11 @@ package = "gpui-macros"
 version = "0.2.2"
 package = "gpui_http_client"
 
+# Every format that is read. "avif" holds nothing but an AV1 encoder.
 [dependencies.image]
 version = "0.25.1"
+default-features = false
+features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "rayon", "tga", "tiff", "webp"]
 
 [dependencies.inventory]
 version = "0.3.19"
@@ -580,7 +586,7 @@ optional = true
 version = "25.0"
 features = ["wgsl-in"]
 
-[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos"))'.dependencies.pathfinder_geometry]
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.pathfinder_geometry]
 version = "0.5"
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "windows"))'.dependencies.scap]
@@ -589,55 +595,9 @@ optional = true
 default-features = false
 package = "zed-scap"
 
-[target.'cfg(target_os = "macos")'.dependencies.block]
-version = "0.1"
-
-[target.'cfg(target_os = "macos")'.dependencies.cocoa]
-version = "=0.26.0"
-
-[target.'cfg(target_os = "macos")'.dependencies.cocoa-foundation]
-version = "=0.2.0"
-
-[target.'cfg(target_os = "macos")'.dependencies.core-foundation]
-version = "=0.10.0"
-
-[target.'cfg(target_os = "macos")'.dependencies.core-foundation-sys]
-version = "0.8.6"
-
-[target.'cfg(target_os = "macos")'.dependencies.core-graphics]
-version = "0.24"
-
-[target.'cfg(target_os = "macos")'.dependencies.core-text]
-version = "21"
-
 [target.'cfg(target_os = "macos")'.dependencies.core-video]
 version = "0.4.3"
 features = ["metal"]
-
-[target.'cfg(target_os = "macos")'.dependencies.font-kit]
-version = "0.14.1-zed"
-optional = true
-package = "zed-font-kit"
-
-[target.'cfg(target_os = "macos")'.dependencies.foreign-types]
-version = "0.5"
-
-[target.'cfg(target_os = "macos")'.dependencies.log]
-version = "0.4.16"
-features = [
-    "kv_unstable_serde",
-    "serde",
-]
-
-[target.'cfg(target_os = "macos")'.dependencies.media]
-version = "0.2.2"
-package = "gpui_media"
-
-[target.'cfg(target_os = "macos")'.dependencies.metal]
-version = "0.29"
-
-[target.'cfg(target_os = "macos")'.dependencies.objc]
-version = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2]
 version = "0.6"
@@ -646,13 +606,6 @@ optional = true
 [target.'cfg(target_os = "macos")'.dependencies.objc2-metal]
 version = "0.3"
 optional = true
-
-[target.'cfg(target_os = "macos")'.build-dependencies.bindgen]
-version = "0.71"
-
-[target.'cfg(target_os = "macos")'.build-dependencies.cbindgen]
-version = "0.28.0"
-default-features = false
 
 [target.'cfg(target_os = "macos")'.build-dependencies.naga]
 version = "25.0"
@@ -748,55 +701,15 @@ priority = -1
 level = "allow"
 priority = 0
 
-# Web backend (src/platform/web). See ../GPUI-WASM-PLAN.md.
+# What gpui itself uses in the browser: the clock, timers and one browser
+# check. The platforms and their dependencies are in ../gpui_platform.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-fontdb = { version = "0.23", default-features = false }
 futures-lite = "2.6"
-glow = "0.16"
 js-sys = "0.3.107"
-rustybuzz = "0.20"
-tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
 uuid = { version = "1.1.2", features = ["js"] }
-ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout", "variable-fonts", "glyph-names"] }
 wasm-bindgen = "0.2.130"
-wasm-bindgen-futures = "0.4.80"
 web-time = "1.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
 version = "0.3.107"
-features = [
-    "AddEventListenerOptions",
-    "Clipboard",
-    "ClipboardEvent",
-    "CompositionEvent",
-    "CssStyleDeclaration",
-    "DataTransfer",
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "EventTarget",
-    "FocusEvent",
-    "HtmlCanvasElement",
-    "HtmlElement",
-    "HtmlTextAreaElement",
-    "InputEvent",
-    "KeyboardEvent",
-    "Location",
-    "MediaQueryList",
-    "MediaQueryListEvent",
-    "MessageChannel",
-    "MessagePort",
-    "MouseEvent",
-    "Navigator",
-    "Performance",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "ResizeObserverSize",
-    "WebGl2RenderingContext",
-    "WebGlContextAttributes",
-    "WheelEvent",
-    "Window",
-    "console",
-]
+features = ["Navigator", "Window", "console"]

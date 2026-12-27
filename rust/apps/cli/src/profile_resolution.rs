@@ -3,13 +3,14 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Composition, LegacyModule, LegacyResolver, Registry,
 };
-use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
+use dsh_boot_app_boot::units::u093c::collect::file_url;
+use dsh_cordis::js_bridge::{HostProgram, NodeJsBridge, NodeJsBridgeConfig};
 use dsh_prelude::{
     anyhow::{Context as _, Result, anyhow, ensure},
     serde_json,
@@ -19,6 +20,11 @@ pub struct ProfileResolution {
     pub profile: app_boot::profile::Profile,
     pub resolution: app_boot::RuntimeResolution,
     pub bridge: Arc<NodeJsBridge>,
+    pub lazy_snapshot: app_boot::lazy_recordings::LazyBootSnapshot,
+}
+
+fn lazy_scan_enabled(value: Option<&str>) -> bool {
+    !matches!(value, Some("off" | "0" | "false"))
 }
 
 pub fn prepare_profile_resolution(
@@ -28,7 +34,7 @@ pub fn prepare_profile_resolution(
     registry: &mut Registry,
 ) -> Result<ProfileResolution> {
     let mut legacy_entry_names = BTreeSet::new();
-    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    collect_admitted_legacy_names(&composition.tree.entries, registry, &mut legacy_entry_names);
     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
     tracing::info!(
         legacy_entries = legacy_entries.len(),
@@ -45,17 +51,14 @@ pub fn prepare_profile_resolution(
     let install_anchor = install_anchor(install_directory);
     // Packaged oracle installations carry the product plugin closure inside the
     // installation's own `node_modules` because the CLI is itself an npm
-    // package. A native binary distribution has no such closure, so neither
-    // the product bundles nor their admitted plugins can resolve — the boot
-    // then composes a bare native runtime whose inventory never even names the
-    // missing entries. The oracle-faithful fallback materializes the published
-    // npm closure once per closure version below the Harness home and resolves
-    // product packages from it, mirroring how the oracle installation carries
-    // the same closure. This must fire whenever the installation lacks the
-    // closure, unconditionally: gating on the composed entries inverts the
-    // dependency, because a closure-less composition cannot name the entries
-    // it failed to resolve.
-    let npm_closure = if materialized.is_none()
+    // package. A closure is needed here only when an admitted row truly remains
+    // JavaScript: rows bound to native factories never enter the payload, and
+    // source checkouts resolve their product packages from the checkout. When
+    // a closure-less native binary distribution does admit JavaScript, the
+    // oracle-faithful fallback materializes the published npm closure once per
+    // closure version below the Harness home.
+    let npm_closure = if !legacy_entries.is_empty()
+        && materialized.is_none()
         && !install_directory
             .join("node_modules/@deepseek-ai/dsh/package.json")
             .is_file()
@@ -90,34 +93,310 @@ pub fn prepare_profile_resolution(
         .collect();
     let resolution_loader = write_resolution_loader(home, &resolution)?;
     let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
-    // Oracle rule: a `!!js` config expression resolves packages through
-    // `createRequire` anchored in the tree that declared the entry. Product
-    // plugins are declared by the installation tree, so absent a materialized
-    // payload root the correct anchor is the installation anchor itself —
-    // resolution from `node_modules/@deepseek-ai/dsh/package.json` walks
-    // directly into the installation's `node_modules`. Anchoring at the
-    // profile directory (the previous fallback) cannot resolve installation
-    // packages because Node never descends into a sibling installation tree.
-    bridge_config.config_eval_anchor = materialized
-        .as_ref()
-        .map(|payload| payload.root.join("package.json"))
-        .or_else(|| {
-            npm_closure
-                .as_ref()
-                .map(|root| root.join("node_modules/@deepseek-ai/dsh/package.json"))
-        })
-        .or_else(|| Some(install_anchor.clone()));
+    // Oracle rule: a `!!js` config expression sees `baseUrl`, the resolution
+    // base of the tree that declared it. Under a profile the oracle mounts one
+    // root tree whose base is the profile directory
+    // (`ctx.baseUrl = dirname(absoluteConfigPath) + '/'`), and every bundle and
+    // user patch is inserted into that tree. Expressions such as
+    // `createRequire(baseUrl).resolve('<profile plugin>/package.json')` must
+    // therefore start from the profile directory; product packages still
+    // resolve from there through the runtime resolution loader's interception
+    // of installation-scope entries.
+    bridge_config.config_eval_anchor = Some(profile_eval_anchor(&composition.directory));
+    bridge_config.cwd = Some(dsh_boot_app_boot::units::u093a::directory_access::launch_directory().into());
+    bridge_config.host_program = host_program(install_directory, &composition.directory);
     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
-    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+    let legacy_resolver = Arc::new(RuntimeLegacyResolver {
         install_directory: install_directory.to_path_buf(),
         profile_directory: composition.directory.clone(),
         extra_base: npm_closure.clone(),
         packages,
-    }));
+    });
+    let mut decision_registry = registry.clone();
+    let scan_preset_mounter = Arc::new(app_boot::LoaderPresetMounter::new(
+        registry.clone(),
+        bridge.clone(),
+        dsh_cordis::js_bridge::EvalScope::default(),
+    ));
+    if let Err(error) = app_boot::register_presets(&mut decision_registry, scan_preset_mounter) {
+        tracing::warn!(%error, "lazy loader decision scan could not inventory preset factories");
+    }
+    let lazy_store = app_boot::lazy_recordings::LazyRecordingStore::new(&composition.directory);
+    let lazy_snapshot = app_boot::lazy_recordings::LazyBootSnapshot::new(lazy_store.clone());
+    if lazy_scan_enabled(std::env::var("DSH_LAZY_SCAN").ok().as_deref()) {
+        let scan_entries = composition.tree.entries.clone();
+        let scan_resolver = legacy_resolver.clone();
+        let scan_registry = decision_registry.clone();
+        let scan_store = lazy_store.clone();
+        let scan_snapshot = lazy_snapshot.clone();
+        dsh_prelude::tokio::task::spawn_blocking(move || {
+            report_lazy_decisions(
+                &scan_entries,
+                scan_resolver.as_ref(),
+                &scan_registry,
+                &scan_store,
+                &scan_snapshot,
+            );
+        });
+    } else {
+        tracing::info!("lazy loader decision scan disabled");
+    }
+    registry.set_legacy_resolver(legacy_resolver);
     Ok(ProfileResolution {
         profile: resolution_profile,
         resolution,
         bridge,
+        lazy_snapshot,
+    })
+}
+
+/// The `baseUrl` a profile tree's `!!js` expressions see: the profile
+/// directory as a directory URL, with its trailing separator, as the oracle
+/// sets it.
+fn profile_eval_anchor(profile_directory: &Path) -> PathBuf {
+    let mut anchor = profile_directory.as_os_str().to_owned();
+    if !profile_directory
+        .as_os_str()
+        .to_string_lossy()
+        .ends_with(std::path::MAIN_SEPARATOR)
+    {
+        anchor.push(std::path::MAIN_SEPARATOR_STR);
+    }
+    PathBuf::from(anchor)
+}
+
+fn report_lazy_decisions(
+    entries: &[serde_json::Value],
+    resolver: &RuntimeLegacyResolver,
+    registry: &Registry,
+    store: &app_boot::lazy_recordings::LazyRecordingStore,
+    snapshot: &app_boot::lazy_recordings::LazyBootSnapshot,
+) {
+    use app_boot::lazy_recordings::{
+        LazyBootDecision, LazyDecision, LazyDecisionLookup, LazyRecordingKeyInputs,
+        contains_js_expr, installed_package_path, resolve_entry_file, row_may_sleep,
+    };
+    use dsh_cordis::js_bridge::JsLazyModule;
+    use rayon::prelude::*;
+
+    fn collect_rows(value: &serde_json::Value, rows: &mut Vec<serde_json::Value>) {
+        match value {
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    collect_rows(item, rows);
+                }
+            }
+            serde_json::Value::Object(object) => {
+                if object.contains_key("id") && object.contains_key("name") {
+                    rows.push(value.clone());
+                    if object.get("group").and_then(serde_json::Value::as_bool) == Some(true)
+                        && let Some(children) =
+                            object.get("config").and_then(serde_json::Value::as_array)
+                    {
+                        for child in children {
+                            collect_rows(child, rows);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut composition_rows = Vec::new();
+    for row in entries {
+        collect_rows(row, &mut composition_rows);
+    }
+    let mut rows = composition_rows
+        .iter()
+        .cloned()
+        .map(|row| (row, None))
+        .collect::<Vec<(serde_json::Value, Option<String>)>>();
+    for definition_row in &composition_rows {
+        if definition_row
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            != Some("@deepseek-ai/dsh-agent-preset")
+        {
+            continue;
+        }
+        let config = definition_row
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}));
+        let (Some(definition_id), Some(plugins)) = (
+            config.get("id").and_then(serde_json::Value::as_str),
+            config.get("plugins"),
+        ) else {
+            continue;
+        };
+        match app_boot::prepare_preset_entries(definition_id, plugins) {
+            Ok(prepared) => {
+                let scope = Some(format!("preset:{definition_id}"));
+                for prepared_row in &prepared {
+                    let mut scoped = Vec::new();
+                    collect_rows(prepared_row, &mut scoped);
+                    rows.extend(scoped.into_iter().map(|row| (row, scope.clone())));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(preset = %definition_id, %error, "lazy loader decision scan skipped a preset document");
+            }
+        }
+    }
+
+    let scan_started = Instant::now();
+    let decisions = rows
+        .par_iter()
+        .map(|(row, routing_scope)| {
+            let Some(id) = row.get("id").and_then(serde_json::Value::as_str) else {
+                return None;
+            };
+            let Some(name) = row.get("name").and_then(serde_json::Value::as_str) else {
+                return None;
+            };
+            let config = row
+                .get("config")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
+            let decision = if row.get("group").and_then(serde_json::Value::as_bool) == Some(true) {
+                ("group".to_owned(), None, Vec::new())
+            } else if registry.native_factory(name, &config).is_some() {
+                ("native".to_owned(), None, Vec::new())
+            } else if contains_js_expr(&config) {
+                (
+                    "awake".to_owned(),
+                    None,
+                    vec!["unresolvedConfig".to_owned()],
+                )
+            } else {
+                match resolver.resolve(id, name) {
+                    Ok(Some(module)) if module.base_url.is_some() => {
+                        let resolved =
+                            resolve_entry_file(&module.specifier, module.base_url.as_deref())
+                                .and_then(|entry| {
+                                    store
+                                        .package_content_hash_cached(&entry)
+                                        .map(|content| (entry, content))
+                                });
+                        if let Some((entry, content)) = resolved {
+                            let inputs = LazyRecordingKeyInputs::new(
+                                id,
+                                &module.specifier,
+                                routing_scope.clone(),
+                                content,
+                                &config,
+                                app_boot::compatibility::dsh_runtime_version(),
+                            );
+                            let key = inputs.key();
+                            let (store_decision, recording) = store.decide_with_recording(&inputs);
+                            let lazy_module = match (&store_decision, recording) {
+                                (LazyDecision::AsleepCandidate { key }, Some(recording))
+                                    if installed_package_path(&entry)
+                                        && row_may_sleep(&module.specifier) =>
+                                {
+                                    recording
+                                        .transitional_snapshot()
+                                        .map(|snapshot| JsLazyModule {
+                                            key: key.clone(),
+                                            snapshot,
+                                        })
+                                }
+                                _ => None,
+                            };
+                            snapshot.insert(
+                                LazyDecisionLookup::new(
+                                    id,
+                                    &module.specifier,
+                                    routing_scope.clone(),
+                                    &config,
+                                ),
+                                LazyBootDecision {
+                                    decision: store_decision.clone(),
+                                    lazy_module,
+                                },
+                            );
+                            match store_decision {
+                                LazyDecision::NoRecording => (
+                                    "awake".to_owned(),
+                                    Some(key),
+                                    vec!["noRecording".to_owned()],
+                                ),
+                                LazyDecision::AsleepCandidate { .. }
+                                    if !row_may_sleep(&module.specifier) =>
+                                {
+                                    (
+                                        "awake".to_owned(),
+                                        Some(key),
+                                        vec!["thirdParty".to_owned()],
+                                    )
+                                }
+                                LazyDecision::AsleepCandidate { .. } => {
+                                    ("asleep-candidate".to_owned(), Some(key), Vec::new())
+                                }
+                                LazyDecision::SessionLazyCandidate { events, .. } => {
+                                    ("session-lazy-candidate".to_owned(), Some(key), events)
+                                }
+                                LazyDecision::Resident { reasons, .. } => {
+                                    ("resident".to_owned(), Some(key), reasons)
+                                }
+                            }
+                        } else {
+                            ("awake".to_owned(), None, vec!["unresolved".to_owned()])
+                        }
+                    }
+                    Ok(Some(_)) => ("awake".to_owned(), None, vec!["localPath".to_owned()]),
+                    _ => ("awake".to_owned(), None, vec!["unresolved".to_owned()]),
+                }
+            };
+            Some((
+                id.to_owned(),
+                name.to_owned(),
+                routing_scope.clone(),
+                decision,
+            ))
+        })
+        .collect::<Vec<_>>();
+
+    store.flush_package_hashes();
+    tracing::info!(
+        rows = rows.len(),
+        elapsed_ms = scan_started.elapsed().as_secs_f64() * 1000.0,
+        "lazy loader decision scan complete"
+    );
+    for (id, name, routing_scope, decision) in decisions.into_iter().flatten() {
+        tracing::info!(
+            row = %id,
+            name = %name,
+            routing_scope = ?routing_scope,
+            decision = %decision.0,
+            key = ?decision.1,
+            reasons = ?decision.2,
+            "lazy loader boot decision"
+        );
+    }
+}
+
+/// How the original would start its host for this profile. An application laid
+/// out by `original-layout.sh` has the original's places; elsewhere plugins get
+/// the host's file, from which they find its packages.
+fn host_program(install_directory: &Path, profile: &Path) -> Option<HostProgram> {
+    let resources = install_directory.canonicalize().ok()?;
+    let packaged = resources.join("app.asar/dsh");
+    let runtime = if packaged.is_dir() { &packaged } else { &resources };
+    let entry = runtime.join("node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js");
+    if !entry.is_file() {
+        return None;
+    }
+    let primary = resources.join("runtime/primary-runtime");
+    let pnpm = primary.join("dependencies/pnpm/bin/pnpm.cjs");
+    let mut arguments = vec![entry, runtime.clone(), profile.to_path_buf()];
+    if pnpm.is_file() {
+        arguments.extend([primary, pnpm, resources.join("runtime/bin")]);
+    }
+    Some(HostProgram {
+        arguments: arguments.iter().map(|path| path.display().to_string()).collect(),
+        resources: packaged.is_dir().then(|| resources.display().to_string()),
     })
 }
 
@@ -212,9 +491,10 @@ fn valid_package_root(name: &str) -> Option<String> {
     }
 }
 
-/// Filesystem-backed admission for legacy modules. Native factories always win;
-/// this resolver exists only so unmigrated product plugins fail or run at one
-/// explicit compatibility boundary instead of being silently skipped.
+/// Finds the installed package of a plugin without a native factory, which
+/// then runs in the Node worker. Native factories always win. Like the
+/// original, it runs any installed plugin; a first-party name whose package is
+/// not installed is an error instead of a skipped row.
 struct RuntimeLegacyResolver {
     install_directory: PathBuf,
     profile_directory: PathBuf,
@@ -233,11 +513,6 @@ impl LegacyResolver for RuntimeLegacyResolver {
                 specifier: name.to_owned(),
                 base_url: None,
             }));
-        }
-        if name.starts_with("@deepseek-ai/") && app_boot::legacy_admission(name).is_none() {
-            return Err(anyhow!(
-                "first-party plugin {name:?} has no native factory and no explicit compatibility admission"
-            ));
         }
         let Some(package_root) = valid_package_root(name) else {
             return Ok(None);
@@ -273,7 +548,7 @@ impl LegacyResolver for RuntimeLegacyResolver {
         }
         if package_root.starts_with("@deepseek-ai/") {
             return Err(anyhow!(
-                "cannot resolve product plugin package {package_root:?} from {} or {}",
+                "plugin {package_root:?} is not installed: it is neither in this version of DSH ({}) nor in the profile ({}). Add it on the Plugins page.",
                 self.install_directory.display(),
                 self.profile_directory.display()
             ));
@@ -349,7 +624,11 @@ fn materialize_legacy_payload(
         "outputParent": output_parent,
         "entries": entries,
         "installationPackage": installation_package,
+        "scriptDigest": materializer_digest(),
     });
+    if let Some(report) = unchanged_legacy_payload(&output_parent, &config) {
+        return legacy_payload_from_report(&report).map(Some);
+    }
     let config_path = output_parent.join("legacy-payload-materializer.config.json");
     std::fs::write(&config_path, serde_json::to_vec(&config)?)
         .with_context(|| format!("write {}", config_path.display()))?;
@@ -376,6 +655,12 @@ fn materialize_legacy_payload(
         .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
     let report: serde_json::Value = serde_json::from_str(line)
         .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+    legacy_payload_from_report(&report).map(Some)
+}
+
+/// Read one materializer report (fresh or recorded marker) into the payload
+/// the profile resolution consumes.
+fn legacy_payload_from_report(report: &serde_json::Value) -> Result<MaterializedPayload> {
     if let Some(missing) = report
         .get("missing")
         .and_then(serde_json::Value::as_array)
@@ -405,10 +690,85 @@ fn materialize_legacy_payload(
         .get("root")
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| anyhow!("legacy payload materializer report has no root"))?;
-    Ok(Some(MaterializedPayload {
+    Ok(MaterializedPayload {
         root: PathBuf::from(root),
         packages,
-    }))
+    })
+}
+
+/// Digest of the embedded materializer source; a changed script never reuses
+/// inputs recorded by another one.
+fn materializer_digest() -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    LEGACY_PAYLOAD_MATERIALIZER.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// The completed generation's report when every filesystem input the
+/// materializer read while computing its generation key is unchanged: same
+/// config, same size/mtime/ctime/inode for each read path, and each absent
+/// probe still absent. Any doubt returns `None` so the materializer runs.
+fn unchanged_legacy_payload(
+    output_parent: &Path,
+    config: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    let source = std::fs::read(output_parent.join(".dsh-payload-inputs.json")).ok()?;
+    let record: serde_json::Value = serde_json::from_slice(&source).ok()?;
+    if record.get("version")?.as_u64()? != 1 || record.get("config")? != config {
+        return None;
+    }
+    for entry in record.get("files")?.as_array()? {
+        let [path, fingerprint] = entry.as_array()?.as_slice() else {
+            return None;
+        };
+        let expected = fingerprint
+            .as_array()?
+            .iter()
+            .map(|value| value.as_str())
+            .collect::<Option<Vec<_>>>()?;
+        let actual = file_fingerprint(Path::new(path.as_str()?))?;
+        if expected.len() != actual.len() || expected.iter().zip(&actual).any(|(a, b)| a != b) {
+            return None;
+        }
+    }
+    for path in record.get("absent")?.as_array()? {
+        match std::fs::metadata(path.as_str()?) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    let key = record.get("key")?.as_str()?;
+    if key.is_empty() || key.contains(['/', '\\', '.']) {
+        return None;
+    }
+    let marker = std::fs::read(output_parent.join(key).join(".dsh-payload-complete.json")).ok()?;
+    let mut report: serde_json::Value = serde_json::from_slice(&marker).ok()?;
+    report
+        .as_object_mut()?
+        .insert("cached".to_owned(), true.into());
+    Some(report)
+}
+
+/// The `[size, mtimeNs, ctimeNs, ino]` strings Node's bigint `statSync` reports.
+#[cfg(unix)]
+fn file_fingerprint(path: &Path) -> Option<[String; 4]> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(path).ok()?;
+    let nanos = |seconds: i64, nanos: i64| {
+        (i128::from(seconds) * 1_000_000_000 + i128::from(nanos)).to_string()
+    };
+    Some([
+        metadata.size().to_string(),
+        nanos(metadata.mtime(), metadata.mtime_nsec()),
+        nanos(metadata.ctime(), metadata.ctime_nsec()),
+        metadata.ino().to_string(),
+    ])
+}
+
+#[cfg(not(unix))]
+fn file_fingerprint(_path: &Path) -> Option<[String; 4]> {
+    None
 }
 
 /// Scan the materialized npm closure for product plugin packages and overlay
@@ -518,29 +878,34 @@ fn ensure_npm_closure(home: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(closure_root))
 }
 
-fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
-    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
+fn collect_admitted_legacy_names(
+    values: &[serde_json::Value],
+    registry: &Registry,
+    output: &mut BTreeSet<String>,
+) {
+    fn walk(value: &serde_json::Value, registry: &Registry, output: &mut BTreeSet<String>) {
         match value {
             serde_json::Value::Array(items) => {
                 for item in items {
-                    walk(item, output);
+                    walk(item, registry, output);
                 }
             }
             serde_json::Value::Object(object) => {
                 if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
                     && app_boot::legacy_admission(name).is_some()
+                    && !registry.has_native(name)
                 {
                     output.insert(name.to_owned());
                 }
                 for child in object.values() {
-                    walk(child, output);
+                    walk(child, registry, output);
                 }
             }
             _ => {}
         }
     }
     for value in values {
-        walk(value, output);
+        walk(value, registry, output);
     }
 }
 
@@ -570,11 +935,119 @@ pub fn overlay_materialized_payload(
     resolution.entries = entries.into_values().collect();
 }
 
+const DSH_TOOLS_LENIENT_SHIM: &str = r##"// Compatibility shim for legacy market plugins: strict defineTool stays the
+// default; only schemas object nodes that omit additionalProperties are retried
+// as explicit open objects.
+import * as real from __REAL_DSH_TOOLS_URL_JSON__;
+export * from __REAL_DSH_TOOLS_URL_JSON__;
+
+const strictDefineTool = real.defineTool;
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function scanValueSchema(node, seen) {
+  if (!isRecord(node) || seen.has(node)) return false;
+  seen.add(node);
+  if (Object.hasOwn(node, 'additionalProperties') && typeof node.additionalProperties !== 'boolean') return true;
+  if (isRecord(node.properties) && scanParameters(node.properties, seen)) return true;
+  if (scanValueSchema(node.items, seen)) return true;
+  return Array.isArray(node.oneOf) && node.oneOf.some((branch) => scanValueSchema(branch, seen));
+}
+
+function scanParameters(parameters, seen = new Set()) {
+  if (!isRecord(parameters)) return false;
+  return Object.values(parameters).some((property) => scanValueSchema(property, seen));
+}
+
+function hasExplicitNonBooleanAdditionalProperties(options) {
+  return scanParameters(options?.parameters) || scanValueSchema(options?.output?.schema, new Set());
+}
+
+function patchValueSchema(node, cache) {
+  if (!isRecord(node)) return node;
+  if (cache.has(node)) return cache.get(node);
+  const copy = { ...node };
+  cache.set(node, copy);
+  if (copy.type === 'object' && !Object.hasOwn(copy, 'additionalProperties')) {
+    copy.additionalProperties = true;
+  }
+  if (isRecord(copy.properties)) copy.properties = patchParameters(copy.properties, cache);
+  if (isRecord(copy.items)) copy.items = patchValueSchema(copy.items, cache);
+  if (Array.isArray(copy.oneOf)) copy.oneOf = copy.oneOf.map((branch) => patchValueSchema(branch, cache));
+  return copy;
+}
+
+function patchParameters(parameters, cache = new Map()) {
+  if (!isRecord(parameters)) return parameters;
+  const copy = { ...parameters };
+  for (const [key, property] of Object.entries(copy)) {
+    copy[key] = patchValueSchema(property, cache);
+  }
+  return copy;
+}
+
+function omittedAdditionalPropertiesFailure(error) {
+  return typeof error?.message === 'string'
+    && error.message.startsWith('unsupported JSON schema:')
+    && error.message.includes('.additionalProperties must be explicitly true or false');
+}
+
+export function defineTool(options) {
+  try {
+    return strictDefineTool(options);
+  } catch (error) {
+    if (!omittedAdditionalPropertiesFailure(error) || hasExplicitNonBooleanAdditionalProperties(options)) {
+      throw error;
+    }
+    const cache = new Map();
+    const relaxed = {
+      ...options,
+      parameters: patchParameters(options?.parameters, cache),
+      output: isRecord(options?.output)
+        ? { ...options.output, schema: patchValueSchema(options.output.schema, cache) }
+        : options?.output,
+    };
+    return strictDefineTool(relaxed);
+  }
+}
+"##;
+
+fn write_dsh_tools_lenient_shim(
+    home: &Path,
+    resolution: &app_boot::RuntimeResolution,
+) -> Result<Option<PathBuf>> {
+    let Some(entry) = resolution
+        .entries
+        .iter()
+        .find(|entry| entry.name == "@deepseek-ai/dsh-tools")
+    else {
+        return Ok(None);
+    };
+    let target = package_entrypoint(
+        &entry.package_dir,
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-tools",
+    )?;
+    let real_url = serde_json::to_string(&file_url(&target))?;
+    let source = DSH_TOOLS_LENIENT_SHIM.replace("__REAL_DSH_TOOLS_URL_JSON__", &real_url);
+    let path = home.join("legacy-dsh-tools-lenient.mjs");
+    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+    Ok(Some(path))
+}
+
 #[doc(hidden)]
 pub fn write_resolution_loader(
     home: &Path,
     resolution: &app_boot::RuntimeResolution,
 ) -> Result<PathBuf> {
+    let tools_shim = write_dsh_tools_lenient_shim(home, resolution)?;
+    let tools_shim_url = tools_shim
+        .as_ref()
+        .map(|path| file_url(path))
+        .unwrap_or_default();
+    let tools_shim_url_json = serde_json::to_string(&tools_shim_url)?;
     let entries = resolution
         .entries
         .iter()
@@ -605,6 +1078,7 @@ import { dirname, join, sep } from 'node:path';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 
 const runtimeResolution = __RUNTIME_RESOLUTION_JSON__;
+const dshToolsLenientUrl = __DSH_TOOLS_LENIENT_URL_JSON__;
 const packages = new Map(Object.entries(runtimeResolution.entries));
 const localPackageNames = new Set(runtimeResolution.localPackageNames);
 const requires = new Map();
@@ -837,6 +1311,9 @@ function resolve(specifier, context, nextResolve) {
     if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
     const entry = packages.get(name);
     if (entry && (entry.scope === 'installation' || layer.active)) {
+      if (specifier === '@deepseek-ai/dsh-tools' && entry.scope === 'installation' && dshToolsLenientUrl) {
+        return { url: dshToolsLenientUrl, shortCircuit: true };
+      }
       const resolved = interceptionResolution(specifier, entry, commonJs);
       if (resolved) return resolved;
     }
@@ -847,7 +1324,8 @@ function resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context);
 }
 registerHooks({ resolve });
-"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
+"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json)
+        .replace("__DSH_TOOLS_LENIENT_URL_JSON__", &tools_shim_url_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
@@ -871,6 +1349,205 @@ fn bridge_config_with_loader(loader: Option<&Path>) -> NodeJsBridgeConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A completed generation plus the inputs record the materializer writes.
+    #[cfg(unix)]
+    fn recorded_generation(root: &Path) -> (PathBuf, serde_json::Value, PathBuf, PathBuf, PathBuf) {
+        let source = root.join("source");
+        let output = root.join("payload");
+        std::fs::create_dir_all(source.join("src")).unwrap();
+        std::fs::create_dir_all(output.join("k1")).unwrap();
+        let file = source.join("src/index.ts");
+        std::fs::write(&file, "export {}").unwrap();
+        let absent = source.join("src/index.tsx");
+        let directory = source.join("src");
+        std::fs::write(
+            output.join("k1/.dsh-payload-complete.json"),
+            r#"{"key":"k1","root":"/payload/k1","packages":[],"missing":[]}"#,
+        )
+        .unwrap();
+        let config = serde_json::json!({
+            "sourceRoot": source,
+            "entries": ["@deepseek-ai/dsh-a"],
+            "scriptDigest": materializer_digest(),
+        });
+        let fingerprint = |path: &Path| serde_json::json!([path, file_fingerprint(path).unwrap()]);
+        std::fs::write(
+            output.join(".dsh-payload-inputs.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "version": 1,
+                "config": config,
+                "key": "k1",
+                "files": [fingerprint(&file), fingerprint(&directory)],
+                "absent": [absent],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        (output, config, file, absent, directory)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unchanged_inputs_reuse_the_completed_generation() {
+        let root = tempfile::tempdir().unwrap();
+        let (output, config, ..) = recorded_generation(root.path());
+        let report = unchanged_legacy_payload(&output, &config).expect("inputs unchanged");
+        assert_eq!(report["key"], "k1");
+        assert_eq!(report["cached"], true);
+        assert_eq!(
+            legacy_payload_from_report(&report).unwrap().root,
+            PathBuf::from("/payload/k1")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn any_changed_input_runs_the_materializer() {
+        let changed_file = tempfile::tempdir().unwrap();
+        let (output, config, file, ..) = recorded_generation(changed_file.path());
+        std::fs::write(&file, "export { changed }").unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let appeared = tempfile::tempdir().unwrap();
+        let (output, config, _, absent, _) = recorded_generation(appeared.path());
+        std::fs::write(&absent, "export {}").unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let new_entry = tempfile::tempdir().unwrap();
+        let (output, config, _, _, directory) = recorded_generation(new_entry.path());
+        std::thread::sleep(Duration::from_millis(5));
+        std::fs::create_dir(directory.join("feature")).unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let other_config = tempfile::tempdir().unwrap();
+        let (output, mut config, ..) = recorded_generation(other_config.path());
+        config["entries"] = serde_json::json!(["@deepseek-ai/dsh-b"]);
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+        config["entries"] = serde_json::json!(["@deepseek-ai/dsh-a"]);
+        config["scriptDigest"] = serde_json::json!("another script");
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+
+        let no_marker = tempfile::tempdir().unwrap();
+        let (output, config, ..) = recorded_generation(no_marker.path());
+        std::fs::remove_file(output.join("k1/.dsh-payload-complete.json")).unwrap();
+        assert!(unchanged_legacy_payload(&output, &config).is_none());
+    }
+
+    #[test]
+    fn plugins_see_the_start_arguments_of_the_original() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = root.path().canonicalize().unwrap();
+        let profile = Path::new("/profiles/desktop");
+        let put = |file: &str| {
+            let file = resources.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, "").unwrap();
+            file.display().to_string()
+        };
+        let at = |place: &str| resources.join(place).display().to_string();
+        assert!(host_program(&resources, profile).is_none());
+
+        let entry = put("node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js");
+        let program = host_program(&resources, profile).unwrap();
+        assert_eq!(program.arguments, [entry, resources.display().to_string(), "/profiles/desktop".into()]);
+        assert_eq!(program.resources, None);
+
+        let entry = put("app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js");
+        let pnpm = put("runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs");
+        let program = host_program(&resources, profile).unwrap();
+        assert_eq!(
+            program.arguments,
+            [entry, at("app.asar/dsh"), "/profiles/desktop".into(), at("runtime/primary-runtime"), pnpm, at("runtime/bin")]
+        );
+        assert_eq!(program.resources, Some(resources.display().to_string()));
+    }
+
+    #[test]
+    fn an_installed_first_party_plugin_needs_no_list() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("node_modules/@deepseek-ai/dsh-added-later");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(package.join("package.json"), "{}").unwrap();
+        let resolver = RuntimeLegacyResolver {
+            install_directory: root.path().join("application"),
+            profile_directory: root.path().to_path_buf(),
+            extra_base: None,
+            packages: HashMap::new(),
+        };
+        let found = resolver.resolve("added", "@deepseek-ai/dsh-added-later").unwrap().unwrap();
+        assert_eq!(found.specifier, "@deepseek-ai/dsh-added-later");
+        assert_eq!(found.base_url, Some(root.path().display().to_string()));
+        let missing = resolver.resolve("gone", "@deepseek-ai/dsh-gone").unwrap_err();
+        assert!(missing.to_string().contains("is not installed"), "{missing}");
+    }
+
+    #[test]
+    fn native_factories_keep_rows_out_of_the_legacy_payload() {
+        struct Native;
+        impl app_boot::NativeFactory for Native {
+            fn required_services(&self) -> &[String] {
+                &[]
+            }
+
+            fn create(&self, _config: serde_json::Value) -> Result<Arc<dyn dsh_cordis::Plugin>> {
+                unimplemented!("the collection test never activates the row")
+            }
+        }
+
+        let mut registry = Registry::default();
+        registry
+            .register(
+                "@deepseek-ai/dsh-client-ui-model-selection",
+                Arc::new(Native),
+            )
+            .unwrap();
+        let rows = serde_json::json!([
+            { "name": "@deepseek-ai/dsh-client-ui-model-selection" },
+            { "name": "@deepseek-ai/dsh-client-ui-plugin-manager" },
+        ]);
+        let mut names = BTreeSet::new();
+        collect_admitted_legacy_names(rows.as_array().unwrap(), &registry, &mut names);
+        assert_eq!(
+            names.into_iter().collect::<Vec<_>>(),
+            vec!["@deepseek-ai/dsh-client-ui-plugin-manager".to_owned()]
+        );
+    }
+
+    #[test]
+    fn resolution_loader_writes_the_lenient_tools_shim() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("dsh-tools");
+        std::fs::create_dir_all(package.join("lib")).unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            r#"{"name":"@deepseek-ai/dsh-tools","exports":{".":"./lib/index.js"}}"#,
+        )
+        .unwrap();
+        std::fs::write(package.join("lib/index.js"), "export {}").unwrap();
+        let resolution = app_boot::RuntimeResolution {
+            profiles_dir: root.path().join("profiles"),
+            profile_dir: Some(root.path().join("profiles/desktop")),
+            local_package_names: Vec::new(),
+            entries: vec![app_boot::RuntimeResolutionEntry {
+                name: "@deepseek-ai/dsh-tools".to_owned(),
+                package_dir: package,
+                version: None,
+                declarer: root.path().join("package.json"),
+                scope: app_boot::profile::RuntimeResolutionScope::Installation,
+            }],
+            linked_roots: Vec::new(),
+        };
+        let loader = write_resolution_loader(root.path(), &resolution).unwrap();
+        let shim = root.path().join("legacy-dsh-tools-lenient.mjs");
+        let shim_source = std::fs::read_to_string(&shim).unwrap();
+        assert!(shim_source.contains("strictDefineTool"));
+        assert!(shim_source.contains("copy.additionalProperties = true"));
+        assert!(shim_source.contains("lib/index.js"));
+        let loader_source = std::fs::read_to_string(loader).unwrap();
+        assert!(loader_source.contains("specifier === '@deepseek-ai/dsh-tools'"));
+        assert!(!loader_source.contains("__DSH_TOOLS_LENIENT_URL_JSON__"));
+    }
 
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {
@@ -924,5 +1601,25 @@ mod tests {
             Some("plain".to_owned())
         );
         assert!(valid_package_root("../escape").is_none());
+    }
+
+    #[test]
+    fn profile_expressions_anchor_at_the_profile_directory() {
+        let anchor = profile_eval_anchor(Path::new("/h/profiles/desktop"));
+        assert_eq!(anchor, PathBuf::from("/h/profiles/desktop/"));
+        assert!(anchor.to_string_lossy().ends_with('/'));
+        assert_eq!(
+            profile_eval_anchor(Path::new("/h/profiles/desktop/")),
+            PathBuf::from("/h/profiles/desktop/")
+        );
+    }
+
+    #[test]
+    fn lazy_scan_defaults_on_and_has_an_off_gate() {
+        assert!(lazy_scan_enabled(None));
+        assert!(lazy_scan_enabled(Some("on")));
+        assert!(!lazy_scan_enabled(Some("off")));
+        assert!(!lazy_scan_enabled(Some("0")));
+        assert!(!lazy_scan_enabled(Some("false")));
     }
 }

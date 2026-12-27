@@ -5,3 +5,7 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 pub mod units;
+
+pub mod plugin;
+
+pub use plugin::{AgentKey, PLUGIN_NAME, RepeatToolReminderPlugin, TOOLS_SERVICE};
