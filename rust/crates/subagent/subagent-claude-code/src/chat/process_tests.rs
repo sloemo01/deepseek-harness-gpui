@@ -88,13 +88,6 @@ fn a_chat_starts_continues_or_copies_a_conversation() {
         assert!(options[absent].is_null(), "{absent}");
     }
 
-    // Without questions, commands stay in Claude Code's sandbox.
-    start.permission_mode = IN_FOLDERS.into();
-    let options = &start.request()["options"];
-    assert_eq!(options["permissionMode"], "acceptEdits");
-    assert_eq!(options["sandbox"]["enabled"], true);
-    assert_eq!(options["sandbox"]["allowUnsandboxedCommands"], false);
-
     start.effort = Some("high".into());
     start.permission_mode = FULL_ACCESS.into();
     start.tool_server = Some("dsh".into());

@@ -76,6 +76,15 @@ pub struct Ask {
     pub agent: Option<String>,
 }
 
+impl Ask {
+    /// The host that a command in the sandbox wants to reach. Such a question
+    /// names no call of Claude's.
+    pub fn host(&self) -> Option<&str> {
+        let asks = self.tool == "SandboxNetworkAccess";
+        asks.then(|| self.input["host"].as_str()).flatten()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Compaction {
     Started,
@@ -628,7 +637,12 @@ pub fn stop_task(request: &str, id: &str) -> Value {
 }
 
 pub fn set_effort(request: &str, effort: &str) -> Value {
-    let settings = json!({ "effortLevel": effort });
+    set_settings(request, json!({ "effortLevel": effort }))
+}
+
+/// Changes the settings that count for this run of Claude Code only. Those that
+/// `settings` leaves out stay as they are.
+pub fn set_settings(request: &str, settings: Value) -> Value {
     control(
         request,
         json!({ "subtype": "apply_flag_settings", "settings": settings }),

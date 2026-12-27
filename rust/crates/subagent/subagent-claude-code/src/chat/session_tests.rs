@@ -33,6 +33,7 @@ struct Desk {
     folder: tempfile::TempDir,
     helper: Helper,
     mode: Mutex<String>,
+    writes: Mutex<Writes>,
     title: Mutex<Option<String>>,
     asks: Mutex<Vec<Ask>>,
     went_on: Mutex<Vec<Option<String>>>,
@@ -51,7 +52,8 @@ impl Desk {
         Arc::new(Self {
             folder,
             helper: super::super::process::tests::helper(),
-            mode: Mutex::new("default".to_owned()),
+            mode: Mutex::new(ASKS.to_owned()),
+            writes: Mutex::new(Writes::Anywhere),
             title: Mutex::default(),
             asks: Mutex::default(),
             went_on: Mutex::default(),
@@ -95,7 +97,11 @@ impl Desk {
                         &request["title"],
                         &request["settings"]["effortLevel"],
                     ];
-                    let of = of.into_iter().find_map(Value::as_str).unwrap_or_default();
+                    let limits = match &request["settings"]["sandbox"]["enabled"] {
+                        Value::Bool(true) => "limits",
+                        _ => "",
+                    };
+                    let of = of.into_iter().find_map(Value::as_str).unwrap_or(limits);
                     format!("{} {of}", request["subtype"].as_str().unwrap())
                         .trim()
                         .to_owned()
@@ -130,8 +136,12 @@ impl Host for Desk {
         })
     }
 
-    fn permission_mode(&self) -> String {
-        self.mode.lock().unwrap().clone()
+    fn permission(&self) -> Permission {
+        Permission {
+            mode: self.mode.lock().unwrap().clone(),
+            writes: *self.writes.lock().unwrap(),
+            asks: true,
+        }
     }
 
     async fn content(&self, message: &Message) -> Option<Vec<Value>> {
@@ -957,6 +967,53 @@ async fn a_new_model_or_permission_is_agreed_before_the_next_message() {
     assert_eq!(started.len(), 2);
     assert_eq!(started[1]["permissionMode"], FULL_ACCESS);
     assert!(started[1]["resume"].is_string());
+}
+
+#[tokio::test]
+async fn the_limits_of_a_permission_hold_from_the_first_message() {
+    let desk = Desk::new(
+        "take; answer; take; answer; take; play stop 26 45; take; answer; take; answer; take",
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    *desk.writes.lock().unwrap() = Writes::Nowhere;
+    turns.say(&recorded("stop", 1), "one");
+    turns.reply(&signal).await.unwrap();
+    assert_eq!(
+        desk.sent(),
+        ["initialize", "apply_flag_settings limits", "say one"]
+    );
+
+    *desk.mode.lock().unwrap() = "auto".to_owned();
+    *desk.writes.lock().unwrap() = Writes::Anywhere;
+    turns.say("5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a05", "two");
+    let stream = turns.stream(&signal).await;
+    let reading = tokio::spawn(stream.collect::<Vec<_>>());
+    until("the second message is sent", || desk.sent().len() == 6).await;
+    let changes = ["apply_flag_settings", "set_permission_mode auto", "say two"];
+    assert_eq!(desk.sent()[3..], changes);
+    reading.abort();
+}
+
+/// Claude Code asks for a command, but names no call.
+#[tokio::test]
+async fn a_command_that_wants_to_go_online_gets_an_answer() {
+    let ask = json!({
+        "type": "control_request", "request_id": "net",
+        "request": {
+            "subtype": "can_use_tool", "tool_name": "SandboxNetworkAccess",
+            "tool_use_id": "of-no-call", "input": { "host": "example.com" },
+        },
+    });
+    let desk = Desk::new(&format!(
+        "take; take; printf '%s\\n' '{ask}'; take; play stop 26 45; take"
+    ));
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("stop", 1), "one");
+    turns.reply(&signal).await.unwrap();
+    assert_eq!(desk.asks.lock().unwrap()[0].host(), Some("example.com"));
+    assert_eq!(desk.sent()[2], "allow");
 }
 
 #[tokio::test]
