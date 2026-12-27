@@ -969,7 +969,7 @@ impl ListRowSource for BrowserBackend {
             let events = session.events();
             return Some(Some(DecodedListRow {
                 updated_at: list_updated_at(header.created_at as i64, &events),
-                blank: !events.iter().any(|event| event.kind == "turn/start"),
+                blank: is_blank(&events),
                 projections: self.projection_hints_for_session(id, &header, Arc::new(events)),
             }));
         }
@@ -985,7 +985,7 @@ impl ListRowSource for BrowserBackend {
         let facade = self.projection_facade(id, &header, events.clone());
         Some(Some(DecodedListRow {
             updated_at: list_updated_at(header.created_at as i64, &events),
-            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            blank: is_blank(&events),
             projections: self.projection_hints(&facade),
         }))
     }
@@ -2410,8 +2410,9 @@ impl SettingsBackend {
     }
 
     fn apply_subagent_limits(&self) {
-        let service = self.subagents.lock().expect("subagent service poisoned");
-        let Some(service) = service.as_ref() else {
+        // Not held while the limits change: whoever hears of it may ask for the service.
+        let service = self.subagents.lock().expect("subagent service poisoned").clone();
+        let Some(service) = service else {
             return;
         };
         let stored = {
@@ -3124,6 +3125,17 @@ struct IndexedListRow {
     projections: Option<SessionProjectionHints>,
 }
 
+/// Whether nothing happened in a Session yet, so a new chat can take it. One
+/// that was named or has subagents is in use: a program outside DSH keeps its
+/// subagents in such a chat, where no turn ever starts.
+fn is_blank(events: &[EventEnvelope]) -> bool {
+    !events.iter().any(|event| match event.kind.as_str() {
+        "turn/start" | "subagent/catalog" => true,
+        "session/title" => event.data["source"]["kind"] == "user",
+        _ => false,
+    })
+}
+
 struct BackendProjectionSession {
     token: u64,
     header_json: Value,
@@ -3430,7 +3442,7 @@ impl ListRowSource for StoredRows<'_> {
         let facade = self.0.projection_facade(id, &header, Arc::new(events.clone()));
         Some(Some(DecodedListRow {
             updated_at: list_updated_at(header.created_at as i64, &events),
-            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            blank: is_blank(&events),
             projections: self.0.projection_hints(&facade),
         }))
     }
@@ -7672,7 +7684,7 @@ impl BrowserBackend {
             updated_at: list_updated_at(header.created_at as i64, &events),
             running: CommandAgentResolver::live_agent(&self.agent_host, id.as_str())
                 .is_some_and(|agent| agent.status() == "running"),
-            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            blank: is_blank(&events),
             parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
             origin: header.origin.map(wire_origin),
             cwd: header.cwd.clone(),

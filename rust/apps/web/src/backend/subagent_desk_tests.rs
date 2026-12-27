@@ -388,6 +388,92 @@ async fn subagents_beyond_the_limit_wait_for_a_place() {
     desktop.close().await;
 }
 
+/// The limit is the one of the settings page, also for subagents that wait already.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_limit_counts_at_once() {
+    let desktop = DesktopProfile::open().await;
+    let (desk, chat) = outside(&desktop).await;
+    let limit = async |most: u32| {
+        let patch = json!({ "maxActiveSubagents": most });
+        let settings = &desktop.backend.settings;
+        settings
+            .update("subagent".into(), patch, None)
+            .await
+            .unwrap();
+    };
+    let counts = async || {
+        let now = json!({ "wait_seconds": 0 });
+        let told = ask(&desk, &chat, "check_subagents", now).await;
+        let count = |list: &str| told[list].as_array().map_or(0, Vec::len);
+        (count("working"), count("waiting_for_place"))
+    };
+    limit(2).await;
+    for part in 0..14 {
+        let given = json!({ "title": "Part", "task": format!("HOLD {part}") });
+        ask(&desk, &chat, "start_subagent", given).await;
+    }
+    assert_eq!(counts().await, (2, 12));
+    limit(5000).await;
+    for _ in 0..100 {
+        if counts().await == (14, 0) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(counts().await, (14, 0));
+    // A lower one stops nobody.
+    limit(1).await;
+    assert_eq!(counts().await, (14, 0));
+    desk.stop_all(&chat).await;
+    desktop.close().await;
+}
+
+/// A new conversation takes an empty chat, and this one never has a turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_chat_that_holds_subagents_is_not_an_empty_one() {
+    let desktop = DesktopProfile::open().await;
+    let blank = async |id: &str| {
+        let list = desktop.backend.session_list().await.unwrap();
+        let rows = list["items"].as_array().unwrap().clone();
+        let row = rows.into_iter().find(|row| row["sessionId"] == id);
+        row.unwrap()["blank"].clone()
+    };
+    let (_desk, chat) = outside(&desktop).await;
+    assert_eq!(
+        blank(&chat).await,
+        json!(false),
+        "before its first subagent"
+    );
+    let empty = desktop
+        .backend
+        .session_create(SessionCreateRequest::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        blank(empty["sessionId"].as_str().unwrap()).await,
+        json!(true)
+    );
+    desktop.close().await;
+}
+
+/// The person can open that chat and write in it, which makes it a chat like any other.
+#[tokio::test(flavor = "multi_thread")]
+async fn subagents_report_to_the_chat_once_its_own_model_leads_them() {
+    let desktop = DesktopProfile::open().await;
+    let (desk, chat) = outside(&desktop).await;
+    let service = desktop.backend.settings.subagents().unwrap();
+    let id = CoreSessionId::from(chat.as_str());
+    ask(&desk, &chat, "check_subagents", json!({})).await;
+    assert!(service.leads_elsewhere(&id));
+    let caller = Caller::Inside { unread: &|| false };
+    let told = desk
+        .call(&chat, caller, "check_subagents", &json!({}))
+        .await;
+    assert!(told.is_ok());
+    assert!(!service.leads_elsewhere(&id));
+    desktop.close().await;
+}
+
 /// Claude reads a message only after its calls, so one that waits gives way.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_message_from_the_person_ends_the_wait_for_subagents() {
