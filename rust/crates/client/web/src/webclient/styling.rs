@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(native.len(), REQUIRED_STYLESHEETS.len());
         assert!(native.contains(&"crates/client/web/assets/base.css"));
         assert!(native.contains(&"crates/client/ui-core/assets/theme/design-platform.css"));
-        assert!(native.contains(&"crates/client/ui-leptos/src/shell/shell.css"));
+        assert!(native.contains(&"crates/client/ui-leptos/src/platform/shell/shell.css"));
         assert!(native.contains(&"crates/client/ui-leptos/src/geometry.css"));
     }
 }
