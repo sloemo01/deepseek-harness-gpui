@@ -1,8 +1,5 @@
 # AGENTS.md
 
-> [!IMPORTANT]
-> **This repository's product is the Rust application in [`rust/`](rust/AGENTS.md): DSH, a native rewrite of DeepSeek Harness.** Work on DSH, "this app", its window, speed or memory belongs there; follow [rust/AGENTS.md](rust/AGENTS.md). Everything outside `rust/`, and the rest of this file, describes the original TypeScript application. It is kept as the reference for intended behavior: read it, but do not change `packages/` or `apps/` unless the user asks for that.
-
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
 ## Pre-stable APIs and released Session data
