@@ -1,14 +1,20 @@
-//! Settings > Claude Agent: signing in to the person's own Claude Code, and the
-//! switch that lets it use subagents in DSH. The Host's side is
-//! `webhost/claude_code.rs`, which answers the app's window alone.
+//! Settings > Claude Agent: signing in to the person's own Claude Code and out
+//! of it, how much of its plan is used, and the switch that lets it use
+//! subagents in DSH. The Host's side is `webhost/claude_code.rs`, which answers
+//! the app's window alone.
+mod usage;
 
-use std::time::Duration;
+use std::{rc::Rc, time::Duration};
 
-use dsh_client_ui_primitives::units::u131b::controls::switch_control;
+use dsh_client_ui_primitives::units::{
+    u129a::{ButtonKind, ButtonSize, button},
+    u131a::render::{ModalProps, modal},
+    u131b::controls::{StateDotAppearance, StateDotState, state_dot, switch_control},
+};
 use dsh_ui_prelude::{ActiveTheme, Locale, metrics::radius};
 use gpui::{
-    App, ClickEvent, ClipboardItem, Context, FontWeight, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, ClipboardItem, Context, Div, FontWeight, IntoElement,
+    ParentElement, SharedString, Styled, Window, div, prelude::*, px,
 };
 use serde_json::{Value, json};
 
@@ -322,6 +328,191 @@ const FAILED: Copy = &[
         "Não foi possível alterar esta configuração. Tente novamente.",
     ),
 ];
+const SIGN_OUT: Copy = &[
+    (Locale::En, "Sign out"),
+    (Locale::Zh, "退出登录"),
+    (Locale::Ja, "サインアウト"),
+    (Locale::Es, "Cerrar sesión"),
+    (Locale::Fr, "Se déconnecter"),
+    (Locale::De, "Abmelden"),
+    (Locale::Ru, "Выйти"),
+    (Locale::Pt, "Sair"),
+];
+const SIGN_OUT_TITLE: Copy = &[
+    (Locale::En, "Sign out of Claude Code?"),
+    (Locale::Zh, "退出 Claude Code？"),
+    (Locale::Ja, "Claude Code からサインアウトしますか？"),
+    (Locale::Es, "¿Cerrar sesión en Claude Code?"),
+    (Locale::Fr, "Se déconnecter de Claude Code ?"),
+    (Locale::De, "Von Claude Code abmelden?"),
+    (Locale::Ru, "Выйти из Claude Code?"),
+    (Locale::Pt, "Sair do Claude Code?"),
+];
+const SIGN_OUT_ABOUT: Copy = &[
+    (
+        Locale::En,
+        "This signs Claude Code out on this whole Mac, also in the terminal. Your chats stay, but Claude answers in them only after you sign in again.",
+    ),
+    (
+        Locale::Zh,
+        "这会在整台 Mac 上退出 Claude Code，包括终端。你的对话会保留，但重新登录后 Claude 才能继续回复",
+    ),
+    (
+        Locale::Ja,
+        "この Mac 全体で Claude Code からサインアウトします。ターミナルも含まれます。チャットは残りますが、Claude が返信できるのは再度サインインした後です。",
+    ),
+    (
+        Locale::Es,
+        "Se cerrará la sesión de Claude Code en todo este Mac, también en la terminal. Tus chats se conservan, pero Claude solo responderá cuando vuelvas a iniciar sesión.",
+    ),
+    (
+        Locale::Fr,
+        "Claude Code sera déconnecté sur l'ensemble de ce Mac, y compris dans le terminal. Vos discussions restent, mais Claude n'y répondra qu'après une nouvelle connexion.",
+    ),
+    (
+        Locale::De,
+        "Das meldet Claude Code auf diesem ganzen Mac ab, auch im Terminal. Deine Chats bleiben, aber Claude antwortet dort erst wieder, wenn du dich neu anmeldest.",
+    ),
+    (
+        Locale::Ru,
+        "Выход из Claude Code выполнится на всём этом Mac, в том числе в терминале. Чаты сохранятся, но Claude ответит в них только после нового входа.",
+    ),
+    (
+        Locale::Pt,
+        "Isso encerra a sessão do Claude Code neste Mac inteiro, inclusive no terminal. Suas conversas ficam, mas o Claude só responde nelas depois que você entrar de novo.",
+    ),
+];
+const NOT_SIGNED_OUT: Copy = &[
+    (
+        Locale::En,
+        "Claude Code is still signed in. Its settings may hold a key of their own.",
+    ),
+    (
+        Locale::Zh,
+        "Claude Code 仍处于登录状态，其设置中可能有单独的密钥",
+    ),
+    (
+        Locale::Ja,
+        "Claude Code はまだサインインしています。設定に別のキーがある可能性があります。",
+    ),
+    (
+        Locale::Es,
+        "Claude Code sigue con la sesión iniciada. Puede que sus ajustes tengan una clave propia.",
+    ),
+    (
+        Locale::Fr,
+        "Claude Code est toujours connecté. Ses réglages contiennent peut-être leur propre clé.",
+    ),
+    (
+        Locale::De,
+        "Claude Code ist noch angemeldet. In seinen Einstellungen steht vielleicht ein eigener Schlüssel.",
+    ),
+    (
+        Locale::Ru,
+        "Claude Code всё ещё авторизован. Возможно, в его настройках указан отдельный ключ.",
+    ),
+    (
+        Locale::Pt,
+        "O Claude Code continua conectado. As configurações dele podem ter uma chave própria.",
+    ),
+];
+const SERVER_IN: Copy = &[
+    (
+        Locale::En,
+        "Claude Code has the MCP server “{name}”. Turning this off removes it.",
+    ),
+    (
+        Locale::Zh,
+        "Claude Code 中有 MCP 服务器“{name}”，关闭此开关会将其移除",
+    ),
+    (
+        Locale::Ja,
+        "Claude Code に MCP サーバー「{name}」があります。オフにすると削除されます。",
+    ),
+    (
+        Locale::Es,
+        "Claude Code tiene el servidor MCP «{name}». Al desactivar esto, se elimina.",
+    ),
+    (
+        Locale::Fr,
+        "Claude Code a le serveur MCP « {name} ». Le désactiver ici le supprime.",
+    ),
+    (
+        Locale::De,
+        "Claude Code hat den MCP-Server „{name}“. Ausschalten entfernt ihn.",
+    ),
+    (
+        Locale::Ru,
+        "В Claude Code есть MCP-сервер «{name}». При выключении он удаляется.",
+    ),
+    (
+        Locale::Pt,
+        "O Claude Code tem o servidor MCP “{name}”. Desativar isto o remove.",
+    ),
+];
+const SERVER_OUT: Copy = &[
+    (Locale::En, "Claude Code has no MCP server from DSH."),
+    (Locale::Zh, "Claude Code 中没有来自 DSH 的 MCP 服务器"),
+    (
+        Locale::Ja,
+        "Claude Code に DSH の MCP サーバーはありません。",
+    ),
+    (
+        Locale::Es,
+        "Claude Code no tiene ningún servidor MCP de DSH.",
+    ),
+    (Locale::Fr, "Claude Code n'a aucun serveur MCP de DSH."),
+    (Locale::De, "Claude Code hat keinen MCP-Server von DSH."),
+    (Locale::Ru, "В Claude Code нет MCP-сервера от DSH."),
+    (
+        Locale::Pt,
+        "O Claude Code não tem nenhum servidor MCP do DSH.",
+    ),
+];
+const SERVER_LEFT: Copy = &[
+    (
+        Locale::En,
+        "Claude Code still lists the MCP server “{name}”, but it no longer works.",
+    ),
+    (
+        Locale::Zh,
+        "Claude Code 中仍列有 MCP 服务器“{name}”，但它已不再工作",
+    ),
+    (
+        Locale::Ja,
+        "Claude Code に MCP サーバー「{name}」がまだ残っていますが、もう動作しません。",
+    ),
+    (
+        Locale::Es,
+        "Claude Code aún muestra el servidor MCP «{name}», pero ya no funciona.",
+    ),
+    (
+        Locale::Fr,
+        "Claude Code affiche encore le serveur MCP « {name} », mais il ne fonctionne plus.",
+    ),
+    (
+        Locale::De,
+        "Claude Code führt den MCP-Server „{name}“ noch auf, er funktioniert aber nicht mehr.",
+    ),
+    (
+        Locale::Ru,
+        "В Claude Code всё ещё указан MCP-сервер «{name}», но он больше не работает.",
+    ),
+    (
+        Locale::Pt,
+        "O Claude Code ainda lista o servidor MCP “{name}”, mas ele não funciona mais.",
+    ),
+];
+const REMOVE: Copy = &[
+    (Locale::En, "Remove"),
+    (Locale::Zh, "移除"),
+    (Locale::Ja, "削除"),
+    (Locale::Es, "Eliminar"),
+    (Locale::Fr, "Supprimer"),
+    (Locale::De, "Entfernen"),
+    (Locale::Ru, "Удалить"),
+    (Locale::Pt, "Remover"),
+];
 
 /// Whether this window can reach the switch. A browser page cannot.
 pub(super) const OFFERED: bool = cfg!(target_os = "macos");
@@ -337,8 +528,14 @@ pub(super) struct ClaudeCode {
     account: Option<SharedString>,
     plan: Option<SharedString>,
     connected: Option<bool>,
+    /// What DSH is called in Claude Code's list of MCP servers.
+    entry: SharedString,
     signing_in: bool,
     not_signed_in: bool,
+    not_signed_out: bool,
+    /// The dialog that asks before signing out is open.
+    leaving: bool,
+    usage: usage::Usage,
     command: SharedString,
     copied: bool,
     failed: bool,
@@ -355,6 +552,7 @@ impl ClaudeCode {
         }
         self.failed = answer.is_none();
         if let Some(answer) = answer {
+            let before = (self.signed_in, self.account.clone());
             self.on = answer["on"].as_bool();
             self.installed = answer["installed"].as_bool();
             self.signed_in = answer["signedIn"].as_bool();
@@ -364,6 +562,11 @@ impl ClaudeCode {
             self.connected = answer["connected"].as_bool();
             self.signing_in = answer["signingIn"] == true;
             self.not_signed_in = answer["notSignedIn"] == true;
+            self.not_signed_out = answer["notSignedOut"] == true;
+            self.entry = text("entry").unwrap_or_default();
+            if before != (self.signed_in, self.account.clone()) {
+                self.usage.forget();
+            }
             self.command = answer["command"]
                 .as_str()
                 .unwrap_or_default()
@@ -403,7 +606,10 @@ async fn ask(_: Value) -> Option<Value> {
 
 impl Hero {
     pub(super) fn load_claude_code(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.settings.claude_code.copied = false;
+        let state = &mut self.settings.claude_code;
+        state.copied = false;
+        state.leaving = false;
+        state.usage.wanted = true;
         self.ask_claude_code(&[json!({}), json!({ "do": "look" })], window, cx);
     }
 
@@ -432,6 +638,10 @@ impl Hero {
                     if round == state.round && !more {
                         state.busy = false;
                     }
+                    if state.usage.wanted && state.signed_in == Some(true) && shown {
+                        hero.read_claude_usage(false, cx);
+                    }
+                    let state = &hero.settings.claude_code;
                     cx.notify();
                     round == state.round && (more || (state.signing_in && shown))
                 });
@@ -447,21 +657,10 @@ impl Hero {
     }
 
     pub(super) fn claude_code_section(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let server = self.claude_server_line(cx);
+        let usage = self.claude_usage_card(cx);
         let p = cx.theme().palette;
-        let title = |text: SharedString| {
-            div()
-                .text_size(px(14.))
-                .line_height(px(22.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(text)
-        };
-        let words = |text: SharedString| {
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(p.alias_label_secondary)
-                .child(text)
-        };
+        let words = |text: SharedString| words(text, cx);
         let error = |text: SharedString| words(text).text_color(p.alias_state_error_primary);
         let card = |cx: &App| frame(cx).py(px(10.)).gap(px(6.));
         let top = || {
@@ -487,10 +686,11 @@ impl Hero {
             (_, Some(false), _) => (local_copy(STATE_OUT, cx), SIGNED_OUT),
             (_, None, _) => (super::codex::t(cx, "accountLoading").into(), SIGNED_IN),
         };
-        let action = if state.signing_in {
-            Some((CANCEL, "cancel"))
-        } else {
-            (state.signed_in == Some(false)).then_some((SIGN_IN, "sign-in"))
+        let action = match (state.signing_in, state.signed_in) {
+            (true, _) => Some((CANCEL, "cancel")),
+            (_, Some(false)) => Some((SIGN_IN, "sign-in")),
+            (_, Some(true)) => Some((SIGN_OUT, "sign-out")),
+            _ => None,
         };
         let plan = state.plan.clone().filter(|_| state.signed_in == Some(true));
         let account = card(cx)
@@ -518,7 +718,12 @@ impl Hero {
                     )
                     .children(action.map(|(label, step)| {
                         let act = cx.listener(move |hero, _: &ClickEvent, window, cx| {
-                            hero.change_claude_code(json!({ "do": step }), window, cx);
+                            if step == "sign-out" {
+                                hero.settings.claude_code.leaving = true;
+                                cx.notify();
+                            } else {
+                                hero.change_claude_code(json!({ "do": step }), window, cx);
+                            }
                         });
                         plain_button(
                             "claude-code-account",
@@ -532,7 +737,11 @@ impl Hero {
             .child(words(local_copy(about, cx)))
             .when(state.not_signed_in && !state.signing_in, |card| {
                 card.child(error(local_copy(NOT_SIGNED_IN, cx)))
-            });
+            })
+            .when(
+                state.not_signed_out && state.signed_in == Some(true),
+                |card| card.child(error(local_copy(NOT_SIGNED_OUT, cx))),
+            );
 
         let owner = cx.weak_entity();
         let switch = switch_control(
@@ -585,6 +794,7 @@ impl Hero {
                     .child(switch),
             )
             .child(words(local_copy(ABOUT, cx)))
+            .children(server)
             .when(state.failed, |card| {
                 card.child(error(local_copy(FAILED, cx)))
             })
@@ -604,8 +814,119 @@ impl Hero {
                     .child(NAME),
             )
             .child(account)
+            .children(usage)
             .child(subagents)
     }
+
+    /// Whether Claude Code has DSH's MCP server, and the way to take it out
+    /// where the switch is off already.
+    fn claude_server_line(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let state = &self.settings.claude_code;
+        let (dot, text) = match (state.on?, state.connected?) {
+            (true, true) => (StateDotState::Done, SERVER_IN),
+            (false, false) => (StateDotState::Idle, SERVER_OUT),
+            (false, true) => (StateDotState::Warning, SERVER_LEFT),
+            // The command below says it.
+            (true, false) => return None,
+        };
+        let remove = (dot == StateDotState::Warning).then(|| {
+            let act = cx.listener(|hero, _: &ClickEvent, window, cx| {
+                hero.change_claude_code(json!({ "do": "switch", "on": false }), window, cx);
+            });
+            let act = (!state.busy).then_some(act);
+            plain_button("claude-code-remove", local_copy(REMOVE, cx), act, cx).flex_none()
+        });
+        let text = local_copy(text, cx).replace("{name}", &state.entry);
+        let dot = state_dot(
+            dot,
+            None,
+            StateDotAppearance::Dot,
+            crate::platform::reduced_motion(),
+            "claude-code-server",
+            cx,
+        );
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(div().flex_none().child(dot))
+                .child(words(text.into(), cx).flex_1().min_w_0())
+                .children(remove),
+        )
+    }
+
+    /// Asks before Claude Code is signed out everywhere on this Mac.
+    pub(super) fn claude_sign_out_dialog(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.settings.claude_code.leaving || !self.shows_claude_code() {
+            return None;
+        }
+        // Focus the dialog, not its button; Escape then closes it alone.
+        let focus = window.use_keyed_state("claude-sign-out", cx, |window, cx| {
+            let handle = cx.focus_handle();
+            handle.focus(window);
+            handle
+        });
+        let owner = cx.weak_entity();
+        let close = Rc::new(move |sign_out: bool, window: &mut Window, cx: &mut App| {
+            let _ = owner.update(cx, |hero, cx| {
+                hero.settings.claude_code.leaving = false;
+                hero.settings.focus.focus(window);
+                if sign_out {
+                    hero.change_claude_code(json!({ "do": "sign-out" }), window, cx);
+                }
+                cx.notify();
+            });
+        });
+        let choice = |id: &'static str, label: Copy, kind, sign_out: bool| {
+            let close = close.clone();
+            let act = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                close(sign_out, window, cx);
+            };
+            let label = local_copy(label, cx).to_string();
+            button(id, kind, ButtonSize::Medium, label, Some(act), cx)
+        };
+        let footer = div()
+            .flex()
+            .justify_end()
+            .gap(px(8.))
+            .child(choice("claude-stay", CANCEL, ButtonKind::Outline, false))
+            .child(choice("claude-leave", SIGN_OUT, ButtonKind::Primary, true));
+        let props = ModalProps {
+            title: local_copy(SIGN_OUT_TITLE, cx).to_string(),
+            description: Some(local_copy(SIGN_OUT_ABOUT, cx).to_string()),
+            close_label: Some(local_copy(CANCEL, cx).to_string()),
+            width: Some(440.),
+            ..ModalProps::default()
+        };
+        let dismiss = Rc::new(move |window: &mut Window, cx: &mut App| close(false, window, cx));
+        Some(
+            modal(&props, None, Some(footer.into_any_element()), dismiss, cx)
+                .track_focus(focus.read(cx))
+                .tab_group()
+                .into_any_element(),
+        )
+    }
+}
+
+fn title(text: SharedString) -> Div {
+    div()
+        .text_size(px(14.))
+        .line_height(px(22.))
+        .font_weight(FontWeight::MEDIUM)
+        .child(text)
+}
+
+fn words(text: SharedString, cx: &App) -> Div {
+    div()
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(cx.theme().palette.alias_label_secondary)
+        .child(text)
 }
 
 /// `max` as `Max`: Claude Code names plans in lower case.
@@ -652,6 +973,21 @@ mod tests {
     }
 
     #[test]
+    fn another_account_has_its_usage_read_anew() {
+        let mut state = ClaudeCode::default();
+        let mut read_anew = |signed_in: bool, account: &str| {
+            state.usage.wanted = false;
+            let answer = json!({ "signedIn": signed_in, "account": account });
+            state.answered(0, Some(&answer));
+            state.usage.wanted
+        };
+        assert!(read_anew(true, "a"));
+        assert!(!read_anew(true, "a"));
+        assert!(read_anew(true, "b"));
+        assert!(read_anew(false, "b"));
+    }
+
+    #[test]
     fn the_command_is_shown_only_where_adding_dsh_did_not_work() {
         let mut state = ClaudeCode::default();
         let mut shown = |on: bool, installed: Value, connected: Value| {
@@ -685,9 +1021,19 @@ mod tests {
             COPY,
             COPIED,
             FAILED,
+            SIGN_OUT,
+            SIGN_OUT_TITLE,
+            SIGN_OUT_ABOUT,
+            NOT_SIGNED_OUT,
+            SERVER_IN,
+            SERVER_OUT,
+            SERVER_LEFT,
+            REMOVE,
         ];
-        for table in tables {
+        for table in tables.iter().chain(&usage::TABLES) {
             assert_eq!(table.len(), 8);
+            let named = table.iter().filter(|(_, text)| text.contains('{'));
+            assert!([0, 8].contains(&named.count()), "{}", table[0].1);
         }
     }
 }

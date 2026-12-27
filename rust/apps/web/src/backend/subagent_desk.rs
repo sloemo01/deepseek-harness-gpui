@@ -396,13 +396,24 @@ impl SubagentDesk {
         self.changed.send_replace(());
     }
 
+    /// How much of its plan the account of Claude Code has used, or `None` when
+    /// this DSH runs no Claude chats.
+    pub async fn claude_usage(&self, fresh: bool) -> Option<Value> {
+        #[cfg(unix)]
+        if let Some(chats) = &self.backend().ok()?.claude_chats {
+            return Some(chats.usage(fresh).await);
+        }
+        let _ = fresh;
+        None
+    }
+
     /// Has the model menus ask Claude Code for its models again.
     pub fn models_changed(&self) {
         let Ok(backend) = self.backend() else { return };
         tokio::spawn(async move {
             #[cfg(unix)]
             if let Some(chats) = &backend.claude_chats {
-                chats.forget_models().await;
+                chats.forget_account().await;
             }
             let bus = backend
                 .host_event_bus

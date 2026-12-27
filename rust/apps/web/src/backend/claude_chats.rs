@@ -2,8 +2,9 @@
 //! "Claude Agent": its models are in the model menu, and its questions about
 //! permissions, answers and plans use the cards of DSH.
 mod contexts;
+mod plan_usage;
 
-use self::contexts::Contexts;
+use self::{contexts::Contexts, plan_usage::PlanUsage};
 use super::*;
 use base64::Engine as _;
 use dsh_api_session_controller::units::u002::agent_program::{AgentProgram, ProgramChat};
@@ -47,6 +48,7 @@ use dsh_subagent_subagent_claude_code::chat::{
     once::{SMALL, once},
     permission::{ASKS, EDITS, FULL_ACCESS, Permission, REVIEWS, Writes},
     session::{Chat, Decision, Host, Place, WeakChat, Work, conversation_of},
+    usage::usage,
     wire::{AgentDone, AgentNotice, Ask, Compaction, PLANNING, Retry},
 };
 use std::{
@@ -98,6 +100,7 @@ pub struct ClaudeChats {
     backend: OnceLock<Weak<BrowserBackend>>,
     /// What Claude Code said about itself, by the folder it was asked in.
     known: AsyncMutex<HashMap<PathBuf, (Instant, About)>>,
+    usage: PlanUsage,
     open: SyncMutex<HashMap<String, WeakChat>>,
     /// The context windows of Claude's models, also when `known` is outdated.
     windows: SyncMutex<HashMap<String, u64>>,
@@ -126,6 +129,7 @@ impl ClaudeChats {
                 home: folder("HOME").unwrap_or_default(),
                 backend: OnceLock::new(),
                 known: AsyncMutex::default(),
+                usage: PlanUsage::default(),
                 open: SyncMutex::default(),
                 windows: SyncMutex::default(),
                 contexts: Contexts::new(state_root),
@@ -296,9 +300,19 @@ impl ClaudeChats {
         }
     }
 
-    /// Has the models asked for again, such as after a sign-in.
-    pub async fn forget_models(&self) {
+    /// How much of the plan is used; read again if `fresh`.
+    pub async fn usage(&self, fresh: bool) -> Value {
+        let ask = async {
+            let place = self.place(self.home.clone());
+            usage(place.map_err(|failure| failure.message)?).await
+        };
+        self.usage.read(fresh, ask).await
+    }
+
+    /// Has the models and the usage asked for again, such as after a sign-in.
+    pub async fn forget_account(&self) {
         self.known.lock().await.clear();
+        self.usage.forget().await;
     }
 }
 

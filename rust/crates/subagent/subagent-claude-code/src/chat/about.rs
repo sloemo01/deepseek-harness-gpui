@@ -47,8 +47,9 @@ pub struct Model {
     pub context_window: Option<u64>,
 }
 
-pub async fn about(place: Place) -> Result<About, String> {
-    let start = Start {
+/// Claude Code without a conversation, to be asked about itself.
+pub(super) fn alone(place: Place) -> Start {
+    Start {
         helper: place.helper,
         program: place.program,
         environment: place.environment,
@@ -61,8 +62,12 @@ pub async fn about(place: Place) -> Result<About, String> {
         effort: None,
         permission_mode: "default".to_owned(),
         tool_server: None,
-    };
-    let (process, mut messages) = Process::start(&start).map_err(|error| error.to_string())?;
+    }
+}
+
+pub async fn about(place: Place) -> Result<About, String> {
+    let (process, mut messages) =
+        Process::start(&alone(place)).map_err(|error| error.to_string())?;
     let answer = ask(&process, &mut messages, wire::initialize);
     let mut answer = tokio::time::timeout(ANSWER, answer)
         .await
@@ -82,7 +87,7 @@ pub async fn about(place: Place) -> Result<About, String> {
 }
 
 /// Sends a request to Claude Code and waits for its answer.
-async fn ask(
+pub(super) async fn ask(
     process: &Process,
     messages: &mut UnboundedReceiver<Received>,
     make: impl FnOnce(&str) -> Value,

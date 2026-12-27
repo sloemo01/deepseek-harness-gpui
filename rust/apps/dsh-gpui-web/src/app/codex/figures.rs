@@ -41,7 +41,7 @@ pub(super) fn number(value: f64, digits: usize, lang: &str) -> String {
     }
     out
 }
-pub(super) fn percent(value: f64, lang: &str) -> String {
+pub(crate) fn percent(value: f64, lang: &str) -> String {
     number(value, 1, lang)
 }
 /// A share of 100 with its sign, as `style: 'percent'` writes it.
@@ -140,7 +140,7 @@ pub(crate) fn date(at: DateTime, lang: &str) -> String {
     .to_string()
 }
 /// The whole date and the time to the second.
-pub(super) fn stamp(at: DateTime, lang: &str) -> String {
+pub(crate) fn stamp(at: DateTime, lang: &str) -> String {
     let time = at.strftime(if lang == "en" {
         "%-I:%M:%S %p"
     } else {

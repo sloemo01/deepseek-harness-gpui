@@ -1666,6 +1666,18 @@ impl Render for Hero {
                     )
                 },
             )
+            .when_some(self.claude_sign_out_dialog(window, cx), |root, dialog| {
+                root.child(
+                    gpui::deferred(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .pt(px(shell::overlay_top_inset(window)))
+                            .child(dialog),
+                    )
+                    .with_priority(3),
+                )
+            })
             .child(
                 gpui::deferred(
                     div()

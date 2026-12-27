@@ -15,4 +15,6 @@ pub mod permission;
 pub mod process;
 #[cfg(unix)]
 pub mod session;
+#[cfg(unix)]
+pub mod usage;
 pub mod wire;
