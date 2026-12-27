@@ -375,7 +375,9 @@ fn tile(window: &Window, now: i64, cx: &App) -> Div {
                 .items_baseline()
                 .justify_between()
                 .gap_x(px(10.))
-                .child(words(name.into(), cx))
+                // Rows align at the bottom of their lines; this height puts both
+                // texts on one baseline.
+                .child(words(name.into(), cx).line_height(px(20.)))
                 .child(
                     div()
                         .text_size(px(14.))

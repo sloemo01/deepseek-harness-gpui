@@ -134,7 +134,7 @@ pub fn render_panel(
         .map(|line| {
             div()
                 .flex()
-                .items_baseline()
+                .items_start()
                 .gap(px(8.0))
                 .min_w_0()
                 .line_height(px(geometry::LINE_HEIGHT))
