@@ -26,7 +26,9 @@ import { bootClient } from '@deepseek-ai/dsh-client-web/src/boot-client.ts'
 import { mountClient } from '@deepseek-ai/dsh-client-web/src/mount.ts'
 import { getStaticModules } from '@deepseek-ai/dsh-client-web/src/seed.ts'
 import { BRIDGE_REGISTRANT, MAPPED_SLOTS, SurfaceHost, mirrorChildren } from './gpui-bridge-surfaces.ts'
-import type { CallbackCall, MappedSlot, SharedSeat, SlotRow, SurfaceContent as FrameContent, UnhostedRow } from './gpui-bridge-surfaces.ts'
+import type {
+  CallbackCall, MappedSlot, SharedSeat, SlotRow, Stored, SurfaceContent as FrameContent, UnhostedRow,
+} from './gpui-bridge-surfaces.ts'
 
 const { createClientModuleSystem, stripClientSuffix } = modulesClient
 
@@ -358,9 +360,15 @@ function SettingsOutlet({ renderSlot }: OutletProps): ReactNode {
   )
 }
 
+/** The entry lookup of the slot registry, for slots whose declaration this program does not load. */
+interface SlotEntries {
+  entriesOfSlot(key: string): readonly Pick<Stored, 'options'>[]
+}
+
 /** Registered `settings.section` entries as navigation rows. */
 function sectionRows(ctx: Context): SectionRow[] {
-  return (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section')
+  const slots: SlotEntries = ctx.get('slots') as Context['slots']
+  return slots.entriesOfSlot('settings.section')
     .map(({ options }) => ({
       id: options.id ?? '',
       label: typeof options.label === 'function' ? options.label() : options.label ?? options.id ?? '',
