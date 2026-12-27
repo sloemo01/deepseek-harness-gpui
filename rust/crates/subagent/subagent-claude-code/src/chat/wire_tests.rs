@@ -196,6 +196,35 @@ fn a_command_moved_to_the_background_is_known_as_such() {
 }
 
 #[test]
+fn a_workflow_is_work_in_the_background_and_its_question_says_what_it_does() {
+    let started = json!({
+        "type": "system", "subtype": "task_started", "task_id": "w1", "run_id": "r1",
+        "tool_use_id": "toolu_1", "description": "Check two things",
+        "task_type": "local_workflow", "workflow_name": "small-check", "prompt": "export const meta = {}"
+    });
+    let Received::Agent(notice) = read(&started) else {
+        panic!("no notice");
+    };
+    assert!(notice.workflow && notice.background);
+    assert_eq!(
+        (notice.title.as_str(), notice.prompt),
+        ("Check two things", None)
+    );
+
+    let asks = json!({
+        "type": "control_request", "request_id": "q1",
+        "request": {
+            "subtype": "can_use_tool", "tool_name": "Workflow", "tool_use_id": "toolu_1",
+            "input": { "script": "export const meta = {}" }, "description": "Check two things"
+        }
+    });
+    let Received::Ask(ask) = read(&asks) else {
+        panic!("no question");
+    };
+    assert_eq!(ask.about.as_deref(), Some("Check two things"));
+}
+
+#[test]
 fn only_commands_and_agents_that_claude_waits_for_can_be_moved() {
     let call = |name: &str, input: Value| {
         let block = json!({ "type": "tool_use", "id": name, "name": name, "input": input });
@@ -404,6 +433,7 @@ fn a_decision_names_the_question_and_keeps_changes_in_the_session() {
         tool: "Bash".into(),
         call: "c1".into(),
         input: json!({ "command": "ls" }),
+        about: None,
         suggestions: vec![json!({ "type": "addRules", "destination": "localSettings" })],
         standing: true,
         agent: None,

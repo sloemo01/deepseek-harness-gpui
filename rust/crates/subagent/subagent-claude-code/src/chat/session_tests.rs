@@ -33,6 +33,7 @@ struct Desk {
     folder: tempfile::TempDir,
     helper: Helper,
     mode: Mutex<String>,
+    ultracode: Mutex<Option<bool>>,
     writes: Mutex<Writes>,
     title: Mutex<Option<String>>,
     asks: Mutex<Vec<Ask>>,
@@ -53,6 +54,7 @@ impl Desk {
             folder,
             helper: super::super::process::tests::helper(),
             mode: Mutex::new(ASKS.to_owned()),
+            ultracode: Mutex::default(),
             writes: Mutex::new(Writes::Anywhere),
             title: Mutex::default(),
             asks: Mutex::default(),
@@ -142,6 +144,10 @@ impl Host for Desk {
             writes: *self.writes.lock().unwrap(),
             asks: true,
         }
+    }
+
+    fn ultracode(&self) -> Option<bool> {
+        *self.ultracode.lock().unwrap()
     }
 
     async fn content(&self, message: &Message) -> Option<Vec<Value>> {
@@ -402,9 +408,13 @@ async fn claude_runs_the_calls_and_dsh_answers_its_questions() {
         .lock()
         .unwrap()
         .iter()
-        .map(|ask| ask.call.clone())
+        .map(|ask| (ask.call.clone(), ask.about.clone().unwrap_or_default()))
         .collect();
-    assert_eq!(asked, ["toolu_0130", "toolu_0131"]);
+    let asked: Vec<_> = asked
+        .iter()
+        .map(|(call, about)| [&**call, &**about])
+        .collect();
+    assert_eq!(asked, [["toolu_0130", "w.txt"], ["toolu_0131", "Touch"]]);
 
     let said = turns.reply(&signal).await.unwrap();
     assert_eq!(said.end, Some(FinishReason::Stop));
@@ -999,6 +1009,51 @@ async fn a_new_model_or_permission_is_agreed_before_the_next_message() {
     assert_eq!(started.len(), 2);
     assert_eq!(started[1]["permissionMode"], FULL_ACCESS);
     assert!(started[1]["resume"].is_string());
+}
+
+/// Claude Code turns ultracode off when the effort changes without it.
+#[tokio::test]
+async fn a_new_effort_keeps_the_choice_of_ultracode() {
+    for (before, after, sent) in [
+        (
+            (None, None),
+            (Some("low"), None),
+            json!({ "effortLevel": "low" }),
+        ),
+        (
+            (Some("low"), None),
+            (Some("low"), Some(true)),
+            json!({ "ultracode": true }),
+        ),
+        (
+            (Some("low"), Some(true)),
+            (Some("high"), Some(true)),
+            json!({ "effortLevel": "high", "ultracode": true }),
+        ),
+        (
+            (Some("high"), Some(true)),
+            (Some("high"), Some(false)),
+            json!({ "ultracode": false }),
+        ),
+    ] {
+        let one = "take; answer; take; play stop 26 45";
+        let desk = Desk::new(&format!("{one}; {one}; take"));
+        let (_stop, signal) = CancelSource::new();
+        let mut turns = Turns::new(&desk);
+        turns.route.reasoning_effort = before.0.map(str::to_owned);
+        *desk.ultracode.lock().unwrap() = before.1;
+        turns.say(&recorded("stop", 1), "one");
+        turns.reply(&signal).await.unwrap();
+        assert_eq!(desk.starts()[0]["settings"]["ultracode"], json!(before.1));
+
+        turns.route.reasoning_effort = after.0.map(str::to_owned);
+        *desk.ultracode.lock().unwrap() = after.1;
+        turns.say("5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a02", "two");
+        let first = turns.stream(&signal).await.next().await;
+        assert!(first.unwrap().is_ok());
+        let change: Value = dsh_prelude::serde_json::from_str(&desk.lines("in")[2]).unwrap();
+        assert_eq!(change["request"]["settings"], sent);
+    }
 }
 
 #[tokio::test]

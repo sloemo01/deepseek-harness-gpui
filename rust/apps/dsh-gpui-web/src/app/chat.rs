@@ -3719,6 +3719,9 @@ pub(super) struct ProjectionValues {
     pub(super) image_limits: Option<super::image_limits::ImageLimits>,
     #[serde(default)]
     pub(super) agent_team: Option<super::team::TeamProjection>,
+    /// `None` in a chat where nobody chose.
+    #[serde(default)]
+    pub(super) claude_ultracode: Option<bool>,
     #[serde(default)]
     pub(super) agent_preset: Option<String>,
     #[serde(default)]

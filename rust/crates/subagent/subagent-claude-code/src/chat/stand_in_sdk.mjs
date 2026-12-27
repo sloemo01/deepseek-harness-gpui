@@ -81,6 +81,7 @@ export function query({ prompt, options }) {
           signal: withdrawn.signal,
           requestId: request_id,
           toolUseID: ask.tool_use_id,
+          description: ask.description,
           agentID: ask.agent_id,
           suggestions: ask.permission_suggestions,
           suppressAlwaysAllowRule: ask.suppress_always_allow_rule,

@@ -569,6 +569,7 @@ impl State {
                 self.finished_agent = Some(AgentNotice {
                     title: task.notice.title,
                     prompt: task.notice.prompt,
+                    workflow: task.notice.workflow,
                     ..notice
                 });
             }
@@ -591,6 +592,7 @@ impl State {
             call,
             prompt,
             title,
+            workflow,
             ..
         } = &task.notice;
         let of_agent = self.of_agents.get(call);
@@ -620,6 +622,7 @@ impl State {
             title: command.unwrap_or_else(|| title.clone()),
             background: task.background.subscribe(),
             agent,
+            workflow: *workflow,
             session: self.session.clone().unwrap_or_default(),
             ended,
         })

@@ -1,4 +1,4 @@
-//! The commands that a chat's Claude Code runs, as jobs of DSH.
+//! The commands and workflows that a chat's Claude Code runs, as jobs of DSH.
 use std::{
     io::{Read as _, Seek as _, SeekFrom},
     path::{Path, PathBuf},
@@ -27,7 +27,9 @@ pub(super) fn follow(
 ) -> Result<(), String> {
     let output = output(work.session, work.id.clone());
     let (id, ended, background) = (work.id, work.ended, work.background);
-    let mut job = JobSpec::new("bash", work.title, move |_| {
+    // As DSH's own workflows are listed.
+    let kind = if work.workflow { "workflow" } else { "bash" };
+    let mut job = JobSpec::new(kind, work.title, move |_| {
         let stop = move |_| {
             if let Some(chat) = chat.as_ref().and_then(WeakChat::upgrade) {
                 chat.stop_task(&id);
@@ -170,6 +172,7 @@ mod tests {
             title: "cargo test".to_owned(),
             background,
             agent: None,
+            workflow: false,
             session: "s1".to_owned(),
             ended,
         };
@@ -194,7 +197,10 @@ mod tests {
         follow(&jobs, &chat, None, work).unwrap();
         assert!(profile.backend.has_running_jobs(&chat));
         let listed = || jobs.registry().list(Some(&SessionId::from(chat.as_str())));
-        assert_eq!(listed()[0].label, "cargo test");
+        assert_eq!(
+            (listed()[0].kind.as_str(), listed()[0].label.as_str()),
+            ("bash", "cargo test")
+        );
 
         end.send(done()).unwrap();
         while profile.backend.has_running_jobs(&chat) {

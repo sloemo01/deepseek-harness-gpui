@@ -60,6 +60,7 @@ pub(super) fn alone(place: Place) -> Start {
         conversation: Conversation::None,
         model: "default".to_owned(),
         effort: None,
+        ultracode: None,
         permission_mode: "default".to_owned(),
         tool_server: None,
     }

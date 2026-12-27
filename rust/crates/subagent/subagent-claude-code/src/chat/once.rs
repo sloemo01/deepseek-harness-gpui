@@ -32,6 +32,7 @@ pub async fn once(
         conversation: Conversation::Once,
         model,
         effort,
+        ultracode: None,
         permission_mode: "dontAsk".to_owned(),
         tool_server: None,
     };

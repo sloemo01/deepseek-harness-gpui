@@ -632,7 +632,7 @@ impl Trigger {
                 if source
                     .and_then(|source| source.get("work"))
                     .and_then(Value::as_str)
-                    == Some("command") =>
+                    .is_some_and(|work| matches!(work, "command" | "workflow")) =>
             {
                 ("message.trigger.job", "queue-outline", false)
             }
@@ -693,6 +693,7 @@ mod trigger_tests {
             trigger.unwrap().title
         };
         assert_eq!(title("command"), "message.trigger.job");
+        assert_eq!(title("workflow"), "message.trigger.job");
         assert_eq!(title("agent"), "message.trigger.subagent.completed");
     }
 }

@@ -3,6 +3,7 @@
 //! permissions, answers and plans use the cards of DSH.
 mod contexts;
 mod plan_usage;
+pub mod ultracode;
 
 use self::{contexts::Contexts, plan_usage::PlanUsage};
 use super::*;
@@ -869,7 +870,9 @@ impl Seat {
                 .with_display_reason(shown);
         } else {
             request = request.with_call_id(ToolCallId::from(ask.call.as_str()));
-            if let Some(reason) = subject(&ask.tool, &ask.input) {
+            // The input of a workflow is its whole script.
+            let about = || ask.about.clone().filter(|_| ask.tool == "Workflow");
+            if let Some(reason) = subject(&ask.tool, &ask.input).or_else(about) {
                 request = request.with_reason(reason);
             }
         }
@@ -950,6 +953,8 @@ fn continues(finished: Option<&AgentNotice>) -> Value {
     if let (Some(work), Some(done)) = (finished, done) {
         source["work"] = json!(if work.prompt.is_some() {
             "agent"
+        } else if work.workflow {
+            "workflow"
         } else {
             "command"
         });
@@ -1074,6 +1079,10 @@ impl Host for Seat {
         let id = SessionId::from(self.id.as_str());
         let preset = presets.current_for(&id);
         permission_of(preset.as_deref(), presets.limits_for(&id), planning)
+    }
+
+    fn ultracode(&self) -> Option<bool> {
+        ultracode::chosen(&*self.agent.upgrade()?)
     }
 
     async fn content(&self, message: &Message) -> Option<Vec<Value>> {
@@ -1368,6 +1377,7 @@ mod tests {
             call: "toolu_1".to_owned(),
             title: "Look around".to_owned(),
             prompt: prompt.map(str::to_owned),
+            workflow: false,
             background: true,
             done: Some(AgentDone {
                 status: status.to_owned(),
@@ -1384,6 +1394,11 @@ mod tests {
             assert_eq!(message["source"]["stopReason"], reason);
             assert_eq!(message["content"][0]["text"], "Looked around");
         }
+        let workflow = AgentNotice {
+            workflow: true,
+            ..finished("completed", None)
+        };
+        assert_eq!(continues(Some(&workflow))["source"]["work"], "workflow");
         let command = continues(Some(&finished("completed", None)));
         assert_eq!(command["source"]["work"], "command");
         assert_eq!(

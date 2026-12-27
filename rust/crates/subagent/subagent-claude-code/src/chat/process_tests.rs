@@ -29,6 +29,7 @@ fn stand_in(folder: &Path, script: &str) -> Start {
         conversation: Conversation::New("n1".into()),
         model: "opus".into(),
         effort: None,
+        ultracode: None,
         permission_mode: "default".into(),
         tool_server: None,
     }
@@ -80,6 +81,7 @@ fn a_chat_starts_continues_or_copies_a_conversation() {
     assert_eq!(options["env"], json!({ "PATH": "/usr/bin:/bin" }));
     for absent in [
         "effort",
+        "settings",
         "resume",
         "allowedTools",
         "allowDangerouslySkipPermissions",
@@ -89,6 +91,7 @@ fn a_chat_starts_continues_or_copies_a_conversation() {
     }
 
     start.effort = Some("high".into());
+    start.ultracode = Some(true);
     start.permission_mode = FULL_ACCESS.into();
     start.tool_server = Some("dsh".into());
     start.conversation = Conversation::Resume("n1".into());
@@ -97,6 +100,7 @@ fn a_chat_starts_continues_or_copies_a_conversation() {
     assert_eq!(options["resume"], "n1");
     assert!(options["sessionId"].is_null());
     assert_eq!(options["effort"], "high");
+    assert_eq!(options["settings"], json!({ "ultracode": true }));
     assert_eq!(options["permissionMode"], "bypassPermissions");
     assert_eq!(options["allowDangerouslySkipPermissions"], true);
     assert_eq!(options["allowedTools"], json!(["mcp__dsh__*"]));

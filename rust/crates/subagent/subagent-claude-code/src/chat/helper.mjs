@@ -89,6 +89,7 @@ function open(chat, start) {
             subtype: "can_use_tool",
             tool_name: tool,
             input,
+            description: about.description,
             tool_use_id: about.toolUseID,
             agent_id: about.agentID,
             permission_suggestions: about.suggestions,

@@ -73,7 +73,7 @@ pub enum Decision {
     Deny { message: String },
 }
 
-/// One of Claude's own agents, or a command.
+/// One of Claude's own agents, a command or a workflow.
 #[derive(Debug)]
 pub struct Work {
     pub id: String,
@@ -81,12 +81,13 @@ pub struct Work {
     pub call: String,
     /// The call that started the agent whose work this is. `None` for Claude's.
     pub parent: Option<String>,
-    /// The command itself, or what Claude calls the agent.
+    /// The command itself, or what Claude calls the agent or the workflow.
     pub title: String,
     /// Whether Claude goes on without waiting for it. Keeps its last value.
     pub background: watch::Receiver<bool>,
-    /// `None` for a command.
+    /// `None` for a command or a workflow.
     pub agent: Option<AgentWork>,
+    pub workflow: bool,
     /// Claude Code's id of the conversation.
     pub session: String,
     /// How it ended. It closes without an answer when Claude Code ends.
@@ -100,6 +101,11 @@ pub trait Host: Send + Sync + 'static {
 
     /// What Claude may do now without a question.
     fn permission(&self) -> Permission;
+
+    /// Whether Claude plans its work for many agents. `None` when nobody chose.
+    fn ultracode(&self) -> Option<bool> {
+        None
+    }
 
     /// The message in the form of the Messages API, or `None` when it is not for
     /// Claude.
@@ -191,6 +197,7 @@ struct Running {
     stop: JoinSet<()>,
     model: String,
     effort: Option<String>,
+    ultracode: Option<bool>,
     mode: String,
     full_access: bool,
     folders: Folders,
@@ -556,6 +563,7 @@ impl Shared {
         by_person: bool,
     ) -> Result<(), Failure> {
         let permission = self.host.permission();
+        let ultracode = self.host.ultracode();
         let full_access = permission.mode == FULL_ACCESS;
         if let Some(running) = &mut line.running {
             // Without an effort the person's own setting counts, which Claude
@@ -572,7 +580,9 @@ impl Shared {
             if !open || (restart && !running.link.works()) {
                 self.end(line).await;
             } else {
-                return running.change(route, permission, by_person).await;
+                return running
+                    .change(route, ultracode, permission, by_person)
+                    .await;
             }
         }
         let conversation = match (line.session.clone(), saved) {
@@ -601,6 +611,7 @@ impl Shared {
             conversation,
             model: route.model.clone(),
             effort: route.reasoning_effort.clone(),
+            ultracode,
             permission_mode: permission.mode.clone(),
             tool_server: Some(TOOL_SERVER.to_owned()),
         };
@@ -628,6 +639,7 @@ impl Shared {
             stop: JoinSet::new(),
             model: start.model,
             effort: start.effort,
+            ultracode,
             full_access,
             limits: no_limits(&folders),
             folders,
@@ -651,6 +663,7 @@ impl Running {
     async fn change(
         &mut self,
         route: &ModelRoute,
+        ultracode: Option<bool>,
         permission: Permission,
         by_person: bool,
     ) -> Result<(), Failure> {
@@ -661,12 +674,13 @@ impl Running {
             self.link.change(change).await.map_err(refused)?;
             self.model.clone_from(model);
         }
-        if let Some(effort) = &route.reasoning_effort
-            && self.effort.as_ref() != Some(effort)
-        {
-            let change = |request: &str| wire::set_effort(request, effort);
+        let effort = route.reasoning_effort.as_deref();
+        let effort = effort.filter(|effort| self.effort.as_deref() != Some(*effort));
+        if effort.is_some() || self.ultracode != ultracode {
+            let change = |request: &str| wire::set_effort(request, effort, ultracode);
             self.link.change(change).await.map_err(refused)?;
-            self.effort = Some(effort.clone());
+            self.effort = effort.map(str::to_owned).or(self.effort.take());
+            self.ultracode = ultracode;
         }
         // Claude can turn plan mode on itself and stays in it when its plan is
         // refused. Only the person's next message lets it go on.
@@ -1164,8 +1178,8 @@ impl Drop for Reply {
 /// DSH's name for the call that hands a plan over.
 const PLAN_CALL: &str = "exit_plan_mode";
 
-/// DSH's name for a tool of Claude Code that does the same with the same
-/// arguments. Any other tool keeps its name.
+/// DSH's name for a tool of Claude Code that does the same, for the title and
+/// icon of its calls. Any other tool keeps its name.
 pub(super) fn known_name(name: String) -> String {
     let known = match name.as_str() {
         "Bash" => "bash",
@@ -1180,6 +1194,7 @@ pub(super) fn known_name(name: String) -> String {
         "Agent" | "Task" => "subagent",
         "AskUserQuestion" => "ask_user_question",
         "ExitPlanMode" => PLAN_CALL,
+        "Workflow" => "workflow",
         _ => return name,
     };
     known.to_owned()

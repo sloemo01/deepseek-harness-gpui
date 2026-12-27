@@ -4725,6 +4725,10 @@ impl BrowserBackend {
         projections
             .register_projection(Arc::new(dsh_boot_app_boot::units::u093a::team::TeamProjectionUnit))
             .map_err(|error| format!("agentTeam projection registration failed: {error}"))?;
+        #[cfg(unix)]
+        projections
+            .register_projection(Arc::new(claude_chats::ultracode::UltracodeProjection))
+            .map_err(|error| format!("claudeUltracode projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -6011,6 +6015,31 @@ impl BrowserBackend {
                 .flush_session(&session)
                 .await
                 .map_err(|error| failure("agentTeams/set-enabled-failed", error.to_string()))?;
+        }
+        Ok(Value::Null)
+    }
+
+    /// Save whether Claude plans the work of a chat for many agents.
+    #[cfg(unix)]
+    async fn set_claude_ultracode(&self, chat: &str, enabled: bool) -> Result<Value, RemoteFailure> {
+        self.agent_host
+            .resolve_agent(chat)
+            .await
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+        let id = CoreSessionId::from(chat);
+        let agent = self
+            .agent_host
+            .live_registry()
+            .get(&id)
+            .ok_or_else(|| session_not_found(chat, "the chat is no longer live"))?;
+        let not_saved = |error: String| failure("claude/ultracode-failed", error);
+        self.forward_live_session_events(chat);
+        claude_chats::ultracode::choose(&agent, enabled).map_err(|error| not_saved(error.to_string()))?;
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.runtime
+                .flush_session(&session)
+                .await
+                .map_err(|error| not_saved(error.to_string()))?;
         }
         Ok(Value::Null)
     }
@@ -13263,6 +13292,18 @@ fn finish_dispatcher(
             })
         },
     );
+    #[cfg(unix)]
+    register_unary(&mut dispatcher, "claude", "setUltracode", vec!["sessionId", "enabled"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session: String = decode(&args, 0, "claude/setUltracode sessionId")?;
+                let enabled: bool = decode(&args, 1, "claude/setUltracode enabled")?;
+                backend.set_claude_ultracode(&session, enabled).await
+            })
+        })
+    });
     register_unary_cancellable(&mut dispatcher, "claude", "context", vec!["sessionId"], {
         let backend = backend.clone();
         Arc::new(move |args, invocation| {
@@ -13667,7 +13708,7 @@ mod tests {
             Self { root, booted, backend, model }
         }
 
-        fn subagents(&self) -> Arc<NativeSubagentService> {
+        pub(super) fn subagents(&self) -> Arc<NativeSubagentService> {
             self.booted.runtime.get("subagents.runtime").unwrap()
         }
 
@@ -19368,7 +19409,7 @@ export function apply(ctx, config) {
         value.as_object().unwrap().clone()
     }
 
-    async fn invoke(
+    pub(super) async fn invoke(
         dispatcher: &TypertGatewayDispatcher,
         namespace: &str,
         method: &str,
