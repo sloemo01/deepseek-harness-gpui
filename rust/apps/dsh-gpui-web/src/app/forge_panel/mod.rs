@@ -445,14 +445,9 @@ impl super::Hero {
     // Browser GPUI activation follows the IME, not the browser window.
     #[cfg(target_arch = "wasm32")]
     pub(super) fn observe_environment_activation(cx: &mut Context<Self>) {
-        use wasm_bindgen::{JsCast as _, closure::Closure};
-        let Some(window) = web_sys::window() else { return };
-        let Some(document) = window.document() else { return };
         let owner = cx.weak_entity();
         let mut app = cx.to_async();
-        let page = document.clone();
-        let listener = Closure::<dyn FnMut()>::new(move || {
-            let hidden = page.hidden();
+        let watch = crate::platform::watch_page(move |hidden| {
             let _ = owner.update(&mut app, |hero, cx| {
                 hero.sidebar_visibility(hidden, cx);
                 if !hidden {
@@ -461,14 +456,7 @@ impl super::Hero {
                 }
             });
         });
-        let callback = listener.as_ref().unchecked_ref();
-        let _ = window.add_event_listener_with_callback("focus", callback);
-        let _ = document.add_event_listener_with_callback("visibilitychange", callback);
-        cx.on_release(move |_, _| {
-            let callback = listener.as_ref().unchecked_ref();
-            let _ = window.remove_event_listener_with_callback("focus", callback);
-            let _ = document.remove_event_listener_with_callback("visibilitychange", callback);
-        }).detach();
+        cx.on_release(move |_, _| drop(watch)).detach();
     }
 
     pub(super) fn environment_visibility(

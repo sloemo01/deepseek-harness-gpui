@@ -70,6 +70,11 @@ pub(crate) fn system_picture(_bytes: &[u8], _edge: u32) -> Option<image::RgbaIma
 }
 
 #[cfg(target_arch = "wasm32")]
+mod audio_web;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use audio_web::AudioQueue;
+
+#[cfg(target_arch = "wasm32")]
 #[path = "file_events_web.rs"]
 mod file_events;
 #[cfg(not(target_arch = "wasm32"))]

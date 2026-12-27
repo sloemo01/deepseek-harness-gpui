@@ -171,6 +171,130 @@ pub(crate) fn pick_files(
     })
 }
 
+/// The browser's file dialog. A new input each time means that choosing the
+/// same file twice tells about it twice.
+struct Picker {
+    input: HtmlInputElement,
+    listener: Closure<dyn FnMut(web_sys::Event)>,
+}
+
+impl Drop for Picker {
+    fn drop(&mut self) {
+        self.input.set_onchange(None);
+        let _ = self
+            .input
+            .remove_event_listener_with_callback("cancel", self.listener.as_ref().unchecked_ref());
+        self.input.remove();
+    }
+}
+
+/// Ask the user for one file of the kinds in `accept`, `None` when they cancel.
+/// The dialog opens before this returns, as the browser asks for; without a
+/// dialog there is no future. Dropping the future takes the dialog's input away.
+pub(crate) fn pick_file(accept: &str) -> Option<impl Future<Output = Option<File>> + use<>> {
+    let document = web_sys::window()?.document()?;
+    let input = document.create_element("input").ok()?.dyn_into::<HtmlInputElement>().ok()?;
+    input.set_type("file");
+    input.set_accept(accept);
+    input.set_multiple(false);
+    input.set_hidden(true);
+    let (send, receive) = oneshot::channel();
+    let mut send = Some(send);
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        if let Some(send) = send.take() {
+            let _ = send.send(event.type_() == "change");
+        }
+    });
+    let picker = Picker { input, listener };
+    let callback = picker.listener.as_ref().unchecked_ref();
+    picker.input.set_onchange(Some(callback));
+    picker.input.add_event_listener_with_callback("cancel", callback).ok()?;
+    document.body()?.append_child(&picker.input).ok()?;
+    picker.input.click();
+    Some(async move {
+        let chosen = receive.await.unwrap_or(false);
+        chosen.then(|| picker.input.files()?.get(0)).flatten()
+    })
+}
+
+/// What [`post`] sends.
+pub(crate) enum PostBody {
+    File(File),
+    Json(String),
+}
+
+/// POST `body` to the same-origin `path` with `query`. `sent` gets the part of a
+/// file that is on its way, from 0 to 1, and `read` the whole text of the answer
+/// as far as it is here. Ends early when `stop` does. Answers the HTTP status, 0
+/// without a connection, and `None` when the browser refuses the request.
+pub(crate) async fn post(
+    path: &str,
+    query: &[(&str, &str)],
+    body: PostBody,
+    mut sent: impl FnMut(f64) + 'static,
+    read: impl FnMut(&str) + 'static,
+    stop: impl Future<Output = ()>,
+) -> Option<u16> {
+    let xhr = XmlHttpRequest::new().ok()?;
+    let upload = xhr.upload().ok()?;
+    let mut address = path.to_owned();
+    if !query.is_empty() {
+        let params = web_sys::UrlSearchParams::new().ok()?;
+        query.iter().for_each(|(key, value)| params.append(key, value));
+        address = format!("{path}?{}", params.to_string());
+    }
+    xhr.open_with_async("POST", &address, true).ok()?;
+    let kind = if matches!(body, PostBody::File(_)) { "application/octet-stream" } else { "application/json" };
+    xhr.set_request_header("content-type", kind).ok()?;
+
+    let read = std::rc::Rc::new(RefCell::new(read));
+    let take_text = {
+        let xhr = xhr.clone();
+        move || {
+            if let Ok(Some(text)) = xhr.response_text() {
+                (read.borrow_mut())(&text);
+            }
+        }
+    };
+    let on_text = {
+        let take_text = take_text.clone();
+        Closure::<dyn FnMut(ProgressEvent)>::new(move |_| take_text())
+    };
+    let on_sent = Closure::<dyn FnMut(ProgressEvent)>::new(move |event: ProgressEvent| {
+        if event.length_computable() && event.total() > 0.0 {
+            sent(event.loaded() / event.total());
+        }
+    });
+    let (settle, settled) = oneshot::channel();
+    let mut settle = Some(settle);
+    let on_end = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+        if let Some(settle) = settle.take() {
+            let _ = settle.send(());
+        }
+    });
+    xhr.set_onprogress(Some(on_text.as_ref().unchecked_ref()));
+    xhr.set_onloadend(Some(on_end.as_ref().unchecked_ref()));
+    let started = match &body {
+        PostBody::File(file) => {
+            upload.set_onprogress(Some(on_sent.as_ref().unchecked_ref()));
+            xhr.send_with_opt_blob(Some(file))
+        }
+        PostBody::Json(text) => xhr.send_with_opt_str(Some(text)),
+    };
+    if started.is_ok() {
+        let stop = std::pin::pin!(stop);
+        if let futures::future::Either::Right(_) = futures::future::select(settled, stop).await {
+            let _ = xhr.abort();
+        }
+    }
+    xhr.set_onprogress(None);
+    xhr.set_onloadend(None);
+    upload.set_onprogress(None);
+    started.ok()?;
+    take_text();
+    xhr.status().ok()
+}
+
 /// POST `file` to the same-origin `path` with `query` and report progress;
 /// answers the response text.
 pub(crate) async fn upload_file(
