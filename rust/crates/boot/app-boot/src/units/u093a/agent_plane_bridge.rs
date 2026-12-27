@@ -564,9 +564,6 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
             let auth = self.deepseek_auth.as_ref()?;
             return Some(Ok(super::deepseek_auth_bridge::snapshot(auth, params["route"].as_str())));
         }
-        if service == "approval/defaultPolicy" {
-            return Some(Ok(dsh_prelude::serde_json::json!(self.approval.as_ref()?.default_policy())));
-        }
         if service != "sandboxPolicy/sessionSnapshot" {
             return None;
         }
@@ -1239,6 +1236,24 @@ pub(crate) async fn credentials_service_call(
         };
         Ok(Some(result))
     }
+
+/// Pre-boot owner of the default approval policy. A plugin may read it while
+/// it is activated, which is before the agent plane is installed.
+pub struct ApprovalPolicyBridgeHandler(pub dsh_cordis::WeakServices);
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for ApprovalPolicyBridgeHandler {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        self.call_sync(service, &params).transpose()
+    }
+
+    fn call_sync(&self, service: &str, _params: &Value) -> Option<Result<Value, String>> {
+        if service != "approval/defaultPolicy" {
+            return None;
+        }
+        Some(Ok(json!(self.0.get::<ApprovalService>("approval")?.default_policy())))
+    }
+}
 
 /// Pre-boot owner of worker `credentials/...` operations, resolving the
 /// credential service from a weak service view at call time.

@@ -5,6 +5,7 @@ use dsh_cordis::js_bridge::{
     JsCommandMirrorService, JsToolCapture, JsToolMirror, JsToolMirrorService, NodeJsBridge,
 };
 use dsh_cordis::{Context, Plugin};
+use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin, ApprovalPolicy};
 use dsh_prelude::anyhow::Result;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_preset_agent_preset_registry::units::u103b::{Registry as Presets, RosterRow, SERVICE};
@@ -24,6 +25,15 @@ impl LegacyResolver for Files {
 
 /// The app with one preset of its own and a plugin that starts before it.
 async fn start(directory: &std::path::Path, plugin: &str) -> (dsh_vendor_loader::units::u101b::Booted, Arc<NodeJsBridge>) {
+    start_beside(directory, plugin, &[]).await
+}
+
+/// [`start`], with further parts of the app.
+async fn start_beside(
+    directory: &std::path::Path,
+    plugin: &str,
+    parts: &[&dyn Plugin],
+) -> (dsh_vendor_loader::units::u101b::Booted, Arc<NodeJsBridge>) {
     std::fs::write(directory.join("plugin.mjs"), plugin).unwrap();
     std::fs::write(directory.join("part.mjs"), "export function apply() {}").unwrap();
     let files = || {
@@ -48,7 +58,7 @@ async fn start(directory: &std::path::Path, plugin: &str) -> (dsh_vendor_loader:
         bridge.clone(),
         EvalScope::default(),
         &[],
-        &[&calls],
+        &[&[&calls as &dyn Plugin], parts].concat(),
     )
     .await
     .unwrap();
@@ -122,6 +132,26 @@ export async function apply({ agentPresets }) {
     });
     assert_eq!(seen, expected);
     assert!(presets.roster().await.iter().all(|row| row.id != "brief"));
+    loaded.runtime.shutdown().await;
+}
+
+/// dsh-agent-control-center reads the approval policy while it starts and
+/// shows "unknown" when nobody answers.
+#[tokio::test]
+async fn a_starting_plugin_reads_the_configured_approval_policy() {
+    let _turn = super::super::agent_plane_bridge::tests::ONE_WORKER.lock().await;
+    let directory = tempfile::tempdir().unwrap();
+    let reads = r#"
+export const inject = ['approval'];
+export function apply({ approval }) {
+  const seen = [approval.config.policy, approval.effectivePolicy({ id: 'chat', events: [] })];
+  globalThis.__policy = () => seen;
+}
+"#;
+    let approval = ApprovalPlugin::new(ApprovalConfig { policy: Some(ApprovalPolicy::Never) });
+    let (loaded, bridge) = start_beside(directory.path(), reads, &[&approval]).await;
+    let seen = bridge.eval_expression("globalThis.__policy()", &EvalScope::default()).await.unwrap().into_json();
+    assert_eq!(seen, json!(["never", "never"]));
     loaded.runtime.shutdown().await;
 }
 
