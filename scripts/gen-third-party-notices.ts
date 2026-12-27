@@ -860,6 +860,10 @@ The [shared runtime lock](scripts/primary-runtime/lock.json) records each distri
 | --- | --- | --- |
 ${bundledPython.map(dep => `| [\`${dep.name}\`](${dep.repo}) | ${dep.version} | ${dep.license} |`).join('\n')}
 
+## Cua Driver
+
+The DSH computer use helper (\`rust/computer-use/\`) contains a modified copy of [Cua Driver](https://github.com/trycua/cua) 0.75.4 under the MIT license. The license text and copyright notice are in [rust/computer-use/vendor/cua-driver/LICENSE.md](rust/computer-use/vendor/cua-driver/LICENSE.md).
+
 ## First-party native packages
 
 \`@deepseek-ai/node-addon-system\` (and its platform packages) is built and released from this repository under BSD 3-Clause. It is listed here for completeness; it is first-party, not third-party.
