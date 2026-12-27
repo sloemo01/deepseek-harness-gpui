@@ -345,6 +345,8 @@ struct TextLayoutInner {
     variants: Vec<TruncationVariant>,
     /// The same for text that wraps: what each probe shaped.
     wraps: Vec<TruncationVariant>,
+    /// All of a text that stays on one line, from a probe without a limit.
+    whole: Option<TruncationVariant>,
 }
 
 #[derive(Clone)]
@@ -473,6 +475,7 @@ impl TextLayout {
                         hitbox: None,
                         variants: Vec::new(),
                         wraps: Vec::new(),
+                        whole: None,
                     });
                     return Size::default();
                 };
@@ -521,6 +524,19 @@ impl TextLayout {
                         wraps.remove(0);
                     }
                 }
+                let mut whole = element_state
+                    .0
+                    .borrow_mut()
+                    .as_mut()
+                    .and_then(|state| state.whole.take());
+                if truncate_width.is_none() && text_style.white_space == WhiteSpace::Nowrap {
+                    whole = Some(TruncationVariant {
+                        width: Pixels::MAX,
+                        len,
+                        lines: lines.clone(),
+                        size,
+                    });
+                }
                 element_state.0.borrow_mut().replace(TextLayoutInner {
                     lines,
                     len,
@@ -533,6 +549,7 @@ impl TextLayout {
                     hitbox: None,
                     variants,
                     wraps,
+                    whole,
                 });
 
                 size
@@ -550,8 +567,9 @@ impl TextLayout {
         // Taffy sizes a measured leaf from its last probe, which can be the
         // zero-width min-content probe or, in a parent with a limited width, the
         // width around that parent. So the probe as wide as the parent's
-        // overflow clip wins, then the one as wide as the leaf; failing both,
-        // the widest one inside the clip, or the widest of all.
+        // overflow clip wins, then the one as wide as the leaf, then all of the
+        // text where it fits; failing these, the widest one inside the clip, or
+        // the widest of all.
         let room = window.content_mask().bounds.right() - bounds.left();
         let near = |width: Pixels| {
             let mut variants = element_state.variants.iter();
@@ -561,12 +579,20 @@ impl TextLayout {
             let fitting = element_state.variants.iter().filter(move |variant| variant.width <= limit);
             fitting.max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
         };
-        let chosen = near(room)
-            .or_else(|| near(bounds.size.width))
-            .or_else(|| widest(room))
-            .or_else(|| widest(Pixels::MAX))
-            .cloned();
-        if let Some(variant) = chosen
+        let exact = near(room).or_else(|| near(bounds.size.width)).cloned();
+        let limit = room.min(bounds.size.width) + crate::px(0.5);
+        let whole = element_state.whole.clone().filter(|whole| {
+            exact.is_none() && !element_state.variants.is_empty() && whole.size.width <= limit
+        });
+        let chosen = exact
+            .or_else(|| widest(room).cloned())
+            .or_else(|| widest(Pixels::MAX).cloned());
+        if let Some(whole) = whole {
+            element_state.truncate_width = None;
+            element_state.len = whole.len;
+            element_state.lines = whole.lines;
+            element_state.size = Some(whole.size);
+        } else if let Some(variant) = chosen
             && element_state.truncate_width != Some(variant.width)
         {
             element_state.truncate_width = Some(variant.width);
@@ -1265,6 +1291,30 @@ mod live_tests {
             assert_eq!(layout.truncate_width, Some(px(room)), "in {window_width}");
             assert!(layout.lines[0].width() <= px(room), "in {window_width}");
         }
+    }
+
+    /// A row can try narrower widths before it knows its own.
+    #[crate::test]
+    fn a_title_that_fits_is_whole_after_a_narrower_trial(cx: &mut TestAppContext) {
+        use crate::AvailableSpace::{Definite, MaxContent};
+        let cx = cx.add_empty_window();
+        let whole = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&whole);
+        cx.draw(point(px(0.), px(0.)), size(px(600.), px(40.)), move |window, cx| {
+            for room in [MaxContent, Definite(px(50.))] {
+                let text = StyledText::new("Audit of the code in waves");
+                let layout = text.layout().clone();
+                let title = div().whitespace_nowrap().text_ellipsis().child(text);
+                let mut title = title.into_any_element();
+                title.layout_as_root(size(Definite(px(60.)), MaxContent), window, cx);
+                title.layout_as_root(size(room, MaxContent), window, cx);
+                title.prepaint_at(point(px(0.), px(0.)), window, cx);
+                let layout = layout.0.borrow();
+                seen.borrow_mut().push(layout.as_ref().unwrap().truncate_width.is_none());
+            }
+            div()
+        });
+        assert_eq!(*whole.borrow(), [true, false]);
     }
 
     /// The width a text asks for is that of all of it, also right after a

@@ -98,7 +98,7 @@ fn fold(widths: [f32; 4], available: f32) -> usize {
 }
 
 /// Width of one line of text in the interface font.
-fn measure(text: &SharedString, size: f32, window: &Window, cx: &App) -> f32 {
+pub(in super::super) fn measure(text: &SharedString, size: f32, window: &Window, cx: &App) -> f32 {
     let run = TextRun {
         len: text.len(),
         font: font(cx.theme().typography.text_family.clone()),

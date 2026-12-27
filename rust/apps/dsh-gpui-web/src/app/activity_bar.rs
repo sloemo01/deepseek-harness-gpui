@@ -41,9 +41,15 @@ use crate::transport::{Mux, call};
 #[path = "lineage.rs"]
 pub(super) mod lineage;
 
-/// The narrowest chat that has room for the counts between its title and the
-/// buttons at the right.
-const COUNTS_MIN_COLUMN: f32 = 820.0;
+/// The title row without its texts: its padding, the gaps, the icon of the
+/// preset and the buttons at the right, the first of them with a count.
+const TITLE_ROW_REST: f32 = 220.0;
+/// The narrowest chat with room for both the counts and a name on the Session
+/// panel's button; below it that button shows the count alone.
+pub(super) const COUNTS_AND_NAME_MIN_COLUMN: f32 = 820.0;
+/// What the title takes at most, with its padding.
+const TITLE_MAX: f32 = 236.0;
+const TITLE_PADDING: f32 = 16.0;
 /// Gap between the header row's items around the pills.
 pub(super) const PILL_GAP: f32 = 20.0;
 // `JobListAction.module.css:1-14` / `SubagentHeaderLineage.module.css:9-22`:
@@ -488,7 +494,7 @@ impl Hero {
     fn pill(
         &self,
         which: Popover,
-        label: String,
+        label: SharedString,
         glyph: Option<&'static str>,
         running: bool,
         cx: &mut Context<Self>,
@@ -562,11 +568,17 @@ impl Hero {
 
     /// The header pill row; `None` when the session has neither children nor
     /// jobs left to report, and in a small window or a `column` too narrow for
-    /// them beside the title, where the button of the Session panel shows the
-    /// same counts and opens the same lists. Also the per-render session
-    /// sync: a switch closes the popover and drops the previous session's view
-    /// state.
-    pub(super) fn activity_pills(&mut self, column: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// them beside `titles` and the preset, where the button of the Session
+    /// panel opens the same lists. Also the per-render session sync: a switch
+    /// closes the popover and drops the previous session's view state.
+    pub(super) fn activity_pills(
+        &mut self,
+        column: f32,
+        titles: &[SharedString],
+        preset: &SharedString,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.sync_activity(cx);
         let now = crate::platform::date_now() as i64;
         let agents = self.agent_rows(now);
@@ -576,8 +588,23 @@ impl Hero {
             .iter()
             .filter(|job| !is_live(job) && !self.activity.cleared.contains(&job.id))
             .count();
+        let copy = Self::subagents_copy(cx);
+        let jobs_copy = Self::jobs_copy(cx);
+        let agents_label = (!agents.is_empty())
+            .then(|| SharedString::from(subagents_pill_text(copy, agents.len() as u64)));
+        let shown_jobs = if running_jobs > 0 { running_jobs } else { finished_jobs };
+        let jobs_label = (shown_jobs > 0)
+            .then(|| SharedString::from(jobs_pill_text(jobs_copy, shown_jobs as u64)));
+        let measured = |text: &SharedString, size| super::changes_view::measure(text, size, window, cx);
+        let named: f32 = titles.iter()
+            .map(|title| (measured(title, 14.0) + TITLE_PADDING).min(TITLE_MAX))
+            .sum();
+        let counted: f32 = [&agents_label, &jobs_label].into_iter().flatten()
+            .map(|label| measured(label, PILL_FONT) + PILL_ICON + PILL_ICON_GAP + PILL_GAP)
+            .sum();
+        let needed = TITLE_ROW_REST + named + measured(preset, PILL_FONT) + counted;
         // A popover whose pill is gone (cleared, or the last child left) closes.
-        let small = self.drawer() || column < COUNTS_MIN_COLUMN;
+        let small = self.drawer() || column < needed;
         let stale = match self.activity.open {
             Some(Popover::Subagents) => small || agents.is_empty(),
             Some(Popover::Jobs) => small || running_jobs + finished_jobs == 0,
@@ -589,18 +616,14 @@ impl Hero {
         if small || (agents.is_empty() && running_jobs + finished_jobs == 0) {
             return None;
         }
-        let copy = Self::subagents_copy(cx);
-        let jobs_copy = Self::jobs_copy(cx);
         let mut row = div()
             .ml(px(PILL_GAP - 10.0))
             .flex()
             .flex_none()
             .items_center()
             .gap(px(PILL_GAP));
-        if !agents.is_empty() {
+        if let Some(label) = agents_label {
             let running = agents.iter().any(|row| row.running);
-            let count = agents.len();
-            let label = subagents_pill_text(copy, count as u64);
             row = row.child(self.pill(
                 Popover::Subagents,
                 label,
@@ -609,13 +632,7 @@ impl Hero {
                 cx,
             ));
         }
-        if running_jobs + finished_jobs > 0 {
-            let count = if running_jobs > 0 {
-                running_jobs
-            } else {
-                finished_jobs
-            };
-            let label = jobs_pill_text(jobs_copy, count as u64);
+        if let Some(label) = jobs_label {
             row = row.child(self.pill(
                 Popover::Jobs,
                 label,

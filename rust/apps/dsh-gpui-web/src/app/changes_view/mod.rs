@@ -61,6 +61,7 @@ use host::Call;
 use model::{Between, Body, Item, Text};
 use threads::Threads;
 use toolbar::Open;
+pub(super) use toolbar::measure;
 use viewed::Viewed;
 
 /// Pixels beyond the viewport whose rows are laid out.
