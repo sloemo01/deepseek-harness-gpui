@@ -3592,7 +3592,7 @@ mod host_payload_tests {
             page.manager.receive(Event::Packages(*ticket, Ok(Default::default())), 2);
             page.apply_settings_directory(&settings, true, cx);
         });
-        for width in [900., 1280., 1500., 1806.] {
+        for width in [390., 900., 1280., 1500., 1806.] {
             cx.simulate_resize(gpui::size(px(width), px(1400.)));
             cx.run_until_parked();
             let mut at = |name: &'static str| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
@@ -3600,6 +3600,11 @@ mod host_payload_tests {
             assert!(column.size.width <= px(960.));
             let (depth, capacity) = (at(DEPTH), at(CAPACITY));
             assert_eq!((depth.left(), capacity.right()), (column.left(), column.right()), "{locale:?} {width}");
+            if width < 600. {
+                assert!(depth.bottom() <= capacity.top(), "{locale:?} {width}");
+            } else {
+                assert_eq!(depth.top(), capacity.top(), "{locale:?} {width}");
+            }
             let switch = at("subagent-model-permission");
             for part in [switch, at("subagent-model-selection-models")] {
                 assert_eq!((part.left(), part.right()), (column.left(), column.right()), "{locale:?} {width}");

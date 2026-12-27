@@ -152,7 +152,7 @@ fn render_limit_field(
     dispatch: &Dispatch,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> (Div, Div) {
     let p = cx.theme().palette;
     let (label_key, help_label_key, invalid_key) = match field {
         LimitField::MaxDepth => (
@@ -256,11 +256,11 @@ fn render_limit_field(
     );
 
     let mut result = div()
+        .debug_selector(move || field.input_id().into())
         .flex()
         .flex_col()
         .gap(px(6.0))
-        .py(px(12.0))
-        .child(head)
+        .pb(px(12.0))
         .child(control);
     if state.invalid {
         result = result.child(
@@ -284,7 +284,7 @@ fn render_limit_field(
                 .child(field_help_content(field, locale, cx)),
         );
     }
-    result
+    (head.pt(px(12.0)).pb(px(6.0)), result)
 }
 
 fn render_limits_section(
@@ -297,12 +297,18 @@ fn render_limits_section(
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
-    let mut grid = div().flex().flex_wrap().gap_x(px(16.0));
-    for (field, state) in [
+    // Beside each other, the fields share a row for their labels, so that both
+    // inputs start at the same height when only one label takes two lines.
+    let columns: i16 = if window.viewport_size().width < px(600.0) { 1 } else { 2 };
+    let mut grid = div().grid().grid_cols(columns as u16).gap_x(px(16.0));
+    for (place, (field, state)) in [
         (LimitField::MaxDepth, &limits.max_depth),
         (LimitField::MaxActiveSubagents, &limits.max_active_subagents),
-    ] {
-        let fields = render_limit_field(
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (label, control) = render_limit_field(
             field,
             state,
             limits,
@@ -313,13 +319,19 @@ fn render_limits_section(
             window,
             cx,
         );
-        grid = grid.child(
-            fields
-                .debug_selector(move || field.input_id().into())
-                .flex_1()
-                .flex_basis(px(220.0))
-                .min_w_0(),
-        );
+        let (column, row) = (place as i16 % columns + 1, place as i16 / columns * 2 + 1);
+        grid = grid
+            .child(
+                div()
+                    .col_start(column)
+                    .row_start(row)
+                    .flex()
+                    .flex_col()
+                    .justify_end()
+                    .min_w_0()
+                    .child(label),
+            )
+            .child(control.col_start(column).row_start(row + 1).min_w_0());
     }
     div()
         .flex()
