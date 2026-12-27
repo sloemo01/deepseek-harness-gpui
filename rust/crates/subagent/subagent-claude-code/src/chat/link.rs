@@ -565,7 +565,12 @@ impl State {
                 let _ = ended.send(done.clone());
             }
             if *task.background.borrow() && done.status != "stopped" {
-                self.finished_agent = Some(notice);
+                // Only the first notice says what it was.
+                self.finished_agent = Some(AgentNotice {
+                    title: task.notice.title,
+                    prompt: task.notice.prompt,
+                    ..notice
+                });
             }
             return None;
         }

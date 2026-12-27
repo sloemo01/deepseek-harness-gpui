@@ -49,7 +49,7 @@ use dsh_subagent_subagent_claude_code::chat::{
     permission::{ASKS, EDITS, FULL_ACCESS, Permission, REVIEWS, Writes},
     session::{Chat, Decision, Host, Place, WeakChat, Work, conversation_of},
     usage::usage,
-    wire::{AgentDone, AgentNotice, Ask, Compaction, PLANNING, Retry},
+    wire::{AgentNotice, Ask, Compaction, PLANNING, Retry},
 };
 use std::{
     ffi::{OsStr, OsString},
@@ -944,9 +944,15 @@ fn goes_online(host: &str) -> DisplayReason {
 }
 
 /// The message under which Claude goes on by itself.
-fn continues(done: Option<&AgentDone>) -> Value {
+fn continues(finished: Option<&AgentNotice>) -> Value {
     let mut source = json!({ "kind": "claude-code-continues" });
-    if let Some(done) = done {
+    let done = finished.and_then(|work| work.done.as_ref());
+    if let (Some(work), Some(done)) = (finished, done) {
+        source["work"] = json!(if work.prompt.is_some() {
+            "agent"
+        } else {
+            "command"
+        });
         source["stopReason"] = json!(match done.status.as_str() {
             "failed" => "error",
             "stopped" => "aborted",
@@ -1146,13 +1152,12 @@ impl Host for Seat {
         }
     }
 
-    fn went_on(&self, agent: Option<&AgentNotice>) {
+    fn went_on(&self, finished: Option<&AgentNotice>) {
         let Some(chat) = self.agent.upgrade() else {
             return;
         };
-        let done = agent.and_then(|agent| agent.done.as_ref());
         // The message only starts a turn: Claude already knows what it says.
-        let message = UserMessage::from_value(continues(done))
+        let message = UserMessage::from_value(continues(finished))
             .map_err(|error| error.to_string())
             .and_then(|message| chat.followup(message).map_err(|error| error.to_string()));
         if let Err(error) = message {
@@ -1228,6 +1233,7 @@ impl Host for Seat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_subagent_subagent_claude_code::chat::wire::AgentDone;
 
     fn message(kind: Option<&str>) -> Message {
         serde_json::from_value(json!({
@@ -1357,19 +1363,29 @@ mod tests {
 
     #[test]
     fn a_turn_claude_starts_says_how_its_work_ended() {
-        let done = |status: &str| AgentDone {
-            status: status.to_owned(),
-            summary: "Looked around".to_owned(),
+        let finished = |status: &str, prompt: Option<&str>| AgentNotice {
+            id: "a1".to_owned(),
+            call: "toolu_1".to_owned(),
+            title: "Look around".to_owned(),
+            prompt: prompt.map(str::to_owned),
+            background: true,
+            done: Some(AgentDone {
+                status: status.to_owned(),
+                summary: "Looked around".to_owned(),
+            }),
         };
         for (status, reason) in [
             ("completed", "completed"),
             ("failed", "error"),
             ("stopped", "aborted"),
         ] {
-            let message = continues(Some(&done(status)));
+            let message = continues(Some(&finished(status, Some("Please look"))));
+            assert_eq!(message["source"]["work"], "agent");
             assert_eq!(message["source"]["stopReason"], reason);
             assert_eq!(message["content"][0]["text"], "Looked around");
         }
+        let command = continues(Some(&finished("completed", None)));
+        assert_eq!(command["source"]["work"], "command");
         assert_eq!(
             continues(None)["source"],
             json!({ "kind": "claude-code-continues" })

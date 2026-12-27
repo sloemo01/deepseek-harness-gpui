@@ -628,6 +628,14 @@ impl Trigger {
             "agent-message" => ("message.trigger.agent", "paper-plane-outline", false),
             "team-message" => ("message.trigger.team", "agent-preset-outline", false),
             // Claude Code goes on by itself once work it started has ended.
+            "claude-code-continues"
+                if source
+                    .and_then(|source| source.get("work"))
+                    .and_then(Value::as_str)
+                    == Some("command") =>
+            {
+                ("message.trigger.job", "queue-outline", false)
+            }
             "subagent-settled" | "claude-code-continues" => (
                 match source
                     .and_then(|source| source.get("stopReason"))
@@ -667,6 +675,25 @@ impl Trigger {
             time,
             seq: 0,
         })
+    }
+}
+
+#[cfg(test)]
+mod trigger_tests {
+    use super::*;
+
+    #[test]
+    fn claude_going_on_names_the_work_that_ended() {
+        let title = |work: &str| {
+            let source = serde_json::json!({
+                "kind": "claude-code-continues", "work": work, "stopReason": "completed"
+            });
+            let message = serde_json::json!({ "content": "It ended.", "source": source });
+            let trigger = Trigger::from_message("claude-code-continues", &message, None);
+            trigger.unwrap().title
+        };
+        assert_eq!(title("command"), "message.trigger.job");
+        assert_eq!(title("agent"), "message.trigger.subagent.completed");
     }
 }
 

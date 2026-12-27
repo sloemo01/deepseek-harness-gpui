@@ -164,9 +164,12 @@ impl Host for Desk {
         json!({ "answers": message["method"] })
     }
 
-    fn went_on(&self, agent: Option<&AgentNotice>) {
-        let summary = agent.and_then(|agent| Some(agent.done.as_ref()?.status.clone()));
-        self.went_on.lock().unwrap().push(summary);
+    fn went_on(&self, finished: Option<&AgentNotice>) {
+        let ended = finished.and_then(|work| {
+            let kind = work.prompt.as_ref().map_or("command", |_| "agent");
+            Some(format!("{kind} {}", work.done.as_ref()?.status))
+        });
+        self.went_on.lock().unwrap().push(ended);
     }
 
     fn retries(&self, at: StepPosition, _: &str, retry: &Retry) {
@@ -565,7 +568,7 @@ async fn a_steered_message_moves_a_running_command_to_the_background() {
     .await;
     assert_eq!(
         *desk.went_on.lock().unwrap(),
-        [Some("completed".to_owned())]
+        [Some("command completed".to_owned())]
     );
     let work = desk.works.lock().unwrap().pop().unwrap();
     assert_eq!(work.title, "sleep 8; echo slept");
@@ -773,7 +776,7 @@ async fn work_after_an_agent_finished_waits_for_a_turn_of_its_own() {
     .await;
     assert_eq!(
         *desk.went_on.lock().unwrap(),
-        [Some("completed".to_owned())]
+        [Some("agent completed".to_owned())]
     );
 
     turns.say("notice", "a notice");

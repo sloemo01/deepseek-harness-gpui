@@ -111,9 +111,10 @@ pub trait Host: Send + Sync + 'static {
     /// The result of one JSON-RPC message to the host's own tools.
     async fn tool_server(&self, message: Value) -> Value;
 
-    /// Claude started to work without a message, after `agent` had finished. The
-    /// reply waits until the chat asks for one.
-    fn went_on(&self, agent: Option<&AgentNotice>);
+    /// Claude started to work without a message, after background work had
+    /// finished: an agent, or a command when the notice has no prompt. The reply
+    /// waits until the chat asks for one.
+    fn went_on(&self, finished: Option<&AgentNotice>);
 
     /// The request of the step at `at` failed, and `retry` comes after a wait.
     fn retries(&self, at: StepPosition, id: &str, retry: &Retry);
