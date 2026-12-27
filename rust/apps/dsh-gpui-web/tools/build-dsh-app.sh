@@ -92,6 +92,7 @@ mkdir -p "$APP/Contents/Resources/runtime"
 cp -c -R "$node_dir/bin" "$APP/Contents/Resources/runtime/bin"
 cp -c -R "$node_dir/lib" "$APP/Contents/Resources/runtime/lib"
 cp -c -R "$closure/node_modules" "$APP/Contents/Resources/node_modules"
+"$node_dir/bin/node" "$REPO/rust/apps/dsh-gpui-web/tools/drop-claude-login.mjs" "$APP/Contents/Resources/node_modules"
 "$REPO/rust/apps/dsh-gpui-web/tools/fetch-agent-sdk.sh" "$APP/Contents/Resources/claude-agent-sdk"
 # Plugins read the agent's skills from the preset package. The published
 # dsh-doc describes the TypeScript application; ship this application's,
