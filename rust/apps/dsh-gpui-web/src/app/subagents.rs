@@ -42,6 +42,12 @@ const GATHER: Duration = Duration::from_millis(30);
 /// a browser allows as many to one server.
 const READS_AT_ONCE: usize = 6;
 
+/// How long answers wait before the views are rebuilt: long enough that
+/// rebuilding takes at most a tenth of the time.
+fn gather_for(rebuild: Duration) -> Duration {
+    GATHER.max(rebuild * 9)
+}
+
 /// Session reads in the order they were asked for.
 #[derive(Default)]
 struct Reads {
@@ -73,6 +79,8 @@ pub(super) struct Subagents {
     projections: BTreeMap<String, ProjectionSnapshot>,
     /// Held usage/timing plus the activity timestamp from the same projection.
     values: HashMap<String, (SummaryProjections, Option<i64>)>,
+    /// Titles of children, which the session list has only from its next read.
+    titles: HashMap<String, String>,
     /// Sessions whose read waits or is in flight.
     reading: HashSet<String>,
     reads: Reads,
@@ -81,6 +89,8 @@ pub(super) struct Subagents {
     polling: bool,
     /// Whether answers wait to be shown.
     gathering: bool,
+    /// How long the last rebuild took, which grows with the number of children.
+    rebuild: Duration,
     pub(super) catalogs: Catalogs,
     summaries: Summaries,
     section: Option<(String, Entity<SubagentsSectionView>)>,
@@ -134,6 +144,7 @@ struct WireValues {
     subagent_catalog: Option<Vec<WireEntry>>,
     subagent_timing: Option<WireTiming>,
     token_usage: Option<WireUsage>,
+    title: Option<String>,
 }
 
 pub(super) fn mode_of(tag: &str) -> SubagentMode {
@@ -279,6 +290,9 @@ impl Subagents {
             }),
         };
         self.values.insert(id.to_owned(), (projected, ended));
+        if let Some(title) = values.title {
+            self.titles.insert(id.to_owned(), title);
+        }
         let entries = values
             .subagent_catalog
             .unwrap_or_default()
@@ -350,13 +364,7 @@ impl Hero {
     }
 
     fn read_children(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
-        let children = self.subagents.children_of(id);
-        // A child started after the last list read has no row yet.
-        let listed = self.sessions.children_by_id();
-        if children.iter().any(|id| !listed.contains_key(id.as_str())) {
-            self.refresh_sessions(window, cx);
-        }
-        for child in children {
+        for child in self.subagents.children_of(id) {
             self.read_level(&child, false, window, cx);
         }
     }
@@ -384,8 +392,8 @@ impl Hero {
                 #[serde(default)]
                 values: WireValues,
             }
-            // A child that is not attached answers `null`; it then has no
-            // children of its own, and its row reads the listed values.
+            // `null` stands for a child without a log. Its row reads the
+            // listed values.
             let result = transport::unary_optional::<Read>(
                 "session/projections",
                 json!({ "request": { "sessionId": id } }),
@@ -447,8 +455,9 @@ impl Hero {
             return;
         }
         let tree = self.subagents.tree;
+        let wait = gather_for(self.subagents.rebuild);
         cx.spawn_in(window, async move |owner, cx| {
-            cx.background_executor().timer(GATHER).await;
+            cx.background_executor().timer(wait).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if hero.subagents.tree == tree {
                     hero.subagents.gathering = false;
@@ -503,6 +512,7 @@ impl Hero {
 
     /// Rebuild what the views read from projections and session rows.
     pub(super) fn publish_subagents(&mut self, cx: &mut Context<Self>) {
+        let begun = gpui::Instant::now();
         let mut summaries = Summaries::new();
         let listed = self.sessions.children_by_id();
         for (parent, snapshot) in &self.subagents.projections {
@@ -546,7 +556,10 @@ impl Hero {
                     entry.id.clone(),
                     SessionSummary {
                         id: entry.id.clone(),
-                        title: row.and_then(|row| row.title()).map(ToString::to_string),
+                        title: row
+                            .and_then(|row| row.title())
+                            .map(ToString::to_string)
+                            .or_else(|| self.subagents.titles.get(&entry.id).cloned()),
                         updated_at: ended.unwrap_or_else(|| row.map_or(0, |row| row.updated_at)),
                         running,
                         format_status: (row.and_then(|row| row.format_status.as_deref())
@@ -584,6 +597,7 @@ impl Hero {
                 )
             });
         }
+        state.rebuild = begun.elapsed();
         cx.notify();
     }
 
@@ -778,6 +792,22 @@ impl Hero {
 #[cfg(test)]
 mod activity_tests {
     use super::*;
+
+    #[test]
+    fn rebuilding_a_large_list_takes_a_tenth_of_the_time_at_most() {
+        assert_eq!(gather_for(Duration::ZERO), GATHER);
+        assert_eq!(gather_for(Duration::from_millis(1)), GATHER);
+        assert_eq!(gather_for(Duration::from_millis(20)), Duration::from_millis(180));
+    }
+
+    #[test]
+    fn a_new_child_has_its_title_before_the_session_list_does() {
+        let mut state = Subagents::default();
+        state.adopt("child", serde_json::from_value(json!({"title": "Count the files"})).unwrap());
+        assert_eq!(state.titles["child"], "Count the files");
+        state.adopt("child", serde_json::from_value(json!({"title": null})).unwrap());
+        assert_eq!(state.titles["child"], "Count the files");
+    }
 
     #[test]
     fn a_large_level_is_read_a_few_sessions_at_a_time_and_in_order() {

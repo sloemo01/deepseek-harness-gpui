@@ -1,5 +1,7 @@
 //! Native GPUI subagent catalog tree.
 
+use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::rc::Rc;
@@ -15,7 +17,7 @@ use dsh_client_ui_session_panel::units::u126b::{
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, AnyElement, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
-    Transformation, Window, div, px, radians, svg,
+    Pixels, Transformation, Window, canvas, div, px, radians, svg,
 };
 use dsh_ui_prelude::hint::hover_card;
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
@@ -23,6 +25,7 @@ use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, InputModality, icon};
 
 use super::copy::SubagentCopy;
+use super::culling::{Culling, LONG};
 use super::model::*;
 
 /// Callback with no argument (`onOpened`).
@@ -210,6 +213,7 @@ pub struct CatalogTreeView {
     now: i64,
     clock_active: bool,
     reduced_motion: bool,
+    culling: Rc<RefCell<Culling>>,
 }
 
 impl CatalogTreeView {
@@ -236,6 +240,7 @@ impl CatalogTreeView {
             now: now_ms(),
             clock_active: false,
             reduced_motion: false,
+            culling: Rc::default(),
         }
     }
 
@@ -259,6 +264,7 @@ impl CatalogTreeView {
             .flat_map(|catalog| catalog.entries.iter().map(|entry| entry.id.clone()))
             .collect();
         self.expanded.retain(|id| known_entries.contains(id));
+        self.culling.borrow_mut().keep(|id| known_entries.contains(id));
         self.prune_handles();
         cx.notify();
     }
@@ -297,12 +303,16 @@ impl CatalogTreeView {
             .unwrap_or_default()
     }
 
-    fn ordered_entries(&self, parent: &str, catalog: &SubagentCatalogSnapshot) -> Vec<CatalogRow> {
+    fn ordered_entries<'a>(
+        &self,
+        parent: &str,
+        catalog: &'a SubagentCatalogSnapshot,
+    ) -> Cow<'a, [CatalogRow]> {
         if parent != self.root_session_id {
-            return catalog.entries.clone();
+            return Cow::Borrowed(&catalog.entries);
         }
         let Some(order) = &self.root_order else {
-            return catalog.entries.clone();
+            return Cow::Borrowed(&catalog.entries);
         };
         let mut rows = Vec::with_capacity(catalog.entries.len());
         for id in order {
@@ -310,7 +320,7 @@ impl CatalogTreeView {
                 rows.push(row.clone());
             }
         }
-        rows
+        Cow::Owned(rows)
     }
 
     fn append_visible(
@@ -319,11 +329,11 @@ impl CatalogTreeView {
         catalog: &SubagentCatalogSnapshot,
         out: &mut Vec<SessionId>,
     ) {
-        for entry in self.ordered_entries(parent, catalog) {
+        for entry in self.ordered_entries(parent, catalog).iter() {
             if !entry.mode.is_external() {
                 out.push(entry.id.clone());
             }
-            if can_expand_catalog(&entry, &self.catalogs, &self.summaries)
+            if can_expand_catalog(entry, &self.catalogs, &self.summaries)
                 && self.expanded.contains(&entry.id)
                 && let Some(child) = self.catalogs.get(&entry.id).cloned()
             {
@@ -351,6 +361,12 @@ impl CatalogTreeView {
     /// inside the tree through `focus_for`.
     pub(crate) fn focus_handle_for_row(&mut self, id: &str, cx: &mut Context<Self>) -> FocusHandle {
         self.focus_for(id, cx)
+    }
+
+    fn focuses(&self, id: &str, window: &Window) -> bool {
+        [&self.handles, &self.aside_handles]
+            .into_iter()
+            .any(|handles| handles.get(id).is_some_and(|handle| handle.is_focused(window)))
     }
 
     fn focus_for_aside(&mut self, id: &str, cx: &mut Context<Self>) -> FocusHandle {
@@ -462,11 +478,11 @@ impl CatalogTreeView {
         if !visiting.insert(parent.to_owned()) {
             return false;
         }
-        for entry in self.ordered_entries(parent, catalog) {
+        for entry in self.ordered_entries(parent, catalog).iter() {
             if entry.activity == Activity::Running {
                 return true;
             }
-            if can_expand_catalog(&entry, &self.catalogs, &self.summaries)
+            if can_expand_catalog(entry, &self.catalogs, &self.summaries)
                 && self.expanded.contains(&entry.id)
                 && let Some(child) = self.catalogs.get(&entry.id)
                 && self.level_running(&entry.id, child, visiting)
@@ -1002,6 +1018,8 @@ impl CatalogTreeView {
         parent_session_id: &str,
         catalog: SubagentCatalogSnapshot,
         level: usize,
+        // Where the level begins, from the top of the list.
+        mut top: Pixels,
         dense: bool,
         window: &Window,
         cx: &mut Context<Self>,
@@ -1030,14 +1048,32 @@ impl CatalogTreeView {
             .iter()
             .any(|entry| can_expand_catalog(entry, &self.catalogs, &self.summaries));
         let count = entries.len();
-        for (index, entry) in entries.into_iter().enumerate() {
+        let mut skipped = px(0.0);
+        for (index, entry) in entries.iter().enumerate() {
+            let height = self.culling.borrow().height(&entry.id);
+            let row_top = top;
+            top += height;
+            if count > LONG
+                && !self.culling.borrow().builds(row_top, height)
+                && !self.focuses(&entry.id, window)
+            {
+                skipped += height;
+                continue;
+            }
+            if skipped > px(0.0) {
+                out.push(div().flex_none().h(skipped).into_any_element());
+                skipped = px(0.0);
+            }
             let parent = self.activity_paths.get(&entry.id)
                 .map_or(parent_session_id, |(parent, _)| parent.as_str());
-            let mut model = self.row_model(parent, &entry, level);
+            let mut model = self.row_model(parent, entry, level);
             model.is_expanded = model.can_expand && self.expanded.contains(&entry.id);
             let row = self.render_row(model.clone(), reserve_disclosure, dense, window, cx);
             let child_catalog = self.catalogs.get(&entry.id).cloned();
-            let mut node = div().relative().min_w_0();
+            let mut node = div()
+                .debug_selector(|| format!("subagent-row-{}", entry.id))
+                .relative()
+                .min_w_0();
             if !dense && level == 1 {
                 node = node.ml(px(-2.0));
             }
@@ -1088,10 +1124,23 @@ impl CatalogTreeView {
             if let Some(child) = child_catalog
                 && model.is_expanded
             {
-                let children = self.render_level(&entry.id, child, level + 1, dense, window, cx);
+                let below = row_top + self.culling.borrow().typical();
+                let children =
+                    self.render_level(&entry.id, child, level + 1, below, dense, window, cx);
                 node = node.child(branch_container(children, dense, cx));
             }
+            if count > LONG {
+                let (culling, id) = (self.culling.clone(), entry.id.clone());
+                let branch = model.is_expanded;
+                let measure = move |bounds: gpui::Bounds<Pixels>, _: &mut Window, _: &mut App| {
+                    culling.borrow_mut().drawn(&id, bounds.size.height, branch);
+                };
+                node = node.child(canvas(measure, |_, _, _, _| {}).absolute().inset_0());
+            }
             out.push(node.into_any_element());
+        }
+        if skipped > px(0.0) {
+            out.push(div().flex_none().h(skipped).into_any_element());
         }
         out
     }
@@ -1114,14 +1163,25 @@ impl Render for CatalogTreeView {
         let dense = self.dense;
         let root = self.root_catalog();
         let root_id = self.root_session_id.clone();
-        let rows = self.render_level(&root_id, root, 1, dense, window, cx);
+        self.culling.borrow_mut().begin();
+        let rows = self.render_level(&root_id, root, 1, px(0.0), dense, window, cx);
+        let (culling, tree) = (self.culling.clone(), cx.entity_id());
+        let look = move |bounds: gpui::Bounds<Pixels>, window: &mut Window, _: &mut App| {
+            let visible = window.content_mask().bounds;
+            let view = visible.top() - bounds.top()..visible.bottom() - bounds.top();
+            if culling.borrow_mut().viewed(view, bounds.size.height) {
+                window.on_next_frame(move |_, cx| cx.notify(tree));
+            }
+        };
         div()
             .id("subagent-catalog-tree")
+            .relative()
             .flex()
             .flex_col()
             .min_w_0()
             .w_full()
             .children(rows)
+            .child(canvas(look, |_, _, _, _| {}).absolute().inset_0())
     }
 }
 
