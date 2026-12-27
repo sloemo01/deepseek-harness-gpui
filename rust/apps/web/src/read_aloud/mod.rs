@@ -10,4 +10,4 @@ pub(crate) mod speech_text;
 pub(crate) mod voice;
 
 #[cfg(test)]
-mod golden_tests;
+mod expected_tests;
