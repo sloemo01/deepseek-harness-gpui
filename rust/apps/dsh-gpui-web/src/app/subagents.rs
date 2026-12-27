@@ -194,7 +194,7 @@ impl Subagents {
     }
 
     /// The chain from the root conversation to `id`; empty when `id` is a root.
-    fn ancestry(&self, id: &str) -> Vec<String> {
+    pub(super) fn ancestry(&self, id: &str) -> Vec<String> {
         let mut chain = Vec::new();
         let mut cursor = id.to_owned();
         while let Some(address) = self.address_of(&cursor) {

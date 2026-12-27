@@ -2411,9 +2411,11 @@ impl Hero {
     }
 
     fn session_title(&self) -> SharedString {
-        let Some(id) = self.turn.session.as_deref() else {
-            return SharedString::default();
-        };
+        let id = self.turn.session.as_deref();
+        id.map(|id| self.title_of_session(id)).unwrap_or_default()
+    }
+
+    fn title_of_session(&self, id: &str) -> SharedString {
         self.sessions
             .title_of(id)
             .or_else(|| self.subagents.title_of(id))
@@ -2636,7 +2638,17 @@ impl Hero {
         let transcript = super::switching::place(shown, rows, cx);
         let over = over.unwrap_or_default().into_iter().map(move |over| super::switching::over(shown, over));
         let crumbs = self.subagent_crumbs(cx);
-        let activity = self.activity_pills(column, cx);
+        let title = self.session_title();
+        let preset = self.preset_label(cx);
+        let titles = self.turn.session.as_deref().map(|id| self.subagents.ancestry(id)).unwrap_or_default();
+        // The title row names a subagent after the conversations it belongs to.
+        let titles: Vec<SharedString> = titles.iter()
+            .filter(|id| self.turn.session.as_deref() != Some(id.as_str()))
+            .map(|id| self.title_of_session(id))
+            .chain([title.clone()])
+            .collect();
+        let activity = self.activity_pills(column, &titles, &preset, window, cx);
+        let counted = activity.is_some();
         // A question or approval takes the composer seat; Live View then
         // shows only its toolbar so the card and the transcript keep room.
         let takeover = self.takeover(window, cx);
@@ -2665,8 +2677,6 @@ impl Hero {
             );
         }
         let hero = cx.weak_entity();
-        let title = self.session_title();
-        let preset = self.preset_label(cx);
         let floating = self.trajectory.is_some();
         div()
             .relative()
@@ -2683,7 +2693,9 @@ impl Hero {
                 title,
                 crumbs,
                 self.session_island(cx),
-                window.viewport_size().width < px(768.0) || column < chat::PANEL_LABEL_MIN_COLUMN,
+                window.viewport_size().width < px(768.0)
+                    || column < chat::PANEL_LABEL_MIN_COLUMN
+                    || (counted && column < super::activity_bar::COUNTS_AND_NAME_MIN_COLUMN),
                 preset,
                 activity,
                 self.panels.is_open(),
