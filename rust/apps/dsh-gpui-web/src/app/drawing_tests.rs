@@ -7,9 +7,15 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterState, ContextPressureProjection, PopoverViewport,
     render_context_meter,
 };
+use dsh_client_ui_subagent::units::u156a::{
+    Activity, CatalogActions, CatalogRow, CatalogTreeView, Catalogs, ProjectionState,
+    SubagentCatalogSnapshot, SubagentCopy, SubagentMode, Summaries,
+};
 use gpui::{
-    Context, Image, ImageFormat, IntoElement, ParentElement, Render, SharedString, Styled,
-    StyledText, SvgRenderer, TestAppContext, TextLayout, Window, div, px, size, svg_raster_width,
+    AppContext, Context, Entity, Image, ImageFormat, InteractiveElement, IntoElement,
+    ParentElement, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    StyledText, SvgRenderer, TestAppContext, TextLayout, Window, div, point, px, size,
+    svg_raster_width,
 };
 
 struct Page(TextLayout, SharedString);
@@ -112,4 +118,70 @@ fn the_context_panel_stays_in_the_window(cx: &mut TestAppContext) {
             assert_eq!(panel.left(), px(left), "with room it starts at the figure");
         }
     }
+}
+
+/// The open list of a chat's subagents, in a box that scrolls.
+struct SubagentList(Entity<CatalogTreeView>, ScrollHandle);
+
+impl Render for SubagentList {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("list")
+            .w(px(360.0))
+            .h(px(400.0))
+            .overflow_y_scroll()
+            .track_scroll(&self.1)
+            .child(self.0.clone())
+    }
+}
+
+#[gpui::test]
+fn a_list_of_thousands_of_subagents_draws_the_rows_in_view(cx: &mut TestAppContext) {
+    cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Light, dsh_ui_prelude::Locale::En));
+    let entries = (0..5000)
+        .map(|index| CatalogRow {
+            id: format!("child-{index}"),
+            created_at: index,
+            mode: SubagentMode::Continuable,
+            label: Some(format!("Task {index}")),
+            name: None,
+            activity: Activity::Inactive,
+        })
+        .collect();
+    let level = SubagentCatalogSnapshot { state: ProjectionState::Ready, error: None, entries };
+    let catalogs = Catalogs::from([("root".to_owned(), level)]);
+    let scroll = ScrollHandle::new();
+    let (_, cx) = cx.add_window_view(|_, cx| {
+        let list = cx.new(|cx| {
+            let actions = CatalogActions {
+                open_child: std::rc::Rc::new(|_, _, _| ()),
+                open_child_aside: std::rc::Rc::new(|_, _, _| ()),
+                prepare_level: std::rc::Rc::new(|_, _, _| ()),
+                on_opened: std::rc::Rc::new(|_, _| ()),
+            };
+            let copy = SubagentCopy::new(dsh_ui_prelude::Locale::En);
+            let mut list = CatalogTreeView::new("root".to_owned(), None, true, copy, actions);
+            list.set_data(catalogs, Summaries::new(), None, None, cx);
+            list
+        });
+        SubagentList(list, scroll.clone())
+    });
+    cx.simulate_resize(size(px(800.0), px(600.0)));
+    cx.run_until_parked();
+    let row = cx.debug_bounds("subagent-row-child-0").expect("the first row").size.height;
+    assert!(cx.debug_bounds("subagent-row-child-200").is_none(), "a row out of view");
+    let all = f32::from(scroll.max_offset().height + px(400.0));
+    assert!((all - 5000.0 * f32::from(row)).abs() < 1.0, "{all} for rows of {row:?}");
+
+    // A jump into the middle, as with the scroll bar.
+    let middle = 2500.0 * f32::from(row);
+    scroll.set_offset(point(px(0.0), px(-middle)));
+    // The list asks for a second frame, which a test window does not draw by itself.
+    for _ in 0..2 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    let shown = cx.debug_bounds("subagent-row-child-2500").expect("the row jumped to");
+    assert!(f32::from(shown.top()).abs() < 1.0, "it is at the top of the box: {shown:?}");
+    assert!(cx.debug_bounds("subagent-row-child-2300").is_none());
 }
