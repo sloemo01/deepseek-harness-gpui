@@ -22,7 +22,7 @@ use dsh_prelude::{
 };
 use tokio::{
     runtime::Handle,
-    sync::{Mutex as AsyncMutex, OwnedMutexGuard, mpsc, oneshot},
+    sync::{Mutex as AsyncMutex, OwnedMutexGuard, mpsc, oneshot, watch},
     task::JoinSet,
 };
 use uuid::Uuid;
@@ -73,7 +73,7 @@ pub enum Decision {
     Deny { message: String },
 }
 
-/// One of Claude's own agents, or a command that Claude does not wait for.
+/// One of Claude's own agents, or a command.
 #[derive(Debug)]
 pub struct Work {
     pub id: String,
@@ -81,7 +81,10 @@ pub struct Work {
     pub call: String,
     /// The call that started the agent whose work this is. `None` for Claude's.
     pub parent: Option<String>,
+    /// The command itself, or what Claude calls the agent.
     pub title: String,
+    /// Whether Claude goes on without waiting for it. Keeps its last value.
+    pub background: watch::Receiver<bool>,
     /// `None` for a command.
     pub agent: Option<AgentWork>,
     /// Claude Code's id of the conversation.
@@ -122,7 +125,7 @@ pub trait Host: Send + Sync + 'static {
     /// is always followed by one of the others with the same id.
     fn compacts(&self, at: StepPosition, id: &str, state: &Compaction);
 
-    /// An agent starts, or a command goes on in the background from now on.
+    /// An agent starts, or a command that takes more than a moment.
     fn works_on(&self, work: Work);
 
     /// The person stopped the turn, also while Claude ran a call.

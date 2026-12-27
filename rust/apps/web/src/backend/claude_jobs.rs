@@ -1,7 +1,8 @@
-//! What a chat's Claude Code runs in the background, as jobs of DSH.
+//! The commands that a chat's Claude Code runs, as jobs of DSH.
 use std::{
     io::{Read as _, Seek as _, SeekFrom},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use dsh_boot_app_boot::units::u093a::jobs_factories::JobsService;
@@ -13,16 +14,19 @@ use dsh_subagent_subagent_claude_code::chat::session::{WeakChat, Work};
 
 /// The most that is taken over at once. More than that is left out.
 const READ_BYTES: u64 = 256 * 1024;
+/// The longest wait that the jobs allow, 24 days.
+const LONGEST_WAIT_MS: f64 = i32::MAX as f64;
 
-/// Lists `work` with the jobs of the chat `owner` until it ends.
+/// Lists `work` with the jobs of the chat `owner` until it ends. Work that went on
+/// in the background stays in the list as finished, like that of DSH's own shell.
 pub(super) fn follow(
-    jobs: &JobsService,
+    jobs: &Arc<JobsService>,
     owner: &str,
     chat: Option<WeakChat>,
     work: Work,
 ) -> Result<(), String> {
     let output = output(work.session, work.id.clone());
-    let (id, ended) = (work.id, work.ended);
+    let (id, ended, background) = (work.id, work.ended, work.background);
     let mut job = JobSpec::new("bash", work.title, move |_| {
         let stop = move |_| {
             if let Some(chat) = chat.as_ref().and_then(WeakChat::upgrade) {
@@ -48,7 +52,8 @@ pub(super) fn follow(
         };
         Ok(JobHooks::new(stop, done))
     });
-    job.owner = Some(SessionId::from(owner));
+    let owner = SessionId::from(owner);
+    job.owner = Some(owner.clone());
     job.tool_call = Some(JobToolCall {
         call_id: work.call.clone(),
         root_call_id: work.call,
@@ -56,7 +61,17 @@ pub(super) fn follow(
     job.output = vec![output];
     // Claude Code tells Claude itself.
     job.reported = true;
-    jobs.start(job).map(drop).map_err(|error| error.message)
+    let id = jobs.start(job).map_err(|error| error.message)?;
+    let jobs = jobs.clone();
+    tokio::spawn(async move {
+        let jobs = jobs.registry();
+        let ended = jobs.wait(&id, LONGEST_WAIT_MS, Some(&owner)).await;
+        if ended.is_ok() && !*background.borrow() {
+            // The chat closed if this fails, and its jobs with it.
+            let _ = jobs.remove(&id, Some(&owner));
+        }
+    });
+    Ok(())
 }
 
 fn output(session: String, task: String) -> JobOutputSource {
@@ -116,6 +131,7 @@ fn read(file: &Path, from: u64) -> std::io::Result<JobSourceRead> {
 #[cfg(test)]
 mod tests {
     use dsh_subagent_subagent_claude_code::chat::wire::AgentDone;
+    use tokio::sync::{oneshot, watch};
 
     use super::*;
     use crate::backend::tests::DesktopProfile;
@@ -143,6 +159,30 @@ mod tests {
         assert_eq!(long.next_offset, READ_BYTES + 10);
     }
 
+    /// A command, with what tells its end and what moves it to the background.
+    fn command(background: bool) -> (Work, oneshot::Sender<AgentDone>, watch::Sender<bool>) {
+        let (end, ended) = oneshot::channel();
+        let (moves, background) = watch::channel(background);
+        let work = Work {
+            id: "t1".to_owned(),
+            call: "toolu_1".to_owned(),
+            parent: None,
+            title: "cargo test".to_owned(),
+            background,
+            agent: None,
+            session: "s1".to_owned(),
+            ended,
+        };
+        (work, end, moves)
+    }
+
+    fn done() -> AgentDone {
+        AgentDone {
+            status: "completed".to_owned(),
+            summary: String::new(),
+        }
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn background_work_is_a_job_whose_end_starts_no_turn() {
         let profile = DesktopProfile::open().await;
@@ -150,32 +190,54 @@ mod tests {
         let chat = agent.session().id().as_str().to_owned();
         let services = profile.backend.background_jobs.services.clone().unwrap();
         let jobs = services.get::<JobsService>("jobs").unwrap();
-        let (end, ended) = tokio::sync::oneshot::channel();
-        let work = Work {
-            id: "t1".to_owned(),
-            call: "toolu_1".to_owned(),
-            parent: None,
-            title: "Run the tests".to_owned(),
-            agent: None,
-            session: "s1".to_owned(),
-            ended,
-        };
+        let (work, end, _moves) = command(true);
         follow(&jobs, &chat, None, work).unwrap();
         assert!(profile.backend.has_running_jobs(&chat));
-        let listed = jobs.registry().list(Some(&SessionId::from(chat.as_str())));
-        assert_eq!(listed[0].label, "Run the tests");
+        let listed = || jobs.registry().list(Some(&SessionId::from(chat.as_str())));
+        assert_eq!(listed()[0].label, "cargo test");
 
-        let done = AgentDone {
-            status: "completed".to_owned(),
-            summary: String::new(),
-        };
-        end.send(done).unwrap();
+        end.send(done()).unwrap();
         while profile.backend.has_running_jobs(&chat) {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         assert!(agent.is_settled());
         assert!(!agent.inbox_state().has_pending());
+        assert_eq!(listed().len(), 1, "it is listed as finished");
+        profile.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_command_that_claude_waits_for_leaves_the_list_at_its_end() {
+        let profile = DesktopProfile::open().await;
+        let agent = profile.chat().await;
+        let chat = agent.session().id().as_str().to_owned();
+        let services = profile.backend.background_jobs.services.clone().unwrap();
+        let jobs = services.get::<JobsService>("jobs").unwrap();
+        let listed = || jobs.registry().list(Some(&SessionId::from(chat.as_str())));
+
+        let (finishes, end, _waits) = command(false);
+        let (breaks_off, lost, _waits_too) = command(false);
+        let (goes_on, last_end, moves) = command(false);
+        for work in [finishes, breaks_off, goes_on] {
+            follow(&jobs, &chat, None, work).unwrap();
+        }
+        assert_eq!(listed().len(), 3);
+        end.send(done()).unwrap();
+        // Claude Code ended.
+        drop(lost);
+        while listed().len() > 1 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+
+        moves.send_replace(true);
+        last_end.send(done()).unwrap();
+        while profile.backend.has_running_jobs(&chat) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert_eq!(listed().len(), 1, "it went on in the background");
+        assert!(agent.is_settled());
         profile.close().await;
     }
 }

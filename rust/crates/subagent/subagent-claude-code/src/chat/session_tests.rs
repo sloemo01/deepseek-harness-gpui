@@ -568,9 +568,38 @@ async fn a_steered_message_moves_a_running_command_to_the_background() {
         [Some("completed".to_owned())]
     );
     let work = desk.works.lock().unwrap().pop().unwrap();
-    assert_eq!(work.title, "Sleep");
+    assert_eq!(work.title, "sleep 8; echo slept");
     assert!(work.agent.is_none());
     assert_eq!(work.ended.await.unwrap().status, "completed");
+    assert!(*work.background.borrow());
+}
+
+#[tokio::test]
+async fn a_command_that_claude_waits_for_is_told_while_it_runs() {
+    let desk = Desk::new(
+        r#"take; play background 1 26; take
+        printf '%s\n' '{"type":"system","subtype":"task_notification","task_id":"b5vh0tgzs","tool_use_id":"toolu_0030","status":"completed","summary":"Sleep"}'
+        printf '%s\n' '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_0030","content":"done"}]}}'
+        take"#,
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("background", 0), "wait a moment");
+    let said = turns.reply(&signal).await.unwrap();
+    until("the command is told", || {
+        !desk.works.lock().unwrap().is_empty()
+    })
+    .await;
+    let work = desk.works.lock().unwrap().pop().unwrap();
+    assert_eq!(work.title, "sleep 8; echo slept");
+    assert_eq!(work.call, said.calls[0].id.as_str());
+    turns.chat.stop_task(&work.id);
+
+    let outcome = turns.chat.run(&said.calls[0], &signal).await;
+    assert_eq!(output(outcome), "done");
+    assert_eq!(work.ended.await.unwrap().status, "completed");
+    assert!(!*work.background.borrow());
+    assert!(desk.went_on.lock().unwrap().is_empty());
 }
 
 /// The reply to it follows it in the log, although Claude goes on without a stop.
@@ -1067,6 +1096,27 @@ async fn claude_reaches_the_tools_of_dsh() {
     }
     assert_eq!(answers.len(), 3, "a notice gets no answer");
     reading.abort();
+}
+
+#[tokio::test]
+async fn a_command_of_an_agent_names_the_call_that_started_the_agent() {
+    let desk = Desk::new(
+        r#"take; play working_agent 1 1; take; play working_agent 2 32
+        printf '%s\n' '{"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"toolu_0700","description":"Run it","is_backgrounded":false,"task_type":"local_bash"}'
+        play working_agent 33 53; take"#,
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say("m1", "go");
+    let said = turns.reply(&signal).await.unwrap();
+    turns.chat.run(&said.calls[0], &signal).await;
+    let works = std::mem::take(&mut *desk.works.lock().unwrap());
+    let told: Vec<_> = works
+        .iter()
+        .map(|work| (work.title.as_str(), work.parent.as_deref()))
+        .collect();
+    let agent = said.calls[0].id.as_str();
+    assert_eq!(told, [("Look around", None), ("echo inside", Some(agent))]);
 }
 
 #[tokio::test]

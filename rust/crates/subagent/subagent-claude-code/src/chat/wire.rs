@@ -97,6 +97,8 @@ pub enum Compaction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Started {
     pub call: String,
+    /// What a shell is to run.
+    pub command: Option<String>,
     /// Claude Code can let it go on in the background.
     pub movable: bool,
 }
@@ -267,6 +269,7 @@ pub struct Ended {
 pub const PLANNING: &str = "plan";
 /// The call that hands a plan over.
 const EXIT_PLAN: &str = "ExitPlanMode";
+const SHELLS: [&str; 2] = ["Bash", "PowerShell"];
 /// The calls that can go on in the background.
 const MOVABLE: [&str; 4] = ["Bash", "PowerShell", "Agent", "Task"];
 
@@ -371,12 +374,20 @@ fn plan(content: &Value) -> Option<String> {
         .then(|| call["input"].to_string())
 }
 
+/// The command of a call that starts a shell.
+pub(super) fn command(call: &Value) -> Option<String> {
+    let shell = SHELLS.iter().any(|name| call["name"] == *name);
+    let command = call["input"]["command"].as_str().filter(|_| shell)?;
+    (!command.trim().is_empty()).then(|| command.to_owned())
+}
+
 fn calls(content: &Value) -> Vec<Started> {
     let blocks = content.as_array().into_iter().flatten();
     let calls = blocks.filter(|block| block["type"] == "tool_use");
     calls
         .map(|call| Started {
             call: text(&call["id"]),
+            command: command(call),
             movable: MOVABLE.iter().any(|name| call["name"] == *name)
                 && call["input"]["run_in_background"] != true,
         })

@@ -58,8 +58,8 @@ struct State {
     limit: Option<Limit>,
     /// Claude's own agents and commands, by their id.
     tasks: HashMap<String, Task>,
-    /// The calls of Claude's own agents, with the call that started the agent.
-    owners: HashMap<String, String>,
+    /// The calls of Claude's own agents.
+    of_agents: HashMap<String, OfAgent>,
     finished_agent: Option<AgentNotice>,
     planning: bool,
     /// A round started that nobody asked for, and nothing came of it so far.
@@ -72,16 +72,24 @@ struct State {
 struct Task {
     /// As it was first named.
     notice: AgentNotice,
-    /// Claude does not wait for it.
-    background: bool,
+    /// Whether Claude goes on without waiting for it.
+    background: watch::Sender<bool>,
     /// Who hears of its end, once DSH knows of it.
     ended: Option<oneshot::Sender<AgentDone>>,
     /// Who hears what an agent says and does.
     lines: Option<mpsc::UnboundedSender<AgentLine>>,
 }
 
+/// A call of one of Claude's own agents.
+struct OfAgent {
+    /// The call that started the agent.
+    agent: String,
+    command: Option<String>,
+}
+
 struct Running {
     call: String,
+    command: Option<String>,
     /// Calls of one reply can depend on each other.
     reply: String,
     movable: bool,
@@ -251,6 +259,7 @@ impl Link {
             } => {
                 state.running.extend(calls.iter().map(|started| Running {
                     call: started.call.clone(),
+                    command: started.command.clone(),
                     reply: reply.clone(),
                     movable: started.movable,
                     since: Instant::now(),
@@ -548,15 +557,14 @@ impl Link {
 }
 
 impl State {
-    /// Takes in how a task goes on. Returns a command that begins to work in the
-    /// background, or an agent that starts.
+    /// Takes in how a task goes on. Returns a command or an agent that starts.
     fn task(&mut self, notice: AgentNotice) -> Option<Work> {
         if let Some(done) = &notice.done {
             let task = self.tasks.remove(&notice.id)?;
             if let Some(ended) = task.ended {
                 let _ = ended.send(done.clone());
             }
-            if task.background && done.status != "stopped" {
+            if *task.background.borrow() && done.status != "stopped" {
                 self.finished_agent = Some(notice);
             }
             return None;
@@ -564,13 +572,33 @@ impl State {
         let (id, background) = (notice.id.clone(), notice.background);
         let task = self.tasks.entry(id.clone()).or_insert_with(|| Task {
             notice,
-            background,
+            background: watch::Sender::new(background),
             ended: None,
             lines: None,
         });
-        task.background |= background;
-        let AgentNotice { prompt, .. } = &task.notice;
-        if task.ended.is_some() || !task.background && prompt.is_none() {
+        if background {
+            task.background.send_replace(true);
+        }
+        if task.ended.is_some() {
+            return None;
+        }
+        let AgentNotice {
+            call,
+            prompt,
+            title,
+            ..
+        } = &task.notice;
+        let of_agent = self.of_agents.get(call);
+        let command = match of_agent {
+            Some(of_agent) => of_agent.command.clone(),
+            None => {
+                let mut running = self.running.iter();
+                let running = running.find(|running| running.call == *call);
+                running.and_then(|running| running.command.clone())
+            }
+        };
+        // Anything else that Claude waits for is a call in the chat and no more.
+        if command.is_none() && prompt.is_none() && !background {
             return None;
         }
         let (ends, ended) = oneshot::channel();
@@ -582,9 +610,10 @@ impl State {
         });
         Some(Work {
             id,
-            call: task.notice.call.clone(),
-            parent: self.owners.remove(&task.notice.call),
-            title: task.notice.title.clone(),
+            call: call.clone(),
+            parent: of_agent.map(|call| call.agent.clone()),
+            title: command.unwrap_or_else(|| title.clone()),
+            background: task.background.subscribe(),
             agent,
             session: self.session.clone().unwrap_or_default(),
             ended,
@@ -592,11 +621,22 @@ impl State {
     }
 
     fn of_agent(&mut self, call: &str, line: AgentLine) {
-        if let AgentLine::Said { blocks, .. } = &line {
-            let calls = blocks.iter().filter(|block| block["type"] == "tool_use");
-            let ids = calls.filter_map(|block| block["id"].as_str());
-            self.owners
-                .extend(ids.map(|id| (id.to_owned(), call.to_owned())));
+        match &line {
+            AgentLine::Said { blocks, .. } => {
+                let calls = blocks.iter().filter(|block| block["type"] == "tool_use");
+                self.of_agents.extend(calls.filter_map(|block| {
+                    let of_agent = OfAgent {
+                        agent: call.to_owned(),
+                        command: wire::command(block),
+                    };
+                    Some((block["id"].as_str()?.to_owned(), of_agent))
+                }));
+            }
+            AgentLine::Results(results) => {
+                for done in results {
+                    self.of_agents.remove(&done.call);
+                }
+            }
         }
         let mut tasks = self.tasks.values();
         let agent = tasks.find(|task| task.notice.call == call);
@@ -606,7 +646,7 @@ impl State {
     }
 
     fn background(&self) -> bool {
-        self.tasks.values().any(|task| task.background)
+        self.tasks.values().any(|task| *task.background.borrow())
     }
 
     /// Whether Claude Code has a message it is not done with.
