@@ -145,7 +145,7 @@ function holdRootPaint(element: HTMLElement): void {
     const value = element.style.getPropertyValue(property)
     const priority = element.style.getPropertyPriority(property)
     if (value === held && priority === 'important') continue
-    if (value === '') delete stash[property]
+    if (value === '') Reflect.deleteProperty(stash, property)
     else stash[property] = [value, priority]
     element.style.setProperty(property, held, 'important')
     changed = true
@@ -336,7 +336,7 @@ interface OutletProps {
 
 /** Slim root: keeps slot machinery alive without mounting Oracle's full layout tree. */
 function SlimAnchorRoot(props: OutletProps): ReactNode {
-  return props.renderSlot('gpui.bridge.outlet' as never, {})
+  return props.renderSlot('gpui.bridge.outlet', {})
 }
 
 /** Renders the shown surface into the frame through the original slot renderer. */
@@ -351,19 +351,16 @@ function SettingsOutlet({ renderSlot }: OutletProps): ReactNode {
     () => shownVersion,
   )
   if (shown === undefined) return null
-  switch (shown.kind) {
-    case 'settings.section':
-      return createPortal(
-        renderSlot(SETTINGS_MIRROR_SLOT, { close: () => { setShown(undefined) } }, { only: shown.id }),
-        surfaceElement(),
-        `${shown.kind}:${shown.id}`,
-      )
-  }
+  return createPortal(
+    renderSlot(SETTINGS_MIRROR_SLOT, { close: () => { setShown(undefined) } }, { only: shown.id }),
+    surfaceElement(),
+    `${shown.kind}:${shown.id}`,
+  )
 }
 
 /** Registered `settings.section` entries as navigation rows. */
 function sectionRows(ctx: Context): SectionRow[] {
-  return (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section' as never)
+  return (ctx.get('slots') as Context['slots']).entriesOfSlot('settings.section')
     .map(({ options }) => ({
       id: options.id ?? '',
       label: typeof options.label === 'function' ? options.label() : options.label ?? options.id ?? '',
@@ -384,7 +381,7 @@ function objectValue(value: unknown): Record<string, unknown> | undefined {
 function wrapModuleSlots(slots: object, module: string): object {
   return new Proxy(slots, {
     get(target, prop) {
-      const value = Reflect.get(target, prop)
+      const value: unknown = Reflect.get(target, prop)
       if (typeof value !== 'function') return value
       const bound = value.bind(target) as (options: object, component: unknown) => () => void
       if (prop !== 'register') return bound
@@ -400,7 +397,7 @@ function wrapModuleContext(ctx: Context, module: string): Context {
   let slotsProxy: object | undefined
   return new Proxy(ctx, {
     get(target, prop, receiver) {
-      const value = Reflect.get(target, prop, receiver)
+      const value: unknown = Reflect.get(target, prop, receiver)
       if (prop !== 'slots' || typeof value !== 'object' || value === null) return value
       slotsProxy ??= wrapModuleSlots(value, module)
       return slotsProxy
@@ -438,7 +435,7 @@ function wrapRegistration(registration: ClientBundleRegistration, marketIds: Rea
 function markMarketRegistrations(graph: WebBootGraph): void {
   const marketIds = new Set(graph.entries.map(entry => entry.id).filter(id => !id.startsWith('@deepseek-ai/')))
   const load = registrationQueue.load.bind(registrationQueue)
-  registrationQueue.load = registration => { load(wrapRegistration(registration, marketIds)) }
+  registrationQueue.load = (registration) => { load(wrapRegistration(registration, marketIds)) }
 }
 
 const SLIM_CORE_ENTRIES = new Set([
@@ -635,7 +632,7 @@ function armDeferral(
 ): void {
   const stages = { settings: new Set(deferral.settings), idle: new Set(deferral.idle) }
   let queue = Promise.resolve()
-  wakeDeferred = stage => {
+  wakeDeferred = (stage) => {
     const ids = stages[stage]
     if (ids.size === 0) return
     stages[stage] = new Set()
@@ -738,7 +735,7 @@ async function boot(ctx: Context): Promise<void> {
       children: { 'gpui.bridge.outlet': { kind: 'list', scope: 'root' } },
     } as never,
     SlimAnchorRoot as never,
-  ) as never)
+  ))
   slots.inject('gpui.bridge.outlet' as never, () => slots.register(
     {
       name: 'gpui.bridge.outlet',
@@ -747,7 +744,7 @@ async function boot(ctx: Context): Promise<void> {
       children: { ...mirrorChildren(slimFallbackChildren(slim.omitted)), [SETTINGS_MIRROR_SLOT]: { kind: 'list', scope: 'root' } },
     } as never,
     BridgeOutlet as never,
-  ) as never)
+  ))
   ctx.effect(() => slots.onEntryError((key, _registration, error, info) => {
     postNative({
       kind: 'slotError',
@@ -861,7 +858,7 @@ async function bootFullClient(ctx: Context): Promise<void> {
       abdicated: info.abdicated,
     })
   }), 'gpui bridge: slot error diagnostics')
-  ctx.on('slots/changed', () => publishCatalog())
+  ctx.on('slots/changed', () => { publishCatalog() })
   installStaticModuleStyles(reference => modules.resolveAsset(reference))
   await mountClient(ctx, host)
   publishCatalog()
