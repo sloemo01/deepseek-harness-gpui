@@ -748,118 +748,6 @@ async fn exchange_form_token(
     credential_from_token_json(provider, &token, 0)
 }
 
-async fn exchange_anthropic(
-    client: &reqwest::Client,
-    code: &str,
-    state: &str,
-    verifier: &str,
-    redirect_uri: &str,
-    interaction: &dyn PiLoginInteraction,
-) -> Result<PiAiCredential, String> {
-    interaction.notify(PiAuthEvent::Progress {
-        message: "Exchanging authorization code for tokens...".into(),
-    });
-    let send = client
-        .post("https://platform.claude.com/v1/oauth/token")
-        .json(&json!({
-            "grant_type": "authorization_code",
-            "client_id": "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
-            "code": code,
-            "state": state,
-            "redirect_uri": redirect_uri,
-            "code_verifier": verifier,
-        }))
-        .send();
-    let cancellation = interaction.cancellation();
-    let response = tokio::select! {
-        response = send => response.map_err(|error| error.to_string())?,
-        _ = cancellation.cancelled() => return Err("Login cancelled".into()),
-    };
-    let status = response.status();
-    let text = response.text().await.map_err(|error| error.to_string())?;
-    if !status.is_success() {
-        return Err(format!(
-            "Anthropic token exchange failed ({status}): {text}"
-        ));
-    }
-    let token: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
-    credential_from_token_json("Anthropic", &token, 300_000)
-}
-
-async fn login_anthropic(
-    client: &reqwest::Client,
-    interaction: &dyn PiLoginInteraction,
-) -> Result<PiAiCredential, String> {
-    let method = prompt(
-        interaction,
-        select_prompt(
-            "Select Anthropic login method:",
-            &[
-                ("browser", "Browser login (default)"),
-                ("copy_code", "Copy code login (headless)"),
-            ],
-        ),
-    )
-    .await?;
-    cancelled(interaction)?;
-    if method == "copy_code" {
-        let (verifier, challenge) = pkce();
-        let mut url = reqwest::Url::parse("https://claude.ai/oauth/authorize")
-            .map_err(|error| error.to_string())?;
-        url.query_pairs_mut()
-            .append_pair("code", "true")
-            .append_pair("client_id", "9d1c250a-e61b-44d9-88ed-5944d1962f5e")
-            .append_pair("response_type", "code")
-            .append_pair("redirect_uri", "https://platform.claude.com/oauth/code/callback")
-            .append_pair("scope", "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload")
-            .append_pair("code_challenge", &challenge)
-            .append_pair("code_challenge_method", "S256")
-            .append_pair("state", &verifier);
-        interaction.notify(PiAuthEvent::AuthUrl {
-            url: url.to_string(),
-            instructions: Some("Complete login in your browser, then copy the code Anthropic shows and paste it here.".into()),
-        });
-        let input = prompt(
-            interaction,
-            manual(
-                "Paste the code Anthropic shows after you sign in:",
-                Some("code#state"),
-            ),
-        )
-        .await?;
-        let (code, state) = parse_authorization_input(&input);
-        if state.as_deref().is_some_and(|state| state != verifier) {
-            return Err("OAuth state mismatch".into());
-        }
-        let code = code.ok_or_else(|| "Missing authorization code".to_owned())?;
-        return exchange_anthropic(
-            client,
-            &code,
-            &verifier,
-            &verifier,
-            "https://platform.claude.com/oauth/code/callback",
-            interaction,
-        )
-        .await;
-    }
-    if method != "browser" {
-        return Err(format!("Unknown Anthropic login method: {method}"));
-    }
-    let authorize = reqwest::Url::parse("https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&scope=org%3Acreate_api_key%20user%3Aprofile%20user%3Ainference%20user%3Asessions%3Aclaude_code%20user%3Amcp_servers%20user%3Afile_upload").map_err(|error| error.to_string())?;
-    let (code, verifier, redirect_uri, state) = browser_authorization_code(
-        "Anthropic",
-        authorize,
-        53692,
-        "/callback",
-        true,
-        None,
-        true,
-        interaction,
-    )
-    .await?;
-    exchange_anthropic(client, &code, &state, &verifier, &redirect_uri, interaction).await
-}
-
 fn openai_credential_from_token(token: &Value) -> Result<PiAiCredential, String> {
     let mut credential = credential_from_token_json("OpenAI Codex", token, 0)?;
     let access = token
@@ -1346,7 +1234,6 @@ impl PiLoginExecutor for NativePiLoginExecutor {
                     return Err(format!("{} does not support oauth login", provider.name));
                 }
                 match provider_id {
-                    "anthropic" => login_anthropic(&self.client, interaction).await?,
                     "github-copilot" => login_github_copilot(&self.client, interaction).await?,
                     "kimi-coding" => match self.kimi_oauth_host.as_deref() {
                         Some(host) => login_kimi_at(&self.client, host, interaction).await?,

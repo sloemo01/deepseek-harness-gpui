@@ -9,7 +9,9 @@ use crate::units::u084c::pi::PiProvider;
 /// Catalog providers whose OAuth login this adapter does not offer. pi-ai's
 /// Sign in with ChatGPT requires a stable installation device id which the
 /// harness deliberately does not supply to a third-party account sign-in.
-pub const UNSERVED_OAUTH: [&str; 1] = ["openai"];
+/// Anthropic does not permit another app to offer Claude.ai login or to keep
+/// its tokens; Claude models take an API key here.
+pub const UNSERVED_OAUTH: [&str; 2] = ["openai", "anthropic"];
 
 /// One way a provider login can be offered, most preferred first.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -304,6 +306,17 @@ mod tests {
         let p = provider(
             "openai",
             json!({"oauth":{"name":"OAuth","login":true},"apiKey":{"name":"API key","login":true}}),
+        );
+        let methods = login_methods(Some(&p));
+        assert_eq!(methods.len(), 1);
+        assert_eq!(methods[0].id, "api-key");
+    }
+
+    #[test]
+    fn claude_offers_an_api_key_and_no_account_sign_in() {
+        let p = provider(
+            "anthropic",
+            json!({"oauth":{"name":"Claude","login":true},"apiKey":{"name":"API key","login":true}}),
         );
         let methods = login_methods(Some(&p));
         assert_eq!(methods.len(), 1);
