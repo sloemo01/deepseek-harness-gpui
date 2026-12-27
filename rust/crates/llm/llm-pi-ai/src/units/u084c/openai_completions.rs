@@ -3203,7 +3203,7 @@ mod tests {
     #[test]
     fn reasoning_bodies_match_installed_pi_ai() {
         let scenarios: Vec<Value> =
-            serde_json::from_str(include_str!("reasoning_bodies.golden.json")).expect("golden");
+            serde_json::from_str(include_str!("reasoning_bodies.expected.json")).expect("expected bodies");
         let context = request_context(Some("sys"), Vec::new(), vec![PiMessage::User {
             content: json!("hi"),
             timestamp: 0.0,
