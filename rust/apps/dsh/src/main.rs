@@ -34,6 +34,9 @@ use tokio::sync::oneshot;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<ExitCode> {
+    if let Err(error) = dsh_host::open_files::raise_open_file_limit() {
+        eprintln!("dsh: the limit on open files stays as it is: {error}");
+    }
     match config::parse(std::env::args().skip(1))? {
         config::Command::Help => {
             print!("{}", dsh_help(&dsh_runtime_version()));

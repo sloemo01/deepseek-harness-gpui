@@ -11,6 +11,7 @@ pub mod flow;
 pub mod instance;
 pub mod lifecycle;
 pub mod login_shell;
+pub mod open_files;
 pub mod shutdown;
 pub mod supervisor;
 

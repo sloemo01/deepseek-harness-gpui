@@ -273,6 +273,9 @@ async fn pre_readiness_server_failure(
 
 async fn run(options: LauncherOptions) -> Result<(), String> {
     init_tracing();
+    if let Err(error) = dsh_host::open_files::raise_open_file_limit() {
+        tracing::warn!("the limit on open files stays as it is: {error}");
+    }
     let dist = options.dist.canonicalize().map_err(|error| {
         format!(
             "dist directory {} is unavailable: {error}",

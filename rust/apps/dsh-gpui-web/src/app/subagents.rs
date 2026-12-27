@@ -5,7 +5,7 @@
 //! so the list is one `session/projections` read per session. Children that
 //! are running are read again until they settle.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -38,6 +38,33 @@ const POLL: Duration = Duration::from_millis(1500);
 /// How long the views wait for further answers, so that a level of many
 /// children rebuilds them once and not once for each child.
 const GATHER: Duration = Duration::from_millis(30);
+/// Sessions read at the same time. Each read holds a connection to the Host;
+/// a browser allows as many to one server.
+const READS_AT_ONCE: usize = 6;
+
+/// Session reads in the order they were asked for.
+#[derive(Default)]
+struct Reads {
+    /// Session id, and whether its children are read after it.
+    waiting: VecDeque<(String, bool)>,
+    running: usize,
+}
+
+impl Reads {
+    /// The read to start now, which counts as running until [`Self::finish`].
+    fn start_next(&mut self) -> Option<(String, bool)> {
+        if self.running >= READS_AT_ONCE {
+            return None;
+        }
+        let next = self.waiting.pop_front()?;
+        self.running += 1;
+        Some(next)
+    }
+
+    fn finish(&mut self) {
+        self.running -= 1;
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Subagents {
@@ -46,8 +73,10 @@ pub(super) struct Subagents {
     projections: BTreeMap<String, ProjectionSnapshot>,
     /// Held usage/timing plus the activity timestamp from the same projection.
     values: HashMap<String, (SummaryProjections, Option<i64>)>,
+    /// Sessions whose read waits or is in flight.
     reading: HashSet<String>,
-    /// Sessions asked for again while a read was in flight.
+    reads: Reads,
+    /// Sessions asked for again before their read was answered.
     again: HashSet<String>,
     polling: bool,
     /// Whether answers wait to be shown.
@@ -337,7 +366,17 @@ impl Hero {
             self.subagents.again.insert(id.to_owned());
             return;
         }
-        let id = id.to_owned();
+        self.subagents.reads.waiting.push_back((id.to_owned(), children));
+        self.start_reads(window, cx);
+    }
+
+    fn start_reads(&mut self, window: &Window, cx: &mut Context<Self>) {
+        while let Some((id, children)) = self.subagents.reads.start_next() {
+            self.start_read(id, children, window, cx);
+        }
+    }
+
+    fn start_read(&mut self, id: String, children: bool, window: &Window, cx: &mut Context<Self>) {
         let tree = self.subagents.tree;
         cx.spawn_in(window, async move |owner, cx| {
             #[derive(Deserialize)]
@@ -357,6 +396,7 @@ impl Hero {
                     return;
                 }
                 hero.subagents.reading.remove(&id);
+                hero.subagents.reads.finish();
                 match result {
                     Ok(Some(read)) => hero.subagents.adopt(&id, read.values),
                     Ok(None) => {
@@ -381,6 +421,7 @@ impl Hero {
                 if hero.subagents.again.remove(&id) {
                     hero.read_level(&id, false, window, cx);
                 }
+                hero.start_reads(window, cx);
             });
         })
         .detach();
@@ -434,7 +475,10 @@ impl Hero {
                     }
                     let running = hero.running_children();
                     for id in &running {
-                        hero.read_level(id, false, window, cx);
+                        // One that still waits for its answer needs no second read.
+                        if !hero.subagents.reading.contains(id) {
+                            hero.read_level(id, false, window, cx);
+                        }
                     }
                     hero.subagents.polling = !running.is_empty();
                     hero.subagents.polling
@@ -734,6 +778,27 @@ impl Hero {
 #[cfg(test)]
 mod activity_tests {
     use super::*;
+
+    #[test]
+    fn a_large_level_is_read_a_few_sessions_at_a_time_and_in_order() {
+        let mut reads = Reads::default();
+        for index in 0..250 {
+            reads.waiting.push_back((index.to_string(), false));
+        }
+        let first: Vec<_> = std::iter::from_fn(|| reads.start_next()).map(|(id, _)| id).collect();
+        assert_eq!(first, (0..READS_AT_ONCE).map(|index| index.to_string()).collect::<Vec<_>>());
+
+        reads.finish();
+        assert_eq!(reads.start_next(), Some((READS_AT_ONCE.to_string(), false)));
+        assert_eq!(reads.start_next(), None);
+
+        let mut read = READS_AT_ONCE + 1;
+        while reads.running > 0 {
+            reads.finish();
+            read += usize::from(reads.start_next().is_some());
+        }
+        assert_eq!(read, 250);
+    }
 
     #[test]
     fn nested_navigation_and_last_turn_time_follow_held_projections() {
