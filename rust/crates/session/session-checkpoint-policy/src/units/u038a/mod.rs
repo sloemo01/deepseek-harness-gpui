@@ -630,7 +630,7 @@ mod tests {
     }
 
     async fn dispatch_echo_input(
-        pipeline: &u022b::ToolExecutionPipeline,
+        pipeline: &Arc<u022b::ToolExecutionPipeline>,
         agent: Option<Arc<Agent>>,
         parent: Option<u64>,
         signal: ToolSignal,
@@ -650,7 +650,7 @@ mod tests {
     }
 
     async fn dispatch_echo(
-        pipeline: &u022b::ToolExecutionPipeline,
+        pipeline: &Arc<u022b::ToolExecutionPipeline>,
         agent: Arc<Agent>,
         signal: ToolSignal,
     ) -> ToolExecutionResult {
