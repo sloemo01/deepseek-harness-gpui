@@ -194,7 +194,10 @@ impl Hero {
                 cx.subscribe_in(&dialog, window, |hero, sender, event: &ImportUiAction, window, cx| {
                     if !hero.settings.general_active() || hero.chat_import.dialog.as_ref() != Some(sender) { return; }
                     match event {
-                        ImportUiAction::CloseDialog => hero.chat_import.close(),
+                        ImportUiAction::CloseDialog => {
+                            hero.chat_import.close();
+                            hero.settings.focus.focus(window);
+                        }
                         ImportUiAction::SignIn => {
                             hero.chat_import.close();
                             hero.close_settings(window, cx);
@@ -444,11 +447,11 @@ async fn request_import(
     let status = match archive {
         Some(archive) => {
             let query = [("workspaceId", workspace.as_str())];
-            post("api/deepseek-chat-import/archive", &query, PostBody::File(archive.file), sent, read, cancel.wait()).await
+            post("/api/deepseek-chat-import/archive", &query, PostBody::File(archive.file), sent, read, cancel.wait()).await
         }
         None => {
             let body = PostBody::Json(json!({"workspaceId":workspace,"client":client}).to_string());
-            post("api/deepseek-chat-import/account", &[], body, sent, read, cancel.wait()).await
+            post("/api/deepseek-chat-import/account", &[], body, sent, read, cancel.wait()).await
         }
     };
     match status {
