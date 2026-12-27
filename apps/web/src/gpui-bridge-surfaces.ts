@@ -385,9 +385,9 @@ function isCallbackMarker(value: unknown): value is { $callback: string } {
 
 /** `args` as JSON values; events and other non-serializable arguments become null. */
 function jsonArgs(args: unknown[]): unknown[] {
-  return args.map((arg) => {
+  return args.map((arg): unknown => {
     try {
-      return JSON.parse(JSON.stringify(arg) ?? 'null') as unknown
+      return JSON.parse(JSON.stringify(arg) ?? 'null')
     } catch {
       return null
     }
