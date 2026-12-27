@@ -29,7 +29,10 @@ use tokio::{
     task::JoinHandle,
 };
 
-use crate::backend::{BrowserBackend, subagent_desk::SubagentDesk};
+use crate::backend::{
+    BrowserBackend,
+    subagent_desk::{Caller, SubagentDesk},
+};
 
 const FILE: &str = "claude-code-subagents.json";
 /// Sessions whose chat is still known, the newest last.
@@ -282,7 +285,7 @@ impl SubagentDoor {
             .await
             .map_err(|error| error.to_string())?
             .map_err(|error| error.message)?;
-        desk.call(&chat, false, &tool, &request["arguments"])
+        desk.call(&chat, Caller::Outside, &tool, &request["arguments"])
             .await
             .map_err(|error| error.message)
     }

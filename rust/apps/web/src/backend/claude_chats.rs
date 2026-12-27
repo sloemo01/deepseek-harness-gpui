@@ -57,7 +57,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     claude_jobs,
-    subagent_desk::{SubagentDesk, instructions, tools},
+    subagent_desk::{Caller, SubagentDesk, instructions, tools},
 };
 use dsh_boot_app_boot::units::u093a::jobs_factories::JobsService;
 
@@ -532,6 +532,7 @@ impl AgentProgram for Program {
             open.insert(id, chat.downgrade());
         }
         let weak = chat.downgrade();
+        let chats = Arc::downgrade(&self.0);
         agent.observe_inbox(move |notice| {
             let Some(chat) = weak.upgrade() else { return };
             match notice {
@@ -540,7 +541,14 @@ impl AgentProgram for Program {
                     else {
                         return;
                     };
-                    tokio::spawn(async move { chat.steer(&message).await });
+                    let chats = chats.clone();
+                    tokio::spawn(async move {
+                        chat.steer(&message).await;
+                        // A call that waits for subagents ends, so Claude reads it now.
+                        if let Some(backend) = chats.upgrade().and_then(|chats| chats.backend()) {
+                            backend.subagent_desk().look();
+                        }
+                    });
                 }
                 InboxNotification::Discarded(message) => chat.withdraw(message.id()),
                 InboxNotification::Claimed { .. } => {}
@@ -622,6 +630,15 @@ struct Seat {
 impl Seat {
     fn desk(&self) -> Option<Arc<SubagentDesk>> {
         Some(self.chats.backend()?.subagent_desk())
+    }
+
+    /// Whether the person wrote something here that Claude has not read yet.
+    fn person_waits(&self) -> bool {
+        let open = self.chats.open.lock();
+        let open = open.unwrap_or_else(|poisoned| poisoned.into_inner());
+        let chat = open.get(&self.id).and_then(WeakChat::upgrade);
+        drop(open);
+        chat.is_some_and(|chat| chat.person_waits())
     }
 
     fn log(&self, kind: &str, row: Value) {
@@ -1040,8 +1057,13 @@ impl Host for Seat {
             Some("tools/list") => json!({ "tools": tools(true) }),
             Some("tools/call") => {
                 let name = params["name"].as_str().unwrap_or_default();
+                let unread = || self.person_waits();
+                let caller = Caller::Inside { unread: &unread };
                 let answer = match self.desk() {
-                    Some(desk) => desk.call(&self.id, true, name, &params["arguments"]).await,
+                    Some(desk) => {
+                        desk.call(&self.id, caller, name, &params["arguments"])
+                            .await
+                    }
                     None => Err(failure("session/agent-unavailable", "DSH is closing")),
                 };
                 let (text, is_error) = match answer {

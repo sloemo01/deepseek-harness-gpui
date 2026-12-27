@@ -314,12 +314,20 @@ impl Chat {
         if let (Some(link), Some(id)) = (self.0.link(), &message.id)
             && link.rounds() > 0
         {
-            let given = link.give(id, false, self.0.host.content(message)).await;
+            let typed = by_person(message);
+            let content = self.0.host.content(message);
+            let given = link.give(id, false, typed, content).await;
             if let Some(own) = given {
-                let way = Link::make_way(Arc::downgrade(&link), own, by_person(message));
+                let way = Link::make_way(Arc::downgrade(&link), own, typed);
                 tokio::spawn(way);
             }
         }
+    }
+
+    /// Whether the person wrote something that Claude has not read yet. Claude
+    /// reads it after the calls that run.
+    pub fn person_waits(&self) -> bool {
+        self.0.link().is_some_and(|link| link.person_waits())
     }
 
     /// Takes a message back that was sent ahead.
@@ -720,7 +728,9 @@ impl Reply {
         let mut asked = HashSet::new();
         for message in &new {
             if let Some(id) = &message.id {
-                asked.extend(link.give(id, true, chat.host.content(message)).await);
+                let typed = self::by_person(message);
+                let content = chat.host.content(message);
+                asked.extend(link.give(id, true, typed, content).await);
             }
         }
         asked.retain(|id| !running.read.contains(id) && !running.done.contains(id));

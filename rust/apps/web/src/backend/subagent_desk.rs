@@ -340,6 +340,28 @@ impl Group {
     }
 }
 
+/// Who calls the tools.
+#[derive(Clone, Copy)]
+pub enum Caller<'a> {
+    /// A program outside DSH.
+    Outside,
+    /// A chat in DSH. `unread` tells whether the person wrote something there
+    /// that Claude has not read yet, which it does after its calls.
+    Inside {
+        unread: &'a (dyn Fn() -> bool + Send + Sync),
+    },
+}
+
+impl Caller<'_> {
+    fn is_inside(self) -> bool {
+        matches!(self, Self::Inside { .. })
+    }
+
+    fn has_unread(self) -> bool {
+        matches!(self, Self::Inside { unread } if unread())
+    }
+}
+
 struct NewSubagent {
     title: String,
     task: String,
@@ -367,6 +389,11 @@ impl SubagentDesk {
             changed: watch::Sender::new(()),
             listening: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Has the calls that wait look again, after the person wrote something.
+    pub fn look(&self) {
+        self.changed.send_replace(());
     }
 
     /// Has the model menus ask Claude Code for its models again.
@@ -446,7 +473,7 @@ impl SubagentDesk {
     pub async fn call(
         self: &Arc<Self>,
         chat: &str,
-        inside: bool,
+        caller: Caller<'_>,
         tool: &str,
         given: &Value,
     ) -> Result<Value, RemoteFailure> {
@@ -487,9 +514,10 @@ impl SubagentDesk {
             "check_subagents" => {
                 let wait = given["wait_seconds"]
                     .as_u64()
-                    .unwrap_or(usual_wait(inside))
+                    .unwrap_or(usual_wait(caller.is_inside()))
                     .min(LONGEST_WAIT);
-                self.check(chat, &names(), Duration::from_secs(wait)).await
+                let wait = Duration::from_secs(wait);
+                self.check(chat, &names(), wait, caller).await
             }
             "message_subagent" => {
                 let (name, message) = (needed("name")?, needed("message")?);
@@ -955,6 +983,7 @@ impl SubagentDesk {
         chat: &str,
         names: &[String],
         wait: Duration,
+        caller: Caller<'_>,
     ) -> Result<Value, RemoteFailure> {
         self.recall(chat).await?;
         self.group(chat, |group| {
@@ -964,7 +993,7 @@ impl SubagentDesk {
         })?;
         let until = Instant::now() + wait;
         let mut changed = self.changed.subscribe();
-        loop {
+        let written = loop {
             changed.borrow_and_update();
             let (news, busy) = self.group(chat, |group| {
                 let asked = |member: &&Member| names.is_empty() || names.contains(&member.name);
@@ -977,12 +1006,19 @@ impl SubagentDesk {
                 (news, busy)
             });
             let rest = until.saturating_duration_since(Instant::now());
-            if news || !busy || rest.is_zero() {
-                break;
+            let written = caller.has_unread();
+            if written || news || !busy || rest.is_zero() {
+                break written;
             }
             let _ = tokio::time::timeout(LOOK.min(rest), changed.changed()).await;
+        };
+        let mut told = self.tell(chat, names).await?;
+        if written {
+            told["user_message"] = json!(
+                "The user wrote to you while you waited. You get the message next: answer it before you wait again. The subagents go on working."
+            );
         }
-        self.tell(chat, names).await
+        Ok(told)
     }
 
     async fn tell(self: &Arc<Self>, chat: &str, names: &[String]) -> Result<Value, RemoteFailure> {
