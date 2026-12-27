@@ -39,7 +39,7 @@ impl Default for ToolHistory {
 }
 
 fn decode_tool(value: &Value) -> Result<ToolSchema, String> {
-    dsh_prelude::serde_json::from_value(value.clone()).map_err(|error| error.to_string())
+    ToolSchema::deserialize(value).map_err(|error| error.to_string())
 }
 
 fn json_u64(value: &Value) -> Option<u64> {

@@ -79,11 +79,12 @@ pub fn canonical_tool_schema(
     ToolSchema {
         defer_loading: None,
         name: name.into(),
-        description: description.into(),
+        description: description.into().into(),
         parameters: parameters
             .as_object()
             .expect("tool parameter schema must be a JSON object")
-            .clone(),
+            .clone()
+            .into(),
     }
 }
 

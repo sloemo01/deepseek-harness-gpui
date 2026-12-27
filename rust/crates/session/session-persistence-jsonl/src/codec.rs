@@ -279,6 +279,9 @@ pub fn decode_event_line(raw: &[u8]) -> Result<EventEnvelope, SessionPersistence
     })?;
     if let Some(data) = data {
         event.data = EventData::fitted(data);
+        if event.kind == "request/header" {
+            event.data = event.data.shared();
+        }
     }
     Ok(event)
 }

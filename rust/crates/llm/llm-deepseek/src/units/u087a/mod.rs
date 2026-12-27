@@ -2634,7 +2634,7 @@ mod tests {
             defer_loading: Some(true),
             name: "read".into(),
             description: "Read a file".into(),
-            parameters,
+            parameters: parameters.into(),
         }]);
         let body = serialize_request_body(&legacy).unwrap();
         assert_eq!(

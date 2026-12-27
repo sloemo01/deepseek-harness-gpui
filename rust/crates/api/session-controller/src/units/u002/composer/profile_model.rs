@@ -133,14 +133,11 @@ fn tool_schemas(tools: Vec<ToolDefinition>) -> Result<Vec<ToolSchema>, Failure> 
     tools
         .into_iter()
         .map(|tool| {
-            let parameters = match tool.parameters {
-                Value::Object(parameters) => parameters,
-                _ => {
-                    return Err(failure(
-                        "INVALID_TOOL_SCHEMA",
-                        format!("{} has non-object parameters", tool.name),
-                    ));
-                }
+            let Ok(parameters) = tool.parameters.try_into() else {
+                return Err(failure(
+                    "INVALID_TOOL_SCHEMA",
+                    format!("{} has non-object parameters", tool.name),
+                ));
             };
             Ok(ToolSchema {
                 name: tool.name,
@@ -262,9 +259,10 @@ impl PreparedModel for PreparedProfileModel {
         .map(|message| text_of(&message.message.content));
         let tool_history = request
             .tool_history
-            .map(dsh_prelude::serde_json::from_value)
+            .as_deref()
+            .map(dsh_prelude::serde::Deserialize::deserialize)
             .transpose()
-            .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))?;
+            .map_err(|error: dsh_prelude::serde_json::Error| failure("INVALID_SESSION_HISTORY", error.to_string()))?;
         let messages = messages
             .into_iter()
             .map(request_message)

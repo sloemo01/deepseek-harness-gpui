@@ -39,8 +39,8 @@ pub mod wire;
 /// Oracle `Session.toolHistory()` of a live agent, for its model requests.
 fn tool_history(
     agent: &dsh_core_agent::Agent,
-) -> Result<Option<dsh_prelude::serde_json::Value>, dsh_core_agent_loop::Failure> {
+) -> Result<Option<dsh_prelude::shared::SharedJson>, dsh_core_agent_loop::Failure> {
     let invalid = |error: String| dsh_core_agent_loop::Failure::new("INVALID_SESSION_HISTORY", error);
     let history = agent.session().tool_history().map_err(|error| invalid(error.to_string()))?;
-    dsh_prelude::serde_json::to_value(history).map(Some).map_err(|error| invalid(error.to_string()))
+    dsh_prelude::serde_json::to_value(history).map(|history| Some(history.into())).map_err(|error| invalid(error.to_string()))
 }

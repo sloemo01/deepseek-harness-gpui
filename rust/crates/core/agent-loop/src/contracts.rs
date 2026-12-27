@@ -1,5 +1,6 @@
 use crate::{CancelCause, Cancellation, units::u029a::AssistantStreamRecord};
 use dsh_core::{SessionId, SessionSeq, ToolCallId, events::Message};
+use dsh_prelude::shared::{SharedJson, SharedText};
 use dsh_prelude::{async_trait, futures::stream::BoxStream, serde_json::Value};
 use serde::{Deserialize, Serialize};
 
@@ -135,8 +136,8 @@ pub struct TurnInput {
 #[serde(rename_all = "camelCase")]
 pub struct ToolDefinition {
     pub name: String,
-    pub description: String,
-    pub parameters: Value,
+    pub description: SharedText,
+    pub parameters: SharedJson,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub defer_loading: Option<bool>,
 }
@@ -190,7 +191,7 @@ pub struct ModelRequest {
     pub header: RequestHeader,
     pub messages: Vec<ModelMessage>,
     /// The Session's tool declarations over time, for a request that continues it.
-    pub tool_history: Option<Value>,
+    pub tool_history: Option<SharedJson>,
 }
 
 /// A projected message with the metadata needed to replay an assistant
@@ -678,7 +679,7 @@ pub trait TurnSession: Send + Sync {
     async fn current_header(&self) -> Result<Option<RequestHeader>, Failure>;
     async fn model_messages(&self) -> Result<Vec<ModelMessage>, Failure>;
     /// Oracle `Session.toolHistory()`.
-    async fn tool_history(&self) -> Result<Option<Value>, Failure> {
+    async fn tool_history(&self) -> Result<Option<SharedJson>, Failure> {
         Ok(None)
     }
 

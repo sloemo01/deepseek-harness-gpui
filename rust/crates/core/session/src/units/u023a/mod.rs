@@ -10,8 +10,8 @@ use std::thread::{self, ThreadId};
 
 use dsh_cordis::EventPlane;
 use dsh_core::events::{
-    EventEnvelope, EventError, SESSION_FORMAT_VERSION, is_experimental_plugin_event_type,
-    is_surface_event_type, validate_event_sequence,
+    EventData, EventEnvelope, EventError, SESSION_FORMAT_VERSION,
+    is_experimental_plugin_event_type, is_surface_event_type, validate_event_sequence,
 };
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core::session_header::{SessionHeader, find_inherited_event_count};
@@ -801,13 +801,17 @@ impl LiveSession {
                 }
                 let seq = SessionSeq::try_from(base_seq + idx as u64)
                     .map_err(|e| SessionRuntimeError::Validation(e.to_owned()))?;
+                let mut data = EventData::from(input.data.clone());
+                if input.kind == "request/header" {
+                    data = data.shared();
+                }
                 staged.push(EventEnvelope {
                     kind: input.kind.clone(),
                     seq,
                     // Append inputs do not carry time in the oracle; seq/time are
                     // assigned by the Session when each candidate is constructed.
                     time: dsh_prelude::chrono::Utc::now().timestamp_millis(),
-                    data: input.data.clone().into(),
+                    data,
                     surface_op: input.surface_op.clone(),
                     source_event_seqs: input.source_event_seqs.clone(),
                     ignorable: input.ignorable,

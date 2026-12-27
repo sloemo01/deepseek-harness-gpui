@@ -793,8 +793,8 @@ impl ToolDefinition {
     pub fn schema(&self) -> ToolSchema {
         ToolSchema {
             name: self.name.clone(),
-            description: self.description.clone(),
-            parameters: self.parameters.clone(),
+            description: self.description.as_str().into(),
+            parameters: self.parameters.clone().into(),
             defer_loading: self.defer_loading,
         }
     }
