@@ -33,7 +33,7 @@ const { createClientModuleSystem, stripClientSuffix } = modulesClient
 /** Package id of the module system; the Host's bootstrap batch row. */
 const CLIENT_MODULES_ID = '@deepseek-ai/dsh-client-modules'
 /** Host route serving the composed client graph (`CLIENT_BOOT_ROUTE` in app-boot). */
-const CLIENT_BOOT_PATH = 'plugins-boot.json'
+const CLIENT_BOOT_PATH = '/plugins-boot.json'
 /** Private mirror of `settings.section` for compositions whose settings shell owns that slot directly. */
 const SETTINGS_MIRROR_SLOT = 'gpui.bridge.settings.section'
 
