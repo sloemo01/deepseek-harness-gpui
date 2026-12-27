@@ -107,6 +107,8 @@ export function query({ prompt, options }) {
       (await request({ subtype: "cancel_async_message", message_uuid }))?.cancelled,
     stopTask: (task_id) => request({ subtype: "stop_task", task_id }),
     getContextUsage: ({ detail }) => request({ subtype: "get_context_usage", detail }),
+    usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: ({ skipBehaviors }) =>
+      request({ subtype: "get_usage", skip_behaviors: skipBehaviors }),
     backgroundTasks: async (tool_use_id) =>
       (await request({ subtype: "background_tasks", tool_use_id })).backgrounded ?? true,
     close: () => child.stdin.end(),

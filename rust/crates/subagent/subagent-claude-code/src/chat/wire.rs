@@ -662,6 +662,15 @@ pub fn context_usage(request: &str) -> Value {
     )
 }
 
+/// Asks how much of its plan the account has used. Without `skip_behaviors`
+/// Claude Code reads all the chats it keeps on this computer for the answer.
+pub fn usage(request: &str) -> Value {
+    control(
+        request,
+        json!({ "subtype": "get_usage", "skip_behaviors": true }),
+    )
+}
+
 /// Names the conversation in Claude Code's lists. `host` tells Claude Code that
 /// its program gave the title, and not the person by a command.
 pub fn rename(request: &str, title: &str) -> Value {

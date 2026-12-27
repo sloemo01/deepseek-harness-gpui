@@ -132,11 +132,11 @@ const HOVER_GRACE: Duration = Duration::from_millis(150);
 pub(super) fn remaining(v: &Value) -> f64 {
     v["remaining"].as_f64().unwrap_or(0.).clamp(0., 100.)
 }
-pub(super) fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 /// A meter filled to `left` percent.
-pub(super) fn meter(left: f64, ink: gpui::Rgba, cx: &App) -> gpui::Div {
+pub(crate) fn meter(left: f64, ink: gpui::Rgba, cx: &App) -> gpui::Div {
     div()
         .w_full()
         .h(px(4.))
@@ -766,7 +766,7 @@ impl Panel {
     }
 }
 /// When a window starts again, in the words of `key`.
-pub(super) fn resets_at(at: &Value, key: &'static str, cx: &App) -> String {
+pub(crate) fn resets_at(at: &Value, key: &'static str, cx: &App) -> String {
     match at.as_i64().and_then(figures::local) {
         Some(at) => t(cx, key).replace("{value}", &figures::moment(at, language(cx))),
         None => t(cx, "resetUnknown").into(),

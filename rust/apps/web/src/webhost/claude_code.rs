@@ -1,9 +1,10 @@
 //! Settings > Claude Agent: DSH together with the person's own, unmodified
 //! Claude Code. Signing in runs `claude auth login`, which opens its page in
 //! the browser and keeps the login; DSH learns only what `claude auth status`
-//! says: whether somebody is signed in, and with which account and plan. The
-//! switch for subagents opens the door of `subagent_door` and adds it to Claude
-//! Code with `claude mcp add`.
+//! says: whether somebody is signed in, and with which account and plan. Signing
+//! out runs `claude auth logout`, which counts for the whole computer. The switch
+//! for subagents opens the door of `subagent_door` and adds it to Claude Code with
+//! `claude mcp add`.
 
 use std::{
     path::{Path, PathBuf},
@@ -63,6 +64,8 @@ struct Known {
     connected: Option<bool>,
     /// The last sign-in ended without one.
     not_signed_in: bool,
+    /// Somebody is still signed in after the last sign-out.
+    not_signed_out: bool,
 }
 
 #[derive(Default)]
@@ -221,14 +224,23 @@ impl ClaudeCode {
         };
         let socket = self.door.entry().1.display().to_string();
         let changed = self.change(|state| {
-            let before = (state.known.installed, state.known.signed_in);
+            let account = |known: &Known| {
+                let Known {
+                    installed,
+                    signed_in,
+                    account,
+                    ..
+                } = known;
+                (*installed, *signed_in, account.clone())
+            };
+            let before = account(&state.known);
             state.known.installed = Some(installed);
             state.known.signed_in = installed.then_some(status.is_some());
             state.known.account = said("email").and_then(|address| shortened(&address));
             state.known.plan = said("subscriptionType");
             state.known.connected =
                 installed.then(|| entry.is_some_and(|entry| entry.contains(&socket)));
-            before.0.is_some() && before != (state.known.installed, state.known.signed_in)
+            before.0.is_some() && before != account(&state.known)
         });
         if changed {
             self.door.models_changed();
@@ -239,6 +251,7 @@ impl ClaudeCode {
         let stop = CancellationToken::new();
         let running = self.change(|state| {
             state.known.not_signed_in = false;
+            state.known.not_signed_out = false;
             state.signing_in.replace(stop.clone())
         });
         if let Some(running) = running {
@@ -263,6 +276,15 @@ impl ClaudeCode {
                 }
             });
         });
+    }
+
+    async fn sign_out(&self) {
+        let _asking = self.asking.lock().await;
+        self.change(|state| state.known.not_signed_in = false);
+        self.run(&["auth", "logout"]).await;
+        self.read().await;
+        // Such as with a key in the settings of Claude Code.
+        self.change(|state| state.known.not_signed_out = state.known.signed_in == Some(true));
     }
 
     /// Opens the door and makes it known to Claude Code, or takes both back.
@@ -323,6 +345,11 @@ impl ClaudeCode {
         match request["do"].as_str().unwrap_or_default() {
             "look" => self.look().await,
             "sign-in" => self.sign_in(),
+            "sign-out" => self.sign_out().await,
+            "usage" => {
+                let usage = self.door.claude_usage(request["fresh"] == true).await;
+                return answer(200, &json!({ "usage": usage }));
+            }
             "cancel" => {
                 if let Some(running) = self.change(|state| state.signing_in.take()) {
                     running.cancel();
@@ -354,6 +381,8 @@ impl ClaudeCode {
                 "signingIn": signing_in,
                 "connected": known.connected,
                 "notSignedIn": known.not_signed_in,
+                "notSignedOut": known.not_signed_out,
+                "entry": ENTRY,
                 "command": format!("claude mcp add --scope user {ENTRY} -- {} {COMMAND} {}", quoted(&program), quoted(socket)),
             }),
         )
@@ -371,6 +400,7 @@ echo "$*" >> "$HOME/said"; env > "$HOME/environment"
 case "$1 $2" in
 "auth status") [ -f "$HOME/login" ] && echo '{"loggedIn":true,"email":"somebody@b.c","subscriptionType":"max"}' || { echo '{"loggedIn":false}'; exit 1; } ;;
 "auth login") echo $$ > "$HOME/pid"; while [ ! -f "$HOME/browser" ]; do sleep 0.05; done; [ "$(cat "$HOME/browser")" = yes ] && touch "$HOME/login" ;;
+"auth logout") [ -f "$HOME/key" ] || rm "$HOME/login" ;;
 "mcp get") [ -f "$HOME/entry" ] && echo "Args: $(cat "$HOME/entry")" ;;
 "mcp add") [ -f "$HOME/entry" ] && exit 1; shift 6; echo "$*" > "$HOME/entry" ;;
 "mcp remove") rm "$HOME/entry" ;;
@@ -458,6 +488,28 @@ esac
         ask(&claude, "sign-in").await;
         until(|| claude.change(|state| state.signing_in.is_none())).await;
         assert_eq!(ask(&claude, "").await["notSignedIn"], true);
+    }
+
+    #[tokio::test]
+    async fn signing_out_is_left_to_claude_code() {
+        let (home, claude) = stand_in().await;
+        install(home.path());
+        std::fs::write(home.path().join("login"), "").unwrap();
+        // A key in Claude Code's own settings stays.
+        std::fs::write(home.path().join("key"), "").unwrap();
+        let state = ask(&claude, "sign-out").await;
+        assert_eq!(
+            (&state["signedIn"], &state["notSignedOut"]),
+            (&json!(true), &json!(true))
+        );
+        std::fs::remove_file(home.path().join("key")).unwrap();
+        let state = ask(&claude, "sign-out").await;
+        assert_eq!(
+            (&state["signedIn"], &state["notSignedOut"]),
+            (&json!(false), &json!(false))
+        );
+        assert_eq!(state["account"], Value::Null);
+        assert!(!home.path().join("login").exists());
     }
 
     #[tokio::test]

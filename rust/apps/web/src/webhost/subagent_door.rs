@@ -174,6 +174,11 @@ impl SubagentDoor {
         Ok(())
     }
 
+    /// How much of its plan the account of Claude Code has used.
+    pub async fn claude_usage(&self, fresh: bool) -> Option<serde_json::Value> {
+        self.desk.get()?.claude_usage(fresh).await
+    }
+
     /// Claude Code was signed in or out, which changes the models it offers.
     pub fn models_changed(&self) {
         if let Some(desk) = self.desk.get() {

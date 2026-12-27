@@ -150,6 +150,8 @@ function open(chat, start) {
     }),
     stop_task: ({ task_id }) => running.stopTask(task_id),
     get_context_usage: ({ detail }) => running.getContextUsage({ detail }),
+    get_usage: ({ skip_behaviors: skipBehaviors }) =>
+      running.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors }),
     // The Agent SDK has no method of its own for a conversation that is open.
     rename_session: (request) => running.request(request),
     background_tasks: async ({ tool_use_id }) => ({
