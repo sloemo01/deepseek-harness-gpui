@@ -79,7 +79,10 @@ export async function apply(ctx) {
   await assert.rejects(waiting, /enough/);
 }
 "#).await;
-        assert_eq!(*host.0.lock().unwrap(), ["open", "write", "changed", "cancel"]);
+        // `forget` follows garbage collection, which may run at any time.
+        let mut calls = host.0.lock().unwrap().clone();
+        calls.retain(|call| call != "forget");
+        assert_eq!(calls, ["open", "write", "changed", "cancel"]);
         f.dispose(&plugin).await;
         f.dispose(&early).await;
         f.bridge.shutdown().await.unwrap();
