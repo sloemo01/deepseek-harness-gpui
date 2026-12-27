@@ -455,6 +455,14 @@ impl Sessions {
             .find(|row| row.session_id.as_ref() == id)
     }
 
+    /// The listed subagents by their ids, for a look at many of them.
+    pub(super) fn children_by_id(&self) -> HashMap<&str, &SessionSummary> {
+        self.children
+            .iter()
+            .map(|row| (row.session_id.as_ref(), row))
+            .collect()
+    }
+
     /// Whether the listed session `id` has no messages yet.
     pub(super) fn blank(&self, id: &str) -> bool {
         self.items.iter().any(|row| row.session_id.as_ref() == id && row.blank)
