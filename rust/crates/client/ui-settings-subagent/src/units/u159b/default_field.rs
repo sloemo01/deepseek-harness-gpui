@@ -63,9 +63,9 @@ pub(super) fn render(
     let row = div().flex().flex_wrap().items_center().gap_x(px(24.)).gap_y(px(10.)).py(px(14.)).child({
         let mut text = setting_text(copy(locale, "subagentDefaultModel"), copy(locale, "subagentDefaultModelHint"), cx);
         text.style().flex_grow = Some(10_000.);
-        text.flex_basis(px(300.))
+        text.flex_basis(px(300.)).debug_selector(|| "subagent-default-text".into())
     });
-    let mut anchor = div().relative().min_w_0().max_w_full();
+    let mut anchor = div().relative().flex().flex_col().min_w_0().max_w_full();
     anchor.style().flex_grow = Some(1.);
     if disabled {
         return row.child(anchor.child(trigger.opacity(0.5)));

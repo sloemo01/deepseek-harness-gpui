@@ -64,6 +64,7 @@ fn help_button(field: LimitField, cx: &App) -> dsh_ui_prelude::gpui::Stateful<Di
         .id(dsh_ui_prelude::gpui::ElementId::Name(
             format!("{}-help-button", field.input_id()).into(),
         ))
+        .debug_selector(move || format!("{}-help-button", field.input_id()))
         .flex()
         .flex_none()
         .items_center()
@@ -172,12 +173,11 @@ fn render_limit_field(
         .flex()
         .items_center()
         .gap(px(4.0))
-        .flex_1()
+        .flex_auto()
         .min_w_0()
         .child(
             div()
-                .flex_none()
-                .whitespace_nowrap()
+                .min_w_0()
                 .text_size(px(13.0))
                 .line_height(px(19.5))
                 .font_weight(FontWeight::MEDIUM)
@@ -186,7 +186,14 @@ fn render_limit_field(
         )
         .child(help_button(field, cx));
 
-    let mut head = div().flex().items_center().gap(px(8.0)).child(label_group);
+    // Long labels leave no room beside them in a narrow column.
+    let mut head = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_x(px(8.0))
+        .gap_y(px(2.0))
+        .child(label_group);
     if state.overridden {
         let reset_label = copy(locale, "reset");
         let reset_body = div()
@@ -267,6 +274,9 @@ fn render_limit_field(
     if help_open(field) {
         result = result.child(
             div()
+                .flex()
+                .flex_col()
+                .debug_selector(move || format!("{}-help", field.input_id()))
                 .pt(px(10.0))
                 .text_size(px(12.0))
                 .line_height(px(19.2))
@@ -292,21 +302,28 @@ fn render_limits_section(
         (LimitField::MaxDepth, &limits.max_depth),
         (LimitField::MaxActiveSubagents, &limits.max_active_subagents),
     ] {
-        grid = grid.child(div().flex_1().flex_basis(px(220.0)).min_w_0().child(
-            render_limit_field(
-                field,
-                state,
-                limits,
-                shell_saving,
-                locale,
-                input,
-                dispatch,
-                window,
-                cx,
-            ),
-        ));
+        let fields = render_limit_field(
+            field,
+            state,
+            limits,
+            shell_saving,
+            locale,
+            input,
+            dispatch,
+            window,
+            cx,
+        );
+        grid = grid.child(
+            fields
+                .debug_selector(move || field.input_id().into())
+                .flex_1()
+                .flex_basis(px(220.0))
+                .min_w_0(),
+        );
     }
     div()
+        .flex()
+        .flex_col()
         .min_w_0()
         .py(px(16.0))
         .child(
@@ -552,6 +569,8 @@ fn render_models_section(
     };
 
     let mut section = div()
+        .flex()
+        .flex_col()
         .min_w_0()
         .py(px(16.0))
         .child(
@@ -564,6 +583,7 @@ fn render_models_section(
         )
         .child(super::default_field::render(models, disabled, locale, dispatch, window, cx));
     let permission = div()
+        .debug_selector(|| "subagent-model-permission".into())
         .flex()
         .items_center()
         .gap(px(24.0))
@@ -646,6 +666,7 @@ fn render_models_section(
         if !models.candidates.is_empty() {
             let mut list = div()
                 .id("subagent-model-selection-models")
+                .debug_selector(|| "subagent-model-selection-models".into())
                 .flex()
                 .flex_col()
                 .gap(px(6.0))

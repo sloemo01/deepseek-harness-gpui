@@ -3000,12 +3000,15 @@ pub fn render_plugin_manager_page(
     let loaded = derived.loaded;
     let refreshing = derived.refreshing;
 
+    // The width is a basis that may shrink. With a maximum, the layout engine
+    // takes a trial that ends at the maximum for the layout at that width, and
+    // the parts of the page keep the widths they had in the trial.
     let mut body = div()
         .flex()
-        .flex_none()
-        .w_full()
-        .max_w(px(style::page::CONTENT_MAX_WIDTH))
         .flex_col()
+        .flex_basis(px(style::page::CONTENT_MAX_WIDTH))
+        .min_w_0()
+        .debug_selector(|| "plugin-page-column".into())
         .gap(px(style::page::BODY_GAP));
 
     let inset = style::page_inline_inset(input.viewport_width);
@@ -3478,7 +3481,7 @@ pub fn render_plugin_manager_page(
         .pb(px(style::page::BODY_BOTTOM_PADDING))
         .overflow_y_scroll()
         .track_scroll(&input.scroll)
-        .child(body);
+        .child(div().flex().flex_none().justify_center().w_full().child(body));
     let scroll_body = if let Some(scrollbar) = input.body_scrollbar {
         div()
             .relative()
