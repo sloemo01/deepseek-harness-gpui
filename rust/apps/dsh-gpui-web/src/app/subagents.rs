@@ -35,6 +35,9 @@ pub(super) fn launched_at() -> i64 {
 
 /// How often running children are read again.
 const POLL: Duration = Duration::from_millis(1500);
+/// How long the views wait for further answers, so that a level of many
+/// children rebuilds them once and not once for each child.
+const GATHER: Duration = Duration::from_millis(30);
 
 #[derive(Default)]
 pub(super) struct Subagents {
@@ -47,6 +50,8 @@ pub(super) struct Subagents {
     /// Sessions asked for again while a read was in flight.
     again: HashSet<String>,
     polling: bool,
+    /// Whether answers wait to be shown.
+    gathering: bool,
     pub(super) catalogs: Catalogs,
     summaries: Summaries,
     section: Option<(String, Entity<SubagentsSectionView>)>,
@@ -318,7 +323,8 @@ impl Hero {
     fn read_children(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
         let children = self.subagents.children_of(id);
         // A child started after the last list read has no row yet.
-        if children.iter().any(|id| self.sessions.child(id).is_none()) {
+        let listed = self.sessions.children_by_id();
+        if children.iter().any(|id| !listed.contains_key(id.as_str())) {
             self.refresh_sessions(window, cx);
         }
         for child in children {
@@ -391,6 +397,28 @@ impl Hero {
     }
 
     fn after_read(&mut self, window: &Window, cx: &mut Context<Self>) {
+        // The first answer of a conversation shows at once.
+        if self.subagents.catalogs.is_empty() {
+            self.show_read(window, cx);
+            return;
+        }
+        if std::mem::replace(&mut self.subagents.gathering, true) {
+            return;
+        }
+        let tree = self.subagents.tree;
+        cx.spawn_in(window, async move |owner, cx| {
+            cx.background_executor().timer(GATHER).await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if hero.subagents.tree == tree {
+                    hero.subagents.gathering = false;
+                    hero.show_read(window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn show_read(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.publish_subagents(cx);
         if self.subagents.polling || self.running_children().is_empty() {
             return;
@@ -432,9 +460,10 @@ impl Hero {
     /// Rebuild what the views read from projections and session rows.
     pub(super) fn publish_subagents(&mut self, cx: &mut Context<Self>) {
         let mut summaries = Summaries::new();
+        let listed = self.sessions.children_by_id();
         for (parent, snapshot) in &self.subagents.projections {
             for entry in snapshot.values.subagent_catalog.iter().flatten() {
-                let row = self.sessions.child(&entry.id);
+                let row = listed.get(entry.id.as_str()).copied();
                 let (values, ended) = self
                     .subagents
                     .values
