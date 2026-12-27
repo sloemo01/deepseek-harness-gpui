@@ -5570,6 +5570,10 @@ impl BrowserBackend {
                         return;
                     };
                     backend.unload_idle_chats(idle_after).await;
+                    // Those that were open or had a job when they finished.
+                    if let Some(subagents) = backend.settings.subagents() {
+                        subagents.unload_finished().await;
+                    }
                 }
             });
         }
@@ -5638,6 +5642,9 @@ impl BrowserBackend {
             .install_tasks(Arc::new(WebAccountTasks(Arc::downgrade(&backend))));
         if let Some(services) = &booted {
             backend.bind_profile(services)?;
+        }
+        if crate::chat_residency::idle_after_from_env().is_some() {
+            child_residency::install(&backend);
         }
         file_uploads::connect(&backend, booted.as_ref()).await?;
         if let Some(services) = &booted {
@@ -8172,8 +8179,8 @@ impl BrowserBackend {
     /// unfinished background job, no queued message and no uploaded file the
     /// draft has not sent. The Agent is disposed and the log writer closed,
     /// the state a relaunch leaves a chat in; the next open or prompt resumes
-    /// it from disk. A chat that cannot be saved stays loaded. Subagent
-    /// children stay with their parent.
+    /// it from disk. A chat that cannot be saved stays loaded. Its subagents
+    /// leave with it.
     async fn unload_idle_chats(&self, idle_after: Duration) {
         let registry = self.agent_host.live_registry();
         let agents = registry.list();
@@ -10810,6 +10817,7 @@ impl Drop for JsRemoteStreamGuard {
     }
 }
 
+mod child_residency;
 mod connector_accounts;
 mod page_framing;
 mod plain_calls;
@@ -13716,14 +13724,15 @@ mod tests {
             seen.lock().unwrap().push((root.to_owned(), name, info));
         });
         for provider in ["spawn", "fork"] {
-            let started = subagents
+            let _open = desktop.backend.chat_residency.follow(provider);
+            subagents
                 .start_activation(
                     parent.clone(),
-                    json!({"provider": provider, "prompt": "Look around", "label": provider}),
+                    json!({"provider": provider, "childId": provider, "prompt": "Look around", "label": provider}),
                 )
                 .await
                 .expect("the subagent starts");
-            let child = desktop.agent(started["id"].as_str().unwrap());
+            let child = desktop.agent(provider);
             // A fork begins with its parent's events, whose open turn ends as "forked".
             let own = child.events().iter().position(|event| event.kind == "subagent/descriptor").unwrap();
             assert_eq!(desktop.turn_end(&child, own).await, json!({"kind": "completed"}), "{provider}");
@@ -13742,7 +13751,7 @@ mod tests {
             assert!(info["runId"].is_string());
             assert_eq!(
                 (&info["provider"], &info["parentSessionId"], &info["id"], &info["local"]),
-                (&json!(provider), &json!(parent.id().to_string()), &started["id"], &json!(true))
+                (&json!(provider), &json!(parent.id().to_string()), &json!(provider), &json!(true))
             );
             info["stopReason"] = json!("completed");
             info["lastAssistantMessage"] = json!([{"type": "text", "text": "done"}]);
@@ -13959,33 +13968,38 @@ mod tests {
         desktop.close().await;
     }
 
-    /// A child that is no longer live comes back on the same storage.
+    /// A finished child leaves memory once nobody has its chat open, and a
+    /// message brings it back on the same storage.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_desktop_profiles_stored_subagent_answers_again() {
         let desktop = DesktopProfile::open().await;
         let subagents = desktop.subagents();
         let parent = desktop.chat().await;
-        let started = subagents
-            .start_activation(parent.clone(), json!({"prompt": "Look around", "label": "Look"}))
+        let id = "look".to_owned();
+        let open = desktop.backend.chat_residency.follow(&id);
+        subagents
+            .start_activation(parent.clone(), json!({"childId": id, "prompt": "Look around", "label": "Look"}))
             .await
             .expect("the subagent starts");
-        let id = started["id"].as_str().unwrap().to_owned();
         let child = desktop.agent(&id);
         assert_eq!(desktop.turn_end(&child, 0).await, json!({"kind": "completed"}));
         child.when_idle().await;
         let before = child.events().len();
-        subagents.dispose_member(&id).unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while desktop.backend.runtime.materialized_session(&child.id()).is_some()
-                || desktop.backend.runtime.holds(&child.id())
-            {
-                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-            }
-        })
-        .await
-        .expect("the child's log closes");
-        drop(child);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        subagents.unload_finished().await;
+        assert!(desktop.backend.runtime.holds(&child.id()), "its chat is open");
 
+        drop(open);
+        subagents.unload_finished().await;
+        assert!(desktop.backend.runtime.agents().get(&child.id()).is_none());
+        assert!(!desktop.backend.runtime.holds(&child.id()));
+        let left = Arc::downgrade(&child);
+        drop(child);
+        assert!(left.upgrade().is_none(), "nothing keeps the agent");
+        let listed = subagents.list_descendants(parent.id().as_str()).await.unwrap();
+        assert_eq!(listed[0]["id"], json!(id));
+
+        let _open = desktop.backend.chat_residency.follow(&id);
         subagents
             .prompt_child(
                 &id,

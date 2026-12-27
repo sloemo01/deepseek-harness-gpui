@@ -763,7 +763,7 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                         "subagent creation requires the exact live parent agent".to_owned()
                     })?;
                 let parent = self.subagents.exact_live_by_id(parent_id)?;
-                self.subagents.start_activation(parent, spec).await?
+                self.subagents.start_when_free(parent, spec).await?
             }
             "sendMessage" | "deliverToMember" => {
                 let sender_id = param_str(&params, "senderId")
