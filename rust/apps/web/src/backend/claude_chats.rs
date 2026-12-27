@@ -22,8 +22,9 @@ use dsh_core_agent_loop::{
     ToolOutcome, ToolRequest,
 };
 use dsh_core_tools::units::u022b::ToolSignal;
+use dsh_interaction_permission_presets::units::u006b::{AUTO_PRESET, ApprovalPolicy, SandboxMode};
 use dsh_interaction_user_approval::units::u009c::{
-    ApprovalAgent, ApprovalOutcome, ApprovalRequest, ApprovalService,
+    ApprovalAgent, ApprovalOutcome, ApprovalRequest, ApprovalService, DisplayReason,
 };
 use dsh_interaction_user_questions::units::u006c::{AskUserQuestionAnswer, AskUserQuestionItem};
 use dsh_llm_llm::units::{
@@ -44,9 +45,9 @@ use dsh_subagent_subagent_claude_code::chat::{
     agent::{AgentChat, AgentWork},
     helper::Helper,
     once::{SMALL, once},
-    process::IN_FOLDERS,
+    permission::{ASKS, EDITS, FULL_ACCESS, Permission, REVIEWS, Writes},
     session::{Chat, Decision, Host, Place, WeakChat, Work, conversation_of},
-    wire::{AgentDone, AgentNotice, Ask, Compaction, Retry},
+    wire::{AgentDone, AgentNotice, Ask, Compaction, PLANNING, Retry},
 };
 use std::{
     ffi::{OsStr, OsString},
@@ -797,6 +798,9 @@ impl Seat {
             shown.get(ask.agent.as_deref()?).cloned()?
         };
         let service = self.chats.backend()?.settings.subagents()?;
+        if ask.host().is_some() {
+            return service.exact_live_by_id(&id).ok();
+        }
         for _ in 0..100 {
             if let Ok(agent) = service.exact_live_by_id(&id) {
                 let events = agent.events();
@@ -824,10 +828,17 @@ impl Seat {
             return deny(NOT_NOW);
         };
         let mut request = ApprovalRequest::new(agent as Arc<dyn ApprovalAgent>, ask.tool.clone())
-            .with_call_id(ToolCallId::from(ask.call.as_str()))
             .with_signal(ToolSignal::linked_with(signal.clone()));
-        if let Some(reason) = subject(&ask.tool, &ask.input) {
-            request = request.with_reason(reason);
+        if let Some(host) = ask.host() {
+            let shown = goes_online(host);
+            request = request
+                .with_reason(shown.en.clone())
+                .with_display_reason(shown);
+        } else {
+            request = request.with_call_id(ToolCallId::from(ask.call.as_str()));
+            if let Some(reason) = subject(&ask.tool, &ask.input) {
+                request = request.with_reason(reason);
+            }
         }
         if ask.standing {
             request = request.offering_session();
@@ -853,14 +864,50 @@ pub fn runs_itself(agent: &Agent, line: &str) -> bool {
     is_claude && line.split_whitespace().next() == Some("/compact")
 }
 
-/// Claude Code's permission mode for a permission preset of DSH.
-fn mode_of(preset: Option<&str>) -> &'static str {
-    match preset {
-        Some("danger-full-access") => "bypassPermissions",
-        Some("auto") => "auto",
-        Some("read-only") => "dontAsk",
-        _ => "default",
+/// What Claude may do in a chat with `preset`, whose tools of DSH are held to
+/// `limits`. Without known limits it asks before every change.
+fn permission_of(
+    preset: Option<&str>,
+    limits: Option<(SandboxMode, ApprovalPolicy)>,
+    planning: bool,
+) -> Permission {
+    let asks = !matches!(limits, Some((_, ApprovalPolicy::Never)));
+    let (mode, writes) = match limits {
+        _ if preset == Some(AUTO_PRESET) => (REVIEWS, Writes::Anywhere),
+        Some((SandboxMode::ReadOnly, _)) => (ASKS, Writes::Nowhere),
+        Some((SandboxMode::WorkspaceWrite, _)) => (EDITS, Writes::InFolder),
+        Some((SandboxMode::DangerFullAccess, ApprovalPolicy::Never)) => {
+            (FULL_ACCESS, Writes::Anywhere)
+        }
+        _ => (ASKS, Writes::Anywhere),
+    };
+    let (mode, writes) = match writes {
+        _ if !planning => (mode, writes),
+        Writes::InFolder => (PLANNING, Writes::Nowhere),
+        writes => (PLANNING, writes),
+    };
+    Permission {
+        mode: mode.to_owned(),
+        writes,
+        asks,
     }
+}
+
+/// What a card says about a command that wants to reach `host`.
+fn goes_online(host: &str) -> DisplayReason {
+    let in_other = [
+        ("zh", "允许命令连接到 {host}"),
+        ("ja", "コマンドが {host} に接続することを許可"),
+        ("es", "Permitir que un comando se conecte a {host}"),
+        ("fr", "Autoriser une commande à se connecter à {host}"),
+        ("de", "Einem Befehl erlauben, sich mit {host} zu verbinden"),
+        ("ru", "Разрешить команде подключиться к {host}"),
+        ("pt", "Permitir que um comando se conecte a {host}"),
+    ];
+    let mut reason = DisplayReason::english(format!("Allow a command to connect to {host}"));
+    let in_other = in_other.map(|(code, text)| (code.to_owned(), text.replace("{host}", host)));
+    reason.localized.extend(in_other);
+    reason
 }
 
 /// The message under which Claude goes on by itself.
@@ -975,29 +1022,19 @@ impl Host for Seat {
         self.chats.window_of(model).await
     }
 
-    fn permission_mode(&self) -> String {
+    fn permission(&self) -> Permission {
         let Some(agent) = self.agent.upgrade() else {
-            return "default".to_owned();
+            return permission_of(None, None, false);
         };
-        if self
-            .chats
-            .services()
-            .is_some_and(|services| planning(&services, &agent))
-        {
-            return "plan".to_owned();
-        }
-        let presets = self
-            .chats
-            .backend()
-            .and_then(|backend| backend.permission_presets().ok());
-        let Some(presets) = presets else {
-            return "default".to_owned();
+        let services = self.chats.services();
+        let planning = services.is_some_and(|services| planning(&services, &agent));
+        let backend = self.chats.backend();
+        let Some(presets) = backend.and_then(|backend| backend.permission_presets().ok()) else {
+            return permission_of(None, None, planning);
         };
         let id = SessionId::from(self.id.as_str());
-        if presets.asks_nobody(&id) {
-            return IN_FOLDERS.to_owned();
-        }
-        mode_of(presets.current_for(&id).as_deref()).to_owned()
+        let preset = presets.current_for(&id);
+        permission_of(preset.as_deref(), presets.limits_for(&id), planning)
     }
 
     async fn content(&self, message: &Message) -> Option<Vec<Value>> {
@@ -1318,11 +1355,70 @@ mod tests {
     }
 
     #[test]
-    fn only_full_access_runs_without_asking() {
-        assert_eq!(mode_of(Some("danger-full-access")), "bypassPermissions");
-        for preset in [None, Some("workspace-write"), Some("custom")] {
-            assert_eq!(mode_of(preset), "default", "{preset:?}");
+    fn a_permission_means_for_claude_what_it_means_in_dsh() {
+        use ApprovalPolicy::{Ask as Asks, Never};
+        use SandboxMode::{DangerFullAccess, ReadOnly, WorkspaceWrite};
+        let of = |preset, limits, planning| {
+            let Permission { mode, writes, asks } = permission_of(preset, limits, planning);
+            (mode, writes, asks)
+        };
+        let is = |mode: &str, writes, asks| (mode.to_owned(), writes, asks);
+        for (preset, limits, expected) in [
+            (
+                "read-only",
+                (ReadOnly, Asks),
+                is(ASKS, Writes::Nowhere, true),
+            ),
+            (
+                "workspace-write",
+                (WorkspaceWrite, Asks),
+                is(EDITS, Writes::InFolder, true),
+            ),
+            (
+                "danger-full-access",
+                (DangerFullAccess, Never),
+                is(FULL_ACCESS, Writes::Anywhere, false),
+            ),
+            (
+                "auto",
+                (DangerFullAccess, Asks),
+                is(REVIEWS, Writes::Anywhere, true),
+            ),
+            // Subagents never ask.
+            (
+                "custom",
+                (WorkspaceWrite, Never),
+                is(EDITS, Writes::InFolder, false),
+            ),
+            (
+                "custom",
+                (ReadOnly, Never),
+                is(ASKS, Writes::Nowhere, false),
+            ),
+            (
+                "custom",
+                (DangerFullAccess, Asks),
+                is(ASKS, Writes::Anywhere, true),
+            ),
+        ] {
+            assert_eq!(
+                of(Some(preset), Some(limits), false),
+                expected,
+                "{preset} {limits:?}"
+            );
         }
-        assert_eq!(mode_of(Some("read-only")), "dontAsk");
+        assert_eq!(of(None, None, false), is(ASKS, Writes::Anywhere, true));
+
+        // A plan changes nothing, also where changes need no question.
+        let planned = of(Some("workspace-write"), Some((WorkspaceWrite, Asks)), true);
+        assert_eq!(planned, is(PLANNING, Writes::Nowhere, true));
+    }
+
+    #[test]
+    fn a_card_names_the_host_in_every_language() {
+        let shown = goes_online("example.com");
+        let texts = shown.localized.values().chain([&shown.en]);
+        let named = texts.filter(|text| text.contains("example.com"));
+        assert_eq!(named.count(), 8);
     }
 }

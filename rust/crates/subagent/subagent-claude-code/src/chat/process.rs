@@ -11,14 +11,10 @@ use tokio::sync::{mpsc, watch};
 
 use super::{
     helper::{Helper, Seat},
+    permission::FULL_ACCESS,
     wire::{self, Received},
 };
 
-/// The mode that asks nobody. Only a program started in it can use it.
-pub const FULL_ACCESS: &str = "bypassPermissions";
-/// The permission mode of a chat that changes files in its folders and asks
-/// nobody. Its commands run in Claude Code's own sandbox.
-pub const IN_FOLDERS: &str = "acceptEdits";
 /// Claude Code names every move to the background after the user.
 const MOVED: &str = "\"Manually backgrounded by user\" means that DSH moved the call to deliver a message, not the user.";
 
@@ -61,7 +57,7 @@ pub struct Start {
     pub folder: PathBuf,
     /// The chat's title. Without one Claude makes its own.
     pub title: Option<String>,
-    /// More folders Claude may read and change files in.
+    /// More folders Claude may read files in.
     pub folders: Vec<PathBuf>,
     /// Added to Claude Code's own instructions.
     pub instructions: Option<String>,
@@ -128,13 +124,6 @@ impl Start {
         }
         if self.permission_mode == FULL_ACCESS {
             options["allowDangerouslySkipPermissions"] = json!(true);
-        }
-        if self.permission_mode == IN_FOLDERS {
-            options["sandbox"] = json!({
-                "enabled": true,
-                "autoAllowBashIfSandboxed": true,
-                "allowUnsandboxedCommands": false,
-            });
         }
         let mut start = json!({ "options": options, "toolServer": self.tool_server });
         let instructions = self.instructions.iter().map(String::as_str);

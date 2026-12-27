@@ -179,23 +179,25 @@ fn knob_state_matching_no_table_entry_derives_custom() {
     assert!(service.resolve(CUSTOM_PRESET).is_err());
 }
 
-/// A subagent inherits the folder and never asks. A chat with a preset does not
-/// count, even if it never asks either.
 #[test]
-fn only_a_session_without_a_preset_asks_nobody() {
+fn the_limits_of_a_session_are_known_without_a_preset_too() {
     let (service, sessions) = mounted(empty_config()).unwrap();
-    let asks_nobody = |id: &str, sandbox: &str, approval: &str| {
-        let session = fresh(id);
-        session.append(SANDBOX_MODE_EVENT, json!({ "mode": sandbox }));
-        session.append(APPROVAL_POLICY_EVENT, json!({ "policy": approval }));
-        sessions.insert(session);
-        service.asks_nobody(&SessionId::from(id))
-    };
-    assert!(asks_nobody("subagent", "workspace-write", "never"));
-    assert!(!asks_nobody("asks", "workspace-write", "ask"));
-    assert!(!asks_nobody("reads", "read-only", "never"));
-    assert!(!asks_nobody("full", "danger-full-access", "never"));
-    assert!(!service.asks_nobody(&SessionId::from("unknown")));
+    let session = fresh("subagent");
+    session.append(SANDBOX_MODE_EVENT, json!({ "mode": "workspace-write" }));
+    session.append(APPROVAL_POLICY_EVENT, json!({ "policy": "never" }));
+    sessions.insert(session.clone());
+    let subagent = SessionId::from("subagent");
+    assert_eq!(service.current(session.as_ref()).unwrap(), CUSTOM_PRESET);
+    assert_eq!(
+        service.limits_for(&subagent),
+        Some((SandboxMode::WorkspaceWrite, ApprovalPolicy::Never))
+    );
+    session.append(SANDBOX_MODE_EVENT, json!({ "mode": "read-only" }));
+    assert_eq!(
+        service.limits_for(&subagent),
+        Some((SandboxMode::ReadOnly, ApprovalPolicy::Never))
+    );
+    assert!(service.limits_for(&SessionId::from("unknown")).is_none());
 }
 
 #[test]

@@ -32,7 +32,8 @@ use super::{
     agent::AgentWork,
     helper::Helper,
     link::Link,
-    process::{Conversation, FULL_ACCESS, Process, Start},
+    permission::{ASKS, FULL_ACCESS, Folders, Permission, Writes},
+    process::{Conversation, Process, Start},
     wire::{
         self, AgentDone, AgentNotice, Ask, Block, Compaction, MessageState, Piece, Received, Retry,
         Tokens, ToolDone,
@@ -54,7 +55,7 @@ pub struct Place {
     pub folder: PathBuf,
     /// The chat's title. Without one Claude makes its own.
     pub title: Option<String>,
-    /// More folders Claude may read and change files in.
+    /// More folders Claude may read files in.
     pub folders: Vec<PathBuf>,
     /// Added to Claude Code's own instructions.
     pub instructions: Option<String>,
@@ -94,8 +95,8 @@ pub struct Work {
 pub trait Host: Send + Sync + 'static {
     fn place(&self) -> Result<Place, Failure>;
 
-    /// Claude Code's permission mode for what the chat may do now.
-    fn permission_mode(&self) -> String;
+    /// What Claude may do now without a question.
+    fn permission(&self) -> Permission;
 
     /// The message in the form of the Messages API, or `None` when it is not for
     /// Claude.
@@ -188,6 +189,9 @@ struct Running {
     effort: Option<String>,
     mode: String,
     full_access: bool,
+    folders: Folders,
+    /// The settings that Claude Code has for the limits of the permission.
+    limits: Value,
 }
 
 /// Where Claude's conversation stands after a reply, kept with the reply.
@@ -547,12 +551,13 @@ impl Shared {
         saved: Option<Saved>,
         by_person: bool,
     ) -> Result<(), Failure> {
-        let mode = self.host.permission_mode();
+        let permission = self.host.permission();
+        let full_access = permission.mode == FULL_ACCESS;
         if let Some(running) = &mut line.running {
             // Without an effort the person's own setting counts, which Claude
             // Code reads only when it starts.
             let restart = (running.effort.is_some() && route.reasoning_effort.is_none())
-                || (mode == FULL_ACCESS && !running.full_access);
+                || (full_access && !running.full_access);
             let open = running.link.open();
             if open && restart && running.link.rounds() == 0 && running.link.holds_work() {
                 return Err(failure(
@@ -563,7 +568,7 @@ impl Shared {
             if !open || (restart && !running.link.works()) {
                 self.end(line).await;
             } else {
-                return running.change(route, mode, by_person).await;
+                return running.change(route, permission, by_person).await;
             }
         }
         let conversation = match (line.session.clone(), saved) {
@@ -577,6 +582,10 @@ impl Shared {
             (None, None) => Conversation::New(Uuid::new_v4().to_string()),
         };
         let place = self.host.place()?;
+        let mut environment = place.environment.iter();
+        let home = environment.find(|(name, _)| name == "HOME");
+        let home = home.map(|(_, home)| PathBuf::from(home));
+        let folders = Folders::new(&place.folder, &place.folders, home);
         let start = Start {
             helper: place.helper,
             program: place.program,
@@ -588,7 +597,7 @@ impl Shared {
             conversation,
             model: route.model.clone(),
             effort: route.reasoning_effort.clone(),
-            permission_mode: mode.clone(),
+            permission_mode: permission.mode.clone(),
             tool_server: Some(TOOL_SERVER.to_owned()),
         };
         let (process, received) = Process::start(&start).map_err(|error| {
@@ -606,7 +615,7 @@ impl Shared {
             (_, title) => link.named(title),
         }
         *self.link.lock().expect("Claude Code's link poisoned") = Some(link.clone());
-        line.running = Some(Running {
+        let running = line.running.insert(Running {
             link,
             messages,
             kept: None,
@@ -615,18 +624,30 @@ impl Shared {
             stop: JoinSet::new(),
             model: start.model,
             effort: start.effort,
-            full_access: mode == FULL_ACCESS,
-            mode,
+            full_access,
+            limits: no_limits(&folders),
+            folders,
+            mode: permission.mode.clone(),
         });
-        Ok(())
+        running.limit(&permission).await
     }
+}
+
+/// The settings of a permission without limits.
+fn no_limits(folders: &Folders) -> Value {
+    let permission = Permission {
+        mode: ASKS.to_owned(),
+        writes: Writes::Anywhere,
+        asks: true,
+    };
+    permission.settings(folders)
 }
 
 impl Running {
     async fn change(
         &mut self,
         route: &ModelRoute,
-        mode: String,
+        permission: Permission,
         by_person: bool,
     ) -> Result<(), Failure> {
         let refused = |error| failure("not-changed", error);
@@ -645,18 +666,36 @@ impl Running {
         }
         // Claude can turn plan mode on itself and stays in it when its plan is
         // refused. Only the person's next message lets it go on.
+        let mode = &permission.mode;
         let planned = by_person && mode != wire::PLANNING && self.link.planned();
-        if (self.mode != mode || planned) && (mode != FULL_ACCESS || self.full_access) {
-            let change = |request: &str| wire::set_permission_mode(request, &mode);
+        if mode == FULL_ACCESS && !self.full_access {
+            // The next start gives it.
+            return Ok(());
+        }
+        self.limit(&permission).await?;
+        if self.mode != *mode || planned {
+            let change = |request: &str| wire::set_permission_mode(request, mode);
             let changed = self.link.change(change).await;
             if changed.is_err() && planned && mode == FULL_ACCESS {
                 // An organization can forbid full access.
-                let change = |request: &str| wire::set_permission_mode(request, "default");
+                let change = |request: &str| wire::set_permission_mode(request, ASKS);
                 self.link.change(change).await.map_err(refused)?;
             } else {
                 changed.map_err(refused)?;
             }
-            self.mode = mode;
+            self.mode.clone_from(mode);
+        }
+        Ok(())
+    }
+
+    /// Has Claude Code hold the limits of `permission` before it reads on.
+    async fn limit(&mut self, permission: &Permission) -> Result<(), Failure> {
+        let limits = permission.settings(&self.folders);
+        if self.limits != limits {
+            let change = |request: &str| wire::set_settings(request, limits.clone());
+            let changed = self.link.change(change).await;
+            changed.map_err(|error| failure("not-changed", error))?;
+            self.limits = limits;
         }
         Ok(())
     }

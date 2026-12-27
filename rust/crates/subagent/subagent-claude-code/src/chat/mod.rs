@@ -10,6 +10,8 @@ mod link;
 #[cfg(unix)]
 pub mod once;
 #[cfg(unix)]
+pub mod permission;
+#[cfg(unix)]
 pub mod process;
 #[cfg(unix)]
 pub mod session;

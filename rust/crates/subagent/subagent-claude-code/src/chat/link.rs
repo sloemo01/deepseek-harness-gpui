@@ -46,8 +46,9 @@ struct State {
     /// Claude can still add calls to the last reply.
     writing: bool,
     answers: HashMap<String, oneshot::Sender<Result<Value, String>>>,
-    /// Questions of Claude's own agents. Their calls are not in DSH's log.
-    agent_asks: HashMap<String, CancelSource>,
+    /// Questions about something else than a call in DSH's log: those of
+    /// Claude's own agents, and those of a command that wants to go online.
+    other_asks: HashMap<String, CancelSource>,
     session: Option<String>,
     /// The title Claude Code knows the conversation by.
     title: Option<String>,
@@ -145,7 +146,7 @@ impl Link {
             // Dropping the senders tells whoever waits.
             state.calls.clear();
             state.answers.clear();
-            state.agent_asks.clear();
+            state.other_asks.clear();
             state.tasks.clear();
         }
     }
@@ -171,16 +172,16 @@ impl Link {
                 }
                 None
             }
-            Received::Ask(ask) if ask.agent.is_some() => {
+            Received::Ask(ask) if ask.agent.is_some() || ask.host().is_some() => {
                 let (source, signal) = CancelSource::new();
-                state.agent_asks.insert(ask.request.clone(), source);
+                state.other_asks.insert(ask.request.clone(), source);
                 drop(state);
                 let link = Arc::downgrade(self);
                 let host = self.host.clone();
                 tokio::spawn(async move {
                     let decision = host.decide(&ask, &signal).await;
                     let Some(link) = link.upgrade() else { return };
-                    if link.state().agent_asks.remove(&ask.request).is_some() {
+                    if link.state().other_asks.remove(&ask.request).is_some() {
                         link.decide(&ask, decision);
                     }
                 });
@@ -192,7 +193,7 @@ impl Link {
                 None
             }
             Received::AskWithdrawn { request } => {
-                if let Some(source) = state.agent_asks.remove(&request) {
+                if let Some(source) = state.other_asks.remove(&request) {
                     source.cancel(CancelCause::Parent);
                 }
                 for call in state.calls.values() {
