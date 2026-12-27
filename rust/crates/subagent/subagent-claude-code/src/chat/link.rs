@@ -94,6 +94,8 @@ struct Given {
     stage: Stage,
     /// It was part of a request, not only sent ahead while Claude worked.
     asked: bool,
+    /// The person wrote it.
+    typed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -312,12 +314,14 @@ impl Link {
     }
 
     /// Gives Claude Code the message `id` of DSH's log, unless it has it already.
-    /// `asked` is false for a message that is sent ahead. Returns the id Claude
-    /// Code knows it by, or `None` when it is not for Claude.
+    /// `asked` is false for a message that is sent ahead, `typed` for one the
+    /// person did not write. Returns the id Claude Code knows it by, or `None`
+    /// when it is not for Claude.
     pub async fn give(
         &self,
         id: &str,
         asked: bool,
+        typed: bool,
         content: impl Future<Output = Option<Vec<Value>>>,
     ) -> Option<String> {
         let own = {
@@ -336,6 +340,7 @@ impl Link {
                 id: own.clone(),
                 stage: Stage::Waiting,
                 asked,
+                typed,
             };
             state.given.insert(id.to_owned(), given);
             own
@@ -505,6 +510,15 @@ impl Link {
 
     pub fn limit(&self) -> Option<Limit> {
         self.state().limit.clone()
+    }
+
+    /// Whether the person wrote something that Claude has not read yet.
+    pub fn person_waits(&self) -> bool {
+        let state = self.state();
+        let mut given = state.given.values();
+        !state.stopping
+            && !state.ended
+            && given.any(|given| given.typed && given.stage == Stage::Waiting)
     }
 
     pub fn rounds(&self) -> usize {

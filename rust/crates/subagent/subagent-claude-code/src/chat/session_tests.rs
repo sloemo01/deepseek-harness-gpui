@@ -495,15 +495,18 @@ async fn a_steered_message_is_sent_at_once_and_only_once() {
     let running = turns.chat.run(&said.calls[0], &signal);
     let steering = async {
         until("the question is answered", || desk.sent().len() == 3).await;
+        assert!(!turns.chat.person_waits());
         let mut ahead = Turns::new(&desk);
         ahead.say(&id, "be brief");
         turns.chat.steer(&ahead.log[0].message).await;
+        assert!(turns.chat.person_waits());
     };
     let (outcome, ()) = tokio::join!(running, steering);
     assert_eq!(output(outcome), "done");
     turns.say(&id, "be brief");
     let said = turns.reply(&signal).await.unwrap();
     assert!(said.text[0].contains("and you added"));
+    assert!(!turns.chat.person_waits(), "Claude has read it");
     until("the way is asked for", || desk.sent().len() == 5).await;
     let moved = desk.sent().pop().unwrap();
     assert!(moved.starts_with("background_tasks"), "{moved}");
@@ -576,7 +579,7 @@ async fn a_message_steered_into_the_last_reply_begins_a_new_step() {
     ahead.say(&id, "be brief");
     let link = turns.chat.0.link().unwrap();
     // As if it was sent while the first words came.
-    link.give(&id, false, desk.content(&ahead.log[0].message))
+    link.give(&id, false, true, desk.content(&ahead.log[0].message))
         .await;
     let mut ends = 0;
     while let Some(chunk) = stream.next().await {

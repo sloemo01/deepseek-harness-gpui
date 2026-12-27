@@ -46,7 +46,7 @@ async fn outside(desktop: &DesktopProfile) -> (Arc<SubagentDesk>, String) {
 }
 
 async fn ask(desk: &Arc<SubagentDesk>, chat: &str, tool: &str, given: Value) -> Value {
-    desk.call(chat, false, tool, &given)
+    desk.call(chat, Caller::Outside, tool, &given)
         .await
         .unwrap_or_else(|error| panic!("{tool}: {}", error.message))
 }
@@ -307,7 +307,8 @@ async fn a_subagent_of_a_chat_in_dsh_asks_as_the_chat_does() {
     chat.append_event("approval/policy", policy).unwrap();
     let id = chat.id().to_string();
     let given = json!({ "title": "Look around", "task": "Look at the code" });
-    let started = desk.call(&id, true, "start_subagent", &given).await;
+    let caller = Caller::Inside { unread: &|| false };
+    let started = desk.call(&id, caller, "start_subagent", &given).await;
     assert!(started.is_ok());
 
     let rows = service.list_descendants(&id).await.unwrap();
@@ -387,6 +388,51 @@ async fn subagents_beyond_the_limit_wait_for_a_place() {
     desktop.close().await;
 }
 
+/// Claude reads a message only after its calls, so one that waits gives way.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_from_the_person_ends_the_wait_for_subagents() {
+    let desktop = DesktopProfile::open().await;
+    let (desk, chat) = outside(&desktop).await;
+    let given = json!({ "title": "Part", "task": "HOLD 1" });
+    ask(&desk, &chat, "start_subagent", given).await;
+    let wrote = std::sync::atomic::AtomicBool::new(false);
+    let unread = || wrote.load(std::sync::atomic::Ordering::SeqCst);
+    let caller = Caller::Inside { unread: &unread };
+    let given = json!({ "wait_seconds": 600 });
+    let begun = std::time::Instant::now();
+    let person = async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        wrote.store(true, std::sync::atomic::Ordering::SeqCst);
+        desk.look();
+    };
+    let (told, ()) = tokio::join!(desk.call(&chat, caller, "check_subagents", &given), person);
+    let told = told.unwrap_or_else(|error| panic!("{}", error.message));
+    let took = begun.elapsed();
+    assert!(took >= Duration::from_millis(300), "it waited: {took:?}");
+    assert!(
+        took < Duration::from_millis(1500),
+        "it ended at once: {took:?}"
+    );
+    assert_eq!(told["working"], json!(["part"]), "the subagent goes on");
+    assert!(told["user_message"].is_string(), "{told}");
+
+    // One that was written just before the call does not wait either.
+    let begun = std::time::Instant::now();
+    let told = desk.call(&chat, caller, "check_subagents", &given).await;
+    assert!(begun.elapsed() < Duration::from_millis(1500));
+    assert!(told.is_ok_and(|told| told["user_message"].is_string()));
+
+    // Once Claude has read it, a call waits as before.
+    wrote.store(false, std::sync::atomic::Ordering::SeqCst);
+    let begun = std::time::Instant::now();
+    let given = json!({ "wait_seconds": 1 });
+    let told = desk.call(&chat, caller, "check_subagents", &given).await;
+    assert!(begun.elapsed() >= Duration::from_secs(1));
+    assert!(told.is_ok_and(|told| told["user_message"].is_null()));
+    desk.stop_all(&chat).await;
+    desktop.close().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn models_are_found_by_words_and_a_wrong_one_starts_nothing() {
     let desktop = DesktopProfile::open().await;
@@ -409,7 +455,7 @@ async fn models_are_found_by_words_and_a_wrong_one_starts_nothing() {
             .unwrap()
             .extend(given.as_object().unwrap().clone());
         let refused = desk
-            .call(&chat, false, "start_subagent", &call)
+            .call(&chat, Caller::Outside, "start_subagent", &call)
             .await
             .unwrap_err();
         assert!(refused.message.contains(reason), "{}", refused.message);
