@@ -691,7 +691,7 @@ function slimFallbackChildren(omitted: ReadonlySet<string>): Record<string, Slim
  */
 async function readGraph(): Promise<WebBootGraph> {
   const root = new URL(document.baseURI)
-  const response = await fetch(new URL(CLIENT_BOOT_PATH, root), { credentials: 'same-origin' })
+  const response = await fetch(new URL(CLIENT_BOOT_PATH.slice(1), root), { credentials: 'same-origin' })
   if (!response.ok) throw new Error(`plugin bridge: ${CLIENT_BOOT_PATH} answered ${response.status}`)
   const graph = await response.json() as WebBootGraph
   const absolute = (url: string): string => new URL(url, root).href
