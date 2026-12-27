@@ -440,6 +440,15 @@ impl SubagentDesk {
                     tokio::spawn(async move { desk.fill_all().await });
                 }
             });
+            // A higher limit has places for those that wait. The setting can be
+            // changed from a thread without a runtime.
+            let desk = Arc::downgrade(self);
+            let runtime = tokio::runtime::Handle::current();
+            service.observe_limits(move || {
+                if let Some(desk) = desk.upgrade() {
+                    runtime.spawn(async move { desk.fill_all().await });
+                }
+            });
         }
         Ok(service)
     }
@@ -495,6 +504,12 @@ impl SubagentDesk {
             Value::String(name) => vec![name.clone()],
             _ => Vec::new(),
         };
+        // The person talks to the chat's own model now, which then hears the subagents.
+        if caller.is_inside()
+            && let Ok(service) = self.service()
+        {
+            service.lead_here(&CoreSessionId::from(chat));
+        }
         match tool {
             "check_subagents" if chat.is_empty() => Ok(json!({ "subagents": [] })),
             "message_subagent" | "stop_subagents" if chat.is_empty() => {
@@ -1182,6 +1197,13 @@ impl SubagentDesk {
         };
         if let Err(error) = backend.session_rename(named).await {
             tracing::warn!("the chat for subagents was not named: {}", error.message);
+        }
+        // It was announced as an empty chat, which a new conversation would take.
+        if let Some(session) = backend
+            .runtime
+            .materialized_session(&CoreSessionId::from(chat.as_str()))
+        {
+            backend.emit_session_added(&session);
         }
         self.hold(&chat)?;
         Ok(chat)

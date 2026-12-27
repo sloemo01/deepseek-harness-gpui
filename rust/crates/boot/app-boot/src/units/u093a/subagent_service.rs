@@ -276,6 +276,7 @@ pub struct NativeSubagentService {
     closing_roots: Mutex<Vec<std::sync::Weak<Agent>>>,
     observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
     run_observers: Mutex<Vec<RunObserver>>,
+    limit_observers: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
     /// Whether the approval capability is composed; a delegated child then
     /// runs under the pinned `never` approval policy.
     approval_pinned: AtomicBool,
@@ -323,6 +324,7 @@ impl NativeSubagentService {
             closing_roots: Mutex::new(Vec::new()),
             observers: Mutex::new(Vec::new()),
             run_observers: Mutex::new(Vec::new()),
+            limit_observers: Mutex::new(Vec::new()),
             approval_pinned: AtomicBool::new(false),
         });
         structured::install(&tools, &service);
@@ -428,8 +430,28 @@ impl NativeSubagentService {
 
     /// Change the limits that later delegations are checked against.
     pub fn set_limits(&self, max_depth: usize, max_active: usize) {
-        self.max_depth.store(max_depth, Ordering::Relaxed);
-        self.max_active.store(max_active, Ordering::Relaxed);
+        let depth = self.max_depth.swap(max_depth, Ordering::Relaxed);
+        let active = self.max_active.swap(max_active, Ordering::Relaxed);
+        if (depth, active) == (max_depth, max_active) {
+            return;
+        }
+        self.publish_mutation();
+        let observers = self
+            .limit_observers
+            .lock()
+            .expect("subagent limit observers poisoned")
+            .clone();
+        for observer in observers {
+            observer();
+        }
+    }
+
+    /// Hear that the limits changed. The observer must not wait.
+    pub fn observe_limits(&self, observer: impl Fn() + Send + Sync + 'static) {
+        self.limit_observers
+            .lock()
+            .expect("subagent limit observers poisoned")
+            .push(Arc::new(observer));
     }
 
     /// Record whether the approval capability is composed, so delegated
@@ -493,6 +515,11 @@ impl NativeSubagentService {
             .lock()
             .expect("subagent leads poisoned")
             .insert(chat, Arc::new(hear));
+    }
+
+    /// Hand what the subagents of `chat` say to the chat itself again.
+    pub fn lead_here(&self, chat: &SessionId) {
+        self.leads.lock().expect("subagent leads poisoned").remove(chat);
     }
 
     pub fn leads_elsewhere(&self, chat: &SessionId) -> bool {
