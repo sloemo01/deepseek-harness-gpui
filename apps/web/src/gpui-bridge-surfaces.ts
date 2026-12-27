@@ -9,7 +9,7 @@
  * @module apps/web/src/gpui-bridge-surfaces
  */
 import { createElement, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -242,6 +242,14 @@ export type SurfaceContent =
   | { kind: 'factory'; factory: FactorySlot; props?: Record<string, unknown> }
   | { kind: 'slot'; slot: MappedSlot; key?: string; tabKind?: string; only?: string; owner?: Record<string, unknown> }
 
+/** Content size of one surface in CSS pixels, with the rectangles that take clicks. */
+interface SurfaceSize {
+  width: number
+  height: number
+  rects: { x: number; y: number; width: number; height: number }[]
+  composer?: ComposerStyle
+}
+
 /** Window-relative CSS rectangle GPUI reserved for one shared-overlay surface. */
 export interface SharedSeat { x: number; y: number; width: number; height: number; visible?: boolean }
 
@@ -296,11 +304,10 @@ function relaxPercentageRuleConstraints(ownerDocument: Document, probeElements: 
   const visit = (rules: CSSRuleList): void => {
     for (let index = 0; index < rules.length; index += 1) {
       const rule = rules[index]
-      const nested = (rule as CSSGroupingRule).cssRules
+      const nested = (rule as Partial<CSSGroupingRule>).cssRules
       if (nested !== undefined) visit(nested)
-      const styleRule = rule as CSSStyleRule
-      const style = styleRule.style
-      if (style === undefined || !applies(styleRule)) continue
+      const style = (rule as Partial<CSSStyleRule>).style
+      if (style === undefined || !applies(rule as CSSStyleRule)) continue
       for (let propertyIndex = 0; propertyIndex < style.length; propertyIndex += 1) {
         const property = style[propertyIndex]
         if (property === undefined || !INTRINSIC_BOX_PROPERTIES.has(property)) continue
@@ -332,7 +339,7 @@ const MEASURE_SANDBOXES = new WeakMap<Document, HTMLElement>()
 function measureSandbox(ownerDocument: Document): HTMLElement {
   const existing = MEASURE_SANDBOXES.get(ownerDocument)
   if (existing !== undefined) return existing
-  const host = ownerDocument.createElement('dsh-measure-sandbox') as HTMLElement
+  const host = ownerDocument.createElement('dsh-measure-sandbox')
   host.setAttribute('aria-hidden', 'true')
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:0;height:0;overflow:visible;pointer-events:none;opacity:0;'
   const bodyStyle = ownerDocument.defaultView?.getComputedStyle(ownerDocument.body)
@@ -387,7 +394,8 @@ function isCallbackMarker(value: unknown): value is { $callback: string } {
 function jsonArgs(args: unknown[]): unknown[] {
   return args.map((arg): unknown => {
     try {
-      return JSON.parse(JSON.stringify(arg) ?? 'null')
+      const text = JSON.stringify(arg) as string | undefined
+      return JSON.parse(text ?? 'null')
     } catch {
       return null
     }
@@ -409,9 +417,9 @@ interface SidebarRightTabsFace {
 
 /** Tab navigation the mirror forwards to GPUI instead of the hidden product layout. */
 interface TabNavigator {
-  openTab(kind: string, options: unknown): void
-  openResource(address: string, options: unknown): void
-  close(): void
+  openTab: (kind: string, options: unknown) => void
+  openResource: (address: string, options: unknown) => void
+  close: () => void
 }
 
 /**
@@ -454,6 +462,51 @@ function tabHookContext(key: string, title: boolean, signal: AbortSignal, naviga
   }
 }
 
+/** Slots whose frames GPUI sizes from the measured content height. */
+const CONTENT_HEIGHT_SLOTS = new Set<MappedSlot>([
+  'conversation.session.panel.section',
+  'plugins.bundle.activation',
+  'plugins.bundle.config',
+  'plugins.row.config',
+  'plugins.detail.actions',
+  'plugins.detail.badge',
+  'plugins.detail.section',
+  'plugins.item',
+  'shell.bottom',
+  'conversation.input.dock',
+])
+
+/**
+ * Layout of one surface's root element. List slots lay their entries out in a
+ * row, as the original header and overlay seats do. Inline roots align to the
+ * top: on the baseline, the line box's descender overflows the measured frame
+ * and the frame grows scrollbars that clip it.
+ */
+function surfaceStyle(content: SurfaceContent): CSSProperties {
+  if (content.kind !== 'slot') return { height: '100%' }
+  if (OVERLAY_SLOTS.has(content.slot)) return { display: 'contents' }
+  if (content.slot === 'conversation.session.header.utilities') {
+    return { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%', verticalAlign: 'top' }
+  }
+  // Composer tool-row seats lay their entries out like `.standardControls`; GPUI sizes the seat from the measured width.
+  if (COMPOSER_ROW_SLOTS.has(content.slot)) {
+    return { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
+  }
+  // The brand name occupant owns its width; GPUI sizes the seat from the measured width.
+  if (content.slot === 'sidebar.brand.name') {
+    return { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
+  }
+  // Footer actions are a natural-height row. The oracle's collapsed
+  // `.footerActions` is auto-width and centered in the rail; wide uses the
+  // full sidebar foot.
+  if (content.slot === 'sidebar.footer.action') {
+    return content.owner?.wide === false
+      ? { display: 'flex', justifyContent: 'center', width: 'auto', verticalAlign: 'top' }
+      : { display: 'flex', width: '100%', verticalAlign: 'top' }
+  }
+  return CONTENT_HEIGHT_SLOTS.has(content.slot) ? {} : { height: '100%' }
+}
+
 /** Hidden runtime element the tab title components render into, to read their text. */
 function titleElement(): HTMLElement {
   let element = document.getElementById('dsh-plugin-titles')
@@ -474,9 +527,9 @@ function titleElement(): HTMLElement {
 function renderedTitle(key: string): string | undefined {
   for (const span of titleElement().children) {
     if (span.getAttribute('data-title-key') !== key) continue
-    const text = span.textContent?.trim()
+    const text = span.textContent.trim()
     // A title that only echoes the tab record's title shows the key, which is no label.
-    return text === undefined || text === '' || text === key ? undefined : text
+    return text === '' || text === key ? undefined : text
   }
   return undefined
 }
@@ -616,7 +669,7 @@ export class SurfaceHost {
   constructor(private readonly ctx: Context, private readonly locate: (id: string) => HTMLIFrameElement | null) {}
 
   private get slots(): SlotsFace {
-    return this.ctx.get('slots') as never as SlotsFace
+    return this.ctx.get('slots') as never
   }
 
   /** Re-render every attached surface. */
@@ -758,7 +811,7 @@ export class SurfaceHost {
     const target = frame?.contentDocument
     // The frame's initial about:blank document inherits the GPUI page's policy and is replaced on load.
     if (target === null || target === undefined || !target.URL.endsWith('/plugin-surface.html')
-      || target.readyState !== 'complete' || target.body === null) return false
+      || target.readyState !== 'complete' || (target.body as HTMLElement | null) === null) return false
     current?.dispose()
     let container = target.getElementById('dsh-plugin-surface')
     if (container === null) {
@@ -767,7 +820,12 @@ export class SurfaceHost {
       target.body.append(container)
     }
     if (content.kind === 'slot' && COMPOSER_SLOTS.has(content.slot)) composerAnchors()
-    this.surfaces.set(id, { content, owner: this.resolveOwner(id, contentProps(content)), container, dispose: mirrorDocument(document, target, frame ?? undefined) })
+    this.surfaces.set(id, {
+      content,
+      owner: this.resolveOwner(id, contentProps(content)),
+      container,
+      dispose: mirrorDocument(document, target, frame ?? undefined),
+    })
     this.bump()
     return true
   }
@@ -805,14 +863,14 @@ export class SurfaceHost {
       content,
       owner: this.resolveOwner(id, contentProps(content)),
       container,
-      dispose: () => container.remove(),
+      dispose: () => { container.remove() },
     })
     this.bump()
     return true
   }
 
   /** Content size of frame `id` in CSS pixels, or undefined before attachment. */
-  measure(id: string): { width: number; height: number; rects: { x: number; y: number; width: number; height: number }[]; composer?: ComposerStyle } | undefined {
+  measure(id: string): SurfaceSize | undefined {
     const surface = this.surfaces.get(id)
     if (surface === undefined) return undefined
     const origin = surface.container.getBoundingClientRect()
@@ -875,7 +933,14 @@ export class SurfaceHost {
     const rects: { x: number; y: number; width: number; height: number }[] = []
     for (const element of surface.container.querySelectorAll('*')) {
       const box = element.getBoundingClientRect()
-      const rect = { x: box.x - origin.x, y: box.y - origin.y, width: box.width, height: box.height, right: box.right - origin.x, bottom: box.bottom - origin.y }
+      const rect = {
+        x: box.x - origin.x,
+        y: box.y - origin.y,
+        width: box.width,
+        height: box.height,
+        right: box.right - origin.x,
+        bottom: box.bottom - origin.y,
+      }
       const style = element.ownerDocument.defaultView?.getComputedStyle(element)
       if (rect.width === 0 || rect.height === 0 || style?.visibility === 'hidden') continue
       if (style?.position === 'fixed' || style?.position === 'absolute' || layoutParent(element) === surface.container) {
@@ -950,7 +1015,9 @@ export class SurfaceHost {
     const titles = this.titleKeys().map(key => createElement('span', { key, 'data-title-key': key },
       renderSlot(mirrorKey('sidebar.right.pane.tab.title'), {}, { entryKey: key, hookContext: tabHookContext(key, true, this.lifetime.signal) })))
     // Tab titles are session-scoped, so they render only inside the shown Session.
-    const titlesShown = this.sessionReference === undefined ? null : createElement(SessionProvider, { session: this.sessionReference, children: titles })
+    const titlesShown = this.sessionReference === undefined
+      ? null
+      : createElement(SessionProvider, { session: this.sessionReference, children: titles })
     return [createPortal(titlesShown, titleElement(), 'titles'), ...[...this.surfaces].map(([id, surface]) => {
       const { content, owner } = surface
       const body = content.kind === 'settings.section'
@@ -966,30 +1033,7 @@ export class SurfaceHost {
                 ? { hookContext: tabHookContext(content.key, false, this.lifetime.signal, this.tabNavigator(id), content.tabKind) }
                 : {},
             })
-      // List slots lay their entries out in a row, as the original header and overlay seats do.
-      // Inline roots align to the top: on the baseline, the line box's descender
-      // overflows the measured frame and the frame grows scrollbars that clip it.
-      const style = content.kind === 'slot' && OVERLAY_SLOTS.has(content.slot)
-        ? { display: 'contents' }
-        : content.kind === 'slot' && content.slot === 'conversation.session.header.utilities'
-          ? { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '100%', verticalAlign: 'top' }
-          // The brand name occupant owns its width; GPUI sizes the seat from the measured width.
-          // Composer tool-row seats lay their entries out like `.standardControls`; GPUI sizes the seat from the measured width.
-          : content.kind === 'slot' && COMPOSER_ROW_SLOTS.has(content.slot)
-            ? { display: 'inline-flex', alignItems: 'center', gap: '12px', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
-          : content.kind === 'slot' && content.slot === 'sidebar.brand.name'
-            ? { display: 'inline-flex', alignItems: 'center', height: '100%', whiteSpace: 'nowrap', verticalAlign: 'top' }
-          // Footer actions are a natural-height row. The oracle's collapsed
-          // `.footerActions` is auto-width and centered in the rail; wide uses
-          // the full sidebar foot.
-          : content.kind === 'slot' && content.slot === 'sidebar.footer.action'
-            ? content.owner?.wide === false
-              ? { display: 'flex', justifyContent: 'center', width: 'auto', verticalAlign: 'top' }
-              : { display: 'flex', width: '100%', verticalAlign: 'top' }
-          // Content-height seats: GPUI sizes their frames from the measured height.
-            : content.kind === 'slot' && ['conversation.session.panel.section', 'plugins.bundle.activation', 'plugins.bundle.config', 'plugins.row.config', 'plugins.detail.actions', 'plugins.detail.badge', 'plugins.detail.section', 'plugins.item', 'shell.bottom', 'conversation.input.dock'].includes(content.slot)
-              ? {}
-              : { height: '100%' }
+      const style = surfaceStyle(content)
       const scoped = content.kind === 'slot'
         ? SESSION_SLOTS.has(content.slot)
         : content.kind === 'factory' && FACTORY_SLOTS[content.factory].scope === 'session'
