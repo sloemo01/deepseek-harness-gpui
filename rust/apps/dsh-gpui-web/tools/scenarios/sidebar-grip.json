@@ -1,0 +1,6 @@
+[{"wait":8000},
+ {"click":[120,602]},{"wait":1000},
+ {"hover":[120,536]},{"wait":900},{"shot":"row-tooltip"},
+ {"click":[120,503]},{"wait":2200},
+ {"drag":[1070,400,950,400]},{"wait":900},{"shot":"panel-drag-probe"},
+ {"drag":[950,400,1070,400]},{"wait":900},{"shot":"panel-drag-back"}]

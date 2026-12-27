@@ -83,7 +83,6 @@ pub const DEFAULT_PROFILE_BUNDLES: &[&str] = &["@deepseek-ai/dsh-base"];
 
 /// Bundles shipped for a person to switch on.
 pub const OPTIONAL_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-cua-bundle",
     "@deepseek-ai/dsh-cua-mcp",
     "@deepseek-ai/dsh-timeline",
     "@deepseek-ai/dsh-experimental-session-search",
@@ -101,6 +100,7 @@ pub const OPTIONAL_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-tool-worktree",
     "@deepseek-ai/dsh-experimental-forge-bundle",
     "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-session-auto-resume",
     "@deepseek-ai/dsh-client-ui-connectors",
 ];
 
@@ -153,7 +153,6 @@ pub const EXTENSION_BUNDLES: &[&str] = &[
 /// Optional bundles excluded from the main list until enabled; More ranks them last in this order.
 pub const MORE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-inspector-profile",
-    "@deepseek-ai/dsh-cua-bundle",
     "@deepseek-ai/dsh-timeline",
     "@deepseek-ai/dsh-experimental-terminal-bundle",
     "@deepseek-ai/dsh-experimental-cot-translation-bundle",
@@ -162,13 +161,13 @@ pub const MORE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-badge-skill-bundle",
     "@deepseek-ai/dsh-experimental-ralph-bundle",
     "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-session-auto-resume",
     "@deepseek-ai/dsh-subagent-codex",
     "@deepseek-ai/dsh-subagent-claude-code",
 ];
 
 /// Official bundles the plugin manager marks with the Experimental badge.
 pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-cua-bundle",
     "@deepseek-ai/dsh-cua-mcp",
     "@deepseek-ai/dsh-timeline",
     "@deepseek-ai/dsh-experimental-terminal-bundle",
@@ -186,6 +185,7 @@ pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-plugin-market-bundle",
     "@deepseek-ai/dsh-experimental-liveshare",
     "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-session-auto-resume",
     "@deepseek-ai/dsh-client-ui-connectors",
 ];
 

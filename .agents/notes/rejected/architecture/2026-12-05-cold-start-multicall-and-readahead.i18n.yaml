@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-cold-start-multicall-and-readahead.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/rejected/architecture/2026-12-05-cold-start-multicall-and-readahead.md
+/agent-note-single-multi-call-mach-o-and-read-ahead-for-cold-start-measured-negatives:
+  en: bfcb7d91a42f8cd7
+  zh: 5bd79cb6578edc69
+/agent-note-single-multi-call-mach-o-and-read-ahead-for-cold-start-measured-negatives/problem:
+  en: a92d5ab0e49c064c
+  zh: da69ed49c9f5db31
+/agent-note-single-multi-call-mach-o-and-read-ahead-for-cold-start-measured-negatives/measurement-multi-call-binary-win-is-8-16ms-not-the-page-in-half-of-cold-start:
+  en: 74084a6aa284579a
+  zh: 170431135eea0027
+/agent-note-single-multi-call-mach-o-and-read-ahead-for-cold-start-measured-negatives/measurement-order-file-read-ahead-ceiling-is-16ms-of-296ms:
+  en: 1a6e5e83d2ddc1d7
+  zh: d944287c8bf02956
+/agent-note-single-multi-call-mach-o-and-read-ahead-for-cold-start-measured-negatives/methodology-notes-for-future-cold-start-work:
+  en: 45f30a5f2d30a8b4
+  zh: bee2a99d3ab20041

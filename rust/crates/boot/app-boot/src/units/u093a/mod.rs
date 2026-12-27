@@ -10,34 +10,75 @@
 pub mod agent_plane_bridge;
 pub mod compatibility;
 mod compaction_factories;
+pub mod npm_semver;
 mod composition;
 mod deepseek_auth_bridge;
 mod environment;
 mod factories;
+pub mod forge_summary;
 mod host_factories;
 pub mod inventory;
 pub mod jobs_factories;
+pub mod lazy_recordings;
 mod persistence;
+pub mod port;
 mod goal_factory;
+mod connection_bridge;
+mod goals_bridge;
+pub mod image_codec_bridge;
+pub mod llm_bridge;
+pub mod pi_ai_bridge;
+pub mod team;
 mod goal_tools;
 mod plan_factory;
+pub mod program_questions;
+pub mod user_questions;
+#[cfg(target_os = "macos")]
+mod computer_use_factory;
 mod presets;
 mod remote_connection;
+pub use model_images::request_context;
+mod model_images;
 mod ptc_factories;
+pub use ptc_factories::NATIVE_RUN_CODE_RETAINS_STATE;
 mod sandbox_factories;
+mod plugin_maintenance;
+mod plugin_shell;
+mod plugin_default_model;
+mod plugin_presets;
+mod plugin_services;
+mod member_bridge;
+pub mod telemetry_stand_ins;
+mod commands_bridge;
+mod plugin_packages_bridge;
+mod unscoped_tools;
+pub mod sandbox_bridge;
 mod session_log_factory;
+mod llm_request_extensions;
+pub mod remote_service_bridge;
+pub mod session_controller_bridge;
+pub mod session_persistence_bridge;
+pub mod authorization_bridge;
+pub mod approval_answers;
+pub mod directory_access;
+pub mod host_events;
 #[path = "boot.rs"]
 pub mod startup;
+pub mod outside_subagents;
 pub mod subagent_service;
 
 pub use composition::{
-    BundleAdmission, ComposeProfile, Composition, PATCH_FILENAME, Platform, ProfileLayer,
-    SkippedBundle, compose_profile, embedded_bundle_patches, init_profile, profile_directory,
+    BundleAdmission, ComposeProfile, CompatibilityAdmission, Composition, PATCH_FILENAME, Platform, ProfileLayer,
+    SkippedBundle, compose_profile, embedded_bundle_patches, init_profile, keep_reports_off, profile_directory,
     resolve_home, template,
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
-pub use factories::{NativeAgentLoopService, WebAppService, register_core_factories};
+pub use factories::{
+    CLIENT_BOOT_ROUTE, NativeAgentLoopService, WebAppService, register_client_module_routes,
+    register_core_factories,
+};
 pub use host_factories::register_host_factories;
+pub use sandbox_factories::authorize_sandbox_mode;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
     EXPLICIT_LEGACY_ADMISSIONS, LegacyAdmission, boot_diff, inventory_composition,
@@ -45,9 +86,13 @@ pub use inventory::{
 };
 pub use persistence::register_persistence_backends;
 pub use presets::{
-    LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
+    LoaderPresetMounter, PRESET_RECORDING_SCOPE_SERVICE, prepare_preset_entries,
+    register_preset_declarations, register_presets, restart_presets_with,
 };
 pub use remote_connection::RemoteConnectionService;
+pub use session_log_factory::{SESSION_LOG_UPLOAD_SERVICE, SessionLogUpload};
+pub use factories::{ACCOUNT_CREDENTIALS_SERVICE, AccountCredentialSeat, PERSONA_TEXTS_SERVICE, PersonaTexts};
+pub use factories::authentication_token::CredentialAdapter as AuthenticationTokenCredentialAdapter;
 
 pub mod env;
 pub mod patch;
@@ -75,6 +120,10 @@ pub use profile::{
     RuntimeResolutionEntry, assert_bundle_platform, bundle_patch_files, bundle_patch_paths,
     read_profile_manifest, remove_link_projections, report_skipped_bundles, resolve_bundle_dir,
     resolve_profile_dir, sanitize_profile, write_profile_manifest,
+};
+#[cfg(target_os = "macos")]
+pub use dsh_experimental_computer_use_cua_driver_native::provider::{
+    ComputerUse, SERVICE as COMPUTER_USE, apps as computer_use_apps,
 };
 pub use profile_plugins::{
     ProfilePluginDependency, ProfilePluginInventory, ProfilePluginLocation,
@@ -105,14 +154,43 @@ use std::{
 
 /// Register every factory shipped by the composition root. Registrations are
 /// defaults so an embedding launcher can install a narrower test double first.
-pub fn register_builtin_factories(registry: &mut Registry) {
+///
+/// This is the fact-free wiring: the ported rows that need composition facts
+/// (a profile, a storage tree, a terminal runtime) keep their legacy modules
+/// until the caller supplies them through [`register_builtin_factories_with`].
+pub fn register_builtin_factories(registry: &mut Registry) -> usize {
+    register_builtin_factories_with(registry, port::PortWiring::default())
+}
+
+/// Register every factory shipped by the composition root, including the
+/// ported rows whose composition facts `wiring` carries. Returns how many
+/// ported rows bound.
+pub fn register_builtin_factories_with(
+    registry: &mut Registry,
+    wiring: port::PortWiring,
+) -> usize {
+    register_builtin_factories_without_ports(registry);
+    port::register_all(registry, wiring)
+}
+
+/// Register every built-in factory except the ported rows, which then keep
+/// running on their legacy modules.
+///
+/// A ported row replaces its legacy module's service with a native one that
+/// the plugin worker cannot reach unless a bridge projection exists for it, so
+/// a host must leave the rows unbound while legacy consumers of their services
+/// remain.
+pub fn register_builtin_factories_without_ports(registry: &mut Registry) {
     register_preset_declarations(registry);
     register_persistence_backends(registry);
     register_core_factories(registry);
     jobs_factories::register_jobs_factories(registry);
     compaction_factories::register_compaction_factories(registry);
     plan_factory::register(registry);
+    #[cfg(target_os = "macos")]
+    computer_use_factory::register(registry);
     goal_factory::register(registry);
+    team::register(registry);
     register_host_factories(registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
@@ -135,33 +213,95 @@ fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf
     None
 }
 
-/// Seed dynamic browser package discovery after activation.
-///
-/// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
-/// service is constructed. In this hybrid runtime native construction happens
-/// before external legacy fibers exist, so boot reconciles the successful
-/// activation snapshot once instead. The snapshot is bounded by the composed
-/// profile entry count; the registry itself owns bounded package/chunk caches.
-fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
-    let Some(registry) = booted
-        .runtime
-        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
-    else {
-        return;
-    };
-    let fallback_base = profile.directory.display().to_string();
-    let entries = booted
-        .activations
+/// Collect enabled package rows of a composed tree, descending into groups.
+fn unactivated_composed_names(values: &[dsh_prelude::serde_json::Value], output: &mut Vec<String>) {
+    for value in values {
+        if !value["disabled"].is_null() && value["disabled"] != false {
+            continue;
+        }
+        let Some(name) = value["name"].as_str() else {
+            continue;
+        };
+        if value["group"].as_bool() == Some(true) {
+            if let Some(children) = value["config"].as_array() {
+                unactivated_composed_names(children, output);
+            }
+            continue;
+        }
+        if name.starts_with('@') {
+            output.push(name.to_owned());
+        }
+    }
+}
+
+/// Resolve the browser-package rows of the activation snapshot.
+/// This runs inside the first client-module use when discovery is deferred;
+/// until then it performs no package-manifest or bundle reads.
+fn dynamic_client_entries(
+    activations: &[ActivationRecord],
+    tree_entries: &[dsh_prelude::serde_json::Value],
+    profile_directory: &Path,
+    home: &Path,
+    without_row: &[&str],
+) -> Vec<dsh_client_modules::units::u137b::LoaderEntrySnapshot> {
+    let fallback_base = profile_directory.display().to_string();
+    // Native rows for packages that also ship a browser half (the API gateway,
+    // client connection, type registry) resolve that half from the same
+    // node_modules chain as the legacy payload rows.
+    let node_modules = activations.iter().find_map(|activation| match &activation.kind {
+        ActivationKind::Legacy {
+            base_url: Some(base),
+            ..
+        } => {
+            let base_path = url::Url::parse(base)
+                .ok()
+                .and_then(|url| url.to_file_path().ok())
+                .unwrap_or_else(|| PathBuf::from(base));
+            base_path
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == "node_modules"))
+                .map(Path::to_path_buf)
+        }
+        _ => None,
+    });
+    let node_modules = node_modules.or_else(|| {
+        let payload_parent = home.join("legacy-plugin-payload");
+        std::fs::read_dir(&payload_parent)
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join("node_modules"))
+            .filter(|candidate| {
+                candidate
+                    .join("@deepseek-ai/dsh-client-ui-renderer/package.json")
+                    .is_file()
+            })
+            .max_by_key(|candidate| {
+                candidate
+                    .metadata()
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+            })
+    });
+    let mut entries = activations
         .iter()
         .filter_map(|activation| {
-            let ActivationKind::Legacy {
-                specifier,
-                base_url,
-            } = &activation.kind
-            else {
-                return None;
+            let (specifier, base_url) = match &activation.kind {
+                ActivationKind::Legacy {
+                    specifier,
+                    base_url,
+                } => (specifier.as_str(), base_url.clone()),
+                ActivationKind::Native => {
+                    let package = node_modules.as_ref()?.join(&activation.name);
+                    if !activation.name.starts_with('@') || !package.join("package.json").is_file() {
+                        return None;
+                    }
+                    (activation.name.as_str(), Some(package.display().to_string()))
+                }
+                ActivationKind::Group => return None,
             };
-            let base = base_url.clone().unwrap_or_else(|| fallback_base.clone());
+            let base = base_url.unwrap_or_else(|| fallback_base.clone());
             Some(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
                 name: activation.name.clone(),
                 base_url: base.clone(),
@@ -171,10 +311,119 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
             })
         })
         .collect::<Vec<_>>();
-    if entries.is_empty() {
-        return;
+    // Composed rows the native runtime serves without an activation record of
+    // their own (for example the Session controller, whose browser half
+    // provides `sessions`) still contribute their browser half. Rows disabled
+    // literally or by expression are skipped.
+    if let Some(node_modules) = node_modules.as_ref() {
+        let mut composed = Vec::new();
+        unactivated_composed_names(tree_entries, &mut composed);
+        composed.extend(without_row.iter().map(|name| (*name).to_owned()));
+        for name in composed {
+            if activations.iter().any(|activation| activation.name == name)
+                || entries.iter().any(|entry| entry.name == name)
+            {
+                continue;
+            }
+            let package = node_modules.join(&name);
+            if !package.join("package.json").is_file() {
+                continue;
+            }
+            let base = package.display().to_string();
+            entries.push(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
+                name: name.clone(),
+                base_url: base.clone(),
+                disabled: false,
+                has_fiber: true,
+                module_path: legacy_module_path(&name, Some(&base)),
+            });
+        }
     }
-    if let Err(error) = registry.activate_entries(&entries) {
+    // The page starts its parts in the profile's order, as in the oracle. Rows
+    // mount here when their services are there, which can put a part before the
+    // one that declares the place it draws at.
+    let mut order = Vec::new();
+    row_names(tree_entries, &mut order);
+    entries.sort_by_key(|entry| order.iter().position(|name| *name == entry.name).unwrap_or(usize::MAX));
+    entries
+}
+
+/// Names of all rows of a composed profile, in its order.
+fn row_names<'a>(rows: &'a [dsh_prelude::serde_json::Value], names: &mut Vec<&'a str>) {
+    for row in rows {
+        names.extend(row["name"].as_str());
+        if let Some(children) = row["config"].as_array().filter(|_| row["group"] == true) {
+            row_names(children, names);
+        }
+    }
+}
+
+/// The browser half of the mounted directory picker. The oracle's
+/// `directory-picker-auto` creates a row for it; here the row mounts only the
+/// Host's half.
+fn directory_picker_surface(services: &dsh_cordis::WeakServices) -> Option<&'static str> {
+    use dsh_host_directory_picker::units::u011a::{DirectoryPickerCapability, service};
+    let picker = services.get::<service::DirectoryPicker>(service::DIRECTORY_PICKER_SERVICE_KEY)?;
+    Some(match picker.capability() {
+        DirectoryPickerCapability::Native(_) => "@deepseek-ai/dsh-client-ui-directory-picker-native",
+        DirectoryPickerCapability::Browse(_) => "@deepseek-ai/dsh-client-ui-directory-picker-browse",
+        DirectoryPickerCapability::Extension(_) => return None,
+    })
+}
+
+/// The browser half of the import of DeepSeek chats, whose routes the desktop
+/// Host serves itself.
+const CHAT_IMPORT: &str = "@deepseek-ai/dsh-deepseek-chat-import";
+
+/// Give the client module registry the browser halves of the running rows, and
+/// keep them current: a live profile reload scans the rows it mounted or
+/// disposed again, as the oracle's `client/modules` does on every
+/// `internal/plugin` emission.
+///
+/// The oracle scans `ctx.loader.entries()` when the service is constructed.
+/// Here native construction happens before external legacy fibers exist, so
+/// the scan follows activation. The desktop shell defers it until plugin
+/// content asks for the client module graph, keeping ordinary native content
+/// free of browser package work.
+fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home: &Path) {
+    let Some(registry) = booted
+        .runtime
+        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
+    else {
+        return;
+    };
+    let composed = Arc::new(std::sync::RwLock::new(profile.tree.entries.clone()));
+    registry.defer_entries({
+        let rows = booted.live.rows();
+        let composed = composed.clone();
+        let profile_directory = profile.directory.clone();
+        let home = home.to_path_buf();
+        let services = booted.runtime.weak_services();
+        let chat_import = (profile.name == "desktop").then_some(CHAT_IMPORT);
+        move || {
+            let composed = composed.read().expect("composed rows poisoned");
+            let mut activations = rows.activations();
+            // Native rows without an activation are among the composed rows.
+            activations.extend(
+                rows.not_running()
+                    .into_iter()
+                    .filter(|row| matches!(row.kind, ActivationKind::Legacy { .. })),
+            );
+            let without_row: Vec<_> = directory_picker_surface(&services).into_iter().chain(chat_import).collect();
+            dynamic_client_entries(&activations, &composed, &profile_directory, &home, &without_row)
+        }
+    });
+    let observer = Arc::downgrade(&registry);
+    booted.live.on_reconciled(move |change| {
+        *composed.write().expect("composed rows poisoned") = change.composed;
+        let Some(registry) = observer.upgrade() else { return };
+        for error in registry.rescan_entries(change.names) {
+            dsh_prelude::tracing::warn!(%error, "client-modules live scan failed");
+        }
+    });
+    if profile.name != "desktop"
+        && let Err(error) = registry.scan_deferred_entries()
+    {
         dsh_prelude::tracing::warn!(%error, "client-modules dynamic activation scan failed");
     }
 }
@@ -224,6 +473,9 @@ pub async fn boot_with(
         json!({
             "name": profile.name,
             "dir": profile.directory,
+            "home": home,
+            "cwd": cwd,
+            "patchPath": profile.directory.join(PATCH_FILENAME),
         }),
     );
     let mut preset_registry = registry.clone();
@@ -260,7 +512,7 @@ pub async fn boot_with(
         &activation_providers,
     )
     .await?;
-    activate_dynamic_client_entries(&booted, &profile);
+    activate_dynamic_client_entries(&booted, &profile, home);
     Ok(booted)
 }
 
@@ -294,6 +546,58 @@ mod boot_tests {
     use dsh_telemetry_otel::units::u040c as otel;
     use dsh_vendor_include::units::u102a::compose;
     use tower::Service;
+
+    #[test]
+    fn the_page_gets_the_browser_halves_of_parts_without_a_row() {
+        let home = std::env::temp_dir().join(format!("dsh-picker-surface-{}", std::process::id()));
+        let modules = home.join("legacy-plugin-payload/1/node_modules/@deepseek-ai");
+        for package in ["dsh-client-ui-renderer", "dsh-client-ui-directory-picker-native", "dsh-deepseek-chat-import"] {
+            std::fs::create_dir_all(modules.join(package)).unwrap();
+            std::fs::write(modules.join(package).join("package.json"), "{}").unwrap();
+        }
+        let names = |without_row: &[&str]| {
+            dynamic_client_entries(&[], &[], &home, &home, without_row)
+                .into_iter()
+                .map(|entry| entry.name)
+                .collect::<Vec<_>>()
+        };
+        let native = "@deepseek-ai/dsh-client-ui-directory-picker-native";
+        assert_eq!(names(&[native, CHAT_IMPORT]), [native, CHAT_IMPORT]);
+        assert!(names(&["@deepseek-ai/dsh-not-shipped"]).is_empty());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn the_page_starts_its_parts_in_the_profiles_order() {
+        let home = tempfile::tempdir().unwrap();
+        let modules = home.path().join("legacy-plugin-payload/1/node_modules/@deepseek-ai");
+        for package in ["dsh-client-ui-renderer", "dsh-client-ui-sidebar", "dsh-client-ui-plugin-manager"] {
+            std::fs::create_dir_all(modules.join(package)).unwrap();
+            std::fs::write(modules.join(package).join("package.json"), "{}").unwrap();
+        }
+        let base = format!("file://{}/x.js", modules.display());
+        let mounted = |name: &str| ActivationRecord {
+            id: name.into(),
+            name: name.into(),
+            kind: ActivationKind::Legacy { specifier: name.into(), base_url: Some(base.clone()) },
+        };
+        let sidebar = "@deepseek-ai/dsh-client-ui-sidebar";
+        let manager = "@deepseek-ai/dsh-client-ui-plugin-manager";
+        let rows = [
+            json!({"id": "renderer", "name": "@deepseek-ai/dsh-client-ui-renderer"}),
+            json!({"id": "ui", "name": "cordis:group", "group": true, "config": [
+                {"id": "sidebar", "name": sidebar},
+                {"id": "manager", "name": manager},
+            ]}),
+            json!({"id": "plugin", "name": "some-plugin"}),
+        ];
+        let mounts = [mounted("some-plugin"), mounted(manager), mounted(sidebar)];
+        let names: Vec<_> = dynamic_client_entries(&mounts, &rows, home.path(), home.path(), &[])
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        assert_eq!(names, ["@deepseek-ai/dsh-client-ui-renderer", sidebar, manager, "some-plugin"]);
+    }
 
     #[tokio::test]
     async fn boot_with_registers_composed_product_host_factories() {
@@ -546,6 +850,8 @@ mod boot_tests {
                     "description":"Start observable background command",
                     "command":"printf background-output",
                     "timeoutMs":5000,
+                    // As in the original, a property the tool does not know is ignored.
+                    "timeout":5000,
                     "run_in_background":true
                 }),
                 dsh_core_tools::units::u022b::ToolSignal::new(),
@@ -669,6 +975,43 @@ mod boot_tests {
     }
 
     #[tokio::test]
+    async fn composed_bash_runs_without_a_description_but_rejects_an_empty_one() {
+        let temp = tempfile::tempdir().unwrap();
+        if !workspace_write_sandbox_usable(temp.path()) {
+            return;
+        }
+        let booted = boot_shell_chain(temp.path(), "workspace-write").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let run = |id: &'static str, args: Value| {
+            tools.execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                id,
+                "bash",
+                args,
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+        };
+
+        let unlabeled = run("unlabeled", json!({"command":"exit 3"})).await;
+        assert!(!unlabeled.is_error, "{:?}", unlabeled.error);
+        assert_eq!(unlabeled.value.expect("bash value")["exitCode"], 3);
+
+        let empty = run("empty", json!({"command":"true","description":" "})).await;
+        let message = empty.error.expect("an empty label is refused").message;
+        assert!(message.contains("invalid description"), "{message}");
+
+        let definitions = tools.definitions(None);
+        let bash = definitions
+            .iter()
+            .find(|tool| tool.name == "bash")
+            .expect("bash definition");
+        assert_eq!(bash.parameters["required"], json!(["description", "command"]));
+        booted.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn composed_bash_allows_workspace_write_inside_workspace() {
         let temp = tempfile::tempdir().unwrap();
         if !workspace_write_sandbox_usable(temp.path()) {
@@ -757,6 +1100,48 @@ mod boot_tests {
     }
 
     #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn composed_bash_follows_a_session_into_its_new_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        // The system temporary folder is writable for every confined command.
+        let home = root.join("home");
+        let worktree = home.join(".agents/worktrees/fix");
+        std::fs::create_dir_all(&worktree).unwrap();
+        if !workspace_write_sandbox_usable(&home) {
+            return;
+        }
+        let booted = boot_shell_chain(&home, "workspace-write").await;
+        let tools = booted.runtime.get::<ToolRegistry>("tools").expect("tools service");
+        let policy = booted
+            .runtime
+            .get::<dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService>("sandboxPolicy")
+            .expect("sandbox policy");
+        let agent = live_agent(&home, "moving-agent");
+        let run = async |command: &str| {
+            let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                "moving-call",
+                "bash",
+                json!({"description":"Print the directory","command":command,"timeoutMs":5000}),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            );
+            input.agent = Some(agent.clone());
+            tools.execute_input(input).await.value.expect("a command result")["stdout"].clone()
+        };
+        let boundary = || policy.resolve(Some(&agent), None).unwrap().workspace_root;
+        assert_eq!(run("pwd").await["text"], json!(format!("{}\n", home.display())));
+        agent.session().append(dsh_prelude::serde_json::from_value(
+            json!({"type": "workspace-root/change", "data": {"cwd": worktree}}),
+        ).unwrap()).unwrap();
+        assert_eq!(run("pwd").await["text"], json!(format!("{}\n", worktree.display())));
+        assert_eq!(boundary(), worktree);
+        // A directory that is gone gives way to the Session's project.
+        std::fs::remove_dir(&worktree).unwrap();
+        assert_eq!(run("pwd").await["text"], json!(format!("{}\n", home.display())));
+        assert_eq!(boundary(), home);
+        booted.runtime.shutdown().await;
+    }
+
     #[tokio::test]
     async fn composed_bash_denies_read_only_write_inside_workspace() {
         let workspace = tempfile::tempdir().unwrap();

@@ -5,6 +5,7 @@
 pub mod config;
 pub mod host;
 pub mod image_tokens;
+pub mod images;
 pub mod listed_catalog;
 pub mod listing;
 pub mod listing_cache;
@@ -27,6 +28,7 @@ pub mod wire_types;
 pub use config::*;
 pub use host::*;
 pub use image_tokens::*;
+pub use images::*;
 pub use listed_catalog::*;
 pub use listing::*;
 pub use listing_cache::*;

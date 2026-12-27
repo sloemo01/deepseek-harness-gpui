@@ -97,9 +97,11 @@ fn error_is_invalid_relay(error: &LiveshareError) -> bool {
 }
 
 fn valid_relay_draft(value: &str) -> bool {
-    (value.starts_with("http://") || value.starts_with("https://"))
-        && value.chars().all(|ch| !ch.is_whitespace())
-        && value.len() > "http://".len()
+    // The original's `/^https?:\/\/\S+$/u`.
+    ["http://", "https://"]
+        .iter()
+        .find_map(|scheme| value.strip_prefix(scheme))
+        .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace))
 }
 
 /// Native owner-dialog relay controller.
@@ -485,7 +487,8 @@ mod tests {
         assert_eq!(controller.effective(), "https://relay.example/base/");
         assert_eq!(controller.draft, "https://relay.example/base/");
         assert!(!controller.edited);
-        assert!(!controller.reverify);
+        // The owner was verified at another address, so they sign in again.
+        assert!(controller.reverify);
         assert!(refreshed);
         assert_eq!(controller.connectivity, RelayConnectivity::Ok);
         assert_eq!(controller.permission, RelayPermission::Idle);

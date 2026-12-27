@@ -382,7 +382,10 @@ impl<'a> ExportArchive<'a> {
                 data.extend_from_slice(compressed);
             }
             8 => {
-                let mut decoder = DeflateDecoder::new(compressed);
+                // Do not trust the central directory to bound allocation. One
+                // extra decoded byte distinguishes overflow from an exact fit.
+                let mut decoder = DeflateDecoder::new(compressed)
+                    .take(entry.original_size.min(self.max_entry_bytes).saturating_add(1));
                 decoder.read_to_end(&mut data).map_err(|error| {
                     failure(format!("{} cannot be decompressed", entry.name), false)
                 })?;
@@ -394,27 +397,11 @@ impl<'a> ExportArchive<'a> {
                 ));
             }
         }
-        if enforce_exact_stream_size {
-            if data.len() as u64 > self.max_entry_bytes {
-                return Err(failure(
-                    format!(
-                        "{} yields more than the {}-byte entry limit",
-                        entry.name, self.max_entry_bytes
-                    ),
-                    true,
-                ));
-            }
-            if data.len() as u64 > entry.original_size {
-                return Err(failure(
-                    format!(
-                        "{} yields more bytes than the {} bytes it declares",
-                        entry.name, entry.original_size
-                    ),
-                    false,
-                ));
-            }
-        } else if data.len() as u64 > entry.original_size {
-            data.truncate(entry.original_size as usize);
+        if data.len() as u64 != entry.original_size {
+            return Err(failure(
+                format!("{} yields a different size than it declares", entry.name),
+                data.len() as u64 > self.max_entry_bytes,
+            ));
         }
         Ok(data)
     }
@@ -821,6 +808,7 @@ pub fn parse_session_index(data: &[u8]) -> Result<Vec<ExportSessionIndexRow>, Ex
             "chat_session_index.json is not an array",
         )
     })?;
+    let mut seen = HashSet::new();
     let mut parsed = Vec::new();
     for row in rows {
         let valid = (|| {
@@ -849,10 +837,7 @@ pub fn parse_session_index(data: &[u8]) -> Result<Vec<ExportSessionIndexRow>, Ex
             ));
         };
         // Rows repeated by the exporter are deduplicated in first-seen order.
-        if !parsed
-            .iter()
-            .any(|existing: &ExportSessionIndexRow| existing.id == id)
-        {
+        if seen.insert(id) {
             parsed.push(ExportSessionIndexRow {
                 id: id.into(),
                 inserted_at,
@@ -1928,7 +1913,7 @@ pub struct DeepseekChatImportRequest<'a> {
     pub archive: &'a [u8],
     pub workspace: &'a dyn DeepseekChatImportWorkspace,
     pub limits: DeepseekChatImportDeploymentLimits,
-    pub on_progress: &'a mut dyn FnMut(usize, usize),
+    pub on_progress: &'a mut (dyn FnMut(usize, usize) + Send),
 }
 
 fn import_error_text(error: &ImportFailure) -> String {
@@ -2977,6 +2962,27 @@ mod tests {
                 .unwrap_err()
                 .contains("content filtering")
         );
+    }
+
+    #[test]
+    fn deflate_stops_after_one_byte_beyond_the_recorded_size() {
+        use std::io::Write;
+        let mut encoder = flate2::write::DeflateEncoder::new(Vec::new(), Default::default());
+        encoder.write_all(&vec![b'a'; 8192]).unwrap();
+        let compressed = encoder.finish().unwrap();
+        let mut bytes = vec![0; 30];
+        bytes[..4].copy_from_slice(b"PK\x03\x04");
+        bytes.extend_from_slice(&compressed);
+        let entry = ExportEntryInfo {
+            name: "manifest.json".into(),
+            size: compressed.len() as u64,
+            original_size: 128,
+            compression: 8,
+            local_header_offset: 0,
+        };
+        let archive = ExportArchive { bytes: &bytes, entries: vec![entry], max_entry_bytes: 128 };
+        assert!(archive.read("manifest.json").unwrap_err().oversized);
+        assert!(archive.entry_bytes(&archive.entries[0], true).unwrap_err().oversized);
     }
 
     #[test]

@@ -22,7 +22,7 @@ use crate::units::u044::types::ForgeDiffFile;
 use crate::units::u048a::locales;
 use crate::units::u048a::review::ReviewSelection;
 use crate::units::u048a::review_queue::ReviewThread;
-use crate::units::u048a::review_threads::{THREAD_FILTERS, ThreadFilter, ThreadPlace};
+use crate::units::u050c::review_threads::{THREAD_FILTERS, ThreadFilter, ThreadPlace};
 
 fn copy(locale: &str, key: &str) -> SharedString {
     SharedString::from(locales::copy(locale, key).unwrap_or(key).to_string())
@@ -259,7 +259,7 @@ impl ThreadListView {
                             .flex()
                             .flex_wrap()
                             .gap(px(4.0))
-                            .children(matches!(&entry.place, ThreadPlace::Outdated).then(|| {
+                            .children(matches!(&entry.place, ThreadPlace::Outdated { .. }).then(|| {
                                 tag(copy(&self.locale, "thread.outdatedTag"), "warning", cx)
                             }))
                             .children(matches!(&entry.place, ThreadPlace::Elsewhere).then(|| {
@@ -291,7 +291,8 @@ impl Render for ThreadListView {
             }
         }
         let counts = thread_filter_counts(&self.entries);
-        let groups = thread_groups(&self.entries, &self.files, self.filter);
+        let files: Vec<_> = self.files.iter().collect();
+        let groups = thread_groups(&self.entries, &files, self.filter);
         let total = self.entries.len();
         let filters = div()
             .flex()

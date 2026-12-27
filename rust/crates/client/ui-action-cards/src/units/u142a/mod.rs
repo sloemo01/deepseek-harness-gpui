@@ -14,7 +14,8 @@ pub use registry::{
     DuplicateBody, Folded, FoldedTextProps, RegisteredBody, SessionAct, Subscription,
 };
 pub use view::{
-    ActionCard, FoldedText, SettingsRow, activation_key_down, activation_key_up, folded_preview,
+    ActionCard, FoldedText, SettingsRow, activation_key_down, activation_key_up, card_frame,
+    folded_preview,
 };
 
 use std::{

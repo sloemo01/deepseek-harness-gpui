@@ -372,6 +372,13 @@ pub struct ScrollWheelEvent {
 
     /// The phase of the touch event.
     pub touch_phase: TouchPhase,
+
+    /// Whether a mouse wheel turned, rather than fingers moving over a trackpad.
+    pub wheel: bool,
+
+    /// Whether a finger moved on the content itself, which then goes where the
+    /// finger does: a sideways one never scrolls up or down.
+    pub finger: bool,
 }
 
 impl Sealed for ScrollWheelEvent {}
@@ -389,6 +396,31 @@ impl Deref for ScrollWheelEvent {
         &self.modifiers
     }
 }
+
+/// Two fingers moving apart or together on a trackpad.
+#[derive(Clone, Debug, Default)]
+pub struct PinchEvent {
+    /// The position of the pointer on the window.
+    pub position: Point<Pixels>,
+
+    /// The change since the last event as a fraction of the size, so 0.1 makes
+    /// what is under the fingers a tenth larger.
+    pub delta: f32,
+
+    /// The modifiers that were held down.
+    pub modifiers: Modifiers,
+
+    /// The phase of the gesture. The browser reports only `Moved`.
+    pub phase: TouchPhase,
+}
+
+impl Sealed for PinchEvent {}
+impl InputEvent for PinchEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::Pinch(self)
+    }
+}
+impl MouseEvent for PinchEvent {}
 
 /// The scroll delta for a scroll wheel event.
 #[derive(Clone, Copy, Debug)]
@@ -493,13 +525,50 @@ impl Deref for MouseExitEvent {
 }
 
 /// A collection of paths from the platform, such as from a file drop.
+///
+/// A picture dragged from a web page has no path yet while it is over the
+/// window, so the collection is empty then. Dropped, it is a file, or where
+/// the page offered none its address, as [`dragged_picture_address`] gives it.
 #[derive(Debug, Clone, Default)]
-pub struct ExternalPaths(pub(crate) SmallVec<[PathBuf; 2]>);
+pub struct ExternalPaths(#[doc(hidden)] pub SmallVec<[PathBuf; 2]>);
 
 impl ExternalPaths {
+    /// The given paths, as a drag from a file manager carries them.
+    pub fn new(paths: impl IntoIterator<Item = PathBuf>) -> Self {
+        Self(paths.into_iter().collect())
+    }
+
     /// Convert this collection of paths into a slice.
     pub fn paths(&self) -> &[PathBuf] {
         &self.0
+    }
+}
+
+/// The address of the picture in `html`, the piece of a page that a drag
+/// carries: `http`, `https` or `data:`.
+pub fn dragged_picture_address(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let tag = lower.find("<img")?;
+    let end = tag + lower[tag..].find('>').unwrap_or(lower.len() - tag);
+    let mut at = tag;
+    loop {
+        at += lower[at..end].find("src")? + 3;
+        // Not the tail of another attribute, such as `data-src`.
+        let before = lower.as_bytes()[at - 4];
+        let rest = html[at..].trim_start();
+        let Some(value) = rest.strip_prefix('=').filter(|_| before.is_ascii_whitespace()) else {
+            continue;
+        };
+        let value = value.trim_start();
+        let value = match value.chars().next()? {
+            quote @ ('"' | '\'') => value[1..].split(quote).next()?,
+            _ => value.split(|c: char| c.is_whitespace() || c == '>').next()?,
+        };
+        let start = value.get(..value.len().min(11)).unwrap_or(value).to_ascii_lowercase();
+        return ["http://", "https://", "data:image/"]
+            .iter()
+            .any(|scheme| start.starts_with(scheme))
+            .then(|| value.replace("&amp;", "&"));
     }
 }
 
@@ -561,6 +630,8 @@ pub enum PlatformInput {
     MouseExited(MouseExitEvent),
     /// The scroll wheel was used.
     ScrollWheel(ScrollWheelEvent),
+    /// Two fingers pinched the trackpad.
+    Pinch(PinchEvent),
     /// Files were dragged and dropped onto the window.
     FileDrop(FileDropEvent),
 }
@@ -576,6 +647,7 @@ impl PlatformInput {
             PlatformInput::MouseMove(event) => Some(event),
             PlatformInput::MouseExited(event) => Some(event),
             PlatformInput::ScrollWheel(event) => Some(event),
+            PlatformInput::Pinch(event) => Some(event),
             PlatformInput::FileDrop(event) => Some(event),
         }
     }
@@ -590,6 +662,7 @@ impl PlatformInput {
             PlatformInput::MouseMove(_) => None,
             PlatformInput::MouseExited(_) => None,
             PlatformInput::ScrollWheel(_) => None,
+            PlatformInput::Pinch(_) => None,
             PlatformInput::FileDrop(_) => None,
         }
     }

@@ -44,10 +44,11 @@ pub use input_machine::{
 };
 pub use request_inspection::{
     AssistantProviderMetadataView, AssistantRequestConfig, AssistantRequestView,
-    CompactionRequestView, ContentBlock, ConversationPromptSnapshot, RequestHeader,
-    RequestHeaderEvent, RequestHeaderEventData, RequestInspectionSnapshot, RequestPromptChange,
-    RequestPromptChangeKind, RequestPromptInspection, RequestPurpose, RequestStatus, RequestView,
-    RequestViewBase, SystemPromptNode, ToolSchema, inspect_request_prompt,
+    CompactionRequestView, ContentBlock, ConversationPromptSnapshot, EffectiveSystemSection,
+    RequestHeader, RequestHeaderEvent, RequestHeaderEventData, RequestInspectionSnapshot,
+    RequestPromptChange, RequestPromptChangeKind, RequestPromptInspection, RequestPurpose,
+    RequestStatus, RequestView, RequestViewBase, SystemMessageSections, SystemPromptNode,
+    SystemSectionChange, SystemSectionChangeKind, ToolSchema, inspect_request_prompt,
 };
 pub use user_text_document::{
     UserTextDocument, UserTextDocumentInput, UserTextFacts, UserTextNode, UserTextRule,

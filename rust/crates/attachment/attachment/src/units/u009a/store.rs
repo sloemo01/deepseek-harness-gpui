@@ -8,8 +8,8 @@ use super::error::AttachmentError;
 use super::types::{
     AdmittedPromptContentPart, AttachmentAdmissionPart, EncodedFileAttachment,
     EncodedImageAttachment, FileAttachmentRef, ImageAttachmentLimits, ImageAttachmentRef,
-    ImageMediaType, SaveFileAttachment, SaveFileStreamAttachment, SaveImageAttachment,
-    StoredImageAttachment,
+    ImageMediaType, ImageRequestTarget, RequestImageAttachment, SaveFileAttachment,
+    SaveFileStreamAttachment, SaveImageAttachment, StoredImageAttachment,
 };
 
 fn assert_message_images(
@@ -64,6 +64,20 @@ pub trait AttachmentStore: Send + Sync {
         &self,
         reference: &ImageAttachmentRef,
     ) -> Result<StoredImageAttachment, AttachmentError>;
+
+    /// Read the version of one image that fits a model route's `target`. Equal
+    /// inputs give equal bytes, and a small source is never enlarged. Providers
+    /// without image conversion keep this refusal.
+    async fn read_image_request(
+        &self,
+        _reference: &ImageAttachmentRef,
+        _target: ImageRequestTarget,
+    ) -> Result<RequestImageAttachment, AttachmentError> {
+        Err(AttachmentError::new(
+            "The mounted attachment provider cannot prepare images for a model request.",
+            "ATTACHMENT_PROJECTION_UNSUPPORTED",
+        ))
+    }
 
     /// Locate the normalized object in the host filesystem when file-backed.
     fn image_host_path(&self, _reference: &ImageAttachmentRef) -> Option<String> {

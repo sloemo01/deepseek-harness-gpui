@@ -32,13 +32,15 @@ use dsh_session_session_projection::units::u038a::{
 use dsh_session_session_title::units::u037c::{
     LiveTitleSession, LiveTitleSessionStore, SessionTitleAutomaticMode, SessionTitleConfig,
     SessionTitleProvider, SessionTitleProviderRequest, SessionTitleProviderResult,
-    SessionTitleService, TitleLogger, TitleSession, normalize_session_title,
+    SessionTitleService, SessionTitleSnapshot, SessionTitleSource, TitleLogger, TitleSession,
+    fallback_session_title, normalize_session_title,
     session_title_user_message_of, title_event_of,
 };
 use dsh_session_session_title_first_prompt_llm::units::u025c::{
     FirstPromptConfig, FirstPromptUserMessage, first_message, frame_messages, message_seqs_of,
     resolve_config, system_prompt, title_from_output,
 };
+use dsh_experimental_session_title_all_prompts_llm::units::u081a as all_prompts;
 
 use crate::backend::BackendModelApiKeyResolver;
 
@@ -57,6 +59,157 @@ const TIMEOUT_MS: u64 = 60_000;
 
 /// Registered provider identity recorded with generated titles.
 const TITLE_PROVIDER_ID: &str = "session-title-first-prompt-llm";
+
+/// Shipped oracle config of the `session-title-all-prompts-llm` plugin
+/// (`packages/experimental/session-titles-bundle/cordis.patch.yml`): the
+/// first-prompt values except the output ceiling.
+const ALL_PROMPTS_MAX_OUTPUT_TOKENS: u32 = 64;
+/// Provider identity of the conversation-following titles.
+const ALL_PROMPTS_PROVIDER_ID: &str = "session-title-all-prompts-llm";
+/// Bundle whose profile layer swaps `session-title-llm` for the all-prompts
+/// provider ("Conversation-following titles" in Plugins).
+pub const TITLES_BUNDLE: &str = "@deepseek-ai/dsh-experimental-session-titles-bundle";
+
+/// The packages of the two providers.
+const FIRST_PROMPT_PACKAGE: &str = "@deepseek-ai/dsh-session-title-first-prompt-llm";
+const ALL_PROMPTS_PACKAGE: &str = "@deepseek-ai/dsh-session-title-all-prompts-llm";
+
+/// Which oracle title provider the profile selects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleStrategy {
+    /// `session-title-first-prompt-llm`: one title from the first human message.
+    FirstPrompt,
+    /// `session-title-all-prompts-llm`: re-titled on every human prompt,
+    /// anchored on the current provider title.
+    AllPrompts,
+    /// Neither: their rows are off, so only a plugin may title chats.
+    Off,
+}
+
+impl TitleStrategy {
+    /// The strategy the profile in `profile_dir` selects.
+    pub fn of_profile(profile_dir: &std::path::Path) -> Self {
+        // Without rows to read, the bundle list alone decides.
+        let selected = if crate::plugin_inventory::bundle_enabled(profile_dir, TITLES_BUNDLE) {
+            Self::AllPrompts
+        } else {
+            Self::FirstPrompt
+        };
+        let Ok(rows) = crate::plugin_inventory::composed_rows(profile_dir) else { return selected };
+        let rows = dsh_vendor_include::units::u102a::flatten(&rows);
+        let mut titles = rows
+            .iter()
+            .map(|(_, entry)| &entry.options)
+            .filter_map(|row| match row["name"].as_str()? {
+                FIRST_PROMPT_PACKAGE => Some((Self::FirstPrompt, row)),
+                ALL_PROMPTS_PACKAGE => Some((Self::AllPrompts, row)),
+                _ => None,
+            })
+            .peekable();
+        if titles.peek().is_none() {
+            return selected;
+        }
+        titles
+            .find(|(_, row)| !crate::plugin_inventory::disabled_value(row.get("disabled"), "web").0)
+            .map_or(Self::Off, |(strategy, _)| strategy)
+    }
+
+    fn provider_id(self) -> &'static str {
+        match self {
+            Self::FirstPrompt | Self::Off => TITLE_PROVIDER_ID,
+            Self::AllPrompts => ALL_PROMPTS_PROVIDER_ID,
+        }
+    }
+
+    fn automatic(self) -> SessionTitleAutomaticMode {
+        match self {
+            Self::FirstPrompt | Self::Off => SessionTitleAutomaticMode::FirstPrompt,
+            Self::AllPrompts => SessionTitleAutomaticMode::AllPrompts,
+        }
+    }
+
+    fn max_output_tokens(self, config: &FirstPromptConfig) -> u32 {
+        match self {
+            Self::FirstPrompt | Self::Off => config.max_output_tokens,
+            Self::AllPrompts => ALL_PROMPTS_MAX_OUTPUT_TOKENS,
+        }
+    }
+}
+
+/// One provider call's model-visible request: system text, framed input, and
+/// the human message seqs it covers.
+#[derive(Debug, PartialEq, Eq)]
+struct PreparedTitle {
+    system: String,
+    input: String,
+    seqs: Vec<u64>,
+}
+
+/// Build the request each oracle provider sends. First-prompt frames only the
+/// first human message; all-prompts frames every message and, when the
+/// current title came from a provider, anchors it as `currentTitle` with the
+/// stability rules (a fallback or user title is never an anchor).
+fn prepare_title(
+    strategy: TitleStrategy,
+    config: &FirstPromptConfig,
+    messages: &[dsh_session_session_title::units::u037c::SessionTitleUserMessage],
+    current_title: Option<&dsh_session_session_title::units::u037c::SessionTitleSnapshot>,
+) -> Result<PreparedTitle, String> {
+    match strategy {
+        TitleStrategy::Off => Err("session-title-llm: titles are turned off".to_owned()),
+        TitleStrategy::FirstPrompt => {
+            let messages: Vec<FirstPromptUserMessage> = messages
+                .iter()
+                .map(|message| FirstPromptUserMessage {
+                    seq: message.seq,
+                    text: message.text.clone(),
+                })
+                .collect();
+            let first = first_message(&messages).map_err(|error| error.0)?;
+            Ok(PreparedTitle {
+                system: system_prompt(config),
+                input: frame_messages(std::slice::from_ref(first)),
+                seqs: message_seqs_of(first),
+            })
+        }
+        TitleStrategy::AllPrompts => {
+            if messages.is_empty() {
+                return Err(
+                    "session-title-llm: at least one source message is required".to_owned(),
+                );
+            }
+            let anchor = current_title
+                .filter(|title| {
+                    matches!(
+                        title.source,
+                        dsh_session_session_title::units::u037c::SessionTitleSource::Provider { .. }
+                    )
+                })
+                .map(|title| title.title.as_str());
+            let targets = all_prompts::config::ResolvedConfig {
+                max_input_bytes: config.max_input_bytes as u64,
+                max_output_tokens: u64::from(ALL_PROMPTS_MAX_OUTPUT_TOKENS),
+                timeout_ms: config.timeout_ms,
+                provider: config.provider.clone(),
+                model: config.model.clone(),
+                target_words: u64::from(config.target_words),
+                target_cjk_characters: u64::from(config.target_cjk_characters),
+            };
+            let framed: Vec<all_prompts::types::SessionTitleUserMessage> = messages
+                .iter()
+                .map(|message| all_prompts::types::SessionTitleUserMessage {
+                    seq: message.seq,
+                    text: message.text.clone(),
+                })
+                .collect();
+            Ok(PreparedTitle {
+                system: all_prompts::prompt::system_prompt(&targets, anchor.is_some()),
+                input: all_prompts::prompt::frame_messages(&framed, anchor),
+                seqs: messages.iter().map(|message| message.seq).collect(),
+            })
+        }
+    }
+}
 
 /// The composed deployment's one OpenAI-completions route. The turn composer
 /// is constructed with the same constants in
@@ -104,6 +257,7 @@ fn eligible_user_message(event: &ProjectionEvent) -> Option<Value> {
 /// cold list rows surface titles without opening history.
 pub fn title_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "title".to_owned(),
         init: Box::new(|_, _| Value::Null),
         apply: Box::new(|state, event| {
@@ -130,6 +284,7 @@ pub fn title_projection_definition() -> ProjectionDefinition {
 /// human message, total eligible count, and newest eligible seq.
 pub fn title_input_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "titleInput".to_owned(),
         init: Box::new(|_, _| json!({ "first": null, "count": 0, "lastSeq": null })),
         apply: Box::new(|state, event| {
@@ -165,11 +320,13 @@ impl TitleLogger for TracingTitleLogger {
     }
 }
 
-/// The shipped first-prompt provider: one auxiliary OpenAI-completions call
-/// over the session's logged main-request route, framed and interpreted with
-/// the canonical `u025c` prompt logic.
+/// The shipped title provider: one auxiliary OpenAI-completions call over the
+/// session's logged main-request route. The profile's [`TitleStrategy`]
+/// decides, per call, whether it behaves as the first-prompt provider
+/// (`u025c`) or the conversation-following all-prompts provider (`u081a`).
 struct FirstPromptTitleProvider {
     registry: LiveAgentRegistry,
+    strategy: Arc<dyn Fn() -> TitleStrategy + Send + Sync>,
     api_keys: Arc<BackendModelApiKeyResolver>,
     config: FirstPromptConfig,
     /// The composition's model adapter, set once the turn composition exists;
@@ -178,15 +335,19 @@ struct FirstPromptTitleProvider {
     /// The profile's LLM runtime, used to read the route's first supported
     /// reasoning effort the way the oracle's `selectReasoningEffort` does.
     llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
+    stand_in: Arc<std::sync::OnceLock<StandIn>>,
 }
+
+/// The model that writes the titles for chats of a provider that answers chats only.
+type StandIn = Box<dyn Fn(&str) -> Option<(String, String)> + Send + Sync>;
 
 /// Why one title call gave no title.
 #[derive(Debug)]
 struct TitleCallFailure {
     message: String,
-    /// The provider called the request invalid (HTTP 400), so another
-    /// reasoning effort may work.
-    refused: bool,
+    /// Asking differently may work: the provider called the request invalid
+    /// (HTTP 400), or the output tokens ran out.
+    ask_again: bool,
 }
 
 impl From<dsh_core_agent_loop::Failure> for TitleCallFailure {
@@ -194,46 +355,56 @@ impl From<dsh_core_agent_loop::Failure> for TitleCallFailure {
         // The OpenAI-compatible routes report the status only as the start of
         // the message ("400: {...}").
         let status = failure.provider.status;
-        let refused = status == Some(400)
+        let ask_again = status == Some(400)
             || status.is_none()
                 && failure.message.strip_prefix("400").is_some_and(|rest| rest.starts_with([' ', ':']));
-        Self { refused, message: failure.message }
+        Self { ask_again, message: failure.message }
     }
 }
 
 impl From<&str> for TitleCallFailure {
     fn from(message: &str) -> Self {
-        Self { message: message.to_owned(), refused: false }
+        Self { message: message.to_owned(), ask_again: false }
     }
 }
 
-/// The reasoning efforts to ask with in turn: the route's lowest, then its
-/// lowest one that thinks. GMI Cloud has refused some requests with the first.
-fn title_efforts(supported: &[String]) -> Vec<Option<String>> {
-    let thinking = supported.iter().find(|effort| *effort != "off");
-    let mut efforts = vec![supported.first().cloned()];
-    efforts.extend(thinking.cloned().map(Some));
-    efforts.dedup();
-    efforts
+/// How one title call asks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TitleAttempt {
+    effort: Option<String>,
+    max_tokens: u32,
 }
 
-/// Ask with each effort until one call gives a title or fails for a reason
-/// another effort does not change. The error names every call made.
+/// The calls to try in turn: the lowest effort under the strategy's ceiling,
+/// then the lowest thinking effort with `roomy` tokens. Where a route has no
+/// way to say "off", the model thinks anyway and spends a small ceiling on it.
+fn title_attempts(efforts: &[String], max_tokens: u32, roomy: u32) -> Vec<TitleAttempt> {
+    let thinking = efforts.iter().find(|effort| *effort != "off").or(efforts.first());
+    let mut attempts = vec![
+        TitleAttempt { effort: efforts.first().cloned(), max_tokens },
+        TitleAttempt { effort: thinking.cloned(), max_tokens: roomy.max(max_tokens) },
+    ];
+    attempts.dedup();
+    attempts
+}
+
+/// Try each call until one gives a title or fails in a way that asking
+/// differently does not change. The error names every call made.
 async fn first_accepted<Answer>(
-    efforts: Vec<Option<String>>,
-    mut ask: impl FnMut(Option<String>) -> Answer,
+    attempts: Vec<TitleAttempt>,
+    mut ask: impl FnMut(TitleAttempt) -> Answer,
 ) -> Result<String, String>
 where
     Answer: Future<Output = Result<String, TitleCallFailure>>,
 {
     let mut failures = Vec::new();
-    for effort in efforts {
-        let asked = effort.clone().unwrap_or_else(|| "no effort".to_owned());
-        match ask(effort).await {
+    for attempt in attempts {
+        let asked = format!("{}, {} tokens", attempt.effort.as_deref().unwrap_or("no effort"), attempt.max_tokens);
+        match ask(attempt).await {
             Ok(title) => return Ok(title),
             Err(failure) => {
                 failures.push(format!("{} ({asked})", failure.message));
-                if !failure.refused {
+                if !failure.ask_again {
                     break;
                 }
             }
@@ -245,7 +416,7 @@ where
 impl FirstPromptTitleProvider {
     /// The route's reasoning efforts, lowest first. Empty when no runtime is
     /// attached or the model has no reasoning controls.
-    async fn supported_efforts(&self, route: &(String, String)) -> Result<Vec<String>, String> {
+    async fn title_efforts(&self, route: &(String, String)) -> Result<Vec<String>, String> {
         let Some(llm) = self.llm.get() else {
             return Ok(Vec::new());
         };
@@ -266,6 +437,8 @@ impl FirstPromptTitleProvider {
     /// down.
     fn record_request(
         &self,
+        provider_id: &str,
+        max_tokens: u32,
         session_id: &str,
         message_seqs: &[u64],
         route_provider: &str,
@@ -284,12 +457,12 @@ impl FirstPromptTitleProvider {
             "content": [{ "type": "text", "text": input }],
         }]);
         let mut data = json!({
-            "titleProvider": TITLE_PROVIDER_ID,
+            "titleProvider": provider_id,
             "messageSeqs": message_seqs,
             "route": { "provider": route_provider, "model": route_model },
             "system": system,
             "messages": messages,
-            "maxTokens": self.config.max_output_tokens,
+            "maxTokens": max_tokens,
         });
         if let Some(effort) = reasoning_effort {
             data["reasoningEffort"] = Value::from(effort);
@@ -306,6 +479,7 @@ impl FirstPromptTitleProvider {
         input: &str,
         session_id: &str,
         reasoning_effort: Option<String>,
+        max_tokens: u32,
     ) -> Result<String, TitleCallFailure> {
         use dsh_core_agent_loop::{
             FinishReason as LoopFinish, ModelMessage, ModelRequest, ModelRoute, RequestHeader,
@@ -315,7 +489,7 @@ impl FirstPromptTitleProvider {
             provider: route.0.clone(),
             model: route.1.clone(),
             reasoning_effort,
-            max_tokens: Some(u64::from(self.config.max_output_tokens)),
+            max_tokens: Some(u64::from(max_tokens)),
         };
         let (_cancel_source, cancellation) = dsh_core_agent::CancelSource::new();
         let prepared = model
@@ -343,6 +517,7 @@ impl FirstPromptTitleProvider {
                 message(dsh_core::events::MessageRole::System, system),
                 message(dsh_core::events::MessageRole::User, input),
             ],
+            tool_history: None,
         };
         let mut stream = prepared
             .stream(request, cancellation)
@@ -365,10 +540,17 @@ impl FirstPromptTitleProvider {
         }
         match finish {
             Some(LoopFinish::Stop) | None => Ok(text),
-            Some(LoopFinish::MaxTokens) => Err("title output reached maxOutputTokens".into()),
+            Some(LoopFinish::MaxTokens { .. }) => Err(TitleCallFailure {
+                message: "title output reached maxOutputTokens".to_owned(),
+                ask_again: true,
+            }),
+            Some(LoopFinish::ToolCalls) => {
+                Err("title output must contain text only".into())
+            }
             // The oracle's `terminalFinish` rethrows the failure itself.
-            Some(LoopFinish::Error { failure } | LoopFinish::Aborted { failure }) => Err(failure.into()),
-            Some(_) => Err("title output must contain text only".into()),
+            Some(LoopFinish::Error { failure } | LoopFinish::Aborted { failure }) => {
+                Err(failure.into())
+            }
         }
     }
 
@@ -377,16 +559,14 @@ impl FirstPromptTitleProvider {
         request: &SessionTitleProviderRequest,
     ) -> Result<SessionTitleProviderResult, String> {
         request.signal.throw_if_aborted().map_err(|error| error.0)?;
-        let messages: Vec<FirstPromptUserMessage> = request
-            .messages
-            .iter()
-            .map(|message| FirstPromptUserMessage {
-                seq: message.seq,
-                text: message.text.clone(),
-            })
-            .collect();
-        let first = first_message(&messages).map_err(|error| error.0)?;
-        let input = frame_messages(std::slice::from_ref(first));
+        let strategy = (self.strategy)();
+        let max_tokens = strategy.max_output_tokens(&self.config);
+        let PreparedTitle { system, input, seqs } = prepare_title(
+            strategy,
+            &self.config,
+            &request.messages,
+            request.current_title.as_ref(),
+        )?;
         let input_bytes = input.len();
         if input_bytes > self.config.max_input_bytes {
             return Err(format!(
@@ -400,25 +580,35 @@ impl FirstPromptTitleProvider {
                 let route = request.route.clone().ok_or_else(|| {
                     "session-title-llm: no logged request route is available; configure provider and model together".to_owned()
                 })?;
-                (route.provider, route.model)
+                let stand_in = self.stand_in.get().and_then(|find| find(&route.provider));
+                stand_in.unwrap_or((route.provider, route.model))
             }
         };
-        let system = system_prompt(&self.config);
-        let seqs = message_seqs_of(first);
-        let efforts = title_efforts(&self.supported_efforts(&route).await?);
-        let session_id = request.session.id();
-        let record = |effort: Option<&str>| {
-            self.record_request(&session_id, &seqs, &route.0, &route.1, &system, &input, effort);
+        let efforts = self.title_efforts(&route).await?;
+        let attempts = title_attempts(&efforts, max_tokens, self.config.max_output_tokens);
+        let record = |attempt: &TitleAttempt| {
+            self.record_request(
+                strategy.provider_id(),
+                attempt.max_tokens,
+                &request.session.id(),
+                &seqs,
+                &route.0,
+                &route.1,
+                &system,
+                &input,
+                attempt.effort.as_deref(),
+            );
         };
 
         if let Some(model) = self.model.get().cloned() {
+            let session_id = request.session.id();
             let (route, system, input, session_id) = (&route, &system, &input, &session_id);
-            let answer = first_accepted(efforts, |effort| {
+            let answer = first_accepted(attempts, |attempt| {
                 let model = model.clone();
-                record(effort.as_deref());
+                record(&attempt);
                 async move {
                     request.signal.throw_if_aborted().map_err(|error| TitleCallFailure::from(error.0.as_str()))?;
-                    self.run_adapter(model, route, system, input, session_id, effort).await
+                    self.run_adapter(model, route, system, input, session_id, attempt.effort, attempt.max_tokens).await
                 }
             });
             let output = tokio::time::timeout(Duration::from_millis(self.config.timeout_ms), answer)
@@ -441,7 +631,7 @@ impl FirstPromptTitleProvider {
                 ),
             });
         }
-        record(efforts[0].as_deref());
+        record(&attempts[0]);
         request.signal.throw_if_aborted().map_err(|error| error.0)?;
         let resolved_key = self
             .api_keys
@@ -470,7 +660,7 @@ impl FirstPromptTitleProvider {
         );
         body.insert(
             "max_tokens".into(),
-            Value::from(self.config.max_output_tokens),
+            Value::from(max_tokens),
         );
         body.insert("stream_options".into(), json!({ "include_usage": true }));
 
@@ -551,11 +741,15 @@ impl FirstPromptTitleProvider {
 #[async_trait]
 impl SessionTitleProvider for FirstPromptTitleProvider {
     fn id(&self) -> &str {
-        TITLE_PROVIDER_ID
+        (self.strategy)().provider_id()
     }
 
     fn automatic(&self) -> SessionTitleAutomaticMode {
-        SessionTitleAutomaticMode::FirstPrompt
+        (self.strategy)().automatic()
+    }
+
+    fn enabled(&self) -> bool {
+        (self.strategy)() != TitleStrategy::Off
     }
 
     async fn generate(
@@ -612,6 +806,28 @@ fn flush_deferred_title_work(service: &Arc<SessionTitleService>, deferred: &Arc<
     });
 }
 
+/// The title of a chat with this log. Before one is written, it is the first
+/// words of the person, as the service's own fallback.
+pub fn title_of(events: &[EventEnvelope]) -> Option<String> {
+    let written = events.iter().rev().find(|event| event.kind == "session/title");
+    if let Some(title) = written.and_then(|event| event.data["title"].as_str()) {
+        return Some(title.to_owned());
+    }
+    let first = events.iter().find_map(|event| session_title_user_message_of(&title_event_of(event)))?;
+    let title = fallback_session_title(&first.text, FALLBACK_MAX_WORDS, FALLBACK_MAX_BYTES);
+    (!title.is_empty()).then_some(title)
+}
+
+/// Whether Claude wrote the title. It is written once then, also where titles
+/// follow the conversation: each request counts toward the person's plan.
+fn written_by_claude(title: &SessionTitleSnapshot) -> bool {
+    matches!(
+        &title.source,
+        SessionTitleSource::Provider { model: Some(model), .. }
+            if model.provider == crate::backend::claude_chats::PROVIDER
+    )
+}
+
 /// Drive the oracle's `session/event` title hooks for one live agent. The
 /// closure observes the committed session log: eligible human messages
 /// schedule generation and defer the deterministic fallback; each matching
@@ -633,7 +849,8 @@ fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
                         return;
                     }
                     let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
-                    if service.on_user_message(&session, event.seq.get()).is_none() {
+                    let stays = service.get(&session).is_some_and(|title| written_by_claude(&title));
+                    if stays || service.on_user_message(&session, event.seq.get()).is_none() {
                         tracing::debug!(
                             "session-title: user message at seq {} scheduled no automatic work",
                             event.seq.get()
@@ -707,6 +924,7 @@ pub struct TitlePlane {
     service: Arc<SessionTitleService>,
     model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
     llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
+    stand_in: Arc<std::sync::OnceLock<StandIn>>,
     _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
 }
 
@@ -727,6 +945,11 @@ impl TitlePlane {
     pub fn set_llm(&self, llm: Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>) {
         let _ = self.llm.set(llm);
     }
+
+    /// Lets `find` name another model for the chats of a provider.
+    pub fn set_stand_in(&self, find: impl Fn(&str) -> Option<(String, String)> + Send + Sync + 'static) {
+        let _ = self.stand_in.set(Box::new(find));
+    }
 }
 
 /// Install the complete session-title composition over the central
@@ -738,6 +961,7 @@ pub fn install_title_plane(
     projections: &SessionProjectionRuntime,
     registry: LiveAgentRegistry,
     api_keys: Arc<BackendModelApiKeyResolver>,
+    strategy: Arc<dyn Fn() -> TitleStrategy + Send + Sync>,
 ) -> Result<TitlePlane, String> {
     projections
         .register(title_projection_definition())
@@ -770,13 +994,16 @@ pub fn install_title_plane(
     .map_err(|error| error.0)?;
     let model_slot = Arc::new(std::sync::OnceLock::new());
     let llm_slot = Arc::new(std::sync::OnceLock::new());
+    let stand_in = Arc::new(std::sync::OnceLock::new());
     let registration = service
         .register(Arc::new(FirstPromptTitleProvider {
             registry: registry.clone(),
+            strategy,
             api_keys,
             config: provider_config,
             model: model_slot.clone(),
             llm: llm_slot.clone(),
+            stand_in: stand_in.clone(),
         }))
         .map_err(|error| error.0)?;
 
@@ -797,6 +1024,7 @@ pub fn install_title_plane(
         service,
         model: model_slot,
         llm: llm_slot,
+        stand_in,
         _registration: registration,
     })
 }
@@ -855,9 +1083,171 @@ mod tests {
             kind: kind.to_owned(),
             seq,
             time: 0,
-            data,
+            data: data.into(),
             surface_op: None,
         }
+    }
+
+    fn shipped_config() -> FirstPromptConfig {
+        resolve_config(&FirstPromptConfig {
+            target_words: TARGET_WORDS,
+            target_cjk_characters: TARGET_CJK_CHARACTERS,
+            max_input_bytes: MAX_INPUT_BYTES,
+            max_output_tokens: MAX_OUTPUT_TOKENS,
+            timeout_ms: TIMEOUT_MS,
+            provider: None,
+            model: None,
+        })
+        .expect("shipped config")
+    }
+
+    fn human(seq: u64, text: &str) -> dsh_session_session_title::units::u037c::SessionTitleUserMessage {
+        dsh_session_session_title::units::u037c::SessionTitleUserMessage {
+            seq,
+            text: text.to_owned(),
+        }
+    }
+
+    fn titled(title: &str, source: dsh_session_session_title::units::u037c::SessionTitleSource) -> SessionTitleSnapshot {
+        SessionTitleSnapshot {
+            title: title.to_owned(),
+            message_seqs: vec![1],
+            source,
+            event_seq: 5,
+            updated_at: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_title_is_asked_for_again_with_thinking_and_more_tokens() {
+        let efforts = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        let attempt = |effort: Option<&str>, max_tokens| TitleAttempt { effort: effort.map(str::to_owned), max_tokens };
+        assert_eq!(
+            title_attempts(&efforts(&["off", "low", "high"]), 64, 4096),
+            [attempt(Some("off"), 64), attempt(Some("low"), 4096)]
+        );
+        assert_eq!(title_attempts(&efforts(&["low", "high"]), 64, 4096), [attempt(Some("low"), 64), attempt(Some("low"), 4096)]);
+        assert_eq!(title_attempts(&[], 64, 4096), [attempt(None, 64), attempt(None, 4096)]);
+        assert_eq!(title_attempts(&efforts(&["low"]), 4096, 4096), [attempt(Some("low"), 4096)], "the same call is not made twice");
+    }
+
+    #[tokio::test]
+    async fn a_refused_or_cut_off_title_call_gives_way_to_the_next_one() {
+        let attempts = || title_attempts(&["off".to_owned(), "low".to_owned()], 64, 4096);
+        let failure = |message: &str| TitleCallFailure::from(dsh_core_agent_loop::Failure::new("PROVIDER", message));
+        // As GMI Cloud's answer arrives, without a status of its own.
+        let refused = || failure(r#"400: {"message":"The model or service ID does not exist."}"#);
+        let cut_off = || TitleCallFailure { message: "title output reached maxOutputTokens".to_owned(), ask_again: true };
+        assert!(refused().ask_again);
+        assert!(!failure("4000 tokens are left").ask_again);
+        assert!(!failure("503 status code (no body)").ask_again);
+        for first in [refused(), cut_off()] {
+            let asked = std::cell::RefCell::new(Vec::new());
+            let mut first = Some(first);
+            let title = first_accepted(attempts(), |attempt| {
+                asked.borrow_mut().push(attempt);
+                std::future::ready(first.take().map_or_else(|| Ok("Title".to_owned()), Err))
+            });
+            assert_eq!(title.await.unwrap(), "Title");
+            assert_eq!(asked.take(), attempts());
+        }
+        let mut calls = 0;
+        let failed = first_accepted(attempts(), |_| {
+            calls += 1;
+            std::future::ready(Err("offline".into()))
+        });
+        assert_eq!(failed.await.unwrap_err(), "offline (off, 64 tokens)");
+        assert_eq!(calls, 1, "asking differently does not help here");
+        let failed = first_accepted(attempts(), |_| std::future::ready(Err(cut_off())));
+        assert_eq!(
+            failed.await.unwrap_err(),
+            "title output reached maxOutputTokens (off, 64 tokens); then title output reached maxOutputTokens (low, 4096 tokens)"
+        );
+    }
+
+    /// The default profile keeps the first-prompt provider: the first human
+    /// message only, the shipped 4096-token ceiling, every prompt after the
+    /// first leaves the title alone.
+    #[test]
+    fn first_prompt_strategy_frames_only_the_first_message() {
+        let strategy = TitleStrategy::FirstPrompt;
+        assert_eq!(strategy.automatic(), SessionTitleAutomaticMode::FirstPrompt);
+        assert_eq!(strategy.provider_id(), "session-title-first-prompt-llm");
+        assert_eq!(strategy.max_output_tokens(&shipped_config()), 4096);
+        let prepared = prepare_title(
+            strategy,
+            &shipped_config(),
+            &[human(1, "Fix the login bug"), human(4, "Now add tests")],
+            None,
+        )
+        .expect("prepared");
+        assert_eq!(prepared.seqs, vec![1]);
+        assert_eq!(
+            prepared.input,
+            "Generate the session title from this JSON array of human messages:\n[{\"seq\":1,\"text\":\"Fix the login bug\"}]"
+        );
+        assert!(!prepared.system.contains("currentTitle"));
+    }
+
+    /// "Conversation-following titles" re-titles on every prompt from all
+    /// human messages, anchored on the provider title, under its 64-token cap.
+    #[test]
+    fn all_prompts_strategy_follows_the_conversation() {
+        use dsh_session_session_title::units::u037c::SessionTitleSource;
+        let strategy = TitleStrategy::AllPrompts;
+        assert_eq!(strategy.automatic(), SessionTitleAutomaticMode::AllPrompts);
+        assert_eq!(strategy.provider_id(), "session-title-all-prompts-llm");
+        assert_eq!(strategy.max_output_tokens(&shipped_config()), 64);
+        let messages = [human(1, "Fix the login bug"), human(4, "Now add tests")];
+        let provider_title = titled(
+            "Login bug fix",
+            SessionTitleSource::Provider {
+                provider: "session-title-all-prompts-llm".into(),
+                model: None,
+            },
+        );
+        let prepared = prepare_title(strategy, &shipped_config(), &messages, Some(&provider_title))
+            .expect("prepared");
+        assert_eq!(prepared.seqs, vec![1, 4]);
+        assert_eq!(
+            prepared.input,
+            "Update the session title from this JSON object:\n{\"currentTitle\":\"Login bug fix\",\"messages\":[{\"seq\":1,\"text\":\"Fix the login bug\"},{\"seq\":4,\"text\":\"Now add tests\"}]}"
+        );
+        assert!(prepared.system.contains("return it exactly unchanged"));
+
+        // The fallback title is no anchor: the model titles from scratch.
+        let fallback = titled("Fix the login", SessionTitleSource::Fallback);
+        let prepared = prepare_title(strategy, &shipped_config(), &messages, Some(&fallback))
+            .expect("prepared");
+        assert!(prepared.input.starts_with("Generate the session title from this JSON array"));
+        assert!(!prepared.system.contains("currentTitle"));
+    }
+
+    /// The profile manifest's bundle list selects the strategy.
+    #[test]
+    fn the_titles_bundle_selects_the_all_prompts_strategy() {
+        let dir = std::env::temp_dir().join(format!("dsh-title-strategy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("profile dir");
+        let write = |bundles: Value| {
+            std::fs::write(
+                dir.join("package.json"),
+                json!({"dsh": {"profile": {"bundles": bundles}}}).to_string(),
+            )
+            .expect("manifest");
+        };
+        write(json!(["@deepseek-ai/dsh-base"]));
+        assert_eq!(TitleStrategy::of_profile(&dir), TitleStrategy::FirstPrompt);
+        write(json!(["@deepseek-ai/dsh-base", TITLES_BUNDLE]));
+        assert_eq!(TitleStrategy::of_profile(&dir), TitleStrategy::AllPrompts);
+        let patch = |rows: &str| std::fs::write(dir.join("cordis.patch.yml"), rows).expect("patch");
+        patch("- insert:\n    - id: session-title-llm\n      name: '@deepseek-ai/dsh-session-title-first-prompt-llm'\n");
+        write(json!([]));
+        assert_eq!(TitleStrategy::of_profile(&dir), TitleStrategy::FirstPrompt);
+        // A plugin that titles chats itself turns the shipped row off.
+        patch("- insert:\n    - id: session-title-llm\n      name: '@deepseek-ai/dsh-session-title-first-prompt-llm'\n      disabled: true\n");
+        assert_eq!(TitleStrategy::of_profile(&dir), TitleStrategy::Off);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -980,6 +1370,118 @@ mod tests {
         }
     }
 
+    /// Stub whose mode and id follow a [`TitleStrategy`], as the shipped
+    /// provider's do; it titles every message it is given, with a model of the
+    /// named provider.
+    struct StrategyProvider(TitleStrategy, &'static str);
+
+    #[async_trait]
+    impl SessionTitleProvider for StrategyProvider {
+        fn id(&self) -> &str {
+            self.0.provider_id()
+        }
+
+        fn automatic(&self) -> SessionTitleAutomaticMode {
+            self.0.automatic()
+        }
+
+        async fn generate(
+            &self,
+            request: SessionTitleProviderRequest,
+        ) -> Result<SessionTitleProviderResult, String> {
+            Ok(SessionTitleProviderResult {
+                title: format!("Title over {} messages", request.messages.len()),
+                message_seqs: request.messages.iter().map(|message| message.seq).collect(),
+                model: Some(dsh_session_session_title::units::u037c::SessionTitleModelIdentity {
+                    provider: self.1.to_owned(),
+                    model: "small".to_owned(),
+                }),
+            })
+        }
+    }
+
+    /// Under the all-prompts strategy a later prompt re-titles the session
+    /// over every human message; a user rename still stops it.
+    #[tokio::test]
+    async fn all_prompts_strategy_retitles_on_a_later_prompt() {
+        let titles = titles_over_two_prompts("nvidia-nim").await;
+        assert_eq!(titles, ["Title over 1 messages", "Title over 2 messages"]);
+    }
+
+    #[tokio::test]
+    async fn a_title_from_claude_is_written_once() {
+        let titles = titles_over_two_prompts(crate::backend::claude_chats::PROVIDER).await;
+        assert_eq!(titles, ["Title over 1 messages"]);
+    }
+
+    /// The titles that a model of `provider` writes while the person sends two
+    /// messages and titles follow the conversation.
+    async fn titles_over_two_prompts(provider: &'static str) -> Vec<String> {
+        let registry = LiveAgentRegistry::new();
+        let service = SessionTitleService::new(
+            SessionTitleConfig {
+                fallback_max_words: FALLBACK_MAX_WORDS,
+                fallback_max_bytes: FALLBACK_MAX_BYTES,
+                max_title_bytes: MAX_TITLE_BYTES,
+            },
+            Arc::new(LiveTitleSessionStore::new(registry.clone())),
+            Arc::new(TracingTitleLogger),
+        )
+        .expect("service");
+        let _registration = service
+            .register(Arc::new(StrategyProvider(TitleStrategy::AllPrompts, provider)))
+            .expect("registration");
+        let agent = activate(&registry, "title-follows");
+        attach_title_driver(service.clone(), &agent);
+        let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent.clone()).into_facade();
+        let prompt = |id: &str, text: &str| {
+            agent
+                .append_surface_event(
+                    "user/message",
+                    json!({
+                        "id": id,
+                        "role": "user",
+                        "source": {"kind": "user"},
+                        "content": [{"type": "text", "text": text}],
+                    }),
+                    json!("append"),
+                    None,
+                )
+                .expect("user message");
+            agent
+                .append_event(
+                    "request/header",
+                    json!({"header":{"config":{"provider":"nvidia-nim","model":"nemotron"}},"reason":"initial"}),
+                )
+                .expect("request header");
+        };
+        let written = async || {
+            for _ in 0..100 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                let title = service.get(&session);
+                if title.is_some_and(|title| title.source != SessionTitleSource::Fallback) {
+                    return;
+                }
+            }
+            panic!("no title was written");
+        };
+
+        prompt("m1", "fix the flaky test in the parser");
+        written().await;
+        prompt("m2", "now port the parser to the new lexer");
+        tokio::time::sleep(TITLE_DEFER_LIMIT * 2).await;
+
+        let events = agent.events();
+        let titles = events.iter().filter(|event| {
+            event.kind == "session/title" && event.data["source"]["kind"] == "provider"
+        });
+        let titles = titles.map(|event| event.data["title"].as_str().unwrap().to_owned());
+        let titles = titles.collect();
+        service.rename(&session, "Pinned").expect("rename");
+        assert!(service.on_user_message(&session, 99).is_none());
+        titles
+    }
+
     fn activate(registry: &LiveAgentRegistry, id: &str) -> Arc<Agent> {
         let header = SessionHeader::new(SessionId::from(id), 0);
         let session = LiveSession::new(header, Vec::new()).expect("session");
@@ -1064,41 +1566,6 @@ mod tests {
         assert!(service.on_user_message(&session, 10).is_none());
     }
 
-    #[test]
-    fn a_title_is_asked_for_with_the_lowest_effort_and_then_with_thinking() {
-        let asked = |ids: &[&str]| title_efforts(&ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>());
-        let effort = |id: &str| Some(id.to_owned());
-        assert_eq!(asked(&["off", "low", "high"]), [effort("off"), effort("low")]);
-        assert_eq!(asked(&["low", "high"]), [effort("low")], "the same call is not made twice");
-        assert_eq!(asked(&["off"]), [effort("off")]);
-        assert_eq!(asked(&[]), [None]);
-    }
-
-    #[tokio::test]
-    async fn a_refused_title_call_gives_way_to_the_next_effort() {
-        let efforts = || vec![Some("off".to_owned()), Some("low".to_owned())];
-        let failure = |message: &str| TitleCallFailure::from(dsh_core_agent_loop::Failure::new("PROVIDER", message));
-        // As GMI Cloud's answer arrives, without a status of its own.
-        let refused = || failure(r#"400: {"message":"The model or service ID does not exist."}"#);
-        assert!(refused().refused);
-        assert!(!failure("4000 tokens are left").refused);
-        assert!(!failure("503 status code (no body)").refused);
-
-        let asked = std::cell::RefCell::new(Vec::new());
-        let title = first_accepted(efforts(), |effort| {
-            let answer = if effort.as_deref() == Some("off") { Err(refused()) } else { Ok("Title".to_owned()) };
-            asked.borrow_mut().push(effort);
-            std::future::ready(answer)
-        });
-        assert_eq!(title.await.unwrap(), "Title");
-        assert_eq!(asked.take(), efforts());
-
-        let failed = first_accepted(efforts(), |_| std::future::ready(Err("offline".into())));
-        assert_eq!(failed.await.unwrap_err(), "offline (off)", "another effort does not help here");
-        let failed = first_accepted(efforts(), |_| std::future::ready(Err(failure("400: no"))));
-        assert_eq!(failed.await.unwrap_err(), "400: no (off); then 400: no (low)");
-    }
-
     #[tokio::test]
     async fn fallback_lands_before_provider_generation() {
         let registry = LiveAgentRegistry::new();
@@ -1128,6 +1595,7 @@ mod tests {
                 None,
             )
             .expect("user message");
+        let before = title_of(&agent.events());
         let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
         let mut fallback = None;
         for _ in 0..100 {
@@ -1144,5 +1612,6 @@ mod tests {
         );
         // Oracle fallback caps: five whitespace-delimited words.
         assert_eq!(fallback.title, "alpha beta gamma delta epsilon");
+        assert_eq!(before, Some(fallback.title));
     }
 }

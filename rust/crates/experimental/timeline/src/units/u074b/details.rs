@@ -3,6 +3,8 @@
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{self, AnyElement, App, ElementId, Window, div, px};
+use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{
     ActiveTheme, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
     Styled, icon,
@@ -19,6 +21,10 @@ use super::report_details::{
 use super::status::{StatusTone, status_tone};
 use super::task_history::{ToggleAction, render_task_history};
 use crate::units::u053b::{Task, TimelineView, Tree, measure_all};
+use crate::units::u057c::style::tabular;
+
+/// `9em`: how narrow a number's card gets before the cards wrap.
+const METRIC_WIDTH: f32 = 117.0;
 
 pub type OpenDetailAction = Rc<dyn Fn(DetailTarget, &mut Window, &mut App)>;
 
@@ -68,20 +74,40 @@ fn tag(status: crate::units::u053b::TaskStatus, copy: TimelineCopy<'_>, cx: &App
         .into_any_element()
 }
 
-fn metric(label: String, value: String, cx: &App) -> AnyElement {
+/// One number of the task in its own card (`.timeline-task-metrics div`).
+fn metric(label: String, help: Option<AnyElement>, value: String, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     div()
         .flex()
         .flex_col()
-        .gap(px(2.0))
+        .flex_1()
+        .flex_basis(px(METRIC_WIDTH))
+        .min_w(px(METRIC_WIDTH))
+        .gap(px(6.0))
+        .p(px(12.0))
+        .rounded(px(radius::MD))
+        .border(px(0.5))
+        .border_color(p.alias_border_l1)
+        .bg(p.alias_bg_layer_1)
         .child(
             div()
-                .text_size(px(11.0))
-                .line_height(px(16.0))
+                .flex()
+                .items_center()
+                .gap(px(2.0))
+                .h(px(16.0))
+                .text_size(px(10.4))
                 .text_color(p.alias_label_secondary)
-                .child(label),
+                .child(div().min_w_0().child(label))
+                .children(help),
         )
-        .child(div().text_color(p.alias_label_primary).child(value))
+        .child(
+            tabular(div())
+                .text_size(px(14.3))
+                .line_height(px(19.3))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(value),
+        )
         .into_any_element()
 }
 
@@ -160,52 +186,40 @@ pub fn render_task_details(
         }
     }
 
+    let weight_help = div()
+        .id("timeline-weight-hint")
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(24.0))
+        .rounded(px(radius::MD))
+        .hover(move |button| button.bg(p.alias_interactive_bg_hover))
+        .child(icon("question-outline").size(14.0))
+        .child(hint("timeline-weight-hint", copy.t("weightHint"), Side::Top).max_width(320.0))
+        .into_any_element();
     let mut metrics = div()
         .flex()
         .flex_wrap()
-        .gap(px(16.0))
-        .mt(px(12.0))
+        .gap(px(8.0))
+        .my(px(16.0))
         .child(metric(
             copy.t("progress").to_owned(),
+            None,
             format!("{}%", format_progress(progress, decimals)),
             cx,
+        ))
+        .child(metric(
+            copy.t("durationWeight").to_owned(),
+            Some(weight_help),
+            format_weight(task.time_share),
+            cx,
         ));
-    metrics = metrics.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(2.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(copy.t("durationWeight"))
-                    .child(
-                        div()
-                            .id("timeline-weight-hint")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(24.0))
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .child(icon("question-outline").size(14.0)),
-                    ),
-            )
-            .child(
-                div()
-                    .text_color(p.alias_label_primary)
-                    .child(format_weight(task.time_share)),
-            )
-            .into_any_element(),
-    );
     if !group {
         metrics = metrics.child(metric(
             copy.t("completedUnits").to_owned(),
+            None,
             format!("{} / {}", task.done[0], task.done[1]),
             cx,
         ));
@@ -243,8 +257,7 @@ pub fn render_task_details(
         .gap(px(8.0))
         .pt(px(12.0))
         .border_t(px(0.5))
-        .border_color(p.alias_border_l1)
-        .bg(p.alias_bg_base);
+        .border_color(p.alias_border_l1);
     if let Some(editor) = slots.task_annotation_editor {
         footer = footer.child(editor);
     }

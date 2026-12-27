@@ -369,3 +369,62 @@ pub enum ScheduleDeleteResult {
 pub struct ScheduleDeleteInactiveResult {
     pub deleted: u64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_task_before_its_first_run_decodes_from_the_host_catalog() {
+        let entry: ScheduleCatalogEntry = serde_json::from_value(serde_json::json!({
+            "kind": "rrule",
+            "id": "schedule-1",
+            "title": "Monthly",
+            "prompt": "Say hello",
+            "rrule": "DTSTART;TZID=Asia/Calcutta:20261203T144200\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=2,-1;BYSETPOS=1",
+            "scheduledAt": "2027-01-02T09:12:00.000Z",
+            "target": {
+                "kind": "new_once",
+                "sessionId": "session-1",
+                "create": { "cwd": "/work" },
+            },
+            "involvedSessionIds": ["session-1"],
+            "status": "active",
+            "createdAt": "2026-12-03T08:12:13.621Z",
+            "updatedAt": "2026-12-03T08:12:13.621Z",
+        }))
+        .unwrap();
+        assert_eq!(entry.id(), "schedule-1");
+        assert_eq!(entry.title(), "Monthly");
+    }
+
+    #[test]
+    fn the_js_schedule_rows_answers_decode() {
+        // Captured from the desktop's JS `schedule` row after pausing a task.
+        let catalog: Vec<ScheduleCatalogEntry> = serde_json::from_value(serde_json::json!([{
+            "id": "schedule-6f540514-ad81-471f-b5df-31c2632df01c",
+            "kind": "every",
+            "title": "Probe every",
+            "prompt": "hello",
+            "everySeconds": 86400,
+            "scheduledAt": "2026-12-18T07:51:40.663Z",
+            "target": { "kind": "new_once", "sessionId": "session-00000000-0000-4000-8000-000000000001", "create": {} },
+            "involvedSessionIds": ["session-00000000-0000-4000-8000-000000000001"],
+            "status": "paused",
+            "createdAt": "2026-12-17T07:51:40.663Z",
+            "updatedAt": "2026-12-17T07:51:40.685Z",
+        }]))
+        .unwrap();
+        assert_eq!(catalog.len(), 1);
+        assert_eq!(catalog[0].status, CatalogStatus::Paused);
+        let page: ScheduleDeliveryHistoryPage = serde_json::from_value(serde_json::json!({
+            "id": "schedule-6f540514-ad81-471f-b5df-31c2632df01c",
+            "records": [],
+            "earlierRecordsUnavailable": false,
+            "earlierRecordsPruned": false,
+            "retention": { "days": 30, "records": 200 },
+        }))
+        .unwrap();
+        assert!(page.records.is_empty());
+    }
+}

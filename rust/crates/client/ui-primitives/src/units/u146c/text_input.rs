@@ -5,6 +5,7 @@
 
 use std::ops::Range;
 
+use dsh_ui_prelude::caret::{Caret, paint_caret, selection_color};
 use dsh_ui_prelude::composer::{Draft, Motion};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
@@ -36,6 +37,8 @@ pub enum TextInputEvent {
 pub struct TextInput {
     pub draft: Draft,
     pub placeholder: String,
+    /// Placeholder color; the tertiary label color unless set.
+    pub placeholder_color: Option<gpui::Rgba>,
     pub focus: FocusHandle,
     pub disabled: bool,
     /// Font size in px: 14 for `Input`, 13 for `SearchField` (their CSS).
@@ -43,6 +46,7 @@ pub struct TextInput {
     pub layout: Option<InputLayout>,
     pub selecting: bool,
     pub offset: Pixels,
+    caret: Caret,
     _focus_events: [gpui::Subscription; 2],
 }
 
@@ -63,11 +67,13 @@ impl TextInput {
             draft: Draft::new(&single_line(value)),
             focus,
             placeholder: String::new(),
+            placeholder_color: None,
             disabled: false,
             font_size,
             layout: None,
             selecting: false,
             offset: px(0.),
+            caret: Caret::default(),
             _focus_events: events,
         }
     }
@@ -132,7 +138,7 @@ impl TextInput {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        let mac = cfg!(target_os = "macos");
+        let mac = gpui::is_macos();
         let shortcut = if mac {
             mods.platform && !mods.control
         } else {
@@ -280,7 +286,10 @@ impl Element for TextInputElement {
         let text = single_line(&input.display_text());
         let style = window.text_style();
         let color = if empty {
-            cx.theme().palette.alias_label_tertiary.into()
+            input
+                .placeholder_color
+                .unwrap_or(cx.theme().palette.alias_label_tertiary)
+                .into()
         } else {
             style.color
         };
@@ -355,7 +364,7 @@ impl Element for TextInputElement {
         if focused {
             window.handle_input(&focus, ElementInputHandler::new(bounds, self.0.clone()), cx);
         }
-        let palette = cx.theme().palette;
+        let highlight = selection_color(cx.theme());
         let color = window.text_style().color;
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             if focused && !selection.is_empty() {
@@ -366,21 +375,20 @@ impl Element for TextInputElement {
                         point(a.min(b), bounds.top()),
                         size((b - a).abs(), bounds.size.height),
                     ),
-                    palette.alias_bg_document_selection,
+                    highlight,
                 ));
             }
             let _ = layout
                 .line
                 .paint(layout.origin, bounds.size.height, window, cx);
-            if focused && selection.is_empty() {
+            let active = focused && selection.is_empty() && window.is_window_active();
+            let shown = self.0.update(cx, |input, cx| {
+                let at = (input.draft.caret(), input.draft.text().len());
+                input.caret.blink(active, at, |input| &mut input.caret, cx)
+            });
+            if shown {
                 let x = layout.x(selection.start);
-                window.paint_quad(fill(
-                    Bounds::new(
-                        point(x, bounds.top() + px(2.)),
-                        size(px(1.), bounds.size.height - px(4.)),
-                    ),
-                    color,
-                ));
+                paint_caret(point(x, bounds.top()), bounds.size.height, color, window);
             }
         });
         self.0.update(cx, |input, _| {
@@ -482,6 +490,14 @@ impl EntityInputHandler for TextInput {
         layout.bounds.localize(&position)?;
         Some(self.draft.utf16_offset(layout.index(position)))
     }
+
+    fn select_range(&mut self, range: Range<usize>, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        let range = self.draft.range_from_utf16(range);
+        self.draft.select_to(range.start, false);
+        self.draft.select_to(range.end, true);
+        cx.notify();
+        true
+    }
 }
 
 impl Render for TextInput {
@@ -495,6 +511,7 @@ impl Render for TextInput {
             .flex_1()
             .min_w(px(0.))
             .h(px(22.))
+            .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .child(TextInputElement(cx.entity()))
     }

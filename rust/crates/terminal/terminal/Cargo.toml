@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
 dsh-fs-fs = { path = "../../fs/fs" }

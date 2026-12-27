@@ -12,29 +12,36 @@
 //! - [`AdapterStreamProvider`] and [`AdapterModelInfo`] run summaries and
 //!   capacity lookups through the composer's [`ModelAdapter`].
 //! - [`CompactionPreStepListener`] and [`CompactionRequestErrorListener`] are the
-//!   `agent/pre-step` pressure and `agent/request-error` overflow listeners.
+//!   `agent/pre-step` pressure and `agent/request-error` overflow listeners;
+//!   [`CompactionCutReplyListener`] sends a reply again that was cut for lack of room.
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
+
+pub use dsh_compaction_compaction_basic::units::u032a::{
+    CompactionTransactionResult, CompactionTrigger,
+};
+use dsh_session_session_persistence::SessionPersistenceRuntime;
+use tokio_util::sync::CancellationToken;
 
 use dsh_compaction_compaction_basic::units::u032a::{
     BasicCompactionConfig, BasicCompactionEngine, CancellationToken as CompactToken,
-    CompactionError, CompactionTransactionResult, CompactionTrigger, EpochHeader as CompactHeader,
+    CompactionError, ContentBlock as CompactBlock, EpochHeader as CompactHeader,
     FinishReason as CompactFinish, GenerateOptions, HarnessError, LlmStreamProvider,
     ManualCompactionError, ManualCompactionErrorCode, Message as CompactMessage, ModelContextInfo,
     ModelInfoProvider, Session as FacadeSession, SessionEvent as FacadeEvent,
     StreamChunk as CompactChunk, SummaryRoute, SurfaceOp, TokenMeasurement as CompactMeasurement,
     TokenMeter as CompactMeter, TokenNode, TokenUsage as CompactUsage,
-    ToolResultPruner as CompactPruner, resolve_target_policy,
+    ToolResultLimits, ToolResultPruner as CompactPruner, ToolResultShortener, resolve_target_policy,
 };
 use dsh_compaction_compaction_tool_result_pruner::units::u025a::{
     ShadowPriceData, ToolResultPruneConfig, ToolResultPruneSession, ToolResultPruner,
     ToolResultSurfaceEvent,
 };
 use dsh_core::events::EventEnvelope;
-use dsh_core_agent::{Agent, CancelSource, Cancellation};
+use dsh_core_agent::{Agent, CancelCause, CancelSource, Cancellation};
 use dsh_core_agent_loop::{
-    Failure, ModelAdapter, ModelMessage, ModelRequest, ModelRoute, PreStepDecision,
+    CutReplyHookInput, Failure, ModelAdapter, ModelMessage, ModelRequest, ModelRoute, PreStepDecision,
     PreStepHookInput, RequestErrorAction, RequestErrorHookInput, RequestHeader, StepPosition,
     StreamChunk, ToolDefinition,
 };
@@ -47,7 +54,7 @@ use dsh_prelude::futures::{StreamExt, stream};
 use dsh_prelude::serde_json::{self, Value, json};
 use dsh_prelude::tokio;
 
-use super::composer::{PreStepListener, PreStepNext, RequestErrorListener, RequestErrorNext};
+use super::composer::{CutReplyListener, PreStepListener, PreStepNext, RequestErrorListener, RequestErrorNext};
 
 /// Compaction configuration published by the `compaction-basic` plugin as the
 /// `compaction` service and consumed by the turn composition.
@@ -84,6 +91,16 @@ impl CompactionSettings {
 
     /// The engine bound to the Agent with session id `agent_id`, once the agent has resolved these settings.
     pub fn engine_for_agent(&self, agent_id: &str) -> Option<Arc<NativeCompaction>> {
+        self.find_engine(|agent| agent.id().as_str() == agent_id)
+    }
+
+    /// A replacement with the same id, or another preset's settings, must
+    /// never receive an operation meant for the original Agent generation.
+    pub fn engine_for_live_agent(&self, agent: &Arc<Agent>) -> Option<Arc<NativeCompaction>> {
+        self.find_engine(|candidate| Arc::ptr_eq(candidate, agent))
+    }
+
+    fn find_engine(&self, matches: impl Fn(&Arc<Agent>) -> bool) -> Option<Arc<NativeCompaction>> {
         let hosts: Vec<_> = self
             .hosts
             .lock()
@@ -93,8 +110,8 @@ impl CompactionSettings {
             .collect();
         hosts
             .into_iter()
-            .find(|host| host.agent.id().as_str() == agent_id)
-            .and_then(|host| host.current())
+            .filter(|host| !host.agent.is_disposed() && matches(&host.agent))
+            .find_map(|host| host.current_for(Some(self)))
     }
 
     /// Record the pruner policy once the pruner plugin mounts.
@@ -113,7 +130,10 @@ pub struct CompactionHost {
     agent: Arc<Agent>,
     model: Arc<dyn ModelAdapter>,
     fixed: Option<Arc<CompactionSettings>>,
+    persistence: Option<Weak<SessionPersistenceRuntime>>,
     presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
+    plugins: Option<super::js_hooks::JsLoopHooks>,
     cache: Mutex<
         Option<(
             Arc<CompactionSettings>,
@@ -130,18 +150,38 @@ impl CompactionHost {
         model: Arc<dyn ModelAdapter>,
         fixed: Option<Arc<CompactionSettings>>,
         presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+        image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
+    ) -> Arc<Self> {
+        Self::with_persistence(agent, model, fixed, None, presets, image_offload, None)
+    }
+
+    pub(super) fn with_persistence(
+        agent: Arc<Agent>,
+        model: Arc<dyn ModelAdapter>,
+        fixed: Option<Arc<CompactionSettings>>,
+        persistence: Option<Weak<SessionPersistenceRuntime>>,
+        presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+        image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
+        plugins: Option<super::js_hooks::JsLoopHooks>,
     ) -> Arc<Self> {
         Arc::new(Self {
             agent,
             model,
             fixed,
+            persistence,
             presets,
+            image_offload,
+            plugins,
             cache: Mutex::new(None),
         })
     }
 
     /// The engine for the currently mounted settings, or `None` when compaction is not mounted.
     pub fn current(self: &Arc<Self>) -> Option<Arc<NativeCompaction>> {
+        self.current_for(None)
+    }
+
+    fn current_for(self: &Arc<Self>, expected: Option<&CompactionSettings>) -> Option<Arc<NativeCompaction>> {
         let settings = self.fixed.clone().or_else(|| {
             let presets = self.presets.as_ref()?;
             let service = presets
@@ -149,6 +189,9 @@ impl CompactionHost {
                 .ok()??;
             service.downcast::<CompactionSettings>().ok()
         })?;
+        if expected.is_some_and(|expected| !std::ptr::eq(expected, settings.as_ref())) {
+            return None;
+        }
         settings.register_host(self);
         let prune = settings.prune();
         let mut cache = self.cache.lock().expect("compaction cache poisoned");
@@ -158,11 +201,18 @@ impl CompactionHost {
         {
             return Some(engine.clone());
         }
-        match NativeCompaction::new(
+        match NativeCompaction::with_persistence(
             self.agent.clone(),
             self.model.clone(),
             &settings.config,
+            self.persistence.clone(),
             prune,
+            Arc::new(super::image_offload::ImageOffloadSummaryRecovery {
+                agent: self.agent.clone(),
+                fixed: self.image_offload.clone(),
+                presets: self.presets.clone(),
+            }),
+            self.plugins.clone(),
         ) {
             Ok(engine) => {
                 *cache = Some((settings, prune, engine.clone()));
@@ -217,20 +267,30 @@ impl DurableSessionBridge {
         {
             session.set_request_header(header);
         }
+        let projector = agent.clone();
+        session.set_message_projector(Arc::new(move |event: &FacadeEvent| {
+            let seq = usize::try_from(event.seq).ok()?;
+            let live = projector.session();
+            let durable = live.events_from(seq, 1).into_iter().next()?;
+            if durable.seq.get() as i64 != event.seq {
+                return None;
+            }
+            live.derive_event_message(&durable).ok()
+        }));
         let reader = agent.clone();
         session.set_event_sync(Arc::new(move |from| {
-            reader.events().iter().skip(from).map(to_facade_event).collect()
+            reader.events_from(from).iter().map(to_facade_event).collect()
         }));
         let writer = agent.clone();
         session.set_event_sink(Arc::new(move |event: &FacadeEvent| {
             let committed = match &event.surface_op {
                 Some(op) => writer.append_surface_event(
                     &event.event_type,
-                    event.data.clone(),
+                    event.data.clone().into(),
                     serde_json::to_value(op).map_err(|error| error.to_string())?,
                     (!event.source_event_seqs.is_empty()).then(|| json!(event.source_event_seqs)),
                 ),
-                None => writer.append_event(&event.event_type, event.data.clone()),
+                None => writer.append_event(&event.event_type, event.data.clone().into()),
             }
             .map_err(|error| error.to_string())?;
             Ok(committed.seq.get() as i64)
@@ -258,8 +318,15 @@ impl CompactMeter for AgentTokenMeter {
         session: &FacadeSession,
         header: Option<&CompactHeader>,
     ) -> CompactMeasurement {
+        let id = session.id();
+        let mut meter = self.meter.lock().expect("token meter poisoned");
+        // A log shorter than what the meter has read is another log.
+        let first = match meter.consumed_events(&id) {
+            consumed if consumed as i64 <= session.seq() => consumed,
+            _ => 0,
+        };
         let events: Vec<TokenMeterEvent> = session
-            .events()
+            .events_from(first)
             .into_iter()
             .map(|event| {
                 let time = event
@@ -271,7 +338,7 @@ impl CompactMeter for AgentTokenMeter {
                     kind: event.event_type,
                     seq: event.seq as u64,
                     time,
-                    data: event.data,
+                    data: event.data.into(),
                     surface_op: event
                         .surface_op
                         .and_then(|op| serde_json::to_value(op).ok()),
@@ -284,11 +351,7 @@ impl CompactMeter for AgentTokenMeter {
         let meter_header = header
             .and_then(|header| serde_json::to_value(header).ok())
             .and_then(|value| serde_json::from_value::<MeterHeader>(value).ok());
-        let measured = self.meter.lock().expect("token meter poisoned").measure(
-            &session.id(),
-            &events,
-            meter_header.as_ref(),
-        );
+        let measured = meter.measure_tail(&id, first, &events, meter_header.as_ref());
         match measured {
             Ok(measurement) => CompactMeasurement {
                 total_tokens: measurement.total_tokens.ceil() as u64,
@@ -328,11 +391,16 @@ impl CompactMeter for AgentTokenMeter {
 pub struct SignalSlot(Arc<Mutex<Option<Cancellation>>>);
 
 impl SignalSlot {
-    fn set(&self, signal: Cancellation) {
-        *self.0.lock().expect("signal slot poisoned") = Some(signal);
+    fn enter(&self, signal: Cancellation) -> Result<OperationGuard, ManualFailure> {
+        let mut active = self.0.lock().expect("signal slot poisoned");
+        if active.is_some() {
+            return Err(ManualFailure::expected(ManualCompactionErrorCode::Busy, "compaction is already active"));
+        }
+        *active = Some(signal);
+        Ok(OperationGuard(self.clone()))
     }
 
-    fn get(&self) -> Cancellation {
+    pub(super) fn get(&self) -> Cancellation {
         self.0
             .lock()
             .expect("signal slot poisoned")
@@ -341,12 +409,32 @@ impl SignalSlot {
     }
 }
 
+// Protect the provider signal from concurrent calls without holding a mutex
+// across model work, cancellation or the writer barrier.
+struct OperationGuard(SignalSlot);
+
+impl Drop for OperationGuard {
+    fn drop(&mut self) {
+        let SignalSlot(slot) = &self.0;
+        slot.lock().expect("signal slot poisoned").take();
+    }
+}
+
 fn failure_value(failure: &Failure) -> Value {
-    json!({ "code": failure.code, "message": failure.message })
+    let mut value = json!({ "code": failure.code, "message": failure.message });
+    if let Some(count) = failure.provider.offload_images {
+        value["offloadImages"] = json!(count);
+    }
+    if let Some(thrown) = &failure.provider.thrown {
+        value["thrown"] = json!(thrown);
+    }
+    value
 }
 
 fn harness_error(failure: &Failure) -> HarnessError {
-    HarnessError::new(failure.message.clone(), failure.code.clone())
+    let mut error = HarnessError::new(failure.message.clone(), failure.code.clone());
+    error.offload_images = failure.provider.offload_images;
+    error
 }
 
 /// One-shot summarization stream over the composer's [`ModelAdapter`].
@@ -394,7 +482,9 @@ impl LlmStreamProvider for AdapterStreamProvider {
     fn stream(&self, options: GenerateOptions) -> BoxStream<'static, CompactChunk> {
         let model = self.model.clone();
         let session_id = self.agent.id();
+        let tool_history = super::tool_history(&self.agent).unwrap_or_default();
         let signal = self.signal.get();
+        let stop = signal.clone();
         let route = ModelRoute {
             provider: options.provider.clone(),
             model: options.model.clone(),
@@ -451,6 +541,7 @@ impl LlmStreamProvider for AdapterStreamProvider {
                     tools,
                 },
                 messages,
+                tool_history,
             };
             match prepared.stream(request, signal) {
                 Ok(chunks) => chunks
@@ -468,6 +559,7 @@ impl LlmStreamProvider for AdapterStreamProvider {
             }
         })
         .flatten()
+        .take_until(async move { stop.cancelled().await })
         .boxed()
     }
 }
@@ -492,14 +584,15 @@ impl ModelInfoProvider for AdapterModelInfo {
             reasoning_effort: None,
             max_tokens: None,
         };
-        let prepared = self
-            .model
-            .prepare(&route, &self.signal.get())
-            .await
-            .map_err(|failure| harness_error(&failure))?;
+        let signal = self.signal.get();
+        let prepared = tokio::select! {
+            biased;
+            _ = signal.cancelled() => return Err(HarnessError::cancelled("compaction was cancelled")),
+            result = self.model.prepare(&route, &signal) => result.map_err(|failure| harness_error(&failure))?,
+        };
         Ok(ModelContextInfo {
             context_window: prepared.context_window(),
-            default_max_tokens: None,
+            default_max_tokens: prepared.route().max_tokens,
         })
     }
 }
@@ -523,7 +616,7 @@ impl ToolResultPruneSession for PruneFacade<'_> {
         let message = self.0.derive_event_message(&event)?;
         Some(ToolResultSurfaceEvent {
             seq,
-            data: event.data,
+            data: event.data.into(),
             message: convert(&message)?,
         })
     }
@@ -572,10 +665,28 @@ impl CompactPruner for NativePruner {
     }
 }
 
+impl ToolResultShortener for NativePruner {
+    fn shorten(
+        &self,
+        content: &[CompactBlock],
+        limits: &ToolResultLimits,
+    ) -> Option<Vec<CompactBlock>> {
+        let pruner = ToolResultPruner::new(ToolResultPruneConfig {
+            threshold_chars: Some(limits.threshold_chars as f64),
+            head_chars: Some(limits.head_chars as f64),
+            tail_chars: Some(limits.tail_chars as f64),
+        })
+        .ok()?;
+        let blocks: Vec<_> = convert(&content)?;
+        convert(&pruner.prune_content(&blocks).ok()??)
+    }
+}
+
 #[derive(Default)]
 struct OverflowState {
     retries: u64,
-    /// Event count when the counter last changed; a later assistant message resets it.
+    /// Event count when the counter last changed; a later assistant message or
+    /// the end of the turn resets it.
     marked_len: usize,
 }
 
@@ -583,6 +694,7 @@ struct OverflowState {
 pub struct NativeCompaction {
     agent: Arc<Agent>,
     engine: BasicCompactionEngine,
+    persistence: Option<Weak<SessionPersistenceRuntime>>,
     signal: SignalSlot,
     overflow: Mutex<OverflowState>,
     warned_targets: Mutex<HashSet<String>>,
@@ -595,8 +707,25 @@ impl NativeCompaction {
         model: Arc<dyn ModelAdapter>,
         config: &BasicCompactionConfig,
         prune: Option<ToolResultPruneConfig>,
+        recovery: Arc<dyn dsh_compaction_compaction_basic::units::u032a::SummaryRecovery>,
+    ) -> Result<Arc<Self>, String> {
+        Self::with_persistence(agent, model, config, None, prune, recovery, None)
+    }
+
+    fn with_persistence(
+        agent: Arc<Agent>,
+        model: Arc<dyn ModelAdapter>,
+        config: &BasicCompactionConfig,
+        persistence: Option<Weak<SessionPersistenceRuntime>>,
+        prune: Option<ToolResultPruneConfig>,
+        recovery: Arc<dyn dsh_compaction_compaction_basic::units::u032a::SummaryRecovery>,
+        plugins: Option<super::js_hooks::JsLoopHooks>,
     ) -> Result<Arc<Self>, String> {
         let signal = SignalSlot::default();
+        let recovery = match plugins {
+            Some(hooks) => Arc::new(super::js_hooks::SummaryErrorHook { first: recovery, hooks, signal: signal.clone() }),
+            None => recovery,
+        };
         let meter = Arc::new(AgentTokenMeter::default());
         let llm = Arc::new(AdapterStreamProvider {
             model: model.clone(),
@@ -615,15 +744,19 @@ impl NativeCompaction {
             None::<SummaryRoute>,
         )
         .map_err(|error| error.to_string())?;
+        engine.set_summary_recovery(recovery);
         if let Some(prune) = prune {
-            engine.set_tool_result_pruner(Arc::new(NativePruner {
+            let pruner = Arc::new(NativePruner {
                 pruner: ToolResultPruner::new(prune)?,
                 meter,
-            }));
+            });
+            engine.set_tool_result_pruner(pruner.clone());
+            engine.set_tool_result_shortener(pruner);
         }
         Ok(Arc::new(Self {
             agent,
             engine,
+            persistence,
             signal,
             overflow: Mutex::new(OverflowState::default()),
             warned_targets: Mutex::new(HashSet::new()),
@@ -635,38 +768,63 @@ impl NativeCompaction {
         self.engine.config.auto
     }
 
-    fn token(signal: &Cancellation) -> (CompactToken, tokio::task::JoinHandle<()>) {
-        let token = CompactToken::default();
-        let watcher = {
-            let token = token.clone();
-            let signal = signal.clone();
-            tokio::spawn(async move {
-                signal.cancelled().await;
-                token.cancel();
+    async fn run(
+        &self,
+        trigger: CompactionTrigger,
+        signal: &Cancellation,
+    ) -> Result<Option<CompactionTransactionResult>, String> {
+        self.execute(Operation::Automatic(trigger), Some(signal), CancellationToken::new())
+            .await
+            .map_err(|error| match error {
+                ManualFailure::Expected(error) => error.message,
+                ManualFailure::Unexpected(message) => message,
             })
-        };
-        (token, watcher)
     }
 
-    async fn run(&self, trigger: CompactionTrigger, signal: &Cancellation) -> Result<bool, String> {
-        self.signal.set(signal.clone());
-        let session = DurableSessionBridge::open(&self.agent);
-        let (token, watcher) = Self::token(signal);
-        let result = self
-            .engine
-            .compact_if_needed(&session, trigger, token)
-            .await;
-        watcher.abort();
-        if let Some(error) = session.take_sink_error() {
-            return Err(format!("durable session write failed: {error}"));
+    /// Overflow retries used since the last answer or turn end, or `None` when
+    /// no model is routed or its limit is reached.
+    fn overflow_retries(&self) -> Option<u64> {
+        let config = self
+            .agent
+            .request_header()
+            .and_then(|value| serde_json::from_value::<CompactHeader>(value).ok())?
+            .config;
+        if config.provider.is_empty() || config.model.is_empty() {
+            return None;
         }
-        result
-            .map(|result| result.is_some())
-            .map_err(|error| error.to_string())
+        let policy = resolve_target_policy(
+            &self.engine.config,
+            &dsh_compaction_compaction_basic::units::u032a::RouteTarget {
+                provider: config.provider,
+                model: config.model,
+            },
+        );
+        let mut state = self.overflow.lock().expect("overflow poisoned");
+        if self
+            .agent
+            .events_from(state.marked_len)
+            .iter()
+            .any(|event| matches!(event.kind.as_str(), "assistant/message" | "turn/end"))
+        {
+            state.retries = 0;
+        }
+        (state.retries < policy.max_overflow_retries).then_some(state.retries)
+    }
+
+    fn count_overflow_retry(&self, retries: u64) {
+        let mut state = self.overflow.lock().expect("overflow poisoned");
+        state.retries = retries + 1;
+        state.marked_len = self.agent.event_count();
     }
 }
 
-/// Why a manual compaction did not complete.
+enum Operation {
+    Automatic(CompactionTrigger),
+    Region(i64, i64),
+    Manual(Option<String>),
+}
+
+/// Why a compaction did not complete.
 #[derive(Debug)]
 pub enum ManualFailure {
     /// An expected, human-presentable failure.
@@ -675,57 +833,172 @@ pub enum ManualFailure {
     Unexpected(String),
 }
 
+impl ManualFailure {
+    fn expected(code: ManualCompactionErrorCode, message: impl Into<String>) -> Self {
+        Self::Expected(ManualCompactionError::new(code, message))
+    }
+
+    fn cancelled() -> Self {
+        Self::expected(ManualCompactionErrorCode::Cancelled, "compaction was cancelled")
+    }
+}
+
+/// An admitted operation. Dropping it before its first poll releases the
+/// phase without writing a start marker.
+pub type ManualWork = dsh_prelude::futures::future::BoxFuture<
+    'static,
+    Result<Option<CompactionTransactionResult>, ManualFailure>,
+>;
+
 impl NativeCompaction {
-    /// Force one useful idle-session compaction (the `/compact` command).
-    /// `cancel` is the command request's signal.
-    pub async fn compact_now(
+    /// The command adapter accepts both admission and execution failures
+    /// through its future. The worker uses `reserve_manual` directly.
+    pub fn compact_now(
         self: &Arc<Self>,
-        command_id: String,
-        cancel: tokio_util::sync::CancellationToken,
-    ) -> Result<Option<CompactionTransactionResult>, ManualFailure> {
-        let this = self.clone();
-        let outcome = self
-            .agent
-            .run_maintenance(move |agent_signal| async move {
-                this.signal.set(agent_signal.clone());
-                let session = DurableSessionBridge::open(&this.agent);
-                let (token, watcher) = Self::token(&agent_signal);
-                let external = {
-                    let token = token.clone();
-                    tokio::spawn(async move {
-                        cancel.cancelled().await;
-                        token.cancel();
-                    })
-                };
-                let result = this
-                    .engine
-                    .compact_now(
-                        &session,
-                        token,
-                        Some(command_id),
-                        None::<fn() -> std::future::Ready<Result<(), HarnessError>>>,
-                    )
-                    .await;
-                watcher.abort();
-                external.abort();
-                (result, session.take_sink_error())
-            })
-            .await;
-        match outcome {
-            Err(error) => Err(ManualFailure::Expected(ManualCompactionError::new(
+        command_id: impl Into<Option<String>>,
+        cancel: CancellationToken,
+    ) -> ManualWork {
+        match self.reserve_manual(command_id, cancel) {
+            Ok(work) => work,
+            Err(error) => Box::pin(std::future::ready(Err(error))),
+        }
+    }
+
+    /// Reserve before returning to the caller. An unpolled future releases the
+    /// reservation without touching the log. Once started, the task owns the
+    /// guard even if the transport drops its reply during cancellation.
+    pub fn reserve_manual(
+        self: &Arc<Self>,
+        command_id: impl Into<Option<String>>,
+        cancel: CancellationToken,
+    ) -> Result<ManualWork, ManualFailure> {
+        if cancel.is_cancelled() || self.agent.is_disposed() {
+            return Err(ManualFailure::cancelled());
+        }
+        let maintenance = self.agent.begin_maintenance().map_err(|error| {
+            ManualFailure::expected(
                 ManualCompactionErrorCode::Busy,
-                format!(
-                    "manual compaction requires an idle agent with no waking queued work: {error}"
-                ),
-            ))),
-            Ok((_, Some(error))) => Err(ManualFailure::Expected(ManualCompactionError::new(
+                format!("manual compaction requires an idle agent with no waking queued work: {error}"),
+            )
+        })?;
+        let this = self.clone();
+        let operation = Operation::Manual(command_id.into());
+        Ok(Box::pin(async move {
+            let runtime = tokio::runtime::Handle::try_current()
+                .map_err(|error| ManualFailure::Unexpected(error.to_string()))?;
+            runtime.spawn(async move {
+                let signal = maintenance.signal();
+                let result = this.execute(operation, Some(&signal), cancel).await;
+                drop(maintenance);
+                result
+            }).await.map_err(|error| ManualFailure::Unexpected(error.to_string()))?
+        }))
+    }
+
+    /// Apply the registered pressure or overflow policy and return its durable
+    /// transaction (not a boolean), or `None` when no replacement was needed.
+    pub async fn compact_if_needed(
+        &self,
+        trigger: CompactionTrigger,
+        cancel: CancellationToken,
+    ) -> Result<Option<CompactionTransactionResult>, ManualFailure> {
+        self.execute(Operation::Automatic(trigger), None, cancel).await
+    }
+
+    /// The basic engine validates the positional range and current turn.
+    pub async fn compact_region(
+        &self,
+        start: i64,
+        end: i64,
+        cancel: CancellationToken,
+    ) -> Result<CompactionTransactionResult, ManualFailure> {
+        self.execute(Operation::Region(start, end), None, cancel).await?
+            .ok_or_else(|| ManualFailure::Unexpected("missing compaction transaction".into()))
+    }
+
+    async fn execute(
+        &self,
+        operation: Operation,
+        phase: Option<&Cancellation>,
+        cancel: CancellationToken,
+    ) -> Result<Option<CompactionTransactionResult>, ManualFailure> {
+        if cancel.is_cancelled()
+            || self.agent.is_disposed()
+            || phase.is_some_and(|s| s.cause().is_some())
+        {
+            return Err(ManualFailure::cancelled());
+        }
+        let (source, signal) = CancelSource::new();
+        let _guard = self.signal.enter(signal)?;
+        let session = DurableSessionBridge::open(&self.agent);
+        let stop = CompactToken::default();
+        let transaction = async {
+            match operation {
+                Operation::Automatic(trigger) => {
+                    self.engine.compact_if_needed(&session, trigger, stop.clone()).await
+                }
+                Operation::Region(start, end) => {
+                    self.engine.compact_region(start, end, &session, Some(stop.clone())).await.map(Some)
+                }
+                Operation::Manual(command_id) => {
+                    let live = self.agent.session();
+                    let flush = self.persistence.clone().map(|owner| move || {
+                        let live = live.clone();
+                        let owner = owner.clone();
+                        async move {
+                            let runtime = owner.upgrade().ok_or_else(|| HarnessError::plain("session host closed"))?;
+                            if !runtime.materialized_session(&live.id())
+                                .is_some_and(|current| current.object_id() == live.object_id())
+                            {
+                                return Err(HarnessError::plain("compaction session was replaced"));
+                            }
+                            runtime.flush_session(&live).await.map(|_| ())
+                                .map_err(|error| HarnessError::plain(error.to_string()))
+                        }
+                    });
+                    self.engine.compact_now(&session, stop.clone(), command_id, flush).await
+                }
+            }
+        };
+        // Never drop the transaction at cancellation: the engine must append
+        // its closing marker and run the manual checkpoint even after failure.
+        tokio::pin!(transaction);
+        let interrupted = async {
+            match phase {
+                Some(signal) => signal.cancelled().await,
+                None => std::future::pending::<CancelCause>().await,
+            }
+        };
+        let result = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => {
+                source.cancel(CancelCause::User);
+                stop.cancel();
+                transaction.await
+            }
+            cause = interrupted => {
+                source.cancel(cause);
+                stop.cancel();
+                transaction.await
+            }
+            result = &mut transaction => result,
+        };
+        if source.is_cancelled()
+            || cancel.is_cancelled()
+            || phase.is_some_and(|s| s.cause().is_some())
+        {
+            return Err(ManualFailure::cancelled());
+        }
+        if let Some(error) = session.take_sink_error() {
+            return Err(ManualFailure::expected(
                 ManualCompactionErrorCode::Persistence,
                 format!("durable session write failed: {error}"),
-            ))),
-            Ok((Ok(result), None)) => Ok(result),
-            Ok((Err(CompactionError::Manual(error)), None)) => Err(ManualFailure::Expected(error)),
-            Ok((Err(error), None)) => Err(ManualFailure::Unexpected(error.to_string())),
+            ));
         }
+        result.map_err(|error| match error {
+            CompactionError::Manual(error) => ManualFailure::Expected(error),
+            error => ManualFailure::Unexpected(error.to_string()),
+        })
     }
 }
 
@@ -746,11 +1019,17 @@ impl PreStepListener for CompactionPreStepListener {
                 .run(CompactionTrigger::Pressure, &input.signal)
                 .await
         {
+            // A policy that does not suit the model fails at every step: say it once.
+            let policy = message.contains("compaction-basic:") || message.contains("BasicCompactionConfig:");
             let mut warned = compaction.warned_targets.lock().expect("warned poisoned");
-            if !message.contains("no context capacity") || warned.insert(message.clone()) {
+            if !policy || warned.insert(message.clone()) {
                 warn(format!(
                     "step compaction failed: {message}; continuing the turn"
                 ));
+            }
+            drop(warned);
+            if let Some(pause) = compaction.engine.pressure_pause(&DurableSessionBridge::open(&compaction.agent)) {
+                warn(pause);
             }
         }
         next.run().await
@@ -774,37 +1053,9 @@ impl RequestErrorListener for CompactionRequestErrorListener {
         if input.failure.code != CONTEXT_WINDOW_EXCEEDED_CODE || input.signal.cause().is_some() {
             return next.run().await;
         }
-        let events = this.agent.events();
-        let header = this
-            .agent
-            .request_header()
-            .and_then(|value| serde_json::from_value::<CompactHeader>(value).ok());
-        let Some(header) =
-            header.filter(|h| !h.config.provider.is_empty() && !h.config.model.is_empty())
-        else {
+        let Some(retries) = this.overflow_retries() else {
             return next.run().await;
         };
-        let policy = resolve_target_policy(
-            &this.engine.config,
-            &dsh_compaction_compaction_basic::units::u032a::RouteTarget {
-                provider: header.config.provider.clone(),
-                model: header.config.model.clone(),
-            },
-        );
-        let retries = {
-            let mut state = this.overflow.lock().expect("overflow poisoned");
-            if events
-                .iter()
-                .skip(state.marked_len)
-                .any(|event| event.kind == "assistant/message")
-            {
-                state.retries = 0;
-            }
-            state.retries
-        };
-        if retries >= policy.max_overflow_retries {
-            return next.run().await;
-        }
         let generation_before = FacadeGeneration::of(&this.agent);
         let outcome = this
             .run(CompactionTrigger::ContextOverflow, &input.signal)
@@ -812,9 +1063,7 @@ impl RequestErrorListener for CompactionRequestErrorListener {
         let progressed = FacadeGeneration::of(&this.agent) > generation_before;
         let cancelled = input.signal.cause().is_some();
         let retry = |this: &Arc<NativeCompaction>| {
-            let mut state = this.overflow.lock().expect("overflow poisoned");
-            state.retries = retries + 1;
-            state.marked_len = this.agent.events().len();
+            this.count_overflow_retry(retries);
             Ok(Some(RequestErrorAction::Retry))
         };
         match outcome {
@@ -837,6 +1086,35 @@ impl RequestErrorListener for CompactionRequestErrorListener {
             }
             Ok(_) if cancelled || !progressed => next.run().await,
             Ok(_) => retry(this),
+        }
+    }
+}
+
+/// Compacts and sends the request again when the reply was cut because its
+/// output limit had been lowered to the room left in the context window.
+pub struct CompactionCutReplyListener(pub Arc<CompactionHost>);
+
+#[async_trait]
+impl CutReplyListener for CompactionCutReplyListener {
+    async fn resend(&self, input: &CutReplyHookInput) -> bool {
+        let Some(this) = self.0.current().filter(|compaction| compaction.auto()) else {
+            return false;
+        };
+        if input.signal.cause().is_some() {
+            return false;
+        }
+        let Some(retries) = this.overflow_retries() else { return false };
+        if !this.engine.has_compactable_range(&DurableSessionBridge::open(&this.agent)) {
+            return false;
+        }
+        this.count_overflow_retry(retries);
+        true
+    }
+
+    async fn before_resend(&self, input: &CutReplyHookInput) {
+        let Some(this) = self.0.current() else { return };
+        if let Err(message) = this.run(CompactionTrigger::ContextOverflow, &input.signal).await {
+            warn(format!("context-overflow compaction failed: {message}; sending the request again"));
         }
     }
 }

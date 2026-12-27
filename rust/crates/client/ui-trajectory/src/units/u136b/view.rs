@@ -17,12 +17,16 @@ use dsh_client_ui_primitives::units::u133c::{
 };
 use dsh_ui_prelude::gpui::{
     AnyElement, App, ClickEvent, ClipboardItem, Context, CursorStyle, Div, Entity, EventEmitter,
-    FocusHandle, Focusable, FontWeight, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ParentElement, Render, ScrollHandle, SharedString, Styled, Subscription, Timer,
-    Window, div, point, prelude::*, px,
+    FocusHandle, Focusable, FontWeight, Global, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Render, Rgba, ScrollHandle, SharedString, Styled, Subscription,
+    Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px,
 };
 use dsh_ui_prelude::serde_json::{self, Value as JsonValue};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
+use dsh_ui_prelude::{
+    ActiveTheme, FocusRing,
+    components::{self, hairline},
+    icon,
+};
 
 use crate::units::u132a::{
     CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps, TrajectoryLocale,
@@ -46,12 +50,44 @@ use super::model::{
     section_label, state_of, status_label, throughput, total_time, ttft, usage_from_assistant,
 };
 
+/// Markdown renderer the host supplies in place of the shared document
+/// renderer, for text at the inspector's 13px size.
+pub struct TrajectoryMarkdown(pub std::rc::Rc<dyn Fn(&str, TrajectoryText, &App) -> AnyElement>);
+
+/// Where the inspector shows a Markdown text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrajectoryText {
+    /// In its own tab.
+    Full,
+    /// In a section of the Summary tab, with tighter paragraphs.
+    Preview,
+    /// The thinking quoted above an assistant's reply.
+    Thinking,
+}
+
+impl Global for TrajectoryMarkdown {}
+
 /// External one-shot selection/focus request. A new generation repeats the
 /// request for the same record, replacing the oracle's object-identity check.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct RecordTarget {
     pub generation: u64,
     pub index: u32,
+}
+
+/// What a host asks the inspector to open.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum InspectTarget {
+    /// The record of one tool call, by its call id.
+    Call(String),
+    /// One model request of the conversation.
+    Request { turn: u64, step: u64 },
+}
+
+impl From<&str> for InspectTarget {
+    fn from(call_id: &str) -> Self {
+        Self::Call(call_id.to_owned())
+    }
 }
 
 /// Host-owned immutable inputs of the ledger. This is the native equivalent
@@ -73,11 +109,13 @@ pub struct TrajectoryTableSnapshot {
     pub collapsed_turns: BTreeSet<u32>,
     pub collapsed_assistants: BTreeSet<String>,
     pub collapsed_tools: BTreeSet<String>,
-    pub inspect_call_id: Option<String>,
+    pub inspect_target: Option<InspectTarget>,
     /// Facade for `watchToolResult`: the host publishes the currently watched
     /// raw values by result seq. Unlike a callback, this keeps the native view
     /// declarative and lets a session projection own subscription lifetime.
     pub live_results: BTreeMap<u64, JsonValue>,
+    /// Space kept free at the end of both scrollers for a floating composer.
+    pub bottom_clearance: f32,
     /// Default wrapping preference owned by the host's string-wrapping store.
     pub string_wrapping_default: bool,
 }
@@ -114,6 +152,7 @@ pub struct TrajectoryTable {
     selected_record_id: Option<String>,
     selected_request: Option<String>,
     active_tab: DetailTab,
+    hovered_tab: Option<DetailTab>,
     tab_history: Vec<DetailTab>,
     code_wrapping_on_open: bool,
     thinking_disclosure: Option<(String, bool)>,
@@ -122,12 +161,18 @@ pub struct TrajectoryTable {
     details_drag: Option<DetailsResizeDrag>,
     table_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
+    /// Scroll positions of the Summary tab's sections, by label.
+    section_scrolls: BTreeMap<&'static str, ScrollHandle>,
+    /// Content and visible heights of those sections, as last laid out.
+    section_heights: BTreeMap<&'static str, (f32, f32)>,
+    /// Width of the ledger and the inspector together, as last laid out.
+    split_width: f32,
     follows_tail: bool,
     scroll_initialized: bool,
     pending_scroll_record_id: Option<String>,
     applied_record_selection: Option<u64>,
     applied_record_focus: Option<u64>,
-    applied_inspect_call_id: Option<String>,
+    applied_inspect: Option<InspectTarget>,
     older_requested: bool,
     copy_notice: Option<(&'static str, String)>,
     copy_generation: u64,
@@ -137,6 +182,23 @@ pub struct TrajectoryTable {
     json_tree_lru: VecDeque<String>,
     string_wrapping_default: Arc<AtomicBool>,
     string_wrapping_snapshot: bool,
+}
+
+/// Where an inspector shows a JSON tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum JsonSlot {
+    /// The whole body of a tab.
+    Tab,
+    /// The end of a section of the summary.
+    Preview,
+    /// One of several parts.
+    Block,
+}
+
+impl JsonSlot {
+    fn of(preview: bool) -> Self {
+        if preview { Self::Preview } else { Self::Tab }
+    }
 }
 
 struct JsonTreeCacheEntry {
@@ -163,6 +225,7 @@ impl TrajectoryTable {
             selected_record_id: None,
             selected_request: None,
             active_tab: DetailTab::Overview,
+            hovered_tab: None,
             tab_history: vec![DetailTab::Overview],
             code_wrapping_on_open: false,
             thinking_disclosure: None,
@@ -171,12 +234,15 @@ impl TrajectoryTable {
             details_drag: None,
             table_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
+            section_scrolls: BTreeMap::new(),
+            section_heights: BTreeMap::new(),
+            split_width: 0.0,
             follows_tail: true,
             scroll_initialized: false,
             pending_scroll_record_id: None,
             applied_record_selection: None,
             applied_record_focus: None,
-            applied_inspect_call_id: None,
+            applied_inspect: None,
             older_requested: false,
             copy_notice: None,
             copy_generation: 0,
@@ -270,20 +336,13 @@ impl TrajectoryTable {
                     .map(|record| trajectory_record_id(&record.cell));
             }
         }
-        if let Some(call_id) = self.snapshot.inspect_call_id.clone() {
-            if self.applied_inspect_call_id.as_deref() != Some(call_id.as_str()) {
-                if let Some(target) = flatten_records(&self.snapshot.turns)
-                    .into_iter()
-                    .find(|record| record.cell.call_id.as_deref() == Some(call_id.as_str()))
-                {
-                    self.applied_inspect_call_id = Some(call_id);
-                    self.open_record_summary(&target, cx);
-                    self.pending_scroll_record_id = Some(trajectory_record_id(&target.cell));
-                    cx.emit(TrajectoryTableEvent::InspectApplied);
-                }
+        if let Some(target) = self.snapshot.inspect_target.clone() {
+            if self.applied_inspect.as_ref() != Some(&target) && self.open_target(&target, cx) {
+                self.applied_inspect = Some(target);
+                cx.emit(TrajectoryTableEvent::InspectApplied);
             }
         } else {
-            self.applied_inspect_call_id = None;
+            self.applied_inspect = None;
         }
         self.apply_pending_scroll();
         cx.notify();
@@ -426,6 +485,45 @@ impl TrajectoryTable {
         }
         self.emit_selected_index(cx);
         cx.notify();
+    }
+
+    /// Select what an inspect request names; false while it is not loaded yet.
+    fn open_target(&mut self, target: &InspectTarget, cx: &mut Context<Self>) -> bool {
+        let records = flatten_records(&self.snapshot.turns);
+        match target {
+            InspectTarget::Call(call_id) => {
+                let Some(target) = records
+                    .into_iter()
+                    .find(|record| record.cell.call_id.as_deref() == Some(call_id.as_str()))
+                else {
+                    return false;
+                };
+                self.open_record_summary(&target, cx);
+                self.pending_scroll_record_id = Some(trajectory_record_id(&target.cell));
+            }
+            InspectTarget::Request { turn, step } => {
+                let Some(request) = self.snapshot.request_numbers.iter().find(|request| {
+                    request.purpose == super::model::RequestPurpose::Assistant
+                        && request.turn.map(u64::from) == Some(*turn)
+                        && u64::from(request.step) == *step
+                }) else {
+                    return false;
+                };
+                let (identity, turn, seq) = (request_identity(request), request.turn, request.seq);
+                if let Some(turn) = turn
+                    && self.snapshot.collapsed_turns.contains(&turn)
+                {
+                    cx.emit(TrajectoryTableEvent::ToggleTurn(turn));
+                }
+                self.select_request(identity, DetailTab::Overview, cx);
+                self.pending_scroll_record_id = records
+                    .iter()
+                    .filter(|record| record.turn == turn)
+                    .find(|record| seq.is_none() || record.cell.source_seq >= seq)
+                    .map(|record| trajectory_record_id(&record.cell));
+            }
+        }
+        true
     }
 
     fn select_request(&mut self, identity: String, tab: DetailTab, cx: &mut Context<Self>) {
@@ -605,7 +703,9 @@ impl TrajectoryTable {
         self.copy_generation = self.copy_generation.wrapping_add(1);
         let generation = self.copy_generation;
         cx.spawn(async move |view, cx| {
-            Timer::after(Duration::from_millis(1_500)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(1_500))
+                .await;
             let _ = view.update(cx, |this, cx| {
                 if this.copy_generation == generation {
                     this.copy_notice = None;
@@ -679,7 +779,7 @@ impl TrajectoryTable {
         value: &JsonValue,
         label: String,
         collapsed_string_lines: usize,
-        fill_parent: bool,
+        slot: JsonSlot,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = key.into();
@@ -697,7 +797,7 @@ impl TrajectoryTable {
             let tree = entity.into_any_element();
             return div()
                 .min_w_0()
-                .when(fill_parent, |element| element.min_h_full())
+                .when(slot == JsonSlot::Tab, |element| element.min_h_full())
                 .child(tree)
                 .into_any_element();
         }
@@ -721,6 +821,7 @@ impl TrajectoryTable {
         let wrapping_setter = self.string_wrapping_default.clone();
         let mut options = JsonTreeOptions::new(value.clone(), label, labels);
         options.collapsed_string_lines = collapsed_string_lines;
+        options.preview = slot == JsonSlot::Preview;
         options.string_wrapping = Some(StringWrapping {
             label: translator.text("record.wrapLines"),
             get_default: Arc::new(move || wrapping_default.load(Ordering::Relaxed)),
@@ -749,7 +850,7 @@ impl TrajectoryTable {
         let tree = entity.into_any_element();
         div()
             .min_w_0()
-            .when(fill_parent, |element| element.min_h_full())
+            .when(slot == JsonSlot::Tab, |element| element.min_h_full())
             .child(tree)
             .into_any_element()
     }
@@ -978,16 +1079,46 @@ fn state_dot(state: RecordState, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn markdown_element(text: &str, _compact: bool, t: Translator, cx: &App) -> AnyElement {
-    let labels = MarkdownLabels {
-        code: MarkdownCodeLabels {
-            copy_label: t.text("copy"),
-            copied_label: t.text("copied"),
-        },
-        footnotes: t.text("markdown.footnotes"),
+fn markdown_element(text: &str, preview: bool, t: Translator, cx: &App) -> AnyElement {
+    div()
+        .map(|frame| {
+            if preview {
+                frame.pt(px(2.0)).px(px(14.0)).pb(px(8.0))
+            } else {
+                frame.p(px(14.0))
+            }
+        })
+        .child(markdown_body(text, preview, t, cx))
+        .into_any_element()
+}
+
+/// Rendered Markdown without the panel's own padding.
+fn markdown_body(text: &str, preview: bool, t: Translator, cx: &App) -> AnyElement {
+    let rendered = if let Some(host) = cx.try_global::<TrajectoryMarkdown>() {
+        let size = if preview {
+            TrajectoryText::Preview
+        } else {
+            TrajectoryText::Full
+        };
+        (host.0)(text, size, cx)
+    } else {
+        let labels = MarkdownLabels {
+            code: MarkdownCodeLabels {
+                copy_label: t.text("copy"),
+                copied_label: t.text("copied"),
+            },
+            footnotes: t.text("markdown.footnotes"),
+        };
+        let mut context =
+            MarkdownRenderContext::new(false, labels, MarkdownDelegate::default());
+        render_document(&parse_markdown(text), &mut context, cx)
     };
-    let mut context = MarkdownRenderContext::new(false, labels, MarkdownDelegate::default());
-    render_document(&parse_markdown(text), &mut context, cx)
+    div()
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_primary)
+        .child(rendered)
+        .into_any_element()
 }
 
 fn json_text(value: &JsonValue) -> String {
@@ -1035,26 +1166,20 @@ fn json_fingerprint(value: &JsonValue) -> u64 {
 }
 
 fn payload_pre(text: &str, error: bool, preview: bool, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
     let theme = cx.theme();
+    let p = theme.palette;
     div()
-        .px(px(8.0))
-        .py(px(6.0))
-        .rounded(px(4.0))
-        .border(px(0.5))
-        .border_color(if error {
-            p.alias_state_error_primary
-        } else {
-            p.alias_border_l1
+        .map(|payload| {
+            if preview {
+                payload.pt(px(2.0)).px(px(14.0))
+            } else {
+                payload.p(px(14.0))
+            }
         })
-        .bg(if error {
-            p.alias_bg_mask_1
-        } else {
-            p.alias_bg_layer_2
-        })
+        .bg(p.alias_markdown_code_block)
         .font_family(theme.typography.code_family.clone())
-        .text_size(px(11.0))
-        .line_height(px(if preview { 15.0 } else { 16.0 }))
+        .text_size(px(12.0))
+        .line_height(px(19.0))
         .text_color(if error {
             p.alias_state_error_primary
         } else {
@@ -1065,64 +1190,132 @@ fn payload_pre(text: &str, error: bool, preview: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn no_payload(text: String, cx: &App) -> AnyElement {
+/// One text block of a tool's result.
+fn result_text(text: &str, error: bool, cx: &App) -> Div {
+    let theme = cx.theme();
     div()
-        .px(px(8.0))
-        .py(px(8.0))
+        .font_family(theme.typography.code_family.clone())
         .text_size(px(12.0))
+        .line_height(px(19.0))
+        .text_color(if error {
+            theme.palette.alias_state_error_primary
+        } else {
+            theme.palette.alias_label_primary
+        })
+        .whitespace_normal()
+        .child(text.to_string())
+}
+
+/// [`no_payload`] in a section of the summary.
+fn preview_note(text: String, cx: &App) -> AnyElement {
+    div()
+        .pt(px(2.0))
+        .px(px(14.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
         .text_color(cx.theme().palette.alias_label_tertiary)
         .child(text)
         .into_any_element()
 }
 
-fn fact_rows(rows: Vec<(String, String, bool)>, cx: &App) -> AnyElement {
+/// [`no_payload`] in a section of the result tab.
+fn section_note(text: String, cx: &App) -> AnyElement {
+    div()
+        .pt(px(2.0))
+        .px(px(14.0))
+        .pb(px(8.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(text)
+        .into_any_element()
+}
+
+/// Facts in a section of the summary.
+fn preview_facts(rows: AnyElement) -> AnyElement {
+    div().pt(px(2.0)).child(rows).into_any_element()
+}
+
+fn no_payload(text: String, cx: &App) -> AnyElement {
+    div()
+        .px(px(14.0))
+        .py(px(18.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(text)
+        .into_any_element()
+}
+
+/// One label and value of an inspector list. Labels that break a total down
+/// are indented.
+fn fact_row(label: String, detail: bool, value: impl IntoElement, cx: &App) -> Div {
     let p = cx.theme().palette;
-    let mut list = div()
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .min_h(px(22.0))
+        .px(px(14.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_primary)
+        .child(
+            div()
+                .flex_none()
+                .w(px(94.0))
+                .when(detail, |label| label.pl(px(12.0)))
+                .text_color(p.alias_label_tertiary)
+                .child(label),
+        )
+        .child(div().flex_1().min_w_0().child(value))
+}
+
+/// A value of [`fact_row`] that ends in an ellipsis.
+fn fact_text(value: String, error: bool, cx: &App) -> Div {
+    div()
+        .w_full()
+        .truncate()
+        .when(error, |value| {
+            value.text_color(cx.theme().palette.alias_state_error_primary)
+        })
+        .child(value)
+}
+
+fn fact_rows(rows: Vec<(String, String, bool)>, t: Translator, cx: &App) -> AnyElement {
+    let details = [
+        "usage.cached",
+        "usage.cacheCreated",
+        "usage.other",
+        "usage.reasoning",
+        "usage.content",
+    ]
+    .map(|key| t.text(key));
+    div()
         .flex()
         .flex_col()
-        .px(px(12.0))
-        .py(px(8.0))
-        .gap(px(6.0));
-    for (label, value, error) in rows {
-        list = list.child(
-            div()
-                .flex()
-                .items_start()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .flex_none()
-                        .w(px(112.0))
-                        .text_size(px(11.0))
-                        .line_height(px(16.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(label),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(12.0))
-                        .line_height(px(16.0))
-                        .text_color(if error {
-                            p.alias_state_error_primary
-                        } else {
-                            p.alias_label_primary
-                        })
-                        .child(value),
-                ),
-        );
-    }
-    list.into_any_element()
+        .children(rows.into_iter().map(|(label, value, error)| {
+            let detail = details.contains(&label);
+            fact_row(label, detail, fact_text(value, error, cx), cx)
+        }))
+        .into_any_element()
+}
+
+/// A list that fills its own tab.
+fn fact_panel(rows: AnyElement) -> AnyElement {
+    div().py(px(8.0)).child(rows).into_any_element()
 }
 
 fn section_header(label: String, cx: &App) -> AnyElement {
     div()
         .flex()
-        .items_center()
-        .h(px(30.0))
-        .px(px(12.0))
-        .text_size(px(11.0))
+        .flex_none()
+        .items_end()
+        .h(px(24.0))
+        .pl(px(14.0))
+        .pb(px(3.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
         .font_weight(FontWeight::MEDIUM)
         .text_color(cx.theme().palette.alias_label_secondary)
         .child(label)
@@ -1136,48 +1329,87 @@ fn block_label(index: usize, block_type: &str, t: Translator) -> String {
     )
 }
 
-fn source_blocks(blocks: &[TrajectorySourceBlock], t: Translator, cx: &App) -> AnyElement {
+/// The raw blocks of a record. A block that belongs to a tool call carries a
+/// heading that opens the call's summary.
+fn source_blocks(
+    blocks: &[TrajectorySourceBlock],
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
     let p = cx.theme().palette;
-    let theme = cx.theme();
-    let mut out = div().flex().flex_col().gap(px(8.0)).p(px(12.0));
-    for (index, block) in blocks.iter().enumerate() {
-        out = out.child(
+    let code_family = cx.theme().typography.code_family.clone();
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(14.0))
+        .px(px(14.0))
+        .py(px(12.0))
+        .font_family(code_family)
+        .children(blocks.iter().enumerate().map(|(index, block)| {
+            let heading = div()
+                .id(("source-block", index))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(3.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_label_tertiary)
+                .child(block_label(index, &block.block_type, t));
+            let heading = match block.call_id.clone() {
+                Some(call_id) => {
+                    let group = SharedString::from(format!("source-block-{index}"));
+                    heading
+                        .group(group.clone())
+                        .cursor_pointer()
+                        .child(hover_chevron(group, 11.0, cx))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_call_summary(&call_id, cx);
+                            cx.stop_propagation();
+                        }))
+                }
+                None => heading,
+            };
             div()
                 .flex()
                 .flex_col()
-                .rounded(px(4.0))
-                .border(px(0.5))
-                .border_color(p.alias_border_l1)
+                .gap(px(3.0))
+                .child(div().flex().child(heading))
                 .child(
                     div()
-                        .px(px(8.0))
-                        .py(px(4.0))
-                        .border_b(px(0.5))
-                        .border_color(p.alias_border_l1)
-                        .text_size(px(10.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(block_label(index, &block.block_type, t)),
-                )
-                .child(
-                    div()
-                        .px(px(8.0))
-                        .py(px(6.0))
-                        .font_family(theme.typography.code_family.clone())
-                        .text_size(px(11.0))
-                        .line_height(px(16.0))
+                        .text_size(px(12.0))
+                        .line_height(px(19.0))
                         .whitespace_normal()
                         .text_color(p.alias_label_primary)
                         .child(block.content.clone()),
-                ),
-        );
-    }
-    out.into_any_element()
+                )
+        }))
+        .into_any_element()
 }
 
-fn usage_rows(usage: Option<&TrajectoryUsage>, t: Translator, cx: &App) -> AnyElement {
-    let Some(usage) = usage else {
-        return no_payload(t.text("usage.notReported"), cx);
-    };
+/// One part of the Usage tab.
+fn usage_group(heading: String, usage: Option<&TrajectoryUsage>, t: Translator, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .pt(px(4.0))
+                .px(px(14.0))
+                .pb(px(1.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().palette.alias_label_secondary)
+                .child(heading),
+        )
+        .child(match usage {
+            Some(usage) => usage_rows(usage, t, cx),
+            None => no_payload(t.text("usage.notReported"), cx),
+        })
+}
+
+fn usage_rows(usage: &TrajectoryUsage, t: Translator, cx: &App) -> AnyElement {
     let mut rows = Vec::new();
     let total_input = input_total(usage);
     if let Some(total) = total_input {
@@ -1232,7 +1464,7 @@ fn usage_rows(usage: Option<&TrajectoryUsage>, t: Translator, cx: &App) -> AnyEl
             false,
         ));
     }
-    fact_rows(rows, cx)
+    fact_rows(rows, t, cx)
 }
 
 fn format_number(value: f64) -> String {
@@ -1375,6 +1607,17 @@ fn request_timing_rows(
     ]
 }
 
+/// Where a payload is shown, which sets its padding.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PayloadSlot {
+    /// Its own tab.
+    Tab,
+    /// A section of the result tab.
+    Section,
+    /// A section of the summary.
+    Preview,
+}
+
 fn record_payload(
     table: &mut TrajectoryTable,
     record: &TableRecord,
@@ -1383,20 +1626,39 @@ fn record_payload(
     t: Translator,
     cx: &mut Context<TrajectoryTable>,
 ) -> AnyElement {
+    let slot = if preview {
+        PayloadSlot::Preview
+    } else {
+        PayloadSlot::Tab
+    };
+    record_payload_in(table, record, direction, slot, t, cx)
+}
+
+fn record_payload_in(
+    table: &mut TrajectoryTable,
+    record: &TableRecord,
+    direction: &'static str,
+    slot: PayloadSlot,
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
+    let preview = slot == PayloadSlot::Preview;
     let value = if direction == "input" {
         record.cell.input_detail.as_deref()
     } else {
         record.cell.output_detail.as_deref()
     };
     let Some(value) = value.filter(|value| !value.is_empty()) else {
-        return no_payload(
-            if direction == "input" {
-                t.text("record.noPayload")
-            } else {
-                t.text("record.noResult")
-            },
-            cx,
-        );
+        let text = if direction == "input" {
+            t.text("record.noPayload")
+        } else {
+            t.text("record.noResult")
+        };
+        return match slot {
+            PayloadSlot::Tab => no_payload(text, cx),
+            PayloadSlot::Section => section_note(text, cx),
+            PayloadSlot::Preview => preview_note(text, cx),
+        };
     };
     let error = direction == "output" && record.cell.is_error;
     let json = (!error).then(|| parse_json_container(value)).flatten();
@@ -1417,7 +1679,11 @@ fn record_payload(
                 json,
                 t.text("record.resultJson"),
                 if preview { 3 } else { 12 },
-                !preview,
+                match slot {
+                    PayloadSlot::Tab => JsonSlot::Tab,
+                    PayloadSlot::Section => JsonSlot::Block,
+                    PayloadSlot::Preview => JsonSlot::Preview,
+                },
                 cx,
             );
         }
@@ -1429,7 +1695,11 @@ fn record_payload(
                 .any(|block| block.attachment.is_some() || !block.content.is_empty())
         })
     {
-        let mut out = div().flex().flex_col().gap(px(6.0)).p(px(12.0));
+        let mut out = div().flex().flex_col().map(|blocks| match slot {
+            PayloadSlot::Tab => blocks.gap(px(10.0)).p(px(14.0)),
+            PayloadSlot::Section => blocks.gap(px(10.0)).pt(px(2.0)).px(px(14.0)).pb(px(8.0)),
+            PayloadSlot::Preview => blocks.gap(px(6.0)).pt(px(2.0)).px(px(14.0)),
+        });
         if error
             && !value.is_empty()
             && !record.cell.output_blocks.as_ref().is_some_and(|blocks| {
@@ -1438,12 +1708,12 @@ fn record_payload(
                     .any(|block| block.block_type == "text" && !block.content.is_empty())
             })
         {
-            out = out.child(payload_pre(value, true, preview, cx));
+            out = out.child(result_text(value, true, cx));
         }
         if let Some(blocks) = &record.cell.output_blocks {
             for block in blocks {
                 if !block.content.is_empty() {
-                    out = out.child(payload_pre(&block.content, error, preview, cx));
+                    out = out.child(result_text(&block.content, error, cx));
                 }
             }
         }
@@ -1456,7 +1726,7 @@ fn record_payload(
         ))
         || (direction == "output" && record.cell.kind == TrajectoryCellKind::Message);
     if markdown && !error {
-        return markdown_element(value, false, t, cx);
+        return markdown_element(value, preview, t, cx);
     }
     if let Some(json) = &json {
         let key = format!(
@@ -1472,7 +1742,11 @@ fn record_payload(
                 "record.outputJson"
             }),
             if preview { 3 } else { 12 },
-            !preview,
+            match slot {
+                PayloadSlot::Tab => JsonSlot::Tab,
+                PayloadSlot::Section => JsonSlot::Block,
+                PayloadSlot::Preview => JsonSlot::Preview,
+            },
             cx,
         );
     }
@@ -1495,26 +1769,44 @@ fn record_schema(
         return no_payload(t.text("record.schemaUnavailable"), cx);
     };
     if let Some(schema) = parse_tool_schema(raw) {
-        let mut out = div().flex().flex_col().gap(px(10.0)).p(px(12.0));
+        let p = cx.theme().palette;
+        let mut out = div().flex().flex_col();
         out = out.child(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(3.0))
+                .gap(px(2.0))
+                .pt(px(if preview { 2.0 } else { 12.0 }))
+                .px(px(14.0))
+                .pb(px(6.0))
                 .child(
                     div()
+                        .font_family(cx.theme().typography.code_family.clone())
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(cx.theme().palette.alias_label_primary)
+                        .text_color(p.alias_label_primary)
                         .child(schema.name.clone()),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
-                        .text_color(cx.theme().palette.alias_label_secondary)
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_secondary)
                         .child(schema.description.clone()),
                 ),
         );
-        out = out.child(section_header(t.text("record.parameters"), cx));
+        out = out.child(
+            div()
+                .pt(px(4.0))
+                .px(px(14.0))
+                .pb(px(2.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.alias_label_tertiary)
+                .child(t.text("record.parameters")),
+        );
         let parameters = JsonValue::Object(schema.parameters);
         let key = format!(
             "json:schema:{}:{preview}",
@@ -1528,7 +1820,7 @@ fn record_schema(
                 &[("name", schema.name.as_str())],
             ),
             if preview { 3 } else { 12 },
-            false,
+            JsonSlot::of(preview),
             cx,
         ));
         return out.into_any_element();
@@ -1565,7 +1857,7 @@ fn program_output(
                 &json,
                 t.text("record.outputJson"),
                 if preview { 3 } else { 12 },
-                false,
+                JsonSlot::Block,
                 cx,
             );
         }
@@ -1573,41 +1865,17 @@ fn program_output(
     payload_pre(output, record.cell.is_error, false, cx)
 }
 
-fn system_prompt_parts(value: Option<&JsonValue>) -> (Option<String>, Option<String>) {
-    let Some(value) = value else {
-        return (None, None);
-    };
-    let system = value
-        .get("system")
-        .and_then(JsonValue::as_str)
-        .map(str::to_string);
-    let tools = value.get("tools").map(json_text);
-    (system, tools)
-}
-
-fn prompt_diff_element(
-    before: &JsonValue,
-    after: &JsonValue,
-    t: Translator,
-    cx: &App,
-) -> AnyElement {
-    let (before_system, before_tools) = system_prompt_parts(Some(before));
-    let (after_system, after_tools) = system_prompt_parts(Some(after));
-    let mut out = div().flex().flex_col().gap(px(14.0)).p(px(12.0));
-    let add_section = |title: String, before_text: String, after_text: String, out: Div| -> Div {
-        let lines = prompt_diff_lines(&before_text, &after_text);
-        if lines.is_empty() {
-            return out;
-        }
-        let p = cx.theme().palette;
-        let mut pre = div()
-            .flex()
-            .flex_col()
-            .px(px(8.0))
-            .py(px(6.0))
-            .rounded(px(4.0))
-            .bg(p.alias_bg_layer_2);
-        for line in lines {
+/// Line diff of two texts.
+fn prompt_diff_element(before: &str, after: &str, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .flex_col()
+        .font_family(cx.theme().typography.code_family.clone())
+        .text_size(px(11.0))
+        .line_height(px(17.0))
+        .bg(p.alias_bg_layer_1)
+        .children(prompt_diff_lines(before, after).into_iter().map(|line| {
             let (color, bg) = match line.kind {
                 model::PromptDiffLineKind::Added => {
                     (p.alias_code_diff_added, Some(p.alias_file_diff_added_bg))
@@ -1616,45 +1884,191 @@ fn prompt_diff_element(
                     p.alias_code_diff_deleted,
                     Some(p.alias_file_diff_deleted_bg),
                 ),
-                model::PromptDiffLineKind::Meta => (p.alias_label_caption, None),
+                model::PromptDiffLineKind::Meta => {
+                    (p.alias_label_caption, Some(p.alias_bg_module_platform))
+                }
                 model::PromptDiffLineKind::Context => (p.alias_label_secondary, None),
             };
-            let mut row = div().text_color(color).whitespace_normal();
-            if let Some(bg) = bg {
-                row = row.bg(bg);
-            }
-            pre = pre.child(row.child(if line.text.is_empty() {
-                " ".to_string()
-            } else {
-                line.text
-            }));
-        }
-        out.child(
+            div()
+                .px(px(6.0))
+                .text_color(color)
+                .when_some(bg, |row, bg| row.bg(bg))
+                .child(if line.text.is_empty() {
+                    " ".to_owned()
+                } else {
+                    line.text
+                })
+        }))
+        .into_any_element()
+}
+
+/// Wrapper shared by the Update and per-source prompt views.
+fn prompt_view() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .pt(px(10.0))
+        .pb(px(16.0))
+        .gap(px(18.0))
+}
+
+fn prompt_group_body() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .px(px(14.0))
+        .gap(px(14.0))
+}
+
+/// One titled group of the Update view.
+fn prompt_update_group(title: String, body: AnyElement, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .gap(px(8.0))
+        .child(
+            div()
+                .px(px(14.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().palette.alias_label_secondary)
+                .child(title),
+        )
+        .child(body)
+}
+
+fn prompt_caption(text: String, cx: &App) -> Div {
+    div()
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(text)
+}
+
+/// One source of a per-source prompt view: its name above the text the model read.
+fn prompt_source(
+    name: &str,
+    label: Option<String>,
+    notices: &[String],
+    text: &str,
+    t: Translator,
+    cx: &App,
+) -> Div {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .gap(px(6.0))
+        .child(
             div()
                 .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .child(div().font_weight(FontWeight::MEDIUM).child(title))
-                .child(pre),
+                .flex_wrap()
+                .items_baseline()
+                .min_w_0()
+                .gap_x(px(8.0))
+                .gap_y(px(2.0))
+                .child(
+                    div()
+                        .min_w_0()
+                        .font_family(cx.theme().typography.code_family.clone())
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_caption)
+                        .child(name.to_owned()),
+                )
+                .children(label.map(|label| prompt_caption(label, cx))),
         )
-    };
-    if before_system != after_system {
-        out = add_section(
-            t.text("record.systemPrompt"),
-            before_system.clone().unwrap_or_default(),
-            after_system.clone().unwrap_or_default(),
-            out,
-        );
-    }
-    if before_tools != after_tools {
-        out = add_section(
-            t.text("record.tools"),
-            before_tools.unwrap_or_default(),
-            after_tools.unwrap_or_default(),
-            out,
-        );
-    }
-    out.into_any_element()
+        .children(
+            notices
+                .iter()
+                .map(|notice| prompt_caption(notice.clone(), cx)),
+        )
+        .when(!text.is_empty(), |source| {
+            source.child(markdown_body(text, false, t, cx))
+        })
+}
+
+fn json_str<'a>(value: &'a JsonValue, key: &str) -> &'a str {
+    value.get(key).and_then(JsonValue::as_str).unwrap_or_default()
+}
+
+fn json_texts(value: &JsonValue, key: &str) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(JsonValue::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|text| text.as_str().map(str::to_owned))
+        .collect()
+}
+
+fn json_items<'a>(value: &'a JsonValue, key: &str) -> &'a [JsonValue] {
+    value
+        .get(key)
+        .and_then(JsonValue::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+/// One system message by source.
+fn prompt_message_body(message: &JsonValue, t: Translator, cx: &App) -> Div {
+    let reset = message.get("reset").and_then(JsonValue::as_bool) == Some(true);
+    prompt_group_body()
+        .when(reset, |body| {
+            body.child(prompt_caption(t.text("record.systemUpdateReset"), cx))
+        })
+        .children(
+            json_texts(message, "notices")
+                .into_iter()
+                .map(|notice| prompt_caption(notice, cx)),
+        )
+        .children(json_items(message, "changes").iter().map(|change| {
+            let key = format!("record.systemSection.{}", json_str(change, "change"));
+            prompt_source(
+                json_str(change, "name"),
+                Some(t.text(&key)),
+                &json_texts(change, "notices"),
+                json_str(change, "text"),
+                t,
+                cx,
+            )
+        }))
+}
+
+/// Instructions in force per source, as if the prompt were rebuilt here.
+fn effective_prompt_element(
+    sections: &[JsonValue],
+    updated: bool,
+    t: Translator,
+    cx: &App,
+) -> AnyElement {
+    prompt_view()
+        .child(
+            prompt_group_body()
+                .when(updated, |body| {
+                    body.child(prompt_caption(t.text("record.effectivePromptNote"), cx))
+                })
+                .children(
+                    sections
+                        .iter()
+                        .filter(|section| !json_str(section, "text").is_empty())
+                        .map(|section| {
+                            prompt_source(
+                                json_str(section, "name"),
+                                None,
+                                &[],
+                                json_str(section, "text"),
+                                t,
+                                cx,
+                            )
+                        }),
+                ),
+        )
+        .into_any_element()
 }
 
 impl TrajectoryTable {
@@ -1665,17 +2079,78 @@ impl TrajectoryTable {
         t: Translator,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let tools = prompt
-            .and_then(|value| value.get("tools"))
-            .and_then(JsonValue::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let tools = prompt.map_or(&[][..], model::prompt_tools);
         if tools.is_empty() {
             return no_payload(t.text("record.toolsMissing"), cx);
         }
+        let items = self.tool_catalog_items(tools, &trajectory_record_id(&record.cell), t, cx);
+        div()
+            .pt(px(8.0))
+            .pb(px(16.0))
+            .child(items)
+            .into_any_element()
+    }
+
+    /// What one SYSTEM record changed: the system message by source, or a text
+    /// diff when it lacks section metadata, then added and removed tools.
+    fn system_prompt_update(
+        &mut self,
+        record: &TableRecord,
+        t: Translator,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(update) = model::prompt_update(&record.cell) else {
+            return div().into_any_element();
+        };
+        let mut out = prompt_view();
+        if let Some(message) = update.message {
+            let body = prompt_message_body(message, t, cx).into_any_element();
+            out = out.child(prompt_update_group(
+                t.text("record.systemUpdates"),
+                body,
+                cx,
+            ));
+        }
+        if let Some((before, after)) = update.system_text {
+            let body = prompt_group_body()
+                .child(prompt_diff_element(before, after, cx))
+                .into_any_element();
+            out = out.child(prompt_update_group(
+                t.text("record.systemUpdates"),
+                body,
+                cx,
+            ));
+        }
+        for (title, scope, tools) in [
+            ("record.toolsAdded", "added", &update.added),
+            ("record.toolsRemoved", "removed", &update.removed),
+        ] {
+            if tools.is_empty() {
+                continue;
+            }
+            let owner = format!("{}:{scope}", trajectory_record_id(&record.cell));
+            let items = self.tool_catalog_items(tools, &owner, t, cx);
+            out = out.child(prompt_update_group(t.text(title), items, cx));
+        }
+        if update.tool_order_only {
+            out = out.child(
+                prompt_group_body()
+                    .child(prompt_caption(t.text("record.toolOrderChanged"), cx)),
+            );
+        }
+        out.into_any_element()
+    }
+
+    /// Expandable tool definitions; `record_id` keeps each list's open rows apart.
+    fn tool_catalog_items(
+        &mut self,
+        tools: &[JsonValue],
+        record_id: &str,
+        t: Translator,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = cx.theme().palette;
-        let record_id = trajectory_record_id(&record.cell);
-        let mut out = div().flex().flex_col().p(px(8.0)).gap(px(4.0));
+        let mut out = div().flex().flex_col();
         for (index, tool) in tools.iter().enumerate() {
             let name = tool
                 .get("name")
@@ -1693,8 +2168,7 @@ impl TrajectoryTable {
             let mut item = div()
                 .flex()
                 .flex_col()
-                .rounded(px(5.0))
-                .border(px(0.5))
+                .border_b(hairline())
                 .border_color(p.alias_border_l1);
             item = item.child(
                 div()
@@ -1705,9 +2179,9 @@ impl TrajectoryTable {
                     .items_center()
                     .gap(px(5.0))
                     .min_h(px(30.0))
-                    .px(px(7.0))
+                    .px(px(12.0))
+                    .py(px(4.0))
                     .cursor_pointer()
-                    .text_size(px(11.0))
                     .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
                     .child(
                         icon(if expanded {
@@ -1715,13 +2189,16 @@ impl TrajectoryTable {
                         } else {
                             "chevron-right-outline"
                         })
-                        .size(11.0)
+                        .size(12.0)
                         .color(p.alias_label_caption),
                     )
-                    .child(tool_catalog_glyph(p.alias_label_tertiary.into()))
+                    .child(tool_catalog_glyph(p.alias_label_caption.into()))
                     .child(
                         div()
                             .flex_none()
+                            .font_family(cx.theme().typography.code_family.clone())
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
                             .child(name.clone()),
@@ -1732,6 +2209,8 @@ impl TrajectoryTable {
                             .overflow_hidden()
                             .text_ellipsis()
                             .whitespace_nowrap()
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_label_tertiary)
                             .child(description.clone()),
                     )
@@ -1747,30 +2226,32 @@ impl TrajectoryTable {
                 let mut definition = div()
                     .flex()
                     .flex_col()
-                    .gap(px(7.0))
-                    .px(px(24.0))
-                    .py(px(8.0))
-                    .border_t(px(0.5))
-                    .border_color(p.alias_border_l1);
+                    .pl(px(29.0))
+                    .pb(px(8.0))
+                    .bg(p.alias_bg_base);
                 if !description.is_empty() {
                     definition = definition.child(
                         div()
-                            .text_size(px(11.0))
-                            .line_height(px(16.0))
+                            .pt(px(7.0))
+                            .pr(px(14.0))
+                            .pb(px(4.0))
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_label_secondary)
                             .child(description.clone()),
                     );
                 }
                 if let Some(parameters) = tool.get("parameters") {
                     let tree_key = format!("json:catalog:{record_id}:{index}");
-                    definition = definition.child(self.json_tree_element(
+                    let tree = self.json_tree_element(
                         tree_key,
                         parameters,
                         t.t("record.namedParametersJson", &[("name", name.as_str())]),
                         3,
-                        false,
+                        JsonSlot::Block,
                         cx,
-                    ));
+                    );
+                    definition = definition.child(div().ml(px(-14.0)).mr(px(6.0)).child(tree));
                 }
                 item = item.child(definition);
             }
@@ -1908,7 +2389,7 @@ impl TrajectoryTable {
                 &arguments,
                 t.text("record.parametersJson"),
                 3,
-                false,
+                JsonSlot::Block,
                 cx,
             )
         } else {
@@ -1960,7 +2441,7 @@ impl TrajectoryTable {
                     .justify_between()
                     .h(px(32.0))
                     .px(px(12.0))
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l1)
                     .child(
                         div()
@@ -1972,6 +2453,61 @@ impl TrajectoryTable {
                     .child(actions),
             )
             .child(body)
+            .into_any_element()
+    }
+
+    /// A tool call listed under an assistant message. Pressing it opens the
+    /// call's summary.
+    fn assistant_call(
+        &self,
+        index: usize,
+        call: &TrajectorySourceBlock,
+        t: Translator,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let call_id = call.call_id.clone();
+        let name = call
+            .tool_name
+            .clone()
+            .unwrap_or_else(|| t.text("details.toolCall"));
+        div()
+            .id(("assistant-tool-call", index))
+            .flex()
+            .flex_none()
+            .min_w_0()
+            .items_center()
+            .h(px(19.0))
+            .ml(px(-4.0))
+            .px(px(4.0))
+            .rounded(px(4.0))
+            .font_family(cx.theme().typography.code_family.clone())
+            .text_size(px(11.0))
+            .line_height(px(17.0))
+            .hover(|row| row.bg(p.alias_interactive_bg_hover))
+            .cursor_pointer()
+            .child(tool_catalog_glyph(p.alias_label_caption.into()))
+            .child(
+                div()
+                    .flex_none()
+                    .mx(px(5.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_secondary)
+                    .child(name),
+            )
+            .when(!call.content.is_empty(), |row| {
+                row.child(
+                    components::truncated(call.content.replace(['\n', '\r'], " "))
+                        .flex_1()
+                        .text_color(p.alias_label_tertiary),
+                )
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(call_id) = &call_id {
+                    this.open_call_summary(call_id, cx);
+                }
+                cx.stop_propagation();
+            }))
             .into_any_element()
     }
 
@@ -1987,62 +2523,23 @@ impl TrajectoryTable {
         };
         let mut out = Vec::new();
         if record.cell.kind == TrajectoryCellKind::Message {
-            for (index, call) in blocks
+            let calls: Vec<_> = blocks
                 .iter()
                 .filter(|block| block.block_type == "tool-call")
                 .enumerate()
-            {
-                let call_id = call.call_id.clone();
+                .map(|(index, call)| self.assistant_call(index, call, t, cx))
+                .collect();
+            if !calls.is_empty() {
                 out.push(
                     div()
-                        .id(("assistant-tool-call", index))
                         .flex()
-                        .items_center()
-                        .gap(px(5.0))
-                        .px(px(6.0))
-                        .py(px(4.0))
-                        .rounded(px(6.0))
-                        .text_size(px(11.0))
-                        .text_color(cx.theme().palette.alias_label_secondary)
-                        .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
-                        .cursor(CursorStyle::PointingHand)
-                        .child(tool_catalog_glyph(
-                            cx.theme().palette.alias_label_secondary.into(),
-                        ))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(5.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex_shrink_0()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(cx.theme().palette.alias_label_primary)
-                                        .child(
-                                            call.tool_name
-                                                .clone()
-                                                .unwrap_or_else(|| t.text("details.toolCall")),
-                                        ),
-                                )
-                                .when(!call.content.is_empty(), |row| {
-                                    row.child(
-                                        div()
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .text_color(cx.theme().palette.alias_label_tertiary)
-                                            .child(call.content.clone()),
-                                    )
-                                }),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(call_id) = &call_id {
-                                this.open_call_summary(call_id, cx);
-                            }
-                            cx.stop_propagation();
-                        }))
+                        .flex_col()
+                        .flex_none()
+                        .min_w_0()
+                        .mx(px(14.0))
+                        .mt(px(2.0))
+                        .mb(px(if preview { 8.0 } else { 12.0 }))
+                        .children(calls)
                         .into_any_element(),
                 );
             }
@@ -2115,22 +2612,33 @@ impl TrajectoryTable {
                     record.cell.kind == TrajectoryCellKind::Message && !thinking.trim().is_empty()
                 });
             let disclosure_record = record_id.clone();
-            let mut column = div().flex().flex_col().gap(px(10.0)).p(px(12.0));
+            let p = cx.theme().palette;
+            let only_preview = preview && record.cell.output_detail.is_none();
+            let mut column = div().flex().flex_col();
             column = column.child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.0))
+                    .mt(px(if preview { 6.0 } else { 14.0 }))
+                    .mr(px(14.0))
+                    .ml(px(12.0))
+                    .when(only_preview, |quote| quote.mb(px(8.0)))
+                    .pl(px(6.0))
+                    .border_l(px(2.0))
+                    .border_color(p.alias_markdown_citation)
                     .child(
                         div()
                             .id(("thinking-toggle", record.cell.index))
                             .flex()
                             .items_center()
-                            .gap(px(4.0))
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(cx.theme().palette.alias_label_tertiary)
+                            .h(px(18.0))
+                            .gap(px(2.0))
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.alias_label_tertiary)
                             .cursor(CursorStyle::PointingHand)
+                            .hover(|toggle| toggle.text_color(p.alias_label_secondary))
                             .child(t.text("record.thinking"))
                             .child(
                                 icon(if thinking_expanded {
@@ -2138,7 +2646,8 @@ impl TrajectoryTable {
                                 } else {
                                     "chevron-right-outline"
                                 })
-                                .size(12.0),
+                                .size(12.0)
+                                .color(p.alias_label_tertiary),
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.thinking_disclosure =
@@ -2148,11 +2657,20 @@ impl TrajectoryTable {
                             })),
                     )
                     .when(thinking_expanded, |column| {
-                        column.child(markdown_element(thinking, true, t, cx))
+                        column.child(match cx.try_global::<TrajectoryMarkdown>() {
+                            Some(host) => div()
+                                .py(px(2.0))
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child((host.0)(thinking, TrajectoryText::Thinking, cx))
+                                .into_any_element(),
+                            None => markdown_element(thinking, true, t, cx),
+                        })
                     }),
             );
             if let Some(output) = &record.cell.output_detail {
-                column = column.child(markdown_element(output, false, t, cx));
+                column = column.child(markdown_element(output, preview, t, cx));
             }
             for accessory in self.assistant_block_accessories(record, preview, t, cx) {
                 column = column.child(accessory);
@@ -2183,15 +2701,15 @@ impl TrajectoryTable {
         if !rendered || (!has_attachments && !has_tool_calls) {
             let source = source.unwrap_or_default();
             return if rendered {
-                markdown_element(&source, false, t, cx)
+                markdown_element(&source, preview, t, cx)
             } else {
                 payload_pre(&source, false, preview, cx)
             };
         }
-        let mut column = div().flex().flex_col().gap(px(8.0)).p(px(12.0));
+        let mut column = div().flex().flex_col().w_full().min_w_0();
         if let Some(source) = source {
             column = column.child(if rendered {
-                markdown_element(&source, false, t, cx)
+                markdown_element(&source, preview, t, cx)
             } else {
                 payload_pre(&source, false, preview, cx)
             });
@@ -2213,6 +2731,7 @@ impl TrajectoryTable {
         request_numbers: &std::collections::HashMap<String, u32>,
         request_runs: &std::collections::HashMap<u32, usize>,
         timeline_focus: Option<&BTreeSet<u32>>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
@@ -2249,17 +2768,25 @@ impl TrajectoryTable {
         } else {
             30.0
         };
+        use crate::units::u140b::style::srgb_mix;
+        let turn_accent = srgb_mix(p.alias_trajectory_accent, p.alias_bg_layer_1, 0.22);
+        let outside_focus =
+            !is_summary && timeline_focus.is_some_and(|focus| !focus.contains(&record.cell.index));
+        let narrow = self.narrow();
+        let code_family = cx.theme().typography.code_family.clone();
         let mut event = div()
             .relative()
             .flex_none()
-            .w(px(if self.translator.locale() == TrajectoryLocale::Zh {
+            .w(px(if narrow {
+                50.0
+            } else if self.translator.locale() == TrajectoryLocale::Zh {
                 84.0
             } else {
                 122.0
             }))
             .h_full()
-            .pl(px(36.0))
-            .pr(px(4.0))
+            .pl(px(if narrow { 28.0 } else { 36.0 }))
+            .pr(px(if narrow { 3.0 } else { 4.0 }))
             .flex()
             .items_center();
         if let Some(number) = request {
@@ -2284,8 +2811,10 @@ impl TrajectoryTable {
                     )))
                     .absolute()
                     .top(px(-8.0))
-                    .left(px(12.0 + run_offset))
+                    .left(px(if narrow { 6.0 } else { 12.0 } + run_offset))
                     .size(px(16.0))
+                    .group("request-boundary")
+                    .occlude()
                     .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -2293,38 +2822,63 @@ impl TrajectoryTable {
                             this.select_request(identity, DetailTab::Overview, cx);
                         }
                     }))
-                    .child(
-                        div()
+                    .child({
+                        // A 5px dot inside a 2px ring of the ledger's colour.
+                        let brand = p.alias_brand_primary_new_colorprimary_new_color;
+                        let dot = div()
                             .absolute()
-                            .left(px(5.5))
-                            .top(px(5.5))
-                            .size(px(5.0))
+                            .left(px(3.5))
+                            .top(px(3.5))
+                            .size(px(9.0))
                             .rounded_full()
-                            .bg(if request_status == Some(RecordState::Error) {
-                                p.alias_state_error_primary
-                            } else if request_selected {
-                                p.alias_state_business_primary
-                            } else {
-                                p.alias_label_caption
-                            })
                             .border(px(2.0))
-                            .border_color(p.alias_bg_layer_1),
-                    )
+                            // The ring would show through a dimmed row.
+                            .border_color(p.alias_bg_layer_1)
+                            .when(outside_focus, |dot| {
+                                dot.left(px(5.5)).top(px(5.5)).size(px(5.0)).border(px(0.0))
+                            });
+                        if request_status == Some(RecordState::Error) {
+                            dot.bg(p.alias_state_error_primary)
+                        } else if request_selected {
+                            dot.left(px(4.0))
+                                .top(px(4.0))
+                                .size(px(8.0))
+                                .border(px(1.5))
+                                .border_color(p.alias_state_business_primary)
+                                .bg(crate::units::u140b::style::srgb_mix(
+                                    brand,
+                                    p.alias_bg_layer_1,
+                                    0.18,
+                                ))
+                        } else {
+                            dot.bg(p.alias_label_caption)
+                                .group_hover("request-boundary", move |dot| dot.bg(brand))
+                        }
+                    })
                     .child(
                         div()
                             .absolute()
                             .left(px(17.0))
                             .top(px(2.0))
-                            .px(px(4.0))
-                            .h(px(12.0))
-                            .rounded(px(2.0))
-                            .border(px(0.5))
-                            .border_color(p.alias_border_l1)
-                            .bg(p.alias_bg_layer_1)
-                            .text_size(px(8.0))
-                            .line_height(px(11.0))
-                            .text_color(p.alias_label_tertiary)
-                            .child(label),
+                            .w(px(160.0))
+                            .flex()
+                            .opacity(0.0)
+                            .group_hover("request-boundary", |label| label.opacity(1.0))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .px(px(4.0))
+                                    .rounded(px(2.0))
+                                    .border(hairline())
+                                    .border_color(p.alias_border_l1)
+                                    .bg(p.alias_bg_layer_1)
+                                    .font_family(code_family.clone())
+                                    .text_size(px(9.0))
+                                    .line_height(px(12.0))
+                                    .whitespace_nowrap()
+                                    .text_color(p.alias_label_secondary)
+                                    .child(label),
+                            ),
                     ),
             );
         }
@@ -2342,26 +2896,28 @@ impl TrajectoryTable {
                     .py(px(1.0))
                     .rounded_br(px(2.0))
                     .bg(if active {
-                        p.alias_interactive_bg_active
+                        turn_accent
                     } else {
                         p.alias_bg_module_platform
                     })
+                    .font_family(code_family)
                     .text_size(px(8.0))
                     .line_height(px(10.0))
+                    .whitespace_nowrap()
                     .text_color(if active {
-                        p.alias_state_business_primary
+                        srgb_mix(p.alias_trajectory_accent, p.alias_label_tertiary, 0.55)
                     } else {
                         p.alias_label_tertiary
                     })
-                    .child(section_label(record.turn, t)),
+                    .child(match record.turn {
+                        Some(turn) if narrow => format!("#{turn}"),
+                        _ => section_label(record.turn, t),
+                    }),
             );
         }
         if !is_summary && !is_request_only {
             // `.kindSlot` right-aligns the `.kindTag` pill; its icon is only
             // revealed in the narrow container layout.
-            let (color, background) = kind_tag_colors(record.cell.kind, cx);
-            let table_width = f32::from(self.table_scroll.bounds().size.width);
-            let narrow = table_width > 0.0 && table_width <= NARROW_TABLE_WIDTH;
             let slot_width = if narrow {
                 19.0
             } else if self.translator.locale() == TrajectoryLocale::Zh {
@@ -2369,33 +2925,13 @@ impl TrajectoryTable {
             } else {
                 76.0
             };
-            let tag = div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(19.0))
-                .rounded(px(3.0))
-                .bg(background)
-                .text_size(px(10.0))
-                .line_height(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(color);
-            let tag = if narrow {
-                tag.w(px(19.0))
-                    .justify_center()
-                    .child(kind_icon(record.cell.kind, color.into()))
-            } else {
-                tag.px(px(5.0))
-                    .child(t.text(kind_label_key(record.cell.kind)))
-            };
             event = event.child(
                 div()
                     .flex()
                     .flex_none()
-                    .items_end()
                     .justify_end()
                     .w(px(slot_width))
-                    .child(tag),
+                    .child(kind_tag(record.cell.kind, narrow, t, cx)),
             );
         }
 
@@ -2405,7 +2941,20 @@ impl TrajectoryTable {
             .min_w_0()
             .items_center()
             .h_full()
-            .px(px(4.0))
+            .pl(px(if record.cell.kind == TrajectoryCellKind::Subtool {
+                26.0
+            } else {
+                4.0
+            }))
+            .pr(px(8.0))
+            .when(
+                !is_summary
+                    && matches!(
+                        record.cell.kind,
+                        TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool
+                    ),
+                |content| content.font_family(cx.theme().typography.code_family.clone()),
+            )
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
@@ -2416,11 +2965,15 @@ impl TrajectoryTable {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(4.0))
+                        .gap(px(6.0))
                         .min_w_0()
+                        .text_color(p.alias_label_secondary)
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
                         .child(
                             div()
                                 .flex_none()
+                                .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
                                 .text_color(p.alias_label_tertiary)
                                 .child("…"),
                         )
@@ -2438,53 +2991,106 @@ impl TrajectoryTable {
                 } else {
                     presentation.list_display_text.clone()
                 };
-                let mut line = div().flex().items_center().min_w_0().overflow_hidden();
-                if let Some(parts) = &presentation.tool_call_text {
-                    if parts.program {
-                        line = line
-                            .child(icon("code-outline").size(12.).color(p.alias_label_caption))
-                            .child(div().w(px(3.0)));
-                    }
-                }
-                line = line.child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .when(presentation.tool_call_only, |el| {
-                            el.text_color(p.alias_label_caption)
-                        })
-                        .child(display),
-                );
-                if let Some(result) = &presentation.result_text {
-                    line = line.child(
-                        div()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(3.0))
-                            .ml(px(4.0))
-                            .text_color(if record.cell.is_error {
-                                p.alias_state_error_primary
-                            } else {
-                                p.alias_label_tertiary
-                            })
-                            .child("→")
-                            .child(
+                let mut request = div().flex().items_center().min_w_0().overflow_hidden();
+                match &presentation.tool_call_text {
+                    Some(parts) if !presentation.tool_call_only => {
+                        if parts.program {
+                            request = request
+                                .child(icon("code-outline").size(12.).color(p.alias_label_primary))
+                                .child(div().flex_none().w(px(4.0)));
+                        }
+                        let name = if parts.name.is_empty() {
+                            "—"
+                        } else {
+                            &parts.name
+                        };
+                        request = request.child(div().flex_none().child(name.to_owned()));
+                        if let Some(args) = &parts.args {
+                            request = request.child(
                                 div()
-                                    .max_w(px(360.0))
+                                    .min_w_0()
                                     .overflow_hidden()
                                     .text_ellipsis()
-                                    .child(result.clone()),
-                            ),
-                    );
+                                    .map(|text| {
+                                        if parts.program {
+                                            text.ml(px(5.0)).font_family(
+                                                cx.theme().typography.text_family.clone(),
+                                            )
+                                        } else {
+                                            text.ml(px(7.0)).text_color(p.alias_label_secondary)
+                                        }
+                                    })
+                                    .child(args.clone()),
+                            );
+                        }
+                    }
+                    _ => {
+                        request = request.child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .when(presentation.tool_call_only, |el| {
+                                    el.text_color(p.alias_label_tertiary)
+                                })
+                                .child(display),
+                        );
+                    }
                 }
+                let line = if let Some(result) = &presentation.result_text {
+                    let pane = if self.selected_index().is_some() || self.selected_request.is_some()
+                    {
+                        self.split_width - self.inspector_width()
+                    } else {
+                        self.split_width
+                    };
+                    let width = match self.tool_request_offset {
+                        Some(offset) => pane * super::model::TOOL_REQUEST_SHARE - offset,
+                        None => default_tool_request_width(pane),
+                    };
+                    let no_output = *result == t.t("record.noOutput", &[]);
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .min_w_0()
+                        .child(request.flex_none().w(px(width.min(480.0).max(180.0))))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .text_color(if record.cell.is_error {
+                                    p.alias_state_error_primary
+                                } else if no_output {
+                                    p.alias_label_caption
+                                } else {
+                                    p.alias_label_secondary
+                                })
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .mr(px(8.0))
+                                        .text_color(p.alias_label_caption)
+                                        .child("→"),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .child(result.clone()),
+                                ),
+                        )
+                } else {
+                    request
+                };
                 content = content.child(line);
             }
         }
 
-        let outside_focus =
-            !is_summary && timeline_focus.is_some_and(|focus| !focus.contains(&record.cell.index));
         let row_id = trajectory_virtual_record_key(&VirtualizableTrajectoryRecord {
             cell: record.cell.clone(),
             collapsed_summary_kind: record.collapsed_summary_kind,
@@ -2494,7 +3100,7 @@ impl TrajectoryTable {
             .relative()
             .flex()
             .h(px(row_height))
-            .border_b(px(if is_request_only { 0.0 } else { 0.5 }))
+            .border_b(if is_request_only { px(0.0) } else { hairline() })
             .border_color(p.alias_border_l1)
             .text_size(px(12.0))
             .line_height(px(18.0))
@@ -2507,7 +3113,7 @@ impl TrajectoryTable {
                         .top_0()
                         .left_0()
                         .right_0()
-                        .h(px(2.0))
+                        .h(px(1.0))
                         .bg(p.alias_border_l1),
                 )
             })
@@ -2522,11 +3128,10 @@ impl TrajectoryTable {
                     .bottom(px(if record.turn_end { 0.0 } else { -1.0 }))
                     .w(px(2.0))
                     .bg(if record.cell.is_error {
-                        p.alias_state_error_primary
+                        srgb_mix(p.alias_state_error_primary, p.alias_bg_layer_1, 0.22)
                     } else {
-                        p.alias_trajectory_accent
-                    })
-                    .opacity(0.22),
+                        turn_accent
+                    }),
             );
         }
         if selected {
@@ -2547,7 +3152,20 @@ impl TrajectoryTable {
                 .focusable()
                 .tab_index(0)
                 .focus_ring(cx)
-                .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
+                .when(!selected && !is_summary, |row| {
+                    row.hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
+                })
+                .when(!selected && is_summary, |row| {
+                    // `tr[data-collapsed-summary]` fades `background-color` over 120 ms.
+                    dsh_ui_prelude::hover_fade::fade_bg(
+                        row,
+                        format!("trajectory-summary-fade-{row_id}"),
+                        dsh_ui_prelude::gpui::transparent_black(),
+                        cx.theme().palette.alias_interactive_bg_hover.into(),
+                        120,
+                        window,
+                    )
+                })
                 .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                     if event.click_count() > 1 && this.toggle_from_double_click(&record_click, cx) {
                         cx.stop_propagation();
@@ -2582,6 +3200,40 @@ impl TrajectoryTable {
         row.into_any_element()
     }
 
+    /// Width of the inspector: 38% of the split between 320 and 440px, or what
+    /// the reader dragged it to, leaving 280px to the ledger.
+    fn inspector_width(&self) -> f32 {
+        if self.inspector_covers() {
+            return self.split_width;
+        }
+        self.details_width
+            .unwrap_or_else(|| (self.split_width * 0.38).clamp(320.0, 440.0))
+            .clamp(320.0, 720.0)
+            .min((self.split_width - 280.0).max(0.0))
+    }
+
+    /// Whether a phone shows the inspector in place of the ledger: side by
+    /// side neither would be wide enough to read.
+    fn inspector_covers(&self) -> bool {
+        dsh_ui_prelude::touch::is() && self.split_width < 320.0 + 280.0
+    }
+
+    /// Whether an open record takes the place of the ledger.
+    pub fn ledger_covered(&self) -> bool {
+        self.inspector_covers()
+            && (self.selected_request.is_some() || self.selected_index().is_some())
+    }
+
+    /// Whether the ledger is too narrow for its badges' names.
+    fn narrow(&self) -> bool {
+        let inspector = if self.selected_request.is_some() || self.selected_record_id.is_some() {
+            self.inspector_width()
+        } else {
+            0.0
+        };
+        self.split_width > 0.0 && self.split_width - inspector <= NARROW_TABLE_WIDTH
+    }
+
     fn detail_header(
         &mut self,
         selected: Option<&TableRecord>,
@@ -2591,7 +3243,14 @@ impl TrajectoryTable {
     ) -> AnyElement {
         let p = cx.theme().palette;
         let t = self.translator;
-        let mut title = div().flex().items_center().min_w_0().gap(px(8.0));
+        let mut title = div()
+            .flex()
+            .items_center()
+            .min_w_0()
+            .gap(px(8.0))
+            .font_family(cx.theme().typography.code_family.clone())
+            .text_size(px(12.0))
+            .line_height(px(16.0));
         if let Some(request) = request {
             let location = if request.purpose == super::model::RequestPurpose::Compaction {
                 self.tp(
@@ -2609,7 +3268,7 @@ impl TrajectoryTable {
                             .rounded_full()
                             .bg(p.alias_label_secondary),
                     )
-                    .child(div().font_weight(FontWeight::MEDIUM).child(
+                    .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(
                         self.tp("request.label", &[("request", &request.number.to_string())]),
                     ))
                     .child(
@@ -2617,28 +3276,24 @@ impl TrajectoryTable {
                             .min_w_0()
                             .overflow_hidden()
                             .text_ellipsis()
+                            .whitespace_nowrap()
+                            .text_size(px(11.0))
                             .text_color(p.alias_label_tertiary)
                             .child(location),
                     );
         } else if let Some(selected) = selected {
-            let color = key_color(selected.cell.kind, cx);
             title = title
                 .child(
-                    div()
-                        .flex_none()
-                        .px(px(5.0))
-                        .h(px(19.0))
-                        .rounded(px(3.0))
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(color)
-                        .child(t.text(kind_label_key(selected.cell.kind))),
+                    kind_tag(selected.cell.kind, false, t, cx)
+                        .font_family(cx.theme().typography.text_family.clone()),
                 )
                 .child(
                     div()
                         .min_w_0()
                         .overflow_hidden()
                         .text_ellipsis()
+                        .whitespace_nowrap()
+                        .text_size(px(11.0))
                         .text_color(p.alias_label_tertiary)
                         .child(if prompt_selected {
                             selected.cell.text.clone()
@@ -2657,7 +3312,7 @@ impl TrajectoryTable {
             .h(px(42.0))
             .pl(px(12.0))
             .pr(px(8.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .child(title)
             .child(
@@ -2667,7 +3322,7 @@ impl TrajectoryTable {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.0))
+                    .rounded(px(8.0))
                     .cursor_pointer()
                     .text_size(px(18.0))
                     .text_color(p.alias_label_secondary)
@@ -2691,7 +3346,7 @@ impl TrajectoryTable {
             .h(px(34.0))
             .px(px(8.0))
             .gap(px(1.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .overflow_hidden()
             .whitespace_nowrap();
@@ -2711,15 +3366,22 @@ impl TrajectoryTable {
                     .items_center()
                     .cursor_pointer()
                     .text_size(px(13.0))
-                    .text_color(if active {
+                    .text_color(if self.hovered_tab == Some(id) {
+                        p.alias_label_primary
+                    } else if active {
                         p.alias_state_business_primary
                     } else {
                         p.alias_label_tertiary
                     })
-                    .hover(|el| {
-                        el.bg(p.alias_interactive_bg_hover)
-                            .text_color(p.alias_label_primary)
-                    })
+                    .hover(|el| el.bg(p.alias_interactive_bg_hover))
+                    .on_hover(cx.listener(move |this, hovering: &bool, _, cx| {
+                        if *hovering {
+                            this.hovered_tab = Some(id);
+                        } else if this.hovered_tab == Some(id) {
+                            this.hovered_tab = None;
+                        }
+                        cx.notify();
+                    }))
                     .on_click(cx.listener(move |this, _, _, cx| this.activate_tab(id, cx)))
                     .child(t.text(tab.label_key))
                     .when(active, |el| {
@@ -2748,119 +3410,202 @@ impl TrajectoryTable {
             .collect()
     }
 
-    fn hierarchy_links(
-        &mut self,
-        record: &TableRecord,
+    /// Number and identity of the request that produced an assistant record.
+    fn assistant_request(&self, record: &TableRecord) -> Option<(u32, String)> {
+        if record.cell.kind != TrajectoryCellKind::Message {
+            return None;
+        }
+        let number = *index_request_numbers(Some(&self.snapshot.request_numbers))
+            .get(&request_key(record.turn, &record.group))?;
+        self.snapshot
+            .request_numbers
+            .iter()
+            .find(|request| request.number == number)
+            .map(|request| (request.number, request_identity(request)))
+    }
+
+    /// Links from a record to the request, message or call it belongs to.
+    fn hierarchy_row(
+        &self,
         parents: &ParentRecords,
+        request: Option<&(u32, String)>,
         t: Translator,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let p = cx.theme().palette;
-        let request_numbers = index_request_numbers(Some(&self.snapshot.request_numbers));
-        let assistant_target = if record.cell.kind == TrajectoryCellKind::Message {
-            request_numbers
-                .get(&request_key(record.turn, &record.group))
-                .and_then(|number| {
-                    self.snapshot
-                        .request_numbers
-                        .iter()
-                        .find(|request| request.number == *number)
-                })
-                .map(|request| (request.number, request_identity(request)))
-        } else {
-            None
-        };
-        let has_assistant_target = assistant_target.is_some();
-        if !has_assistant_target && parents.message.is_none() && parents.tool.is_none() {
+        if request.is_none() && parents.message.is_none() && parents.tool.is_none() {
             return None;
         }
-        let mut links = div().flex().flex_wrap().gap(px(5.0));
-        if let Some((number, identity)) = assistant_target {
-            links = links.child(
-                div()
-                    .id("trajectory-hierarchy-request")
-                    .flex()
-                    .items_center()
-                    .gap(px(2.0))
-                    .px(px(5.0))
-                    .py(px(2.0))
-                    .rounded(px(4.0))
-                    .cursor_pointer()
-                    .text_color(p.alias_state_business_primary)
-                    .hover(|link| link.bg(cx.theme().palette.alias_interactive_bg_hover))
-                    .child(self.tp("request.label", &[("request", &number.to_string())]))
-                    .child(icon("chevron-right-outline").size(11.0))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_request(identity.clone(), DetailTab::Overview, cx);
-                        cx.stop_propagation();
-                    })),
-            );
+        let mut links = div().flex().gap(px(14.0));
+        if let Some((number, identity)) = request.cloned() {
+            links = links.child(jump_link(
+                "trajectory-hierarchy-request",
+                self.tp("request.label", &[("request", &number.to_string())]),
+                move |this, cx| {
+                    this.select_request(identity.clone(), DetailTab::Overview, cx);
+                },
+                cx,
+            ));
         }
         if let Some(parent) = parents.message.clone() {
-            links = links.child(
-                div()
-                    .id("trajectory-hierarchy-message")
-                    .flex()
-                    .items_center()
-                    .gap(px(2.0))
-                    .px(px(5.0))
-                    .py(px(2.0))
-                    .rounded(px(4.0))
-                    .cursor_pointer()
-                    .text_color(p.alias_state_business_primary)
-                    .hover(|link| link.bg(cx.theme().palette.alias_interactive_bg_hover))
-                    .child(t.text("details.assistantMessage"))
-                    .child(icon("chevron-right-outline").size(11.0))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_record_summary(&parent, cx);
-                        cx.stop_propagation();
-                    })),
-            );
+            links = links.child(jump_link(
+                "trajectory-hierarchy-message",
+                t.text("details.assistantMessage"),
+                move |this, cx| this.open_record_summary(&parent, cx),
+                cx,
+            ));
         }
         if let Some(parent) = parents.tool.clone() {
-            links = links.child(
-                div()
-                    .id("trajectory-hierarchy-tool")
-                    .flex()
-                    .items_center()
-                    .gap(px(2.0))
-                    .px(px(5.0))
-                    .py(px(2.0))
-                    .rounded(px(4.0))
-                    .cursor_pointer()
-                    .text_color(p.alias_state_business_primary)
-                    .hover(|link| link.bg(cx.theme().palette.alias_interactive_bg_hover))
-                    .child(t.text("details.toolCall"))
-                    .child(icon("chevron-right-outline").size(11.0))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_record_summary(&parent, cx);
-                        cx.stop_propagation();
-                    })),
-            );
+            links = links.child(jump_link(
+                "trajectory-hierarchy-tool",
+                t.text("details.toolCall"),
+                move |this, cx| this.open_record_summary(&parent, cx),
+                cx,
+            ));
         }
         Some(
-            div()
-                .flex()
-                .px(px(12.0))
-                .py(px(6.0))
-                .gap(px(8.0))
-                .border_b(px(0.5))
-                .border_color(p.alias_border_l2)
-                .child(
-                    div()
-                        .flex_none()
-                        .w(px(86.0))
-                        .text_size(px(11.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(t.text(if has_assistant_target {
-                            "details.source"
-                        } else {
-                            "details.hierarchy"
-                        })),
-                )
-                .child(links)
-                .into_any_element(),
+            fact_row(
+                t.text(if request.is_some() {
+                    "details.source"
+                } else {
+                    "details.hierarchy"
+                }),
+                false,
+                links,
+                cx,
+            )
+            .into_any_element(),
         )
+    }
+
+    /// A Summary section: a heading that opens the matching tab, over a preview
+    /// that scrolls by itself and fades while more follows.
+    fn overview_section(
+        &mut self,
+        label: &'static str,
+        actions: Option<AnyElement>,
+        open: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        body: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let scroll = self.section_scrolls.entry(label).or_default().clone();
+        let measured = self.section_heights.get(label).copied();
+        let more = measured.is_some_and(|(content, visible)| {
+            content - visible + f32::from(scroll.offset().y) > 1.0
+        });
+        let table = cx.weak_entity();
+        let viewport = scroll.clone();
+        let group = SharedString::from(format!("trajectory-section-{label}"));
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            // Equal shares of the height, less what a short section leaves.
+            .min_h(px(24.0))
+            .when_some(measured, |section, (content, _)| {
+                section.max_h(px(24.0 + content.ceil()))
+            })
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_end()
+                    .justify_between()
+                    .h(px(24.0))
+                    .pl(px(14.0))
+                    .pr(px(14.0))
+                    .pb(px(3.0))
+                    .child(
+                        div()
+                            .id(group.clone())
+                            .group(group.clone())
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(3.0))
+                            .text_size(px(13.0))
+                            .line_height(px(13.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_secondary)
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                open(this, cx);
+                                cx.stop_propagation();
+                            }))
+                            .child(self.t(label))
+                            .child(hover_chevron(group, 12.0, cx)),
+                    )
+                    .children(actions),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_initial()
+                    .min_h_0()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("trajectory-preview-{label}")))
+                            .flex_initial()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+                            .child(
+                                div().relative().flex_none().child(body).child(
+                                    canvas(
+                                        move |bounds, window, cx| {
+                                            let heights = (
+                                                f32::from(bounds.size.height),
+                                                f32::from(viewport.bounds().size.height),
+                                            );
+                                            window.defer(cx, move |_, cx| {
+                                                let _ = table.update(cx, |table, cx| {
+                                                    if table.section_heights.get(label)
+                                                        != Some(&heights)
+                                                    {
+                                                        table
+                                                            .section_heights
+                                                            .insert(label, heights);
+                                                        cx.notify();
+                                                    }
+                                                });
+                                            });
+                                        },
+                                        |_, (), _, _| {},
+                                    )
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .size_full(),
+                                ),
+                            ),
+                    )
+                    .when(more, |section| {
+                        section.child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(12.0))
+                                .bg(linear_gradient(
+                                    180.0,
+                                    linear_color_stop(
+                                        Rgba {
+                                            a: 0.0,
+                                            ..p.alias_bg_layer_1
+                                        },
+                                        0.0,
+                                    ),
+                                    linear_color_stop(p.alias_bg_layer_1, 1.0),
+                                )),
+                        )
+                    }),
+            )
+            .into_any_element()
     }
 
     fn detail_content(
@@ -2903,7 +3648,7 @@ impl TrajectoryTable {
                             options,
                             t.text("options.json"),
                             12,
-                            true,
+                            JsonSlot::Tab,
                             cx,
                         )
                     } else {
@@ -2917,15 +3662,25 @@ impl TrajectoryTable {
                             .and_then(|record| usage_from_assistant(&record.cell))
                     });
                     let cumulative = request.cumulative_usage.clone().or(usage.clone());
-                    let mut out = div().flex().flex_col();
-                    out = out.child(section_header(t.text("usage.thisRequest"), cx));
-                    out = out.child(usage_rows(usage.as_ref(), t, cx));
-                    out = out.child(section_header(t.text("usage.sessionCumulative"), cx));
-                    out = out.child(usage_rows(cumulative.as_ref(), t, cx));
+                    let mut out = div().flex().flex_col().pt(px(4.0)).pb(px(10.0));
+                    out = out
+                        .gap(px(8.0))
+                        .child(usage_group(
+                            t.text("usage.thisRequest"),
+                            usage.as_ref(),
+                            t,
+                            cx,
+                        ))
+                        .child(usage_group(
+                            t.text("usage.sessionCumulative"),
+                            cumulative.as_ref(),
+                            t,
+                            cx,
+                        ));
                     return out.into_any_element();
                 }
                 DetailTab::Timing => {
-                    return fact_rows(
+                    return fact_panel(fact_rows(
                         request_timing_rows(
                             assistant.as_ref(),
                             anchor.as_ref(),
@@ -2933,8 +3688,9 @@ impl TrajectoryTable {
                             false,
                             t,
                         ),
+                        t,
                         cx,
-                    );
+                    ));
                 }
                 _ => {
                     let tool_calls = records
@@ -3021,10 +3777,44 @@ impl TrajectoryTable {
                             false,
                         ));
                     }
-                    let mut out = div().flex().flex_col().child(fact_rows(rows, cx));
+                    let mut facts = div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .pt(px(8.0))
+                        .child(fact_rows(rows, t, cx));
+                    let compaction = request.purpose == super::model::RequestPurpose::Compaction;
+                    let result = if compaction {
+                        self.all_records()
+                            .into_iter()
+                            .filter(|record| record.cell.kind == TrajectoryCellKind::Compacted)
+                            .find(|record| {
+                                request_key(record.turn, &record.group)
+                                    == request_key(request.turn, &request.group)
+                            })
+                    } else {
+                        assistant.clone()
+                    };
+                    if let Some(result) = result {
+                        facts = facts.child(fact_row(
+                            t.text("details.result"),
+                            false,
+                            jump_link(
+                                "trajectory-request-result",
+                                t.text(if compaction {
+                                    "details.compacted"
+                                } else {
+                                    "details.assistantMessage"
+                                }),
+                                move |this, cx| this.open_record_summary(&result, cx),
+                                cx,
+                            ),
+                            cx,
+                        ));
+                    }
+                    let mut out = summary_body().child(facts.mb(px(-2.0)));
                     if let Some(options) = request.request_config.as_ref() {
-                        out = out.child(section_header(t.text("tab.options"), cx));
-                        out = out.child(self.json_tree_element(
+                        let tree = self.json_tree_element(
                             format!(
                                 "json:request-options-preview:{}",
                                 request_identity(&request)
@@ -3032,7 +3822,14 @@ impl TrajectoryTable {
                             options,
                             t.text("options.json"),
                             3,
-                            false,
+                            JsonSlot::Preview,
+                            cx,
+                        );
+                        out = out.child(self.overview_section(
+                            "tab.options",
+                            None,
+                            |this, cx| this.activate_tab(DetailTab::Options, cx),
+                            tree,
                             cx,
                         ));
                     }
@@ -3041,10 +3838,18 @@ impl TrajectoryTable {
                             .as_ref()
                             .and_then(|record| usage_from_assistant(&record.cell))
                     });
-                    out = out.child(section_header(t.text("tab.usage"), cx));
-                    out = out.child(usage_rows(usage.as_ref(), t, cx));
-                    out = out.child(section_header(t.text("tab.timing"), cx));
-                    out = out.child(fact_rows(
+                    let usage = match &usage {
+                        Some(usage) => preview_facts(usage_rows(usage, t, cx)),
+                        None => preview_note(t.text("usage.notReported"), cx),
+                    };
+                    out = out.child(self.overview_section(
+                        "tab.usage",
+                        None,
+                        |this, cx| this.activate_tab(DetailTab::Usage, cx),
+                        usage,
+                        cx,
+                    ));
+                    let timing = preview_facts(fact_rows(
                         request_timing_rows(
                             assistant.as_ref(),
                             anchor.as_ref(),
@@ -3052,6 +3857,14 @@ impl TrajectoryTable {
                             true,
                             t,
                         ),
+                        t,
+                        cx,
+                    ));
+                    out = out.child(self.overview_section(
+                        "tab.timing",
+                        None,
+                        |this, cx| this.activate_tab(DetailTab::Timing, cx),
+                        timing,
                         cx,
                     ));
                     return out.into_any_element();
@@ -3062,22 +3875,37 @@ impl TrajectoryTable {
             return div().into_any_element();
         };
         if prompt_selected {
-            let (system, _tools) = system_prompt_parts(record.cell.prompt_detail.as_ref());
+            let system = record
+                .cell
+                .prompt_detail
+                .as_ref()
+                .map(|prompt| json_str(prompt, "system").to_owned());
             let system = system.or(record.cell.system_prompt_detail.clone());
             match self.active_tab {
-                DetailTab::Diff => {
-                    if let (Some(before), Some(after)) = (
-                        record.cell.previous_prompt_detail.as_ref(),
-                        record.cell.prompt_detail.as_ref(),
-                    ) {
-                        return prompt_diff_element(before, after, t, cx);
-                    }
-                }
+                DetailTab::Update => return self.system_prompt_update(&record, t, cx),
                 DetailTab::SystemPrompt => {
-                    return system.as_deref().map_or_else(
-                        || no_payload(t.text("record.systemPromptMissing"), cx),
-                        |system| markdown_element(system, false, t, cx),
-                    );
+                    let sections = record
+                        .cell
+                        .prompt_detail
+                        .as_ref()
+                        .and_then(|prompt| prompt.get("sections"))
+                        .or(record.cell.system_sections_detail.as_ref())
+                        .and_then(JsonValue::as_array);
+                    // An update without text can leave other sources in force.
+                    let empty = match sections {
+                        Some(sections) => sections
+                            .iter()
+                            .all(|section| json_str(section, "text").is_empty()),
+                        None => system.as_deref().is_none_or(str::is_empty),
+                    };
+                    return if empty {
+                        no_payload(t.text("record.systemPromptMissing"), cx)
+                    } else if let Some(sections) = sections {
+                        let updated = model::delivered_incrementally(&record.cell);
+                        effective_prompt_element(sections, updated, t, cx)
+                    } else {
+                        markdown_element(system.as_deref().unwrap_or_default(), false, t, cx)
+                    };
                 }
                 DetailTab::Tools => {
                     return if record.cell.prompt_detail.is_some() {
@@ -3107,7 +3935,7 @@ impl TrajectoryTable {
                         &data,
                         t.text("source.messageJson"),
                         12,
-                        true,
+                        JsonSlot::Tab,
                         cx,
                     )
                 } else {
@@ -3126,7 +3954,7 @@ impl TrajectoryTable {
                     record.cell.kind,
                     TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool
                 ) {
-                    let mut out = div().flex().flex_col();
+                    let mut out = div().flex().flex_col().pt(px(8.0)).pb(px(12.0));
                     out = out.child(section_header(t.text("record.rawResult"), cx));
                     if let Some(seq) = record.cell.result_seq {
                         if let Some(value) = self.snapshot.live_results.get(&seq).cloned() {
@@ -3135,11 +3963,11 @@ impl TrajectoryTable {
                                 &value,
                                 t.text("record.resultJson"),
                                 12,
-                                false,
+                                JsonSlot::Block,
                                 cx,
                             ));
                         } else {
-                            out = out.child(no_payload(
+                            out = out.child(section_note(
                                 if state_of(&record) == RecordState::Running {
                                     t.text("code.running")
                                 } else {
@@ -3149,13 +3977,14 @@ impl TrajectoryTable {
                             ));
                         }
                     } else {
-                        out = out.child(no_payload(t.text("record.rawResultUnavailable"), cx));
+                        out = out.child(section_note(t.text("record.rawResultUnavailable"), cx));
                     }
+                    out = out.child(div().flex_none().h(px(2.0)));
                     out = out.child(section_header(t.text("record.renderedResult"), cx));
                     out = out.child(if code_program(&record.cell).is_some() {
                         program_output(self, &record, false, t, cx)
                     } else {
-                        record_payload(self, &record, "output", false, t, cx)
+                        record_payload_in(self, &record, "output", PayloadSlot::Section, t, cx)
                     });
                     out.into_any_element()
                 } else {
@@ -3163,7 +3992,7 @@ impl TrajectoryTable {
                 }
             }
             DetailTab::Schema => record_schema(self, &record, false, t, cx),
-            DetailTab::Timing => fact_rows(timing_rows(&record, false, t), cx),
+            DetailTab::Timing => fact_panel(fact_rows(timing_rows(&record, false, t), t, cx)),
             _ => {
                 let state = state_of(&record);
                 if record.cell.kind == TrajectoryCellKind::Compacted {
@@ -3180,29 +4009,48 @@ impl TrajectoryTable {
                         ),
                         (t.text("usage.tokens"), "—".to_string(), false),
                     ];
-                    let mut out = div()
-                        .flex()
-                        .flex_col()
-                        .child(fact_rows(std::mem::take(&mut rows), cx));
+                    let mut out =
+                        summary_body().child(div().flex_none().pt(px(8.0)).child(fact_rows(
+                            std::mem::take(&mut rows),
+                            t,
+                            cx,
+                        )));
                     if record.cell.output_detail.is_some() {
-                        out = out.child(self.markdown_record_content(&record, true, false, t, cx));
+                        let summary = self.markdown_record_content(&record, true, false, t, cx);
+                        out = out.child(
+                            div()
+                                .id("trajectory-compacted-summary")
+                                .mt(px(12.0))
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .child(summary),
+                        );
                     }
                     return out.into_any_element();
                 }
-                let mut rows = Vec::new();
                 let parents: ParentRecords = parent_records(&self.all_records(), &record);
+                let mut facts = div().flex().flex_col().flex_none().pt(px(8.0));
                 if let Some(source) = &record.cell.message_source {
-                    rows.push((
+                    facts = facts.child(fact_row(
                         t.text("details.source"),
-                        message_source_label(source, t),
                         false,
+                        jump_link(
+                            "trajectory-source",
+                            message_source_label(source, t),
+                            |this, cx| this.activate_tab(DetailTab::Source, cx),
+                            cx,
+                        ),
+                        cx,
                     ));
                 }
-                rows.push((
+                let request = self.assistant_request(&record);
+                facts = facts.children(self.hierarchy_row(&parents, request.as_ref(), t, cx));
+                let mut rows = vec![(
                     t.text("details.status"),
                     status_label(state, t),
                     state == RecordState::Error,
-                ));
+                )];
                 if record.cell.kind == TrajectoryCellKind::Message {
                     rows.extend(token_rows(&record.cell, t));
                 }
@@ -3216,71 +4064,228 @@ impl TrajectoryTable {
                         false,
                     ));
                 }
-                if parents.message.is_some() {
-                    rows.push((
-                        t.text("details.hierarchy"),
-                        t.text("details.assistantMessage"),
-                        false,
+                facts = facts.child(fact_rows(rows, t, cx));
+                let program = code_program(&record.cell);
+                let mut out = summary_body();
+                if let Some(program) = &program
+                    && !program.description.is_empty()
+                {
+                    out = out.child(
+                        div()
+                            .flex_none()
+                            .mb(px(-2.0))
+                            .px(px(14.0))
+                            .pt(px(8.0))
+                            .pb(px(2.0))
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
+                            .child(program.description.clone()),
+                    );
+                }
+                out = out.child(facts.mb(px(-2.0)));
+                if program.is_some() {
+                    let input = self.program_input(&record, true, t, cx);
+                    out = out.child(
+                        div()
+                            .id("trajectory-program-input")
+                            .flex_initial()
+                            .min_h(px(24.0))
+                            .overflow_y_scroll()
+                            .child(input),
+                    );
+                    let copy = record.cell.output_detail.clone().map(|output| {
+                        self.copy_button("program-output", output, t.text("code.copyOutput"), cx)
+                    });
+                    let output = program_output(self, &record, true, t, cx);
+                    out = out.child(self.overview_section(
+                        "code.output",
+                        copy,
+                        |this, cx| this.activate_tab(DetailTab::Output, cx),
+                        output,
+                        cx,
                     ));
-                }
-                if parents.tool.is_some() {
-                    rows.push((
-                        t.text("details.hierarchy"),
-                        t.text("details.toolCall"),
-                        false,
+                } else if is_markdown_record(&record) {
+                    let preview = self.markdown_record_content(&record, true, true, t, cx);
+                    out = out.child(self.overview_section(
+                        "tab.preview",
+                        None,
+                        |this, cx| this.activate_tab(DetailTab::Rendered, cx),
+                        preview,
+                        cx,
                     ));
-                }
-                let hierarchy = self.hierarchy_links(&record, &parents, t, cx);
-                let mut out = div().flex().flex_col();
-                if let Some(hierarchy) = hierarchy {
-                    out = out.child(hierarchy);
-                }
-                out = out.child(fact_rows(rows, cx));
-                if let Some(program) = code_program(&record.cell) {
-                    if !program.description.is_empty() {
-                        out = out.child(
-                            div()
-                                .px(px(12.0))
-                                .py(px(8.0))
-                                .text_color(cx.theme().palette.alias_label_secondary)
-                                .child(program.description),
-                        );
-                    }
-                    out = out.child(self.program_input(&record, true, t, cx));
-                    let mut output_header = div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .pr(px(8.0))
-                        .child(section_header(t.text("code.output"), cx));
-                    if let Some(output_copy) = record.cell.output_detail.clone() {
-                        output_header = output_header.child(self.copy_button(
-                            "program-output",
-                            output_copy,
-                            t.text("code.copyOutput"),
+                } else {
+                    if record
+                        .cell
+                        .input_detail
+                        .as_ref()
+                        .is_some_and(|text| !text.is_empty())
+                    {
+                        let payload = record_payload(self, &record, "input", true, t, cx);
+                        out = out.child(self.overview_section(
+                            "tab.payload",
+                            None,
+                            |this, cx| this.activate_tab(DetailTab::Input, cx),
+                            payload,
                             cx,
                         ));
                     }
-                    out = out.child(output_header);
-                    out = out.child(program_output(self, &record, true, t, cx));
-                } else if is_markdown_record(&record) {
-                    out = out.child(section_header(t.text("tab.preview"), cx));
-                    out = out.child(self.markdown_record_content(&record, true, true, t, cx));
-                } else {
-                    if record.cell.input_detail.is_some() {
-                        out = out.child(section_header(t.text("tab.payload"), cx));
-                        out = out.child(record_payload(self, &record, "input", true, t, cx));
+                    if record
+                        .cell
+                        .output_detail
+                        .as_ref()
+                        .is_some_and(|text| !text.is_empty())
+                    {
+                        let result = record_payload(self, &record, "output", true, t, cx);
+                        out = out.child(self.overview_section(
+                            "tab.result",
+                            None,
+                            |this, cx| this.activate_tab(DetailTab::Output, cx),
+                            result,
+                            cx,
+                        ));
                     }
-                    if record.cell.output_detail.is_some() {
-                        out = out.child(section_header(t.text("tab.result"), cx));
-                        out = out.child(record_payload(self, &record, "output", true, t, cx));
-                    }
-                    out = out.child(section_header(t.text("tab.schema"), cx));
-                    out = out.child(record_schema(self, &record, true, t, cx));
+                    let schema = record_schema(self, &record, true, t, cx);
+                    out = out.child(self.overview_section(
+                        "tab.schema",
+                        None,
+                        |this, cx| this.activate_tab(DetailTab::Schema, cx),
+                        schema,
+                        cx,
+                    ));
+                }
+                if let Some((_, identity)) = request {
+                    let timing = preview_facts(fact_rows(timing_rows(&record, true, t), t, cx));
+                    out = out.child(self.overview_section(
+                        "timing.request",
+                        None,
+                        move |this, cx| {
+                            this.select_request(identity.clone(), DetailTab::Timing, cx);
+                        },
+                        timing,
+                        cx,
+                    ));
+                }
+                if matches!(
+                    record.cell.kind,
+                    TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool
+                ) {
+                    let timing = preview_facts(fact_rows(timing_rows(&record, true, t), t, cx));
+                    out = out.child(self.overview_section(
+                        "tab.timing",
+                        None,
+                        |this, cx| this.activate_tab(DetailTab::Timing, cx),
+                        timing,
+                        cx,
+                    ));
                 }
                 out.into_any_element()
             }
         }
+    }
+}
+
+/// Column of the Summary tab, whose sections share the height left by the facts.
+fn summary_body() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .size_full()
+        .min_h_0()
+        // Between sections. The facts above them take it back.
+        .gap(px(2.0))
+}
+
+/// A 12px or 11px chevron that darkens with its group.
+fn hover_chevron(group: SharedString, size: f32, cx: &App) -> Div {
+    let p = cx.theme().palette;
+    div()
+        .relative()
+        .flex_none()
+        .size(px(size))
+        .child(
+            div()
+                .absolute()
+                .group_hover(group.clone(), |layer| layer.opacity(0.0))
+                .child(
+                    icon("chevron-right-outline")
+                        .size(size)
+                        .color(p.alias_label_caption),
+                ),
+        )
+        .child(
+            div()
+                .absolute()
+                .opacity(0.0)
+                .group_hover(group, |layer| layer.opacity(1.0))
+                .child(
+                    icon("chevron-right-outline")
+                        .size(size)
+                        .color(p.alias_label_primary),
+                ),
+        )
+}
+
+/// A value of the facts list that leads to another record or tab.
+fn jump_link(
+    id: &'static str,
+    label: String,
+    open: impl Fn(&mut TrajectoryTable, &mut Context<TrajectoryTable>) + 'static,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .child(
+            div()
+                .id(id)
+                .group(id)
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(1.0))
+                .text_color(p.alias_label_secondary)
+                .hover(|link| link.text_color(p.alias_label_primary))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    open(this, cx);
+                    cx.stop_propagation();
+                }))
+                .child(label)
+                .child(hover_chevron(SharedString::from(id), 11.0, cx)),
+        )
+        .into_any_element()
+}
+
+/// `.kindTag`: 10px capitals with 0.035em between them.
+fn kind_tag(kind: TrajectoryCellKind, narrow: bool, t: Translator, cx: &App) -> Div {
+    let (color, background) = kind_tag_colors(kind, cx);
+    let tag = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .h(px(19.0))
+        .rounded(px(4.0))
+        .bg(background)
+        .text_size(px(10.0))
+        .line_height(px(16.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(color);
+    if narrow {
+        return tag
+            .w(px(19.0))
+            .justify_center()
+            .child(kind_icon(kind, color));
+    }
+    let label = t.text(kind_label_key(kind));
+    let tag = tag.px(px(6.0));
+    if label.is_ascii() {
+        tag.children(
+            label
+                .chars()
+                .map(|letter| div().flex_none().mr(px(0.35)).child(letter.to_string())),
+        )
+    } else {
+        tag.child(label)
     }
 }
 
@@ -3434,7 +4439,7 @@ impl Render for TrajectoryTable {
                     .justify_center()
                     .gap(px(6.0))
                     .h(px(30.0))
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l2)
                     .text_size(px(12.0))
                     .text_color(p.alias_label_secondary)
@@ -3453,7 +4458,7 @@ impl Render for TrajectoryTable {
                     .gap(px(6.0))
                     .h(px(29.0))
                     .cursor_pointer()
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l1)
                     .text_size(px(12.0))
                     .text_color(p.alias_label_secondary)
@@ -3503,6 +4508,7 @@ impl Render for TrajectoryTable {
                 &request_numbers,
                 &request_runs,
                 timeline_focus_indexes.as_ref(),
+                window,
                 cx,
             ));
         }
@@ -3521,8 +4527,15 @@ impl Render for TrajectoryTable {
                 cx.notify();
             }))
             .on_click(cx.listener(|this, _, _, cx| this.clear_all_selections(cx)))
-            .child(ledger);
+            .child(ledger)
+            .child(div().flex_none().h(px(self.snapshot.bottom_clearance)));
 
+        let prompt_selected = selected.as_ref().is_some_and(|record| {
+            record.cell.kind == TrajectoryCellKind::System
+                && (record.cell.prompt_detail.is_some()
+                    || record.cell.system_prompt_detail.is_some())
+        });
+        let inspecting = selected_request_info.is_some() || prompt_selected || selected.is_some();
         let mut root = div()
             .id("trajectory-table")
             .relative()
@@ -3558,19 +4571,32 @@ impl Render for TrajectoryTable {
                     cx.notify();
                 }
             }))
-            .child(scroller);
+            .when(!(self.inspector_covers() && inspecting), |root| root.child(scroller))
+            .child({
+                let table = cx.weak_entity();
+                canvas(
+                    move |bounds, window, cx| {
+                        let width = f32::from(bounds.size.width);
+                        window.defer(cx, move |_, cx| {
+                            let _ = table.update(cx, |table, cx| {
+                                if (table.split_width - width).abs() > 0.5 {
+                                    table.split_width = width;
+                                    cx.notify();
+                                }
+                            });
+                        });
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+            });
 
-        let prompt_selected = selected.as_ref().is_some_and(|record| {
-            record.cell.kind == TrajectoryCellKind::System
-                && (record.cell.prompt_detail.is_some()
-                    || record.cell.system_prompt_detail.is_some())
-        });
-        if selected_request_info.is_some() || prompt_selected || selected.is_some() {
-            let viewport_width = f32::from(window.viewport_size().width);
-            let width = self
-                .details_width
-                .unwrap_or_else(|| (viewport_width * 0.38).clamp(320.0, 440.0))
-                .clamp(320.0, 720.0);
+        if inspecting {
+            let viewport_width = self.split_width;
+            let width = self.inspector_width();
             let tabs: Vec<DetailTabItem> = if let Some(request) = &selected_request_info {
                 REQUEST_TABS
                     .iter()
@@ -3592,17 +4618,17 @@ impl Render for TrajectoryTable {
                     - default_tool_request_width(split_width)
             });
             let details = div()
+                .debug_selector(|| "trajectory-details".into())
                 .relative()
                 .flex()
                 .flex_none()
                 .flex_col()
                 .w(px(width))
-                .max_w(px((viewport_width - 280.0).max(320.0)))
                 .min_h_0()
-                .border_l(px(0.5))
+                .when(!self.inspector_covers(), |details| details.border_l(hairline()))
                 .border_color(p.alias_border_l2)
                 .bg(p.alias_bg_layer_1)
-                .child(
+                .children((!self.inspector_covers()).then(|| {
                     div()
                         .id("trajectory-details-resize")
                         .absolute()
@@ -3650,8 +4676,8 @@ impl Render for TrajectoryTable {
                             );
                             window.prevent_default();
                             cx.notify();
-                        })),
-                )
+                        }))
+                }))
                 .child(self.detail_header(
                     selected.as_ref(),
                     selected_request_info.as_ref(),
@@ -3666,9 +4692,21 @@ impl Render for TrajectoryTable {
                         .flex_col()
                         .flex_1()
                         .min_h_0()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.detail_scroll)
-                        .child(content),
+                        .map(|panel| {
+                            // Summary sections scroll by themselves.
+                            if self.active_tab == DetailTab::Overview {
+                                panel
+                                    .overflow_hidden()
+                                    .pb(px(self.snapshot.bottom_clearance + 12.0))
+                                    .child(content)
+                            } else {
+                                panel
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.detail_scroll)
+                                    .child(div().flex_none().child(content))
+                                    .child(div().flex_none().h(px(self.snapshot.bottom_clearance)))
+                            }
+                        }),
                 );
             root = root.child(details);
         }

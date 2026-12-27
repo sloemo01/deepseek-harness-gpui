@@ -569,7 +569,7 @@ pub fn render_settings_modal(
         .rounded(px(radius::PANEL))
         .overflow_hidden()
         .bg(p.alias_bg_layer_2)
-        .shadow(theme.elevation_prominent(p.alias_border_l1))
+        .shadow(theme.elevation_prominent(p.alias_border_l4))
         .on_mouse_down(MouseButton::Left, |_, _, cx| {
             cx.stop_propagation();
         })

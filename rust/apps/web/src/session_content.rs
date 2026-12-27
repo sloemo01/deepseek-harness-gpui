@@ -17,15 +17,20 @@ use dsh_context_time_context::units::u031a::{
     render_browser_time_zone_context, render_text, time_context_projection_apply,
 };
 use dsh_core::events::{EventEnvelope, Message, MessageRole};
-use dsh_core_agent::Agent;
+use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_loop::{Failure, PreStepDecision, PreStepHookInput};
 use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_system_prompt::units::u042a::render::{
     APPROVAL_POLICY_CONTEXT_ORDER, HARNESS_SOURCE_CONTEXT_ORDER, SUBAGENT_DELEGATION_CONTEXT_ORDER,
     WEB_SURFACE_CONTEXT_ORDER, WORKING_DIRECTORY_CONTEXT_ORDER,
 };
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptContext, PromptSection, SystemPrompt,
+};
+use dsh_interaction_user_approval::units::u009c::{ASK_SENTENCE, ApprovalAgent, ApprovalService};
+use dsh_sandbox_sandbox_policy::units::u106c::service::{
+    ComposedSandboxPolicy, SandboxMode, SandboxPolicyService,
 };
 use dsh_skill_skill::units::u031c::{self as skill_registry, escape_text};
 use serde::Deserialize;
@@ -56,40 +61,62 @@ fn json_string(value: &str) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
 }
 
-fn implementation_source_root() -> String {
-    if let Ok(configured) = std::env::var("DSH_SOURCE_ROOT") {
-        if !configured.is_empty() {
-            return configured;
-        }
-    }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .unwrap_or_else(|| std::path::Path::new("/"));
-    let mut text = root.display().to_string();
-    if !text.ends_with('/') {
-        text.push('/');
-    }
-    text
-}
-
-pub type SessionCwdByScope = Arc<SyncMutex<HashMap<ScopeKey, String>>>;
+/// The open chats, for the folder each one works in now.
+pub type SessionCwdByScope = Arc<SyncMutex<HashMap<ScopeKey, LiveSession>>>;
 pub type SessionWebUrl = Arc<SyncMutex<String>>;
 
-fn cwd_for_scope(
+/// The folder the chat of `scope` works in, also after it moved to a worktree.
+pub fn cwd_for_scope(
     cwd_by_scope: &SessionCwdByScope,
     scope: Option<ScopeKey>,
     fallback: &str,
 ) -> String {
-    scope
-        .and_then(|key| {
-            cwd_by_scope
-                .lock()
-                .expect("session cwd map poisoned")
-                .get(&key)
-                .cloned()
-        })
+    let session = scope.and_then(|key| {
+        cwd_by_scope
+            .lock()
+            .expect("session cwd map poisoned")
+            .get(&key)
+            .cloned()
+    });
+    session
+        .and_then(|session| session.working_directory())
         .unwrap_or_else(|| fallback.to_owned())
+}
+
+/// Where a session's permissions are read for what the model is told. Without
+/// services the session is described with the default preset.
+#[derive(Default)]
+pub struct SessionPolicies {
+    pub agents: Option<LiveAgentRegistry>,
+    pub sandbox: Option<Arc<SandboxPolicyService>>,
+    pub approval: Option<Arc<ApprovalService>>,
+}
+
+impl SessionPolicies {
+    fn agent(&self, scope: Option<ScopeKey>) -> Option<Arc<Agent>> {
+        self.agents.as_ref()?.get_by_scope(scope?)
+    }
+
+    fn sandbox_text(&self, scope: Option<ScopeKey>, cwd: &str) -> Result<String, String> {
+        let policy = match &self.sandbox {
+            Some(service) => service.resolve(self.agent(scope).as_ref(), None)?,
+            None => ComposedSandboxPolicy {
+                mode: SandboxMode::WorkspaceWrite,
+                workspace_root: cwd.into(),
+                additional_writable_roots: Vec::new(),
+                session_id: None,
+            },
+        };
+        Ok(policy.render_context())
+    }
+
+    fn approval_text(&self, scope: Option<ScopeKey>) -> String {
+        let Some(service) = &self.approval else {
+            return ASK_SENTENCE.into();
+        };
+        let agent = self.agent(scope).map(|agent| agent as Arc<dyn ApprovalAgent>);
+        service.system_prompt_context(agent.as_ref()).text.into()
+    }
 }
 
 pub struct SessionSystemPromptComposition {
@@ -97,20 +124,30 @@ pub struct SessionSystemPromptComposition {
     pub runtime: dsh_cordis::Runtime,
 }
 
-/// Compose the oracle web profile's system-prompt registry content.
+/// Compose the system-prompt registry content: the oracle web profile's
+/// sections, with DSH's own text where they name the product.
+///
+/// `advertised_url` is empty while no server has published an address.
 ///
 /// The registry object is shared by every agent in this backend. Its Cordis
 /// owner is deliberately process-lifetime composition state: backend shutdown
 /// is process shutdown in the browser host, matching the oracle profile tree.
+///
+/// With `profile`, the booted profile's registry and its worker own every
+/// section their plugins declare; this composition adds DSH's own texts and
+/// the contexts the profile cannot render without this backend's chats.
 pub async fn compose_system_prompt(
     cwd: &str,
-    model: &str,
     advertised_url: &str,
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
+    policies: SessionPolicies,
+    profile: Option<Arc<SystemPrompt>>,
 ) -> Result<SessionSystemPromptComposition, String> {
     *web_url.lock().expect("session web url poisoned") = advertised_url.to_owned();
-    let system_prompt = Arc::new(SystemPrompt::new());
+    let booted = profile.is_some();
+    let system_prompt =
+        Arc::new(profile.map_or_else(SystemPrompt::new, SystemPrompt::layered_on));
     let capture = Arc::new(CaptureContext(SyncMutex::new(None)));
     let mut runtime = dsh_cordis::Runtime::new();
     runtime
@@ -128,10 +165,14 @@ pub async fn compose_system_prompt(
         serde_json::from_str(include_str!("oracle_system_sections.json"))
             .map_err(|error| format!("oracle system section data is invalid: {error}"))?;
     for section in sections {
+        if booted && crate::product::section_text(&section.name).is_none() {
+            continue;
+        }
         let text = if section.name == "deployment:persona-prefix" {
-            format!("You are a coding agent powered by the {model} model.")
+            // Each turn fills the placeholder with the session's own model.
+            "You are a coding agent powered by the {{model}} model.".to_owned()
         } else {
-            section.text
+            crate::product::section_text(&section.name).map_or(section.text, str::to_owned)
         };
         system_prompt
             .section(
@@ -163,20 +204,31 @@ pub async fn compose_system_prompt(
         required: Some(true),
     };
     let fallback_cwd = cwd.to_owned();
+    let policies = Arc::new(policies);
+    let sandbox_policies = policies.clone();
+    let approval_policy = PromptContext {
+        name: "approval:policy".into(),
+        order: APPROVAL_POLICY_CONTEXT_ORDER,
+        text: ContributionText::Dynamic(Arc::new(move |context| {
+            Ok(policies.approval_text(context.scope))
+        })),
+        interpolate: Some(false),
+        required: Some(false),
+    };
     let sandbox_policy = PromptContext {
         name: "sandbox:policy".into(),
         order: 110,
         text: ContributionText::Dynamic(Arc::new(move |context| {
             let cwd = cwd_for_scope(&sandbox_cwds, context.scope, &fallback_cwd);
-            Ok(format!(
-                "Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: {}. Some platform temporary areas may also be writable.",
-                json_string(&cwd)
-            ))
+            sandbox_policies.sandbox_text(context.scope, &cwd)
         })),
         interpolate: Some(false),
         required: Some(false),
     };
     let web_surface_url = web_url.clone();
+    let application = std::env::current_exe()
+        .ok()
+        .and_then(|executable| crate::product::application_of(&executable));
     let web_surface = PromptContext {
         name: "app:web-surface".into(),
         order: WEB_SURFACE_CONTEXT_ORDER,
@@ -185,40 +237,31 @@ pub async fn compose_system_prompt(
                 .lock()
                 .expect("session web url poisoned")
                 .clone();
-            Ok(format!(
-                "Current DeepSeek Harness Web GUI URL: {}.",
-                json_string(&url)
-            ))
+            Ok(crate::product::interface_context(&url, application.as_deref()))
         })),
         interpolate: Some(false),
         required: Some(false),
     };
-    let registrations = [
+    let mut registrations = vec![
         working_directory,
         sandbox_policy,
-        context(
-            "approval:policy",
-            APPROVAL_POLICY_CONTEXT_ORDER,
-            "Approval prompts are enabled in this session: operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.".into(),
-            false,
-        ),
-        context(
-            "subagent:identity",
-            SUBAGENT_DELEGATION_CONTEXT_ORDER,
-            "You are the root agent. Your name is \"lead\".\n\nTo message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\nUse list_agents({}) to find your collaborator agents and their names.".into(),
-            false,
-        ),
+        approval_policy,
         context(
             "harness:source",
             HARNESS_SOURCE_CONTEXT_ORDER,
-            format!(
-                "Current DeepSeek Harness implementation checkout: {}.",
-                json_string(&implementation_source_root())
-            ),
+            crate::product::source_context(crate::product::source_checkout().as_deref()),
             false,
         ),
         web_surface,
     ];
+    if !booted {
+        registrations.push(context(
+            "subagent:identity",
+            SUBAGENT_DELEGATION_CONTEXT_ORDER,
+            "You are the root agent. Your name is \"lead\".\n\nTo message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\nUse list_agents({}) to find your collaborator agents and their names.".into(),
+            false,
+        ));
+    }
     for registration in registrations {
         system_prompt
             .context(&ctx, None, registration)
@@ -563,12 +606,7 @@ impl SessionContentPreStepListener {
 
 impl SessionContentPreStepListener {
     fn scope_cwd(&self) -> String {
-        self.cwd_by_scope
-            .lock()
-            .expect("session cwd map poisoned")
-            .get(&self.agent.scope_key())
-            .cloned()
-            .unwrap_or_else(|| self.fallback_cwd.clone())
+        cwd_for_scope(&self.cwd_by_scope, Some(self.agent.scope_key()), &self.fallback_cwd)
     }
 
     /// Oracle `tool-skill` pre-step catalog producer. The catalog publishes on
@@ -758,12 +796,10 @@ impl SessionContentHooks {
         hooks: &dsh_api_session_controller::units::u002::composer::AgentHookDispatcher,
     ) {
         let session_id = agent.id().as_str().to_owned();
-        if let Some(cwd) = agent.header().cwd {
-            self.cwd_by_scope
-                .lock()
-                .expect("session cwd map poisoned")
-                .insert(agent.scope_key(), cwd);
-        }
+        self.cwd_by_scope
+            .lock()
+            .expect("session cwd map poisoned")
+            .insert(agent.scope_key(), agent.session());
         {
             let registrations = self
                 .registrations
@@ -800,18 +836,23 @@ mod tests {
 
     #[tokio::test]
     async fn composed_prompt_has_oracle_sections_and_scoped_working_directory() {
+        use dsh_core::session_header::SessionHeader;
         let cwd_by_scope: SessionCwdByScope = Arc::new(SyncMutex::new(HashMap::new()));
         let scope = ScopeKey::new();
+        let mut header = SessionHeader::new(dsh_core::ids::SessionId::from("s"), 1);
+        header.cwd = Some("/tmp/v41-session-cwd".into());
+        let session = LiveSession::new(header, vec![]).expect("fresh session");
         cwd_by_scope
             .lock()
             .expect("session cwd map poisoned")
-            .insert(scope, "/tmp/v41-session-cwd".to_owned());
+            .insert(scope, session.clone());
         let composition = compose_system_prompt(
             "/fallback-cwd",
-            "nvidia/nemotron-3.5-bolt-e4b",
             "http://127.0.0.1:3080",
             cwd_by_scope,
             Arc::new(SyncMutex::new(String::new())),
+            SessionPolicies::default(),
+            None,
         )
         .await
         .expect("compose system prompt");
@@ -824,7 +865,7 @@ mod tests {
         assert_eq!(assembly.sections[1].name, "deployment:persona-prefix");
         assert_eq!(
             assembly.sections[1].text,
-            "You are a coding agent powered by the nvidia/nemotron-3.5-bolt-e4b model."
+            "You are a coding agent powered by the {{model}} model."
         );
         assert_eq!(
             assembly.sections.last().expect("last section").name,
@@ -850,6 +891,121 @@ mod tests {
             "Current working directory: \"/tmp/v41-session-cwd\"."
         );
         assert!(assembly.contexts[1].text.contains("/tmp/v41-session-cwd"));
+        // In a worktree the model is told the folder its commands run in.
+        session
+            .append(dsh_core_session::units::u023a::SessionEventInput {
+                kind: "workspace-root/change".into(),
+                data: json!({ "cwd": "/tmp/v41-worktree" }),
+                time: None,
+                surface_op: None,
+                ignorable: None,
+                source_event_seqs: None,
+            })
+            .expect("append");
+        let moved = composition.system_prompt.assemble(Some(scope)).expect("assemble in the worktree");
+        assert_eq!(moved.contexts[0].text, "Current working directory: \"/tmp/v41-worktree\".");
+        assert!(moved.contexts[1].text.contains("/tmp/v41-worktree"));
+        let told = assembly
+            .sections
+            .iter()
+            .map(|section| section.text.as_str())
+            .chain(assembly.contexts.iter().map(|context| context.text.as_str()))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for original in ["Web GUI", "pnpm", "apps/web", "__DSH_BOOT__", "HMR", "implementation checkout"] {
+            assert!(!told.contains(original), "the model is told about the original's {original}");
+        }
+        assert!(assembly.sections[0].text.contains("native Rust rewrite"));
+        assert!(assembly.contexts[5].text.contains("DSH web address: \"http://127.0.0.1:3080\"."));
+        composition.runtime.shutdown().await;
+    }
+
+    /// The model is told each session's own permissions, also after a change.
+    #[tokio::test]
+    async fn contexts_describe_the_permissions_of_their_session() {
+        use dsh_core::ids::SessionId;
+        use dsh_core::session_header::SessionHeader;
+        use dsh_core_agent::units::u031b::AgentOptions;
+        use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+        use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, NEVER_SENTENCE};
+        use dsh_sandbox_sandbox_policy::units::u106c::service::sandbox_mode_projection_definition;
+        use dsh_session_session_projection::integration::SessionProjectionRuntime;
+
+        let projections = SessionProjectionRuntime::new();
+        projections.register(sandbox_mode_projection_definition()).expect("sandbox projection");
+        let agents = LiveAgentRegistry::new();
+        let agent = |id: &str| {
+            let mut header = SessionHeader::new(SessionId::from(id), 1);
+            header.cwd = Some("/work".into());
+            let session = LiveSession::new(header, vec![]).expect("fresh session");
+            agents.activate(session, AgentOptions::default()).expect("activation")
+        };
+        let set = |agent: &Agent, mode: &str, policy: &str| {
+            for (kind, data) in
+                [("sandbox/mode", json!({"mode": mode})), ("approval/policy", json!({"policy": policy}))]
+            {
+                agent
+                    .session()
+                    .append(SessionEventInput {
+                        kind: kind.into(),
+                        data,
+                        time: None,
+                        surface_op: None,
+                        ignorable: None,
+                        source_event_seqs: None,
+                    })
+                    .expect("append");
+            }
+        };
+        let (plain, reading, full) = (agent("plain"), agent("reading"), agent("full"));
+        set(&reading, "read-only", "ask");
+        set(&full, "danger-full-access", "never");
+        let composition = compose_system_prompt(
+            "/fallback-cwd",
+            "http://127.0.0.1:3080",
+            Arc::new(SyncMutex::new(HashMap::new())),
+            Arc::new(SyncMutex::new(String::new())),
+            SessionPolicies {
+                agents: Some(agents.clone()),
+                sandbox: Some(Arc::new(
+                    SandboxPolicyService::new(
+                        SandboxMode::WorkspaceWrite,
+                        "/".into(),
+                        Vec::new(),
+                        projections,
+                    )
+                    .expect("sandbox policy"),
+                )),
+                approval: Some(Arc::new(ApprovalService::new(ApprovalConfig::default()))),
+            },
+            None,
+        )
+        .await
+        .expect("compose system prompt");
+        let told = |agent: &Agent| {
+            let contexts = composition
+                .system_prompt
+                .assemble(Some(agent.scope_key()))
+                .expect("assemble")
+                .contexts;
+            let text = |name: &str| {
+                contexts.iter().find(|context| context.name == name).expect(name).text.clone()
+            };
+            (text("sandbox:policy"), text("approval:policy"))
+        };
+        let (files, approval) = told(&plain);
+        assert!(files.contains("policy: workspace-write.") && files.contains("\"/work\""), "{files}");
+        assert_eq!(approval, ASK_SENTENCE);
+        let (files, approval) = told(&reading);
+        assert!(files.contains("policy: read-only."), "{files}");
+        assert_eq!(approval, ASK_SENTENCE);
+        let (files, approval) = told(&full);
+        assert!(files.contains("policy: danger-full-access."), "{files}");
+        assert_eq!(approval, NEVER_SENTENCE);
+        set(&full, "read-only", "ask");
+        let (files, approval) = told(&full);
+        assert!(files.contains("policy: read-only."), "{files}");
+        assert_eq!(approval, ASK_SENTENCE);
         composition.runtime.shutdown().await;
     }
 }

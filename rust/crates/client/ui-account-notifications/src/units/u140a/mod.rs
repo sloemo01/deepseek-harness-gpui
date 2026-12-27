@@ -6,6 +6,7 @@ pub mod composition;
 pub mod config;
 pub mod lifecycle;
 pub mod locales;
+mod platform;
 mod view;
 
 pub use composition::{

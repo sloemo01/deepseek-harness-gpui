@@ -33,7 +33,7 @@ fn push_inline(
     for node in nodes {
         let start = out.text.len();
         match &node.kind {
-            MarkdownKind::Text(text) => out.text.push_str(text),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.text.push_str(text),
             MarkdownKind::InlineCode(code) => {
                 out.text.push_str(code);
                 let end = out.text.len();

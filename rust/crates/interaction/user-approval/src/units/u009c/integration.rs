@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex};
 
 use dsh_cordis::js_bridge::{JsApprovalHandler, JsApprovalRequest};
 use dsh_core::ids::{SessionId, ToolCallId};
+use dsh_core::session_header::SessionOrigin;
 use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage as AgentUserMessage};
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
 use dsh_core_tools::units::u022b::{ApprovalService as ToolApprovalService, HarnessError};
 use dsh_prelude::serde_json::Value;
 
-use super::facades::{ApprovalAgent, ApprovalSession, ApprovalSessionEvent};
+use super::facades::{ApprovalAgent, ApprovalSession, ApprovalSessionEvent, AskingSubagent};
 use super::request::ApprovalRequest as ServiceApprovalRequest;
 use super::service::ApprovalService;
 use super::types::{ApprovalOutcome, DisplayReason, UserApprovalMessage};
@@ -60,6 +61,30 @@ fn agent_message(message: UserApprovalMessage) -> Result<AgentUserMessage, anyho
     AgentUserMessage::from_value(value).map_err(anyhow::Error::msg)
 }
 
+/// See [`ApprovalAgent::subagent`].
+pub fn asking_subagent(agent: &Agent, call: Option<&str>) -> Option<AskingSubagent> {
+    let header = agent.header();
+    let parent = header
+        .parent_session
+        .filter(|_| header.origin == Some(SessionOrigin::Subagent))?;
+    let events = agent.events();
+    let text = |data: &Value, field: &str| data[field].as_str().map(str::to_owned);
+    let started = events
+        .iter()
+        .find(|event| event.kind == "subagent/descriptor")?;
+    let asked = events.iter().rev().find(|event| {
+        event.kind == "tool/call" && call.is_some_and(|call| event.data["callId"] == call)
+    });
+    let arguments = asked.and_then(|event| text(&event.data, "arguments"));
+    let arguments: Option<Value> =
+        arguments.and_then(|arguments| serde_json::from_str(&arguments).ok());
+    Some(AskingSubagent {
+        parent: parent.to_string(),
+        title: text(&started.data, "label")?,
+        command: arguments.and_then(|arguments| text(&arguments, "command")),
+    })
+}
+
 impl ApprovalAgent for Agent {
     fn session(&self) -> Arc<dyn ApprovalSession> {
         Arc::new(LiveApprovalSession::new(Agent::session(self)))
@@ -72,6 +97,10 @@ impl ApprovalAgent for Agent {
 
     fn identity(&self) -> Option<String> {
         Some(Agent::id(self).to_string())
+    }
+
+    fn subagent(&self, call: Option<&str>) -> Option<AskingSubagent> {
+        asking_subagent(self, call)
     }
 }
 

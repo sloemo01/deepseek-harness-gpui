@@ -112,6 +112,29 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn switching_an_entry_leaves_a_disabled_in_its_config_alone() {
+        let switched = |text: &str, disabled: bool| {
+            let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+            let span = item_spans(&text.lines().collect::<Vec<_>>())[0].clone();
+            update_item(&mut lines, &span, disabled);
+            lines.join("\n")
+        };
+        assert_eq!(
+            switched("- id: x\n  config:\n    disabled: false\n    a: 1", true),
+            "- id: x\n  disabled: true\n  config:\n    disabled: false\n    a: 1"
+        );
+        assert_eq!(
+            switched("- config:\n    disabled: false\n  id: x\n\n- id: y", true),
+            "- config:\n    disabled: false\n  disabled: true\n  id: x\n\n- id: y"
+        );
+        assert_eq!(
+            switched("- id: x\n  config:\n    disabled: true\n  disabled: true # mine", false),
+            "- id: x\n  config:\n    disabled: true\n  disabled: false # mine"
+        );
+        assert_eq!(switched("-   id: x\n    name: y", true), "-   id: x\n    disabled: true\n    name: y");
+    }
+
+    #[test]
     fn flattens_group_children_depth_first() {
         let rows = vec![
             json!({"id":"a","group":true,"config":[{"id":"b","group":true,"config":[{"id":"c"}]}]}),
@@ -236,14 +259,16 @@ fn update_item(lines: &mut Vec<String>, span: &ItemSpan, disabled: bool) {
             return;
         }
     }
+    // Fields of the entry itself; a deeper `disabled` belongs to its config.
+    let field = field_indent(&lines[span.start]);
+    let indent = |line: &str| line.len() - line.trim_start().len();
     for index in span.start + 1..span.end {
         let line = &lines[index];
-        let indent = line.len() - line.trim_start().len();
-        if indent == 0 || !line.trim_start().starts_with("disabled:") {
+        if indent(line) != field || !line.trim_start().starts_with("disabled:") {
             continue;
         }
         let comment = line.find('#').map(|position| line[position..].to_owned());
-        let prefix = &line[..indent];
+        let prefix = &line[..field];
         lines[index] = format!(
             "{prefix}disabled: {}{}",
             disabled,
@@ -251,22 +276,27 @@ fn update_item(lines: &mut Vec<String>, span: &ItemSpan, disabled: bool) {
         );
         return;
     }
+    // After the first field, with whatever is nested below it.
     let mut insert_at = span.start + 1;
-    while insert_at < span.end {
-        let trimmed = lines[insert_at].trim();
-        if trimmed.starts_with('#') || trimmed.is_empty() {
+    for index in span.start + 1..span.end {
+        let line = &lines[index];
+        if line.trim().is_empty() || line.trim_start().starts_with('#') {
+            continue;
+        }
+        if indent(line) <= field {
             break;
         }
-        insert_at += 1;
+        insert_at = index + 1;
     }
-    lines.insert(insert_at, scalar_line(disabled));
-    if insert_at < span.end {
-        for index in insert_at + 1..lines.len() {
-            if is_item_start(&lines[index]) {
-                break;
-            }
-        }
-    }
+    lines.insert(insert_at, format!("{}{}", " ".repeat(field), scalar_line(disabled).trim_start()));
+}
+
+/// Column the fields of a list entry start in: that of the text after `- `.
+fn field_indent(start: &str) -> usize {
+    let dash = start.find('-').unwrap_or_default() + 1;
+    let rest = &start[dash..];
+    let text = rest.trim_start();
+    if text.is_empty() || text.starts_with('#') { dash + 1 } else { dash + rest.len() - text.len() }
 }
 
 fn structural_line(line: &str) -> bool {
@@ -325,16 +355,25 @@ pub fn bundle_patch_rows(context: &PluginPatchContext) -> Result<Vec<Vec<Value>>
     let manifest = read_profile_manifest("dsh", &context.dir)?;
     let mut overlays = Vec::new();
     for name in manifest.bundles() {
-        let package_dir = resolve_bundle_dir("dsh", &name, &context.install_anchor, &context.dir)?;
-        let package = read_profile_manifest("dsh", &package_dir)?;
-        let Some(bundle) = package.bundle().cloned() else {
-            continue;
-        };
-        for file in bundle_patch_paths(&package_dir, &bundle)? {
-            if let Some(rows) = load_optional_patches("dsh", &file)? {
-                overlays.push(rows);
-            }
+        // One damaged plugin is left out, as at startup; the others can still
+        // be listed and switched.
+        match bundle_rows(context, &name) {
+            Ok(rows) => overlays.extend(rows),
+            Err(error) => eprintln!("dsh: plugin {name} is left out: {error}"),
         }
+    }
+    Ok(overlays)
+}
+
+fn bundle_rows(context: &PluginPatchContext, name: &str) -> Result<Vec<Vec<Value>>, String> {
+    let package_dir = resolve_bundle_dir("dsh", name, &context.install_anchor, &context.dir)?;
+    let package = read_profile_manifest("dsh", &package_dir)?;
+    let Some(bundle) = package.bundle().cloned() else {
+        return Ok(Vec::new());
+    };
+    let mut overlays = Vec::new();
+    for file in bundle_patch_paths(&package_dir, &bundle)? {
+        overlays.extend(load_optional_patches("dsh", &file)?);
     }
     Ok(overlays)
 }

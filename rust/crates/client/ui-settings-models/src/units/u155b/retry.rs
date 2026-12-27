@@ -372,6 +372,7 @@ fn field_label(copy: ModelsCopy, key: &str) -> String {
 fn code_label(copy: ModelsCopy, code: &str) -> String {
     copy.text(match code {
         "EMPTY_RESPONSE" => "retryCodeEmptyResponse",
+        "INVALID_TOOL_ARGUMENTS" => "retryCodeInvalidToolArguments",
         "RATE_LIMIT" => "retryCodeRateLimit",
         "SERVER" => "retryCodeServer",
         "TIMEOUT" => "retryCodeTimeout",
@@ -844,5 +845,24 @@ impl Render for RetryPolicyEditor {
             group = group.child(error(failure.message, cx));
         }
         group
+    }
+}
+
+#[test]
+fn models_guide_and_replacement_controls_are_localized_in_both_dictionaries() {
+    use dsh_ui_prelude::Locale;
+    for locale in Locale::ALL {
+        let copy = ModelsCopy(locale);
+        for name in ["modelsGuide", "modelsGuideUrl", "keyReplace", "keyClear",
+            "keyReplacementPlaceholder", "retryCodeInvalidToolArguments"] {
+            let text = copy.text(name);
+            assert!(!text.is_empty() && text != name);
+            assert_eq!(crate::units::u155c::models_copy(locale, name), Some(text.as_str()));
+        }
+        let guide = copy.text("modelsGuideUrl");
+        assert!(guide.starts_with("https://deepseek-harness.github.io/deepseek-harness/"));
+        assert_eq!(guide.contains("/en/guide/"), locale != Locale::Zh);
+        assert_eq!(code_label(copy, "INVALID_TOOL_ARGUMENTS"), copy.text("retryCodeInvalidToolArguments"));
+        assert_eq!(code_label(copy, "CUSTOM_FAILURE"), "CUSTOM_FAILURE");
     }
 }

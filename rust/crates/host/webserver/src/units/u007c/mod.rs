@@ -12,11 +12,11 @@ pub use injections::{
     IndexInjection, IndexInjectionPlacement, READY_MARKUP, render_index_injections,
 };
 pub use server::{
-    AsyncIndexTap, RegistrationGuard, TlsConfig, WEB_UPGRADE_SOCKET_BUFFER_CHUNKS, WebAdmission,
+    AsyncIndexTap, RegistrationGuard, TlsConfig, WEB_UPGRADE_SOCKET_BUFFER_CHUNKS, WebAdmission, WebBodyStream,
     WebAuthPolicy, WebAuthRequest, WebAuthenticationRule, WebCompression, WebEntryUrl, WebFileBody,
-    WebPeer, WebRequestHook, WebResource, WebResourceRequest, WebResourceRoute, WebResponse,
+    WebGate, WebGateHook, WebPeer, WebRequestHook, WebResource, WebResourceRequest, WebResourceRoute, WebResponse,
     WebRouteKind, WebServer, WebServerConfig, WebServerError, WebTransport, WebUpgradeHook,
     WebUpgradeInvocation, WebUpgradeNext, WebUpgradeRoute, WebUpgradeSocket,
     WebUpgradeSocketCommand, WebUpgradeSocketIo, bind_url_host, is_loopback_host, is_wildcard_host,
-    normalize_bind_address, resource, url_pathname, validate_config, web_upgrade_socket_pair,
+    normalize_bind_address, owner_resource, resource, url_pathname, validate_config, web_upgrade_socket_pair,
 };

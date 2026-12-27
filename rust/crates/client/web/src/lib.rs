@@ -7,6 +7,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub mod boot_adapter;
 #[cfg(target_arch = "wasm32")]
+#[path = "platform/browser_app.rs"]
 pub mod browser_app;
 pub mod browser_geometry;
 pub mod browser_settings;

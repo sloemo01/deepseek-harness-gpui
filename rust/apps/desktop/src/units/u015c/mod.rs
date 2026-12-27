@@ -9,7 +9,7 @@ pub mod core_package_set;
 pub mod crash_report;
 pub mod file_actions;
 pub mod file_drag;
-pub mod login_shell_environment;
+pub use dsh_host::login_shell as login_shell_environment;
 pub mod operation_history;
 pub mod operation_journal;
 pub mod operation_record;

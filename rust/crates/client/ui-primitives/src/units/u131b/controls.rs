@@ -2,7 +2,6 @@
 
 use web_time::Instant;
 use std::{
-    cell::Cell,
     rc::Rc,
     sync::OnceLock,
     time::Duration,
@@ -13,7 +12,7 @@ use dsh_ui_prelude::{
     components::switch_visual,
     div,
     gpui::{
-        self, Animation, AnimationExt, AnyElement, App, ElementId, Hsla, IntoElement, SharedString,
+        self, Animation, AnimationExt, AnyElement, App, ElementId, Hsla, IntoElement, SharedString, live,
         Styled, Window, canvas, point, prelude::*, px, relative,
     },
     icon,
@@ -73,8 +72,8 @@ pub fn segmented_index_after_key(key: &str, index: usize, len: usize) -> Option<
         return None;
     }
     match key {
-        "arrowleft" | "ArrowLeft" => Some((index + len - 1) % len),
-        "arrowright" | "ArrowRight" => Some((index + 1) % len),
+        "left" | "arrowleft" | "ArrowLeft" => Some((index + len - 1) % len),
+        "right" | "arrowright" | "ArrowRight" => Some((index + 1) % len),
         "home" | "Home" => Some(0),
         "end" | "End" => Some(len - 1),
         _ => None,
@@ -197,6 +196,160 @@ pub fn segmented_tabs_with_values(
     root
 }
 
+/// The oracle's `SegmentedControl`: equal columns as wide as the widest label, in a
+/// padded track, with a raised pill that slides under the selected one. `id` names
+/// the control among its neighbors. A disabled control dims and takes no selection.
+pub fn segmented_control(
+    id: impl Into<SharedString>,
+    items: Vec<SegmentedTab>,
+    value: &str,
+    disabled: bool,
+    reduced_motion: bool,
+    on_change: Rc<dyn Fn(String, &mut Window, &mut App)>,
+) -> SegmentedControl {
+    SegmentedControl {
+        id: id.into(),
+        items,
+        value: value.to_owned(),
+        disabled,
+        reduced_motion,
+        on_change,
+    }
+}
+
+/// See [`segmented_control`].
+#[derive(IntoElement)]
+pub struct SegmentedControl {
+    id: SharedString,
+    items: Vec<SegmentedTab>,
+    value: String,
+    disabled: bool,
+    reduced_motion: bool,
+    on_change: Rc<dyn Fn(String, &mut Window, &mut App)>,
+}
+
+impl gpui::RenderOnce for SegmentedControl {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            id,
+            items,
+            value,
+            disabled,
+            reduced_motion,
+            on_change,
+        } = self;
+        let count = items.len().max(1);
+        let selected = items
+            .iter()
+            .position(|item| item.value == value)
+            .unwrap_or(0);
+        // The segments the pill last moved between.
+        let moved = window.use_keyed_state(id.clone(), cx, move |_, _| (selected, selected));
+        let (from, to) = moved.update(cx, |moved, _| {
+            if moved.1 != selected {
+                *moved = (moved.1, selected);
+            }
+            *moved
+        });
+        let p = cx.theme().palette;
+        let share = 1.0 / count as f32;
+        let pill = div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(relative(share))
+            .pr(px(2.0))
+            .child(
+                div()
+                    .size_full()
+                    .rounded(px(radius::SM))
+                    .bg(p.alias_bg_layer_1)
+                    .shadow(cx.theme().elevation_soft(p.alias_border_l3)),
+            );
+        let pill = if from == to || reduced_motion {
+            pill.left(relative(to as f32 * share)).into_any_element()
+        } else {
+            pill.with_animation(
+                ElementId::NamedInteger(id.clone(), (from * count + to) as u64),
+                Animation::new(Duration::from_millis(160))
+                    .with_easing(|t| motion::cubic_bezier((0.25, 0.1, 0.25, 1.0), t)),
+                move |pill, t| {
+                    pill.left(relative((from as f32 + (to as f32 - from as f32) * t) * share))
+                },
+            )
+            .into_any_element()
+        };
+        let values: Rc<Vec<String>> = Rc::new(items.iter().map(|item| item.value.clone()).collect());
+        let mut tabs = div().relative().grid().grid_cols(count as u16).gap(px(2.0));
+        for (index, item) in items.into_iter().enumerate() {
+            // Keys move from the selected segment: focus stays on the one first focused.
+            let active = index == selected;
+            let selector = format!("segment-{}", item.value);
+            let mut tab = div()
+                .id(ElementId::Name(item.id.into()))
+                .debug_selector(move || selector)
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(28.0))
+                .px(px(16.0))
+                .rounded(px(radius::SM))
+                .whitespace_nowrap()
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(if active {
+                    p.alias_label_primary
+                } else {
+                    p.alias_label_secondary
+                });
+            if disabled {
+                tab = tab.opacity(0.4);
+            } else {
+                let click = on_change.clone();
+                let key = on_change.clone();
+                let values = values.clone();
+                let next = item.value;
+                tab = tab
+                    .tab_index(if active { 0 } else { -1 })
+                    .focus_ring(cx)
+                    .cursor_pointer()
+                    .hover(move |style| style.text_color(p.alias_label_primary))
+                    .on_click(move |_, window, cx| {
+                        if !active {
+                            click(next.clone(), window, cx);
+                        }
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        let pressed = event.keystroke.key.as_str();
+                        let Some(next) = segmented_index_after_key(pressed, selected, values.len()) else {
+                            return;
+                        };
+                        cx.stop_propagation();
+                        key(values[next].clone(), window, cx);
+                    });
+            }
+            tabs = tabs.child(tab.child(item.label));
+        }
+        div()
+            .relative()
+            .p(px(4.0))
+            .rounded(px(radius::MD))
+            .bg(p.alias_interactive_bg_hover)
+            .child(
+                // Two pixels wider than the tabs, so each share holds a tab and its gap.
+                div()
+                    .absolute()
+                    .top(px(4.0))
+                    .bottom(px(4.0))
+                    .left(px(4.0))
+                    .right(px(2.0))
+                    .child(pill),
+            )
+            .child(tabs)
+    }
+}
+
 /** State semantic: green done / amber user-attention / tertiary-grey loading /
 red error / neutral-grey idle. */
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -245,6 +398,8 @@ pub fn state_dot_edge(state: StateDotState, size: Option<f32>) -> f32 {
         10.0
     })
 }
+
+const SPINNER_TURN: Duration = Duration::from_millis(1500);
 
 fn spinner_epoch() -> Instant {
     static EPOCH: OnceLock<Instant> = OnceLock::new();
@@ -378,25 +533,9 @@ pub fn ongoing_spinner(
     if reduced_motion {
         return static_spinner(edge, true, color, 0.0).into_any_element();
     }
-    let progress = Rc::new(Cell::new(0.0_f32));
-    let paint_progress = progress.clone();
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
-            paint_state_spinner(bounds, paint_progress.get(), false, color, window);
-        },
-    )
-    .size(px(edge))
-    .flex_none()
-    .with_animation(
-        id.into(),
-        Animation::new(Duration::from_millis(1500)).repeat(),
-        move |element, _delta| {
-            let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
-            progress.set(elapsed / 1.5);
-            element
-        },
-    )
+    live(id, SPINNER_TURN, move |_| {
+        static_spinner(edge, false, color, gpui::cycle_at(spinner_epoch(), SPINNER_TURN))
+    })
     .into_any_element()
 }
 
@@ -416,25 +555,9 @@ pub fn state_dot(
         if reduced_motion {
             return static_spinner(edge, true, color, 0.0).into_any_element();
         }
-        let progress = Rc::new(Cell::new(0.0_f32));
-        let paint_progress = progress.clone();
-        return canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| {
-                paint_state_spinner(bounds, paint_progress.get(), false, color, window);
-            },
-        )
-        .size(px(edge))
-        .flex_none()
-        .with_animation(
-            id.into(),
-            Animation::new(Duration::from_millis(1500)).repeat(),
-            move |element, _delta| {
-                let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
-                progress.set(elapsed / 1.5);
-                element
-            },
-        )
+        return live(id, SPINNER_TURN, move |_| {
+            static_spinner(edge, false, color, gpui::cycle_at(spinner_epoch(), SPINNER_TURN))
+        })
         .into_any_element();
     }
 
@@ -601,6 +724,75 @@ mod tests {
         assert_eq!(segmented_index_after_key("Home", 2, 3), Some(0));
         assert_eq!(segmented_index_after_key("End", 0, 3), Some(2));
         assert_eq!(segmented_index_after_key("x", 0, 3), None);
+    }
+
+    struct Choice {
+        value: String,
+        disabled: bool,
+    }
+    impl gpui::Render for Choice {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            cx: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
+            let owner = cx.weak_entity();
+            let items = [("a", "A"), ("b", "A much longer label"), ("c", "C")]
+                .map(|(value, label)| SegmentedTab::text(value, label, value, ""))
+                .into();
+            let choose = Rc::new(move |next: String, _: &mut Window, cx: &mut App| {
+                let _ = owner.update(cx, |this, cx| {
+                    this.value = next;
+                    cx.notify();
+                });
+            });
+            let control = segmented_control(
+                "choice",
+                items,
+                &self.value,
+                self.disabled,
+                true,
+                choose,
+            );
+            div().size_full().flex().items_start().child(control)
+        }
+    }
+
+    #[gpui::test]
+    fn segments_share_the_widest_label_and_follow_presses_and_keys(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::init(
+                cx,
+                dsh_ui_prelude::Appearance::Dark,
+                dsh_ui_prelude::Locale::En,
+            )
+        });
+        let (view, cx) = cx.add_window_view(|_, _| Choice {
+            value: "a".into(),
+            disabled: false,
+        });
+        cx.run_until_parked();
+        let a = cx.debug_bounds("segment-a").unwrap();
+        let b = cx.debug_bounds("segment-b").unwrap();
+        let c = cx.debug_bounds("segment-c").unwrap();
+        assert_eq!((a.size.width, a.size.height), (b.size.width, px(28.0)));
+        assert_eq!(b.left() - a.right(), px(2.0));
+        assert!(c.right() < px(700.0), "the control takes only its labels' width");
+        let shown = |cx: &mut gpui::VisualTestContext| view.read_with(cx, |v, _| v.value.clone());
+        cx.simulate_click(b.center(), gpui::Modifiers::default());
+        assert_eq!(shown(cx), "b");
+        // Each key moves on from the selection, not from the segment first focused.
+        cx.simulate_keystrokes("right");
+        assert_eq!(shown(cx), "c");
+        cx.simulate_keystrokes("right");
+        assert_eq!(shown(cx), "a");
+        view.update(cx, |view, cx| {
+            view.disabled = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_click(c.center(), gpui::Modifiers::default());
+        assert_eq!(shown(cx), "a");
     }
 
     #[test]

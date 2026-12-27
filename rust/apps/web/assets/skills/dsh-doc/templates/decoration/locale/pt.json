@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Decoração do compositor",
-    "description": "Exibe um círculo azul abaixo do compositor da mensagem.",
+    "description": "Exibe um círculo azul acima do compositor da mensagem.",
     "detail": "docs/DETAIL.md"
   }
 }

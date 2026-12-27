@@ -161,8 +161,9 @@ const DEFAULT_MAX_RETRIES: u64 = 5;
 const DEFAULT_INITIAL_DELAY_MS: f64 = 500.0;
 const DEFAULT_MAX_DELAY_MS: f64 = 10_000.0;
 const DEFAULT_JITTER_RATIO: f64 = 0.1;
-const DEFAULT_RETRYABLE_CODES: [&str; 5] = [
+const DEFAULT_RETRYABLE_CODES: [&str; 6] = [
     "EMPTY_RESPONSE",
+    "MALFORMED_RESPONSE",
     "RATE_LIMIT",
     "SERVER",
     "TIMEOUT",
@@ -1349,7 +1350,8 @@ pub fn resolve_profiles_with_catalog(
                 "llm-pi-ai: provider \"{provider}\" defaultInput must name at least one modality"
             ));
         }
-        if let Some(api) = source.api.as_deref() {
+        // A deferred read keeps this as the route's catalog diagnostic, below.
+        if let Some(api) = source.api.as_deref().filter(|_| validation != "deferred") {
             if !supported_protocols().contains(&api) {
                 return Err(format!(
                     "llm-pi-ai: provider \"{provider}\" names api \"{api}\", which this build cannot serve; supported protocols are {}",
@@ -1708,6 +1710,22 @@ mod tests {
             resolved["deepseek"].configured_max_tokens["deepseek-flash"],
             4096
         );
+    }
+
+    /// A route whose protocol cannot be served stays listed with the reason,
+    /// beside the routes that work; saving one is still refused.
+    #[test]
+    fn an_unknown_protocol_disables_only_its_own_route() {
+        let providers: IndexMap<String, PiAiProviderProfile> = serde_json::from_value(serde_json::json!({
+            "bad": { "api": "no-such-api", "baseURL": "https://example.test/v1", "models": [{ "id": "m" }] },
+            "good": { "api": "openai-completions", "baseURL": "https://example.test/v1", "models": [{ "id": "m" }] },
+        }))
+        .unwrap();
+        let resolved = resolve_profiles(&providers, "deferred").unwrap();
+        assert!(resolved["bad"].catalog_error.as_deref().unwrap().contains("no-such-api"));
+        assert!(resolved["bad"].pi_provider.is_none());
+        assert!(resolved["good"].catalog_error.is_none() && resolved["good"].pi_provider.is_some());
+        assert!(resolve_profiles(&providers, "strict").unwrap_err().contains("no-such-api"));
     }
 
     #[test]

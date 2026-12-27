@@ -23,7 +23,8 @@ pub fn rgba(hex: u32) -> Rgba {
 }
 
 /// Swap from RGBA with premultiplied alpha to BGRA
-pub(crate) fn swap_rgba_pa_to_bgra(color: &mut [u8]) {
+#[doc(hidden)]
+pub fn swap_rgba_pa_to_bgra(color: &mut [u8]) {
     color.swap(0, 2);
     if color[3] > 0 {
         let a = color[3] as f32 / 255.;
@@ -654,7 +655,8 @@ impl<'de> Deserialize<'de> for Hsla {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[repr(C)]
-pub(crate) enum BackgroundTag {
+#[doc(hidden)]
+pub enum BackgroundTag {
     Solid = 0,
     LinearGradient = 1,
     PatternSlash = 2,
@@ -688,13 +690,25 @@ impl Display for ColorSpace {
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[repr(C)]
 pub struct Background {
-    pub(crate) tag: BackgroundTag,
-    pub(crate) color_space: ColorSpace,
-    pub(crate) solid: Hsla,
-    pub(crate) gradient_angle_or_pattern_height: f32,
-    pub(crate) colors: [LinearColorStop; 2],
+    #[doc(hidden)]
+    pub tag: BackgroundTag,
+    #[doc(hidden)]
+    pub color_space: ColorSpace,
+    #[doc(hidden)]
+    pub solid: Hsla,
+    #[doc(hidden)]
+    pub gradient_angle_or_pattern_height: f32,
+    #[doc(hidden)]
+    pub colors: [LinearColorStop; 2],
     /// Padding for alignment for repr(C) layout.
     pad: u32,
+}
+
+impl Background {
+    /// The color of a solid background; `None` for gradients and patterns.
+    pub fn as_solid(&self) -> Option<Hsla> {
+        matches!(self.tag, BackgroundTag::Solid).then_some(self.solid)
+    }
 }
 
 impl std::fmt::Debug for Background {

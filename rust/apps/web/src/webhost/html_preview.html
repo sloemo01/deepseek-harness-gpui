@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><script>(() => {
+  // Writes the one document its parent sends. Local styles and scripts arrive
+  // with it, because this sandbox cannot load the workspace's files.
+  const receive = (event) => {
+    if (event.source !== parent) return
+    removeEventListener('message', receive)
+    const { html, assets, interactive } = JSON.parse(event.data)
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    if (interactive) {
+      for (const { script, reference, text } of assets) {
+        const type = script ? 'application/javascript' : 'text/css'
+        const url = URL.createObjectURL(new Blob([text], { type }))
+        const name = script ? 'src' : 'href'
+        for (const element of page.querySelectorAll(script ? 'script[src]' : 'link[rel~="stylesheet" i][href]')) {
+          if (element.getAttribute(name) === reference) element.setAttribute(name, url)
+        }
+      }
+    } else {
+      page.querySelectorAll('script,noscript,base,link,meta,iframe,frame,object,embed,set,animate,animateMotion,animateTransform')
+        .forEach((element) => element.remove())
+      for (const element of page.querySelectorAll('*')) {
+        element.removeAttribute('href')
+        element.removeAttribute('xlink:href')
+      }
+    }
+    const source = interactive && assets.length === 0 ? html : `<!doctype html>${page.documentElement.outerHTML}`
+    document.open()
+    document.write(source)
+    document.close()
+  }
+  addEventListener('message', receive)
+})()</script>

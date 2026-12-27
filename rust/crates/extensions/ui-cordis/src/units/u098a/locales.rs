@@ -253,7 +253,7 @@ pub static ES: &[(&str, &str)] = &[
     ("action.remove", "Quitar"),
     ("action.retry", "Reintentar"),
     ("action.rollback", "retroceder"),
-    ("action.inspect", "inspeccionar"),
+    ("action.inspect", "Inspeccionar"),
     (
         "render.failedAbdicated",
         "Error de renderizado en {slot}; se restauró la interfaz de usuario predeterminada:",

@@ -289,14 +289,84 @@ pub fn compose(
         }
     }
     validate_rows(&entries)?;
+    gate_computer_use(&mut entries);
     composed.entries = entries;
     Ok(composed)
+}
+
+
+
+/// Rows the `ui-cua` row's `enabled` setting mounts. The original mounts them
+/// inside a Loader group gated on the `cuaEnabled` service the `ui-cua` row
+/// provides; DSH composes them as plain rows, and each composition of a
+/// profile tree applies this gate.
+const COMPUTER_USE_ROWS: [&str; 2] = ["cua-provider-registry", "cua-macos"];
+
+/// Disable [`COMPUTER_USE_ROWS`] when Computer Use is switched off: the
+/// composed `ui-cua` row sets `enabled: false`, or the row itself is disabled.
+/// Either way the original's gated group does not mount, so the rows' tools
+/// leave the model's list. Any other value, or no `ui-cua` row, leaves the rows
+/// as composed.
+pub fn gate_computer_use(data: &mut [Value]) {
+    fn find<'a>(list: &'a [Value], id: &str) -> Option<&'a Value> {
+        list.iter().find_map(|entry| {
+            if entry.get("id").and_then(Value::as_str) == Some(id) {
+                return Some(entry);
+            }
+            (entry.get("group") == Some(&Value::Bool(true)))
+                .then(|| entry.get("config")?.as_array())
+                .flatten()
+                .and_then(|children| find(children, id))
+        })
+    }
+    fn disable(list: &mut [Value]) {
+        for entry in list {
+            if entry.get("id").and_then(Value::as_str).is_some_and(|id| COMPUTER_USE_ROWS.contains(&id)) {
+                if let Some(row) = entry.as_object_mut() {
+                    row.insert("disabled".to_owned(), Value::Bool(true));
+                }
+            } else if (entry.get("group") == Some(&Value::Bool(true))) && let Some(children) = entry.get_mut("config").and_then(Value::as_array_mut) {
+                disable(children);
+            }
+        }
+    }
+    let off = find(data, "ui-cua").is_some_and(|row| {
+        row.get("disabled") == Some(&Value::Bool(true))
+            || row.get("config").and_then(|config| config.get("enabled")) == Some(&Value::Bool(false))
+    });
+    if off {
+        disable(data);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use dsh_prelude::serde_json::json;
+
+    #[test]
+    fn a_profile_that_switches_computer_use_off_composes_its_rows_disabled() {
+        let rows = vec![
+            json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua"}),
+            json!({"id": "cua-provider-registry", "name": "@deepseek-ai/dsh-computer-use"}),
+            json!({"id": "cua-macos", "name": "@deepseek-ai/dsh-cua-macos"}),
+        ];
+        let on = compose(rows.clone(), Vec::new(), |_, _| {}).unwrap();
+        assert!(on.entries[1].get("disabled").is_none());
+        let off = compose(rows, vec![json!({"id": "ui-cua", "config": {"enabled": false}})], |_, _| {}).unwrap();
+        assert_eq!(off.entries[1]["disabled"], json!(true));
+        assert_eq!(off.entries[2]["disabled"], json!(true));
+        let removed = compose(
+            vec![
+                json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua", "config": {"enabled": true}}),
+                json!({"id": "cua-macos", "name": "@deepseek-ai/dsh-cua-macos"}),
+            ],
+            vec![json!({"id": "ui-cua", "disabled": true})],
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(removed.entries[1]["disabled"], json!(true));
+    }
 
     #[test]
     fn overlays_replace_group_config_and_reassign_owners() {

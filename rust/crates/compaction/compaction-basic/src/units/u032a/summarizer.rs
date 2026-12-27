@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use thiserror::Error;
 
+use super::output_cap::{fitted_output_cap, input_budget};
 use super::types::RouteTarget;
 
 /// Exact provider/model pair that receives one summarization request.
@@ -236,14 +237,35 @@ pub struct GenerateOptions {
 pub struct HarnessError {
     pub message: String,
     pub code: Option<String>,
+    /// `IMAGE_OFFLOAD_REQUIRED`: additional retained image occurrences the
+    /// route needs omitted (the oracle `LlmError.failure.offloadImages`).
+    pub offload_images: Option<u64>,
+    /// A plugin threw it: the worker's key of the error itself.
+    pub thrown: Option<String>,
+    /// [`SUMMARY_TOO_LARGE_CODE`]: the largest input estimate the same route accepts.
+    pub input_budget_tokens: Option<u64>,
 }
+
+/// The summary request was not sent: its input leaves too little output in the
+/// summary model's context window.
+pub const SUMMARY_TOO_LARGE_CODE: &str = "COMPACTION_SUMMARY_TOO_LARGE";
+/// The provider rejected a request that is longer than the context window.
+const CONTEXT_WINDOW_EXCEEDED_CODE: &str = "CONTEXT_WINDOW_EXCEEDED";
 
 impl HarnessError {
     pub fn new(message: impl Into<String>, code: impl Into<String>) -> Self {
         Self {
             message: message.into(),
             code: Some(code.into()),
+            offload_images: None,
+            thrown: None,
+            input_budget_tokens: None,
         }
+    }
+
+    /// Whether the request failed for lack of space in the context window.
+    pub fn is_size_failure(&self) -> bool {
+        matches!(self.code.as_deref(), Some(SUMMARY_TOO_LARGE_CODE | CONTEXT_WINDOW_EXCEEDED_CODE))
     }
 
     pub fn cancelled(message: impl Into<String>) -> Self {
@@ -254,6 +276,9 @@ impl HarnessError {
         Self {
             message: message.into(),
             code: None,
+            offload_images: None,
+            thrown: None,
+            input_budget_tokens: None,
         }
     }
 }
@@ -508,7 +533,69 @@ pub struct SummarizationInput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<Value>>,
     /// The derived system head, when present, followed by the shadowed region in surface order.
+    /// [`omission_note`] stands in for the oldest messages when they are left out.
     pub messages: Vec<Message>,
+    /// Estimated tokens of `tools` and `messages` in one request.
+    pub input_tokens: u64,
+}
+
+/// Leads a summary request that leaves out the oldest messages and would not
+/// begin with a user message, which some chat endpoints require.
+pub fn omission_note() -> Message {
+    Message::user(vec![ContentBlock::text("[... earlier messages omitted ...]")])
+}
+
+/// Estimated price of the instruction message appended to every summary request.
+fn instruction_tokens() -> u64 {
+    (COMPACTION_INSTRUCTION.encode_utf16().count() as u64).div_ceil(4) + 8
+}
+
+/// The route that writes the summary: the configured one, else the conversation's.
+pub fn summary_route(
+    summarization_provider: &str,
+    summarization_model: &str,
+    conversation: Option<&SummaryRoute>,
+) -> Result<SummaryRoute, HarnessError> {
+    if !summarization_provider.is_empty() {
+        return Ok(SummaryRoute {
+            provider: summarization_provider.to_owned(),
+            model: summarization_model.to_owned(),
+        });
+    }
+    conversation.cloned().ok_or_else(|| {
+        HarnessError::plain(
+            "no provider/model available for summarization: set both BasicCompactionConfig summarization fields, route one request, or set both AgentOptions fields",
+        )
+    })
+}
+
+/// Output cap for a summary of `input` on `route`, or a
+/// [`SUMMARY_TOO_LARGE_CODE`] failure when that is below `min_summary_tokens`.
+pub fn fit_summary_cap(
+    input: &SummarizationInput,
+    route: &SummaryRoute,
+    context_window: u64,
+    max_tokens: u64,
+    min_summary_tokens: u64,
+) -> Result<u64, HarnessError> {
+    let cap = fitted_output_cap(
+        max_tokens,
+        context_window,
+        input.input_tokens.saturating_add(instruction_tokens()),
+    );
+    if cap >= min_summary_tokens {
+        return Ok(cap);
+    }
+    let mut error = HarnessError::new(
+        format!(
+            "summarization input of about {} tokens leaves fewer than {min_summary_tokens} output tokens in the {context_window}-token context window of {}/{}",
+            input.input_tokens, route.provider, route.model
+        ),
+        SUMMARY_TOO_LARGE_CODE,
+    );
+    error.input_budget_tokens =
+        Some(input_budget(min_summary_tokens, context_window).saturating_sub(instruction_tokens()));
+    Err(error)
 }
 
 /// Safe summary content plus the exact auxiliary call envelope recorded with it.
@@ -552,19 +639,7 @@ pub async fn summarize_with_llm(
     conversation: Option<&SummaryRoute>,
     signal: Option<CancellationToken>,
 ) -> Result<SummaryResult, HarnessError> {
-    let configured = if summarization_provider.is_empty() {
-        None
-    } else {
-        Some(SummaryRoute {
-            provider: summarization_provider.to_owned(),
-            model: summarization_model.to_owned(),
-        })
-    };
-    let target = configured.or_else(|| conversation.cloned()).ok_or_else(|| {
-        HarnessError::plain(
-            "no provider/model available for summarization: set both BasicCompactionConfig summarization fields, route one request, or set both AgentOptions fields",
-        )
-    })?;
+    let target = summary_route(summarization_provider, summarization_model, conversation)?;
 
     if let Some(signal) = &signal {
         signal.throw_if_cancelled()?;
@@ -643,9 +718,15 @@ fn finish_error(finish: &FinishReason) -> Option<HarnessError> {
             let code = failure
                 .and_then(|failure| failure.get("code"))
                 .and_then(Value::as_str);
+            let offload_images = failure
+                .and_then(|failure| failure.get("offloadImages"))
+                .and_then(Value::as_u64);
             Some(HarnessError {
                 message: message.to_owned(),
                 code: code.map(str::to_owned),
+                offload_images,
+                thrown: failure.and_then(|failure| failure["thrown"].as_str()).map(str::to_owned),
+                input_budget_tokens: None,
             })
         }
         "max-tokens" => Some(HarnessError::new(

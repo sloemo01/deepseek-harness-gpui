@@ -22,6 +22,13 @@ pub enum DeepseekChatImportFailureReason {
     NoConversations,
     WorkspaceNotFound,
     Busy,
+    SignedOut,
+    NoChatAccount,
+    AccountRequestFailed,
+    ExportFailed,
+    ExportTimeout,
+    DownloadFailed,
+    StagingFailed,
 }
 
 /// One conversation that was not imported.
@@ -51,12 +58,16 @@ pub struct DeepseekChatImportResult {
 pub struct DeepseekChatImportLimits {
     #[serde(rename = "maxUploadBytes")]
     pub max_upload_bytes: u64,
+    #[serde(default, rename = "maxSessions")]
+    pub max_sessions: Option<u64>,
+    #[serde(default)]
+    pub account: bool,
 }
 
 /// Final outcome of one upload.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DeepseekChatImportResponse {
-    Ok { value: DeepseekChatImportResult },
+    Ok { value: DeepseekChatImportResult, reused_export_at: Option<i64> },
     Err { error: DeepseekChatImportErrorBody },
 }
 
@@ -75,6 +86,8 @@ pub struct DeepseekChatImportErrorBody {
 /// One line of the route's `application/x-ndjson` answer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DeepseekChatImportLine {
+    Export { waiting: bool },
+    Download { received: u64, total: Option<u64> },
     Progress { done: f64, total: f64 },
     Outcome { outcome: DeepseekChatImportResponse },
 }
@@ -132,9 +145,10 @@ impl Serialize for DeepseekChatImportResponse {
     where
         S: Serializer,
     {
-        let mut map = serializer.serialize_map(Some(2))?;
+        let mut map = serializer.serialize_map(None)?;
         match self {
-            Self::Ok { value } => {
+            Self::Ok { value, reused_export_at } => {
+                if let Some(time) = reused_export_at { map.serialize_entry("reusedExportAt", time)?; }
                 map.serialize_entry("ok", &true)?;
                 map.serialize_entry("value", value)?;
             }
@@ -163,6 +177,19 @@ impl Serialize for DeepseekChatImportLine {
         S: Serializer,
     {
         match self {
+            Self::Export { waiting } => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("type", "export")?;
+                map.serialize_entry("state", if *waiting { "waiting" } else { "requesting" })?;
+                map.end()
+            }
+            Self::Download { received, total } => {
+                let mut map = serializer.serialize_map(Some(3))?;
+                map.serialize_entry("type", "download")?;
+                map.serialize_entry("received", received)?;
+                map.serialize_entry("total", total)?;
+                map.end()
+            }
             Self::Progress { done, total } => {
                 let mut map = serializer.serialize_map(Some(3))?;
                 map.serialize_entry("type", "progress")?;
@@ -206,6 +233,13 @@ fn is_reason(value: &Value) -> bool {
                 | "no-conversations"
                 | "workspace-not-found"
                 | "busy"
+                | "signed-out"
+                | "no-chat-account"
+                | "account-request-failed"
+                | "export-failed"
+                | "export-timeout"
+                | "download-failed"
+                | "staging-failed"
         )
     )
 }
@@ -220,6 +254,13 @@ fn reason_of(value: &str) -> DeepseekChatImportFailureReason {
         "no-conversations" => DeepseekChatImportFailureReason::NoConversations,
         "workspace-not-found" => DeepseekChatImportFailureReason::WorkspaceNotFound,
         "busy" => DeepseekChatImportFailureReason::Busy,
+        "signed-out" => DeepseekChatImportFailureReason::SignedOut,
+        "no-chat-account" => DeepseekChatImportFailureReason::NoChatAccount,
+        "account-request-failed" => DeepseekChatImportFailureReason::AccountRequestFailed,
+        "export-failed" => DeepseekChatImportFailureReason::ExportFailed,
+        "export-timeout" => DeepseekChatImportFailureReason::ExportTimeout,
+        "download-failed" => DeepseekChatImportFailureReason::DownloadFailed,
+        "staging-failed" => DeepseekChatImportFailureReason::StagingFailed,
         _ => unreachable!("is_reason guards reason_of"),
     }
 }
@@ -281,7 +322,11 @@ pub fn response_of(value: &Value) -> Option<DeepseekChatImportResponse> {
     }
     match value.get("ok") {
         Some(Value::Bool(true)) => {
-            result_of(value.get("value")?).map(|value| DeepseekChatImportResponse::Ok { value })
+            let reused_export_at = match value.get("reusedExportAt") {
+                None => None,
+                Some(time) => Some(time.as_i64()?),
+            };
+            result_of(value.get("value")?).map(|value| DeepseekChatImportResponse::Ok { value, reused_export_at })
         }
         Some(Value::Bool(false)) => {
             let error = value.get("error")?;
@@ -308,6 +353,13 @@ pub fn line_of(value: &Value) -> Option<DeepseekChatImportLine> {
         return None;
     }
     match value.get("type")?.as_str()? {
+        "export" => Some(DeepseekChatImportLine::Export { waiting: match value.get("state")?.as_str()? {
+            "requesting" => false, "waiting" => true, _ => return None,
+        }}),
+        "download" => Some(DeepseekChatImportLine::Download {
+            received: value.get("received")?.as_u64()?,
+            total: match value.get("total")? { Value::Null => None, n => Some(n.as_u64()?) },
+        }),
         "progress" => Some(DeepseekChatImportLine::Progress {
             done: value.get("done")?.as_f64()?,
             total: value.get("total")?.as_f64()?,
@@ -383,5 +435,24 @@ mod tests {
         assert!(is_skip(
             &json!({"conversationId":"c","title":null,"reason":"r"})
         ));
+    }
+
+    #[test]
+    fn account_requires_explicit_host_support() {
+        let legacy: DeepseekChatImportLimits = serde_json::from_value(json!({"maxUploadBytes": 100})).unwrap();
+        assert!(!legacy.account);
+        let limits: DeepseekChatImportLimits = serde_json::from_value(json!({"maxSessions": 42, "maxUploadBytes": 5368709120_u64, "account":true})).unwrap();
+        assert!(limits.account);
+        assert_eq!(limits.max_sessions, Some(42));
+        assert_eq!(limits.max_upload_bytes, 5_u64 << 30);
+    }
+
+    #[test]
+    fn reused_export_timestamp_survives_the_wire() {
+        let mut data = json!({"ok":true,"reusedExportAt":1234,"value":{"workspaceId":"w","workspacePath":"/w","sessionIds":["s"],"conversationCount":1,"omittedByLimit":0,"skipped":[]}});
+        let response = response_of(&data).unwrap();
+        assert_eq!(serde_json::to_value(response).unwrap(), data);
+        data["reusedExportAt"] = json!("invalid");
+        assert!(response_of(&data).is_none());
     }
 }

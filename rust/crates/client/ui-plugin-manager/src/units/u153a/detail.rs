@@ -413,3 +413,122 @@ impl BundleDetailReads {
             .detach();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use dsh_ui_prelude::gpui::http_client::Url;
+
+    use super::{DetailController, DetailKey, DetailState, NPMMIRROR_REGISTRY};
+
+    fn base() -> Url {
+        Url::parse("http://127.0.0.1:62833/").expect("base URL")
+    }
+
+    fn query(url: &Url) -> HashMap<String, String> {
+        url.query_pairs()
+            .map(|(name, value)| (name.into_owned(), value.into_owned()))
+            .collect()
+    }
+
+    /// The image a page requests names the document the Host read for the active
+    /// language and the destination exactly as that document wrote it; the Host
+    /// resolves the destination beside it, so a `zh` document asks for
+    /// `preview.zh.svg` inside `docs/DETAIL.zh.md`.
+    #[test]
+    fn detail_images_name_the_document_and_its_authored_destination() {
+        let controller = DetailController::default();
+        let english = controller
+            .image(&base(), "bundle", "docs/DETAIL.md", "preview.svg", false)
+            .expect("English preview URL");
+        assert_eq!(english.path(), "/api/plugin-manager/detail-file");
+        assert_eq!(
+            query(&english),
+            HashMap::from([
+                ("bundle".to_owned(), "bundle".to_owned()),
+                ("document".to_owned(), "docs/DETAIL.md".to_owned()),
+                ("path".to_owned(), "preview.svg".to_owned()),
+            ]),
+        );
+
+        let chinese = controller
+            .image(&base(), "bundle", "docs/DETAIL.zh.md", "preview.zh.svg", false)
+            .expect("Chinese preview URL");
+        assert_eq!(
+            query(&chinese),
+            HashMap::from([
+                ("bundle".to_owned(), "bundle".to_owned()),
+                ("document".to_owned(), "docs/DETAIL.zh.md".to_owned()),
+                ("path".to_owned(), "preview.zh.svg".to_owned()),
+            ]),
+        );
+    }
+
+    #[test]
+    fn detail_images_keep_absolute_destinations_with_the_markdown_renderer() {
+        let controller = DetailController::default();
+        for destination in [
+            "https://example.com/preview.svg",
+            "data:image/svg+xml;base64,PHN2Zy8+",
+            "//example.com/preview.svg",
+            "#preview",
+        ] {
+            assert!(
+                controller
+                    .image(&base(), "bundle", "docs/DETAIL.md", destination, false)
+                    .is_none(),
+                "{destination} must not be rewritten",
+            );
+        }
+    }
+
+    #[test]
+    fn an_npm_read_carries_the_chosen_file_source() {
+        let mut controller = DetailController::default();
+        let pending = match controller.begin(DetailKey::new("bundle", None, "en"), true, false) {
+            Some(super::DetailCommand::Probe(pending)) => pending,
+            other => panic!("an offered bundle compares registries first: {other:?}"),
+        };
+        let request = controller
+            .probe_finished(pending, Some(NPMMIRROR_REGISTRY))
+            .expect("the current comparison issues the read");
+        assert_eq!(request.npm_file_sources, ["npmmirror"]);
+        assert_eq!(
+            controller
+                .image(
+                    &base(),
+                    "bundle",
+                    "docs/DETAIL.md",
+                    "preview.svg",
+                    !request.npm_file_sources.is_empty(),
+                )
+                .and_then(|url| query(&url).get("sources").cloned()),
+            Some("npmmirror".to_owned()),
+        );
+    }
+
+    #[test]
+    fn a_settled_document_stays_visible_while_invalidated() {
+        let mut controller = DetailController::default();
+        let pending = match controller.begin(DetailKey::new("bundle", None, "en"), false, false) {
+            Some(super::DetailCommand::Read(request)) => request.pending,
+            other => panic!("an installed bundle reads directly: {other:?}"),
+        };
+        controller.read_finished(
+            pending,
+            Ok(super::BundleDetail::Found {
+                origin: super::DetailOrigin::Locale,
+                path: "docs/DETAIL.md".to_owned(),
+                markdown: "# Bundle".to_owned(),
+            }),
+        );
+        controller.reset();
+        let key = DetailKey::new("bundle", None, "en");
+        assert!(matches!(
+            controller.snapshot().get(&key),
+            Some(DetailState::Ready(_)),
+        ));
+        assert!(controller.needs_load(&key), "an invalidated read starts again");
+    }
+}

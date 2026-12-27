@@ -329,15 +329,25 @@ impl TokenMeter {
         estimate_message(message)
     }
 
+    /// How many events of this session [`Self::measure_tail`] needs no more.
+    pub fn consumed_events(&self, session_key: &str) -> usize {
+        self.states
+            .get(session_key)
+            .map_or(0, |state| state.consumed_events as usize)
+    }
+
     /// Catch rebuildable positional prices up to the current durable tail.
+    /// `events` is the log from position `first` on.
     fn sync<'a>(
         states: &'a mut HashMap<String, ReplayState>,
         session_key: &str,
+        first: usize,
         events: &[TokenMeterEvent],
     ) -> Result<(&'a mut ReplayState, MeasurementState), String> {
+        let length = first + events.len();
         if states
             .get(session_key)
-            .is_some_and(|state| state.consumed_events as usize > events.len())
+            .is_some_and(|state| state.consumed_events as usize > length)
         {
             states.remove(session_key);
         }
@@ -347,8 +357,16 @@ impl TokenMeter {
             }
         }
         let state = states.entry(session_key.to_owned()).or_default();
-        while (state.consumed_events as usize) < events.len() {
-            let event = &events[state.consumed_events as usize];
+        while (state.consumed_events as usize) < length {
+            let event = (state.consumed_events as usize)
+                .checked_sub(first)
+                .map(|index| &events[index])
+                .ok_or_else(|| {
+                    format!(
+                        "token meter needs events from {}, got them from {first}",
+                        state.consumed_events
+                    )
+                })?;
             let next_measurement = apply_measurement_projection(&state.pending_measurement, event);
             if next_measurement.invalid_seq == Some(event.seq) {
                 // Match assistant validation order before committing any prices.
@@ -412,9 +430,21 @@ impl TokenMeter {
         events: &[TokenMeterEvent],
         request_header: Option<&EpochHeader>,
     ) -> Result<TokenMeasurement, String> {
+        self.measure_tail(session_key, 0, events, request_header)
+    }
+
+    /// [`Self::measure`] for a caller that passes only the log from position
+    /// `first` on, at most [`Self::consumed_events`].
+    pub fn measure_tail(
+        &mut self,
+        session_key: &str,
+        first: usize,
+        events: &[TokenMeterEvent],
+        request_header: Option<&EpochHeader>,
+    ) -> Result<TokenMeasurement, String> {
         let image_resolver = self.image_pricing_resolver.clone();
         let file_resolver = self.file_text_resolver.clone();
-        let (state, measurement) = Self::sync(&mut self.states, session_key, events)?;
+        let (state, measurement) = Self::sync(&mut self.states, session_key, first, events)?;
         let header = match request_header {
             Some(header) => Some(canonical_header(header)),
             None => state.cached_header(measurement.header_seq).cloned(),
@@ -689,6 +719,25 @@ mod tests {
         assert_eq!(pressure.pressure_tokens, Some(125));
         assert_eq!(pressure.context_window, Some(64000));
     }
+    #[test]
+    fn a_tail_from_the_last_read_position_measures_like_the_whole_log() {
+        let events: Vec<_> = (0..4)
+            .map(|seq| user_event(seq, &"word ".repeat(9)))
+            .collect();
+        let mut whole = TokenMeter::new(&TokenMeterConfig::new()).unwrap();
+        let mut tail = TokenMeter::new(&TokenMeterConfig::new()).unwrap();
+        for length in [2, 2, 4] {
+            let first = tail.consumed_events("s");
+            assert_eq!(
+                tail.measure_tail("s", first, &events[first..length], None)
+                    .unwrap(),
+                whole.measure("s", &events[..length], None).unwrap()
+            );
+            assert_eq!(tail.consumed_events("s"), length);
+        }
+        assert!(tail.measure_tail("unread", 2, &events[2..], None).is_err());
+    }
+
     #[test]
     fn replay_caches_are_bounded_and_eviction_replays_losslessly() {
         let mut meter = TokenMeter::new(&TokenMeterConfig::new()).unwrap();

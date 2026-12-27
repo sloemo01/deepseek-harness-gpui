@@ -48,6 +48,17 @@ impl Done {
     }
 }
 
+/// Runs its action when dropped.
+struct Finish<F: FnOnce()>(Option<F>);
+
+impl<F: FnOnce()> Drop for Finish<F> {
+    fn drop(&mut self) {
+        if let Some(finish) = self.0.take() {
+            finish();
+        }
+    }
+}
+
 struct Call {
     mode: Option<SandboxMode>,
     /// Aborts only this call; the caller's signal is followed separately.
@@ -226,12 +237,16 @@ impl PtcCalls {
                 }
             }))
         });
-        let result = run(combined).await;
-        if let Some(observer) = observer {
-            agent.session().unobserve(observer);
-        }
-        follow.abort();
-        {
+        let mut follow = Some(follow);
+        // Also when Stop drops this call before it returns: the next call of
+        // the Session waits for `done`.
+        let _finish = Finish(Some(|| {
+            if let Some(observer) = observer {
+                agent.session().unobserve(observer);
+            }
+            if let Some(follow) = follow.take() {
+                follow.abort();
+            }
             let mut state = self.state();
             if let Some(calls) = state.calls.get_mut(&session_id) {
                 calls.retain(|candidate| !Arc::ptr_eq(candidate, &call));
@@ -239,9 +254,10 @@ impl PtcCalls {
                     state.calls.remove(&session_id);
                 }
             }
-        }
-        call.done.finish();
-        result
+            drop(state);
+            call.done.finish();
+        }));
+        run(combined).await
     }
 
     /// Cancel calls and release their environment independently of program cooperation.
@@ -368,6 +384,27 @@ mod tests {
 
     async fn admitted(calls: &Arc<PtcCalls>, agent: &Arc<Agent>) -> Result<u8, HarnessError> {
         calls.run(agent, ToolSignal::new(), || Ok(None), |_| async { Ok(1) }).await
+    }
+
+    #[tokio::test]
+    async fn a_dropped_call_does_not_hold_up_the_next_one() {
+        let calls = PtcCalls::new();
+        let agent = agent();
+        let stopped = tokio::time::timeout(
+            std::time::Duration::from_millis(20),
+            calls.run::<u8, _, _>(
+                &agent,
+                ToolSignal::new(),
+                || Ok(Some(SandboxMode::DangerFullAccess)),
+                |_| std::future::pending(),
+            ),
+        )
+        .await;
+        assert!(stopped.is_err(), "the call is dropped while it runs");
+        assert!(calls.is_idle());
+        calls.sandbox_mode_changed("calls-session", "read-only");
+        let next = tokio::time::timeout(std::time::Duration::from_secs(5), admitted(&calls, &agent)).await;
+        assert_eq!(next.expect("the next call starts").unwrap(), 1);
     }
 
     #[tokio::test]

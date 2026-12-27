@@ -1,0 +1,1362 @@
+//! Process rows of the transcript: tool and Think rows, and the groups that
+//! collect them (`ChatGroupSeat`, `DisclosureRow`, `ReasoningRow`).
+//!
+//! An open group is one list row whose members scroll inside a capped box.
+//! Its position and follow state are keyed here, because GPUI drops element
+//! state when a transcript row scrolls out of view.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::Duration;
+
+use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowState};
+use dsh_client_ui_trajectory::units::u136b::InspectTarget;
+use dsh_ui_prelude::components::truncated;
+use dsh_ui_prelude::scrollbar::Scrollbar;
+use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon};
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, Hsla, InteractiveElement,
+    IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement,
+    Styled, WeakEntity, Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder, px, size,
+};
+
+use super::Hero;
+use super::activity::{self, LiveTitle, Notice, Step, StepKind};
+use super::chat::{notice_summary, shimmer_text};
+use super::object_menu::Object;
+use super::live_mark::{Moves, live_mark};
+use super::think_mark::{self, think_mark};
+use super::tool_call::{Link, View};
+
+/// `.body`: `min(400px, 50vh)`.
+const BODY_MAX: f32 = 400.0;
+/// Added while a step with a picture is open, so the tallest one shows whole
+/// under the rows before it.
+const PICTURE_ROOM: f32 = 280.0;
+/// Part of the remaining distance covered per frame while following.
+const GLIDE: f32 = 0.22;
+const FADE: f32 = 24.0;
+/// `PROCESS_TITLE_MINIMUM_MS`.
+const TITLE_HOLD_MS: f64 = 150.0;
+const ROW_GAP: f32 = 4.0;
+const FADE_MS: f64 = 100.0;
+
+/// One process row and its disclosure state.
+#[derive(Clone, PartialEq)]
+pub(super) struct Member {
+    pub(super) key: String,
+    pub(super) step: Step,
+    pub(super) expanded: bool,
+    /// Nesting under dispatching tool calls.
+    pub(super) depth: usize,
+    pub(super) seat: Seat,
+}
+
+/// What a member draws for its step.
+#[derive(Clone, PartialEq)]
+pub(super) enum Seat {
+    Row,
+    /// `ProgramCallRow`: the header of a program call over its sub-calls.
+    Program {
+        sub_calls: Vec<String>,
+        /// False in Verbose work details, which shows the row open.
+        collapsible: bool,
+    },
+    /// The program call's own row, first under its open header.
+    Own,
+    /// The row that lists more of a program's sub-calls.
+    Omitted {
+        program: String,
+        hidden: usize,
+        total: usize,
+    },
+}
+
+/// Content size preference applied to process rows.
+#[derive(Clone, Copy)]
+pub(super) struct Type<'a> {
+    /// Header size, `--dsh-content-font-size`.
+    pub(super) body: f32,
+    /// The chat the rows belong to, which keeps their pictures.
+    pub(super) session: Option<&'a str>,
+}
+
+impl Type<'_> {
+    pub(super) fn delta(self) -> f32 {
+        self.body - 14.0
+    }
+
+    /// `--dsh-content-font-size-secondary`.
+    pub(super) fn secondary(self) -> f32 {
+        self.body - if self.body <= 14.0 { 1.0 } else { 2.0 }
+    }
+}
+
+#[derive(Clone, Default)]
+struct Scroller {
+    handle: ScrollHandle,
+    bar: Scrollbar,
+    /// Keep the newest row in view as the content grows.
+    following: bool,
+    /// Position and floor of the last frame; any other position is the reader's.
+    seen: Option<(Pixels, Pixels)>,
+}
+
+impl Scroller {
+    /// `ScrollFollow.sample`: adopt the painted position, then glide toward
+    /// the floor. Returns whether another frame is due.
+    fn follow(&mut self) -> bool {
+        let floor = self.handle.max_offset().height;
+        let offset = self.handle.offset();
+        let top = -offset.y;
+        let left = floor - top;
+        match self.seen {
+            Some((seen, _)) if (seen - top).abs() <= px(0.5) => {}
+            // The reader aims at the floor on screen, which may have grown since.
+            Some((_, seen_floor)) => self.following = floor.min(seen_floor) - top <= px(1.0),
+            None => self.following = left <= px(1.0),
+        }
+        self.seen = Some((top, floor));
+        if !self.following || left <= px(0.5) {
+            return false;
+        }
+        let step = if left <= px(1.0) || super::motion::reduced() {
+            left
+        } else {
+            (left * GLIDE).max(px(1.0))
+        };
+        self.handle.set_offset(point(offset.x, -(top + step)));
+        self.seen = Some((top + step, floor));
+        true
+    }
+}
+
+thread_local! {
+    static SCROLLERS: RefCell<HashMap<String, Scroller>> = RefCell::default();
+    static HOVERED: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// When the pointer last entered or left a row, for its glyph fade.
+    static TURNED: RefCell<HashMap<String, f64>> = RefCell::default();
+    static TITLES: RefCell<HashMap<String, (LiveTitle, f64)>> = RefCell::default();
+}
+
+/// Forget the groups of the conversation being left.
+pub(super) fn reset() {
+    SCROLLERS.with_borrow_mut(HashMap::clear);
+    TITLES.with_borrow_mut(HashMap::clear);
+    super::live_mark::reset();
+}
+
+/// Place a group the reader just opened: a running one at its newest row.
+pub(super) fn opened(key: &str, running: bool) {
+    let scroller = Scroller {
+        seen: (!running).then_some((px(0.0), px(0.0))),
+        ..Scroller::default()
+    };
+    if running {
+        scroller.handle.scroll_to_bottom();
+    }
+    SCROLLERS.with_borrow_mut(|all| all.insert(key.to_owned(), scroller));
+}
+
+/// The title on screen: each one stays at least [`TITLE_HOLD_MS`].
+fn held_title(key: &str, next: &LiveTitle) -> LiveTitle {
+    let now = crate::platform::date_now();
+    TITLES.with_borrow_mut(|titles| match titles.get_mut(key) {
+        Some((shown, since)) => {
+            if shown != next && now - *since >= TITLE_HOLD_MS {
+                *shown = next.clone();
+                *since = now;
+            }
+            shown.clone()
+        }
+        None => {
+            titles.insert(key.to_owned(), (next.clone(), now));
+            next.clone()
+        }
+    })
+}
+
+/// Glyph seat: the glyph fades into a chevron while an expandable row is
+/// hovered, and an open row keeps its chevron.
+pub(super) fn leading(
+    key: &str,
+    glyph: &'static str,
+    open: bool,
+    hot: bool,
+    expandable: bool,
+    color: Hsla,
+    typ: Type,
+) -> impl IntoElement {
+    leading_live(key, glyph, open, hot, expandable, false, color, typ)
+}
+
+/// [`leading`] whose glyph moves as `moves` says.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn leading_live(
+    key: &str,
+    glyph: &'static str,
+    open: bool,
+    hot: bool,
+    expandable: bool,
+    moves: impl Into<Moves>,
+    color: Hsla,
+    typ: Type,
+) -> impl IntoElement {
+    let moves = moves.into();
+    let size = 14.0 + typ.delta();
+    let mark = |glyph: &'static str| {
+        if moves == Moves::Running && glyph == think_mark::GLYPH {
+            think_mark(SharedString::from(format!("{key}:think")), size, color).into_any_element()
+        } else {
+            live_mark(key, glyph, moves, size, color).into_any_element()
+        }
+    };
+    let seat = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(16.0 + typ.delta()))
+        .mr(px(6.0));
+    if open || !expandable {
+        let glyph = if open { "chevron-up-outline" } else { glyph };
+        return seat.child(mark(glyph));
+    }
+    let turned = TURNED.with_borrow(|turned| turned.get(key).copied());
+    let fading = turned.is_some_and(|at| crate::platform::date_now() - at < FADE_MS);
+    if !fading || super::motion::reduced() {
+        let glyph = if hot { "chevron-down-outline" } else { glyph };
+        return seat.child(mark(glyph));
+    }
+    let fade = |glyph: &'static str, shown: bool| {
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(mark(glyph))
+            .with_animation(
+                SharedString::from(format!("{key}:{glyph}:{}", turned.unwrap_or_default())),
+                Animation::new(Duration::from_millis(FADE_MS as u64)),
+                move |glyph, t| glyph.opacity(if shown { t } else { 1.0 - t }),
+            )
+    };
+    seat.child(fade(glyph, !hot))
+        .child(fade("chevron-down-outline", hot))
+}
+
+pub(super) fn hot(key: &str) -> bool {
+    HOVERED.with_borrow(|hovered| hovered.as_deref() == Some(key))
+}
+
+/// Text runs take their color at layout, so the row hover is tracked here
+/// rather than through a hover style.
+pub(super) fn track_hover(key: &str) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    let key = key.to_owned();
+    move |hovering, window, _| {
+        let changed = HOVERED.with_borrow_mut(|hovered| {
+            let ours = hovered.as_deref() == Some(key.as_str());
+            if *hovering == ours {
+                return false;
+            }
+            let left = std::mem::replace(hovered, hovering.then(|| key.clone()));
+            let now = crate::platform::date_now();
+            TURNED.with_borrow_mut(|turned| {
+                turned.retain(|_, at| now - *at < FADE_MS);
+                turned.extend(left.into_iter().chain([key.clone()]).map(|key| (key, now)));
+            });
+            true
+        });
+        if changed {
+            window.refresh();
+        }
+    }
+}
+
+fn maybe_shimmer(text: SharedString, running: bool, id: String, cx: &App) -> AnyElement {
+    if running {
+        shimmer_text(
+            text,
+            cx.theme().palette.alias_label_shimmer.into(),
+            id.into(),
+            false,
+        )
+    } else {
+        text.into_any_element()
+    }
+}
+
+/// A preview line that rises into the place of the one before it.
+fn taking_over(
+    preview: super::stream::Previewed,
+    running: bool,
+    id: String,
+    cx: &App,
+) -> AnyElement {
+    const RISE: f32 = 5.0;
+    let super::stream::Previewed { text, before, share } = preview;
+    let share = share * share * (3.0 - 2.0 * share);
+    // The old line is gone before the new one is half there.
+    let out = (1.0 - share * 1.6).max(0.0);
+    div()
+        .relative()
+        .child(
+            div()
+                .relative()
+                .top(px((1.0 - share) * RISE))
+                .opacity(share)
+                .child(maybe_shimmer(text, running, id, cx)),
+        )
+        .when(!before.is_empty() && out > 0.0, |line| {
+            line.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(-share * RISE))
+                    .opacity(out)
+                    .child(before),
+            )
+        })
+        .into_any_element()
+}
+
+/// A summary that opens what it names, over the oracle's dotted underline.
+pub(super) fn link(
+    id: String,
+    text: AnyElement,
+    color: Hsla,
+    object: Object,
+    open: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .id(SharedString::from(id))
+        .relative()
+        .min_w_0()
+        .flex_initial()
+        .cursor_pointer()
+        .text_color(color)
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            open(window, cx);
+        })
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            super::object_menu::trigger(object),
+        )
+        .child(text)
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    let pixel = px(1.0);
+                    let mut x = bounds.left();
+                    while x + pixel <= bounds.right() {
+                        let dot = gpui::Bounds::new(point(x, bounds.top()), size(pixel, pixel));
+                        window.paint_quad(fill(dot, color));
+                        x += pixel * 2.0;
+                    }
+                },
+            )
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(3.0))
+            .h(px(1.0)),
+        )
+        .into_any_element()
+}
+
+/// Summary of a tool row, with its links.
+fn tool_summary(
+    key: &str,
+    view: &View,
+    summary: SharedString,
+    running: bool,
+    color: Hsla,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let open = |path: &str, line: Option<u64>| {
+        let (hero, path) = (hero.clone(), path.to_owned());
+        move |window: &mut Window, cx: &mut App| {
+            let path = path.clone();
+            let _ = hero.update(cx, |hero, cx| {
+                hero.open_workspace_file(path, line, window, cx);
+            });
+        }
+    };
+    let text = |text: SharedString| {
+        truncated(maybe_shimmer(text, running, format!("{key}:summary"), cx)).into_any_element()
+    };
+    match &view.link {
+        Link::File { path, line } => link(
+            format!("{key}:file"),
+            text(summary),
+            color,
+            Object::File(path.clone()),
+            open(path, *line),
+        ),
+        Link::Url(url) => {
+            let url = url.clone();
+            let object = Object::Url(url.clone());
+            link(
+                format!("{key}:url"),
+                text(summary),
+                color,
+                object,
+                move |_, _| {
+                    super::account::open_url(&url);
+                },
+            )
+        }
+        Link::Files(targets) => div()
+            .flex()
+            .min_w_0()
+            .flex_initial()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .children(targets.iter().enumerate().flat_map(|(ix, target)| {
+                let mut before = String::new();
+                if ix > 0 {
+                    before.push_str(FILE_TARGET_SEPARATOR);
+                }
+                if let Some(from) = &target.from {
+                    before.push_str(from);
+                    before.push_str(FILE_TARGET_MOVE);
+                }
+                let label = SharedString::from(target.label.clone());
+                let name = match &target.file_path {
+                    None => label.into_any_element(),
+                    Some(path) => link(
+                        format!("{key}:file:{ix}"),
+                        label.into_any_element(),
+                        color,
+                        Object::File(path.clone()),
+                        open(path, None),
+                    ),
+                };
+                [div().flex_none().child(before).into_any_element(), name]
+            }))
+            .into_any_element(),
+        Link::None => truncated(maybe_shimmer(
+            summary,
+            running,
+            format!("{key}:summary"),
+            cx,
+        ))
+        .flex_initial()
+        .when(
+            view.exit.is_none() && view.state == ToolRowState::Error,
+            |text| text.text_color(p.alias_state_error_primary),
+        )
+        .when(view.state == ToolRowState::Stopped, |text| {
+            text.text_color(p.alias_state_warn_label)
+        })
+        .into_any_element(),
+    }
+}
+
+/// Exit badge, size and changed-line counts after a tool row's summary.
+fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
+    let p = cx.theme().palette;
+    let mut out = Vec::new();
+    if let Some(exit) = &view.exit {
+        out.push(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(5.0))
+                .ml(px(8.0))
+                .px(px(8.0))
+                .py(px(1.0))
+                .rounded_full()
+                .bg(p.alias_bg_module_platform)
+                .text_size(px(11.0))
+                .line_height(px(17.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_secondary)
+                .child(
+                    div()
+                        .size(px(4.0))
+                        .rounded_full()
+                        .bg(p.alias_state_error_primary),
+                )
+                .child(exit.clone())
+                .into_any_element(),
+        );
+    }
+    if let Some(suffix) = &view.suffix {
+        out.push(
+            div()
+                .flex_none()
+                .ml(px(4.0))
+                .whitespace_nowrap()
+                .child(suffix.clone())
+                .into_any_element(),
+        );
+    }
+    if let Some((added, removed)) = view.totals {
+        let count = |text: String, color: gpui::Rgba| {
+            div().when(lit, |count| count.text_color(color)).child(text)
+        };
+        out.push(
+            div()
+                .flex()
+                .flex_none()
+                .gap(px(6.0))
+                .ml(px(10.0))
+                .font_family(cx.theme().typography.code_family.clone())
+                .text_size(px(11.0))
+                .child(count(format!("+{added}"), p.alias_state_success_primary))
+                .child(count(
+                    format!("\u{2212}{removed}"),
+                    p.alias_state_error_primary,
+                ))
+                .into_any_element(),
+        );
+    }
+    out
+}
+
+/// The dot between a row's title and its details.
+fn separator(cx: &App) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(2.0))
+        .mx(px(8.0))
+        .rounded_full()
+        .bg(cx.theme().palette.alias_label_caption)
+        .into_any_element()
+}
+
+/// `ModelRetryItem`: the attempt, its countdown, and why the last one failed.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn retry(
+    key: &str,
+    notice: &Notice,
+    open: bool,
+    grouped: bool,
+    failure: [gpui::StyledText; 2],
+    typ: Type,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let Notice::Retry {
+        retry,
+        max,
+        delay_ms,
+        code,
+        deadline_ms,
+        started,
+        cancelled,
+        in_flight,
+        failed,
+        turn,
+        step,
+        ..
+    } = notice
+    else {
+        return div().into_any_element();
+    };
+    let p = cx.theme().palette;
+    let waiting = !*started && !*cancelled;
+    // One retrying state from the delay through the request, so the label
+    // does not flip between two attempts.
+    let retrying = waiting || *in_flight;
+    let label = cx.t(
+        "chat",
+        if retrying {
+            "message.retry.active"
+        } else if *cancelled {
+            "message.retry.cancelled"
+        } else {
+            "message.retry.started"
+        },
+    );
+    let left = if waiting {
+        *deadline_ms as f64 - crate::platform::date_now()
+    } else {
+        *delay_ms
+    };
+    let seconds = ((left / 1000.0).ceil() as i64).max(1).to_string();
+    let maximum = max.map_or_else(|| "∞".to_owned(), |max| max.to_string());
+    let title = cx.t_with(
+        "chat",
+        "message.retry.title",
+        &[
+            ("label", label.as_ref()),
+            ("retry", &retry.to_string()),
+            ("maximum", &maximum),
+        ],
+    );
+    let glyph = if code == "EMPTY_RESPONSE" {
+        "warning-outline"
+    } else if *failed {
+        "wifi-off-outline"
+    } else {
+        "wifi-outline"
+    };
+    let hot = hot(key);
+    let color = if hot {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
+    let size = if grouped { typ.body } else { typ.secondary() };
+    let group = SharedString::from(format!("{key}:retry-scope"));
+    let toggle = (key.to_owned(), hero.clone());
+    div()
+        .group(group.clone())
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .id(SharedString::from(key.to_owned()))
+                .flex()
+                .items_center()
+                .on_hover(track_hover(key))
+                .h(px(24.0 + typ.delta()))
+                .text_size(px(size))
+                .line_height(px(24.0 + typ.delta()))
+                .text_color(color)
+                .cursor_pointer()
+                .on_click(move |_, _, cx| {
+                    let (key, hero) = toggle.clone();
+                    let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+                })
+                .child(leading_live(key, glyph, open, hot, true, retrying, color.into(), typ))
+                .child(div().min_w_0().child(maybe_shimmer(
+                    title,
+                    retrying,
+                    format!("{key}:title"),
+                    cx,
+                )))
+                .when(!open, |row| {
+                    row.child(separator(cx)).child(
+                        div()
+                            .flex_none()
+                            .text_color(p.alias_label_tertiary)
+                            .child(cx.t_with(
+                                "chat",
+                                "message.retry.countdown",
+                                &[("seconds", &seconds)],
+                            )),
+                    )
+                }),
+        )
+        .when(open, |column| {
+            let label = cx.t("chat", "message.retry.inspect");
+            column
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .mt(px(2.0))
+                        .pl(px(22.0 + typ.delta()))
+                        .text_size(px(typ.secondary()))
+                        .line_height(px(typ.secondary() + 5.0))
+                        .text_color(p.alias_label_tertiary)
+                        .children(failure.map(|line| div().w_full().min_w_0().child(line))),
+                )
+                .child(super::tool_cards::inspect_pill(
+                    key,
+                    group,
+                    InspectTarget::Request {
+                        turn: *turn,
+                        step: *step,
+                    },
+                    label,
+                    hero,
+                    cx,
+                ))
+        })
+        .into_any_element()
+}
+
+/// A step's row, or a plugin's own view of the call it made.
+pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> AnyElement {
+    let call = member.step.call.as_ref().filter(|call| {
+        matches!(member.seat, Seat::Row | Seat::Own) && super::plugin_bridge::takes_tool_call(typ.session, call.name())
+    });
+    let Some(call) = call else { return stock_row(member, typ, hero, cx) };
+    let row = stock_row(&Member { depth: 0, ..member.clone() }, typ, hero, cx);
+    nest(super::plugin_bridge::tool_call(&call.for_plugin(&member.key), row), member.depth, cx)
+}
+
+/// `DisclosureRow` with a Think or tool body below it when open.
+fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let Member {
+        key,
+        step,
+        expanded,
+        depth,
+        seat,
+    } = member;
+    match seat {
+        Seat::Program {
+            sub_calls,
+            collapsible,
+        } => {
+            if let Some(call) = &step.call {
+                let row = program_row(
+                    key,
+                    call,
+                    sub_calls,
+                    *expanded,
+                    *collapsible,
+                    typ,
+                    hero,
+                    cx,
+                );
+                return nest(row, *depth, cx);
+            }
+        }
+        Seat::Omitted {
+            program,
+            hidden,
+            total,
+        } => return nest(omission_row(key, program, *hidden, *total, typ, hero, cx), *depth, cx),
+        Seat::Row | Seat::Own => {}
+    }
+    if let Some(card) = step
+        .call
+        .as_ref()
+        .and_then(|call| super::cordis_cards::card(key, call, *expanded, typ, hero, cx))
+    {
+        return nest(card, *depth, cx);
+    }
+    if let Some(row) = step
+        .call
+        .as_ref()
+        .and_then(|call| super::codex::image_row::row(key, call, *expanded, typ, hero, cx))
+    {
+        return nest(row, *depth, cx);
+    }
+    let view = step.call.as_ref().map(|call| call.view(cx));
+    let context = step.context.as_ref().map(|context| context.head(cx));
+    let expandable = match (&view, &context) {
+        (Some(view), _) => view.body.is_some(),
+        (None, Some(context)) => context.expandable,
+        (None, None) => step.detail.is_some(),
+    };
+    let open = *expanded && expandable;
+    let (title, glyph, summary) = match (&view, &step.notice) {
+        (Some(view), _) => (
+            view.title.clone(),
+            view.glyph,
+            view.open_summary
+                .clone()
+                .filter(|_| open)
+                .unwrap_or_else(|| view.summary.clone()),
+        ),
+        (None, Some(notice)) => {
+            let (ns, title) = notice.title();
+            (cx.t(ns, title), notice.glyph(), notice_summary(notice, cx))
+        }
+        (None, None) if let Some(context) = &context => (
+            context.title.clone(),
+            context.glyph,
+            SharedString::default(),
+        ),
+        (None, None) => {
+            let title = match activity::row_title(step) {
+                Some((ns, title)) => cx.t(ns, title),
+                None => step.tool.clone().unwrap_or_default(),
+            };
+            (title, step.kind.glyph(), step.summary.clone())
+        }
+    };
+    let thinking = step.kind == StepKind::Thinking;
+    let running = step.awaiting_result || step.streaming;
+    // An open Think row shows its whole text below instead of a preview.
+    let summary = if thinking && open {
+        SharedString::default()
+    } else {
+        summary
+    };
+    let rows = super::stream::of(hero, cx);
+    let mut takes_over = None;
+    let summary = match &rows {
+        Some(rows) if thinking && !open => {
+            let preview = rows.preview(key, summary, running);
+            takes_over = (preview.share < 1.0).then(|| preview.clone());
+            preview.text
+        }
+        Some(rows) => rows.line(key, "summary", summary, running),
+        None => summary,
+    };
+    let moves = if step.context.is_some() || step.notice.is_some() {
+        on_arrival(key, hero, cx)
+    } else {
+        running.into()
+    };
+    let hot = hot(key);
+    let color = if hot {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
+    let header = div()
+        .id(SharedString::from(key.clone()))
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .on_hover(track_hover(key))
+        .h(px(24.0 + typ.delta()))
+        .text_size(px(typ.secondary()))
+        .line_height(px(24.0 + typ.delta()))
+        .text_color(color)
+        .when(expandable, |row| {
+            let (key, hero) = (key.clone(), hero.clone());
+            row.cursor_pointer().on_click(move |_, _, cx| {
+                let key = key.clone();
+                let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+            })
+        })
+        .child(leading_live(
+            key,
+            glyph,
+            open,
+            hot,
+            expandable,
+            moves,
+            color.into(),
+            typ,
+        ))
+        .child(
+            div()
+                .flex_none()
+                .when(view.as_ref().is_some_and(|view| view.strong_title), |row| {
+                    row.font_weight(FontWeight::MEDIUM)
+                })
+                .child(maybe_shimmer(title, running, format!("{key}:title"), cx)),
+        )
+        .children(
+            context
+                .iter()
+                .flat_map(|context| context.details.iter().enumerate())
+                .flat_map(|(ix, detail)| {
+                    // Only the account after the producer's name gives way.
+                    let detail = truncated(detail.clone());
+                    [
+                        separator(cx),
+                        if ix == 0 {
+                            detail.flex_none()
+                        } else {
+                            detail.flex_initial()
+                        }
+                        .text_color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    ]
+                }),
+        )
+        .when(!summary.is_empty(), |row| {
+            row.child(separator(cx)).child(if let Some(view) = &view {
+                tool_summary(key, view, summary, running, color.into(), hero, cx)
+            } else if step.streaming || takes_over.is_some() {
+                let background = Hsla::from(p.alias_bg_base);
+                // Fills the row, so the fade covers only text that runs out of it.
+                div()
+                    .relative()
+                    .flex_1()
+                    .flex()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .child(div().flex_none().child(match takes_over {
+                        Some(preview) => {
+                            taking_over(preview, running, format!("{key}:summary"), cx)
+                        }
+                        None => maybe_shimmer(summary, true, format!("{key}:summary"), cx),
+                    }))
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(px(48.0))
+                            .bg(linear_gradient(
+                                90.0,
+                                linear_color_stop(background.alpha(0.0), 0.0),
+                                linear_color_stop(background, 1.0),
+                            )),
+                    )
+                    .into_any_element()
+            } else {
+                truncated(summary)
+                    .flex_initial()
+                    .when(step.error, |text| {
+                        text.text_color(p.alias_state_error_primary)
+                    })
+                    .into_any_element()
+            })
+        })
+        .when_some(view.as_ref(), |row, view| {
+            row.children(tool_trailing(view, open || hot, cx))
+        });
+    let group = SharedString::from(format!("{key}:call"));
+    let body = if !open {
+        None
+    } else if let Some(view) = &view {
+        let call_id = step.call.as_ref().map_or("", |call| call.call_id());
+        super::tool_cards::body(key, group.clone(), view, call_id, typ, hero, cx)
+    } else if let Some(context) = &step.context {
+        Some(context.body(key, 22.0 + typ.delta(), cx))
+    } else {
+        step.detail.as_ref().map(|detail| {
+            let pace = rows.as_ref().and_then(|rows| rows.document(key, "detail", detail, running));
+            // The experimental CoT client replaces the reasoning body with the
+            // translation toolbar and the translated or original Markdown.
+            let body = if thinking {
+                super::cot_translation::body(key, detail, running, pace.as_ref(), hero, cx)
+            } else {
+                super::md::render_compact(detail, key, !running, pace.as_ref(), cx)
+            };
+            div()
+                .pl(px(22.0 + typ.delta()))
+                .py(px(4.0))
+                .min_w_0()
+                .whitespace_normal()
+                .text_size(px(typ.secondary()))
+                .line_height(px(typ.secondary() + 7.0))
+                .text_color(p.alias_label_tertiary)
+                .child(body)
+                .into_any_element()
+        })
+    };
+    let row = div().group(group).flex().flex_col();
+    let row = match body {
+        // Think text is uncapped; its header stays reachable.
+        Some(body) if thinking => row.child(super::sticky::sticky(
+            header.bg(p.alias_bg_base).block_mouse_except_scroll(),
+            body,
+        )),
+        body => row.child(header).children(body),
+    };
+    nest(row.into_any_element(), *depth, cx)
+}
+
+/// `ProgramCallRow`: what a program's sub-calls do, their count, its
+/// description and a failed or stopped state.
+#[allow(clippy::too_many_arguments)]
+fn program_row(
+    key: &str,
+    call: &super::tool_call::ToolCall,
+    sub_calls: &[String],
+    expanded: bool,
+    collapsible: bool,
+    typ: Type,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    use super::program_call::{Detail, Title, program_head};
+    let p = cx.theme().palette;
+    let (state, description, denial) = call.program_parts(cx);
+    let names: Vec<&str> = sub_calls.iter().map(String::as_str).collect();
+    let head = program_head(state, &description, denial, &names);
+    let open = expanded && head.expandable;
+    let toggles = head.expandable && collapsible;
+    let hot = hot(key);
+    let color = if hot {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
+    let locale = cx.global::<dsh_ui_prelude::Catalog>().locale().code();
+    let shimmer = |text: SharedString, id: &str| {
+        maybe_shimmer(text, head.running, format!("{key}:{id}"), cx)
+    };
+    let title = match &head.title {
+        Title::Generic => div()
+            .flex_none()
+            .child(shimmer(cx.t("conversation", "tool.title.generic"), "title")),
+        Title::Activity(activity) => div().flex_none().child(shimmer(
+            super::program_call::copy(locale, activity.title_key()).into(),
+            "title",
+        )),
+        Title::Description(text) => truncated(shimmer(text.clone().into(), "title"))
+            .flex_initial()
+            .text_size(px(typ.secondary())),
+    };
+    let detail = head.detail.as_ref().map(|detail| {
+        let (text, tone) = match detail {
+            Detail::Failed => (cx.t("conversation", "row.failed"), p.alias_state_error_primary),
+            Detail::Denied(text) => (text.clone().into(), p.alias_state_error_primary),
+            Detail::Stopped => (cx.t("conversation", "row.stopped"), p.alias_state_warn_label),
+        };
+        div()
+            .flex_none()
+            .whitespace_nowrap()
+            .text_color(tone)
+            .child(shimmer(text, "detail"))
+    });
+    div()
+        .id(SharedString::from(key.to_owned()))
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .on_hover(track_hover(key))
+        .h(px(24.0 + typ.delta()))
+        .text_size(px(typ.secondary()))
+        .line_height(px(24.0 + typ.delta()))
+        .text_color(color)
+        .when(toggles, |row| {
+            let (key, hero) = (key.to_owned(), hero.clone());
+            row.cursor_pointer().on_click(move |_, _, cx| {
+                let key = key.clone();
+                let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+            })
+        })
+        .child(leading_live(
+            key,
+            head.glyph,
+            open && toggles,
+            hot,
+            toggles,
+            head.running,
+            color.into(),
+            typ,
+        ))
+        .child(title)
+        .when_some(head.count, |row, count| {
+            row.child(
+                div()
+                    .flex_none()
+                    .ml(px(5.0))
+                    .text_color(p.alias_label_caption)
+                    .child(shimmer(format!("×{count}").into(), "count")),
+            )
+        })
+        .when_some(head.description.clone(), |row, description| {
+            row.child(separator(cx))
+                .child(truncated(shimmer(description.into(), "summary")).flex_initial())
+        })
+        .when_some(detail, |row, detail| row.child(separator(cx)).child(detail))
+        .into_any_element()
+}
+
+/// The omission row under a program's first sub-calls; pressing it lists
+/// twice as many.
+fn omission_row(
+    key: &str,
+    program: &str,
+    hidden: usize,
+    total: usize,
+    typ: Type,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let locale = cx.global::<dsh_ui_prelude::Catalog>().locale().code();
+    let label = super::program_call::copy(locale, "row.subCallsOmitted")
+        .replace("{count}", &hidden.to_string());
+    let hot = hot(key);
+    let color = if hot {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
+    let program = program.to_owned();
+    div()
+        .id(SharedString::from(key.to_owned()))
+        .flex()
+        .items_center()
+        .h(px(24.0 + typ.delta()))
+        .text_size(px(typ.secondary()))
+        .line_height(px(24.0 + typ.delta()))
+        .text_color(color)
+        .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+        .cursor_pointer()
+        .on_hover(track_hover(key))
+        .on_click(move |_, window, _| {
+            super::program_call::reveal(&program, total);
+            window.refresh();
+        })
+        .child(leading_live(
+            key,
+            "ellipsis-outline",
+            false,
+            false,
+            false,
+            on_arrival(key, hero, cx),
+            color.into(),
+            typ,
+        ))
+        .child(truncated(label))
+        .into_any_element()
+}
+
+/// How the glyph of the row `key` moves, which never runs.
+pub(super) fn on_arrival(key: &str, hero: &WeakEntity<Hero>, cx: &App) -> Moves {
+    Moves::on_arrival(super::stream::of(hero, cx).and_then(|rows| rows.came(key)))
+}
+
+/// A row under `depth` dispatching calls, behind their guide line.
+fn nest(row: AnyElement, depth: usize, cx: &App) -> AnyElement {
+    if depth == 0 {
+        return row;
+    }
+    // Nested rows carry their gap inside the guide border, so the line stays
+    // continuous from row to row.
+    div()
+        .ml(px(22.0 * depth as f32))
+        .pl(px(8.0))
+        .pt(px(ROW_GAP))
+        .border_l(dsh_ui_prelude::components::hairline())
+        .border_color(cx.theme().palette.alias_border_l2)
+        .child(row)
+        .into_any_element()
+}
+
+/// Everything a group row draws.
+pub(super) struct Group<'a> {
+    pub(super) key: &'a str,
+    /// Ranked finished activities; a running group shows `live` instead.
+    pub(super) kinds: &'a [StepKind],
+    pub(super) live: Option<&'a LiveTitle>,
+    pub(super) expanded: bool,
+    pub(super) members: &'a [Member],
+}
+
+/// `processTitle`: what a group's finished work was.
+fn done_title(kinds: &[StepKind], cx: &App) -> String {
+    let locale = cx.global::<dsh_ui_prelude::Catalog>().locale().code();
+    let labels: Vec<String> = kinds
+        .iter()
+        .map(|kind| match kind {
+            StepKind::Computer => super::computer_use::group_title(locale, true).to_owned(),
+            kind => cx.t("chat", &kind.done_label_key()).to_string(),
+        })
+        .collect();
+    activity::compose_labels(&labels, |key, args| {
+        cx.t_with("chat", key, args).to_string()
+    })
+}
+
+/// `ChatGroupSeat`: the group's title, then its members in a capped scroller.
+pub(super) fn group(
+    group: &Group<'_>,
+    typ: Type,
+    viewport_height: Pixels,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let locale = cx.global::<dsh_ui_prelude::Catalog>().locale().code();
+    let (glyph, label) = match group.live {
+        Some(live) => {
+            let live = held_title(group.key, live);
+            let label = if live.kind == StepKind::Computer {
+                super::computer_use::group_title(locale, false).into()
+            } else if live
+                .done
+                .first()
+                .is_some_and(|kind| !matches!(kind, StepKind::Context | StepKind::Thinking))
+            {
+                let title = done_title(&live.done, cx);
+                cx.t_with(
+                    "chat",
+                    "message.stepProcess.thinkingNext",
+                    &[("title", &title)],
+                )
+            } else {
+                cx.t("chat", &live.kind.live_label_key(live.preparing))
+            };
+            let label = if live.detail.is_empty() {
+                label
+            } else {
+                let separator = cx.t("chat", "message.turnProcess.separator");
+                format!("{label}{separator}{}", live.detail).into()
+            };
+            (live.kind.glyph(), label)
+        }
+        None => {
+            let label = done_title(group.kinds, cx);
+            let glyph = group.kinds.first().map_or("sparkle", |kind| kind.glyph());
+            (glyph, label.into())
+        }
+    };
+    let running = group.live.is_some();
+    let hot = hot(group.key);
+    let color = if hot {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
+    let header = div()
+        .id(ElementId::from(SharedString::from(group.key.to_owned())))
+        .on_hover(track_hover(group.key))
+        .relative()
+        .flex()
+        .items_center()
+        .max_w_full()
+        .when(group.expanded, |row| row.pb(px(8.0)))
+        .text_size(px(typ.body))
+        .line_height(px(typ.body + 10.0))
+        .text_color(color)
+        .cursor_pointer()
+        .on_click({
+            let (key, hero, open) = (group.key.to_owned(), hero.clone(), group.expanded);
+            move |_, _, cx| {
+                if !open {
+                    opened(&key, running);
+                }
+                let key = key.clone();
+                let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+            }
+        })
+        .child(leading_live(
+            group.key,
+            glyph,
+            group.expanded,
+            hot,
+            true,
+            running,
+            color.into(),
+            typ,
+        ))
+        .child(if running {
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(maybe_shimmer(
+                    label,
+                    true,
+                    format!("{}:title", group.key),
+                    cx,
+                ))
+                .into_any_element()
+        } else {
+            truncated(label).into_any_element()
+        })
+        .when(group.kinds == [StepKind::Context], |row| {
+            row.child(
+                canvas(
+                    |bounds, _, _| bounds,
+                    |_, bounds, _, _| crate::diagnostics::set_injected_context_bounds(bounds),
+                )
+                .absolute()
+                .inset_0(),
+            )
+        });
+    div()
+        .flex()
+        .flex_col()
+        .child(div().flex().child(header))
+        .when(group.expanded, |column| {
+            column.child(scroll_box(group, typ, viewport_height, hero, cx))
+        })
+        .into_any_element()
+}
+
+/// The height a group's rows may take before they scroll.
+fn body_cap(viewport_height: Pixels, pictured: bool) -> Pixels {
+    if pictured {
+        px(BODY_MAX + PICTURE_ROOM).min(viewport_height * 0.75)
+    } else {
+        px(BODY_MAX).min(viewport_height / 2.0)
+    }
+}
+
+fn scroll_box(
+    group: &Group<'_>,
+    typ: Type,
+    viewport_height: Pixels,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let scroller =
+        SCROLLERS.with_borrow_mut(|all| all.entry(group.key.to_owned()).or_default().clone());
+    let handle = scroller.handle.clone();
+    let key = group.key.to_owned();
+    let pictured = group.members.iter().any(|member| {
+        member.expanded
+            && member.step.call.as_ref().is_some_and(|call| {
+                call.view(cx).body.as_ref().is_some_and(|body| !body.pictures().is_empty())
+            })
+    });
+    let cap = body_cap(viewport_height, pictured);
+    let content = div()
+        .flex()
+        .flex_col()
+        .children(group.members.iter().enumerate().map(|(ix, member)| {
+            div()
+                .flex_none()
+                .when(ix > 0 && member.depth == 0, |seat| seat.mt(px(ROW_GAP)))
+                .child(row(member, typ, hero, cx))
+        }));
+    let body = div()
+        .id(SharedString::from(format!("{}:body", group.key)))
+        .max_h(cap)
+        // The gutter is reserved whether or not the bar shows.
+        .pr(px(5.0))
+        .overflow_hidden()
+        .track_scroll(&handle)
+        .on_scroll_wheel({
+            let (key, handle) = (key.clone(), handle.clone());
+            move |event, window, cx| super::wheel::scroll(&key, &handle, event, window, cx)
+        })
+        .child(content);
+    let background = Hsla::from(theme.palette.alias_bg_base);
+    let fades = canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let max = handle.max_offset().height;
+            let top = -handle.offset().y;
+            let clear = background.alpha(0.0);
+            let mut edge = |y: Pixels, angle: f32| {
+                let strip =
+                    gpui::Bounds::new(point(bounds.left(), y), size(bounds.size.width, px(FADE)));
+                window.paint_quad(fill(
+                    strip,
+                    linear_gradient(
+                        angle,
+                        linear_color_stop(background, 0.0),
+                        linear_color_stop(clear, 1.0),
+                    ),
+                ));
+            };
+            if top > px(1.0) {
+                edge(bounds.top(), 180.0);
+            }
+            if top < max - px(1.0) {
+                edge(bounds.bottom() - px(FADE), 0.0);
+            }
+            let moving =
+                SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(Scroller::follow));
+            if moving {
+                window.request_frame_here();
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .bottom_0()
+    .right(px(5.0));
+    let bar = scroller
+        .bar
+        .always(
+            &scroller.handle,
+            theme.scrollbar_thumb(Elevation::L1, false),
+            theme.scrollbar_thumb(Elevation::L1, true),
+        )
+        .right_0();
+    div()
+        .relative()
+        .child(body)
+        .child(fades)
+        .child(bar)
+        .into_any_element()
+}

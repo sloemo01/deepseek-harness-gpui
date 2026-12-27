@@ -12,6 +12,7 @@ pub mod backend;
 pub mod identity;
 pub mod otlp;
 pub mod reporter;
+mod rules;
 pub mod types;
 
 pub use backend::{
@@ -28,6 +29,7 @@ pub use reporter::{
     SESSION_LOG_MAX_REQUEST_BYTES, SessionLogFailureHook, SessionLogOptions, SessionLogRecord,
     SessionLogReporter, resolve_session_log_limits,
 };
+pub use rules::RecordRules;
 pub use types::{
     CanonicalSession, CompressionAlgorithm, Config, DEFAULT_TELEMETRY_MODE,
     FeedbackCommittedInspection, LogExporterOptions, PassThroughRedactor, RecordRedactor,

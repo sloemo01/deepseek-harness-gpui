@@ -15,7 +15,7 @@ pub use runtime::{
     CommandAttachmentStore, CommandDefinition, CommandDefinitionError, CommandExecuteError,
     CommandFileReceiptResolver, CommandHandler, CommandInvocation, CommandLogError,
     CommandRegistration, CommandRuntime, CommandSessionLog, FileReceiptResolverRegistration,
-    SaveImageAttachment, ScopeKey, admit_encoded_images, normalize_result, parse_command,
+    NativeCommand, SaveImageAttachment, ScopeKey, admit_encoded_images, normalize_result, parse_command,
 };
 pub use runtime::{ChangeListenerRegistration, MAX_SAFE_INTEGER};
 pub use types::{

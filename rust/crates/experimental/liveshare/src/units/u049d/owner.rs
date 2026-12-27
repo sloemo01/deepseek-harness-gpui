@@ -47,6 +47,8 @@ pub struct OwnerShare {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewer_plugin_access: Option<ViewerPluginAccess>,
     pub online: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reconnect_stopped: bool,
 }
 
 impl OwnerShare {
@@ -241,6 +243,7 @@ pub fn load_owner_state(file: impl AsRef<Path>) -> io::Result<LoadedOwnerState> 
             viewer_plugins,
             viewer_plugin_access,
             online: false,
+            reconnect_stopped: false,
         };
         shares.insert(share.share_id.clone(), share);
     }
@@ -489,6 +492,7 @@ mod tests {
                 viewer_plugins: None,
                 viewer_plugin_access: Some(ViewerPluginAccess::None),
                 online: false,
+                reconnect_stopped: false,
             },
         );
         write_owner_state(

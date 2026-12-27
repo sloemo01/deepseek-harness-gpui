@@ -260,6 +260,7 @@ pub fn worktree_menu_model(
         let branch = ForgeBaseBranch {
             r#ref: default.r#ref.clone(),
             name: default.name.clone(),
+            worktree: None,
         };
         if matches_query(&branch, &needle) {
             pinned.push(BaseRow {
@@ -780,6 +781,7 @@ mod tests {
         ForgeBaseBranch {
             r#ref: reference.into(),
             name: name.into(),
+            worktree: None,
         }
     }
 

@@ -6,11 +6,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use gpui::prelude::FluentBuilder as _;
 use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry, MenuItem};
 use dsh_experimental_client_ui_voice_input::units::u077a::preparation::VoicePreparationController;
 use dsh_experimental_client_ui_voice_input::units::u077a::{
     EnumeratedMicrophone, MICROPHONE_PREFERENCE_KEY, MicrophoneChoice, MicrophoneDevice,
-    PreparationCommand, SpeechCatalog, SpeechReadinessMirror, VoiceLocale, can_cancel_preparation,
+    PreparationCommand, SpeechCatalog, SpeechReadinessMirror, can_cancel_preparation,
     input_level_active_bars, microphone_display_name, preparation_card_presentation,
     reconcile_microphones, translate, visible_microphone_choices, voice_preferences_presentation,
 };
@@ -19,16 +20,13 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
-use js_sys::Array;
 use serde_json::json;
-use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::JsFuture;
 
 use super::mic::{BrowserMic, MicShared};
+use super::voice::voice_locale;
 use crate::transport::{self, Mux};
 
 pub(super) const BUNDLE: &str = "@deepseek-ai/dsh-experimental-voice-input-bundle";
-const LOCALE: VoiceLocale = VoiceLocale::En;
 const METER_BARS: usize = 8;
 const TICK: Duration = Duration::from_millis(80);
 
@@ -37,8 +35,7 @@ type SelectVoiceOption =
 
 /// The stored microphone preference, or the system input.
 pub(super) fn stored_microphone() -> MicrophoneDevice {
-    let value = web_sys::window()
-        .and_then(|window| window.local_storage().ok().flatten())
+    let value = crate::platform::local_storage()
         .and_then(|storage| storage.get_item(MICROPHONE_PREFERENCE_KEY).ok().flatten())
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
     match value {
@@ -57,9 +54,7 @@ pub(super) fn stored_microphone() -> MicrophoneDevice {
 }
 
 fn store_microphone(device: &MicrophoneDevice) {
-    if let Some(storage) =
-        web_sys::window().and_then(|window| window.local_storage().ok().flatten())
-    {
+    if let Some(storage) = crate::platform::local_storage() {
         let text = json!({"id": device.id, "label": device.label}).to_string();
         let stored = storage.set_item(MICROPHONE_PREFERENCE_KEY, &text);
         if stored.is_err() {
@@ -74,7 +69,8 @@ pub(super) struct VoiceSettingsCard {
     selected: MicrophoneDevice,
     choices: Vec<MicrophoneChoice>,
     preview: Option<Rc<MicShared>>,
-    preview_error: Option<String>,
+    preview_error: Option<&'static str>,
+    configure_error: Option<String>,
     level: Rc<RefCell<f32>>,
     last_paint: f64,
     ticking: bool,
@@ -84,31 +80,56 @@ pub(super) struct VoiceSettingsCard {
 }
 
 impl VoiceSettingsCard {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn follow(window: &mut Window, cx: &mut Context<Self>) -> Option<Mux> {
         let owner = cx.weak_entity();
         let error_owner = owner.clone();
         let item_window = window.to_async(cx);
-        let error_app = cx.to_async();
-        let mux = Mux::open(
+        let error_window = item_window.clone();
+        Mux::open(
             &[("speech/follow", json!({}))],
             move |_, value| {
                 let _ = item_window.clone().update(|_, cx| {
                     let _ = owner.update(cx, |this, cx| {
-                        if let Ok(catalog) = serde_json::from_value::<SpeechCatalog>(value) {
-                            this.readiness.accept_catalog(catalog);
-                            cx.notify();
+                        match serde_json::from_value::<SpeechCatalog>(value) {
+                            Ok(catalog) => {
+                                this.readiness.accept_catalog(catalog);
+                                cx.notify();
+                            }
+                            Err(error) => log::warn!(
+                                "speech/follow sent a catalog this client cannot read: {error}"
+                            ),
                         }
                     });
                 });
             },
             move |error| {
-                let _ = error_owner.update(&mut error_app.clone(), |this, cx| {
-                    this.readiness.carrier_failed(error);
-                    cx.notify();
+                log::warn!("speech/follow failed: {error}");
+                let _ = error_window.clone().update(|window, cx| {
+                    let _ = error_owner.update(cx, |this, cx| {
+                        if !super::auto_resume::unavailable(&error) {
+                            this.follow_later(window, cx);
+                        }
+                        this.readiness.carrier_failed(error);
+                        cx.notify();
+                    });
                 });
             },
         )
-        .ok();
+        .inspect_err(|error| log::warn!("speech/follow could not open: {error}"))
+        .ok()
+    }
+
+    /// Open `speech/follow` again after its connection was lost.
+    fn follow_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |card, cx| {
+            cx.background_executor().timer(super::voice::FOLLOW_RETRY).await;
+            let _ = card.update_in(cx, |card, window, cx| card._mux = Self::follow(window, cx));
+        })
+        .detach();
+    }
+
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mux = Self::follow(window, cx);
         let selected = stored_microphone();
         let mut card = Self {
             readiness: SpeechReadinessMirror::new(),
@@ -121,6 +142,7 @@ impl VoiceSettingsCard {
             selected,
             preview: None,
             preview_error: None,
+            configure_error: None,
             level: Rc::default(),
             last_paint: 0.0,
             ticking: false,
@@ -150,9 +172,9 @@ impl VoiceSettingsCard {
         let (device, shared) = BrowserMic::new(&self.selected.id);
         drop(device);
         self.preview = Some(shared.clone());
-        let id = self.selected.id.clone();
+        let started = shared.start(&self.selected.id, Rc::new(|| {}));
         cx.spawn_in(window, async move |this, cx| {
-            let result = shared.start(&id, Rc::new(|| {})).await;
+            let result = started.await;
             let _ = this.update(cx, |this, cx| {
                 if this
                     .preview
@@ -161,7 +183,7 @@ impl VoiceSettingsCard {
                 {
                     this.preview_error = result
                         .err()
-                        .map(|error| translate(LOCALE, error.kind.key(), &[]));
+                        .map(|error| error.kind.key());
                 }
                 cx.notify();
             });
@@ -215,14 +237,16 @@ impl VoiceSettingsCard {
     }
 
     fn configure(&mut self, patch: serde_json::Value, window: &Window, cx: &mut Context<Self>) {
+        if self.saving || !self.readiness.state().connected {
+            return;
+        }
+        self.configure_error = None;
         self.saving = true;
         cx.spawn_in(window, async move |this, cx| {
             let result = transport::call("speech/configure", json!({"patch": patch})).await;
             let _ = this.update(cx, |this, cx| {
                 this.saving = false;
-                if let Err(error) = result {
-                    log::warn!("speech/configure failed: {error}");
-                }
+                this.configure_error = result.err();
                 cx.notify();
             });
         })
@@ -240,7 +264,7 @@ impl VoiceSettingsCard {
                 let keep = this
                     .update(cx, |this, cx| {
                         // No paint within the last half second means the card is hidden.
-                        if js_sys::Date::now() - this.last_paint > 500.0 {
+                        if crate::platform::date_now() - this.last_paint > 500.0 {
                             this.ticking = false;
                             this.stop_preview();
                             return false;
@@ -267,28 +291,28 @@ impl Drop for VoiceSettingsCard {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
-    let Some(devices) =
-        web_sys::window().and_then(|window| window.navigator().media_devices().ok())
-    else {
-        return Vec::new();
-    };
-    let Ok(promise) = devices.enumerate_devices() else {
-        return Vec::new();
-    };
-    let Ok(list) = JsFuture::from(promise).await else {
-        return Vec::new();
-    };
-    Array::from(&list)
-        .iter()
-        .filter_map(|item| item.dyn_into::<web_sys::MediaDeviceInfo>().ok())
-        .filter(|info| info.kind() == web_sys::MediaDeviceKind::Audioinput)
-        .map(|info| EnumeratedMicrophone {
-            device_id: info.device_id(),
-            group_id: info.group_id(),
-            label: info.label(),
+    crate::platform::enumerate_microphones().await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+
+    cpal::default_host()
+        .input_devices()
+        .map(|devices| {
+            devices
+                .filter_map(|device| device.name().ok())
+                .map(|name| EnumeratedMicrophone {
+                    device_id: name.clone(),
+                    group_id: String::new(),
+                    label: name,
+                })
+                .collect()
         })
-        .collect()
+        .unwrap_or_default()
 }
 
 impl VoiceSettingsCard {
@@ -321,7 +345,9 @@ impl VoiceSettingsCard {
             .map(|option| option.id.clone())
             .collect::<Vec<_>>();
         let selected = selected.to_owned();
-        let disabled = disabled || choices.is_empty();
+        // Oracle native `<select>` stays enabled with only unavailable options;
+        // it just has nothing to pick.
+        let inert = choices.is_empty();
         let diagnostic = match id.as_ref() {
             "voice-mic" => Some(0),
             "voice-provider" => Some(1),
@@ -337,8 +363,8 @@ impl VoiceSettingsCard {
             .gap(px(6.0))
             .w_full()
             .min_w_0()
+            .h(px(32.0))
             .px(px(10.0))
-            .py(px(6.0))
             .rounded(px(6.0))
             .border(px(0.5))
             .border_color(palette.alias_border_l1)
@@ -361,6 +387,8 @@ impl VoiceSettingsCard {
         };
         let anchor = if disabled {
             anchor.opacity(0.4)
+        } else if inert {
+            anchor
         } else {
             let click_id = id.clone();
             let click_selected = selected.clone();
@@ -426,7 +454,7 @@ impl VoiceSettingsCard {
         let owner = cx.entity();
         let close_owner = owner.clone();
         let menu = Menu::new(
-            highlight.is_some() && !disabled,
+            highlight.is_some() && !disabled && !inert,
             anchor.into_any_element(),
             move |_, cx| {
                 close_owner.update(cx, |this, cx| {
@@ -456,6 +484,7 @@ impl VoiceSettingsCard {
         let row = div()
             .flex()
             .text_size(px(13.0))
+            .line_height(px(16.0))
             .gap(px(12.0))
             .child(label)
             .child(field);
@@ -470,20 +499,30 @@ impl VoiceSettingsCard {
 impl Render for VoiceSettingsCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
-        self.last_paint = js_sys::Date::now();
+        let locale = voice_locale(cx);
+        self.last_paint = crate::platform::date_now();
         if self.preview.is_none() {
             self.start_preview(window, cx);
         }
         self.start_ticker(window, cx);
-        let button = |id: SharedString, label: String, disabled: bool| {
+        // Oracle `Button` size sm (28px, 8px corners, 12px/18px text); outline adds a hairline.
+        let button = |id: SharedString, label: String, disabled: bool, outline: bool| {
             let base = div()
                 .id(id)
+                .flex()
+                .items_center()
+                .h(px(28.0))
                 .px(px(10.0))
-                .py(px(5.0))
-                .rounded(px(6.0))
-                .text_size(px(13.0))
+                .rounded(px(8.0))
+                .text_size(px(12.0))
+                .line_height(px(18.0))
                 .text_color(palette.alias_label_primary)
                 .child(label);
+            let base = if outline {
+                base.border(px(0.5)).border_color(palette.alias_border_l3)
+            } else {
+                base
+            };
             if disabled {
                 base.opacity(0.4)
             } else {
@@ -501,7 +540,9 @@ impl Render for VoiceSettingsCard {
             .flex()
             .flex_col()
             .gap(px(12.0))
-            .py(px(12.0))
+            // Oracle `.preferences` margin: 18px, after the details divider.
+            .pt(px(20.0))
+            .pb(px(12.0))
             .text_color(palette.alias_label_primary);
 
         let state = self.readiness.state().clone();
@@ -516,7 +557,7 @@ impl Render for VoiceSettingsCard {
                 .map(|(index, choice)| {
                     let mut item = MenuItem::new(
                         choice.id.clone(),
-                        microphone_display_name(choice, index, &self.selected, LOCALE),
+                        microphone_display_name(choice, index, &self.selected, locale),
                     );
                     item.disabled = choice.unavailable;
                     item
@@ -543,7 +584,7 @@ impl Render for VoiceSettingsCard {
             });
             card = card.child(self.dropdown(
                 "voice-mic".into(),
-                translate(LOCALE, "inputDevice", &[]),
+                translate(locale, "inputDevice", &[]),
                 &self.selected.id,
                 options,
                 false,
@@ -556,10 +597,16 @@ impl Render for VoiceSettingsCard {
                 window,
                 cx,
             ));
-            if let Some(error) = self.preview_error.as_ref().filter(|_| !missing) {
-                card = card.child(label_style(error.clone()));
+            if missing {
+                card = card.child(label_style(translate(locale, "deviceMissing", &[])));
+            } else if let Some(error) = self.preview_error {
+                card = card.child(label_style(if crate::platform::secure_page() {
+                    translate(locale, error, &[])
+                } else {
+                    super::session_menu::local_copy(super::microphone_notice::NEEDS, cx).to_string()
+                }));
             }
-            if let Some(preferences) = voice_preferences_presentation(&state, self.saving, LOCALE) {
+            if let Some(preferences) = voice_preferences_presentation(&state, self.saving, locale) {
                 card = card
                     .child(
                         self.dropdown(
@@ -579,29 +626,59 @@ impl Render for VoiceSettingsCard {
                             window,
                             cx,
                         ),
-                    )
-                    .child(
-                        self.dropdown(
-                            "voice-language".into(),
-                            preferences.language_label,
-                            &preferences.selected_language,
-                            preferences
-                                .language_options
-                                .into_iter()
-                                .map(|(id, text)| MenuItem::new(id, text))
-                                .collect(),
-                            preferences.disabled,
-                            None,
-                            Rc::new(|this, value, window, cx| {
-                                this.configure(json!({"language": value}), window, cx);
-                            }),
-                            window,
-                            cx,
-                        ),
-                    )
-                    .child(label_style(preferences.location_copy));
+                    );
+                if let Some(current) = preferences.current_provider {
+                    card = card.child(label_style(current));
+                }
+                if let Some(text) = preferences.cloud_billing {
+                    let mut billing = div()
+                        .flex().flex_col().items_start().gap(px(4.0))
+                        .text_size(px(12.0))
+                        .text_color(palette.alias_label_tertiary)
+                        .child(text);
+                    if let (Some(label), Some(url)) =
+                        (preferences.cloud_guide, preferences.cloud_guide_url)
+                    {
+                        billing = billing.child(
+                            div().id("voice-cloud-guide")
+                                .text_color(palette.alias_link)
+                                .cursor_pointer()
+                                .hover(|s| s.underline())
+                                .child(label)
+                                .on_click(move |_, _, _| crate::platform::open_url(&url)),
+                        );
+                    }
+                    card = card.child(billing);
+                }
+                card = card.child(self.dropdown(
+                    "voice-language".into(),
+                    preferences.language_label,
+                    &preferences.selected_language,
+                    preferences
+                        .language_options
+                        .into_iter()
+                        .map(|(id, text)| MenuItem::new(id, text))
+                        .collect(),
+                    preferences.disabled,
+                    None,
+                    Rc::new(|this, value, window, cx| {
+                        this.configure(json!({"language": value}), window, cx);
+                    }),
+                    window,
+                    cx,
+                ));
+                if let Some(fallback) = preferences.language_fallback {
+                    card = card.child(label_style(fallback).text_color(palette.alias_label_tertiary));
+                }
+                card = card.child(div().text_size(px(13.0)).line_height(px(16.0)).child(preferences.location_copy));
+                if let Some(help) = preferences.auto_help {
+                    card = card.child(label_style(help).text_color(palette.alias_label_tertiary));
+                }
+                if let Some(error) = &self.configure_error {
+                    card = card.child(label_style(translate(locale, "failed", &[("message", error)])));
+                }
             }
-            for provider in &catalog.providers {
+            for provider in catalog.preparation_providers() {
                 let interaction = self.prep.interaction(provider.id.0.as_str());
                 let view = preparation_card_presentation(
                     provider,
@@ -610,8 +687,8 @@ impl Render for VoiceSettingsCard {
                     &interaction.chosen_source,
                     interaction.submitting,
                     interaction.error.as_deref(),
-                    js_sys::Date::now() as u64,
-                    LOCALE,
+                    crate::platform::date_now() as u64,
+                    locale,
                 );
                 let provider_id = provider.id.to_string();
                 let mut prep = div()
@@ -624,15 +701,99 @@ impl Render for VoiceSettingsCard {
                     .border(px(0.5))
                     .border_color(palette.alias_border_l1)
                     .text_size(px(13.0))
-                    .child(provider.name.clone());
+                    .child(
+                        div()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child(view.provider_name.clone()),
+                    );
+                // Oracle `.setupEstimate`: tinted box with a 72px term column.
+                if let Some(estimate) = &view.setup_estimate {
+                    let mut terms = div().flex().flex_col().gap(px(6.0));
+                    for (name, value) in &estimate.rows {
+                        terms = terms.child(
+                            div()
+                                .flex()
+                                .gap(px(10.0))
+                                .child(
+                                    div()
+                                        .w(px(72.0))
+                                        .flex_none()
+                                        .text_color(palette.alias_label_tertiary)
+                                        .child(name.clone()),
+                                )
+                                .child(div().flex_1().min_w_0().child(value.clone())),
+                        );
+                    }
+                    prep = prep.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(10.0))
+                            .p(px(12.0))
+                            .rounded(px(8.0))
+                            .bg(palette.alias_interactive_bg_hover)
+                            .text_color(palette.alias_label_secondary)
+                            .line_height(px(21.0))
+                            .child(estimate.intro.clone())
+                            .child(terms)
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(palette.alias_label_tertiary)
+                                    .child(estimate.note.clone()),
+                            ),
+                    );
+                }
                 let toggle_id = provider_id.clone();
                 let mut summary = div()
                     .id(SharedString::from(format!(
                         "voice-prep-summary-{provider_id}"
                     )))
                     .flex()
-                    .justify_between()
-                    .child(div().child(view.disclosure.title.clone()))
+                    .items_center()
+                    .min_h(px(28.0))
+                    .gap(px(8.0))
+                    .text_color(palette.alias_label_secondary)
+                    // Oracle `DisclosureRow` with an idle step `StateDot`.
+                    .child({
+                        use dsh_experimental_client_ui_voice_input::units::u077a::types::SpeechPreparationPhase;
+                        use dsh_client_ui_primitives::units::u131b::{
+                            StateDotAppearance, StateDotState, state_dot,
+                        };
+                        // Oracle `preparationTone`.
+                        let tone = match provider.preparation.phase {
+                            SpeechPreparationPhase::Ready | SpeechPreparationPhase::Standby => {
+                                StateDotState::Done
+                            }
+                            SpeechPreparationPhase::Failed => StateDotState::Error,
+                            SpeechPreparationPhase::Unprepared
+                            | SpeechPreparationPhase::Unavailable
+                            | SpeechPreparationPhase::Cancelled => StateDotState::Idle,
+                            _ => StateDotState::Ongoing,
+                        };
+                        state_dot(
+                            tone,
+                            Some(16.0),
+                            StateDotAppearance::Step,
+                            false,
+                            SharedString::from(format!("voice-prep-dot-{provider_id}")),
+                            cx,
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .flex_1()
+                            .min_w_0()
+                            .child(view.disclosure.title.clone())
+                            .when(view.disclosure.expandable && !view.disclosure.open, |row| {
+                                row.child(
+                                    dsh_ui_prelude::icons::icon("chevron-down-outline").size(12.0),
+                                )
+                            }),
+                    )
                     .child(label_style(view.disclosure.collapsed_metric.clone()));
                 if view.disclosure.expandable {
                     summary =
@@ -677,13 +838,6 @@ impl Render for VoiceSettingsCard {
                 for line in &view.failure_lines {
                     prep = prep.child(label_style(line.clone()));
                 }
-                if let Some(estimate) = &view.setup_estimate {
-                    prep = prep.child(label_style(estimate.intro.clone()));
-                    for (name, value) in &estimate.rows {
-                        prep = prep.child(label_style(format!("{name}: {value}")));
-                    }
-                    prep = prep.child(label_style(estimate.note.clone()));
-                }
                 if let Some(source) = &view.source_choice {
                     let id = provider_id.clone();
                     prep = prep
@@ -707,7 +861,12 @@ impl Render for VoiceSettingsCard {
                                 cx,
                             ),
                         )
-                        .child(label_style(source.help.clone()));
+                        .child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(palette.alias_label_tertiary)
+                                .child(source.help.clone()),
+                        );
                 }
                 let mut actions = div().flex().gap(px(8.0));
                 if let Some(prepare) = &view.prepare {
@@ -717,6 +876,7 @@ impl Render for VoiceSettingsCard {
                         "voice-prepare".into(),
                         prepare.label.clone(),
                         prepare.disabled,
+                        true,
                     );
                     if !prepare.disabled {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
@@ -734,6 +894,7 @@ impl Render for VoiceSettingsCard {
                         "voice-cancel".into(),
                         cancel.label.clone(),
                         cancel.disabled || !allowed,
+                        false,
                     );
                     if !cancel.disabled && allowed {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
@@ -751,7 +912,10 @@ impl Render for VoiceSettingsCard {
                 card = card.child(prep);
             }
         } else {
-            card = card.child(label_style(translate(LOCALE, "loading", &[])));
+            card = card.child(label_style(translate(locale, "loading", &[])));
+        }
+        if let Some(error) = &state.error {
+            card = card.child(label_style(translate(locale, "failed", &[("message", error)])));
         }
         card.into_any_element()
     }

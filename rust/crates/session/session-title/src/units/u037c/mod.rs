@@ -186,6 +186,9 @@ pub trait TitleSession: Send + Sync {
     fn origin(&self) -> Option<String>;
     /// Exact current logged main-request route, when one has been recorded.
     fn request_route(&self) -> Option<SessionTitleModelIdentity>;
+    /// Whether the latest durable step boundary is `step/start`, the oracle's
+    /// `turnBoundaryOf(session).lastStepBoundary.kind === 'start'` gate.
+    fn last_step_is_start(&self) -> bool;
 }
 
 /// Narrow cross-lane facade for the session store liveness check.
@@ -232,6 +235,10 @@ pub trait SessionTitleProvider: Send + Sync {
     fn id(&self) -> &str;
     /// When new human prompts start automatic generation.
     fn automatic(&self) -> SessionTitleAutomaticMode;
+    /// Whether it makes titles now. While not, the service has no provider.
+    fn enabled(&self) -> bool {
+        true
+    }
     /// Produce one title revision.
     async fn generate(
         &self,
@@ -421,6 +428,11 @@ impl SessionTitleService {
         !self.lifetime.aborted()
     }
 
+    /// Whether disposal has begun; later work must not commit.
+    pub fn is_disposed(&self) -> bool {
+        self.lifetime.aborted()
+    }
+
     /// Read the latest folded title from one live or replayed session.
     pub fn get(&self, session: &Arc<dyn TitleSession>) -> Option<SessionTitleSnapshot> {
         fold_session_title(&session.events())
@@ -552,6 +564,7 @@ impl SessionTitleService {
             .lock()
             .expect("registration poisoned")
             .clone()
+            .filter(|registration| registration.provider.enabled())
     }
 
     /// Drive one pending automatic revision returned by
@@ -890,6 +903,35 @@ impl SessionTitleService {
         Some((pending.revision, pending.through_seq))
     }
 
+    /// `llm/stream` hook: start unchanged-route work from the marked loop
+    /// request after its header fold is current.
+    ///
+    /// The oracle additionally requires the process-local agent-loop request
+    /// identity marker; the native runtime has no such marker, so the durable
+    /// step boundary and the exact route pair are the whole gate here.
+    pub fn on_main_request(
+        &self,
+        session: &Arc<dyn TitleSession>,
+        provider: &str,
+        model: &str,
+    ) -> Option<(u64, SessionSeq)> {
+        if !self.service_active() {
+            return None;
+        }
+        let mut work = self.work.lock().expect("work poisoned");
+        let state = work.get_mut(&session.id())?;
+        let pending = state.pending.clone()?;
+        if !session.last_step_is_start() {
+            return None;
+        }
+        let route = session.request_route()?;
+        if route.provider != provider || route.model != model {
+            return None;
+        }
+        state.pending = None;
+        Some((pending.revision, pending.through_seq))
+    }
+
     /// `session/disposed` hook: abort active work and drop session state.
     pub fn on_session_disposed(&self, session_id: &str) {
         if let Some(cell) = self
@@ -984,6 +1026,9 @@ mod tests {
         }
         fn request_route(&self) -> Option<SessionTitleModelIdentity> {
             None
+        }
+        fn last_step_is_start(&self) -> bool {
+            false
         }
     }
 

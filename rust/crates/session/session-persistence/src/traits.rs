@@ -139,4 +139,18 @@ pub trait SessionPersistence: Send + Sync {
     ) -> Result<Option<SessionPersistenceSnapshot>, SessionPersistenceError>;
 
     async fn list(&self) -> Result<Vec<SessionPersistenceSnapshot>, SessionPersistenceError>;
+
+    /// The file a Session of `header` is stored in, without touching the disk.
+    /// `None` for a store that keeps no file per Session.
+    fn locate(&self, _header: &SessionHeader) -> Option<SessionLocation> {
+        None
+    }
+
+    /// The existing file of Session `id` in the current format.
+    async fn resolve_current_log(
+        &self,
+        _id: &SessionId,
+    ) -> Result<Option<std::path::PathBuf>, SessionPersistenceError> {
+        Ok(None)
+    }
 }

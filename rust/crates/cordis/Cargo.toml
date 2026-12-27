@@ -11,7 +11,7 @@ dsh-prelude = { path = "../prelude" }
 async-trait = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["preserve_order"] }
 tempfile = "3"
 thiserror = { workspace = true }
 tokio = { workspace = true }
@@ -19,3 +19,5 @@ tracing = { workspace = true }
 yaml-rust2 = { workspace = true }
 
 base64 = "0.22"
+libc = "0.2"
+sha2 = "0.10"

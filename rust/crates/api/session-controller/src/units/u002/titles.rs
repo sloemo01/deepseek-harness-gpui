@@ -324,16 +324,21 @@ fn text_content(content: Option<&Value>) -> String {
         .join("\n")
 }
 
+/// The logged main-request route. Like the oracle's `SessionTitleModelIdentity`
+/// it keeps only provider and model: the title call picks its own effort.
 fn route_from_config(config: &Value) -> Option<ModelRoute> {
     Some(ModelRoute {
         provider: config.get("provider").and_then(Value::as_str)?.to_owned(),
         model: config.get("model").and_then(Value::as_str)?.to_owned(),
-        reasoning_effort: config
-            .get("reasoningEffort")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        max_tokens: config.get("maxTokens").and_then(Value::as_u64),
+        reasoning_effort: None,
+        max_tokens: None,
     })
+}
+
+/// The oracle first-prompt provider's `selectReasoningEffort`: the route's
+/// least supported effort, `model.reasoning.efforts[0]`.
+fn least_reasoning_effort(efforts: &[String]) -> Option<String> {
+    efforts.first().cloned()
 }
 
 async fn generate_with_model(
@@ -360,42 +365,48 @@ async fn generate_with_model(
         input = truncate_title_utf8(&input, MAX_INPUT_BYTES);
     }
     let system = system_prompt(&config);
+    route.reasoning_effort = None;
     route.max_tokens = Some(MAX_OUTPUT_TOKENS);
 
-    // Durable audit event before execution. `messages` is intentionally the
-    // oracle payload shape rather than only the flattened input string.
+    // `messages` is intentionally the oracle payload shape rather than only
+    // the flattened input string.
     let messages = vec![
         json!({"role":"system","content":system}),
         json!({"role":"user","content":input}),
     ];
-    agent
-        .append_event(
-            "session/title-llm-request",
-            json!({
+
+    let (source, cancellation) = CancelSource::new();
+    let first_seq = first.0;
+    let operation = {
+        let agent_id = agent.id();
+        let agent = agent.clone();
+        let route = route.clone();
+        async move {
+            let prepared = model
+                .prepare_selecting_effort(&route, &least_reasoning_effort, &cancellation)
+                .await
+                .map_err(|error| error.to_string())?;
+            // Durable audit event after preparation and before execution, with
+            // the effort the prepared call resolved, as the oracle records it.
+            let mut audit = json!({
                 "titleProvider": PROVIDER_ID,
-                "messageSeqs": [first.0],
+                "messageSeqs": [first_seq],
                 "route": { "provider": route.provider, "model": route.model },
                 "system": system,
                 "messages": messages,
                 "maxTokens": MAX_OUTPUT_TOKENS,
-            }),
-        )
-        .map_err(|error| error.to_string())?;
-
-    let (source, cancellation) = CancelSource::new();
-    let operation = {
-        let agent_id = agent.id();
-        let route = route.clone();
-        async move {
-            let prepared = model
-                .prepare(&route, &cancellation)
-                .await
+            });
+            if let Some(effort) = &prepared.route().reasoning_effort {
+                audit["reasoningEffort"] = Value::String(effort.clone());
+            }
+            agent
+                .append_event("session/title-llm-request", audit)
                 .map_err(|error| error.to_string())?;
             let request = ModelRequest {
                 session_id: agent_id,
                 position: StepPosition { turn: 0, step: 0 },
                 header: RequestHeader {
-                    config: route.clone(),
+                    config: prepared.route().clone(),
                     adapter_defaults: None,
                     tools: Vec::new(),
                 },
@@ -415,6 +426,7 @@ async fn generate_with_model(
                         name: None,
                     }),
                 ],
+                tool_history: None,
             };
             let mut stream = prepared
                 .stream(request, cancellation)
@@ -452,4 +464,31 @@ async fn generate_with_model(
         first.0,
         json!({"provider": result.1.provider, "model": result.1.model}),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn title_route_drops_the_conversation_effort() {
+        let route = route_from_config(&json!({
+            "provider": "cmdcode",
+            "model": "deepseek-v4.1",
+            "reasoningEffort": "max",
+            "maxTokens": 65536,
+        }))
+        .expect("route");
+        assert_eq!(route.provider, "cmdcode");
+        assert_eq!(route.model, "deepseek-v4.1");
+        assert_eq!(route.reasoning_effort, None);
+        assert_eq!(route.max_tokens, None);
+    }
+
+    #[test]
+    fn title_effort_is_the_least_supported_one() {
+        let efforts = ["off", "low", "max"].map(str::to_owned);
+        assert_eq!(least_reasoning_effort(&efforts), Some("off".into()));
+        assert_eq!(least_reasoning_effort(&[]), None);
+    }
 }

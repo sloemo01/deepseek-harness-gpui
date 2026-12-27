@@ -305,8 +305,9 @@ pub fn segments_of(
         context(rows, lines, to - bottom + 1, to, offset);
     }
 
-    let mut new_end = 0u32;
-    let mut old_end = 0u32;
+    // A side without lines starts at 0, so its last line can be -1.
+    let mut new_end = 0i64;
+    let mut old_end = 0i64;
     let mut folded_start: Option<usize> = None;
     let mut folded_count = 0usize;
     for (index, hunk) in file.hunks.iter().enumerate() {
@@ -319,7 +320,7 @@ pub fn segments_of(
                 });
                 folded_count = 0;
             }
-            if hunk.new_start.saturating_sub(1) > new_end {
+            if hunk.new_start as i64 - 1 > new_end {
                 gap(
                     &mut segments,
                     &mut rows,
@@ -327,7 +328,7 @@ pub fn segments_of(
                     lines,
                     open,
                     index,
-                    new_end + 1,
+                    (new_end + 1) as u32,
                     Some(hunk.new_start - 1),
                     hunk.old_start as i64 - hunk.new_start as i64,
                 );
@@ -340,8 +341,8 @@ pub fn segments_of(
                 rows.extend(hunk_rows(hunk));
             }
         }
-        new_end = hunk.new_start + hunk.new_lines - 1;
-        old_end = hunk.old_start + hunk.old_lines - 1;
+        new_end = hunk.new_start as i64 + hunk.new_lines as i64 - 1;
+        old_end = hunk.old_start as i64 + hunk.old_lines as i64 - 1;
     }
     if let Some(start) = folded_start.take() {
         segments.push(DiffSegment::Folded {
@@ -361,11 +362,11 @@ pub fn segments_of(
                     lines,
                     open,
                     file.hunks.len(),
-                    new_end + 1,
+                    (new_end + 1) as u32,
                     None,
-                    old_end as i64 - new_end as i64,
+                    old_end - new_end,
                 );
-            } else if lines.is_some_and(|known| known.len() as u32 > new_end) {
+            } else if lines.is_some_and(|known| known.len() as i64 > new_end) {
                 let count = lines.map(|known| known.len() as u32);
                 gap(
                     &mut segments,
@@ -374,9 +375,9 @@ pub fn segments_of(
                     lines,
                     open,
                     file.hunks.len(),
-                    new_end + 1,
+                    (new_end + 1) as u32,
                     count,
-                    old_end as i64 - new_end as i64,
+                    old_end - new_end,
                 );
             }
         }
@@ -452,12 +453,28 @@ mod tests {
             binary: false,
             oversized: false,
             untracked: false,
+            submodule: false,
             additions: 1,
             deletions: 1,
             hunks,
             layer: ForgeFileLayer::Implementation,
             digest: String::new(),
         }
+    }
+
+    #[test]
+    fn a_side_without_lines_ends_before_its_first() {
+        let deleted = ForgeDiffHunk {
+            old_start: 1,
+            old_lines: 1,
+            new_start: 0,
+            new_lines: 0,
+            lines: vec!["-a".into()],
+        };
+        let mut gone = file(vec![deleted]);
+        gone.status = ForgeDiffStatus::Deleted;
+        let segments = segments_of(&gone, None, &HashMap::new(), &HashSet::new());
+        assert!(matches!(&segments[..], [DiffSegment::Rows { rows }] if rows.len() == 1));
     }
 
     #[test]

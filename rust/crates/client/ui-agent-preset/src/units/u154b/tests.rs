@@ -80,7 +80,7 @@ impl SettingsRemote for Fake {
 
 #[test]
 fn every_language_carries_every_key() {
-    assert_eq!(KEYS.len(), 47);
+    assert_eq!(KEYS.len(), 56);
     for language in Locale::ALL {
         assert_eq!(
             locale::dictionary(language).count(),

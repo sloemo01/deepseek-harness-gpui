@@ -291,6 +291,12 @@ pub fn derive_turn_token_usage(events: &[TokenMeterEvent]) -> Option<TurnTokenUs
             invalid = true;
             break;
         }
+        // A finished attempt without a retry record is followed by the step's next attempt.
+        if let AttemptState::FinishClosed { turn, step } = state
+            && matches!(event.kind.as_str(), "assistant/attempt" | "assistant/message")
+        {
+            state = AttemptState::Open { turn, step, sample: None };
+        }
         match event.kind.as_str() {
             "step/start" => {
                 let coordinates = turn_step(&event.data);
@@ -576,6 +582,20 @@ mod tests {
         assert_eq!(result.cache_read_tokens, Some(70));
         assert_eq!(result.cache_write_tokens, None);
         assert_eq!(result.routes, None);
+    }
+
+    #[test]
+    fn counts_each_finished_attempt_that_the_step_sends_again_without_a_retry_record() {
+        let events = vec![
+            event(1, "turn/start", json!({"turn":1})),
+            event(2, "step/start", json!({"turn":1,"step":1})),
+            attempt_with_usage(3, usage()),
+            attempt_with_usage(5, usage()),
+            message(7),
+            event(8, "step/end", json!({"turn":1,"step":1})),
+            event(9, "turn/end", json!({"turn":1})),
+        ];
+        assert_eq!(derive_turn_token_usage(&events).unwrap().total_tokens, 510);
     }
 
     #[test]

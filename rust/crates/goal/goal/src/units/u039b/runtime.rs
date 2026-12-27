@@ -229,6 +229,14 @@ impl GoalRuntime {
     pub fn on_changed(&self, listener: impl Fn(&str, &super::GoalChanged) + Send + Sync + 'static) {
         self.service.on_changed(Box::new(listener));
     }
+
+    /// The session, and the goal's id, revision and activation unless it was cleared.
+    pub fn on_activation_changed(
+        &self,
+        listener: impl Fn(&str, Option<(super::GoalId, u64, super::GoalActivation)>) + Send + Sync + 'static,
+    ) {
+        self.service.on_activation_changed(Box::new(listener));
+    }
 }
 
 impl Drop for GoalRuntime {
@@ -264,7 +272,7 @@ mod tests {
             seq: 1,
             time: 1000,
             surface_op: None,
-            data: encode_change(&change),
+            data: encode_change(&change).into(),
         };
         assert_eq!(decode_goal_change(&create.data).unwrap(), Some(change));
         let checkpoint = projection.apply(&projection.initial_state(), &create);
@@ -275,7 +283,7 @@ mod tests {
             seq: 2,
             time: 1001,
             surface_op: Some(json!("append")),
-            data: json!({"source": {"kind": "goal", "goalId": "goal-1", "revision": 1, "round": 1}}),
+            data: json!({"source": {"kind": "goal", "goalId": "goal-1", "revision": 1, "round": 1}}).into(),
         };
         let all = projection.apply(&checkpoint, &round);
         let suffix = projection.apply(&restored, &round);

@@ -8,6 +8,10 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 
+# The Host plugin; the browser client links this crate without it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

@@ -72,6 +72,12 @@ pub struct FallbackResource {
     dist_root: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IndexDocument {
+    Shell,
+    PluginRuntime,
+}
+
 impl FallbackResource {
     /// Build the resource from the plugin config. `dist_root` is the lexical
     /// `dirname(distIndex)`, not a canonicalized path, matching the oracle's
@@ -114,13 +120,22 @@ impl FallbackResource {
         target.starts_with(&prefix)
     }
 
-    /// The synchronous fallback-seat auth selector. Only the dist root and the
-    /// configured index path require browser authentication; every other target
+    fn index_document(&self, target: &str) -> Option<IndexDocument> {
+        if target == self.dist_root || target == self.dist_index {
+            return Some(IndexDocument::Shell);
+        }
+        let plugin_runtime = path::resolve_join(&self.dist_root, "/gpui/plugin-runtime.html");
+        (target == plugin_runtime).then_some(IndexDocument::PluginRuntime)
+    }
+
+    /// The synchronous fallback-seat auth selector. Rendered application
+    /// documents require browser authentication because index injection rows can
+    /// carry plugin configuration and executable markup; every other target
     /// (including misses and traversal attempts) is anonymous. Malformed escapes
     /// reject before classification, as `decodeURIComponent` does in the oracle.
     pub fn authorization(&self, url: &Url) -> Result<AuthRequirement, ServeError> {
         let target = self.target_for_url(url)?;
-        if target == self.dist_root || target == self.dist_index {
+        if self.index_document(&target).is_some() {
             Ok(AuthRequirement::Required)
         } else {
             Ok(AuthRequirement::Anonymous)
@@ -161,11 +176,12 @@ impl FallbackResource {
             return Ok(StaticResponse::empty(403));
         }
 
-        if target != self.dist_root && target != self.dist_index {
+        let Some(document) = self.index_document(&target) else {
             return self.serve_file(request, &target).await;
-        }
+        };
 
-        self.serve_index(request, peer, renderer, signal).await
+        self.serve_index(request, &target, document, peer, renderer, signal)
+            .await
     }
 
     async fn serve_file(
@@ -234,6 +250,8 @@ impl FallbackResource {
     async fn serve_index<P, R>(
         &self,
         request: &StaticRequest,
+        target: &str,
+        document: IndexDocument,
         peer: &P,
         renderer: &R,
         signal: &dyn AbortSignal,
@@ -242,7 +260,11 @@ impl FallbackResource {
         P: PeerScope + ?Sized,
         R: IndexRenderer<P> + ?Sized,
     {
-        let bytes = match fs::read(&self.dist_index).await {
+        let source = match document {
+            IndexDocument::Shell => &self.dist_index,
+            IndexDocument::PluginRuntime => target,
+        };
+        let bytes = match fs::read(source).await {
             Ok(bytes) => bytes,
             Err(error) if is_static_miss(&error) => return Ok(StaticResponse::empty(404)),
             Err(error) => return Err(ServeError::Io(error)),
@@ -256,11 +278,28 @@ impl FallbackResource {
         if peer.is_disposed() {
             return Err(ServeError::PeerDisposed);
         }
-        let rendered = renderer
-            .render_index(&html, peer)
-            .await
-            .map_err(ServeError::Render)?;
-        let body = insert_document_base(&rendered).into_bytes();
+        let asked = |flag: &str| {
+            document == IndexDocument::PluginRuntime
+                && request
+                    .url
+                    .query_pairs()
+                    .any(|(name, value)| name == flag && value == "1")
+        };
+        let rendered = if asked("standaloneSurface") {
+            html.into_owned()
+        } else {
+            renderer
+                .render_index(&html, peer)
+                .await
+                .map_err(ServeError::Render)?
+        };
+        let body = match document {
+            IndexDocument::Shell => insert_document_base(&rendered).into_bytes(),
+            IndexDocument::PluginRuntime if asked("embedded") => {
+                lead_with_frame_script(&lead_with_own_base(&rendered)).into_bytes()
+            }
+            IndexDocument::PluginRuntime => lead_with_own_base(&rendered).into_bytes(),
+        };
         let headers = vec![
             ("content-type".to_owned(), HTML_MIME.to_owned()),
             ("cache-control".to_owned(), "no-cache".to_owned()),
@@ -328,12 +367,57 @@ async fn read_file_bounded(path: &str) -> io::Result<StaticFileBytes> {
 /// by the oracle regex `/<head(?:\s[^>]*)?>/i`. Documents without a matching
 /// opening tag are returned unchanged.
 pub fn insert_document_base(html: &str) -> String {
+    insert_base_href(html, "./")
+}
+
+/// Move the plugin runtime page's own `<base>` to right after its `<head>`
+/// opening tag. The page lives under `/gpui/` and addresses plugins from the
+/// origin root, and the rendered injections (boot manifest, preloads, the
+/// module loader script) precede its base: left in place they resolve against
+/// `/gpui/` and fail. A page without a base, or without a `<head>`, is
+/// returned unchanged.
+fn lead_with_own_base(html: &str) -> String {
+    let Some(head_end) = find_head_open_end(html) else {
+        return html.to_owned();
+    };
+    let Some(offset) = html[head_end..].find("<base") else {
+        return html.to_owned();
+    };
+    let start = head_end + offset;
+    let Some(close) = html[start..].find('>') else {
+        return html.to_owned();
+    };
+    let tag = &html[start..=start + close];
+    let mut output = String::with_capacity(html.len());
+    output.push_str(&html[..head_end]);
+    output.push_str(tag);
+    output.push_str(&html[head_end..start]);
+    output.push_str(&html[start + close + 1..]);
+    output
+}
+
+/// The browser version shows the plugin page in an iframe, and nothing but the
+/// page itself can run a script there before the injected ones.
+fn lead_with_frame_script(html: &str) -> String {
+    let Some(head_end) = find_head_open_end(html) else {
+        return html.to_owned();
+    };
+    let base = html[head_end..].strip_prefix("<base").and_then(|rest| rest.find('>'));
+    let start = head_end + base.map_or(0, |close| "<base".len() + close + 1);
+    let (before, after) = html.split_at(start);
+    format!("{before}<script src=\"/gpui/plugin-frame.js\"></script>{after}")
+}
+
+/// Insert `<base href="{href}">` right after the first `<head>` opening tag.
+fn insert_base_href(html: &str, href: &str) -> String {
     let Some(end) = find_head_open_end(html) else {
         return html.to_owned();
     };
-    let mut output = String::with_capacity(html.len() + 16);
+    let mut output = String::with_capacity(html.len() + 16 + href.len());
     output.push_str(&html[..end]);
-    output.push_str("<base href=\"./\">");
+    output.push_str("<base href=\"");
+    output.push_str(href);
+    output.push_str("\">");
     output.push_str(&html[end..]);
     output
 }

@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+base64 = "0.22"
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["preserve_order"] }
 thiserror = { workspace = true }
@@ -27,6 +28,7 @@ dsh-compaction-command-compact = { path = "../../compaction/command-compact" }
 dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
 dsh-compaction-compaction-tool-result-pruner = { path = "../../compaction/compaction-tool-result-pruner" }
 dsh-cordis = { path = "../../cordis" }
+dsh-compaction-compaction-image-offload = { path = "../../compaction/compaction-image-offload" }
 dsh-credentials-authorization = { path = "../../credentials/authorization" }
 dsh-credentials-credentials = { path = "../../credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../credentials/credentials-local" }
@@ -38,6 +40,7 @@ dsh-core-session = { path = "../../core/session" }
 dsh-core-scope = { path = "../../core/scope" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-tools = { path = "../../core/tools" }
+dsh-core-tool-executor-native = { path = "../../core/tool-executor-native" }
 dsh-core-tool-executor-ptc = { path = "../../core/tool-executor-ptc" }
 dsh-ptc-runtime-ptc-runtime = { path = "../../ptc-runtime/ptc-runtime" }
 dsh-ptc-runtime-ptc-runtime-node = { path = "../../ptc-runtime/ptc-runtime-node" }
@@ -63,8 +66,11 @@ dsh-bundle-sdk-minimal = { path = "../../bundle/sdk-minimal" }
 dsh-bundle-web-app = { path = "../../bundle/web-app" }
 dsh-experimental-plugin-market-bundle = { path = "../../experimental/plugin-market-bundle" }
 dsh-host-webserver = { path = "../../host/webserver" }
+dsh-host-plugin-inventory = { path = "../../host/plugin-inventory" }
+sha2 = "0.10"
 dsh-client-modules = { path = "../../client/modules" }
 dsh-client-connection = { path = "../../client/connection" }
+dsh-boot-hmr = { path = "../hmr" }
 dsh-client-remote-connection = { path = "../../client/remote-connection", default-features = false }
 dsh-client-connection-trust = { path = "../../client/connection-trust" }
 dsh-host-authentication-token = { path = "../../host/authentication-token" }
@@ -89,6 +95,8 @@ dsh-session-session-checkpoint-policy = { path = "../../session/session-checkpoi
 dsh-session-session-telemetry-otel = { path = "../../session/session-telemetry-otel" }
 dsh-session-session-turn-outline = { path = "../../session/session-turn-outline" }
 dsh-todo-tool-todo = { path = "../../todo/tool-todo" }
+dsh-team-agent-team = { path = "../../team/agent-team" }
+dsh-team-tool-agent-team = { path = "../../team/tool-agent-team" }
 dsh-subagent-subagent = { path = "../../subagent/subagent" }
 dsh-spill-spill = { path = "../../spill/spill" }
 dsh-spill-spill-local = { path = "../../spill/spill-local" }
@@ -98,7 +106,80 @@ dsh-host-product-telemetry-otel = { path = "../../host/product-telemetry-otel" }
 dsh-host-directory-picker = { path = "../../host/directory-picker" }
 dsh-host-directory-picker-native = { path = "../../host/directory-picker-native" }
 dsh-host-directory-picker-browse = { path = "../../host/directory-picker-browse" }
+dsh-host-directory-picker-auto = { path = "../../host/directory-picker-auto" }
 tokio-util = "0.7"
+tokio = { workspace = true }
+dsh-account-deepseek-account = { path = "../../account/deepseek-account" }
+dsh-api-terminal-controller = { path = "../../api/terminal-controller" }
+dsh-api-workspace-files = { path = "../../api/workspace-files" }
+dsh-boot-config-editor = { path = "../../boot/config-editor" }
+dsh-connector-cli-account = { path = "../../connector/cli-account" }
+dsh-connector-upstream-skills = { path = "../../connector/upstream-skills" }
+dsh-context-file-reference-local = { path = "../../context/file-reference-local" }
+dsh-context-harness-dev-context = { path = "../../context/harness-dev-context" }
+dsh-context-session-reference = { path = "../../context/session-reference" }
+dsh-deliverables-deliverable-file-references = { path = "../../deliverables/deliverable-file-references" }
+dsh-experimental-timeline = { path = "../../experimental/timeline" }
+dsh-extensions-plugin-recommendations = { path = "../../extensions/plugin-recommendations" }
+dsh-feedback-command-feedback = { path = "../../feedback/command-feedback" }
+dsh-fs-fs-sandbox = { path = "../../fs/fs-sandbox" }
+dsh-guard-repeat-tool-reminder = { path = "../../guard/repeat-tool-reminder" }
+dsh-guard-timeout-policy = { path = "../../guard/timeout-policy" }
+dsh-interaction-action-cards = { path = "../../interaction/action-cards" }
+dsh-llm-deepseek-llm-api-extensions = { path = "../../llm/deepseek-llm-api-extensions" }
+dsh-llm-llm-retry = { path = "../../llm/llm-retry" }
+dsh-llm-plugin-package-inventory-deepseek = { path = "../../llm/plugin-package-inventory-deepseek" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
+dsh-mcp-mcp-resources = { path = "../../mcp/mcp-resources" }
+dsh-session-session-projection-cache = { path = "../../session/session-projection-cache" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-first-prompt-llm = { path = "../../session/session-title-first-prompt-llm" }
+dsh-session-working-directory = { path = "../../session/working-directory" }
+dsh-settings-settings = { path = "../../settings/settings" }
+dsh-skill-skill = { path = "../../skill/skill" }
+dsh-skill-skill-office = { path = "../../skill/skill-office" }
+dsh-skill-tool-workspace-dependencies = { path = "../../skill/tool-workspace-dependencies" }
+dsh-storage-storage = { path = "../../storage/storage" }
+dsh-storage-storage-domain = { path = "../../storage/storage-domain" }
+dsh-storage-storage-json = { path = "../../storage/storage-json" }
+dsh-vendor-timer = { path = "../../vendor/timer" }
+dsh-web-web = { path = "../../web/web" }
+dsh-web-web-fetch-http = { path = "../../web/web-fetch-http" }
+dsh-web-web-search-deepseek = { path = "../../web/web-search-deepseek" }
+dsh-computer-use-computer-use = { path = "../../computer-use/computer-use" }
+dsh-experimental-api-speech-to-text = { path = "../../experimental/api-speech-to-text" }
+dsh-experimental-auto-review = { path = "../../experimental/auto-review" }
+dsh-experimental-client-ui-cot-translation = { path = "../../experimental/client-ui-cot-translation" }
+dsh-experimental-client-ui-forge = { path = "../../experimental/client-ui-forge" }
+dsh-experimental-client-ui-stats = { path = "../../experimental/client-ui-stats" }
+dsh-experimental-client-ui-voice-input = { path = "../../experimental/client-ui-voice-input" }
+dsh-experimental-cua = { path = "../../experimental/cua" }
+dsh-experimental-computer-use-cua-driver-native = { path = "../../experimental/computer-use-cua-driver-native" }
+dsh-experimental-cua-macos = { path = "../../experimental/cua-macos" }
+dsh-experimental-deepseek-chat-import = { path = "../../experimental/deepseek-chat-import" }
+dsh-experimental-forge = { path = "../../experimental/forge" }
+dsh-experimental-forge-github = { path = "../../experimental/forge-github" }
+dsh-experimental-forge-gitlab = { path = "../../experimental/forge-gitlab" }
+dsh-experimental-forge-session = { path = "../../experimental/forge-session" }
+dsh-experimental-session-inspector = { path = "../../experimental/session-inspector" }
+dsh-experimental-session-title-all-prompts-llm = { path = "../../experimental/session-title-all-prompts-llm" }
+dsh-experimental-skill-badge = { path = "../../experimental/skill-badge" }
+dsh-experimental-speech-to-text = { path = "../../experimental/speech-to-text" }
+dsh-experimental-speech-to-text-sensevoice = { path = "../../experimental/speech-to-text-sensevoice" }
+dsh-experimental-terminal-panel = { path = "../../experimental/terminal-panel" }
+dsh-experimental-tool-terminal = { path = "../../experimental/tool-terminal" }
+dsh-experimental-tool-worktree = { path = "../../experimental/tool-worktree" }
+dsh-experimental-translator = { path = "../../experimental/translator" }
+dsh-experimental-worktree = { path = "../../experimental/worktree" }
+dsh-host-open-in-app = { path = "../../host/open-in-app" }
+dsh-interaction-user-questions = { path = "../../interaction/user-questions" }
+dsh-mcp-mcp-manager = { path = "../../mcp/mcp-manager" }
+dsh-session-query-session-query-sqlite = { path = "../../session-query/session-query-sqlite" }
+dsh-terminal-terminal = { path = "../../terminal/terminal" }
+dsh-web-web-deepseek-api = { path = "../../web/web-deepseek-api" }
+dsh-workspace-workspace = { path = "../../workspace/workspace" }
+dsh-deliverables-workspace-changes = { path = "../../deliverables/workspace-changes" }
+dsh-session-query-session-log-export = { path = "../../session-query/session-log-export" }
 
 [dev-dependencies]
 tempfile = "3"

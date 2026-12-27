@@ -43,7 +43,11 @@ fn object_at(value: Option<&Value>) -> Map<String, Value> {
 }
 
 fn string_at<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a str> {
-    value?.as_object()?.get(key)?.as_str()
+    value?
+        .as_object()?
+        .get(key)?
+        .as_str()
+        .filter(|value| !trim(value).is_empty())
 }
 
 fn model_drafts(value: Option<&Value>) -> Vec<ModelDraft> {
@@ -140,7 +144,7 @@ enum EditorLayout {
 
 fn layout_of(ns: &str) -> EditorLayout {
     match ns {
-        "llm-deepseek" => EditorLayout::DeepSeek,
+        "llm-deepseek" | "llm-deepseek-api-key" => EditorLayout::DeepSeek,
         "llm-pi-ai" => EditorLayout::PiAi,
         _ => EditorLayout::Unknown,
     }
@@ -395,10 +399,7 @@ impl ProviderProfileEditor {
                 FieldChange::Changed => {
                     let value = input.read(cx).value(cx).to_owned();
                     view.key_draft = if value.is_empty() && view.saved_credential().is_some() {
-                        KeyDraft::Removal {
-                            reference: view.key_reference(),
-                            removed: false,
-                        }
+                        KeyDraft::Untouched
                     } else {
                         KeyDraft::Text(value)
                     };

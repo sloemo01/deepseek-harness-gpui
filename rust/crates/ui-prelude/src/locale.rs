@@ -124,7 +124,8 @@ mod tests {
         assert_eq!(catalog.t(ns::SIDEBAR, "missing"), "missing");
         assert_eq!(catalog.t(ns::CONVERSATION, "copy"), "复制");
         assert_eq!(Locale::from_tag("pt_BR.UTF-8"), Some(Locale::Pt));
-        assert_eq!(catalog.namespaces().len(), 66);
+        assert_eq!(catalog.namespaces().len(), 67);
+        assert!(catalog.namespaces().contains(&"sidebarSourcePreview"));
         assert!(catalog.namespaces().contains(&"chat"));
         assert!(catalog.namespaces().contains(&"settings.models"));
     }

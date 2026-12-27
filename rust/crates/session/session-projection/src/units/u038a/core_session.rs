@@ -23,16 +23,15 @@ impl ProjectionSession for LiveSession {
         self.len() as u64
     }
 
-    fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
-        self.events()
-            .iter()
-            .skip(from as usize)
+    fn events_in(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
+        self.events_from(start as usize, end.saturating_sub(start) as usize)
+            .into_iter()
             .map(|event| ProjectionEvent {
-                kind: event.kind.clone(),
+                kind: event.kind,
                 seq: event.seq.get(),
                 time: event.time,
-                data: event.data.clone(),
-                surface_op: event.surface_op.clone(),
+                data: event.data,
+                surface_op: event.surface_op,
             })
             .collect()
     }

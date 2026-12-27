@@ -119,7 +119,7 @@ impl Hmr {
 
     /// Validate the caller's context before spawning work that will enter this coordinator.
     pub fn check_transaction_entry(&self) -> Result<(), TransactionError> {
-        if TRANSACTION.try_with(|_| ()).is_ok() {
+        if TRANSACTION.try_with(|_| ()).is_ok() || dsh_cordis::js_bridge::in_exclusive_call() {
             Err(TransactionError::Nested)
         } else if *self.closed.borrow() {
             Err(TransactionError::Disposed)
@@ -209,7 +209,9 @@ impl Hmr {
     }
 
     pub async fn reconcile_in_transaction(&self, required: &[String]) -> Result<Reconciliation> {
-        if TRANSACTION.try_with(|id| *id) != Ok(self.transaction_id()) {
+        if TRANSACTION.try_with(|id| *id) != Ok(self.transaction_id())
+            && !dsh_cordis::js_bridge::in_exclusive_call()
+        {
             return Err(TransactionError::OutsideTransaction.into());
         }
         self.reconcile_current(required).await

@@ -1,6 +1,84 @@
 // Generated from packages/client/ui-settings-models/src/client/locales.ts, in Locale::ALL order.
 pub(super) const MESSAGES: &[(&str, [&str; 8])] = &[
     (
+        "modelsGuide",
+        [
+            "Model configuration guide",
+            "模型配置指南",
+            "モデル設定ガイド",
+            "Guía de configuración de modelos",
+            "Guide de configuration des modèles",
+            "Leitfaden zur Modellkonfiguration",
+            "Руководство по настройке моделей",
+            "Guia de configuração de modelos",
+        ],
+    ),
+    (
+        "modelsGuideUrl",
+        [
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+            "https://deepseek-harness.github.io/deepseek-harness/en/guide/providers",
+        ],
+    ),
+    (
+        "keyReplacementPlaceholder",
+        [
+            "Enter a new API key",
+            "输入新的 API 密钥",
+            "新しいAPIキーを入力",
+            "Ingrese una nueva clave API",
+            "Saisissez une nouvelle clé API",
+            "Geben Sie einen neuen API-Schlüssel ein",
+            "Введите новый API-ключ",
+            "Insira uma nova chave de API",
+        ],
+    ),
+    (
+        "keyReplace",
+        [
+            "Replace API key",
+            "更换 API 密钥",
+            "APIキーを置き換える",
+            "Reemplazar clave API",
+            "Remplacer la clé API",
+            "API-Schlüssel ersetzen",
+            "Заменить API-ключ",
+            "Substituir chave de API",
+        ],
+    ),
+    (
+        "keyClear",
+        [
+            "Clear API key",
+            "清除 API 密钥",
+            "APIキーを削除",
+            "Borrar clave API",
+            "Effacer la clé API",
+            "API-Schlüssel löschen",
+            "Удалить API-ключ",
+            "Limpar chave de API",
+        ],
+    ),
+    (
+        "retryCodeInvalidToolArguments",
+        [
+            "Invalid tool arguments",
+            "工具参数无效",
+            "無効なツール引数",
+            "Argumentos de herramienta no válidos",
+            "Arguments d’outil invalides",
+            "Ungültige Tool-Argumente",
+            "Недопустимые аргументы инструмента",
+            "Argumentos de ferramenta inválidos",
+        ],
+    ),
+    (
         "nav",
         [
             "Models",

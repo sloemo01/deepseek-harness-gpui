@@ -66,6 +66,16 @@ pub enum Runner {
 }
 
 impl Runner {
+    /// The runner's name in policies and diagnostics.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bwrap => "bwrap",
+            Self::Landlock => "landlock",
+            Self::Seatbelt => "seatbelt",
+            Self::WindowsAcl => "windows-acl",
+        }
+    }
+
     fn static_enforcement(self) -> Enforcement {
         match self {
             Self::Bwrap | Self::Landlock | Self::Seatbelt => Enforcement::Full,
@@ -620,6 +630,27 @@ impl LocalSandboxProvider {
             // continuing through a poisoned mutex in a confinement boundary.
             poisoned.into_inner()
         })
+    }
+
+    /// The runner and enforcement in use, or `None` while unknown, unavailable
+    /// or operator-configured. Never probes.
+    pub fn describe(&self) -> Option<(Runner, Enforcement)> {
+        if self.runner_command.is_some() {
+            return None;
+        }
+        if let Some(verdict) = self.state_lock().selected_runner {
+            return match verdict {
+                ChainVerdict::Selected(selected) => Some((selected.runner, selected.enforcement)),
+                ChainVerdict::Unavailable => None,
+            };
+        }
+        let chain = self.internals.chain.clone().unwrap_or_else(|| {
+            platform_chain(&self.internals.platform.clone().unwrap_or_else(host_platform)).to_vec()
+        });
+        match chain.as_slice() {
+            [only] => Some((*only, only.static_enforcement())),
+            _ => None,
+        }
     }
 
     /// Oracle-accurate confinement. `aborted` is the narrow cancellation seam
@@ -1431,6 +1462,31 @@ mod tests {
             .unwrap_err(),
             "sandbox-local: probeTimeoutMs must be a positive finite number"
         );
+    }
+
+    #[test]
+    fn describe_names_the_runner_without_probing() {
+        let on = |platform: &str| {
+            let mut provider = LocalSandboxProvider::new(Config::default()).unwrap();
+            provider.internals.platform = Some(platform.into());
+            provider.internals.probe_bwrap = Some(Arc::new(|| panic!("describe must not probe")));
+            provider
+        };
+        assert_eq!(on("darwin").describe(), Some((Runner::Seatbelt, Enforcement::Full)));
+        assert_eq!(on("win32").describe(), Some((Runner::WindowsAcl, Enforcement::Partial)));
+        // Two candidates: unknown until a confinement picks one.
+        let mut linux = on("linux");
+        assert_eq!(linux.describe(), None);
+        linux.internals.probe_bwrap = Some(Arc::new(|| true));
+        linux.confine_detailed(&argv(), &policy(SandboxMode::WorkspaceWrite), None).unwrap();
+        assert_eq!(linux.describe(), Some((Runner::Bwrap, Enforcement::Full)));
+        let configured = LocalSandboxProvider::new(Config {
+            runner_command: vec!["fake-runner".into()],
+            runner_failure_signatures: vec!["fake-runner: rejected".into()],
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(configured.describe(), None);
     }
 
     #[test]

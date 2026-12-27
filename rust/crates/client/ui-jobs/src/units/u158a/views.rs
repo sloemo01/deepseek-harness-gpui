@@ -5,18 +5,22 @@
 //! [`JobsSectionActions`] facade (the `jobs` client service: `watchRows`,
 //! `observe`, `kill`).
 
-use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use dsh_client_ui_session_panel::units::u126b::{
+    PanelDetailsFact, PanelDetailsFactKind, PanelDetailsStatus, PanelDetailsStatusState,
+    panel_details,
+};
 use dsh_ui_prelude::components::marquee_label;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, Animation, AnimationExt, AnyElement, App, Context, Hsla, Instant, Rgba, ScrollHandle,
+    self, AnyElement, App, Context, Hsla, Instant, Rgba, ScrollHandle,
     SharedString, Transformation, Window, canvas, div, point, px, radians,
 };
+use dsh_ui_prelude::hint::hover_card;
 use dsh_ui_prelude::metrics::{motion, radius};
 use dsh_ui_prelude::{ActiveTheme, icon};
 use web_time::{SystemTime, UNIX_EPOCH};
@@ -28,6 +32,46 @@ use super::model::{
 };
 use super::style::{list as row_style, panel as panel_style, stop as stop_style};
 use super::terminal::{self, TerminalPanel};
+
+/// Shared by the Session panel and the header activity popover.
+pub fn job_hover_card(job: &JobView, copy: JobsCopy, id: String) -> dsh_ui_prelude::hint::Hint {
+    let title = copy.hover_title(&job.kind);
+    let command = model::truncate_job_command(&job.label);
+    let nonzero = job.exit_code.filter(|code| job.status == JobStatus::Completed && *code != 0);
+    let label = if let Some(detail) = model::job_detail(job) {
+        detail.to_owned()
+    } else if let Some(code) = nonzero {
+        copy.t_with("terminal.exitCode", &[("code", &code.to_string())]).to_string()
+    } else {
+        copy.t(job.status.label_key()).to_string()
+    };
+    let state = match model::dot_state(job) {
+        StateDotState::Ongoing => PanelDetailsStatusState::Ongoing,
+        StateDotState::Done => PanelDetailsStatusState::Done,
+        StateDotState::Warning if job.status == JobStatus::Stopping => PanelDetailsStatusState::Ongoing,
+        StateDotState::Warning if nonzero.is_some() => PanelDetailsStatusState::Error,
+        StateDotState::Warning => PanelDetailsStatusState::Warning,
+        StateDotState::Error => PanelDetailsStatusState::Error,
+        StateDotState::Idle => PanelDetailsStatusState::Idle,
+    };
+    let duration = (!model::is_live(job)).then(|| {
+        let elapsed = job.finished_at.unwrap_or(job.started_at).saturating_sub(job.started_at);
+        model::format_duration(elapsed, &copy)
+    });
+    hover_card(id, move |cx| {
+        panel_details(
+            "job-card-dot",
+            Some(title.clone()),
+            vec![command.clone()],
+            Some(PanelDetailsStatus { state, label: label.clone() }),
+            duration.iter().map(|text| PanelDetailsFact {
+                kind: PanelDetailsFactKind::Duration,
+                label: text.clone(),
+            }).collect(),
+            cx,
+        )
+    })
+}
 
 /// Stop function of one roster/observation stream (`watchRows`/`observe`
 /// return values; reference-counted by the client service in the oracle).
@@ -81,7 +125,8 @@ fn circle_point(
     )
 }
 
-fn paint_state_spinner(
+/// The unit's ring spinner, shared with the conversation header's job rows.
+pub fn paint_state_spinner(
     bounds: gpui::Bounds<gpui::Pixels>,
     progress: f32,
     color: Hsla,
@@ -165,7 +210,7 @@ fn paint_state_spinner(
 }
 
 /// Solid 6px core in the 10px slot, or StateDot's synchronized breathing arc.
-fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
+pub fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let color: Hsla = match state {
         StateDotState::Done => p.alias_state_success_primary.into(),
@@ -175,25 +220,15 @@ fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
         StateDotState::Ongoing => p.alias_label_tertiary.into(),
     };
     if state == StateDotState::Ongoing {
-        let progress = Rc::new(Cell::new(0.0_f32));
-        let paint_progress = progress.clone();
-        return canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| {
-                paint_state_spinner(bounds, paint_progress.get(), color, window);
-            },
-        )
-        .size(px(14.0))
-        .flex_none()
-        .with_animation(
-            id,
-            Animation::new(Duration::from_millis(1500)).repeat(),
-            move |element, _delta| {
-                let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
-                progress.set(elapsed / 1.5);
-                element
-            },
-        )
+        return gpui::live(id, Duration::from_millis(1500), move |_| {
+            let turn = gpui::cycle_at(*spinner_epoch(), Duration::from_millis(1500));
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| paint_state_spinner(bounds, turn, color, window),
+            )
+            .size(px(14.0))
+            .flex_none()
+        })
         .into_any_element();
     }
     div()
@@ -204,51 +239,6 @@ fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
         .size(px(10.0))
         .child(div().size(px(6.0)).rounded_full().bg(color))
         .into_any_element()
-}
-
-/// The hover card's content (`conversation.session.panel.details`): the kind
-/// line, the status with its dot, and the duration fact. Facade: the oracle
-/// renders this through the session-panel details factory; until that lane
-/// lands, the same data renders in one tooltip-styled card.
-struct DetailsCard {
-    kind: String,
-    state: StateDotState,
-    status: String,
-    duration: String,
-}
-
-impl Render for DetailsCard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .max_w(px(360.0))
-            .px(px(8.0))
-            .py(px(6.0))
-            .rounded(px(radius::SM))
-            .bg(p.alias_tooltip_bg)
-            .text_color(p.alias_tooltip_label)
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .child(self.kind.clone())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(state_dot(self.state, "details-state".into(), cx))
-                    .child(self.status.clone()),
-            )
-            .child(
-                div().flex().gap(px(6.0)).child(
-                    div()
-                        .text_color(p.alias_label_tertiary)
-                        .child(self.duration.clone()),
-                ),
-            )
-    }
 }
 
 struct SimpleTooltip(SharedString);
@@ -406,6 +396,12 @@ impl JobsSectionView {
             settled_hidden,
             shown_settled,
         }
+    }
+
+    /// Whether there is no job to list, so that the panel hides the section.
+    pub fn is_empty(&self) -> bool {
+        let layout = self.layout_rows();
+        layout.live_rows.is_empty() && layout.settled_rows.is_empty()
     }
 
     /// Effects reconciliation (`useEffect` bodies in the oracle): the clock,
@@ -582,10 +578,7 @@ impl JobsSectionView {
     fn job_row(&mut self, job: &JobView, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         let live = model::is_live(job);
-        let detail = model::job_detail(job);
         let observable = model::is_observable(job);
-        let status = self.copy.t(job.status.label_key()).to_string();
-        let state_text = detail.unwrap_or(&status).to_string();
         let elapsed = if live {
             self.now.saturating_sub(job.started_at)
         } else {
@@ -631,7 +624,7 @@ impl JobsSectionView {
                     .text_size(px(row_style::DURATION_SIZE))
                     .line_height(px(row_style::LABEL_LINE))
                     .text_color(p.alias_label_tertiary)
-                    .child(duration.clone()),
+                    .child(duration),
             );
 
         // The tooltip names the action alone; the accessible name keeps the command.
@@ -808,19 +801,7 @@ impl JobsSectionView {
                 }),
         );
 
-        // The hover card leaves the command out; it can run to many lines.
-        let card_kind = job.kind.clone();
-        let card_state = state_text.clone();
-        let card_duration = duration.clone();
-        row_line = row_line.tooltip(move |_, cx| {
-            cx.new(|_| DetailsCard {
-                kind: card_kind.clone(),
-                state: dot,
-                status: card_state.clone(),
-                duration: card_duration.clone(),
-            })
-            .into()
-        });
+        row_line = row_line.child(job_hover_card(job, self.copy, format!("job-card-{}", job.id)));
 
         // The expanded output panel.
         let mut item = div().flex().flex_col().child(row_line);
@@ -957,19 +938,8 @@ impl Render for JobsSectionView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let layout = self.layout_rows();
-        if layout.live_rows.is_empty() && layout.settled_rows.is_empty() {
-            // The panel hides the section with its title.
-            return div().into_any_element();
-        }
-
-        let mut list = div().mt(px(12.0)).flex().flex_col().child(
-            div()
-                .mb(px(6.0))
-                .text_size(px(12.0))
-                .line_height(px(18.0))
-                .text_color(p.alias_label_tertiary)
-                .child(self.copy.t("list.aria")),
-        );
+        // The panel draws the title row above, and hides both without a job.
+        let mut list = div().flex().flex_col();
         for job in layout.shown_live.clone() {
             list = list.child(self.job_row(&job, cx));
         }

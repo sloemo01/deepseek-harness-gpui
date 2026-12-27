@@ -109,6 +109,23 @@ impl BrowserTabView {
                             break;
                         }
                     }
+                    super::webkit::Event::Script { .. } | super::webkit::Event::Moved => {}
+                    super::webkit::Event::Crashed => {
+                        if view
+                            .update(cx, |this, cx| {
+                                if let Some(native) = &mut this.native {
+                                    native.state.error = Some(Default::default());
+                                    native.state.loading = false;
+                                    cx.notify();
+                                }
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    // This view offers no annotator.
+                    super::webkit::Event::Annotate { .. } => {}
                     super::webkit::Event::Popup(url) => {
                         if cx.update(|cx| open_popup(url, cx)).is_err() {
                             break;
@@ -281,7 +298,7 @@ impl BrowserTabView {
     fn forward(&mut self) {
         #[cfg(target_os = "macos")]
         if let Some(native) = &self.native {
-            native.carrier.borrow().forward();
+            native.carrier.borrow_mut().forward();
             return;
         }
         self.controller.go_forward();
@@ -297,7 +314,7 @@ impl BrowserTabView {
             {
                 self.load_webkit_url(&target.url, cx);
             } else {
-                native.carrier.borrow().reload();
+                native.carrier.borrow_mut().reload();
             }
             return;
         }

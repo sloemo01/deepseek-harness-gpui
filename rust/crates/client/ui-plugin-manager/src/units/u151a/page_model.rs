@@ -635,6 +635,8 @@ pub struct PageDerivation<'a> {
     pub shows_more_list: bool,
     pub shows_main_list: bool,
     pub installed_cards: bool,
+    /// A contributed tab's own page is open (rc.3 `tabPage`): it replaces the title and tabs.
+    pub tab_page: bool,
     pub open_package_in_more: bool,
     pub return_tab: Option<String>,
     pub back_to_more: bool,
@@ -673,7 +675,8 @@ pub fn derive_page<'a>(
             }));
     let shows_more_list =
         on_installed && shows_cards && (matches!(view, View::More) || detail_from_more);
-    let shows_main_list = shows_cards && !shows_more_list;
+    let tab_page = !on_installed && matches!(view, View::TabPage { tab: page_tab, .. } if page_tab == tab);
+    let shows_main_list = shows_cards && !shows_more_list && !tab_page;
     let installed_cards = on_installed && shows_cards;
     let return_tab = view_origin(view).and_then(|origin| origin.return_tab.clone());
     let open_package_in_more = open_package.is_some_and(|pkg| pkg.official) && detail_from_more;
@@ -687,6 +690,7 @@ pub fn derive_page<'a>(
         shows_more_list,
         shows_main_list,
         installed_cards,
+        tab_page,
         open_package_in_more,
         return_tab,
         back_to_more,
@@ -789,6 +793,7 @@ pub fn failure_text(
             ErrorCode::IncompatibleVersion,
             None,
             &failure.incompatible,
+            &failure.platforms,
             true,
             t,
         );
@@ -829,7 +834,14 @@ pub fn failure_text(
         return t(failure_kind_key(kind), &[]);
     }
     if let Some(code) = failure.code {
-        return management_text(code, Some(&failure.reason), &failure.incompatible, false, t);
+        return management_text(
+            code,
+            Some(&failure.reason),
+            &failure.incompatible,
+            &failure.platforms,
+            false,
+            t,
+        );
     }
     if !failure.reason.is_empty() {
         return failure.reason.clone();
@@ -1027,6 +1039,24 @@ pub type PageManager = Manager;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_contributed_tab_page_replaces_the_title_and_tabs() {
+        use crate::units::u153b::navigation::View;
+        let snapshot = Snapshot::default();
+        let lists = derive_lists(&snapshot.packages);
+        let page = View::TabPage { tab: "connectors".into(), page: "connector:notion".into() };
+        let open = derive_page(&snapshot, &lists, &page, "connectors", true);
+        assert!(open.tab_page);
+        assert!(!open.shows_main_list);
+        // The same page under another tab, or on Installed, keeps the list chrome.
+        let other = derive_page(&snapshot, &lists, &page, "discover", true);
+        assert!(!other.tab_page && other.shows_main_list);
+        let installed = derive_page(&snapshot, &lists, &page, INSTALLED_TAB, false);
+        assert!(!installed.tab_page && installed.shows_main_list);
+        let list = derive_page(&snapshot, &lists, &View::List, "connectors", true);
+        assert!(!list.tab_page && list.shows_main_list);
+    }
+
     use super::*;
     use crate::units::u153b::protocol::{Availability, Bundle, BundleRow, EntryId};
 

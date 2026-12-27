@@ -316,6 +316,7 @@ impl SessionEventStream {
             assistant_stream: Some(true),
             max_messages: request.max_messages,
             turn_window: request.turn_window,
+            compact_durable_streams: None,
         }
     }
 

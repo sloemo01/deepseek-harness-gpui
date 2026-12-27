@@ -19,9 +19,30 @@ static OPENING: LazyLock<Regex> = LazyLock::new(|| {
 /// An open fence: its closing line, its content indentation and, for a card
 /// block, the content read so far.
 struct OpenFence {
-    closing: Regex,
-    outdent: Regex,
+    marker: char,
+    marker_len: usize,
+    closing_indent: usize,
+    width: usize,
     content: Option<Vec<String>>,
+}
+
+/// `line` without its first spaces, at most `width` of them.
+fn outdented(line: &str, width: usize) -> &str {
+    let spaces = line
+        .bytes()
+        .take(width)
+        .take_while(|byte| *byte == b' ')
+        .count();
+    &line[spaces..]
+}
+
+impl OpenFence {
+    fn closes(&self, line: &str) -> bool {
+        let line = outdented(line, self.closing_indent);
+        let rest = line.trim_start_matches(self.marker);
+        line.len() - rest.len() >= self.marker_len
+            && rest.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
+    }
 }
 
 /// Lowercased leading ASCII letters, digits, `_` and `-` of an info string's
@@ -50,12 +71,10 @@ fn opened(line: &str) -> Option<OpenFence> {
     let closing_indent = if item.is_none() { 0 } else { width } + 3;
     let marker_char = marker.chars().next()?;
     Some(OpenFence {
-        closing: Regex::new(&format!(
-            "^ {{0,{closing_indent}}}{marker_char}{{{},}}[ \\t]*$",
-            marker.len()
-        ))
-        .ok()?,
-        outdent: Regex::new(&format!("^ {{0,{width}}}")).ok()?,
+        marker: marker_char,
+        marker_len: marker.len(),
+        closing_indent,
+        width,
         content: if language_of(info) == ACTION_CARD_FENCE_LANGUAGE {
             Some(Vec::new())
         } else {
@@ -81,7 +100,7 @@ pub fn action_card_fences(text: &str) -> Vec<String> {
     {
         match &mut fence {
             None => fence = opened(line),
-            Some(open) if open.closing.is_match(line) => {
+            Some(open) if open.closes(line) => {
                 if let Some(content) = open.content.take() {
                     found.push(content.join("\n"));
                 }
@@ -89,7 +108,7 @@ pub fn action_card_fences(text: &str) -> Vec<String> {
             }
             Some(open) => {
                 if let Some(content) = &mut open.content {
-                    content.push(open.outdent.replace(line, "").into_owned());
+                    content.push(outdented(line, open.width).to_owned());
                 }
             }
         }

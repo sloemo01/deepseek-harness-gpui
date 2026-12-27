@@ -39,6 +39,14 @@ struct Entry {
     id: u64,
     scope: Option<ScopeKey>,
     listener: Arc<PtcDispatchLogListener>,
+    /// Whether the listener has something to do now.
+    wanted: Option<Box<dyn Fn() -> bool + Send + Sync>>,
+}
+
+impl Entry {
+    fn active(&self) -> bool {
+        self.wanted.as_ref().is_none_or(|wanted| wanted())
+    }
 }
 
 #[derive(Default)]
@@ -86,10 +94,29 @@ impl PtcDispatchLogHooks {
         listener: Arc<PtcDispatchLogListener>,
         prepend: bool,
     ) -> PtcDispatchLogRegistration {
+        self.add(scope, listener, prepend, None)
+    }
+
+    /// Add a listener after the existing ones that counts only while `wanted` answers true.
+    pub fn register_while(
+        &self,
+        listener: Arc<PtcDispatchLogListener>,
+        wanted: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> PtcDispatchLogRegistration {
+        self.add(None, listener, false, Some(Box::new(wanted)))
+    }
+
+    fn add(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<PtcDispatchLogListener>,
+        prepend: bool,
+        wanted: Option<Box<dyn Fn() -> bool + Send + Sync>>,
+    ) -> PtcDispatchLogRegistration {
         let mut listeners = self.listeners.lock().expect("dispatch log listeners poisoned");
         let id = listeners.next_id;
         listeners.next_id += 1;
-        let entry = Entry { id, scope, listener };
+        let entry = Entry { id, scope, listener, wanted };
         if prepend {
             listeners.entries.insert(0, entry);
         } else {
@@ -98,9 +125,9 @@ impl PtcDispatchLogHooks {
         PtcDispatchLogRegistration { id, listeners: Arc::downgrade(&self.listeners) }
     }
 
-    /// Whether any listener is registered.
+    /// Whether any listener has something to do.
     pub fn has_listeners(&self) -> bool {
-        !self.listeners.lock().expect("dispatch log listeners poisoned").entries.is_empty()
+        self.listeners.lock().expect("dispatch log listeners poisoned").entries.iter().any(Entry::active)
     }
 
     /// Content to log for `dispatch`. Never fails: a listener error logs the original content.
@@ -113,7 +140,7 @@ impl PtcDispatchLogHooks {
             .expect("dispatch log listeners poisoned")
             .entries
             .iter()
-            .filter(|entry| carrier.admits_listener(entry.scope))
+            .filter(|entry| entry.active() && carrier.admits_listener(entry.scope))
             .map(|entry| entry.listener.clone())
             .collect();
         match waterfall(&chain, dispatch).await {

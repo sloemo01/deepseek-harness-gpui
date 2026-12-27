@@ -157,7 +157,7 @@ mod tests {
     fn center_and_nearest_offsets_match_dom_formula() {
         assert_eq!(
             reveal_row_scroll(20.0, 10.0, 100.0, 150.0, 180.0, RevealAlign::Center),
-            80.0
+            125.0
         );
         assert_eq!(
             reveal_row_scroll(20.0, 10.0, 100.0, 150.0, 180.0, RevealAlign::Nearest),

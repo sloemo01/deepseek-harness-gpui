@@ -6,17 +6,21 @@ use dsh_client_ui_session_panel::units::u126b::rows::{
     WorkingDirectoryProjection, abbreviate_home_path, path_parts_of, project_parent,
     resolve_project_path,
 };
-use dsh_session_query_session_log_export::units::u030b::{
-    format_session_markdown, serialize_session_log, session_log_zip_entries,
-    session_log_zip_filename, write_zip,
-};
-use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::Catalog};
+mod copy;
+mod export;
+mod liveshare;
+pub(super) use liveshare::Shares;
+use copy::SESSION_LOG_COPY;
+pub(super) use export::Exports;
+use dsh_client_ui_primitives::units::u146c::atoms::{ButtonSize, ButtonVariant, button};
+use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::{ActiveTheme, Elevation, Locale, Localize, icon, locale::Catalog};
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, MouseButton, SharedString, Window, div,
+    prelude::*, px,
 };
-use wasm_bindgen::JsCast;
 
-use super::Hero;
+use super::{Hero, composer::scroll_gutter};
 
 /// The active popover or context menu.
 #[derive(Clone, PartialEq, Eq)]
@@ -28,116 +32,25 @@ pub(super) enum HeaderMenu {
     Workspace(SharedString, gpui::Point<gpui::Pixels>),
 }
 
+/// How long a row's menu takes no taps: it may open under the finger, and the
+/// second tap of two would hit one of its rows.
+const DOUBLE_TAP_MS: f64 = 300.0;
+/// Press-guard id of the sidebar row menus.
+const ROW_MENU: &str = "row-menu";
+
 impl HeaderMenu {
+    fn same_row(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Session(a, _), Self::Session(b, _))
+            | (Self::Workspace(a, _), Self::Workspace(b, _)) => a == b,
+            _ => false,
+        }
+    }
+
     fn contextual(&self) -> bool {
         matches!(self, Self::More | Self::Session(..) | Self::Workspace(..))
     }
 }
-
-/// `session-log-download` copy, generated from the oracle dictionary in
-/// `packages/session-query/session-log-export/src/client/locales.ts`; this
-/// namespace is not part of the shared client catalog.
-const SESSION_LOG_COPY: &[(Locale, &str, &str)] = &[
-    (Locale::Zh, "menu.copyMarkdown", "复制会话为 Markdown"),
-    (Locale::Zh, "menu.download", "下载 Session 日志"),
-    (Locale::Zh, "menu.feedback", "反馈"),
-    (Locale::Zh, "toast.copied", "Session 已复制为 Markdown"),
-    (Locale::Zh, "dialog.errorTitle", "Session 导出失败"),
-    (Locale::En, "menu.copyMarkdown", "Copy Session as Markdown"),
-    (Locale::En, "menu.download", "Download session log"),
-    (Locale::En, "menu.feedback", "Feedback"),
-    (Locale::En, "toast.copied", "Session copied as Markdown."),
-    (Locale::En, "dialog.errorTitle", "Session export failed"),
-    (
-        Locale::Ja,
-        "menu.copyMarkdown",
-        "セッションを Markdown としてコピー",
-    ),
-    (Locale::Ja, "menu.download", "セッションログをダウンロード"),
-    (Locale::Ja, "menu.feedback", "フィードバック"),
-    (
-        Locale::Ja,
-        "toast.copied",
-        "セッションを Markdown としてコピーしました",
-    ),
-    (
-        Locale::Ja,
-        "dialog.errorTitle",
-        "セッションのエクスポートに失敗しました",
-    ),
-    (
-        Locale::Es,
-        "menu.copyMarkdown",
-        "Copiar sesión como Markdown",
-    ),
-    (Locale::Es, "menu.download", "Descargar registro de sesión"),
-    (Locale::Es, "menu.feedback", "Comentarios"),
-    (Locale::Es, "toast.copied", "Sesión copiada como Markdown."),
-    (
-        Locale::Es,
-        "dialog.errorTitle",
-        "Error al exportar la sesión",
-    ),
-    (
-        Locale::Fr,
-        "menu.copyMarkdown",
-        "Copier la session sous Markdown",
-    ),
-    (
-        Locale::Fr,
-        "menu.download",
-        "Télécharger le journal de session",
-    ),
-    (Locale::Fr, "menu.feedback", "Commentaires"),
-    (
-        Locale::Fr,
-        "toast.copied",
-        "Session copiée sous le nom Markdown.",
-    ),
-    (
-        Locale::De,
-        "menu.copyMarkdown",
-        "Kopieren Sie die Sitzung als Markdown",
-    ),
-    (
-        Locale::De,
-        "menu.download",
-        "Sitzungsprotokoll herunterladen",
-    ),
-    (Locale::De, "menu.feedback", "Rückmeldung"),
-    (Locale::De, "toast.copied", "Sitzung als Markdown kopiert."),
-    (
-        Locale::De,
-        "dialog.errorTitle",
-        "Der Sitzungsexport ist fehlgeschlagen",
-    ),
-    (
-        Locale::Ru,
-        "menu.copyMarkdown",
-        "Скопировать сеанс как Markdown",
-    ),
-    (Locale::Ru, "menu.download", "Скачать журнал сеанса"),
-    (Locale::Ru, "menu.feedback", "Обратная связь"),
-    (
-        Locale::Ru,
-        "toast.copied",
-        "Сессия скопирована как Markdown.",
-    ),
-    (Locale::Ru, "dialog.errorTitle", "Экспорт сеанса не удался"),
-    (
-        Locale::Pt,
-        "menu.copyMarkdown",
-        "Copiar sessão como Markdown",
-    ),
-    (Locale::Pt, "menu.download", "Baixar registro da sessão"),
-    (Locale::Pt, "menu.feedback", "Comentários"),
-    (Locale::Pt, "toast.copied", "Sessão copiada como Markdown."),
-    (
-        Locale::Pt,
-        "dialog.errorTitle",
-        "Falha na exportação da sessão",
-    ),
-];
 
 fn session_log_text(cx: &App, key: &str) -> SharedString {
     let locale = cx.global::<Catalog>().locale();
@@ -153,6 +66,20 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
             .unwrap_or(key)
             .to_owned(),
     )
+}
+
+/// Where the Session panel may grow: 12px clear of the transcript's top and of
+/// the composer.
+fn panel_frame(width: f32, opacity: f32) -> gpui::Div {
+    div()
+        .absolute()
+        .top(px(12.0))
+        .bottom(px(12.0))
+        .right(px(scroll_gutter() + 8.0 * opacity))
+        .opacity(opacity)
+        .w(px(width))
+        .flex()
+        .flex_col()
 }
 
 impl Hero {
@@ -177,8 +104,8 @@ impl Hero {
         cx.notify();
     }
 
-    fn set_environment_overlay(&mut self, open: bool) {
-        let now = js_sys::Date::now();
+    pub(super) fn set_environment_overlay(&mut self, open: bool) {
+        let now = crate::platform::date_now();
         let previous = self.header_menu == Some(HeaderMenu::Panel);
         let (from, _) = Self::environment_opacity(
             now,
@@ -196,7 +123,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         if menu == HeaderMenu::Panel && self.session_panel_layout(window, true).is_some() {
-            let now = js_sys::Date::now();
+            let now = crate::platform::date_now();
             let (from, _) = self.session_panel_opacity(now);
             self.session_panel_pinned = !self.session_panel_pinned;
             self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
@@ -212,6 +139,7 @@ impl Hero {
         }
         self.session_panel_overlay_motion = None;
         self.set_header_menu((self.header_menu.as_ref() != Some(&menu)).then_some(menu));
+        self.probe_shares(cx);
         cx.notify();
     }
 
@@ -219,56 +147,31 @@ impl Hero {
         if self.header_menu.is_none() && next.is_none() {
             return;
         }
-        let now = js_sys::Date::now();
-        let previous = self
-            .header_menu
-            .take()
-            .filter(|_| now >= self.header_menu_ready_at)
-            .or_else(|| {
-                self.header_menu_exit
-                    .take()
-                    .and_then(|(menu, start, duration)| (now < start + duration).then_some(menu))
-            });
-        self.header_menu_exit = previous
-            .filter(|menu| *menu != HeaderMenu::Panel)
-            .filter(|_| !super::motion::reduced())
-            .map(|menu| {
-                (
-                    menu,
-                    now,
-                    if next.is_some() {
-                        MENU_TRANSITION_MS.replace
-                    } else {
-                        MENU_TRANSITION_MS.dismiss
-                    } as f64,
-                )
-            });
         if next.is_some() {
             self.header_menu_occurrence += 1;
         }
-        self.header_menu_ready_at = now
+        self.header_menu_ready_at = crate::platform::date_now()
             + if next.as_ref().is_some_and(HeaderMenu::contextual) {
                 MENU_TRANSITION_MS.prepare as f64
             } else {
                 0.0
             };
+        self.shares.close();
         self.header_menu = next;
+        self.session_apps.close();
     }
 
-    pub(super) fn open_row_menu(&mut self, next: HeaderMenu) {
-        let toggled = match (&self.header_menu, &next) {
-            (Some(HeaderMenu::Session(id, point)), HeaderMenu::Session(next_id, next_point))
-            | (
-                Some(HeaderMenu::Workspace(id, point)),
-                HeaderMenu::Workspace(next_id, next_point),
-            ) => {
-                id == next_id
-                    && f32::from(point.x - next_point.x).hypot(f32::from(point.y - next_point.y))
-                        <= 4.0
-            }
-            _ => false,
-        };
-        self.set_header_menu((!toggled).then_some(next));
+    /// Open a sidebar row's menu. The click whose press just dismissed that
+    /// row's menu leaves it closed.
+    pub(super) fn open_row_menu(&mut self, next: HeaderMenu, window: &Window) {
+        let closed = super::press::closed_at(ROW_MENU, window.mouse_position())
+            && self
+                .dismissed_row
+                .take()
+                .is_some_and(|menu| menu.same_row(&next));
+        if !closed {
+            self.set_header_menu(Some(next));
+        }
     }
 
     pub(super) fn close_row_menu(&mut self) {
@@ -281,11 +184,12 @@ impl Hero {
     }
 
     pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
-        if self.turn.session.is_none() || self.trajectory.is_some() {
+        if !super::chat::SESSION_PANEL_TOGGLE
+            || self.turn.session.is_none() || self.trajectory.is_some() || self.embedded() {
             return None;
         }
-        let column = super::column_width(window);
-        let viewport = column - super::composer::SCROLL_GUTTER;
+        let column = self.column_width(window);
+        let viewport = column - scroll_gutter();
         let content = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
         let gutter = (viewport - content) / 2.0;
         const RESERVE: f32 = 40.0 + 8.0 + 300.0;
@@ -307,9 +211,9 @@ impl Hero {
             self.header_menu = None;
         }
         self.session_panel_overlay_motion = None;
-        let (opacity, moving) = self.session_panel_opacity(js_sys::Date::now());
+        let (opacity, moving) = self.session_panel_opacity(crate::platform::date_now());
         if moving {
-            window.request_animation_frame();
+            window.request_motion_frame();
         } else {
             self.session_panel_motion = None;
         }
@@ -334,70 +238,103 @@ impl Hero {
         }
         let open = self.header_menu == Some(HeaderMenu::Panel);
         let (opacity, moving) = Self::environment_opacity(
-            js_sys::Date::now(),
+            crate::platform::date_now(),
             f32::from(u8::from(open)),
             self.session_panel_overlay_motion,
         );
         crate::diagnostics::set_environment_overlay_opacity(opacity);
         if moving {
-            window.request_animation_frame();
+            window.request_motion_frame();
         } else {
             self.session_panel_overlay_motion = None;
         }
         if !open && !moving {
             return None;
         }
-        let p = cx.theme().palette;
-        let panel = div()
-            .absolute()
-            .top(px(12.0))
-            .right(px(8.0 * opacity))
-            .opacity(opacity)
-            .w(px((super::column_width(window) - 16.0).clamp(0.0, 280.0)))
-            .rounded(px(12.0))
-            .bg(p.alias_bg_layer_1)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .px(px(8.0))
-            .py(px(6.0))
-            .child(self.environment_section(cx))
-            .children(self.jobs_section());
-        Some(if open {
-            panel
-                .id("environment-overlay")
-                .occlude()
-                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                    if !crate::diagnostics::session_panel_toggle_contains(&event.position) {
+        let theme = cx.theme();
+        let prominent = theme.elevation_prominent(theme.palette.alias_border_l4);
+        let width = (self.column_width(window) - scroll_gutter() - 16.0).clamp(0.0, 280.0);
+        let mut panel = self.session_panel(width, cx).shadow(prominent);
+        if open {
+            panel = panel.on_mouse_down_out(cx.listener(
+                |this, event: &gpui::MouseDownEvent, _, cx| {
+                    if this.object_menu.is_none()
+                        && !crate::diagnostics::session_panel_toggle_contains(&event.position)
+                    {
                         this.close_environment_overlay(cx);
                     }
-                }))
-                .into_any_element()
-        } else {
-            panel.into_any_element()
-        })
+                },
+            ));
+        }
+        Some(panel_frame(width, opacity).child(panel).into_any_element())
     }
 
     pub(super) fn docked_environment(
         &self,
         width: f32,
         opacity: f32,
-        cx: &App,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .absolute()
-            .top(px(12.0))
-            .right(px(8.0 * opacity))
-            .opacity(opacity)
-            .w(px(width))
-            .rounded(px(12.0))
-            .bg(p.alias_bg_layer_1)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .p(px(8.0))
-            .child(self.environment_section(cx))
-            .children(self.jobs_section())
+        let theme = cx.theme();
+        let shadow = theme.elevation_panel(theme.palette.alias_border_l4);
+        panel_frame(width, opacity).child(self.session_panel(width, cx).shadow(shadow))
     }
 
-    fn environment_section(&self, cx: &App) -> impl IntoElement {
+    /// The panel's surface and sections. It scrolls where its sections are
+    /// taller than its frame.
+    fn session_panel(&self, width: f32, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        use super::session_sections::SCROLLER;
+        let theme = cx.theme();
+        let p = theme.palette;
+        let (handle, bar) = super::tool_cards::scroller(SCROLLER);
+        let bar = bar
+            .always(
+                &handle,
+                theme.scrollbar_thumb(Elevation::L2, false),
+                theme.scrollbar_thumb(Elevation::L2, true),
+            )
+            .top(px(12.0))
+            .bottom(px(12.0))
+            .right(px(2.0));
+        let scrolled = handle.clone();
+        div()
+            .id("session-panel")
+            .occlude()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+            .bg(p.alias_bg_layer_1)
+            .child(
+                div()
+                    .id(SCROLLER)
+                    .min_h_0()
+                    .overflow_hidden()
+                    .track_scroll(&handle)
+                    .on_scroll_wheel(move |event, window, cx| {
+                        super::wheel::scroll(SCROLLER, &scrolled, event, window, cx);
+                    })
+                    .child(self.session_sections(width, cx)),
+            )
+            .child(bar)
+    }
+
+    /// The change requests of the open chat, and how many there are.
+    pub(super) fn change_requests_section(&self, cx: &App) -> Option<(String, AnyElement)> {
+        let panel = self.session_forge.as_ref()?;
+        let known = panel.read(cx);
+        let state = known.state.as_ref().filter(|_| self.turn.session.as_ref() == Some(&known.session))?;
+        if !super::forge_panel::model::section_visible(state) {
+            return None;
+        }
+        let count = state.change_requests.len();
+        let count = if count > 0 { count.to_string() } else { String::new() };
+        Some((count, panel.clone().into_any_element()))
+    }
+
+    /// The working folder of the open chat and its branch, or `None` without
+    /// either.
+    pub(super) fn environment_section(&self, cx: &App) -> Option<AnyElement> {
         let p = cx.theme().palette;
         let folder = self.turn.session.as_deref().and_then(|id| {
             let projections = self.turn.projections.borrow();
@@ -414,34 +351,42 @@ impl Hero {
             )?;
             let shown = abbreviate_home_path(path, self.host_home.as_deref());
             let (directory, name) = path_parts_of(&shown);
-            Some((name, project_parent(&directory)))
+            Some((
+                name,
+                project_parent(&directory),
+                shown.clone(),
+                path.to_owned(),
+            ))
         });
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.0))
-            .when_some(folder, |section, (name, parent)| {
+        let rows = self.forge_environment_rows(cx);
+        if folder.is_none() && rows.is_empty() {
+            return None;
+        }
+        let section = div().flex().flex_col()
+            .when_some(folder, |section, (name, parent, shown, path)| {
+                let label = format!("{}\n{shown}", cx.t("sessionPanel", "project.label"));
+                let target = super::object_menu::Object::Directory(path);
+                let hover = p.alias_interactive_bg_hover;
                 section
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(p.alias_label_tertiary)
-                            .child(cx.t("sessionPanel", "section.environment")),
-                    )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .min_w_0()
                             .gap(px(8.0))
-                            .h(px(24.0))
-                            .text_size(px(13.0))
-                            .child(
-                                icon("folder-close")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
+                            .h(px(28.0))
+                            .px(px(6.0))
+                            .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+                            .relative()
+                            .group("session-project")
+                            .hover(move |row| row.bg(hover))
+                            .child(hint("session-project", label, Side::Left).delay(500))
+                            .on_mouse_down(
+                                gpui::MouseButton::Right,
+                                super::object_menu::trigger(target.clone()),
                             )
+                            .text_size(px(13.0))
+                            .child(icon("folder-close").size(16.0).color(p.alias_label_primary))
                             .child(
                                 div()
                                     .flex()
@@ -470,55 +415,281 @@ impl Hero {
                                                 .child(format!(" · {parent}")),
                                         )
                                     }),
+                            )
+                            .child(
+                                dsh_ui_prelude::touch::reveal(
+                                    div()
+                                        .id("session-project-more")
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(16.0))
+                                        .hit_slop(dsh_ui_prelude::touch::slop(16.0), dsh_ui_prelude::touch::slop(16.0))
+                                        .cursor_pointer(),
+                                    "session-project",
+                                )
+                                    .on_click(move |event, _, cx| {
+                                        super::object_menu::open_at(
+                                            target.clone(),
+                                            // Below the 24px button.
+                                            event.position() + gpui::point(px(0.0), px(12.0)),
+                                            cx,
+                                        );
+                                    })
+                                    .child(
+                                        icon("ellipsis-outline")
+                                            .size(16.0)
+                                            .color(p.alias_label_tertiary),
+                                    ),
                             ),
                     )
             })
+            .children(rows);
+        Some(section.into_any_element())
     }
 
-    /// Copy the oracle Session Markdown of the stored log.
-    fn copy_markdown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
-            return;
+    /// The forge rows of `conversation.session.panel.environment.row`: the
+    /// checkout, the local changes and the stopped connection, after the
+    /// project row exactly as the oracle orders them (0, 20, 30, 40).
+    fn forge_environment_rows(&self, cx: &App) -> Vec<AnyElement> {
+        let Some(entity) = self.session_forge.clone() else {
+            return Vec::new();
         };
-        let copied = session_log_text(cx, "toast.copied");
-        let failed = session_log_text(cx, "dialog.errorTitle");
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = export_log(&session).await;
-            let _ = owner.update_in(cx, |hero, window, cx| match result {
-                Ok(log) => {
-                    let markdown = format_session_markdown(&log.events, None);
-                    cx.write_to_clipboard(ClipboardItem::new_string(markdown));
-                    hero.show_success_toast(copied, window, cx);
-                }
-                Err(error) => {
-                    log::warn!("session/exportLog: {error}");
-                    hero.show_warning_toast(failed, window, cx);
-                }
-            });
-        })
-        .detach();
+        let locale = cx.global::<Catalog>().locale();
+        let copy = super::forge_panel::ForgeCopy::new(locale);
+        let mut rows = {
+            let panel = entity.read(cx);
+            super::forge_panel::session_environment_rows(
+                panel.state.as_ref(),
+                copy,
+                panel.disconnected,
+                self.host_home.as_deref(),
+            )
+        };
+        // A connection that parts of the bundle keep from opening is no fault.
+        if !self.forge_off.is_empty()
+            && let Some(row) = rows.iter_mut().find(|row| row.retry)
+        {
+            row.text = super::forge_parts::copy(locale).title.into();
+            row.note = Some(super::forge_parts::names(&self.forge_off, locale).to_string());
+            row.warning = false;
+        }
+        rows.into_iter()
+            .map(|row| self.forge_environment_row(entity.clone(), row, copy, cx))
+            .collect()
     }
 
-    /// Download the `session.v2.jsonl` ZIP built from the stored log.
-    pub(super) fn download_session_log(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
-            return;
+    /// One forge environment row in the Session panel's row frame.
+    fn forge_environment_row(
+        &self,
+        entity: Entity<super::forge_panel::ForgePanel>,
+        row: super::forge_panel::EnvironmentRow,
+        copy: super::forge_panel::ForgeCopy,
+        cx: &App,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let (additions, deletions) = (row.additions, row.deletions);
+        let count = |text: String, color: gpui::Rgba| {
+            div()
+                .flex_none()
+                .text_size(px(11.0))
+                .line_height(px(18.0))
+                .text_color(color)
+                .child(text)
         };
-        let failed = session_log_text(cx, "dialog.errorTitle");
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = match export_log(&session).await {
-                Ok(log) => download(&session, &log),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = result {
-                log::warn!("session export: {error}");
-                let _ = owner.update_in(cx, |hero, window, cx| hero.show_toast(failed, window, cx));
+        let action = if row.restore {
+            use dsh_client_ui_primitives::units::u131b::controls::{StateDotState, StateDotAppearance, state_dot};
+            let restore = entity.downgrade();
+            let busy = entity.read(cx).restoring();
+            Some(
+                button(
+                    "forge-restore",
+                    copy.t("checkout.restore"),
+                    ButtonVariant::Outline,
+                    ButtonSize::Sm,
+                    busy.then(|| state_dot(StateDotState::Ongoing, Some(14.0), StateDotAppearance::Dot,
+                        super::motion::reduced(), "forge-restoring", cx)),
+                    busy,
+                    Some(std::rc::Rc::new(
+                        move |_: &mut Window, cx: &mut App| {
+                            let _ = restore.update(cx, |panel, cx| panel.restore_worktree(cx));
+                        },
+                    ) as std::rc::Rc<dyn Fn(&mut Window, &mut App)>),
+                    cx,
+                )
+                .flex_none(),
+            )
+        } else if row.retry {
+            let retry = entity.downgrade();
+            let off = !self.forge_off.is_empty();
+            Some(
+                button(
+                    "forge-retry",
+                    if off {
+                        super::forge_parts::copy(cx.global::<Catalog>().locale()).turn_on.into()
+                    } else {
+                        copy.t("retry")
+                    },
+                    ButtonVariant::Outline,
+                    ButtonSize::Sm,
+                    None,
+                    off && self.forge_turning_on,
+                    Some(std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+                        let _ = retry.update(cx, |panel, cx| {
+                            if off {
+                                cx.emit(super::forge_panel::ForgeEvent::TurnOn);
+                            } else {
+                                panel.reconnect(cx);
+                            }
+                        });
+                    }) as std::rc::Rc<dyn Fn(&mut Window, &mut App)>),
+                    cx,
+                )
+                .flex_none(),
+            )
+        } else {
+            None
+        };
+        use super::object_menu::{self, Object};
+        let local = row.key == "forge-local";
+        let ink = if row.warning { p.alias_state_warn_primary } else { p.alias_label_primary };
+        let mut row_frame = div()
+            .id(row.key).group(row.key).relative()
+            .flex().items_center().min_w_0()
+            .gap(px(8.0)).min_h(px(28.0)).px(px(6.0))
+            .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+            .text_size(px(13.0)).line_height(px(20.0))
+            .child(icon(row.glyph).size(16.0).color(ink));
+        let mut lines = div().flex_1().min_w_0().text_color(ink)
+            .child(div().when(!row.retry, |title| title.truncate()).child(row.text));
+        if row.retry {
+            lines = lines.child(div().text_size(px(12.0)).line_height(px(18.0))
+                .text_color(p.alias_label_tertiary).children(row.note.clone()));
+        }
+        row_frame = row_frame.child(lines);
+        if !row.retry && let Some(note) = row.note {
+            row_frame = row_frame.child(div().max_w(px(120.0)).truncate()
+                .text_size(px(12.0)).line_height(px(18.0))
+                .text_color(if row.warning { ink } else { p.alias_label_tertiary }).child(note));
+        }
+        let mut more = None;
+        if let Some((path, label)) = row.directory {
+            let target = Object::Directory(path);
+            row_frame = row_frame.on_mouse_down(MouseButton::Right, object_menu::trigger(target.clone()));
+            if let Some(tooltip) = row.tooltip {
+                row_frame = row_frame.child(hint("forge-checkout-path", tooltip, Side::Left).delay(500));
             }
-        })
-        .detach();
+            if !row.restore { more = Some(("forge-checkout-more", label, target)); }
+        } else if let Some(reason) = row.tooltip {
+            let owner = entity.downgrade();
+            let message = reason.clone();
+            row_frame = row_frame.child(div().id("forge-reason").relative().flex().flex_none()
+                .items_center().justify_center().size(px(24.0)).cursor_pointer()
+                .child(icon("info-outline").size(16.0).color(p.alias_label_secondary))
+                .child(hint("forge-reason", reason, Side::Bottom).title(copy.t("reason.show"))
+                    .delay(500).align_end().max_width(320.0))
+                .on_click(move |_, _, cx| {
+                    let _ = owner.update(cx, |panel, cx| panel.report(message.clone(), false, None, cx));
+                }));
+        } else if local {
+            let owner = entity.downgrade();
+            if let Some(diff) = entity.read(cx).state.as_ref().and_then(|s| s.local.as_ref()) {
+                let summary = copy.t_with("changes.local.viewAria", &[
+                    ("count", &diff.files.len().to_string()),
+                    ("added", &additions.unwrap_or_default().to_string()),
+                    ("deleted", &deletions.unwrap_or_default().to_string()),
+                ]);
+                row_frame = row_frame.child(hint("forge-local-summary", summary, Side::Left).delay(500));
+            }
+            row_frame = row_frame.cursor_pointer().debug_selector(|| "forge-local".to_string())
+                .on_click(move |_, _, cx| {
+                    let _ = owner.update(cx, |panel, cx| panel.local_action(false, cx));
+                });
+            more = Some(("forge-local-more", copy.t("changes.local.actions"),
+                Object::LocalChanges(entity.read(cx).session.clone())));
+        }
+        if let Some(added) = additions {
+            row_frame = row_frame.child(count(
+                format!("+{added}"),
+                p.alias_state_success_primary,
+            ));
+        }
+        if let Some(removed) = deletions {
+            row_frame = row_frame.child(count(
+                format!("\u{2212}{removed}"),
+                p.alias_state_error_primary,
+            ));
+        }
+        if let Some(action) = action {
+            row_frame = row_frame.child(action);
+        }
+        if let Some((id, label, target)) = more {
+            row_frame = row_frame.hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                .child(dsh_ui_prelude::touch::reveal(div().id(id), row.key).debug_selector(move || id.to_string())
+                    .relative().flex().flex_none().items_center().justify_center()
+                    .size(px(16.0)).cursor_pointer()
+                    .hit_slop(dsh_ui_prelude::touch::slop(16.0), dsh_ui_prelude::touch::slop(16.0))
+                    .child(icon("ellipsis-outline").size(16.0).color(p.alias_label_tertiary))
+                    .child(hint(id, label, Side::Left).delay(500))
+                    .on_click(move |event, _, cx| {
+                        cx.stop_propagation();
+                        if !super::press::closed_by(id, event) {
+                            object_menu::open_at(target.clone(), event.position() + gpui::point(px(0.0), px(12.0)), cx);
+                        }
+                    }));
+        }
+        row_frame.into_any_element()
+    }
+
+    /// Keep one forge follow stream for the shown Session.
+    pub(super) fn sync_session_forge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.forge_enabled != Some(true) {
+            // Until the bundles are listed, a restored changes tab may follow.
+            let of = self.session_forge.as_ref().map(|panel| &panel.read(cx).session);
+            if self.forge_enabled.is_some() || of != self.turn.session.as_ref() {
+                self.session_forge = None;
+            }
+            return;
+        }
+        self.prepare_worktree_session(window, cx);
+        match self.turn.session.clone() {
+            Some(session) => {
+                self.forge_follower(session, window, cx);
+            }
+            None => self.session_forge = None,
+        }
+    }
+
+    /// The follower of one Session's forge state. The shown Session has one,
+    /// which its header and its changes tabs share.
+    pub(super) fn forge_follower(
+        &mut self,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<super::forge_panel::ForgePanel> {
+        if let Some(panel) = &self.session_forge
+            && panel.read(cx).session == session
+        {
+            return panel.clone();
+        }
+        let shown = self.turn.session.as_ref() == Some(&session);
+        let panel = cx.new(|cx| super::forge_panel::ForgePanel::watch(session, cx));
+        self.follow_changes(&panel, window, cx);
+        if shown {
+            cx.observe(&panel, |_, _, cx| cx.notify()).detach();
+            self.session_forge = Some(panel.clone());
+            self.reset_worktree();
+        }
+        panel
     }
 
     fn run_header_item(&mut self, item: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if item == "manage-shares" {
+            self.load_shares(cx);
+            return;
+        }
         self.set_header_menu(None);
         match item {
             "copy" => self.copy_markdown(window, cx),
@@ -526,6 +697,23 @@ impl Hero {
             "feedback" => self.open_feedback(window, cx),
             "plugins" => self.open_panel(super::pages::Panel::Plugins, window, cx),
             "create-plugin" => self.create_plugin("createPrompt.conversation", window, cx),
+            "delete" => {
+                if let Some(session) = self.turn.session.clone() {
+                    let name = self
+                        .sessions
+                        .title_of(&session)
+                        .unwrap_or_else(|| cx.t(dsh_ui_prelude::locale::ns::WORKSPACE, "session.untitled"));
+                    self.open_dialog(
+                        super::session_menu::DialogTarget::DeleteSession {
+                            id: session.into(),
+                            name,
+                        },
+                        None,
+                        window,
+                        cx,
+                    );
+                }
+            }
             _ => {}
         }
         cx.notify();
@@ -537,22 +725,8 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let exiting = self
-            .header_menu_exit
-            .as_ref()
-            .and_then(|(menu, start, duration)| {
-                let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
-                (t < 1.0 && !super::motion::reduced())
-                    .then(|| (menu.clone(), super::motion::menu_exit_opacity(t)))
-            });
-        if let Some((menu, opacity)) = exiting {
-            window.request_animation_frame();
-            crate::diagnostics::set_header_menu_frame("exit", opacity);
-            return self.header_popover_surface(menu, Some(opacity), window, cx);
-        }
-        self.header_menu_exit = None;
-        if self.header_menu.is_some() && js_sys::Date::now() < self.header_menu_ready_at {
-            window.request_animation_frame();
+        if self.header_menu.is_some() && crate::platform::date_now() < self.header_menu_ready_at {
+            window.request_motion_frame();
             crate::diagnostics::set_header_menu_frame("prepare", 0.0);
             return None;
         }
@@ -568,65 +742,65 @@ impl Hero {
             _ => "closed",
         };
         crate::diagnostics::set_header_menu_frame(phase, f32::from(u8::from(menu.is_some())));
-        self.header_popover_surface(menu?.clone(), None, window, cx)
+        self.header_popover_surface(menu?.clone(), window, cx)
     }
 
     fn header_popover_surface(
         &self,
         menu: HeaderMenu,
-        exiting: Option<f32>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let p = cx.theme().palette;
         let owner = cx.weak_entity();
+        let apps = match (&menu, &self.turn.session) {
+            (HeaderMenu::More, Some(session)) => {
+                self.session_apps_row(session, window, cx)
+            }
+            _ => None,
+        };
         let item = |id: &'static str, glyph: &'static str, label: SharedString| {
             let owner = owner.clone();
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .h(px(34.0))
-                .px(px(8.0))
-                .rounded(px(8.0))
-                .cursor_pointer()
-                .text_size(px(13.0))
-                .text_color(p.alias_label_primary)
-                .when(exiting.is_none(), |row| {
-                    row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(move |_, window, cx| {
-                            let _ =
-                                owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
-                        })
+            let enabled = !self.exports.busy(id, self.turn.session.as_deref());
+            let tone = enabled.then_some(super::menu::Tone::Normal);
+            super::menu::row(id, glyph, label, Vec::new(), tone, cx).when(enabled, |row| {
+                row.on_click(move |_, window, cx| {
+                    let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
                 })
-                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
-                .child(label)
+            })
         };
+        let delete = self.turn.session.as_ref().map(|_| {
+            let owner = owner.clone();
+            super::menu::row(
+                "delete-session",
+                "trash-outline",
+                super::session_menu::local_copy(super::session_menu::DELETE_SESSION, cx),
+                Vec::new(),
+                Some(super::menu::Tone::Danger),
+                cx,
+            )
+            .on_click(move |_, window, cx| {
+                let _ = owner.update(cx, |hero, cx| hero.run_header_item("delete", window, cx));
+            })
+        });
         let surface = || {
-            div()
-                .flex()
-                .flex_col()
-                .p(px(4.0))
-                .rounded(px(12.0))
-                .bg(super::more_menu::flattened_menu_fill(&p))
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .when(exiting.is_none(), |surface| {
-                    surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                })
+            super::menu::surface(cx)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         };
-        let separator = || {
-            div()
-                .my(px(2.0))
-                .mx(px(8.0))
-                .h(px(1.0))
-                .bg(p.alias_border_l2)
-        };
+        let separator = || super::menu::separator(cx);
+        let apps = apps.map(|row| div().child(separator()).child(row));
         let width = f32::from(window.viewport_size().width) - super::RIGHT_WIDTH.get();
+        let of_row = matches!(menu, HeaderMenu::Session(..) | HeaderMenu::Workspace(..));
         let (body, position, corner, id) = match menu {
+            HeaderMenu::More if self.shares.open => (
+                surface()
+                    .w(px((f32::from(window.viewport_size().width) - 24.0).clamp(144.0, 360.0)))
+                    .child(self.share_manager((f32::from(window.viewport_size().height) - 72.0).max(100.0), cx)),
+                gpui::point(px(width - 12.0), px(43.0)),
+                gpui::Corner::TopRight,
+                "header-shares-motion",
+            ),
             HeaderMenu::More => (
                 surface()
-                    .w(px(215.0))
                     .child(item(
                         "copy",
                         "copy-outline",
@@ -637,12 +811,21 @@ impl Hero {
                         "download-outline",
                         session_log_text(cx, "menu.download"),
                     ))
+                    .children(apps)
                     .child(separator())
                     .child(item(
                         "feedback",
                         "paper-plane-outline",
                         session_log_text(cx, "menu.feedback"),
-                    )),
+                    ))
+                    .children(delete.map(|row| div().child(separator()).child(row)))
+                    .when(self.shares.offered, |menu| {
+                        menu.child(separator()).child(item(
+                            "manage-shares",
+                            "share-outline",
+                            liveshare::title(cx),
+                        ))
+                    }),
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
                 "header-more-motion",
@@ -650,7 +833,6 @@ impl Hero {
             HeaderMenu::Panel => return None,
             HeaderMenu::Views => (
                 surface()
-                    .w(px(200.0))
                     .child(item(
                         "plugins",
                         "plugin-pinwheel-outline",
@@ -666,43 +848,61 @@ impl Hero {
                 "header-views-motion",
             ),
             HeaderMenu::Session(session, position) => (
-                self.session_menu_content(session, exiting.is_none(), cx),
+                self.session_menu_content(session, window, cx),
                 position,
                 gpui::Corner::TopLeft,
                 "session-menu-motion",
             ),
             HeaderMenu::Workspace(workspace, position) => (
-                self.workspace_menu_content(workspace, exiting.is_none(), cx)?,
+                self.workspace_menu_content(workspace, cx)?,
                 position,
                 gpui::Corner::TopLeft,
                 "workspace-menu-motion",
             ),
         };
         let dismiss = cx.weak_entity();
+        if of_row && dsh_ui_prelude::touch::is() {
+            let key = format!("{id}-{}", self.header_menu_occurrence);
+            let body = body.capture_any_mouse_down({
+                let hero = dismiss.clone();
+                move |_, _, cx| {
+                    let ready = hero.read_with(cx, |hero, _| hero.header_menu_ready_at);
+                    if ready.is_ok_and(|ready| crate::platform::date_now() < ready + DOUBLE_TAP_MS) {
+                        cx.stop_propagation();
+                    }
+                }
+            });
+            return Some(finger_menu(key, body, position, dismiss, window));
+        }
         Some(
             gpui::deferred(
                 gpui::anchored()
                     .anchor(corner)
                     .position(position)
                     .snap_to_window_with_margin(px(8.0))
-                    .child(if let Some(opacity) = exiting {
-                        body.opacity(opacity).into_any_element()
-                    } else {
+                    .child({
                         let body = body.occlude().on_mouse_down_out(move |event, _, cx| {
-                            if event.button == MouseButton::Right
-                                || crate::diagnostics::header_menu_trigger_contains(&event.position)
+                            if crate::diagnostics::header_menu_trigger_contains(&event.position)
                                 || crate::diagnostics::session_panel_toggle_contains(
                                     &event.position,
                                 )
                             {
                                 return;
                             }
+                            // A right press goes on to open the menu under it.
+                            if event.button != MouseButton::Right {
+                                super::press::dismissed(ROW_MENU, event.position);
+                            }
                             let _ = dismiss.update(cx, |hero, cx| {
+                                if hero.session_apps.contains(&event.position) {
+                                    return;
+                                }
+                                hero.dismissed_row = hero.header_menu.clone();
                                 hero.set_header_menu(None);
                                 cx.notify();
                             });
                         });
-                        super::motion::menu_enter((id, self.header_menu_occurrence), body)
+                        super::motion::menu(format!("{id}-{}", self.header_menu_occurrence), body)
                     }),
             )
             .with_priority(2)
@@ -711,44 +911,130 @@ impl Hero {
     }
 }
 
-/// Stored header and events from `session/exportLog`.
-#[derive(serde::Deserialize)]
-struct ExportedLog {
-    header: serde_json::Value,
-    events: Vec<serde_json::Value>,
-}
-
-async fn export_log(session: &str) -> Result<ExportedLog, String> {
-    crate::transport::unary::<ExportedLog>(
-        "session/exportLog",
-        serde_json::json!({ "sessionId": session }),
+/// The menu of a sidebar row for a finger. It scrolls where the window is too
+/// low for it, and a tap beside it only closes it.
+fn finger_menu(
+    key: String,
+    card: gpui::Div,
+    position: gpui::Point<gpui::Pixels>,
+    hero: gpui::WeakEntity<Hero>,
+    window: &Window,
+) -> AnyElement {
+    const MARGIN: f32 = 8.0;
+    let room = window.viewport_size();
+    // On the side of the row with more room, so that the row stays in view.
+    let (corner, position) = if position.y > room.height / 2.0 {
+        let row = px(dsh_ui_prelude::touch::ROW + 2.0 * 4.0);
+        (gpui::Corner::BottomLeft, position - gpui::point(px(0.0), row))
+    } else {
+        (gpui::Corner::TopLeft, position)
+    };
+    let close = move |_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| {
+        cx.stop_propagation();
+        let _ = hero.update(cx, |hero, cx| {
+            hero.close_row_menu();
+            cx.notify();
+        });
+    };
+    gpui::deferred(
+        div()
+            .child(
+                gpui::anchored().position(gpui::Point::default()).child(
+                    div()
+                        .id("row-menu-cover")
+                        .w(room.width)
+                        .h(room.height)
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, close.clone())
+                        .on_mouse_down(MouseButton::Right, close),
+                ),
+            )
+            .child(
+                gpui::anchored().anchor(corner).position(position).snap_to_window_with_margin(px(MARGIN)).child(
+                    super::motion::menu(
+                        key,
+                        card.id("row-menu")
+                            .debug_selector(|| "row-menu".into())
+                            .occlude()
+                            .max_w((room.width - px(2.0 * MARGIN)).min(px(360.0)))
+                            .max_h(room.height - px(2.0 * MARGIN))
+                            .overflow_y_scroll(),
+                    ),
+                ),
+            ),
     )
-    .await
+    .with_priority(2)
+    .into_any_element()
 }
 
-/// Zip the log and hand it to the browser as a download.
-fn download(session: &str, log: &ExportedLog) -> Result<(), String> {
-    let error = |value: wasm_bindgen::JsValue| format!("{value:?}");
-    let content = serialize_session_log(&log.header, &log.events);
-    let zip = write_zip(&session_log_zip_entries(content, Vec::new()))?;
-    let window = web_sys::window().ok_or("no window")?;
-    let bytes = js_sys::Uint8Array::from(zip.as_slice());
-    let parts = js_sys::Array::of1(&bytes);
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type("application/zip");
-    let blob =
-        web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(error)?;
-    let href =
-        web_sys::Url::create_object_url_with_blob(&blob).map_err(|value| format!("{value:?}"))?;
-    let document = window.document().ok_or("no document")?;
-    let anchor: web_sys::HtmlAnchorElement = document
-        .create_element("a")
-        .map_err(error)?
-        .dyn_into()
-        .map_err(|_| "created element is not an anchor".to_owned())?;
-    anchor.set_href(&href);
-    anchor.set_download(&session_log_zip_filename(session));
-    anchor.click();
-    web_sys::Url::revoke_object_url(&href).map_err(|value| format!("{value:?}"))?;
-    Ok(())
+#[cfg(test)]
+mod finger_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn a_rows_menu_stays_in_a_small_window_and_a_tap_beside_it_closes_it(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        // The page itself says at its start what points at it.
+        dsh_ui_prelude::touch::set(true);
+        // Upright, and lying on its side with less room than the rows need.
+        for (width, height) in [(320.0, 568.0), (568.0, 260.0)] {
+            cx.simulate_resize(gpui::size(px(width), px(height)));
+            cx.update(|window, cx| {
+                hero.update(cx, |hero, cx| {
+                    let at = gpui::point(px(280.0), px(height - 40.0));
+                    hero.open_row_menu(HeaderMenu::Session("a".into(), at), window);
+                    // Without the moment it takes to get ready.
+                    hero.header_menu_ready_at = 0.0;
+                    cx.notify();
+                })
+            });
+            cx.run_until_parked();
+            let menu = cx.debug_bounds("row-menu").expect("the menu is open");
+            assert!(menu.left() >= px(8.0) && menu.right() <= px(width - 8.0), "{menu:?}");
+            assert!(menu.top() >= px(8.0) && menu.bottom() <= px(height - 8.0), "{menu:?}");
+            // Seven rows of 40.
+            assert!(menu.size.height > px(280.0) || height < 300.0, "{menu:?}");
+            cx.simulate_click(gpui::point(px(4.0), px(4.0)), gpui::Modifiers::default());
+            cx.run_until_parked();
+            assert!(hero.read_with(cx, |hero, _| hero.header_menu.is_none()), "a tap beside it closes it");
+        }
+        dsh_ui_prelude::touch::set(false);
+    }
+
+    #[gpui::test]
+    fn the_second_of_two_taps_does_not_choose_from_a_rows_menu(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        dsh_ui_prelude::touch::set(true);
+        cx.simulate_resize(gpui::size(px(402.0), px(714.0)));
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| {
+                let at = gpui::point(px(280.0), px(100.0));
+                hero.open_row_menu(HeaderMenu::Session("a".into(), at), window);
+                hero.header_menu_ready_at = 0.0;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+        // Its second row, "Rename".
+        let menu = cx.debug_bounds("row-menu").expect("the menu is open");
+        let rename = menu.origin + gpui::point(px(60.0), px(68.0));
+        // As if it had come up just now.
+        hero.update(cx, |hero, _| hero.header_menu_ready_at = crate::platform::date_now());
+        cx.simulate_click(rename, gpui::Modifiers::default());
+        assert!(hero.read_with(cx, |hero, _| hero.header_menu.is_some()), "too early to be meant");
+        hero.update(cx, |hero, _| hero.header_menu_ready_at = 0.0);
+        cx.simulate_click(rename, gpui::Modifiers::default());
+        assert!(hero.read_with(cx, |hero, _| hero.header_menu.is_none()), "the row works after that");
+        dsh_ui_prelude::touch::set(false);
+    }
 }

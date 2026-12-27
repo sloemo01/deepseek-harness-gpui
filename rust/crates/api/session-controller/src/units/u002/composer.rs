@@ -6,21 +6,23 @@
 //! durable session validation in `dsh-core-session`, and turn mechanics in
 //! `dsh-core-agent-loop`; the code here owns only adaptation and composition.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
+    JsBridge, JsBridgeError, JsPreStepInvocation, JsNativePrompt, JsPromptContext, JsSessionSuffix,
+    JsToolInvocationHost,
 };
 use dsh_core::events::{EventEnvelope, MessageRole};
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
+use dsh_core_agent::units::u031b::{AgentRuntimeStatus, ModelSelection, model_switch_notice, switch_notice_applies};
 use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
 use dsh_core_agent_loop::units::u029a::{
     ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
 };
 use dsh_core_agent_loop::{
-    AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+    AgentLoop, AssistantFrame, CutReplyHookInput, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
     PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
     RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk, ToolDefinition,
     ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError,
@@ -55,6 +57,8 @@ use dsh_prelude::serde_json::{Map, Value, json};
 use dsh_prelude::tokio;
 use dsh_prelude::uuid::Uuid;
 use tokio_util::sync::CancellationToken;
+
+use super::agent_program::{AgentProgram, ProgramHooks, ProgramModel, ProgramTools, Served};
 
 mod profile_model;
 
@@ -348,6 +352,35 @@ fn event_payload(
             None,
             None,
         ),
+        TurnEvent::ToolsChanged {
+            position: position_value,
+            header_seq,
+            added,
+            removed,
+        } => {
+            let (turn, step) = position(*position_value);
+            let block = |kind: &str, name: &String| json!({ "type": kind, "toolName": name });
+            let content: Vec<Value> = added
+                .iter()
+                .map(|name| block("tool-addition", name))
+                .chain(removed.iter().map(|name| block("tool-removal", name)))
+                .collect();
+            let mut data = json!({
+                "turn": turn,
+                "step": step,
+                "message": {
+                    "id": Uuid::new_v4().to_string(),
+                    "role": "developer",
+                    "content": content,
+                    "source": { "kind": "tool-registry" },
+                },
+            });
+            // The header resolves the definitions of added tools only.
+            if !added.is_empty() {
+                data["headerSeq"] = json!(header_seq.get());
+            }
+            ("developer/message".into(), data, append, None)
+        }
         TurnEvent::AssistantMessage(message) => {
             let (turn, step) = position(message.position);
             let mut source = Map::new();
@@ -471,11 +504,14 @@ fn parse_route(config: &Value) -> Result<ModelRoute, String> {
     })
 }
 
+type TurnErrorObserver = Box<dyn Fn(u64, &TurnError) + Send + Sync>;
+
 /// Process-local assistant-frame fanout for a production `TurnSession`.
 #[derive(Default)]
 pub struct AssistantFrameHub {
     observers: Mutex<Vec<Box<dyn Fn(AssistantFrame) + Send + Sync>>>,
     errors: Mutex<Vec<String>>,
+    error_observers: Mutex<Vec<TurnErrorObserver>>,
 }
 
 impl AssistantFrameHub {
@@ -483,6 +519,14 @@ impl AssistantFrameHub {
         self.observers
             .lock()
             .expect("assistant frame observers poisoned")
+            .push(Box::new(observer));
+    }
+
+    /// Subscribe to failed Turns, given the Turn's number and its error.
+    pub fn observe_errors(&self, observer: impl Fn(u64, &TurnError) + Send + Sync + 'static) {
+        self.error_observers
+            .lock()
+            .expect("turn error observers poisoned")
             .push(Box::new(observer));
     }
 
@@ -509,11 +553,45 @@ impl AssistantFrameHub {
             .lock()
             .expect("assistant turn errors poisoned")
             .push(format!("turn {turn}: {error}"));
+        for observer in self
+            .error_observers
+            .lock()
+            .expect("turn error observers poisoned")
+            .iter()
+        {
+            observer(turn, error);
+        }
     }
 }
 
+type Deferred<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send>>;
+/// A provider may reject replay or supply a cancellable wait before ordinary backoff.
+pub enum ProviderRecovery {
+    Delegate,
+    Stop,
+    Scheduled {
+        delay_ms: u64,
+        wait: Deferred<bool>,
+        /// What the transcript says instead of the failure.
+        reason: Option<String>,
+        attempt: u64,
+        limit: u64,
+    },
+}
+/// The failed request a provider may recover.
+pub struct RecoveryRequest {
+    pub provider: String,
+    pub code: String,
+    pub session: String,
+    pub turn: u64,
+    pub step: u64,
+}
+type RecoveryHook = Arc<dyn Fn(RecoveryRequest) -> Deferred<ProviderRecovery> + Send + Sync>;
+
 /// Production request-error recovery delegated to the oracle llm-retry executor.
 struct DurableRequestRetryListener {
+    agent: Arc<Agent>,
+    recovery: Option<RecoveryHook>,
     executor: dsh_llm_llm_retry::LlmRetryExecutor,
 }
 
@@ -524,6 +602,45 @@ impl RequestErrorListener for DurableRequestRetryListener {
         input: RequestErrorHookInput,
         next: RequestErrorNext,
     ) -> Result<Option<RequestErrorAction>, Failure> {
+        if let Some(recover) = &self.recovery {
+            let decision = tokio::select! {
+                biased;
+                _ = input.signal.cancelled() => return Ok(None),
+                result = recover(RecoveryRequest {
+                    provider: input.provider.clone(),
+                    code: input.failure.code.clone(),
+                    session: self.agent.session().id().to_string(),
+                    turn: input.position.turn,
+                    step: input.position.step,
+                }) => result,
+            };
+            match decision {
+                ProviderRecovery::Stop => return Ok(None),
+                ProviderRecovery::Delegate => (),
+                ProviderRecovery::Scheduled { delay_ms, wait, reason, attempt, limit } => {
+                    let id = Uuid::new_v4().to_string();
+                    let position = input.position;
+                    self.agent.append_event("llm/retry", json!({
+                        "turn":position.turn, "step":position.step, "provider":input.provider,
+                        "retryId":id, "policyKey":id, "retry":attempt, "maxRetries":limit,
+                        "mode":"normal", "delayMs":delay_ms,
+                        "failure":{
+                            "code":input.failure.code,
+                            "message":reason.as_ref().unwrap_or(&input.failure.message)
+                        }
+                    })).map_err(session_failure)?;
+                    tokio::select! {
+                        biased;
+                        _ = input.signal.cancelled() => return Ok(None),
+                        ready = wait => if !ready { return Ok(None); },
+                    }
+                    self.agent.append_event("llm/retry-started", json!({
+                        "turn":position.turn, "step":position.step, "retryId":id, "retry":attempt
+                    })).map_err(session_failure)?;
+                    return Ok(Some(RequestErrorAction::Retry));
+                }
+            }
+        }
         self.executor.recover(input, next.run()).await
     }
 }
@@ -619,6 +736,15 @@ impl RequestErrorNext {
     }
 }
 
+/// Decides about a reply cut at an output cap that the model call had lowered.
+#[async_trait]
+pub trait CutReplyListener: Send + Sync {
+    /// Whether to discard the reply and send its request again.
+    async fn resend(&self, input: &CutReplyHookInput) -> bool;
+    /// Runs before the request this listener asked for goes out again.
+    async fn before_resend(&self, input: &CutReplyHookInput);
+}
+
 #[async_trait]
 pub trait TurnStoppingListener: Send + Sync {
     async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure>;
@@ -630,6 +756,7 @@ struct HookState {
     pre_step: Vec<(u64, Option<ScopeKey>, Arc<dyn PreStepListener>)>,
     request: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestListener>)>,
     request_error: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestErrorListener>)>,
+    cut_reply: Vec<(u64, Option<ScopeKey>, Arc<dyn CutReplyListener>)>,
     turn_stopping: Vec<(u64, Option<ScopeKey>, Arc<dyn TurnStoppingListener>)>,
 }
 
@@ -645,6 +772,7 @@ pub enum HookKind {
     PreStep,
     Request,
     RequestError,
+    CutReply,
     TurnStopping,
 }
 
@@ -663,6 +791,7 @@ impl HookRegistration {
                 HookKind::PreStep => state.pre_step.retain(|(id, _, _)| *id != self.id),
                 HookKind::Request => state.request.retain(|(id, _, _)| *id != self.id),
                 HookKind::RequestError => state.request_error.retain(|(id, _, _)| *id != self.id),
+                HookKind::CutReply => state.cut_reply.retain(|(id, _, _)| *id != self.id),
                 HookKind::TurnStopping => state.turn_stopping.retain(|(id, _, _)| *id != self.id),
             }
             true
@@ -736,6 +865,24 @@ impl AgentHookDispatcher {
         HookRegistration {
             state: self.state.clone(),
             kind: HookKind::RequestError,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
+    pub fn register_cut_reply(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn CutReplyListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.cut_reply.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::CutReply,
             id,
             active: AtomicBool::new(true),
         }
@@ -825,6 +972,29 @@ impl TurnHooks for AgentHookDispatcher {
         .await
     }
 
+    async fn resend_cut_reply(&self, input: CutReplyHookInput) -> bool {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.cut_reply)
+        };
+        for listener in listeners {
+            if listener.resend(&input).await {
+                return true;
+            }
+        }
+        false
+    }
+
+    async fn before_resend(&self, input: CutReplyHookInput) {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.cut_reply)
+        };
+        for listener in listeners {
+            listener.before_resend(&input).await;
+        }
+    }
+
     async fn turn_stopping(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
         let listeners = {
             let state = self.state.lock().expect("hook registry poisoned");
@@ -837,6 +1007,86 @@ impl TurnHooks for AgentHookDispatcher {
     }
 }
 
+/// How much of one Session's log the JavaScript worker has mirrored, and for
+/// which worker generation. A restarted worker starts with an empty mirror, so
+/// a cursor from another generation counts as zero.
+#[derive(Default)]
+pub(super) struct JsSessionCursor(Mutex<(u64, usize)>);
+
+impl JsSessionCursor {
+    /// First event index the worker's mirror is missing for `generation`.
+    fn start(&self, generation: u64, events: usize) -> usize {
+        let (mirrored_generation, mirrored) = *self.0.lock().expect("js session cursor poisoned");
+        if mirrored_generation == generation {
+            mirrored.min(events)
+        } else {
+            0
+        }
+    }
+
+    pub(super) fn suffix(
+        &self,
+        agent: &Agent,
+        events: &[EventEnvelope],
+        generation: u64,
+    ) -> Result<JsSessionSuffix, Failure> {
+        let start = self.start(generation, events.len());
+        Self::suffix_of(agent, &events[start..], generation)
+    }
+
+    /// The unmirrored suffix for `generation`, copied from the log's tail
+    /// only, with the log length it brings the mirror to.
+    pub(super) fn tail(&self, agent: &Agent, generation: u64) -> Result<(JsSessionSuffix, usize), Failure> {
+        let start = self.start(generation, agent.event_count());
+        let events = agent.events_from(start);
+        let end = start + events.len();
+        Ok((Self::suffix_of(agent, &events, generation)?, end))
+    }
+
+    fn suffix_of(agent: &Agent, unmirrored: &[EventEnvelope], generation: u64) -> Result<JsSessionSuffix, Failure> {
+        let session_events = unmirrored
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                failure(
+                    "JS_PRE_STEP_SERIALIZATION_FAILED",
+                    format!("failed to serialize session event mirror suffix: {error}"),
+                )
+            })?;
+        let header = agent.header();
+        Ok(JsSessionSuffix {
+            session_cwd: header.cwd,
+            parent_session_id: header.parent_session.map(|id| id.to_string()),
+            delegation_depth: header.delegation_depth,
+            session_events,
+            inherited_event_count: Some(agent.inherited_event_count().get()),
+            worker_generation: Some(generation),
+        })
+    }
+
+    pub(super) fn sent(&self, generation: u64, events: usize) {
+        *self.0.lock().expect("js session cursor poisoned") = (generation, events);
+    }
+}
+
+impl dsh_core_tools::units::u022a::js_mirror::WorkerLogTail for JsSessionCursor {
+    fn unmirrored(&self, agent: &Agent, generation: u64) -> Option<(Vec<dsh_prelude::serde_json::Value>, usize)> {
+        let (suffix, end) = self.tail(agent, generation).ok()?;
+        Some((suffix.session_events, end))
+    }
+
+    fn mirrored(&self, generation: u64, end: usize) {
+        self.sent(generation, end);
+    }
+}
+
+/// Whether a bridge call failed only because the worker restarted after its
+/// session suffix was computed; the caller recomputes it once.
+pub(super) fn worker_restarted(error: &JsBridgeError) -> bool {
+    matches!(error, JsBridgeError::WorkerRestarted { .. })
+}
+
 /// Native waterfall adapter for oracle `agent/pre-step` listeners captured in
 /// the JavaScript compatibility worker. The worker is a listener host only:
 /// durable writes, fallback construction, and final decision validation stay
@@ -847,7 +1097,7 @@ struct JsPreStepBridgeListener {
     agent: Arc<Agent>,
     session: Arc<LiveAgentTurnSession>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
-    mirrored_len: Mutex<usize>,
+    mirror: Arc<JsSessionCursor>,
 }
 
 #[async_trait]
@@ -874,50 +1124,34 @@ impl PreStepListener for JsPreStepBridgeListener {
                 )
             },
         )?;
-        let invocation = self.invocation(
-            &events,
-            input.position,
-            model_selection,
-            input.messages.iter().map(canonical_loop_message).collect(),
-            fallback_messages
-                .iter()
-                .map(canonical_loop_message)
-                .collect(),
-            false,
-        )?;
-        let outcome = self
-            .bridge
-            .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
-            .await
-            .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
-        for edit in outcome.inbox_edits {
-            match edit {
-                JsPreStepInboxEdit::Prepend { message } => self
-                    .agent
-                    .inbox_prepend(
-                        InboxTarget::NextStep,
-                        UserMessage::from_value(message).map_err(session_failure)?,
-                    )
-                    .map_err(session_failure)?,
-                JsPreStepInboxEdit::Replace { id, message } => {
-                    self.agent
-                        .replace_inbox_message(
-                            &id,
-                            UserMessage::from_value(message).map_err(session_failure)?,
-                        )
-                        .map_err(session_failure)?;
-                }
-                JsPreStepInboxEdit::Remove { id } => {
-                    self.agent
-                        .remove_inbox_message(&id)
-                        .map_err(session_failure)?;
-                }
+        let messages: Vec<Value> = input.messages.iter().map(canonical_loop_message).collect();
+        let fallback: Vec<Value> = fallback_messages
+            .iter()
+            .map(canonical_loop_message)
+            .collect();
+        let mut retried = false;
+        let (generation, outcome) = loop {
+            let generation = self.bridge.worker_generation();
+            let invocation = self.invocation(
+                &events,
+                generation,
+                input.position,
+                model_selection.clone(),
+                messages.clone(),
+                fallback.clone(),
+                false,
+            )?;
+            match self
+                .bridge
+                .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost))
+                .await
+            {
+                Ok(outcome) => break (generation, outcome),
+                Err(error) if worker_restarted(&error) && !retried => retried = true,
+                Err(error) => return Err(super::js_hooks::hook_failure("agent/pre-step", error)),
             }
-        }
-        *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned") = events.len();
+        };
+        self.mirror.sent(generation, events.len());
         let decision = outcome.decision;
         match decision.get("kind").and_then(Value::as_str) {
             Some("reject") => Ok(PreStepDecision::Reject),
@@ -934,7 +1168,12 @@ impl PreStepListener for JsPreStepBridgeListener {
                     .iter()
                     .map(loop_message_from_user)
                     .collect::<Result<Vec<_>, _>>()?;
-                self.session.merge_worker_prompt(outcome.prompt_sections)?;
+                self.session
+                    .merge_worker_prompt(
+                        outcome.prompt_sections,
+                        outcome.runtime_contexts,
+                        outcome.runtime_context_suppressed,
+                    )?;
                 Ok(PreStepDecision::Enter {
                     messages,
                     starts_request_series: decision
@@ -953,37 +1192,24 @@ impl PreStepListener for JsPreStepBridgeListener {
 
 impl JsPreStepBridgeListener {
     /// Build one worker invocation carrying the unmirrored session-event suffix.
+    #[allow(clippy::too_many_arguments)]
     fn invocation(
         &self,
         events: &[EventEnvelope],
+        generation: u64,
         position: StepPosition,
         model_selection: Value,
         messages: Vec<Value>,
         fallback_messages: Vec<Value>,
         runtime_context_only: bool,
     ) -> Result<JsPreStepInvocation, Failure> {
-        let mirrored = *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned");
-        let start = mirrored.min(events.len());
-        let session_events = events[start..]
-            .iter()
-            .map(dsh_prelude::serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| {
-                failure(
-                    "JS_PRE_STEP_SERIALIZATION_FAILED",
-                    format!("failed to serialize session event mirror suffix: {error}"),
-                )
-            })?;
-        let header = self.agent.header();
+        let suffix = self.mirror.suffix(&self.agent, events, generation)?;
         Ok(JsPreStepInvocation {
             agent_id: self.agent.id().as_str().to_owned(),
             scope_key: self.agent.scope_key().id().to_string(),
-            session_cwd: header.cwd,
-            parent_session_id: header.parent_session.map(|id| id.to_string()),
-            delegation_depth: header.delegation_depth,
+            session_cwd: suffix.session_cwd,
+            parent_session_id: suffix.parent_session_id,
+            delegation_depth: suffix.delegation_depth,
             next_step_inbox: self
                 .agent
                 .inbox_state()
@@ -996,12 +1222,14 @@ impl JsPreStepBridgeListener {
             model_selection,
             messages,
             fallback_messages,
-            session_events,
-            inherited_event_count: Some(self.agent.inherited_event_count().get()),
+            session_events: suffix.session_events,
+            inherited_event_count: suffix.inherited_event_count,
             routing_key: self.preset_registry.as_ref().and_then(|registry| {
                 registry.generation_key_for_scope(self.agent.scope_key().id())
             }),
             runtime_context_only,
+            native_prompt: self.session.native_prompt(),
+            worker_generation: suffix.worker_generation,
         })
     }
 
@@ -1016,17 +1244,29 @@ impl JsPreStepBridgeListener {
             return Ok(Vec::new());
         };
         let events = self.agent.events();
-        let invocation =
-            self.invocation(&events, position, selection, Vec::new(), Vec::new(), true)?;
-        let outcome = self
-            .bridge
-            .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
-            .await
-            .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
-        *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned") = events.len();
+        let mut retried = false;
+        let (generation, outcome) = loop {
+            let generation = self.bridge.worker_generation();
+            let invocation = self.invocation(
+                &events,
+                generation,
+                position,
+                selection.clone(),
+                Vec::new(),
+                Vec::new(),
+                true,
+            )?;
+            match self
+                .bridge
+                .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost))
+                .await
+            {
+                Ok(outcome) => break (generation, outcome),
+                Err(error) if worker_restarted(&error) && !retried => retried = true,
+                Err(error) => return Err(super::js_hooks::hook_failure("agent/pre-step", error)),
+            }
+        };
+        self.mirror.sent(generation, events.len());
         outcome
             .decision
             .get("messages")
@@ -1045,61 +1285,136 @@ impl JsPreStepBridgeListener {
     }
 }
 
-struct PreStepSessionHost(Arc<Agent>);
+/// A step's listeners reach the live Agent through the worker's own services.
+struct PreStepSessionHost;
 
 #[async_trait]
 impl JsToolInvocationHost for PreStepSessionHost {
-    async fn invoke_service(
-        &self,
-        service: &str,
-        method: &str,
-        args: Value,
-    ) -> Result<Value, String> {
-        let kind = args.get("kind").and_then(Value::as_str);
-        if (service, method, kind) != ("session", "append", Some("workspace-root/change")) {
-            return Err("unsupported mirrored pre-step session operation".into());
-        }
-        let from = args
-            .get("from")
-            .and_then(Value::as_u64)
-            .and_then(|seq| usize::try_from(seq).ok())
-            .ok_or("missing mirrored session sequence")?;
-        let data = args
-            .get("data")
-            .filter(|data| data.get("cwd").and_then(Value::as_str).is_some())
-            .ok_or("missing working directory")?;
-        let session = self.0.session();
-        if from > session.len() {
-            return Err("mirrored sequence is ahead of the native session".into());
-        }
-        let committed = session
-            .append(SessionEventInput {
-                kind: "workspace-root/change".into(),
-                data: data.clone(),
-                surface_op: None,
-                source_event_seqs: None,
-                ignorable: None,
-                time: None,
-            })
-            .map_err(|error| error.to_string())?;
-        let events = session.events_from(from, committed.seq.get() as usize + 1 - from);
-        dsh_prelude::serde_json::to_value(events).map_err(|error| error.to_string())
+    async fn invoke_service(&self, service: &str, method: &str, _: Value) -> Result<Value, String> {
+        Err(format!("{service}.{method} is not available to agent/pre-step listeners"))
     }
 }
+
+/// Runtime context the selected provider adds to an Agent's prompt, or the
+/// reason it cannot serve the selection.
+pub type ProviderContext = Arc<
+    dyn Fn(
+            &Agent,
+            &dsh_core_agent::units::u031b::ModelSelection,
+        ) -> Result<Vec<dsh_core_system_prompt::units::u042a::AssembledContext>, Failure>
+        + Send
+        + Sync,
+>;
 
 /// Production commit/projection boundary over the exact live Agent session log.
 pub struct LiveAgentTurnSession {
     agent: Arc<Agent>,
     frames: Arc<AssistantFrameHub>,
     system_prompt: Arc<SystemPrompt>,
+    provider_context: Option<ProviderContext>,
     js_runtime_context: bool,
     js_retry: Mutex<Option<Weak<JsPreStepBridgeListener>>>,
     prompt_capture: Mutex<Option<PromptCapture>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
+    /// The running Turn's stop signal, so waits inside commits end on Stop.
+    turn_signal: Mutex<Option<Cancellation>>,
+    served: Option<Arc<Served>>,
 }
 
 struct PromptCapture {
     sections: Vec<RenderedSection>,
+    /// Every Host runtime context by name, empty ones included.
+    contexts: Vec<JsPromptContext>,
+    /// The nonempty runtime contexts after plugins added theirs.
+    presented: Option<Vec<JsPromptContext>>,
+    /// Only required runtime contexts belong in this prompt.
+    runtime_context_suppressed: bool,
+}
+
+impl PromptCapture {
+    fn of(assembly: &PromptAssembly) -> Result<Self, Failure> {
+        let mut texts: HashMap<String, String> = runtime_sections(assembly)?
+            .into_iter()
+            .map(|section| (section.name, section.text))
+            .collect();
+        Ok(Self {
+            sections: rendered_sections(assembly)?,
+            contexts: assembly
+                .contexts
+                .iter()
+                .map(|context| JsPromptContext {
+                    name: context.name.clone(),
+                    text: texts.remove(&context.name).unwrap_or_default(),
+                    interpolate: false,
+                    required: context.required == Some(true),
+                })
+                .collect(),
+            presented: None,
+            runtime_context_suppressed: assembly.runtime_context_suppressed,
+        })
+    }
+
+    fn native_prompt(&self) -> JsNativePrompt {
+        JsNativePrompt {
+            sections: self.sections.iter().map(assembled_section).collect(),
+            contexts: self.contexts.clone(),
+            runtime_context_suppressed: self.runtime_context_suppressed,
+        }
+    }
+
+    /// The runtime contexts of a request whose Host contexts now read
+    /// `current`: what plugins presented, or, when a Host context changed
+    /// since, the current Host contexts followed by the plugins' own. With
+    /// contexts suppressed, one that was not presented stays out.
+    fn runtime(&self, current: Vec<RuntimeSnapshotSection>) -> Vec<RuntimeSnapshotSection> {
+        let Some(presented) = &self.presented else {
+            return current;
+        };
+        let unchanged = self
+            .contexts
+            .iter()
+            .filter(|context| !context.text.is_empty())
+            .map(|context| (&context.name, &context.text))
+            .eq(current.iter().map(|section| (&section.name, &section.text)));
+        let plugins = presented
+            .iter()
+            .filter(|context| {
+                unchanged || !self.contexts.iter().any(|native| native.name == context.name)
+            })
+            .map(|context| RuntimeSnapshotSection {
+                name: context.name.clone(),
+                text: context.text.clone(),
+            });
+        if unchanged {
+            plugins.collect()
+        } else {
+            current
+                .into_iter()
+                .filter(|section| {
+                    !self.runtime_context_suppressed
+                        || presented.iter().any(|context| context.name == section.name)
+                })
+                .chain(plugins)
+                .collect()
+        }
+    }
+}
+
+/// A rendered section in the plugin API's assembled-section form.
+fn assembled_section(section: &RenderedSection) -> Value {
+    let (text, replacement, retire) = match section {
+        RenderedSection::Active { text, replacement, .. } => (text, replacement.clone(), None),
+        RenderedSection::Retired { notice, .. } => (notice, None, Some(true)),
+    };
+    json!(AssembledSection {
+        name: section.name().to_owned(),
+        order: section.order(),
+        text: text.clone(),
+        interpolate: Some(false),
+        complete: section.is_complete().then_some(true),
+        replacement,
+        retire,
+    })
 }
 
 impl LiveAgentTurnSession {
@@ -1116,10 +1431,13 @@ impl LiveAgentTurnSession {
             agent,
             frames,
             system_prompt,
+            provider_context: None,
             js_runtime_context: false,
             js_retry: Mutex::new(None),
             prompt_capture: Mutex::new(None),
             workspace_changes: None,
+            turn_signal: Mutex::new(None),
+            served: None,
         }
     }
 
@@ -1128,11 +1446,35 @@ impl LiveAgentTurnSession {
         assembly: &PromptAssembly,
     ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
         let sections = runtime_sections(assembly)?;
-        Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+        let capture = self
+            .prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned");
+        let presented = capture.as_ref().is_some_and(|capture| capture.presented.is_some());
+        let sections = match capture.as_ref() {
+            Some(capture) => capture.runtime(sections),
+            None => sections,
+        };
+        Ok((presented || !self.js_runtime_context || !sections.is_empty()).then_some(sections))
     }
 
-    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
-        if sections.is_empty() {
+    fn native_prompt(&self) -> Option<JsNativePrompt> {
+        self.prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned")
+            .as_ref()
+            .map(PromptCapture::native_prompt)
+    }
+
+    /// Take the prompt plugins presented. Without `contexts` the worker saw
+    /// none of the Host's contributions and `sections` are only its own.
+    fn merge_worker_prompt(
+        &self,
+        sections: Vec<Value>,
+        contexts: Option<Vec<JsPromptContext>>,
+        runtime_context_suppressed: bool,
+    ) -> Result<(), Failure> {
+        if sections.is_empty() && contexts.is_none() {
             return Ok(());
         }
         let mut capture = self
@@ -1145,7 +1487,10 @@ impl LiveAgentTurnSession {
                 "missing native prompt capture",
             ));
         };
-        if capture.sections.iter().any(RenderedSection::is_complete) {
+        let presented = contexts.is_some();
+        capture.presented = contexts;
+        capture.runtime_context_suppressed |= runtime_context_suppressed;
+        if !presented && capture.sections.iter().any(RenderedSection::is_complete) {
             return Ok(());
         }
         let assembly = PromptAssembly {
@@ -1156,8 +1501,13 @@ impl LiveAgentTurnSession {
                 .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
             contexts: Vec::new(),
             variables: Default::default(),
+            runtime_context_suppressed: false,
         };
         let mut worker = rendered_sections(&assembly)?;
+        if presented {
+            capture.sections = worker;
+            return Ok(());
+        }
         worker.retain(|section| {
             !capture
                 .sections
@@ -1372,12 +1722,23 @@ fn system_draft_message(draft: &SystemMessageDraft) -> Value {
 }
 
 impl LiveAgentTurnSession {
+    fn program_answers(&self) -> bool {
+        self.served.as_ref().is_some_and(|served| served.answers(&self.agent))
+    }
+
     fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
         let mut assembly = self
             .system_prompt
             .assemble(Some(self.agent.scope_key()))
             .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
         if let Some(selection) = self.agent.model_current() {
+            if let Some(read) = &self.provider_context {
+                let provided = read(&self.agent, &selection)?;
+                let suppressed = assembly.runtime_context_suppressed;
+                assembly.contexts.extend(
+                    provided.into_iter().filter(|context| !suppressed || context.required == Some(true)),
+                );
+            }
             assembly
                 .variables
                 .entry("provider".into())
@@ -1489,8 +1850,39 @@ impl LiveAgentTurnSession {
     }
 }
 
+/// The model the agent runs on now.
+fn selected_route(agent: &Agent) -> Option<ModelRoute> {
+    let selection = agent.model_current()?;
+    Some(ModelRoute {
+        provider: selection.provider,
+        model: selection.model,
+        reasoning_effort: selection.reasoning_effort,
+        max_tokens: agent.options().max_tokens,
+    })
+}
+
 #[async_trait]
 impl TurnSession for LiveAgentTurnSession {
+    fn step_refusal(&self) -> Option<Failure> {
+        self.agent.model_current().is_none().then(|| {
+            failure(
+                "UNKNOWN",
+                format!(
+                    "agent \"{}\" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection",
+                    self.agent.id()
+                ),
+            )
+        })
+    }
+
+    async fn return_claimed_input(&self) -> Result<(), Failure> {
+        self.agent.return_claim().map_err(session_failure)
+    }
+
+    fn step_route(&self, previous: &ModelRoute) -> ModelRoute {
+        selected_route(&self.agent).unwrap_or_else(|| previous.clone())
+    }
+
     async fn record_request_context(
         &self,
         route: &ModelRoute,
@@ -1515,11 +1907,8 @@ impl TurnSession for LiveAgentTurnSession {
     }
 
     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure> {
-        let next_seq = self
-            .agent
-            .events()
-            .last()
-            .map_or(0, |event| event.seq.get() + 1);
+        // LiveSession validates a dense, zero-based sequence on load and append.
+        let next_seq = self.agent.session().len() as u64;
         let (kind, data, surface_op, source_event_seqs) = event_payload(&event, next_seq)?;
         let committed = if surface_op.is_some() {
             self.agent.append_surface_event(
@@ -1532,10 +1921,33 @@ impl TurnSession for LiveAgentTurnSession {
             self.agent.append_event(&kind, data)
         }
         .map_err(session_failure)?;
+        if matches!(event, TurnEvent::StepStart(_) | TurnEvent::TurnEnd { .. }) {
+            self.agent.settle_claim();
+        }
         if matches!(event, TurnEvent::TurnStart { .. })
             && let Some(changes) = &self.workspace_changes
         {
-            changes.settle_session(self.agent.id().as_str()).await;
+            let started = std::time::Instant::now();
+            let signal = self.turn_signal.lock().expect("turn signal lock poisoned").clone();
+            let session_id = self.agent.id().to_string();
+            let settle = changes.settle_session(&session_id);
+            match signal {
+                // Stop ends the Turn even while the folder snapshot is running.
+                Some(signal) => tokio::select! {
+                    biased;
+                    _ = signal.cancelled() => {}
+                    () = settle => {}
+                },
+                None => settle.await,
+            }
+            let elapsed = started.elapsed();
+            if elapsed >= std::time::Duration::from_secs(2) {
+                eprintln!(
+                    "[agent] session \"{}\": turn start folder snapshot took {} ms",
+                    self.agent.id(),
+                    elapsed.as_millis()
+                );
+            }
         }
         Ok(committed.seq)
     }
@@ -1549,7 +1961,7 @@ impl TurnSession for LiveAgentTurnSession {
                 .data
                 .get("header")
                 .cloned()
-                .unwrap_or(event.data.clone());
+                .unwrap_or(event.data.clone().into());
             let config = header.get("config").cloned().ok_or_else(|| {
                 failure("INVALID_SESSION_HISTORY", "request/header has no config")
             })?;
@@ -1592,12 +2004,14 @@ impl TurnSession for LiveAgentTurnSession {
         _position: StepPosition,
         claimed: Vec<LoopMessage>,
     ) -> Result<Vec<LoopMessage>, Failure> {
+        if self.program_answers() {
+            return Ok(claimed);
+        }
         let assembly = self.assemble_prompt()?;
-        let sections = rendered_sections(&assembly)?;
         *self
             .prompt_capture
             .lock()
-            .expect("prompt capture lock poisoned") = Some(PromptCapture { sections });
+            .expect("prompt capture lock poisoned") = Some(PromptCapture::of(&assembly)?);
         let mut messages = claimed;
         if let Some(sections) = self.native_runtime_sections(&assembly)?
             && let Some(projected) = projected_runtime_context(&self.agent, &sections)?
@@ -1613,6 +2027,12 @@ impl TurnSession for LiveAgentTurnSession {
         messages: &[LoopMessage],
         first_attempt: bool,
     ) -> Result<(), Failure> {
+        if self.program_answers() {
+            for message in messages.iter().filter(|_| first_attempt) {
+                self.commit(TurnEvent::Input { position, message: message.clone() }).await?;
+            }
+            return Ok(());
+        }
         let captured = self
             .prompt_capture
             .lock()
@@ -1704,6 +2124,28 @@ impl TurnSession for LiveAgentTurnSession {
             .collect()
     }
 
+    async fn settle_open_tool_calls(&self) -> Result<(), Failure> {
+        let mut recovery = dsh_core_session::units::u023a::ToolCallRecovery::default();
+        for event in self.agent.events() {
+            recovery.observe(&event);
+        }
+        for event in recovery.results() {
+            self.agent
+                .append_surface_event(
+                    &event.kind,
+                    event.data.into(),
+                    event.surface_op.expect("a tool result is a surface event"),
+                    event.source_event_seqs,
+                )
+                .map_err(session_failure)?;
+        }
+        Ok(())
+    }
+
+    async fn tool_history(&self) -> Result<Option<Value>, Failure> {
+        super::tool_history(&self.agent)
+    }
+
     async fn model_messages(&self) -> Result<Vec<dsh_core_agent_loop::ModelMessage>, Failure> {
         let messages = self
             .agent
@@ -1757,6 +2199,7 @@ impl TurnSession for LiveAgentTurnSession {
     }
 
     fn report_turn_error(&self, turn: u64, error: &TurnError) {
+        eprintln!("[agent] turn {turn} of session \"{}\" failed: {error}", self.agent.id());
         self.frames.report(turn, error);
     }
 }
@@ -2094,7 +2537,10 @@ impl PreparedModel for OpenAiPreparedModel {
                     .into(),
             );
         }
-        if let Some(max_tokens) = self.route.max_tokens {
+        let max_tokens =
+            profile_model::fitted_max_tokens(&request, self.route.max_tokens, self.context_window);
+        let lowered = max_tokens.filter(|_| max_tokens < self.route.max_tokens);
+        if let Some(max_tokens) = max_tokens {
             body.insert("max_tokens".into(), max_tokens.into());
         }
         if let Some(effort) = &self.route.reasoning_effort {
@@ -2196,7 +2642,7 @@ impl PreparedModel for OpenAiPreparedModel {
                             reason: match reason {
                                 ChatFinishReason::Stop => dsh_core_agent_loop::FinishReason::Stop,
                                 ChatFinishReason::Length => {
-                                    dsh_core_agent_loop::FinishReason::MaxTokens
+                                    dsh_core_agent_loop::FinishReason::MaxTokens { max_tokens: lowered }
                                 }
                                 ChatFinishReason::ToolCalls => {
                                     dsh_core_agent_loop::FinishReason::ToolCalls
@@ -2285,6 +2731,7 @@ pub struct CanonicalToolResolver {
     agent: Arc<Agent>,
     registry: Arc<ToolRegistry>,
     bridge: Option<Arc<dyn JsBridge>>,
+    mirror: Arc<JsSessionCursor>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     plan_mode: Option<Arc<PlanModeService>>,
 }
@@ -2345,6 +2792,7 @@ impl CanonicalToolResolver {
             agent,
             registry,
             bridge: None,
+            mirror: Arc::default(),
             preset_registry: None,
             plan_mode: None,
         }
@@ -2363,7 +2811,54 @@ impl ToolResolver for CanonicalToolResolver {
             return Err(failure("ABORTED", "tool admission was cancelled"));
         }
         let scope = Some(self.agent.scope_key());
+        // The worker answers readiness only after the agent's pending
+        // `agent.ctx` tool mirrors land, so read native definitions after it.
+        let mut unavailable = Vec::new();
+        if let Some(bridge) = &self.bridge {
+            let routing_key = self.preset_registry.as_ref().and_then(|registry| {
+                registry.generation_key_for_scope(self.agent.scope_key().id())
+            });
+            let selection = dsh_prelude::serde_json::to_value(route)
+                .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            // rc.3 plugins see host tools through `ctx.tools` (roots filter
+            // them); the worker answers which of these the step must hide.
+            let native_tools = dsh_prelude::serde_json::to_value(
+                self.registry
+                    .definitions_beneath_roots(scope)
+                    .iter()
+                    .filter(|tool| self.registry.available(&tool.name, &self.agent))
+                    .map(|tool| tool.schema())
+                    .collect::<Vec<_>>(),
+            )
+            .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            let mut retried = false;
+            loop {
+                let generation = bridge.worker_generation();
+                let (suffix, end) = self.mirror.tail(&self.agent, generation)?;
+                match bridge
+                    .unavailable_agent_tools(
+                        self.agent.id().as_str(),
+                        routing_key,
+                        selection.clone(),
+                        native_tools.clone(),
+                        suffix,
+                    )
+                    .await
+                {
+                    Ok(tools) => {
+                        unavailable = tools;
+                        self.mirror.sent(generation, end);
+                        break;
+                    }
+                    Err(error) if worker_restarted(&error) && !retried => retried = true,
+                    Err(error) => {
+                        return Err(failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()));
+                    }
+                }
+            }
+        }
         let mut visible = self.registry.definitions(scope);
+        visible.retain(|tool| self.registry.available(&tool.name, &self.agent));
         if visible.iter().any(|tool| tool.name == EXIT_PLAN_MODE)
             && let Some(plan) = plan_service(&self.agent, self.preset_registry.as_deref(), self.plan_mode.as_ref())
             && !plan.with_agent(&self.agent, |controller, session| controller.exit_tool_admitted(session))
@@ -2371,23 +2866,21 @@ impl ToolResolver for CanonicalToolResolver {
         {
             visible.retain(|tool| tool.name != EXIT_PLAN_MODE);
         }
-        if let Some(bridge) = &self.bridge {
-            let routing_key = self.preset_registry.as_ref().and_then(|registry| {
-                registry.generation_key_for_scope(self.agent.scope_key().id())
-            });
-            let selection = dsh_prelude::serde_json::to_value(route)
-                .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
-            let unavailable = bridge
-                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection)
-                .await
-                .map_err(|error| failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()))?;
-            visible.retain(|definition| !unavailable.contains(&definition.name));
-        }
+        visible.retain(|definition| !unavailable.contains(&definition.name));
         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
-        let mut definitions: Vec<_> = visible
-            .iter()
-            .map(|definition| {
-                let schema = definition.schema();
+        self.registry
+            .record_step_visible(self.agent.scope_key(), visible.clone());
+        // The scope's executor decides what the model can call: the native
+        // executor exposes every visible tool, PTC exposes `run_code` over them.
+        let executor = self
+            .registry
+            .select_executor(scope)
+            .map_err(|error| failure("TOOL_EXECUTOR_UNAVAILABLE", error.to_string()))?;
+        let mut definitions: Vec<_> = executor
+            .describe(&visible)
+            .schemas
+            .into_iter()
+            .map(|schema| {
                 ToolDefinition {
                     name: schema.name,
                     description: schema.description,
@@ -2641,14 +3134,19 @@ impl StepTools for CanonicalStepTools {
 pub struct TurnCompositionServices {
     pub model: Arc<dyn ModelAdapter>,
     pub tool_registry: Arc<ToolRegistry>,
+    pub provider_recovery: Option<RecoveryHook>,
+    pub provider_context: Option<ProviderContext>,
     pub system_prompt: Arc<SystemPrompt>,
     default_executor: Option<Arc<ToolExecutorRegistration>>,
     js_bridge: Option<Arc<dyn JsBridge>>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
     compaction: Option<Arc<super::compaction::CompactionSettings>>,
+    pub(super) compaction_persistence: Option<Arc<dsh_session_session_persistence::SessionPersistenceRuntime>>,
+    image_offload: Option<Arc<super::image_offload::ImageOffloadRecovery>>,
     plan_mode: Option<Arc<PlanModeService>>,
     goal_rounds: Option<Arc<GoalRounds>>,
+    agent_program: Option<Arc<dyn AgentProgram>>,
 }
 
 fn plan_service(
@@ -2689,6 +3187,54 @@ impl PreStepListener for PlanPreStep {
     }
 }
 
+/// Tells the model, in the first step after a switch, which model wrote the
+/// chat so far (rc.4 `installModelSelection`). It stands outside every other
+/// listener, so the notice follows the step's input and precedes any context
+/// snapshot. A plugin that composes its chats itself may have added one already.
+struct ModelSwitchPreStep {
+    agent: Arc<Agent>,
+}
+
+#[async_trait]
+impl PreStepListener for ModelSwitchPreStep {
+    async fn call(&self, input: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+        let mut decision = next.run().await?;
+        let PreStepDecision::Enter { ref mut messages, .. } = decision else {
+            return Ok(decision);
+        };
+        let source = |message: &LoopMessage, key: &str, value: &str| {
+            message.source.as_ref().is_some_and(|source| source[key] == value)
+        };
+        let Some(previous) = self
+            .agent
+            .request_header_config()
+            .and_then(|config| dsh_prelude::serde_json::from_value::<ModelSelection>(config).ok())
+        else {
+            return Ok(decision);
+        };
+        let selected = ModelSelection {
+            provider: input.model_selection.provider.clone(),
+            model: input.model_selection.model.clone(),
+            reasoning_effort: None,
+        };
+        if switch_notice_applies(
+            false,
+            input.signal.cause().is_some(),
+            messages.len(),
+            input.position.step,
+            input.messages.len(),
+            Some((&previous.provider, &previous.model)),
+            &selected,
+        ) && !messages.iter().any(|message| source(message, "kind", "model-selection"))
+        {
+            let notice = model_switch_notice(&Uuid::new_v4().to_string(), &previous, &selected);
+            let at = messages.iter().position(|message| source(message, "form", "snapshot")).unwrap_or(messages.len());
+            messages.insert(at, loop_message_from_user(&notice)?);
+        }
+        Ok(decision)
+    }
+}
+
 struct WorkspaceTurnStopping {
     changes: Arc<WorkspaceChangesRegistry>,
     session_id: dsh_core::ids::SessionId,
@@ -2704,22 +3250,27 @@ impl TurnStoppingListener for WorkspaceTurnStopping {
     }
 }
 
+/// The model adapter for every provider registered in `runtime`.
+/// `legacy_nim` answers for `nvidia-nim` while no provider has that name.
+pub fn llm_runtime_model(
+    runtime: Arc<LlmRuntime>,
+    legacy_nim: OpenAiCompletionsModelAdapter,
+) -> Arc<dyn ModelAdapter> {
+    let legacy_nim = legacy_nim.with_model_catalog(runtime.clone());
+    Arc::new(profile_model::ProfileModel {
+        runtime,
+        legacy_nim,
+    })
+}
+
 impl TurnCompositionServices {
     pub fn with_llm_runtime(
         runtime: Arc<LlmRuntime>,
         tool_registry: Arc<ToolRegistry>,
         resolver: Arc<dyn ModelApiKeyResolver>,
     ) -> Self {
-        let legacy_nim = OpenAiCompletionsModelAdapter::nvidia_nim()
-            .with_api_key_resolver(resolver)
-            .with_model_catalog(runtime.clone());
-        Self::new(
-            Arc::new(profile_model::ProfileModel {
-                runtime,
-                legacy_nim,
-            }),
-            tool_registry,
-        )
+        let legacy_nim = OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
+        Self::new(llm_runtime_model(runtime, legacy_nim), tool_registry)
     }
 
     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
@@ -2730,15 +3281,26 @@ impl TurnCompositionServices {
         Self {
             model,
             tool_registry,
+            provider_recovery: None,
+            provider_context: None,
             system_prompt: Arc::new(SystemPrompt::new()),
             default_executor,
             js_bridge: None,
             preset_registry: None,
             workspace_changes: None,
             compaction: None,
+            compaction_persistence: None,
+            image_offload: None,
             plan_mode: None,
             goal_rounds: None,
+            agent_program: None,
         }
+    }
+
+    /// Lets a program answer the chats that select its provider.
+    pub fn with_agent_program(mut self, program: Arc<dyn AgentProgram>) -> Self {
+        self.agent_program = Some(program);
+        self
     }
 
     pub fn with_plan_mode(mut self, service: Arc<PlanModeService>) -> Self {
@@ -2754,6 +3316,15 @@ impl TurnCompositionServices {
     /// Enable native compaction (pressure pre-step and context-overflow recovery).
     pub fn with_compaction(mut self, settings: Arc<super::compaction::CompactionSettings>) -> Self {
         self.compaction = Some(settings);
+        self
+    }
+
+    /// Enable native image-offload recovery (`compaction-image-offload` row).
+    pub fn with_image_offload(
+        mut self,
+        recovery: Arc<super::image_offload::ImageOffloadRecovery>,
+    ) -> Self {
+        self.image_offload = Some(recovery);
         self
     }
 
@@ -2837,12 +3408,16 @@ pub struct AgentTurnComposer {
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
     _plan_registration: Option<HookRegistration>,
+    _model_switch_registration: Option<HookRegistration>,
     _goal_registration: Option<HookRegistration>,
     _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
+    _js_hook_registrations: Vec<HookRegistration>,
     _workspace_stopping_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
+    /// A wake that arrived after the driver's last Turn and before it retired.
+    missed_wake: Mutex<Option<dsh_core_agent::live::ScheduledWake>>,
     last_error: Mutex<Option<String>>,
 }
 
@@ -2854,13 +3429,19 @@ impl AgentTurnComposer {
             frames,
             services.system_prompt.clone(),
         );
+        session.provider_context = services.provider_context.clone();
         session.js_runtime_context = services.js_bridge.is_some();
         session.workspace_changes = services.workspace_changes.clone();
+        let served = services.agent_program.as_deref().map(|program| Served::open(program, &agent));
+        session.served = served.clone();
         let session = Arc::new(session);
         let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
         tools.bridge = services.js_bridge.clone();
         tools.preset_registry = services.preset_registry.clone();
         tools.plan_mode = services.plan_mode.clone();
+        let mirror = tools.mirror.clone();
+        let log_tail: Arc<dyn dsh_core_tools::units::u022a::js_mirror::WorkerLogTail> = mirror.clone();
+        dsh_core_tools::units::u022a::js_mirror::register_worker_log_tail(agent.id().as_str(), &log_tail);
         let tools = Arc::new(tools);
         let hooks = Arc::new(AgentHookDispatcher::new(
             Some(agent.scope_key()),
@@ -2869,9 +3450,15 @@ impl AgentTurnComposer {
         let retry_registration = hooks.register_request_error(
             Some(agent.scope_key()),
             Arc::new(DurableRequestRetryListener {
+                agent: agent.clone(),
+                recovery: services.provider_recovery.clone(),
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        // As in the original, a subagent keeps the model it was given.
+        let model_switch_registration = (!agent.is_subagent()).then(|| {
+            hooks.register_pre_step(Some(agent.scope_key()), Arc::new(ModelSwitchPreStep { agent: agent.clone() }))
+        });
         let goal_registration = services.goal_rounds.map(|rounds| {
             hooks.register_pre_step(Some(agent.scope_key()), Arc::new(GoalPreStep {
                 agent: agent.clone(), rounds,
@@ -2886,28 +3473,63 @@ impl AgentTurnComposer {
         // surface replacement lands before later pre-step listeners read the log.
         let mut compaction_registrations = Vec::new();
         if services.compaction.is_some() || services.preset_registry.is_some() {
-            let host = super::compaction::CompactionHost::new(
+            let host = super::compaction::CompactionHost::with_persistence(
                 agent.clone(),
                 services.model.clone(),
                 services.compaction.clone(),
+                services.compaction_persistence.as_ref().map(Arc::downgrade),
                 services.preset_registry.clone(),
+                services.image_offload.clone(),
+                services
+                    .js_bridge
+                    .clone()
+                    .map(|bridge| super::js_hooks::JsLoopHooks::new(bridge, agent.clone(), mirror.clone())),
             );
+            // `/compact` may be the agent's first compaction touch: bind the
+            // resolver now instead of waiting for a model-step hook.
+            let _ = host.current();
             compaction_registrations.push(hooks.register_pre_step(
                 Some(agent.scope_key()),
                 Arc::new(super::compaction::CompactionPreStepListener(host.clone())),
             ));
             compaction_registrations.push(hooks.register_request_error(
                 Some(agent.scope_key()),
-                Arc::new(super::compaction::CompactionRequestErrorListener(host)),
+                Arc::new(super::compaction::CompactionRequestErrorListener(host.clone())),
+            ));
+            compaction_registrations.push(hooks.register_cut_reply(
+                Some(agent.scope_key()),
+                Arc::new(super::compaction::CompactionCutReplyListener(host)),
             ));
         }
+        // Image offload follows the oracle waterfall: it runs downstream of
+        // the retry listener, which passes non-retryable codes through, so an
+        // offload retry spends no retry budget and logs no `llm/retry`.
+        if services.image_offload.is_some() || services.preset_registry.is_some() {
+            compaction_registrations.push(hooks.register_request_error(
+                Some(agent.scope_key()),
+                Arc::new(super::image_offload::ImageOffloadRequestErrorListener {
+                    agent: agent.clone(),
+                    fixed: services.image_offload.clone(),
+                    presets: services.preset_registry.clone(),
+                }),
+            ));
+        }
+        let js_hook_registrations = services.js_bridge.as_ref().map_or_else(Vec::new, |bridge| {
+            super::js_hooks::install(
+                bridge.clone(),
+                &agent,
+                mirror.clone(),
+                &hooks,
+                &session.frames,
+            )
+        });
         let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
             let listener = Arc::new(JsPreStepBridgeListener {
                 bridge: bridge.clone(),
                 agent: agent.clone(),
                 session: session.clone(),
                 preset_registry: services.preset_registry.clone(),
-                mirrored_len: Mutex::new(0),
+                mirror,
             });
             *session.js_retry.lock().expect("js retry lock poisoned") =
                 Some(Arc::downgrade(&listener));
@@ -2923,13 +3545,21 @@ impl AgentTurnComposer {
                 }),
             )
         });
+        let mut model = services.model;
+        let mut tools: Arc<dyn ToolResolver> = tools;
+        let mut turn_hooks: Arc<dyn TurnHooks> = hooks.clone();
+        if let Some(served) = served {
+            model = Arc::new(ProgramModel { served: served.clone(), own: model });
+            tools = Arc::new(ProgramTools { served: served.clone(), session: session.clone(), own: tools });
+            turn_hooks = Arc::new(ProgramHooks { served, agent: agent.clone(), own: hooks.clone() });
+        }
         let driver = Arc::new(AgentLoop::new_with_hooks(
             agent.id(),
             last_turn,
             session.clone(),
-            services.model,
+            model,
             tools,
-            hooks.clone(),
+            turn_hooks,
         ));
         let composer = Arc::new(Self {
             agent,
@@ -2938,12 +3568,15 @@ impl AgentTurnComposer {
             hooks,
             _retry_registration: retry_registration,
             _plan_registration: plan_registration,
+            _model_switch_registration: model_switch_registration,
             _goal_registration: goal_registration,
             _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,
+            _js_hook_registrations: js_hook_registrations,
             _workspace_stopping_registration: workspace_stopping_registration,
             _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
+            missed_wake: Mutex::new(None),
             last_error: Mutex::new(None),
         });
         let weak = Arc::downgrade(&composer);
@@ -2971,7 +3604,20 @@ impl AgentTurnComposer {
     }
 
     pub fn wake(self: &Arc<Self>) {
+        let Some(reservation) = self.agent.reserve_driver_wake() else {
+            return;
+        };
         if self.driving.swap(true, Ordering::SeqCst) {
+            // A running Turn claims new input itself.
+            if self.agent.status() == AgentRuntimeStatus::Idle {
+                *self.missed_wake.lock().expect("missed wake lock poisoned") = Some(reservation);
+                // The driver can have retired before it could see this wake.
+                let retired = !self.driving.load(Ordering::SeqCst);
+                let unseen = retired.then(|| self.take_missed_wake()).flatten();
+                if unseen.is_some() {
+                    self.wake();
+                }
+            }
             return;
         }
         let composer = self.clone();
@@ -2984,18 +3630,32 @@ impl AgentTurnComposer {
                 Some("turn execution requires a Tokio runtime".into());
             return;
         }
+        let open = self.agent.open_driver();
         tokio::spawn(async move {
-            composer.drive().await;
+            let _open = open;
+            drop(composer.take_missed_wake());
+            let drained = composer.drive(reservation).await;
             composer.driving.store(false, Ordering::SeqCst);
-            if composer.agent.inbox_state().has_pending() && !composer.agent.is_disposed() {
+            // Input a stopped or failed Turn left behind waits for the next wake.
+            let missed = composer.take_missed_wake();
+            if (drained || missed.is_some())
+                && composer.agent.inbox_state().has_pending()
+                && !composer.agent.is_disposed()
+            {
                 composer.wake();
             }
         });
     }
 
-    async fn drive(self: &Arc<Self>) {
+    fn take_missed_wake(&self) -> Option<dsh_core_agent::live::ScheduledWake> {
+        self.missed_wake.lock().expect("missed wake lock poisoned").take()
+    }
+
+    /// Run Turns until the inbox is empty or one stops or fails. Returns whether
+    /// the last Turn completed.
+    async fn drive(self: &Arc<Self>, reservation: dsh_core_agent::live::ScheduledWake) -> bool {
         if self.agent.is_disposed() {
-            return;
+            return false;
         }
         let boundary = self.agent.turn_boundary();
         let turn = boundary.last_turn.saturating_add(1);
@@ -3006,17 +3666,23 @@ impl AgentTurnComposer {
                     .last_error
                     .lock()
                     .expect("composer error lock poisoned") = Some(error.to_string());
-                return;
+                return false;
             }
         };
+        drop(reservation);
         let outcome = self.drive_continuous(signal).await;
         let committed_turn = self.agent.turn_boundary().last_turn;
         self.agent.end_driver_turn(committed_turn);
-        if let Err(error) = outcome {
-            *self
-                .last_error
-                .lock()
-                .expect("composer error lock poisoned") = Some(error);
+        match outcome {
+            Ok(drained) => drained,
+            Err(error) => {
+                eprintln!("[agent] session \"{}\" stopped: {error}", self.agent.id());
+                *self
+                    .last_error
+                    .lock()
+                    .expect("composer error lock poisoned") = Some(error);
+                false
+            }
         }
     }
 
@@ -3026,22 +3692,22 @@ impl AgentTurnComposer {
     /// inbox is empty. The composer copies no tail into a side cache: each turn
     /// claims one durable inbox occurrence at a time, providing backpressure
     /// through the existing inbox rather than an unbounded driver buffer.
+    /// A stopped or failed Turn retires the driver with its inbox intact and
+    /// returns `Ok(false)`; a drained inbox returns `Ok(true)`.
     /// Returning `Err` records an untracked driver failure; durable turn
     /// terminals remain the product-visible outcome.
-    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<(), String> {
+    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<bool, String> {
         let mut signal = first_signal;
         loop {
             let boundary = self.agent.turn_boundary();
             let turn = boundary.last_turn.saturating_add(1);
-            let Some(selection) = self.agent.model_current() else {
-                return Err("agent has no model selection for turn execution".into());
-            };
-            let route = ModelRoute {
-                provider: selection.provider,
-                model: selection.model,
-                reasoning_effort: selection.reasoning_effort,
-                max_tokens: self.agent.options().max_tokens,
-            };
+            // Without a model the Turn opens and ends with that error.
+            let route = selected_route(&self.agent).unwrap_or_default();
+            *self
+                .session
+                .turn_signal
+                .lock()
+                .expect("turn signal lock poisoned") = Some(signal.clone());
             let result = self
                 .driver
                 .run_turn_with_cancellation(
@@ -3052,46 +3718,25 @@ impl AgentTurnComposer {
                     Some(signal.clone()),
                 )
                 .await;
-            let completed_without_abort = matches!(
-                &result,
-                Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked)
-            );
-            let can_continue = completed_without_abort
-                || matches!(
-                    &result,
-                    Ok(TurnEndReason::Aborted {
-                        reason: CancelCause::User | CancelCause::Parent,
-                    })
-                );
-            if !can_continue {
-                match result {
-                    Ok(TurnEndReason::Aborted { .. }) => return Ok(()),
-                    Ok(TurnEndReason::Error { .. }) => {
-                        // A durable error terminal is the product-visible outcome,
-                        // not an untracked driver failure. The headless runner maps
-                        // that terminal exactly instead of rejecting the run.
-                        return Ok(());
-                    }
-                    Err(error) => {
-                        if has_durable_turn_end(&self.agent, turn) {
-                            return Ok(());
-                        }
-                        return Err(error.to_string());
-                    }
-                    Ok(
-                        TurnEndReason::Completed
-                        | TurnEndReason::MaxTokens
-                        | TurnEndReason::Blocked,
-                    ) => unreachable!("completed turns can continue"),
+            match result {
+                Ok(
+                    TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked,
+                ) => {}
+                // The durable terminal is the product-visible outcome, not an
+                // untracked driver failure.
+                Ok(TurnEndReason::Aborted { .. } | TurnEndReason::Error { .. }) => {
+                    return Ok(false);
                 }
+                Err(_) if has_durable_turn_end(&self.agent, turn) => return Ok(false),
+                Err(error) => return Err(error.to_string()),
             }
             if !self.agent.inbox_state().has_pending() {
-                return Ok(());
+                return Ok(true);
             }
             let next_turn = self.agent.turn_boundary().last_turn.saturating_add(1);
             signal = self
                 .agent
-                .renew_driver_turn(next_turn, completed_without_abort)
+                .renew_driver_turn(next_turn, true)
                 .map_err(|error| error.to_string())?;
         }
     }
@@ -3108,7 +3753,14 @@ pub type WeakAgentTurnComposer = Weak<AgentTurnComposer>;
 
 #[cfg(test)]
 mod tests {
-    use super::tool_result_payload;
+    use super::{
+        JsPromptContext, JsSessionCursor, LiveAgentTurnSession, PromptCapture, RuntimeSnapshotSection, TurnSession,
+        tool_result_payload,
+    };
+    use dsh_core_agent::{Agent, units::u031b::AgentOptions};
+    use dsh_core_session::units::u023a::LiveSession;
+    use dsh_prelude::tokio;
+    use std::sync::Arc;
     use dsh_core_agent_loop::{StepPosition, ToolError, ToolResult};
     use dsh_prelude::serde_json::json;
 
@@ -3148,6 +3800,250 @@ mod tests {
             })
         );
         assert_eq!(payload["meta"], json!({ "presentation": "redacted" }));
+    }
+
+    /// The next request would be refused if a call had no result.
+    #[tokio::test]
+    async fn a_failed_step_leaves_no_tool_call_without_a_result() {
+        let header = dsh_core::session_header::SessionHeader {
+            version: dsh_core::events::SESSION_FORMAT_VERSION,
+            id: "failed-step".into(),
+            created_at: 1,
+            is_seeded: false,
+            cwd: None,
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let agent = Agent::compose(LiveSession::new(header, Vec::new()).unwrap(), AgentOptions::default()).unwrap();
+        let position = json!({ "turn": 1, "step": 1 });
+        agent.append_event("turn/start", json!({ "turn": 1 })).unwrap();
+        agent.append_event("step/start", position).unwrap();
+        agent
+            .append_surface_event(
+                "assistant/message",
+                json!({ "turn": 1, "step": 1, "stream": [], "message": {
+                    "id": "answer-1",
+                    "source": { "kind": "model", "provider": "fixture", "model": "model" },
+                    "role": "assistant",
+                    "content": [{ "type": "tool-call", "id": "call-1", "name": "t", "arguments": "{}" }],
+                }}),
+                json!("append"),
+                None,
+            )
+            .unwrap();
+        let session = LiveAgentTurnSession::new(agent.clone(), Arc::default());
+        session.settle_open_tool_calls().await.unwrap();
+        session.settle_open_tool_calls().await.unwrap();
+        let events = agent.events();
+        let results: Vec<_> = events
+            .iter()
+            .filter(|event| event.kind == "tool/result")
+            .collect();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].data["error"]["code"], json!("TOOL_NOT_STARTED"));
+    }
+
+    /// Test bridge whose readiness answer hides `hidden_tool`, the way an rc.3
+    /// root or `tools.restrict` does; it records the host tools it was sent.
+    struct HidingBridge {
+        sent: std::sync::Mutex<Vec<dsh_prelude::serde_json::Value>>,
+    }
+
+    #[async_trait::async_trait]
+    impl dsh_cordis::js_bridge::JsBridge for HidingBridge {
+        fn backend_name(&self) -> &'static str {
+            "hiding"
+        }
+        async fn dispose_plugin(
+            &self,
+            _: &str,
+        ) -> Result<dsh_cordis::js_bridge::JsDisposeReport, dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(Default::default())
+        }
+        async fn shutdown(&self) -> Result<(), dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(())
+        }
+        async fn eval_expression(
+            &self,
+            _: &str,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("tool readiness test bridge")
+        }
+        async fn inspect_plugin(
+            &self,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<dsh_cordis::js_bridge::JsPluginMetadata, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("tool readiness test bridge")
+        }
+        async fn activate_plugin(
+            &self,
+            _: &dsh_cordis::js_bridge::JsPluginSpec,
+            _: &dsh_cordis::js_bridge::EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, dsh_cordis::js_bridge::JsBridgeError> {
+            unreachable!("tool readiness test bridge")
+        }
+        async fn unavailable_agent_tools(
+            &self,
+            _agent_id: &str,
+            _routing_key: Option<u64>,
+            _model_selection: dsh_prelude::serde_json::Value,
+            native_tools: dsh_prelude::serde_json::Value,
+            _session: dsh_cordis::js_bridge::JsSessionSuffix,
+        ) -> Result<Vec<String>, dsh_cordis::js_bridge::JsBridgeError> {
+            self.sent.lock().unwrap().push(native_tools);
+            Ok(vec!["hidden_tool".into()])
+        }
+    }
+
+    fn counting_tool(
+        name: &str,
+        runs: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> Arc<dsh_core_tools::units::u022b::ToolDefinition> {
+        use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, define_tool};
+        Arc::new(
+            define_tool(DefineToolOptions {
+                name: name.into(),
+                description: format!("{name} for the readiness test"),
+                parameters: json!({}),
+                output_schema: json!({ "type": "string" }),
+                render: Arc::new(|_args, value| {
+                    Ok(vec![ContentBlock::text_block(value.as_str().unwrap_or("").to_owned())])
+                }),
+                presentation_meta: None,
+                defer_loading: None,
+                timeout_ms: None,
+                is_concurrency_safe: None,
+                execute: Arc::new(move |_args, _exec| {
+                    let runs = runs.clone();
+                    Box::pin(async move {
+                        runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        Ok(json!("ran"))
+                    })
+                }),
+                project_content: None,
+                finalize_content: None,
+                present_call: None,
+                present_result: None,
+            })
+            .expect("test tool"),
+        )
+    }
+
+    /// A tool an rc.3 root or restriction hides is absent from the step the
+    /// model sees, and a call naming it anyway is refused without running.
+    #[tokio::test]
+    async fn a_tool_the_plugin_side_hides_is_not_offered_and_a_call_to_it_is_refused() {
+        use dsh_core_agent_loop::{ModelRoute, StepTools, ToolOutcome, ToolRequest, ToolResolver};
+        let header = dsh_core::session_header::SessionHeader {
+            version: dsh_core::events::SESSION_FORMAT_VERSION,
+            id: "hidden-tool".into(),
+            created_at: 1,
+            is_seeded: false,
+            cwd: None,
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let agent = Agent::compose(LiveSession::new(header, Vec::new()).unwrap(), AgentOptions::default()).unwrap();
+        let registry = Arc::new(dsh_core_tools::units::u022a::ToolRegistry::new());
+        let kept_runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hidden_runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let _kept = registry.register(counting_tool("kept_tool", kept_runs.clone())).unwrap();
+        let _hidden = registry.register(counting_tool("hidden_tool", hidden_runs.clone())).unwrap();
+        let _executor = dsh_core_tool_executor_native::units::u024a::apply(&registry, None).unwrap();
+        let bridge = Arc::new(HidingBridge { sent: Default::default() });
+        let resolver = super::CanonicalToolResolver {
+            agent: agent.clone(),
+            registry: registry.clone(),
+            bridge: Some(bridge.clone()),
+            mirror: Arc::default(),
+            preset_registry: None,
+            plan_mode: None,
+        };
+        let (_source, signal) = dsh_core_agent::CancelSource::new();
+        let route = ModelRoute {
+            provider: "fixture".into(),
+            model: "model".into(),
+            reasoning_effort: None,
+            max_tokens: None,
+        };
+        let step = resolver
+            .resolve(StepPosition { turn: 1, step: 1 }, &route, &signal)
+            .await
+            .unwrap_or_else(|failure| panic!("resolve failed: {failure:?}"));
+
+        // The plugin side saw every host tool, so a root can filter them.
+        let sent = bridge.sent.lock().unwrap().clone();
+        let mut sent_names: Vec<_> = sent[0].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap().to_owned()).collect();
+        sent_names.sort();
+        assert_eq!(sent_names, ["hidden_tool", "kept_tool"]);
+
+        let offered: Vec<_> = step.definitions().iter().map(|tool| tool.name.clone()).collect();
+        assert!(offered.contains(&"kept_tool".to_owned()), "{offered:?}");
+        assert!(!offered.contains(&"hidden_tool".to_owned()), "{offered:?}");
+
+        let call = |name: &str| ToolRequest {
+            id: dsh_core::ToolCallId::from(format!("call-{name}")),
+            name: name.into(),
+            arguments: "{}".into(),
+        };
+        let refused = step.execute(&call("hidden_tool"), &signal).await.unwrap();
+        assert!(matches!(refused, ToolOutcome::Failed(_)), "{refused:?}");
+        assert_eq!(hidden_runs.load(std::sync::atomic::Ordering::SeqCst), 0);
+        let allowed = step.execute(&call("kept_tool"), &signal).await.unwrap();
+        assert!(matches!(allowed, ToolOutcome::Success { .. }), "{allowed:?}");
+        assert_eq!(kept_runs.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// A restarted worker mirrors nothing, so its first pre-step must carry
+    /// the whole history; the old worker's cursor must never cut a suffix.
+    /// A Host context that changes after plugins assembled the prompt returns
+    /// with its new text, unless suppression had left it out.
+    #[test]
+    fn a_suppressed_host_context_does_not_return_when_it_changes() {
+        let context = |name: &str| JsPromptContext {
+            name: name.into(),
+            text: "old".into(),
+            interpolate: false,
+            required: false,
+        };
+        let mut capture = PromptCapture {
+            sections: Vec::new(),
+            contexts: vec![context("cwd"), context("policy")],
+            presented: Some(vec![context("cwd"), context("plugin")]),
+            runtime_context_suppressed: true,
+        };
+        let current = || {
+            ["cwd", "policy"]
+                .map(|name| RuntimeSnapshotSection { name: name.into(), text: "new".into() })
+                .to_vec()
+        };
+        let texts = |capture: &PromptCapture| {
+            let sections = capture.runtime(current());
+            sections.into_iter().map(|section| section.name + "=" + &section.text).collect::<Vec<_>>()
+        };
+        assert_eq!(texts(&capture), ["cwd=new", "plugin=old"]);
+        capture.runtime_context_suppressed = false;
+        assert_eq!(texts(&capture), ["cwd=new", "policy=new", "plugin=old"]);
+    }
+
+    #[test]
+    fn js_session_cursor_resends_the_whole_history_after_a_worker_restart() {
+        let cursor = JsSessionCursor::default();
+        assert_eq!(cursor.start(0, 9), 0);
+        cursor.sent(0, 4);
+        assert_eq!(cursor.start(0, 9), 4);
+        assert_eq!(cursor.start(0, 2), 2);
+        assert_eq!(cursor.start(1, 9), 0);
+        cursor.sent(1, 6);
+        assert_eq!(cursor.start(1, 9), 6);
+        cursor.sent(2, 0);
+        assert_eq!(cursor.start(2, 9), 0);
     }
 
     #[test]

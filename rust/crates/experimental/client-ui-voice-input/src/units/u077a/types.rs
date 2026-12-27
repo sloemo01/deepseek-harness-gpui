@@ -123,6 +123,7 @@ impl SpeechDownloadFailureReason {
 #[serde(rename_all = "lowercase")]
 pub enum SpeechPreparationPhase {
     Unprepared,
+    Unavailable,
     Ready,
     Standby,
     Cancelled,
@@ -134,6 +135,13 @@ pub enum SpeechPreparationPhase {
     Failed,
 }
 
+/// A provider the user can unlock without installing resources.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SpeechUnavailableReason {
+    SignInRequired,
+}
+
 /// Host-owned preparation state. This struct preserves the TypeScript union's
 /// intersection wire shape: `phase` is always present while union-member and
 /// metadata fields appear only for the states that own them.
@@ -141,6 +149,8 @@ pub enum SpeechPreparationPhase {
 #[serde(rename_all = "camelCase")]
 pub struct SpeechPreparationState {
     pub phase: SpeechPreparationPhase,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<SpeechUnavailableReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -169,6 +179,8 @@ impl SpeechPreparationState {
     pub fn simple(phase: SpeechPreparationPhase) -> Self {
         Self {
             phase,
+            reason: (phase == SpeechPreparationPhase::Unavailable)
+                .then_some(SpeechUnavailableReason::SignInRequired),
             ..Self::default()
         }
     }
@@ -268,10 +280,23 @@ pub struct SpeechProviderView {
     pub preparation: SpeechPreparationState,
 }
 
+/// Older catalogs had only a resolved id. Keep it explicit rather than
+/// changing where audio may be sent after an upgrade.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpeechSelectionMode {
+    Auto,
+    #[default]
+    Explicit,
+}
+
 /// Host-persisted default selection captured when a recording starts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeechSelection {
+    #[serde(default)]
+    pub mode: SpeechSelectionMode,
+    /// The actual provider, even when the preference is automatic.
     pub provider_id: SpeechProviderId,
     pub language: String,
 }
@@ -305,6 +330,23 @@ pub struct SpeechCatalog {
 }
 
 impl SpeechCatalog {
+    pub fn local_provider(&self) -> Option<&SpeechProviderView> {
+        self.providers.iter().find(|p| p.location == SpeechProviderLocation::HostLocal)
+    }
+
+    /// Automatic selection is resolved by the Host, not the client. Order
+    /// cards cloud-first without changing the order in the provider menu.
+    pub fn preparation_providers(&self) -> Vec<&SpeechProviderView> {
+        match self.selection.mode {
+            SpeechSelectionMode::Explicit => self.selected_provider().into_iter().collect(),
+            SpeechSelectionMode::Auto => {
+                let mut providers = self.providers.iter().collect::<Vec<_>>();
+                providers.sort_by_key(|p| p.location != SpeechProviderLocation::Cloud);
+                providers
+            }
+        }
+    }
+
     pub fn selected_provider(&self) -> Option<&SpeechProviderView> {
         self.providers
             .iter()
@@ -396,6 +438,7 @@ mod tests {
                 },
             }],
             selection: SpeechSelection {
+                mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                 provider_id: SpeechProviderId::from("local"),
                 language: "auto".into(),
             },

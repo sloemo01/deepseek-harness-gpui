@@ -451,7 +451,7 @@ impl DocumentPreview {
         let mut out = String::new();
         fn walk(node: &MarkdownNode, out: &mut String) {
             match &node.kind {
-                MarkdownKind::Text(text) => out.push_str(text),
+                MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.push_str(text),
                 MarkdownKind::InlineCode(code) => {
                     out.push('`');
                     out.push_str(code);

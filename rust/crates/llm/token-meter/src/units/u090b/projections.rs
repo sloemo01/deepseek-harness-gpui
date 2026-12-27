@@ -37,7 +37,8 @@ fn decode_result<T: DeserializeOwned>(value: Value, what: &str) -> Result<T, Str
 }
 
 /// Token-usage projection fold: replace samples inside one attempt and close
-/// the replacement slot when `llm/retry-started` opens another billed attempt.
+/// the replacement slot when `llm/retry-started` opens another billed attempt
+/// or an attempt that finished is logged.
 pub fn apply_token_usage_projection(
     state: &TokenUsageState,
     event: &TokenMeterEvent,

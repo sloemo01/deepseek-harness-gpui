@@ -222,6 +222,12 @@ pub fn usable_probe_key(raw: &str) -> Result<String, LlmError> {
             "INVALID_CREDENTIAL",
         ));
     }
+    if super::login::is_claude_sign_in(value) {
+        return Err(LlmError::new(
+            "Claude sign-in tokens are not supported here; use an API key",
+            "INVALID_CREDENTIAL",
+        ));
+    }
     Ok(value.to_owned())
 }
 
@@ -236,6 +242,12 @@ pub type ApiKeyResolver = Arc<
 pub struct StoredModelDiscoveryProfile {
     pub headers: Option<IndexMap<String, String>>,
     pub resolve_api_key: Option<ApiKeyResolver>,
+}
+
+fn invalid_header(url: &str, error: impl std::fmt::Display) -> LlmError {
+    let mut failure = LlmError::new(format!("could not reach {url}"), "DISCOVERY_FAILED");
+    failure.cause = Some(error.to_string());
+    failure
 }
 
 async fn read_bounded_response(response: reqwest::Response, url: &str) -> Result<String, LlmError> {
@@ -372,31 +384,63 @@ pub async fn discover_models_with_catalog(
     };
     let api_key = supplied.as_deref().map(usable_probe_key).transpose()?;
     let client = reqwest::Client::new();
-    let mut builder = client.get(&url).header("accept", "application/json");
-    if let Some(headers) = stored_profile
+    let mut headers = reqwest::header::HeaderMap::new();
+    if let Some(stored_headers) = stored_profile
         .as_ref()
         .and_then(|profile| profile.headers.as_ref())
     {
-        for (name, value) in headers {
-            builder = builder.header(name, value);
+        for (name, value) in stored_headers {
+            let name = reqwest::header::HeaderName::try_from(name.as_str())
+                .map_err(|error| invalid_header(&url, error))?;
+            let value = reqwest::header::HeaderValue::try_from(value.as_str())
+                .map_err(|error| invalid_header(&url, error))?;
+            headers.insert(name, value);
         }
     }
+    headers.insert(
+        reqwest::header::ACCEPT,
+        reqwest::header::HeaderValue::from_static("application/json"),
+    );
     if api == "anthropic-messages" {
-        builder = builder.header("anthropic-version", ANTHROPIC_VERSION);
+        headers.insert(
+            reqwest::header::HeaderName::from_static("anthropic-version"),
+            reqwest::header::HeaderValue::from_static(ANTHROPIC_VERSION),
+        );
         if let Some(key) = &api_key {
-            builder = builder.header("x-api-key", key);
+            headers.insert(
+                reqwest::header::HeaderName::from_static("x-api-key"),
+                reqwest::header::HeaderValue::from_str(key)
+                    .map_err(|error| invalid_header(&url, error))?,
+            );
         }
     } else if api == "google-generative-ai" {
         if let Some(key) = &api_key {
-            builder = builder.header("x-goog-api-key", key);
+            headers.insert(
+                reqwest::header::HeaderName::from_static("x-goog-api-key"),
+                reqwest::header::HeaderValue::from_str(key)
+                    .map_err(|error| invalid_header(&url, error))?,
+            );
         }
     } else if let Some(key) = &api_key {
-        builder = builder.header("authorization", format!("Bearer {key}"));
+        headers.insert(
+            reqwest::header::AUTHORIZATION,
+            reqwest::header::HeaderValue::from_str(&format!("Bearer {key}"))
+                .map_err(|error| invalid_header(&url, error))?,
+        );
     }
-    builder = builder.header(
-        "user-agent",
-        attribution_user_agent(&AttributionIdentity::default()),
+    headers.insert(
+        reqwest::header::USER_AGENT,
+        reqwest::header::HeaderValue::from_str(&attribution_user_agent(
+            &AttributionIdentity::default(),
+        ))
+        .map_err(|error| {
+            LlmError::new(
+                format!("could not reach {url}: {error}"),
+                "DISCOVERY_FAILED",
+            )
+        })?,
     );
+    let builder = client.get(&url).headers(headers);
     let send = builder.send();
     let response = if let Some(signal) = request.signal.clone() {
         tokio::select! {
@@ -477,6 +521,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_claude_sign_in_token_is_no_key_to_test_a_connection_with() {
+        assert_eq!(usable_probe_key(" sk-ant-api03-x ").unwrap(), "sk-ant-api03-x");
+        assert_eq!(usable_probe_key("sk-ant-oat01-x").unwrap_err().failure.code, "INVALID_CREDENTIAL");
+    }
+
+    /// The first request for more than `/` and its head. Other programs on the
+    /// machine look at new local ports, with a `GET /` or without a word.
+    async fn next_request(listener: &tokio::net::TcpListener) -> (tokio::net::TcpStream, String) {
+        use tokio::io::AsyncReadExt;
+        loop {
+            let (mut socket, _) = listener.accept().await.expect("accept request");
+            let mut head = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            while !head.windows(4).any(|end| end == b"\r\n\r\n") {
+                match socket.read(&mut chunk).await {
+                    Ok(read) if read > 0 => head.extend_from_slice(&chunk[..read]),
+                    _ => break,
+                }
+            }
+            if !head.is_empty() && !head.starts_with(b"GET / ") {
+                return (socket, String::from_utf8(head).expect("a text head"));
+            }
+        }
+    }
+
+    #[test]
     fn listing_url_preserves_gateway_paths_and_normalizes_anthropic_v1() {
         assert_eq!(
             listing_url("https://g.example/openai/v1/", "openai-completions"),
@@ -521,6 +591,62 @@ mod tests {
         assert!(usable_probe_key("bad\nkey").is_err());
     }
 
+    #[tokio::test]
+    async fn generated_headers_replace_stored_header_values() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind listing server");
+        let address = listener.local_addr().expect("server address");
+        let server = tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            let (mut socket, request) = next_request(&listener).await;
+            let body = br#"{"data":[{"id":"listed"}]}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            );
+            socket
+                .write_all(response.as_bytes())
+                .await
+                .expect("write response head");
+            socket.write_all(body).await.expect("write response body");
+            request
+        });
+        let mut stored_headers = IndexMap::new();
+        stored_headers.insert("Accept".to_owned(), "text/plain".to_owned());
+        stored_headers.insert("User-Agent".to_owned(), "deployment-owned".to_owned());
+        stored_headers.insert(
+            "Authorization".to_owned(),
+            "Bearer deployment-key".to_owned(),
+        );
+        stored_headers.insert("X-Company-Code".to_owned(), "private-tenant".to_owned());
+        let models = discover_models_with_catalog(
+            LlmModelDiscoveryOperation {
+                provider: Some("acme-gateway".into()),
+                base_url: Some(format!("http://{address}")),
+                api: Some("openai-completions".into()),
+                api_key: Some("typed-key".into()),
+                signal: None,
+            },
+            Some(StoredModelDiscoveryProfile {
+                headers: Some(stored_headers),
+                resolve_api_key: None,
+            }),
+            None,
+        )
+        .await
+        .expect("endpoint listing succeeds");
+        assert_eq!(models[0].id, "listed");
+        let request = server.await.expect("server joins").to_lowercase();
+        assert_eq!(request.matches("accept:").count(), 1);
+        assert!(request.contains("accept: application/json"));
+        assert_eq!(request.matches("user-agent:").count(), 1);
+        assert!(!request.contains("deployment-owned"));
+        assert_eq!(request.matches("authorization:").count(), 1);
+        assert!(request.contains("authorization: bearer typed-key"));
+        assert!(request.contains("x-company-code: private-tenant"));
+    }
+
     fn gmi_catalog() -> Vec<PiModel> {
         crate::units::u084a::model::catalog_provider("gmi-cloud")
             .expect("GMI Cloud is installed")
@@ -551,25 +677,18 @@ mod tests {
 
     #[tokio::test]
     async fn gmi_cloud_with_a_key_lists_what_its_endpoint_serves() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}/v1", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut seen = Vec::new();
-            let mut chunk = [0_u8; 1024];
-            while !seen.windows(4).any(|end| end == b"\r\n\r\n") {
-                let read = socket.read(&mut chunk).await.unwrap();
-                assert!(read > 0, "the request ended early");
-                seen.extend_from_slice(&chunk[..read]);
-            }
+            let (mut socket, request) = next_request(&listener).await;
             let body = r#"{"data":[{"id":"moonshotai/kimi-k3"},{"id":"new/model","context_length":4096}]}"#;
             let answer = format!(
                 "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                 body.len()
             );
             socket.write_all(answer.as_bytes()).await.unwrap();
-            String::from_utf8(seen).unwrap().to_ascii_lowercase()
+            request.to_ascii_lowercase()
         });
         let models = discover_models_with_catalog(
             gmi_request(Some(base), Some("test-key")),

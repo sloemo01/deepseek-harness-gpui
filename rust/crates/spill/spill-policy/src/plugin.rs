@@ -1,24 +1,33 @@
-//! The `spill-policy` plugin: token-budgeted retention of PTC dispatch log copies.
+//! The `spill-policy` plugin: token-budgeted retention of tool results.
 //!
-//! Registers a `tools/ptc-dispatch-log` listener (first in the chain) that
-//! replaces an oversized settled sub-call result in the DURABLE
-//! `tool/ptc-dispatch` copy with a head/tail preview and a locator for the full
-//! text, like `packages/spill/spill-policy`. The program already received the
-//! complete value, so only the logged event changes. A missing recovery store or
-//! image pricing keeps the original content and logs the reason.
+//! An oversized result is replaced with a head/tail preview and a locator for
+//! the full text, like `packages/spill/spill-policy`, in two places:
+//!
+//! - `tools/post-execute`, for what the model receives. `read` results, blocked
+//!   results and replaced values pass through, and so do text-only results of
+//!   calls inside a program, which gets complete values.
+//! - `tools/ptc-dispatch-log`, for the DURABLE `tool/ptc-dispatch` copy of such
+//!   a call. The program already received the complete value.
+//!
+//! Both listeners are first in their chain. A missing recovery store or image
+//! pricing keeps the original content and logs the reason.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use async_trait::async_trait;
 use dsh_attachment_attachment::units::u009a::types::ImageAttachmentRef;
 use dsh_cordis::{Context, Plugin, WeakServices};
-use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 use dsh_core_tool_executor_ptc::dispatch_log::{
     PtcDispatchLog, PtcDispatchLogHooks, PtcDispatchLogOutput, PtcDispatchLogRegistration,
 };
-use dsh_core_tools::units::u022a::TOOL_REGISTRATION_SCOPE_SERVICE;
-use dsh_core_tools::units::u022b::{BoxFuture, ContentBlock, Next, WaterfallListener};
+use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
+use dsh_core_tools::units::u022b::{
+    BoxFuture, ContentBlock, Next, PostExecuteInput, PostExecuteListener,
+    PostExecuteOutput, PostToolDecision, ToolRunContext, UserMessage, WaterfallListener,
+};
+use dsh_llm_llm::units::u085b::MessageSource;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_llm_token_meter::units::u090b::estimate::estimate_content;
 use dsh_spill_spill::units::u029b::{
@@ -46,7 +55,7 @@ pub struct SpillPolicyConfig {
     pub max_inline_tokens: Option<u64>,
 }
 
-/// Retains oversized PTC dispatch log copies under [`SpillPolicyConfig::max_inline_tokens`].
+/// Retains oversized tool results and PTC dispatch log copies under [`SpillPolicyConfig::max_inline_tokens`].
 pub struct SpillPolicyPlugin {
     max_inline_tokens: Option<u64>,
     image_paths: ImagePathsFactory,
@@ -81,32 +90,108 @@ impl Plugin for SpillPolicyPlugin {
         };
         let scope = ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE).as_deref().copied();
         let services = ctx.weak_services();
-        let listener = Arc::new(DispatchLogRetention {
+        let retention = Arc::new(Retention {
             max_tokens,
             image_paths: (self.image_paths)(services.clone()),
             services,
         });
+        let attached: Arc<Mutex<Vec<(Weak<ToolRegistry>, Arc<PostExecuteListener>)>>> = Arc::default();
+        ctx.on_service::<ToolRegistry>("tools", {
+            let (retention, attached) = (retention.clone(), attached.clone());
+            move |tools| {
+                let listener: Arc<PostExecuteListener> = Arc::new(ResultRetention {
+                    retention: retention.clone(),
+                    graph: tools.scope_graph(),
+                    scope,
+                });
+                tools.prepend_post_execute_listener(listener.clone());
+                attached.lock().expect("spill-policy listeners poisoned").push((Arc::downgrade(&tools), listener));
+            }
+        })?;
         // The dispatch log exists only where a PTC executor is mounted, in either mount order.
         let registrations: Arc<Mutex<Vec<PtcDispatchLogRegistration>>> = Arc::default();
         let bound = registrations.clone();
         ctx.on_service::<PtcDispatchLogHooks>("ptcDispatchLog", move |hooks| {
-            let registration = hooks.register(scope, listener.clone(), true);
+            let registration = hooks.register(scope, retention.clone(), true);
             bound.lock().expect("spill-policy registrations poisoned").push(registration);
         })?;
         ctx.effect(move || async move {
             registrations.lock().expect("spill-policy registrations poisoned").clear();
+            for (tools, listener) in attached.lock().expect("spill-policy listeners poisoned").drain(..) {
+                if let Some(tools) = tools.upgrade() {
+                    tools.remove_post_execute_listener(&listener);
+                }
+            }
         })?;
         Ok(())
     }
 }
 
-struct DispatchLogRetention {
+/// Copy of one result to bound, and whom its full text belongs to.
+struct Bounded<'a> {
+    exec: &'a ToolRunContext,
+    name: &'a str,
+    call_id: &'a str,
+    label: &'static str,
+    content: &'a [ContentBlock],
+}
+
+struct ResultRetention {
+    retention: Arc<Retention>,
+    graph: ScopeGraph,
+    scope: Option<ScopeKey>,
+}
+
+impl WaterfallListener<PostExecuteInput, PostExecuteOutput> for ResultRetention {
+    fn call<'a>(
+        &'a self,
+        input: &'a PostExecuteInput,
+        next: Next<'a, PostExecuteOutput>,
+    ) -> BoxFuture<'a, PostExecuteOutput> {
+        Box::pin(async move {
+            let decision = next.run().await?;
+            let exec = &input.exec;
+            let agent = exec.agent.as_ref().map(|agent| agent.scope_key());
+            if exec.name == "read" || !self.graph.scope_target(agent).admits_listener(self.scope) {
+                return Ok(decision);
+            }
+            let PostToolDecision::Accept { content, value: None, additional_contexts } = decision else {
+                return Ok(decision);
+            };
+            let shown = content.as_deref().unwrap_or(&input.result.content);
+            let has_images = |blocks: &[ContentBlock]| blocks.iter().any(|block| block.as_image().is_some());
+            let (nested, images) = (exec.parent.is_some(), has_images(shown));
+            let retained = if nested && !images {
+                None
+            } else {
+                let label = if nested { "dispatch" } else { "result" };
+                let copy = Bounded { exec, name: &exec.name, call_id: &exec.call_id, label, content: shown };
+                self.retention.bound_or_keep(copy).await
+            };
+            let Some(retained) = retained else {
+                return Ok(PostToolDecision::Accept { content, value: None, additional_contexts });
+            };
+            let mut additional_contexts = additional_contexts;
+            // The executor forwards a nested result only for its images, so without any the model would see nothing.
+            if nested && !input.result.is_error && !has_images(&retained) {
+                additional_contexts.push(UserMessage::new(
+                    format!("spill-policy-{}", exec.call_id),
+                    retained.clone(),
+                    MessageSource::Other(dsh_prelude::serde_json::json!({"kind": "ptc-mode"})),
+                ));
+            }
+            Ok(PostToolDecision::Accept { content: Some(retained), value: None, additional_contexts })
+        })
+    }
+}
+
+struct Retention {
     max_tokens: u64,
     image_paths: ImagePaths,
     services: WeakServices,
 }
 
-impl WaterfallListener<PtcDispatchLog, PtcDispatchLogOutput> for DispatchLogRetention {
+impl WaterfallListener<PtcDispatchLog, PtcDispatchLogOutput> for Retention {
     fn call<'a>(
         &'a self,
         dispatch: &'a PtcDispatchLog,
@@ -114,14 +199,14 @@ impl WaterfallListener<PtcDispatchLog, PtcDispatchLogOutput> for DispatchLogRete
     ) -> BoxFuture<'a, PtcDispatchLogOutput> {
         Box::pin(async move {
             let content = next.run().await?;
-            match self.bound(dispatch, &content).await {
-                Ok(Some(retained)) => Ok(retained),
-                Ok(None) => Ok(content),
-                Err(error) => {
-                    tracing::warn!("spill-policy: {error}; keeping the inline content");
-                    Ok(content)
-                }
-            }
+            let copy = Bounded {
+                exec: &dispatch.exec,
+                name: &dispatch.name,
+                call_id: &dispatch.sub_call_id,
+                label: "dispatch",
+                content: &content,
+            };
+            Ok(self.bound_or_keep(copy).await.unwrap_or(content))
         })
     }
 }
@@ -132,19 +217,24 @@ fn text_price(text: &str) -> usize {
     estimate_content(&[ContentBlock::text_block(text)]) as usize
 }
 
-impl DispatchLogRetention {
-    /// The bounded replacement, or `None` when `content` fits or is not retainable.
-    async fn bound(
-        &self,
-        dispatch: &PtcDispatchLog,
-        content: &[ContentBlock],
-    ) -> Result<Option<Vec<ContentBlock>>, String> {
+impl Retention {
+    /// The bounded replacement, or `None` to keep the content, also when it could not be saved.
+    async fn bound_or_keep(&self, copy: Bounded<'_>) -> Option<Vec<ContentBlock>> {
+        self.bound(copy).await.unwrap_or_else(|error| {
+            tracing::warn!("spill-policy: {error}; keeping the inline content");
+            None
+        })
+    }
+
+    /// The bounded replacement, or `None` when the content fits or is not retainable.
+    async fn bound(&self, copy: Bounded<'_>) -> Result<Option<Vec<ContentBlock>>, String> {
+        let Bounded { exec, name, call_id, label, content } = copy;
         let Some(blocks) = retainable(content) else {
             return Ok(None);
         };
         let images: Vec<&ContentBlock> =
             content.iter().filter(|block| block.as_image().is_some()).collect();
-        let costs = self.image_costs(dispatch, content)?;
+        let costs = self.image_costs(exec, content)?;
         let price = |block: &RetainableBlock| match block {
             RetainableBlock::Text { text } => text_price(text),
             RetainableBlock::Image { attachment } => {
@@ -155,11 +245,10 @@ impl DispatchLogRetention {
         if blocks.iter().map(&price).sum::<usize>() <= max {
             return Ok(None);
         }
-        let agent = dispatch
-            .exec
+        let agent = exec
             .agent
             .as_ref()
-            .ok_or_else(|| format!("no session owner for {} dispatch", dispatch.name))?;
+            .ok_or_else(|| format!("no session owner for {name} {label}"))?;
         let owner = agent.session().id().to_string();
         let store = self
             .services
@@ -171,11 +260,11 @@ impl DispatchLogRetention {
             .save_text(SaveTextSpill {
                 owner: SpillOwner { session_id: SessionId::new_unchecked(owner) },
                 source: SpillSource::Tool {
-                    tool_name: dispatch.name.clone(),
-                    call_id: ToolCallId::new_unchecked(dispatch.sub_call_id.clone()),
-                    label: "dispatch".into(),
+                    tool_name: name.into(),
+                    call_id: ToolCallId::new_unchecked(call_id.to_owned()),
+                    label: label.into(),
                 },
-                suggested_name: format!("{}.txt", dispatch.name),
+                suggested_name: format!("{name}.txt"),
                 content: full_text,
             })
             .await
@@ -193,7 +282,7 @@ impl DispatchLogRetention {
         let worst = notice(total_bytes, images.len());
         let reserved = text_price(GAP) + text_price(&format!("\n\n{worst}"));
         if text_price(&worst) > max {
-            return Err(format!("spill notice for {} exceeds maxInlineTokens", dispatch.name));
+            return Err(format!("spill notice for {name} exceeds maxInlineTokens"));
         }
         let retained = retain_content(&blocks, max.saturating_sub(reserved), &price);
         let footer = notice(retained.omitted_bytes, retained.omitted_images);
@@ -227,7 +316,7 @@ impl DispatchLogRetention {
     /// Token price per image attachment id, from the session route's provider pricing.
     fn image_costs(
         &self,
-        dispatch: &PtcDispatchLog,
+        exec: &ToolRunContext,
         content: &[ContentBlock],
     ) -> Result<HashMap<String, usize>, String> {
         let images: Vec<ContentBlock> =
@@ -235,7 +324,7 @@ impl DispatchLogRetention {
         if images.is_empty() {
             return Ok(HashMap::new());
         }
-        let agent = dispatch.exec.agent.as_ref();
+        let agent = exec.agent.as_ref();
         let routed = agent.and_then(|agent| agent.request_header_config());
         let options = agent.map(|agent| agent.options());
         let field = |key: &str, fallback: Option<String>| {
@@ -545,6 +634,102 @@ mod tests {
         assert!(hooks.has_listeners());
         runtime.shutdown().await;
         assert!(!hooks.has_listeners());
+    }
+
+    struct Tools(Arc<ToolRegistry>, Option<Arc<MemoryStore>>);
+
+    #[async_trait]
+    impl Plugin for Tools {
+        fn name(&self) -> &'static str {
+            "tools-provider"
+        }
+        async fn apply(&self, ctx: &Context) -> dsh_prelude::anyhow::Result<()> {
+            ctx.provide("tools", self.0.clone())?;
+            if let Some(store) = &self.1 {
+                ctx.provide(SPILL_STORE_SERVICE_KEY, Arc::new(SpillStoreProvider(store.clone())))?;
+            }
+            Ok(())
+        }
+    }
+
+    fn long_tool(name: &str, text: String) -> DefineToolOptions {
+        DefineToolOptions {
+            name: name.into(),
+            description: name.into(),
+            parameters: dsh_prelude::serde_json::json!({}),
+            output_schema: dsh_prelude::serde_json::json!({"type": "object", "additionalProperties": true}),
+            render: Arc::new(move |_, _| Ok(vec![ContentBlock::text_block(text.clone())])),
+            presentation_meta: None,
+            defer_loading: None,
+            timeout_ms: None,
+            is_concurrency_safe: None,
+            execute: Arc::new(|args, _| Box::pin(async move { Ok(args) })),
+            project_content: None,
+            finalize_content: None,
+            present_call: None,
+            present_result: None,
+        }
+    }
+
+    /// What the model gets from `tool`, called by the agent itself or by a program of it.
+    async fn result_of(registry: &ToolRegistry, agent: &Arc<Agent>, tool: &str, nested: bool) -> String {
+        let mut input = ToolExecutionInput::root("call-9", tool, dsh_prelude::serde_json::json!({}), ToolSignal::new());
+        input.agent = Some(agent.clone());
+        input.tool_set = Some(registry.resolve_for_agent(agent));
+        if nested {
+            input.parent = Some(run_context(agent).await.token);
+        }
+        let result = registry.execute_input(input).await;
+        assert!(!result.is_error, "{:?}", result.error);
+        text(&result.content)
+    }
+
+    #[tokio::test]
+    async fn the_model_gets_a_preview_of_an_oversized_result_and_the_place_of_the_rest() {
+        let store = Arc::new(MemoryStore::default());
+        let registry = Arc::new(ToolRegistry::new());
+        let body = "x".repeat(4000);
+        let _tools: Vec<_> = [("lookup", body.clone()), ("read", body.clone()), ("small", "short".into())]
+            .map(|(name, text)| registry.register(Arc::new(define_tool(long_tool(name, text)).unwrap())).unwrap())
+            .into();
+        let mut runtime = Runtime::new();
+        let config = SpillPolicyConfig { max_inline_tokens: Some(120) };
+        runtime.mount(&SpillPolicyPlugin::new(config, no_images()).unwrap()).await.unwrap();
+        runtime.mount(&Tools(registry.clone(), Some(store.clone()))).await.unwrap();
+        let agent = agent();
+
+        let shown = result_of(&registry, &agent, "lookup", false).await;
+        assert!(shown.starts_with("xxx") && shown.contains("[...]"), "{shown}");
+        assert!(shown.ends_with("stored at: /spill/echo.txt. Use read with offset/limit.)"), "{shown}");
+        {
+            let saved = store.saved.lock().unwrap();
+            assert_eq!((saved.len(), saved[0].content.as_str()), (1, body.as_str()));
+            assert_eq!(saved[0].suggested_name, "lookup.txt");
+            let SpillSource::Tool { call_id, label, .. } = &saved[0].source else { panic!("a tool's text") };
+            assert_eq!((call_id.as_str(), label.as_str()), ("call-9", "result"));
+        }
+        // Reading the saved text must not save it again, a program gets everything, and short results stay.
+        assert_eq!(result_of(&registry, &agent, "read", false).await, body);
+        assert_eq!(result_of(&registry, &agent, "lookup", true).await, body);
+        assert_eq!(result_of(&registry, &agent, "small", false).await, "short");
+        assert_eq!(store.saved.lock().unwrap().len(), 1);
+
+        runtime.shutdown().await;
+        assert_eq!(result_of(&registry, &agent, "lookup", false).await, body, "gone with the plugin");
+    }
+
+    #[tokio::test]
+    async fn the_model_gets_the_whole_result_when_the_rest_cannot_be_saved() {
+        let registry = Arc::new(ToolRegistry::new());
+        let body = "y".repeat(4000);
+        let _tool = registry.register(Arc::new(define_tool(long_tool("lookup", body.clone())).unwrap())).unwrap();
+        let mut runtime = Runtime::new();
+        let config = SpillPolicyConfig { max_inline_tokens: Some(120) };
+        runtime.mount(&SpillPolicyPlugin::new(config, no_images()).unwrap()).await.unwrap();
+        let store = Arc::new(MemoryStore { fail: true, ..Default::default() });
+        runtime.mount(&Tools(registry.clone(), Some(store))).await.unwrap();
+        assert_eq!(result_of(&registry, &agent(), "lookup", false).await, body);
+        runtime.shutdown().await;
     }
 
     #[test]

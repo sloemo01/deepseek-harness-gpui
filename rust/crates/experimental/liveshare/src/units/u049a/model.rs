@@ -13,6 +13,7 @@ use super::liveshare_t;
 pub const OWNER_ROUTES: OwnerRoutes = OwnerRoutes {
     owner_login_cancel: "api/liveshare.ownerLoginCancel",
     owner_login_redeem: "api/liveshare.ownerLoginRedeem",
+    owner_login_status: "api/liveshare.ownerLoginStatus",
     owner_login_start: "api/liveshare.ownerLoginStart",
 };
 
@@ -20,6 +21,7 @@ pub const OWNER_ROUTES: OwnerRoutes = OwnerRoutes {
 pub struct OwnerRoutes {
     pub owner_login_cancel: &'static str,
     pub owner_login_redeem: &'static str,
+    pub owner_login_status: &'static str,
     pub owner_login_start: &'static str,
 }
 

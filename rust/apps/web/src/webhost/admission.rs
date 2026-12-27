@@ -57,7 +57,7 @@ fn fence_request(method: &Method, target: &str, headers: &HeaderMap) -> TrustFen
     }
 }
 
-fn auth_request(method: &Method, target: &str, headers: &HeaderMap) -> ConnectionIndexRequest {
+pub(super) fn auth_request(method: &Method, target: &str, headers: &HeaderMap) -> ConnectionIndexRequest {
     ConnectionIndexRequest {
         headers: request_headers(headers),
         signal_aborted: false,
@@ -93,9 +93,32 @@ pub struct AdmissionController {
     bind_host: String,
     browser: AdmittedPeer,
     api_peers: Mutex<HashMap<String, Arc<ApiPeerBinding>>>,
+    logins: std::sync::OnceLock<Arc<dsh_client_connection::ConnectionAuthentication>>,
 }
 
 impl AdmissionController {
+    /// Also accept the profile's login methods, which plugins extend.
+    pub fn accept_logins(&self, logins: Arc<dsh_client_connection::ConnectionAuthentication>) {
+        let _ = self.logins.set(logins);
+    }
+
+    /// The Peer a login method names for this request. A failing method
+    /// admits nothing.
+    fn login_peer(&self, method: &Method, target: &str, headers: &HeaderMap) -> Option<AdmittedPeer> {
+        let request = fence_request(method, target, headers);
+        let dsh_client_connection::HostPeerAdmission::Peer(peer) = self.logins.get()?.authenticate(&request) else {
+            return None;
+        };
+        let web = peer.web_peer();
+        let mut gateway = self.browser.gateway.clone();
+        gateway.id = web.id.clone();
+        gateway.principal = serde_json::from_value(peer.principal().clone()).ok()?;
+        if peer.interactions() != dsh_client_connection::units::u139b::ConnectionInteractions::Answer {
+            gateway.interactions = dsh_api_gateway::units::u001::types::Interactions::None;
+        }
+        Some(AdmittedPeer { gateway, web, api: None })
+    }
+
     pub async fn create(
         config: &WebHostConfig,
         process_owner: &ProcessOwner,
@@ -115,6 +138,7 @@ impl AdmissionController {
         let web = WebPeer {
             id: gateway.id.clone(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: Some("owner".to_owned()),
         };
         Arc::new(Self {
             runtime: tokio::sync::Mutex::new(runtime),
@@ -127,6 +151,7 @@ impl AdmissionController {
                 api: None,
             },
             api_peers: Mutex::new(HashMap::new()),
+            logins: std::sync::OnceLock::new(),
         })
     }
 
@@ -209,7 +234,7 @@ impl AdmissionController {
                     None => Err(unauthorized()),
                 }
             }
-            None => Err(unauthorized()),
+            None => self.login_peer(method, target, headers).ok_or_else(unauthorized),
         }
     }
 
@@ -348,6 +373,7 @@ pub async fn handle_connect(
             let web = WebPeer {
                 id: id.clone(),
                 signal: tokio_util::sync::CancellationToken::new(),
+                principal_kind: Some("owner".to_owned()),
             };
             let handle = Arc::new(ApiPeerHandle::new(PeerId::new(id.clone()), interactions));
             let binding = Arc::new(ApiPeerBinding {

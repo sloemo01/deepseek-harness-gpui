@@ -10,7 +10,8 @@ pub mod types;
 pub use fence::action_card_fences;
 pub use projection::{ActionCardState, CardContentBlock, CardSessionEvent, apply, fold};
 pub use service::{
-    ActionCardKind, ActionCards, CardAgent, FiberSnapshot, is_plugin_stopping, status_notice,
+    ActionCardKind, ActionCardRegistration, ActionCards, CardAgent, FiberSnapshot,
+    is_plugin_stopping, status_notice,
 };
 pub use types::{
     ACTION_CARD_FENCE_LANGUAGE, ActionCardDecision, ActionCardFields, ActionCardId,

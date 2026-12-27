@@ -367,7 +367,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "en",
         "taskControlsHint",
-        "Posts a request to the conversation; the agent handles it after its current step. To stop right away, use the Stop button on the composer.",
+        "Handled after the current step.",
     ),
     ("en", "pausePending", "Pause requested"),
     ("en", "resumePending", "Continue requested"),
@@ -376,7 +376,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "en",
         "controlWaitingHint",
-        "Request saved. Awaiting a recorded plan update.",
+        "Awaiting plan update.",
     ),
     (
         "en",
@@ -738,13 +738,13 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "zh",
         "taskControlsHint",
-        "会在对话里发一条请求，智能体做完手头这一步后处理。要马上停下，请用输入框上的停止按钮",
+        "智能体完成当前步骤后处理",
     ),
     ("zh", "pausePending", "等待暂停确认"),
     ("zh", "resumePending", "等待继续确认"),
     ("zh", "retryPause", "再次请求暂停"),
     ("zh", "retryResume", "再次请求继续"),
-    ("zh", "controlWaitingHint", "请求已发出，等智能体处理"),
+    ("zh", "controlWaitingHint", "等待计划更新"),
     (
         "zh",
         "controlUnconfirmedHint",
@@ -1161,7 +1161,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "ja",
         "taskControlsHint",
-        "安全な区切りで計画の変更を依頼します。実行の停止には Harness の停止を使います。",
+        "現在のステップの後に反映されます。",
     ),
     ("ja", "pausePending", "一時停止の確認待ち"),
     ("ja", "resumePending", "続行の確認待ち"),
@@ -1170,7 +1170,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "ja",
         "controlWaitingHint",
-        "依頼を保存しました。計画の更新を待っています。",
+        "計画の更新を待っています。",
     ),
     (
         "ja",
@@ -1616,7 +1616,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "es",
         "taskControlsHint",
-        "Solicita cambiar el plan en un punto seguro. Usa Detener en Harness para detener la sesión.",
+        "Se aplica tras el paso actual.",
     ),
     ("es", "pausePending", "Pausa solicitada"),
     ("es", "resumePending", "Continuación solicitada"),
@@ -1625,7 +1625,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "es",
         "controlWaitingHint",
-        "Solicitud guardada. Esperando un cambio registrado en el plan.",
+        "Esperando actualización del plan.",
     ),
     (
         "es",
@@ -2087,7 +2087,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "fr",
         "taskControlsHint",
-        "Demande un changement du plan à un point sûr. Utilisez Arrêter dans Harness pour arrêter la session.",
+        "Pris en compte après l’étape en cours.",
     ),
     ("fr", "pausePending", "Pause demandée"),
     ("fr", "resumePending", "Reprise demandée"),
@@ -2096,7 +2096,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "fr",
         "controlWaitingHint",
-        "Demande enregistrée. En attente de mise à jour du plan.",
+        "En attente de mise à jour du plan.",
     ),
     (
         "fr",
@@ -2550,7 +2550,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "de",
         "taskControlsHint",
-        "Fordert eine Planänderung an einem sicheren Punkt an. Mit Stopp in Harness beenden Sie die Sitzungsausführung.",
+        "Wird nach dem aktuellen Schritt ausgeführt.",
     ),
     ("de", "pausePending", "Pause angefragt"),
     ("de", "resumePending", "Fortsetzen angefragt"),
@@ -2559,7 +2559,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "de",
         "controlWaitingHint",
-        "Anfrage gespeichert. Planänderung wird noch erwartet.",
+        "Warte auf Planaktualisierung.",
     ),
     (
         "de",
@@ -2989,7 +2989,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "ru",
         "taskControlsHint",
-        "Запрашивает изменение плана в безопасной точке. Для остановки сеанса используйте кнопку остановки Harness.",
+        "Выполняется после текущего шага.",
     ),
     ("ru", "pausePending", "Ожидание паузы"),
     ("ru", "resumePending", "Ожидание продолжения"),
@@ -2998,7 +2998,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "ru",
         "controlWaitingHint",
-        "Запрос сохранён. Ожидается обновление плана.",
+        "Ожидается обновление плана.",
     ),
     (
         "ru",
@@ -3448,7 +3448,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "pt",
         "taskControlsHint",
-        "Solicita uma mudança de plano num ponto seguro. Use Parar no Harness para parar a execução da sessão.",
+        "Aplicado após a etapa atual.",
     ),
     ("pt", "pausePending", "Pausa solicitada"),
     ("pt", "resumePending", "Continuação solicitada"),
@@ -3457,7 +3457,7 @@ pub const TIMELINE_MESSAGES: &[(&str, &str, &str)] = &[
     (
         "pt",
         "controlWaitingHint",
-        "Pedido guardado. A aguardar uma atualização do plano.",
+        "Aguardando atualização do plano.",
     ),
     (
         "pt",

@@ -173,6 +173,11 @@ impl ToolArgs {
         }
     }
 
+    /// The argument text as far as it came in; empty for a parsed payload.
+    pub fn source(&self) -> &str {
+        &self.text
+    }
+
     /// Whether the outer object is complete or sealed.
     pub fn closed(&self) -> bool {
         self.sealed || scan_fields(&self.text).closed

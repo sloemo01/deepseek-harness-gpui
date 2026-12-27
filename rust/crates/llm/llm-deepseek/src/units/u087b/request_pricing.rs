@@ -8,7 +8,7 @@ use dsh_llm_llm::units::u085a::{
 };
 
 use super::image_tokens::{
-    deep_seek_image_tokens, deep_seek_request_image_dimensions, long_edge_dimensions,
+    MIN_IMAGE_PIXELS, deep_seek_image_tokens, deep_seek_request_image_dimensions, long_edge_dimensions,
     request_image_dimensions,
 };
 use super::types::{
@@ -19,7 +19,9 @@ use super::types::{
 pub const MAX_IMAGE_BYTES: u64 = 32 * 1024 * 1024;
 pub const DEFAULT_MAX_REQUEST_FILES_BYTES: u64 = 128 * 1024 * 1024;
 pub const DEFAULT_MAX_IMAGES_PER_REQUEST: u64 = 600;
-pub const DEFAULT_LOW_DETAIL_IMAGE_PIXEL_BUDGET: u64 = 512 * 512;
+/// Total-pixel budget of the `low` preset: the size below which the provider
+/// enlarges an image.
+pub const DEFAULT_LOW_DETAIL_IMAGE_PIXEL_BUDGET: u64 = MIN_IMAGE_PIXELS;
 pub const DEFAULT_REQUEST_IMAGE_TARGET_BYTES: u64 = 2 * 1024 * 1024;
 pub const REQUEST_IMAGE_MAX_DIMENSION: u64 = 4096;
 

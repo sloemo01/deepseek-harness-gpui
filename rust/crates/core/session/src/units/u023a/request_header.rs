@@ -59,7 +59,7 @@ pub fn fold_request_header(
         if event.kind != "request/header" {
             continue;
         }
-        let payload: RequestHeaderData = dsh_prelude::serde_json::from_value(event.data.clone())
+        let payload: RequestHeaderData = dsh_prelude::serde_json::from_value(event.data.clone().into())
             .map_err(|error| {
                 format!(
                     "invalid request/header payload at seq {}: {error}",
@@ -115,7 +115,7 @@ mod tests {
                     "tools": []
                 },
                 "reason": "initial"
-            }),
+            }).into(),
             surface_op: None,
             source_event_seqs: None,
             ignorable: None,
@@ -154,7 +154,7 @@ mod tests {
             kind: "request/header".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 0,
-            data: json!({ "header": { "config": {} }, "reason": "initial" }),
+            data: json!({ "header": { "config": {} }, "reason": "initial" }).into(),
             surface_op: None,
             source_event_seqs: None,
             ignorable: None,

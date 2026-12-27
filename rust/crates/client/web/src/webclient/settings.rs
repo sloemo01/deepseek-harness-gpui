@@ -663,7 +663,7 @@ impl<T: BrowserUnaryRemote> BrowserSettingsRemote<T> {
     ) -> Result<String, SettingsPanelError> {
         self.decode(
             AGENT_PRESETS_SELECT_ENDPOINT,
-            json!({ "agent": session_id, "agentPreset": preset }),
+            json!({ "agentId": session_id, "agentPreset": preset }),
         )
         .await
     }

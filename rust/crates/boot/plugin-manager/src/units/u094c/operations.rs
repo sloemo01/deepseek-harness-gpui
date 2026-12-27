@@ -15,11 +15,10 @@ use super::types::{
 use crate::units::u094b::install_failure::{InstallFailureFacts, classify_install_failure};
 use crate::units::u094b::install_spec::{ParsedInstallSpec, parse_install_spec};
 use dsh_boot_app_boot::units::u093a::compose_entries;
-use dsh_boot_app_boot::units::u093a::env::is_bootstrap_only;
 use dsh_boot_app_boot::units::u093a::{
     ProfileManifest, assert_bundle_platform, bundle_patch_paths, evaluate_plugin_compatibility,
-    init_profile, load_overlay_patches, read_profile_manifest, read_profile_version_exemptions,
-    resolve_bundle_dir, resolve_profile_dir, template,
+    init_profile, load_overlay_patches, plugin_compatibility_warning, read_profile_manifest,
+    read_profile_version_exemptions, resolve_bundle_dir, resolve_profile_dir, template,
 };
 use dsh_prelude::tokio::{
     self,
@@ -285,13 +284,21 @@ fn named_specs(args: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The environment pnpm and Git get from the app: all of it, such as the SSH
+/// agent and the locale, but its credentials and `DSH_*` names.
+pub(crate) fn parent_environment() -> BTreeMap<String, String> {
+    dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env()
+        .into_iter()
+        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
+}
+
 fn operation_environment(options: &PackageOperationOptions) -> BTreeMap<String, String> {
-    let mut environment = BTreeMap::new();
-    for (key, value) in std::env::vars() {
-        if options.execution == "cli" || is_bootstrap_only(&key) {
-            environment.insert(key, value);
-        }
-    }
+    let mut environment = if options.execution == "cli" {
+        std::env::vars().collect()
+    } else {
+        parent_environment()
+    };
     environment.extend(options.env.clone());
     environment
 }
@@ -307,6 +314,45 @@ fn incompatible_plugin(
     }
 }
 
+/// A package manager run by the application's own Node.
+#[derive(Debug, PartialEq)]
+struct OwnPackageManager {
+    node: PathBuf,
+    script: PathBuf,
+    /// Puts that Node before the others, for the scripts of packages.
+    path: std::ffi::OsString,
+}
+
+/// The pnpm that the application brings, for a Mac without one. The person's
+/// own stays in use: their profile's packages come from its store.
+fn own_package_manager(command: &str, env: &BTreeMap<String, String>, resources: Option<&Path>) -> Option<OwnPackageManager> {
+    let path = env.get("PATH").map(String::as_str).unwrap_or_default();
+    let mut directories: Vec<PathBuf> = std::env::split_paths(path).collect();
+    if command != "pnpm" || directories.iter().any(|directory| directory.join("pnpm").is_file()) {
+        return None;
+    }
+    let runtime = resources?.join("runtime");
+    let script = runtime.join("primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
+    let node = runtime.join("bin/node");
+    if !script.is_file() || !node.is_file() {
+        return None;
+    }
+    directories.insert(0, runtime.join("bin"));
+    Some(OwnPackageManager { node, script, path: std::env::join_paths(directories).ok()? })
+}
+
+fn package_manager_process(command: &str, prefix: &[String], env: &BTreeMap<String, String>) -> Command {
+    let resources = std::env::var_os("DSH_RUNTIME_DIR").map(PathBuf::from);
+    let own = own_package_manager(command, env, resources.as_deref());
+    let mut process = Command::new(own.as_ref().map_or(Path::new(command), |own| &own.node));
+    process.env_clear().envs(env);
+    if let Some(own) = own {
+        process.arg(own.script).env("PATH", own.path);
+    }
+    process.args(prefix);
+    process
+}
+
 async fn execute_view(
     dir: &Path,
     command: &str,
@@ -315,16 +361,14 @@ async fn execute_view(
     args: &[String],
     timeout_ms: u64,
 ) -> std::io::Result<std::process::Output> {
-    let mut process = Command::new(command);
+    let mut process = package_manager_process(command, prefix, env);
     process
-        .args(prefix)
         .args(args)
         .current_dir(dir)
-        .env_clear()
-        .envs(env)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
     let child = process.spawn()?;
     tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output())
         .await
@@ -439,13 +483,10 @@ async fn run_captured_process(
     log_file: Arc<Mutex<fs::File>>,
 ) -> Result<(SpawnedRun, CapturedOutput, bool), String> {
     let cli = options.execution == "cli";
-    let mut process = Command::new(command);
+    let mut process = package_manager_process(command, prefix, environment);
     process
-        .args(prefix)
         .args(args)
         .current_dir(dir)
-        .env_clear()
-        .envs(environment)
         .stdin(if cli {
             std::process::Stdio::inherit()
         } else {
@@ -612,8 +653,14 @@ async fn run_captured_process(
     ))
 }
 
-fn warning_for_issue(issue: &dsh_boot_app_boot::units::u093a::PluginCompatibility) -> String {
-    dsh_boot_app_boot::units::u093a::plugin_compatibility_warning(issue)
+fn warning_for_issue(issue: &IncompatiblePlugin) -> String {
+    plugin_compatibility_warning(&dsh_boot_app_boot::units::u093a::PluginCompatibility {
+        name: issue.name.clone(),
+        version: issue.version.clone(),
+        runtime_version: issue.runtime_version.clone(),
+        requirements: issue.requirements.clone(),
+        exempted: false,
+    })
 }
 
 fn compatibility_issue(
@@ -853,13 +900,7 @@ pub async fn run_profile_pnpm(
             if let Some(issue) =
                 compatibility_issue(&manifest, &exemptions, &options.runtime_version)?
             {
-                preflight.push(format!(
-                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
-                    issue.name,
-                    issue.version,
-                    issue.runtime_version,
-                    serde_json::to_string(&issue.requirements).unwrap_or_else(|_| "{}".into())
-                ));
+                preflight.push(warning_for_issue(&issue));
                 incompatible.push(issue);
             }
         }
@@ -885,10 +926,19 @@ pub async fn run_profile_pnpm(
         return Ok(result);
     }
 
-    let anchored: Vec<String> = args
+    let mut anchored: Vec<String> = args
         .iter()
         .map(|arg| anchor_path_spec(arg, &context.cwd))
         .collect();
+    // Plugins may verify their own files and reject hard-linked ones
+    // (`nlink > 1`), which pnpm's default store import creates.
+    if options.command.is_none()
+        && !anchored
+            .iter()
+            .any(|arg| arg.starts_with("--config.package-import-method"))
+    {
+        anchored.push("--config.package-import-method=copy".into());
+    }
     let (run, captured, stalled) = run_captured_process(
         &dir,
         &command_name(options),
@@ -969,6 +1019,17 @@ pub async fn run_profile_pnpm(
                             ));
                         }
                     }
+                    // Oracle: a newly written bundle whose patch cannot be read
+                    // is rejected and rolled back, not left installed.
+                    if options.expected.is_none()
+                        && !untouched
+                        && manifest.bundle().is_some()
+                        && let Err(error) = patch_files_validate(&package_dir, &manifest)
+                    {
+                        found.push(format!(
+                            "Cannot validate installed package {name}: Error: {error}"
+                        ));
+                    }
                     let mut candidates = vec![manifest_value(&manifest)];
                     candidates.extend(
                         bundle_component_manifests(
@@ -986,14 +1047,7 @@ pub async fn run_profile_pnpm(
                             &options.runtime_version,
                         ) {
                             Ok(Some(issue)) => {
-                                found.push(format!(
-                                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
-                                    issue.name,
-                                    issue.version,
-                                    issue.runtime_version,
-                                    serde_json::to_string(&issue.requirements)
-                                        .unwrap_or_else(|_| "{}".into())
-                                ));
+                                found.push(warning_for_issue(&issue));
                                 issues.push(issue);
                             }
                             Ok(None) => {}
@@ -1115,6 +1169,35 @@ pub async fn run_profile_pnpm(
     Ok(result)
 }
 
+/// Initialize the profile when it is new and run the dsh plugin command. The
+/// caller holds the profile's write lock.
+pub(crate) async fn run_locked_plugin_command(
+    context: &PackageOperationContext,
+    args: &[String],
+    options: &PackageOperationOptions,
+) -> Result<PackageResult, String> {
+    let dir = context.profile_dir()?;
+    if !dir.join("package.json").exists() {
+        init_profile(
+            &dir,
+            &context.profile,
+            template(&context.profile).unwrap_or(&["@deepseek-ai/dsh-base"]),
+        )
+        .map_err(|e| e.to_string())?;
+        if let Some(callback) = &options.on_output {
+            callback(
+                &format!(
+                    "dsh: initialized profile {} at {}\n",
+                    context.profile,
+                    dir.display()
+                ),
+                InstallLogStream::Stderr,
+            );
+        }
+    }
+    run_profile_pnpm(context, args, options).await
+}
+
 /// Initialize and run the dsh plugin command with the same write lock as the service.
 pub async fn run_plugin_command(
     context: &PackageOperationContext,
@@ -1128,25 +1211,7 @@ pub async fn run_plugin_command(
     with_file_lock(
         lock_path,
         || async {
-            if !dir.join("package.json").exists() {
-                init_profile(
-                    &dir,
-                    &context.profile,
-                    template(&context.profile).unwrap_or(&["@deepseek-ai/dsh-base"]),
-                )
-                .map_err(|e| e.to_string())?;
-                if let Some(callback) = &options.on_output {
-                    callback(
-                        &format!(
-                            "dsh: initialized profile {} at {}\n",
-                            context.profile,
-                            dir.display()
-                        ),
-                        InstallLogStream::Stderr,
-                    );
-                }
-            }
-            run_profile_pnpm(context, args, options).await
+            run_locked_plugin_command(context, args, options).await
         },
         FileLockOptions { wait_ms: wait },
     )
@@ -1185,12 +1250,7 @@ pub fn registry_arguments(registry: &RegistryValue) -> Vec<String> {
 }
 
 fn scrubbed_environment(extra: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let mut env = BTreeMap::new();
-    for (key, value) in std::env::vars() {
-        if is_bootstrap_only(&key) {
-            env.insert(key, value);
-        }
-    }
+    let mut env = parent_environment();
     env.extend(extra.clone());
     env
 }
@@ -1213,8 +1273,9 @@ pub async fn read_profile_registry(
         &arguments,
         timeout_ms,
     )
-    .await
-    .map_err(|e| e.to_string())?;
+    .await;
+    // No pnpm that starts, or none that answers in time, names no registry.
+    let Ok(output) = output else { return Ok(None) };
     if !output.status.success() {
         return Ok(None);
     }
@@ -1296,5 +1357,38 @@ mod tests {
         .unwrap();
         let deps = direct_dependencies(&manifest);
         assert_eq!(deps.keys().cloned().collect::<Vec<_>>(), ["a", "b", "c"]);
+    }
+
+    /// The original answers with no registry when pnpm is not installed.
+    #[tokio::test]
+    async fn without_pnpm_no_registry_is_named() {
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("pnpm").to_string_lossy().into_owned();
+        let read = read_profile_registry(directory.path(), Some(&missing), &[], &BTreeMap::new(), 1_000).await;
+        assert_eq!(read, Ok(None));
+    }
+
+    #[test]
+    fn the_applications_pnpm_serves_a_mac_without_one() {
+        let root = tempfile::tempdir().unwrap();
+        let put = |file: &str| {
+            let file = root.path().join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, "").unwrap();
+            file
+        };
+        let resources = root.path().join("Resources");
+        let env = |path: &Path| BTreeMap::from([("PATH".to_owned(), path.display().to_string())]);
+        let tools = root.path().join("tools");
+        let own = |command: &str| own_package_manager(command, &env(&tools), Some(&resources));
+        assert_eq!(own("pnpm"), None, "an application without one");
+
+        let script = put("Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
+        let node = put("Resources/runtime/bin/node");
+        let path = std::env::join_paths([node.parent().unwrap(), &tools]).unwrap();
+        assert_eq!(own("pnpm"), Some(OwnPackageManager { node, script, path }));
+        assert_eq!(own("/custom/pnpm"), None, "a configured one is used");
+        put("tools/pnpm");
+        assert_eq!(own("pnpm"), None, "the person's own comes first");
     }
 }

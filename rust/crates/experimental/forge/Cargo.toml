@@ -7,5 +7,6 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -1,6 +1,6 @@
 //! Native transient feedback (`Toast`) used by the context-menu overlay.
 
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use dsh_ui_prelude::{
     ActiveTheme, div,

@@ -396,11 +396,12 @@ pub struct PreStepMessage {
 // The guard
 // ---------------------------------------------------------------------------
 
-/// One agent's consecutive-repeat chain: the last tracked call's identity key
-/// and its run length.
+/// One agent's consecutive-repeat chain: the last tracked call's identity key,
+/// its run length, and the newest user interjection seen when it last advanced.
 struct Chain {
     key: String,
     count: u64,
+    user_seq: Option<u64>,
 }
 
 /**
@@ -500,6 +501,22 @@ where
      * nor reset.
      */
     pub fn observe(&self, exec: &ToolExecution<A>) -> Option<UserMessage> {
+        self.observe_after(exec, None)
+    }
+
+    /**
+     * [`Self::observe`] with the newest logged user-interjection sequence.
+     *
+     * A user interjection changes the context, so repetition across it is not a
+     * loop: when `latest_user_message` advanced past the one the chain last
+     * advanced under, the run restarts at one. `None` means the caller cannot
+     * observe interjections, which leaves the chain untouched.
+     */
+    pub fn observe_after(
+        &self,
+        exec: &ToolExecution<A>,
+        latest_user_message: Option<u64>,
+    ) -> Option<UserMessage> {
         let agent = exec.agent.clone()?;
         if exec.parent.is_some() {
             return None;
@@ -516,11 +533,24 @@ where
         key.push(']');
         let count = {
             let mut chains = self.chains.lock().expect("chains poisoned");
-            let count = match chains.get(&agent) {
-                Some(chain) if chain.key == key => chain.count + 1,
-                _ => 1,
+            let continued = match chains.get(&agent) {
+                Some(chain) if chain.user_seq < latest_user_message => false,
+                Some(chain) => chain.key == key,
+                None => false,
             };
-            chains.insert(agent, Chain { key, count });
+            let count = if continued {
+                chains[&agent].count + 1
+            } else {
+                1
+            };
+            chains.insert(
+                agent,
+                Chain {
+                    key,
+                    count,
+                    user_seq: latest_user_message,
+                },
+            );
             count
         };
         if !self.threshold_set.contains(&count) {

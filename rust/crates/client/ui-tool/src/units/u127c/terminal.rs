@@ -6,9 +6,9 @@ use std::rc::Rc;
 use regex::Regex;
 use serde_json::Value;
 
-use crate::units::u127a::{self, ToolCallBlock};
+use crate::units::u127a::{self, ToolCallBlock, is_statusless_shell_call};
 use crate::units::u127b::{
-    Translate, has_spill_notice, is_absolute_workspace_path, recorded_absolute_path,
+    Translate, is_absolute_workspace_path, recorded_absolute_path,
     resolve_workspace_path, tr_args,
 };
 
@@ -410,23 +410,6 @@ pub fn is_settled_persistent_shell_call(block: &ToolCallBlock) -> bool {
         .is_some_and(|call| call.persistent)
 }
 
-/// Identify a settled foreground shell preview whose spill footer can hide the exit marker.
-pub fn is_spilled_shell_call(block: &ToolCallBlock) -> bool {
-    let ToolCallBlock::Result(result) = block else {
-        return false;
-    };
-    let Some(parsed) = u127a::parsed_tool_call(block) else {
-        return false;
-    };
-    let Some(call) = shell_call(&parsed.name, &parsed.args) else {
-        return false;
-    };
-    if call.background {
-        return false;
-    }
-    u127a::single_result_text(result).is_some_and(has_spill_notice)
-}
-
 fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
     let signal = Regex::new(r"\n\[killed by signal: ([^\]\n]+)\]$").expect("static regex");
     if let Some(captures) = signal.captures(text) {
@@ -520,7 +503,7 @@ pub fn terminal_card_model(
     };
     if result.is_error
         || matches!(&call, TerminalCall::Shell(shell) if shell.persistent)
-        || is_spilled_shell_call(block)
+        || is_statusless_shell_call(block)
     {
         return None;
     }
@@ -626,7 +609,7 @@ mod tests {
         let args = r#"{"command":"ls","description":"List"}"#;
         let notice = "(Omitted 50000 bytes. Full formatted result stored at: /spill/output.txt. Read the file.)";
         let block = result(args, &format!("partial\n\n{notice}"));
-        assert!(is_spilled_shell_call(&block));
+        assert!(is_statusless_shell_call(&block));
         assert_eq!(terminal_card_model(&block, None), None);
     }
 

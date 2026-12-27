@@ -284,7 +284,12 @@ pub trait DeepSeekFileStoreFacade: Send + Sync {
 /// Immutable request object passed to extension contributors.
 #[derive(Clone, Debug)]
 pub struct DeepSeekLlmApiExtensionRequest {
-    pub body: Value,
+    pub revoked: Option<CancellationToken>,
+    /// Derived from the final native transport, never from a model or provider name.
+    pub session_log_allowed: bool,
+    /// Host of the outgoing request.
+    pub hostname: String,
+    pub body: Arc<Value>,
     pub provider: String,
     pub model: String,
     pub purpose: Option<String>,
@@ -292,9 +297,17 @@ pub struct DeepSeekLlmApiExtensionRequest {
     pub signal: Option<CancellationToken>,
 }
 
-/// Prepared extension fields and their exactly-once acceptance operation.
+impl DeepSeekLlmApiExtensionRequest {
+    pub fn cancelled(&self) -> bool {
+        self.signal.as_ref().is_some_and(CancellationToken::is_cancelled)
+            || self.revoked.as_ref().is_some_and(CancellationToken::is_cancelled)
+    }
+}
+
+/// The transport rechecks a log's live permit after serializing the body.
 #[derive(Clone)]
 pub struct PreparedDeepSeekLlmApiExtensions {
+    pub log_permit: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     pub fields: Map<String, Value>,
     pub accept: Arc<dyn Fn() -> BoxFutureSend<Result<(), String>> + Send + Sync>,
 }
@@ -307,12 +320,25 @@ pub type PrepareExtensions = Arc<
         + Sync,
 >;
 
+/// Fields of the plugins in the JavaScript worker, found through the services of
+/// the route that sends the request. A failure leaves them out.
+pub type PreparePluginExtensions = Arc<
+    dyn Fn(
+            dsh_cordis::WeakServices,
+            DeepSeekLlmApiExtensionRequest,
+        ) -> BoxFutureSend<PreparedDeepSeekLlmApiExtensions>
+        + Send
+        + Sync,
+>;
+
 /// Shared slot through which a contributor (the session-log upload) supplies
-/// request-body extensions to every DeepSeek route adapter. Providers read the
-/// slot per request, so contributor and route plugins may activate in any order.
+/// request-body extensions to every DeepSeek route adapter, beside those of the
+/// worker's plugins. Providers read the slot per request, so contributor and
+/// route plugins may activate in any order.
 #[derive(Default)]
 pub struct RequestExtensionsHub {
     prepare: std::sync::RwLock<Option<PrepareExtensions>>,
+    plugins: Option<PreparePluginExtensions>,
 }
 
 impl RequestExtensionsHub {
@@ -321,28 +347,89 @@ impl RequestExtensionsHub {
         Arc::new(Self::default())
     }
 
+    /// A hub that also asks the worker's plugins.
+    pub fn with_plugins(plugins: PreparePluginExtensions) -> Arc<Self> {
+        Arc::new(Self { plugins: Some(plugins), ..Self::default() })
+    }
+
     /// Install or clear the contributor.
     pub fn set(&self, prepare: Option<PrepareExtensions>) {
         *self.prepare.write().expect("extensions hub poisoned") = prepare;
     }
 
-    /// Preparation hook for route adapters: delegates to the current
-    /// contributor, or contributes no fields when none is installed.
-    pub fn prepare_fn(self: &Arc<Self>) -> PrepareExtensions {
+    /// A late activation disposer may not clear a replacement contributor.
+    pub fn clear_if_current(&self, owner: &PrepareExtensions) {
+        let mut slot = self.prepare.write().expect("extensions hub poisoned");
+        if slot.as_ref().is_some_and(|current| Arc::ptr_eq(current, owner)) {
+            *slot = None;
+        }
+    }
+
+    /// Preparation hook for route adapters: the fields of the current
+    /// contributor and of the plugins `services` reaches.
+    pub fn prepare_fn(self: &Arc<Self>, services: dsh_cordis::WeakServices) -> PrepareExtensions {
         let hub = self.clone();
         Arc::new(move |request| {
             let current = hub.prepare.read().expect("extensions hub poisoned").clone();
-            match current {
-                Some(prepare) => prepare(request),
-                None => Box::pin(async {
-                    Ok(PreparedDeepSeekLlmApiExtensions {
-                        fields: Map::new(),
-                        accept: Arc::new(|| Box::pin(async { Ok(()) })),
-                    })
-                }),
-            }
+            let plugins = hub.plugins.clone().map(|plugins| plugins(services.clone(), request.clone()));
+            Box::pin(async move {
+                let native = async {
+                    match current {
+                        Some(prepare) => prepare(request).await,
+                        None => Ok(PreparedDeepSeekLlmApiExtensions::empty()),
+                    }
+                };
+                let plugins = async {
+                    match plugins {
+                        Some(plugins) => plugins.await,
+                        None => PreparedDeepSeekLlmApiExtensions::empty(),
+                    }
+                };
+                let (native, plugins) = futures::join!(native, plugins);
+                Ok(native?.joined(plugins))
+            })
         })
     }
+}
+
+impl PreparedDeepSeekLlmApiExtensions {
+    /// No field and nothing to accept.
+    pub fn empty() -> Self {
+        Self { log_permit: None, fields: Map::new(), accept: Arc::new(|| Box::pin(async { Ok(()) })) }
+    }
+
+    /// Both sets of fields, accepted together. The session log has its own
+    /// rules for where it may go, so a plugin's field cannot take its name.
+    fn joined(mut self, plugins: Self) -> Self {
+        for (field, value) in plugins.fields {
+            if field != "dsh_session_log" {
+                self.fields.entry(field).or_insert(value);
+            }
+        }
+        let (native, plugins) = (self.accept, plugins.accept);
+        self.accept = Arc::new(move || {
+            let both = (native(), plugins());
+            Box::pin(async move {
+                let (native, plugins) = futures::join!(both.0, both.1);
+                native.and(plugins)
+            })
+        });
+        self
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn stale_extension_disposer_keeps_replacement_installed() {
+    let hub = RequestExtensionsHub::new();
+    let old: PrepareExtensions = Arc::new(|_| panic!("unused contributor"));
+    let current: PrepareExtensions = Arc::new(|_| panic!("unused replacement"));
+    hub.set(Some(old.clone()));
+    hub.set(Some(current.clone()));
+    hub.clear_if_current(&old);
+    assert!(Arc::ptr_eq(hub.prepare.read().unwrap().as_ref().unwrap(), &current));
+    hub.clear_if_current(&current);
+    assert!(hub.prepare.read().unwrap().is_none());
 }
 
 /// Operation-local hooks of the adapter. This mirrors the TypeScript shape while

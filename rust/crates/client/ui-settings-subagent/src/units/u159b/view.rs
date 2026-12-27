@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-use dsh_ui_prelude::components::switch_visual;
+use dsh_ui_prelude::components::{hairline, switch_visual};
 use dsh_ui_prelude::gpui::{AnyElement, App, Div, FontWeight, Window, prelude::*};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
@@ -176,8 +176,8 @@ fn render_limit_field(
         .min_w_0()
         .child(
             div()
-                .flex_shrink()
-                .min_w_0()
+                .flex_none()
+                .whitespace_nowrap()
                 .text_size(px(13.0))
                 .line_height(px(19.5))
                 .font_weight(FontWeight::MEDIUM)
@@ -287,7 +287,7 @@ fn render_limits_section(
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
-    let mut grid = div().flex().flex_wrap().gap(px(16.0));
+    let mut grid = div().flex().flex_wrap().gap_x(px(16.0));
     for (field, state) in [
         (LimitField::MaxDepth, &limits.max_depth),
         (LimitField::MaxActiveSubagents, &limits.max_active_subagents),
@@ -426,7 +426,7 @@ fn render_model_row(
     }
 }
 
-fn candidate_groups<'a>(
+pub(super) fn candidate_groups<'a>(
     candidates: &'a [SubagentModelCandidate],
 ) -> (
     Vec<(String, String, Vec<&'a SubagentModelCandidate>)>,
@@ -502,11 +502,37 @@ fn render_model_group(
     group
 }
 
+/// A setting's name with the line that explains it.
+pub(super) fn setting_text(name: &'static str, hint: &'static str, cx: &App) -> Div {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .gap(px(4.0))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .line_height(px(19.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(name),
+        )
+        .child(
+            div()
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_tertiary)
+                .child(hint),
+        )
+}
+
 fn render_models_section(
     models: &SubagentModelSelectionCardState,
     shell_saving: bool,
     locale: Locale,
     dispatch: &Dispatch,
+    window: &mut Window,
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
@@ -536,46 +562,32 @@ fn render_models_section(
                 .text_color(p.alias_label_primary)
                 .child(copy(locale, "subagentModelSelectionTitle")),
         )
+        .child(super::default_field::render(models, disabled, locale, dispatch, window, cx));
+    let permission = div()
+        .flex()
+        .items_center()
+        .gap(px(24.0))
+        .py(px(14.0))
+        .border_t(hairline())
+        .border_color(p.alias_border_l2)
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .py(px(12.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_start()
-                        .justify_between()
-                        .gap(px(16.0))
-                        .text_size(px(13.0))
-                        .line_height(px(19.5))
-                        .text_color(p.alias_label_primary)
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(copy(locale, "subagentModelSelectionToggle")),
-                        )
-                        .child(switch_el),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(copy(
-                            locale,
-                            if models.enabled {
-                                "subagentModelSelectionChoose"
-                            } else {
-                                "subagentModelSelectionOff"
-                            },
-                        )),
+            setting_text(
+                copy(locale, "subagentModelSelectionToggle"),
+                copy(
+                    locale,
+                    if models.enabled {
+                        "subagentModelSelectionChoose"
+                    } else {
+                        "subagentModelSelectionOff"
+                    },
                 ),
-        );
+                cx,
+            )
+            .flex_1(),
+        )
+        .child(switch_el);
 
-    if models.enabled {
+    let feedback = {
         let mut selection = div().flex().flex_col().gap(px(10.0));
         if models.catalog_status == CatalogStatus::Loading {
             selection = selection.child(
@@ -626,6 +638,11 @@ fn render_models_section(
                     .child(copy(locale, "subagentModelSelectionPartial")),
             );
         }
+        selection
+    };
+    if models.enabled {
+        section = section.child(permission);
+        let mut selection = feedback;
         if !models.candidates.is_empty() {
             let mut list = div()
                 .id("subagent-model-selection-models")
@@ -700,6 +717,8 @@ fn render_models_section(
             );
         }
         section = section.child(selection);
+    } else {
+        section = section.child(feedback).child(permission);
     }
     if models.conflicted {
         section = section.child(
@@ -761,6 +780,7 @@ pub(crate) fn render_page(
             shell.saving,
             locale,
             dispatch,
+            window,
             cx,
         ));
     }
@@ -784,9 +804,18 @@ pub(crate) fn render_page(
         .rounded(px(radius::MD))
         .text_size(px(13.0))
         .line_height(px(19.5))
-        .bg(p.alias_label_primary)
+        .border_1()
+        .border_color(dsh_ui_prelude::gpui::rgba(0x00000000))
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        .bg(
+            dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(if blocked {
+                0.4
+            } else {
+                1.0
+            }),
+        )
         .text_color(p.alias_bg_layer_3)
-        .when(blocked, |button| button.opacity(0.4))
         .child(copy(locale, if shell.saving { "saving" } else { "save" }));
     let save: AnyElement = if blocked {
         save_body.into_any_element()

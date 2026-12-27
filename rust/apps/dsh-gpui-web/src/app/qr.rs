@@ -1,8 +1,13 @@
-//! QR Code byte-mode encoder used by the native remote-login card.
+//! QR Code byte-mode encoder and picture of the cards that sign a phone in.
 //!
 //! Implements the QR Model 2 construction algorithm (MIT-licensed Project Nayuki
 //! algorithmic contract) for byte segments at error-correction level M,
 //! including automatic mask selection.
+
+use gpui::{Bounds, IntoElement, canvas, div, fill, point, prelude::*, px, size};
+
+/// The white edge a scanner needs, in modules.
+const QUIET: usize = 2;
 
 const ECC_CODEWORDS_M: [usize; 41] = [
     0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28,
@@ -434,6 +439,58 @@ pub(crate) fn encode_qr_modules(text: &str) -> Option<Vec<Vec<bool>>> {
     matrix.apply_mask(best_mask);
     matrix.format_bits(best_mask);
     Some(matrix.modules)
+}
+
+/// Black on white in either theme, or a camera may not read it.
+pub(super) fn picture(modules: Vec<Vec<bool>>, side: f32, corner: f32) -> impl IntoElement {
+    let count = modules.len() + 2 * QUIET;
+    div()
+        .flex_none()
+        .size(px(side))
+        .rounded(px(corner))
+        .overflow_hidden()
+        .bg(gpui::white())
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    // Whole device pixels, so no seams show between the squares.
+                    let scale = window.scale_factor();
+                    let step =
+                        (f32::from(bounds.size.width) * scale / count as f32).floor() / scale;
+                    let edge = (f32::from(bounds.size.width) - step * count as f32) / 2.;
+                    let edge = (edge * scale).round() / scale;
+                    for (row, line) in modules.iter().enumerate() {
+                        for (column, length) in runs(line) {
+                            let at = |index: usize| px(edge + step * (index + QUIET) as f32);
+                            let origin = bounds.origin + point(at(column), at(row));
+                            let area =
+                                Bounds::new(origin, size(px(step * length as f32), px(step)));
+                            window.paint_quad(fill(area, gpui::black()));
+                        }
+                    }
+                },
+            )
+            .size_full(),
+        )
+}
+
+/// The dark stretches of a line: where each starts and how long it is.
+fn runs(line: &[bool]) -> Vec<(usize, usize)> {
+    let mut found: Vec<(usize, usize)> = Vec::new();
+    for (index, _) in line.iter().enumerate().filter(|(_, dark)| **dark) {
+        match found.last_mut() {
+            Some((start, length)) if *start + *length == index => *length += 1,
+            _ => found.push((index, 1)),
+        }
+    }
+    found
+}
+
+#[test]
+fn a_line_is_drawn_in_stretches() {
+    assert_eq!(runs(&[true, true, false, true]), [(0, 2), (3, 1)]);
+    assert!(runs(&[false, false]).is_empty());
 }
 
 #[cfg(test)]

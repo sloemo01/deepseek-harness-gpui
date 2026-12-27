@@ -3,17 +3,30 @@
 use serde_json::Value;
 use thiserror::Error;
 
+use super::output_cap::fitted_output_cap;
 use super::types::{
     BasicCompactionConfig, CompactionPolicyConfig, ModelCompactPolicyConfig, ResolvedCompactSpec,
-    ResolvedConfig, ResolvedRetention, ResolvedTargetPolicy, RouteTarget,
+    ResolvedConfig, ResolvedRetention, ResolvedTargetPolicy, RouteTarget, ToolResultLimits,
+    ToolResultLimitsConfig,
 };
 
 /// Default request-pressure fraction for every routed model.
-pub const DEFAULT_THRESHOLD_RATIO: f64 = 0.8;
+pub const DEFAULT_THRESHOLD_RATIO: f64 = 0.9;
 /// Default verbatim-tail fraction for every routed model.
 pub const DEFAULT_RETAIN_RATIO: f64 = 0.16;
-/// Default reserved summarization headroom.
-pub const DEFAULT_HEADROOM_TOKENS: u64 = 65_536;
+/// Default tokens of the context window the pressure trigger keeps free.
+pub const DEFAULT_HEADROOM_TOKENS: u64 = 32_768;
+/// Default summary output cap when neither a cap nor a headroom is configured.
+pub const DEFAULT_SUMMARY_TOKENS: u64 = 65_536;
+const DEFAULT_MIN_SUMMARY_TOKENS: u64 = 16_384;
+pub(super) const DEFAULT_MAX_SUMMARY_OMISSIONS: u64 = 3;
+pub(super) const DEFAULT_SUMMARY_TOOL_RESULT_LIMITS: ToolResultLimits = ToolResultLimits {
+    threshold_chars: 2_048,
+    head_chars: 1_536,
+    tail_chars: 448,
+};
+/// Length of the marker the tool-result pruner puts between head and tail.
+const PRUNE_MARKER_CHARS: u64 = 39;
 
 const POLICY_CONFIG_KEYS: &[&str] = &[
     "thresholdRatio",
@@ -23,6 +36,10 @@ const POLICY_CONFIG_KEYS: &[&str] = &[
     "summarizationProvider",
     "summarizationModel",
     "maxTokens",
+    "minSummaryTokens",
+    "maxSummaryOmissions",
+    "summaryToolResultLimits",
+    "maxPressureFailures",
     "compactionRetries",
     "maxOverflowRetries",
 ];
@@ -73,7 +90,11 @@ pub fn resolve_config(config: &BasicCompactionConfig) -> ConfigResult<ResolvedCo
         .policy
         .headroom_tokens
         .unwrap_or(DEFAULT_HEADROOM_TOKENS);
-    let max_tokens = config.policy.max_tokens.unwrap_or(headroom_tokens);
+    let max_tokens = config
+        .policy
+        .max_tokens
+        .or(config.policy.headroom_tokens)
+        .unwrap_or(DEFAULT_SUMMARY_TOKENS);
     assert_positive_integer(
         "BasicCompactionConfig.maxTokens (explicit or from headroomTokens)",
         max_tokens,
@@ -87,6 +108,16 @@ pub fn resolve_config(config: &BasicCompactionConfig) -> ConfigResult<ResolvedCo
         ResolvedRetention::ratio(DEFAULT_RETAIN_RATIO),
     );
     validate_ratio_retention(threshold_ratio, retention, "BasicCompactionConfig")?;
+    let min_summary_tokens = resolve_min_summary_tokens(
+        "BasicCompactionConfig",
+        config.policy.min_summary_tokens,
+        max_tokens,
+    )?;
+    let summary_tool_result_limits = resolve_tool_result_limits(
+        "BasicCompactionConfig",
+        DEFAULT_SUMMARY_TOOL_RESULT_LIMITS,
+        config.policy.summary_tool_result_limits,
+    )?;
     let mut model_policies = resolve_model_policies(&config.model_policies)?;
     for (index, policy) in model_policies.iter_mut().enumerate() {
         if policy.policy.max_tokens.is_none()
@@ -106,6 +137,16 @@ pub fn resolve_config(config: &BasicCompactionConfig) -> ConfigResult<ResolvedCo
             resolve_retention(&policy.policy, retention),
             &format!("BasicCompactionConfig: modelPolicies[{index}]"),
         )?;
+        policy.policy.min_summary_tokens = Some(resolve_min_summary_tokens(
+            &format!("BasicCompactionConfig: modelPolicies[{index}]"),
+            policy.policy.min_summary_tokens.or(config.policy.min_summary_tokens),
+            policy.policy.max_tokens.unwrap_or(max_tokens),
+        )?);
+        resolve_tool_result_limits(
+            &format!("BasicCompactionConfig: modelPolicies[{index}]"),
+            summary_tool_result_limits,
+            policy.policy.summary_tool_result_limits,
+        )?;
     }
 
     Ok(ResolvedConfig {
@@ -123,6 +164,13 @@ pub fn resolve_config(config: &BasicCompactionConfig) -> ConfigResult<ResolvedCo
             .clone()
             .unwrap_or_default(),
         max_tokens,
+        min_summary_tokens,
+        max_summary_omissions: config
+            .policy
+            .max_summary_omissions
+            .unwrap_or(DEFAULT_MAX_SUMMARY_OMISSIONS),
+        summary_tool_result_limits,
+        max_pressure_failures: config.policy.max_pressure_failures.unwrap_or(3),
         compaction_retries: config.policy.compaction_retries.unwrap_or(1),
         max_overflow_retries: config.policy.max_overflow_retries.unwrap_or(1),
         model_policies,
@@ -191,6 +239,17 @@ pub fn resolve_target_policy(
             .clone()
             .unwrap_or_else(|| config.summarization_model.clone()),
         max_tokens: over.max_tokens.unwrap_or(config.max_tokens),
+        min_summary_tokens: over.min_summary_tokens.unwrap_or(config.min_summary_tokens),
+        max_summary_omissions: over
+            .max_summary_omissions
+            .unwrap_or(config.max_summary_omissions),
+        summary_tool_result_limits: merge_tool_result_limits(
+            config.summary_tool_result_limits,
+            over.summary_tool_result_limits,
+        ),
+        max_pressure_failures: over
+            .max_pressure_failures
+            .unwrap_or(config.max_pressure_failures),
         compaction_retries: over.compaction_retries.unwrap_or(config.compaction_retries),
         max_overflow_retries: over
             .max_overflow_retries
@@ -200,9 +259,12 @@ pub fn resolve_target_policy(
 
 /// Scale one routed policy into concrete token budgets for its model capacity.
 ///
-/// Pressure is capped by both the window fraction and the capacity remaining
-/// after the routed output reservation plus compaction headroom. Retention scales
-/// the message budget before headroom is deducted.
+/// Pressure is capped by both the window fraction and the window less
+/// compaction headroom; the routed output reservation is not deducted, since a
+/// request's output cap is lowered to the room its input leaves. Unless a
+/// summary model is configured, the room above the trigger must give a summary
+/// `min_summary_tokens` of output. A retention ratio scales the window less the
+/// output reservation.
 pub fn resolve_compact_spec(
     policy: &ResolvedTargetPolicy,
     context_window: u64,
@@ -217,29 +279,31 @@ pub fn resolve_compact_spec(
             ),
         ));
     }
-    let message_budget_tokens = context_window.checked_sub(reserved_completion_tokens);
-    if message_budget_tokens.unwrap_or(0) == 0 {
+    let pressure_budget_tokens = context_window.saturating_sub(policy.headroom_tokens);
+    if pressure_budget_tokens == 0 {
         return Err(TargetPressureConfigError::new(
             target_key.clone(),
             format!(
-                "compaction-basic: {target_key} reserves {reserved_completion_tokens} completion tokens of its {context_window}-token context window, leaving no message budget; configure the adapter model's contextWindow above the effective request maxTokens"
-            ),
-        ));
-    }
-    let message_budget_tokens = message_budget_tokens.expect("checked above");
-    let pressure_budget_tokens = message_budget_tokens.checked_sub(policy.headroom_tokens);
-    if pressure_budget_tokens.unwrap_or(0) == 0 {
-        return Err(TargetPressureConfigError::new(
-            target_key.clone(),
-            format!(
-                "compaction-basic: {target_key} reserves {reserved_completion_tokens} completion tokens and {} headroom tokens of its {context_window}-token context window, leaving no pressure budget; reduce the effective request maxTokens or compaction headroomTokens, or configure a larger adapter model contextWindow",
+                "compaction-basic: {target_key} keeps {} headroom tokens free of its {context_window}-token context window, leaving no pressure budget; reduce compaction headroomTokens or configure a larger adapter model contextWindow",
                 policy.headroom_tokens
             ),
         ));
     }
-    let pressure_budget_tokens = pressure_budget_tokens.expect("checked above");
     let threshold_tokens = ((context_window as f64 * policy.threshold_ratio).floor() as u64)
         .min(pressure_budget_tokens);
+    if policy.summarization_provider.is_empty() {
+        let summary_tokens = fitted_output_cap(policy.max_tokens, context_window, threshold_tokens);
+        if summary_tokens < policy.min_summary_tokens {
+            return Err(TargetPressureConfigError::new(
+                target_key.clone(),
+                format!(
+                    "compaction-basic: {target_key} compacts at {threshold_tokens} tokens of its {context_window}-token context window, which leaves a summary at most {summary_tokens} output tokens, fewer than minSummaryTokens ({}); raise compaction headroomTokens, lower thresholdRatio, or lower minSummaryTokens",
+                    policy.min_summary_tokens
+                ),
+            ));
+        }
+    }
+    let message_budget_tokens = context_window.saturating_sub(reserved_completion_tokens);
     let retain_tokens = match policy.retention.retain_tokens {
         Some(tokens) => tokens,
         None => (message_budget_tokens as f64 * policy.retention.retain_ratio.unwrap_or(0.0))
@@ -262,6 +326,10 @@ pub fn resolve_compact_spec(
         summarization_provider: policy.summarization_provider.clone(),
         summarization_model: policy.summarization_model.clone(),
         max_tokens: policy.max_tokens,
+        min_summary_tokens: policy.min_summary_tokens,
+        max_summary_omissions: policy.max_summary_omissions,
+        summary_tool_result_limits: policy.summary_tool_result_limits,
+        max_pressure_failures: policy.max_pressure_failures,
         compaction_retries: policy.compaction_retries,
         max_overflow_retries: policy.max_overflow_retries,
     })
@@ -279,6 +347,52 @@ fn resolve_retention(
     } else {
         fallback
     }
+}
+
+fn resolve_min_summary_tokens(
+    name: &str,
+    configured: Option<u64>,
+    max_tokens: u64,
+) -> ConfigResult<u64> {
+    match configured {
+        None => Ok(DEFAULT_MIN_SUMMARY_TOKENS.min(max_tokens)),
+        Some(configured) if configured > max_tokens => invalid(format!(
+            "{name}.minSummaryTokens ({configured}) must not exceed maxTokens ({max_tokens})"
+        )),
+        Some(configured) => Ok(configured),
+    }
+}
+
+fn merge_tool_result_limits(
+    base: ToolResultLimits,
+    over: Option<ToolResultLimitsConfig>,
+) -> ToolResultLimits {
+    let over = over.unwrap_or_default();
+    ToolResultLimits {
+        threshold_chars: over.threshold_chars.unwrap_or(base.threshold_chars),
+        head_chars: over.head_chars.unwrap_or(base.head_chars),
+        tail_chars: over.tail_chars.unwrap_or(base.tail_chars),
+    }
+}
+
+/// Merge the budgets of one scope; what a cut keeps must be within its own threshold.
+fn resolve_tool_result_limits(
+    name: &str,
+    base: ToolResultLimits,
+    over: Option<ToolResultLimitsConfig>,
+) -> ConfigResult<ToolResultLimits> {
+    let limits = merge_tool_result_limits(base, over);
+    let kept = limits
+        .head_chars
+        .saturating_add(PRUNE_MARKER_CHARS)
+        .saturating_add(limits.tail_chars);
+    if kept > limits.threshold_chars {
+        return invalid(format!(
+            "{name}.summaryToolResultLimits: headChars + marker + tailChars ({kept}) must be at most thresholdChars ({})",
+            limits.threshold_chars
+        ));
+    }
+    Ok(limits)
 }
 
 /// Reject a capacity-independent retention conflict at plugin load.
@@ -339,6 +453,12 @@ fn validate_policy(config: &CompactionPolicyConfig, name: &str) -> ConfigResult<
     if let Some(value) = config.max_tokens {
         assert_positive_integer(&format!("{name}.maxTokens"), value)?;
     }
+    if let Some(value) = config.min_summary_tokens {
+        assert_positive_integer(&format!("{name}.minSummaryTokens"), value)?;
+    }
+    if let Some(value) = config.max_pressure_failures {
+        assert_positive_integer(&format!("{name}.maxPressureFailures"), value)?;
+    }
     validate_summarization_pair(config, name)
 }
 
@@ -398,14 +518,18 @@ fn assert_ratio(name: &str, value: f64) -> ConfigResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn default_resolution_matches_typescript() {
         let resolved = resolve_config(&BasicCompactionConfig::default()).unwrap();
-        assert_eq!(resolved.threshold_ratio, 0.8);
-        assert_eq!(resolved.headroom_tokens, 65_536);
+        assert_eq!(resolved.threshold_ratio, 0.9);
+        assert_eq!(resolved.headroom_tokens, 32_768);
         assert_eq!(resolved.retention.retain_ratio, Some(0.16));
         assert_eq!(resolved.max_tokens, 65_536);
+        assert_eq!(resolved.min_summary_tokens, 16_384);
+        assert_eq!(resolved.max_summary_omissions, 3);
+        assert_eq!(resolved.max_pressure_failures, 3);
         assert_eq!(resolved.compaction_retries, 1);
         assert_eq!(resolved.max_overflow_retries, 1);
         assert!(resolved.auto);
@@ -420,8 +544,66 @@ mod tests {
         };
         let policy = resolve_target_policy(&resolved, &target);
         let spec = resolve_compact_spec(&policy, 128_000, 8_192).unwrap();
-        assert_eq!(spec.threshold_tokens, 54_272);
+        assert_eq!(spec.threshold_tokens, 95_232);
         assert_eq!(spec.retain_tokens, 19_169);
+    }
+
+    fn spec(config: Value, window: u64, reserved: u64) -> Result<ResolvedCompactSpec, String> {
+        let config = resolve_config_value(&config).map_err(|error| error.to_string())?;
+        let target = RouteTarget { provider: "p".into(), model: "m".into() };
+        resolve_compact_spec(&resolve_target_policy(&config, &target), window, reserved)
+            .map_err(|error| error.message)
+    }
+
+    #[test]
+    fn every_window_compacts_as_late_as_leaves_room_for_the_summary() {
+        for (window, reserved, threshold) in [
+            (1_048_576, 256_000, 943_718),
+            (262_144, 32_768, 229_376),
+            (131_072, 8_192, 98_304),
+            // A model whose answers may be as long as its window compacts too.
+            (131_072, 131_072, 98_304),
+        ] {
+            let spec = spec(json!({}), window, reserved).unwrap();
+            assert_eq!(spec.threshold_tokens, threshold, "{window}");
+            let summary = fitted_output_cap(spec.max_tokens, window, threshold);
+            assert!(summary >= 16_384 && threshold + summary < window, "{window}: {summary}");
+        }
+        let error = spec(json!({}), 32_768, 8_192).unwrap_err();
+        assert!(error.contains("leaving no pressure budget"), "{error}");
+        let small = json!({ "modelPolicies": [{ "provider": "p", "model": "m", "headroomTokens": 8_192, "maxTokens": 4_096 }] });
+        assert_eq!(spec(small, 32_768, 8_192).unwrap().threshold_tokens, 24_576);
+    }
+
+    #[test]
+    fn configured_values_keep_their_meaning() {
+        let ratio = spec(json!({ "thresholdRatio": 0.5 }), 1_048_576, 256_000).unwrap();
+        assert_eq!((ratio.threshold_tokens, ratio.max_tokens), (524_288, 65_536));
+        // A headroom is also the summary cap unless one is set.
+        let headroom = spec(json!({ "headroomTokens": 200_000 }), 1_048_576, 256_000).unwrap();
+        assert_eq!((headroom.threshold_tokens, headroom.max_tokens), (848_576, 200_000));
+        let cap = spec(json!({ "headroomTokens": 200_000, "maxTokens": 8_192 }), 1_048_576, 256_000).unwrap();
+        assert_eq!((cap.threshold_tokens, cap.max_tokens, cap.min_summary_tokens), (848_576, 8_192, 8_192));
+        assert_eq!(spec(json!({ "retainRatio": 0.25 }), 1_048_576, 48_576).unwrap().retain_tokens, 250_000);
+        assert_eq!(spec(json!({ "retainTokens": 7 }), 1_048_576, 48_576).unwrap().retain_tokens, 7);
+        assert_eq!(spec(json!({ "compactionRetries": 4 }), 1_048_576, 0).unwrap().compaction_retries, 4);
+    }
+
+    #[test]
+    fn a_trigger_that_leaves_no_room_for_a_summary_is_refused() {
+        let error = spec(json!({ "headroomTokens": 4_096, "maxTokens": 65_536 }), 131_072, 0).unwrap_err();
+        assert!(error.contains("a summary at most 9831 output tokens, fewer than minSummaryTokens (16384)"), "{error}");
+        // Another model writes the summary: its own window decides.
+        let other = json!({ "headroomTokens": 4_096, "maxTokens": 65_536, "summarizationProvider": "q", "summarizationModel": "n" });
+        assert_eq!(spec(other, 131_072, 0).unwrap().threshold_tokens, 117_964);
+        for (config, reason) in [
+            (json!({ "maxTokens": 100, "minSummaryTokens": 101 }), "minSummaryTokens (101) must not exceed maxTokens (100)"),
+            (json!({ "maxPressureFailures": 0 }), "maxPressureFailures (0) must be a positive integer"),
+            (json!({ "summaryToolResultLimits": { "headChars": 2_000 } }), "must be at most thresholdChars (2048)"),
+        ] {
+            let error = spec(config, 131_072, 0).unwrap_err();
+            assert!(error.contains(reason), "{error}");
+        }
     }
 
     #[test]

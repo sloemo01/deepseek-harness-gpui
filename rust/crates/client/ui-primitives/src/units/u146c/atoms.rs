@@ -21,6 +21,10 @@ pub enum ButtonVariant {
     Ghost,
     Outline,
     Toolbar,
+    /// Primary filled with the error color, for a destructive confirmation.
+    Danger,
+    /// Outline in the error color, for an action that asks first.
+    DangerOutline,
 }
 
 /// `md` 36px control with 12px corners or `sm` 28px control with 8px corners.
@@ -53,7 +57,11 @@ pub fn button(
         ButtonSize::Md => (36.0, radius::MD, 14.0, 22.0, 14.0),
         ButtonSize::Sm => (28.0, radius::SM, 12.0, 18.0, 10.0),
     };
+    let error = p.alias_state_error_primary;
+    let faded = |alpha: f32| gpui::Rgba { a: error.a * alpha, ..error };
     let (fill, hover_fill, text) = match variant {
+        ButtonVariant::Danger => (error, error, p.alias_label_primary_foreground),
+        ButtonVariant::DangerOutline => (gpui::rgba(0x00000000), faded(0.08), error),
         ButtonVariant::Primary => (
             p.alias_button_primary_fill,
             p.alias_button_primary_hover,
@@ -87,6 +95,9 @@ pub fn button(
     if variant == ButtonVariant::Outline {
         // `box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px) border-l3`.
         element = element.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
+    }
+    if variant == ButtonVariant::DangerOutline {
+        element = element.border(dsh_ui_prelude::components::hairline()).border_color(faded(0.3));
     }
     if disabled {
         element = element.cursor(CursorStyle::Arrow).opacity(0.4);
@@ -129,25 +140,47 @@ pub fn checkbox(
     on_change: Rc<dyn Fn(bool, &mut Window, &mut App)>,
     cx: &App,
 ) -> gpui::Stateful<Div> {
+    checkbox_mixed(id, checked, false, label, disabled, modal_autofocus, on_change, cx)
+}
+
+/// [`checkbox`] with rc.3's `indeterminate` mixed state for a group toggle whose members are
+/// partly checked: the filled box shows an 8x2 dash instead of the check mark. Activating it
+/// reports `!checked`, as a native indeterminate input does.
+#[allow(clippy::too_many_arguments)]
+pub fn checkbox_mixed(
+    id: impl Into<gpui::ElementId>,
+    checked: bool,
+    indeterminate: bool,
+    label: impl IntoElement,
+    disabled: bool,
+    modal_autofocus: bool,
+    on_change: Rc<dyn Fn(bool, &mut Window, &mut App)>,
+    cx: &App,
+) -> gpui::Stateful<Div> {
     let _ = modal_autofocus; // modal initial focus is a shell focusManager seat
     let p = cx.theme().palette;
+    let filled = checked || indeterminate;
     let mut control = div()
         .flex()
         .flex_none()
         .size(px(16.0))
         .rounded(px(radius::XS))
         .border(dsh_ui_prelude::components::hairline())
-        .border_color(if checked {
+        .border_color(if filled {
             p.alias_button_primary_fill
         } else {
             p.alias_border_l4
         })
-        .bg(if checked {
+        .bg(if filled {
             p.alias_button_primary_fill
         } else {
             p.alias_bg_layer_1
         });
-    if checked {
+    if indeterminate {
+        control = control.items_center().justify_center().child(
+            div().w(px(8.0)).h(px(2.0)).rounded(px(1.0)).bg(p.alias_label_primary_foreground),
+        );
+    } else if checked {
         control = control.child(
             div()
                 .size_full()

@@ -6,6 +6,7 @@
 //! requests an older page, running rows refresh once per second, turn rows
 //! expand/collapse, and the footer owns totals/event/delta/context controls.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
@@ -16,6 +17,8 @@ use gpui::{
     rgb,
 };
 
+use dsh_ui_prelude::{ActiveTheme, Catalog, icon};
+use crate::units::u055b::locales;
 use crate::units::u055c::COLUMN_WIDTHS_PERCENT;
 
 use super::aggregate::{
@@ -80,8 +83,15 @@ pub struct PendingPrepend {
     pub first_turn: Option<f64>,
 }
 
+/// Container breakpoint, independent of the surrounding window and side panels.
+fn narrow_toolbar(width: f32) -> bool {
+    width <= 1023.
+}
+
 /// Native Statistics tab state and GPUI entity.
 pub struct StatsView {
+    narrow: Rc<Cell<bool>>,
+    options_open: bool,
     snapshot: StatsSnapshot,
     view: ViewState,
     now: f64,
@@ -112,6 +122,8 @@ impl StatsView {
         Self {
             snapshot,
             view: create_view_state(),
+            narrow: Rc::new(Cell::new(true)),
+            options_open: false,
             now: dsh_prelude::chrono::Local::now().timestamp_millis() as f64,
             page_status: OlderPageStatus::Ready,
             visible_turns: BTreeSet::new(),
@@ -1432,6 +1444,14 @@ impl StatsView {
         element.into_any_element()
     }
 
+    fn show_options(&self) -> bool {
+        !self.narrow.get() || self.options_open
+    }
+
+    fn toggle_options(&mut self) {
+        self.options_open = !self.options_open;
+    }
+
     fn switch_control(
         &self,
         id: &'static str,
@@ -1440,16 +1460,17 @@ impl StatsView {
         control: ToolbarControl,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let p = cx.theme().palette;
         div()
             .id(id)
             .flex()
             .items_center()
-            .gap(px(5.))
+            .gap(px(8.))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.switch(control, cx)))
             .child(
                 div()
-                    .text_color(rgb(LABEL_SECONDARY))
+                    .text_color(p.alias_label_secondary)
                     .text_size(px(11.))
                     .child(label),
             )
@@ -1458,7 +1479,7 @@ impl StatsView {
                     .w(px(28.))
                     .h(px(16.))
                     .rounded_full()
-                    .bg(rgb(if checked { BUSINESS_PRIMARY } else { BORDER_L2 }))
+                    .bg(if checked { p.alias_state_business_primary } else { p.alias_border_l2 })
                     .p(px(2.))
                     .flex()
                     .justify_start()
@@ -1476,17 +1497,14 @@ impl StatsView {
         control: ToolbarControl,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let p = cx.theme().palette;
         div()
             .id(id)
             .px(px(7.))
             .h(px(20.))
             .rounded(px(4.))
-            .bg(rgb(if active { 0x303845 } else { BG_LAYER_1 }))
-            .text_color(rgb(if active {
-                LABEL_PRIMARY
-            } else {
-                LABEL_SECONDARY
-            }))
+            .bg(if active { p.alias_bg_layer_2 } else { p.alias_bg_layer_1 })
+            .text_color(if active { p.alias_label_primary } else { p.alias_label_secondary })
             .text_size(px(11.))
             .flex()
             .items_center()
@@ -1498,38 +1516,54 @@ impl StatsView {
 
     fn toolbar_button(
         &self,
-        id: &'static str,
+        action: FooterAction,
         caption: String,
         enabled: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let p = cx.theme().palette;
         let mut element = div()
-            .id(id)
+            .id(match action {
+                FooterAction::Expand => "stats-expand-all",
+                FooterAction::Options => "stats-options-toggle",
+            })
+            .flex_none()
+            .gap(px(2.))
             .px(px(8.))
             .h(px(24.))
             .rounded(px(4.))
             .border(px(0.5))
-            .border_color(rgb(BORDER_L2))
+            .border_color(p.alias_border_l2)
             .text_size(px(12.))
             .flex()
             .items_center()
-            .text_color(rgb(if enabled {
-                LABEL_PRIMARY
-            } else {
-                LABEL_TERTIARY
-            }))
+            .text_color(if enabled { p.alias_label_primary } else { p.alias_label_tertiary })
             .child(caption);
+        if matches!(action, FooterAction::Options) {
+            let glyph = if self.options_open { "chevron-up-outline" } else { "chevron-down-outline" };
+            element = element.child(icon(glyph).size(12.).color(p.alias_label_primary));
+        }
         if enabled {
             element = element
                 .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_all_turns(cx);
+                .on_click(cx.listener(move |this, _, _, cx| match action {
+                    FooterAction::Expand => this.toggle_all_turns(cx),
+                    FooterAction::Options => {
+                        this.toggle_options();
+                        cx.notify();
+                    }
                 }));
         } else {
             element = element.opacity(0.55);
         }
         element.into_any_element()
     }
+}
+
+#[derive(Clone, Copy)]
+enum FooterAction {
+    Expand,
+    Options,
 }
 
 #[derive(Clone, Copy)]
@@ -1668,85 +1702,108 @@ impl Render for StatsView {
             .children(older)
             .children(rows);
 
-        let summary = translate(
-            "summary",
-            &[
-                (
-                    "turns",
-                    super::locale::format_number(self.snapshot.turns.len() as f64),
-                ),
-                (
-                    "steps",
-                    super::locale::format_number(self.snapshot.step_count),
-                ),
-            ],
-        );
+        let p = cx.theme().palette;
+        let locale = cx.try_global::<Catalog>().map_or("en", |c| c.locale().code());
+        let label = |name: &str| locales::copy(locale, name).unwrap_or(name).to_owned();
+        let narrow = self.narrow.get();
+        let measured = self.narrow.clone();
+        let view = cx.weak_entity();
         let all_open = self.all_open();
         let expand_caption = if all_open {
-            translate("collapse.all", &[])
+            label("collapse.all")
         } else {
-            translate("expand.all", &[])
+            label("expand.all")
         };
         let controls = div()
+            .id("stats-display-options")
+            .flex_wrap()
+            .when(narrow, |bar| bar.w_full())
+            .when(!narrow, |bar| bar.flex_1().min_w_0().justify_end())
             .flex()
             .items_center()
-            .gap(px(10.))
+            .gap_x(px(8.))
+            .gap_y(px(6.))
             .child(self.switch_control(
                 "stats-show-totals",
-                translate("table.showTotals", &[]),
+                label("table.showTotals"),
                 self.view.show_totals,
                 ToolbarControl::Totals,
                 cx,
             ))
             .child(self.switch_control(
                 "stats-show-events",
-                translate("event.show", &[]),
+                label("event.show"),
                 self.view.show_events,
                 ToolbarControl::Events,
                 cx,
             ))
             .child(self.switch_control(
                 "stats-show-context-delta",
-                translate("context.delta.show", &[]),
+                label("context.delta.show"),
                 self.view.show_context_delta,
                 ToolbarControl::ContextDelta,
                 cx,
             ))
             .child(
                 div()
-                    .text_color(rgb(LABEL_SECONDARY))
-                    .text_size(px(11.))
-                    .child(translate("contextMode.label", &[])),
-            )
-            .child(
-                div()
                     .flex()
                     .items_center()
-                    .rounded(px(5.))
-                    .border(px(0.5))
-                    .border_color(rgb(BORDER_L2))
-                    .overflow_hidden()
-                    .child(self.context_mode_button(
-                        "stats-context-latest",
-                        translate("contextMode.latest", &[]),
-                        self.view.context_mode == ContextMode::Latest,
-                        ToolbarControl::ContextLatest,
-                        cx,
-                    ))
-                    .child(self.context_mode_button(
-                        "stats-context-cumulative",
-                        translate("contextMode.cumulative", &[]),
-                        self.view.context_mode == ContextMode::Cumulative,
-                        ToolbarControl::ContextCumulative,
-                        cx,
-                    )),
-            )
-            .child(self.toolbar_button(
-                "stats-expand-all",
-                expand_caption,
-                !self.snapshot.turns.is_empty(),
-                cx,
-            ));
+                    .gap(px(8.))
+                    .flex_wrap()
+                    .child(
+                        div()
+                            .text_color(p.alias_label_secondary)
+                            .text_size(px(11.))
+                            .child(label("contextMode.label")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .rounded(px(5.))
+                            .border(px(0.5))
+                            .border_color(p.alias_border_l2)
+                            .overflow_hidden()
+                            .child(self.context_mode_button(
+                                "stats-context-latest",
+                                label("contextMode.latest"),
+                                self.view.context_mode == ContextMode::Latest,
+                                ToolbarControl::ContextLatest,
+                                cx,
+                            ))
+                            .child(self.context_mode_button(
+                                "stats-context-cumulative",
+                                label("contextMode.cumulative"),
+                                self.view.context_mode == ContextMode::Cumulative,
+                                ToolbarControl::ContextCumulative,
+                                cx,
+                            )),
+                    ),
+            );
+        let expand = self.toolbar_button(
+            FooterAction::Expand,
+            expand_caption,
+            !self.snapshot.turns.is_empty(),
+            cx,
+        );
+        let toolbar = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap_x(px(8.))
+            .gap_y(px(6.))
+            .mx(px(if narrow { 12. } else { 20. }))
+            .mt(px(8.))
+            .py(px(8.))
+            .border_t(px(0.5))
+            .border_color(p.alias_border_l1);
+        let toolbar = if narrow {
+            toolbar.flex_wrap().child(expand)
+                .child(self.toolbar_button(FooterAction::Options, label("options.toggle"), true, cx))
+                .when(self.show_options(), |bar| bar.child(controls))
+        } else {
+            toolbar.child(controls).child(expand)
+        };
 
         div()
             .relative()
@@ -1768,20 +1825,18 @@ impl Render for StatsView {
                     .into_any_element()
             }))
             .child(content)
-            .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .mx(px(20.))
-                    .mt(px(8.))
-                    .py(px(8.))
-                    .border_t(px(0.5))
-                    .border_color(rgb(BORDER_L1))
-                    .child(div().text_color(rgb(LABEL_SECONDARY)).child(summary))
-                    .child(controls),
-            )
+            .child(toolbar)
+            .child(gpui::canvas(
+                move |bounds, window, _| {
+                    let next = narrow_toolbar(f32::from(bounds.size.width));
+                    if measured.replace(next) != next {
+                        window.on_next_frame(move |_, cx| {
+                            let _ = view.update(cx, |_, cx| cx.notify());
+                        });
+                    }
+                },
+                |_, _, _, _| {},
+            ).absolute().size_full())
             .children(self.lightbox.as_ref().map(|image| {
                 div()
                     .id("stats-lightbox")
@@ -1810,6 +1865,28 @@ mod tests {
     use crate::units::u055c::{TOOL_TONE_COUNT, tool_tone};
     use crate::units::u072a::contract::StatsTurnMetrics;
     use crate::units::u072a::table::TOTAL_COLUMNS;
+
+    #[test]
+    fn disclosure_tracks_container_width_without_changing_display_preferences() {
+        let mut view = StatsView::new(StatsSnapshot::default());
+        view.narrow.set(narrow_toolbar(1023.));
+        assert!(!view.show_options());
+        view.view.show_events = true;
+        view.toggle_options();
+        assert!(view.show_options());
+        view.narrow.set(narrow_toolbar(1024.));
+        assert!(!view.narrow.get());
+        assert!(view.show_options());
+        view.narrow.set(narrow_toolbar(360.));
+        assert!(view.show_options());
+        view.toggle_options();
+        assert!(!view.show_options());
+        view.narrow.set(narrow_toolbar(1280.));
+        assert!(view.show_options());
+        view.narrow.set(narrow_toolbar(800.));
+        assert!(!view.show_options());
+        assert!(view.view.show_events);
+    }
 
     #[test]
     fn paging_status_follows_loader_outcomes() {

@@ -121,6 +121,10 @@ pub fn icon_button(
         .items_center()
         .justify_center()
         .size(px(crate::metrics::sidebar::ICON_BUTTON))
+        .hit_slop(
+            px(crate::touch::pick(0.0, 4.0)),
+            crate::touch::slop(crate::metrics::sidebar::ICON_BUTTON),
+        )
         .rounded(px(radius::SM))
         .cursor_pointer()
         .text_color(p.alias_label_secondary)
@@ -201,12 +205,14 @@ pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> 
     let Some((start, reduced)) = animation else {
         return label;
     };
-    let seat = gpui::canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
+    // Only the title is painted again while it moves; at its end it rests.
+    let resting = std::rc::Rc::new(std::cell::Cell::new(false));
+    let rests = resting.clone();
+    let paint = move |bounds: gpui::Bounds<gpui::Pixels>, window: &mut gpui::Window, cx: &mut App| {
             if bounds.is_empty() {
                 return;
             }
+            let text = text.clone();
             let text = if text.contains('\n') {
                 SharedString::from(text.replace('\n', " "))
             } else {
@@ -234,18 +240,16 @@ pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> 
                     .text_system()
                     .shape_line(text, font_size, &runs, None);
                 let _ = resting.paint(bounds.origin, line_height, window, cx);
+                rests.set(true);
                 return;
             };
             let progress = if reduced {
                 1.0
             } else {
-                (start.elapsed().as_secs_f32() * 1000.0 / duration as f32).min(1.0)
+                (gpui::frame_now().saturating_duration_since(start).as_secs_f32() * 1000.0 / duration as f32).min(1.0)
             };
-            if progress < 1.0 {
-                window.request_animation_frame();
-            }
+            rests.set(progress >= 1.0);
             let origin = bounds.origin - gpui::point(px(range * progress), px(0.0));
-            #[cfg(target_arch = "wasm32")]
             window.with_glyph_edge_fade(
                 bounds,
                 px(12.0),
@@ -254,16 +258,19 @@ pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> 
                     let _ = line.paint(origin, line_height, window, cx);
                 },
             );
-            #[cfg(not(target_arch = "wasm32"))]
-            let _ = line.paint(origin, line_height, window, cx);
-        },
-    );
+    };
+    let paint = std::rc::Rc::new(paint);
+    let seat = gpui::live("marquee", std::time::Duration::from_secs(3600), move |_| {
+        let paint = paint.clone();
+        gpui::canvas(|_, _, _| (), move |bounds, (), window, cx| paint(bounds, window, cx)).size_full()
+    })
+    .changing_at(move |at| if resting.get() { 1.0 } else { at });
     div()
         .relative()
         .min_w_0()
         .overflow_hidden()
         .child(label.opacity(0.0))
-        .child(seat.absolute().inset_0())
+        .child(div().absolute().inset_0().child(seat))
 }
 
 /// Vertical scroll region with the themed 5px overlay thumb (`scrollbar.css`).

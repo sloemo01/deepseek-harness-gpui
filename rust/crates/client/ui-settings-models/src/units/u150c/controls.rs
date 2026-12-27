@@ -9,8 +9,8 @@ use dsh_ui_prelude::{
     ActiveTheme, FocusRing, div,
     gpui::prelude::*,
     gpui::{
-        self, App, Context, Div, EventEmitter, FocusHandle, KeyDownEvent, MouseButton, Render,
-        Stateful, Window,
+        self, App, ClickEvent, Context, Div, EventEmitter, FocusHandle, KeyDownEvent, MouseButton,
+        Pixels, Point, Render, Stateful, Window,
     },
     icon,
     metrics::radius,
@@ -100,6 +100,20 @@ pub(crate) fn error(text: String, cx: &App) -> Div {
     label(text, cx).text_color(cx.theme().palette.alias_state_error_primary)
 }
 
+/// Only settings refusals and host-reported provider errors get this link.
+/// Its URL comes from the built-in locale table, never the failure message.
+pub(crate) fn models_guide(focus: &FocusHandle, cx: &App) -> Stateful<Div> {
+    let copy = crate::units::u155b::ModelsCopy::current(cx);
+    let url = copy.text("modelsGuideUrl");
+    control("provider-guide", focus, false, cx, move |_, cx| cx.open_url(&url))
+        .justify_start()
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(cx.theme().palette.alias_link)
+        .hover(|style| style.underline())
+        .child(copy.text("modelsGuide"))
+}
+
 pub(crate) fn field(text: String, input: impl IntoElement, cx: &App) -> Div {
     div()
         .flex()
@@ -120,8 +134,17 @@ pub(crate) struct SelectInput {
     value: String,
     disabled: bool,
     active: Option<usize>,
+    /// Where the press that dismissed the menu landed; the click completing
+    /// that press on the trigger closes the menu instead of reopening it.
+    dismissed_at: Option<Point<Pixels>>,
+    /// Letters typed within [`TYPEAHEAD`] of each other, and when the last
+    /// one arrived, like a native `<select>`.
+    typed: (String, Option<gpui::Instant>),
     _blur: gpui::Subscription,
 }
+
+/// Pause after which typed letters start a new search, as in a native `<select>`.
+const TYPEAHEAD: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Clone)]
 pub(crate) struct Selected(pub String);
@@ -142,6 +165,8 @@ impl SelectInput {
             value: String::new(),
             disabled: false,
             active: None,
+            dismissed_at: None,
+            typed: (String::new(), None),
             _blur: blur,
         }
     }
@@ -199,7 +224,6 @@ impl Render for SelectInput {
             .items_center()
             .justify_between()
             .gap(px(8.))
-            .w_full()
             .max_w(px(240.))
             .h(px(32.))
             .px(px(10.))
@@ -213,6 +237,7 @@ impl Render for SelectInput {
             .child(div().min_w(px(0.)).truncate().child(title))
             .child(
                 icon("chevron-down-outline")
+                    .medium()
                     .size(12.)
                     .color(gpui::rgb(0x81858c)),
             );
@@ -223,9 +248,16 @@ impl Render for SelectInput {
                 .track_focus(&self.focus)
                 .cursor_pointer()
                 .focus(move |s| s.border_color(p.alias_state_business_primary))
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    // The key handler owns Enter and Space.
+                    if matches!(event, ClickEvent::Keyboard(_)) {
+                        return;
+                    }
                     this.focus.focus(window);
-                    this.active = if this.active.is_some() {
+                    let dismissed = this.dismissed_at.take();
+                    let same_press = matches!(event, ClickEvent::Mouse(click)
+                        if dismissed == Some(click.down.position));
+                    this.active = if this.active.is_some() || same_press {
                         None
                     } else {
                         Some(current)
@@ -268,10 +300,20 @@ impl Render for SelectInput {
                             && !event.keystroke.modifiers.platform
                             && !event.keystroke.modifiers.control =>
                         {
-                            let Some(index) = (1..=this.options.len())
+                            let now = cx.background_executor().now();
+                            let (typed, at) = &mut this.typed;
+                            if at.is_none_or(|at| now.duration_since(at) > TYPEAHEAD) {
+                                typed.clear();
+                            }
+                            *at = Some(now);
+                            typed.push_str(&key.to_lowercase());
+                            // One letter moves past the current option; more
+                            // letters keep it while it still matches.
+                            let first = usize::from(typed.chars().count() == 1);
+                            let Some(index) = (first..first + this.options.len())
                                 .map(|step| (current + step) % this.options.len())
                                 .find(|index| {
-                                    this.options[*index].1.to_lowercase().starts_with(key)
+                                    this.options[*index].1.to_lowercase().starts_with(typed.as_str())
                                 })
                             else {
                                 return;
@@ -316,8 +358,9 @@ impl Render for SelectInput {
                 .text_size(px(14.))
                 .text_color(p.alias_label_primary)
                 .children(options)
-                .on_mouse_down_out(cx.listener(|view, _: &gpui::MouseDownEvent, _, cx| {
+                .on_mouse_down_out(cx.listener(|view, event: &gpui::MouseDownEvent, _, cx| {
                     view.active = None;
+                    view.dismissed_at = Some(event.position);
                     cx.notify();
                 }));
             div().absolute().top(px(34.)).left(px(0.)).child(
@@ -331,8 +374,9 @@ impl Render for SelectInput {
         });
         div()
             .relative()
+            .flex()
+            .flex_col()
             .min_w(px(0.))
-            .w_full()
             .child(trigger)
             .children(menu)
     }

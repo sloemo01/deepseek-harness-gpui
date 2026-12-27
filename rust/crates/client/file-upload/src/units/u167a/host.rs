@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -159,6 +160,7 @@ pub struct UploadImageStreamRequest {
 #[derive(Debug)]
 struct StagedFileUpload {
     attachment: StagedAttachment,
+    pending: bool,
     request_id: Option<String>,
 }
 
@@ -198,10 +200,11 @@ pub struct PromptFileBinding {
 impl PromptFileBinding {
     /// Keep receipt bindings until queue or history observation retires them.
     pub fn commit(mut self) {
+        self.settle(true);
         self.settled = true;
     }
 
-    fn rollback(&mut self) {
+    fn settle(&mut self, commit: bool) {
         let Ok(mut all) = self.staged_files.lock() else {
             return;
         };
@@ -210,7 +213,10 @@ impl PromptFileBinding {
         };
         for (receipt_id, previous) in &self.bound {
             if let Some(upload) = staged.get_mut(receipt_id) {
-                upload.request_id = previous.clone();
+                if !commit {
+                    upload.request_id = previous.clone();
+                }
+                upload.pending = false;
             }
         }
     }
@@ -222,13 +228,16 @@ impl Drop for PromptFileBinding {
             return;
         }
         self.settled = true;
-        self.rollback();
+        self.settle(false);
     }
 }
 
 /// Host service owning upload storage and receipts keyed by each receiving
 /// Agent's exact Session object.
 pub struct FileUploads {
+    // 0 is an unscoped standalone service. Otherwise bit zero marks a
+    // withdrawn provider; all transitions are serialized with staging.
+    generation: AtomicU64,
     attachments: Arc<dyn AttachmentFacade>,
     agents: Arc<dyn AgentRegistryFacade>,
     staged_files: Arc<Mutex<StagedFiles>>,
@@ -241,11 +250,49 @@ impl FileUploads {
         agents: Arc<dyn AgentRegistryFacade>,
     ) -> Self {
         Self {
+            generation: AtomicU64::new(0),
             attachments,
             agents,
             staged_files: Arc::new(Mutex::new(HashMap::new())),
             agent_resolution: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Grant this receipt table to a newer provider only after withdrawal.
+    pub fn begin_generation(&self, generation: u64) -> bool {
+        let Some(next) = generation.checked_mul(2) else { return false };
+        let Ok(table) = self.staged_files.lock() else { return false };
+        let previous = self.generation.load(Ordering::Acquire);
+        if next <= previous || (previous != 0 && previous & 1 == 0) || !table.is_empty() {
+            return false;
+        }
+        self.generation.store(next, Ordering::Release);
+        true
+    }
+
+    /// Revoke exactly one activation. A delayed release must never touch a
+    /// replacement provider or the standalone, unscoped intake.
+    pub fn close_generation(&self, generation: u64) -> bool {
+        let Some(current) = generation.checked_mul(2) else { return false };
+        let Ok(mut table) = self.staged_files.lock() else { return false };
+        if current == 0 || self.generation.load(Ordering::Acquire) != current {
+            return false;
+        }
+        self.generation.store(current | 1, Ordering::Release);
+        table.clear();
+        true
+    }
+
+    fn admission(&self) -> RemoteResult<u64> {
+        let current = self.generation.load(Ordering::Acquire);
+        if current & 1 != 0 {
+            return Err(Self::unavailable());
+        }
+        Ok(current)
+    }
+
+    fn unavailable() -> RemoteError {
+        RemoteError::new("gateway/service-unavailable", "fileUploads provider is no longer active", Default::default())
     }
 
     /// Register the ordinary-Session resolver used when a raw upload addresses
@@ -270,6 +317,26 @@ impl FileUploads {
         })
     }
 
+    /// Resolve and upload within one activation. An observed live receiver
+    /// cannot be replaced by a later Session that reuses its wire identity.
+    pub async fn upload_to(
+        &self,
+        id: &SessionId,
+        observed_session: Option<&str>,
+        request: EncodedFileUploadRequest,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> HostUploadResult<FileUploadValue> {
+        let generation = self.admission()?;
+        let agent = if let Some(expected) = observed_session {
+            self.agents.get(id).filter(|agent| agent.session_key().0 == expected)
+                .ok_or_else(|| RemoteError::new("session/not-found", "upload receiver was disposed",
+                    detail_object(json!({"sessionId": id.as_str()}))))?
+        } else {
+            self.resolve_agent(id).await?
+        };
+        self.upload_in_generation(generation, agent, request, cancelled).await
+    }
+
     /// Persist one encoded upload and stage it under the Agent receiver selected
     /// by Typert.
     pub async fn upload(
@@ -278,10 +345,29 @@ impl FileUploads {
         request: EncodedFileUploadRequest,
         signal: Option<CancellationToken>,
     ) -> HostUploadResult<FileUploadValue> {
+        let generation = self.admission()?;
         if let Some(signal) = &signal {
             signal
                 .throw_if_aborted()
                 .map_err(HostUploadError::exception)?;
+        }
+        self.upload_in_generation(generation, agent, request, &|| {
+            signal.as_ref().is_some_and(CancellationToken::is_cancelled)
+        }).await
+    }
+
+    async fn upload_in_generation(
+        &self,
+        generation: u64,
+        agent: Arc<dyn AgentFacade>,
+        request: EncodedFileUploadRequest,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> HostUploadResult<FileUploadValue> {
+        if cancelled() {
+            return Err(RemoteError::cancelled().into());
+        }
+        if self.admission()? != generation {
+            return Err(Self::unavailable().into());
         }
         let attachments = self.attachments.clone();
         let file = self
@@ -292,6 +378,8 @@ impl FileUploads {
             })
             .await?;
         let receipt_id = self.stage(
+            generation,
+            cancelled,
             &agent,
             StagedAttachment::File {
                 attachment: file.clone(),
@@ -305,7 +393,19 @@ impl FileUploads {
         &self,
         request: UploadStreamRequest,
     ) -> HostUploadResult<FileUploadValue> {
+        let generation = self.admission()?;
+        let abort = request.signal.clone();
+        let cancelled = || abort.as_ref().is_some_and(CancellationToken::is_cancelled);
+        if cancelled() {
+            return Err(RemoteError::cancelled().into());
+        }
         let agent = self.resolve_agent(&request.session_id).await?;
+        if self.admission()? != generation {
+            return Err(Self::unavailable().into());
+        }
+        if cancelled() {
+            return Err(RemoteError::cancelled().into());
+        }
         let attachments = self.attachments.clone();
         let file = self
             .store(&agent, async move {
@@ -319,6 +419,8 @@ impl FileUploads {
             })
             .await?;
         let receipt_id = self.stage(
+            generation,
+            &cancelled,
             &agent,
             StagedAttachment::File {
                 attachment: file.clone(),
@@ -333,7 +435,19 @@ impl FileUploads {
         &self,
         request: UploadImageStreamRequest,
     ) -> HostUploadResult<ImageUploadValue> {
+        let generation = self.admission()?;
+        let abort = request.signal.clone();
+        let cancelled = || abort.as_ref().is_some_and(CancellationToken::is_cancelled);
+        if cancelled() {
+            return Err(RemoteError::cancelled().into());
+        }
         let agent = self.resolve_agent(&request.session_id).await?;
+        if self.admission()? != generation {
+            return Err(Self::unavailable().into());
+        }
+        if cancelled() {
+            return Err(RemoteError::cancelled().into());
+        }
         let limits = self.attachments.image_limits();
         let Some(media_type) = limits
             .media_types
@@ -388,7 +502,7 @@ impl FileUploads {
             .into());
         };
         let image = attachment.clone();
-        let receipt_id = self.stage(&agent, staged)?;
+        let receipt_id = self.stage(generation, &cancelled, &agent, staged)?;
         Ok(ImageUploadValue { receipt_id, image })
     }
 
@@ -404,6 +518,34 @@ impl FileUploads {
             .get(&agent.session_key())?
             .get(receipt_id)
             .map(|upload| upload.attachment.clone())
+    }
+
+    /// A worker can acknowledge storage after its receiving session closed.
+    /// Check the exact receipt against the current session object under the
+    /// same lock as stage and disposal, not just the reusable session ID.
+    pub fn can_deliver_receipt(&self, session: &SessionId, receipt: &FileUploadReceiptId) -> bool {
+        let Ok(table) = self.staged_files.lock() else { return false };
+        let Some(agent) = self.agents.get(session) else { return false };
+        table.get(&agent.session_key())
+            .and_then(|rows| rows.get(receipt))
+            .is_some_and(|row| !row.pending && row.request_id.is_none())
+    }
+
+    /// Withdraw an unclaimed result when the calling transport disappeared
+    /// after publication. The UUID comes only from the just-completed save.
+    pub fn revoke_receipt(&self, receipt: &FileUploadReceiptId) -> bool {
+        let Ok(mut table) = self.staged_files.lock() else { return false };
+        let Some(owner) = table.iter().find_map(|(owner, rows)| {
+            rows.get(receipt).filter(|row| row.request_id.is_none() && !row.pending)
+                .map(|_| owner.clone())
+        }) else { return false };
+        if let Some(rows) = table.get_mut(&owner) {
+            rows.remove(receipt);
+            if rows.is_empty() {
+                table.remove(&owner);
+            }
+        }
+        true
     }
 
     /// Bind receipts while one prompt enters an Agent inbox.  All receipts are
@@ -426,12 +568,15 @@ impl FileUploads {
             let upload = staged
                 .as_ref()
                 .and_then(|staged| staged.get(receipt_id))
+                // A guard which can still roll back must not clobber a newer claim.
+                .filter(|upload| !upload.pending)
                 .ok_or_else(file_not_staged)?;
             bound.push((receipt_id.clone(), upload.request_id.clone()));
         }
         if let Some(staged) = staged {
             for (receipt_id, _) in &bound {
                 if let Some(upload) = staged.get_mut(receipt_id) {
+                    upload.pending = true;
                     upload.request_id = Some(request_id.clone());
                 }
             }
@@ -481,6 +626,15 @@ impl FileUploads {
         }
     }
 
+    /// Whether a session holds an uploaded file that no prompt has taken yet,
+    /// such as one attached to an unsent draft.
+    pub fn has_unsent(&self, session_key: &SessionKey) -> bool {
+        self.staged_files.lock().is_ok_and(|all| {
+            all.get(session_key)
+                .is_some_and(|rows| rows.values().any(|row| row.request_id.is_none()))
+        })
+    }
+
     /// Session-disposal hook corresponding to the oracle's WeakMap cleanup.
     pub fn dispose_session(&self, session_key: &SessionKey) {
         if let Ok(mut all) = self.staged_files.lock() {
@@ -512,6 +666,8 @@ impl FileUploads {
 
     fn stage(
         &self,
+        generation: u64,
+        cancelled: &(dyn Fn() -> bool + Sync),
         agent: &Arc<dyn AgentFacade>,
         attachment: StagedAttachment,
     ) -> RemoteResult<FileUploadReceiptId> {
@@ -524,6 +680,9 @@ impl FileUploads {
             .staged_files
             .lock()
             .map_err(|_| RemoteError::internal("file upload staged state is poisoned"))?;
+        if self.admission()? != generation {
+            return Err(Self::unavailable());
+        }
         let not_found = || {
             RemoteError::new(
                 "session/not-found",
@@ -538,12 +697,16 @@ impl FileUploads {
         if !Arc::ptr_eq(&live, agent) {
             return Err(not_found());
         }
+        if cancelled() {
+            return Err(RemoteError::cancelled());
+        }
         let staged = all.entry(agent.session_key()).or_default();
         let receipt_id = FileUploadReceiptId::new(Uuid::new_v4().to_string());
         staged.insert(
             receipt_id.clone(),
             StagedFileUpload {
                 attachment,
+                pending: false,
                 request_id: None,
             },
         );
@@ -628,10 +791,16 @@ pub async fn read_at_most(
 ) -> Result<Bytes, StoreFailure> {
     let mut bytes = Vec::new();
     let mut length = 0_u64;
-    while let Some(item) = data.next().await {
-        if let Some(signal) = &signal {
-            signal.throw_if_aborted()?;
-        }
+    loop {
+        let item = match &signal {
+            Some(signal) => tokio::select! {
+                biased;
+                _ = signal.cancelled() => return Err(StoreFailure::abort()),
+                item = data.next() => item,
+            },
+            None => data.next().await,
+        };
+        let Some(item) = item else { break };
         let chunk = item.map_err(StoreFailure::internal)?;
         length = length.saturating_add(chunk.len() as u64);
         if length > limit {

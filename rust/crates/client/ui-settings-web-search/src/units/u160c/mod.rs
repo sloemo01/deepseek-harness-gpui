@@ -6,6 +6,7 @@
 
 pub mod locales;
 
+use dsh_ui_prelude::menu_style::{self, MenuStyle};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -1383,26 +1384,17 @@ fn menu_row(
     cx: &App,
 ) -> dsh_ui_prelude::gpui::Stateful<Div> {
     let p = cx.theme().palette;
-    let selected_id = id.clone();
     let choose = Rc::new(move |window: &mut Window, cx: &mut App| {
         open_state.set_open(menu, false);
         window.refresh();
-        if id != selected_id {
+        if !selected {
             on_select(id.clone(), window, cx);
         }
     });
     let mut row = div()
         .id(("web-search-menu-row", index))
-        .flex()
+        .menu_row()
         .w_full()
-        .min_h(px(34.0))
-        .items_center()
-        .gap(px(6.0))
-        .px(px(8.0))
-        .py(px(6.0))
-        .rounded(px(radius::MD))
-        .text_size(px(13.0))
-        .line_height(px(20.0))
         .text_color(p.alias_label_primary)
         .cursor_pointer()
         .tab_index(0)
@@ -1453,7 +1445,7 @@ fn render_dropdown(
         .justify_between()
         .gap(px(12.0))
         .px(px(12.0))
-        .border(px(0.5))
+        .border(px(1.0))
         .border_color(p.alias_border_l4)
         .rounded(px(radius::MD))
         .bg(p.alias_bg_layer_3)
@@ -1486,7 +1478,7 @@ fn render_dropdown(
         trigger = trigger
             .cursor_pointer()
             .tab_index(0)
-            .focus(move |style| style.border_color(p.alias_state_business_primary))
+            .focus_ring(cx)
             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
             .on_click(move |_, window, _| {
                 toggle_click.toggle(kind);
@@ -1505,7 +1497,7 @@ fn render_dropdown(
     if shown {
         let close = open_state.clone();
         let close_key = open_state.clone();
-        let mut rows = div().flex().flex_col();
+        let mut rows = div().flex().flex_col().gap(px(menu_style::GAP));
         for (index, (item_id, label)) in items.into_iter().enumerate() {
             rows = rows.child(menu_row(
                 kind,
@@ -1524,13 +1516,11 @@ fn render_dropdown(
             .absolute()
             .top(relative(1.0))
             .left_0()
-            .mt(px(4.0))
+            .mt(px(menu_style::ANCHOR))
             .w_full()
             .max_w_full()
-            .p(px(4.0))
-            .flex()
-            .flex_col()
-            .rounded(px(radius::LG))
+            .menu_card()
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.menu_surface_fill)
             .shadow(
                 cx.theme()
@@ -1552,7 +1542,11 @@ fn render_dropdown(
                 }
             })
             .child(rows);
-        root = root.child(dsh_ui_prelude::gpui::deferred(popup).with_priority(1100));
+        root = root.child(dsh_ui_prelude::gpui::deferred(dsh_ui_prelude::surface::surface(
+            format!("web-search-menu-{kind:?}"),
+            dsh_ui_prelude::surface::From::Pointer,
+            popup,
+        )).with_priority(1100));
     }
     root
 }
@@ -2366,7 +2360,11 @@ pub fn render_page(
         .text_color(p.alias_bg_layer_3)
         .child(save_label);
     if blocked {
-        save = save.opacity(0.4).cursor_default();
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        save = save
+            .bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(0.4))
+            .cursor_default();
     } else {
         let save_click = dispatch.clone();
         let save_key = dispatch.clone();

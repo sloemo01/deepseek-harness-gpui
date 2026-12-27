@@ -15,6 +15,8 @@ use std::{
 
 pub const PATCH_FILENAME: &str = "cordis.patch.yml";
 const MANIFEST: &str = "package.json";
+/// Loader row that exports the desktop app's product usage events.
+const PRODUCT_USAGE_ROW_ID: &str = "desktop-product-telemetry";
 const PATCH_TEMPLATE: &str = "# Your patch layer for this dsh profile, applied after every bundle layer:\n# a top-level YAML array of loader patch entries (id-targeted config\n# overrides, disables, and insert lists; `!!js` expressions allowed).\n[]\n";
 const PNPM_WORKSPACE: &str = "packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n";
 
@@ -182,6 +184,45 @@ impl Platform<'_> {
 
 pub trait BundleAdmission {
     fn admit_bundle(&self, manifest: &Value) -> Result<()>;
+}
+
+/// Oracle `loadProfileDirectory` version gate: a bundle whose declared dsh
+/// requirements exclude the running runtime is refused unless the profile's
+/// compatibility file grants its exact version an exemption.
+pub struct CompatibilityAdmission {
+    /// Profile directory whose compatibility file holds the exemptions.
+    pub profile_dir: PathBuf,
+    /// Runtime version the requirements are evaluated against.
+    pub runtime_version: String,
+}
+
+impl CompatibilityAdmission {
+    /// Admission for `profile_dir` against the current dsh runtime version.
+    ///
+    /// @param profile_dir - the profile directory being composed.
+    /// @returns the admission reading that profile's exemptions on each check.
+    pub fn for_profile(profile_dir: PathBuf) -> Self {
+        Self {
+            profile_dir,
+            runtime_version: super::compatibility::dsh_runtime_version(),
+        }
+    }
+}
+
+impl BundleAdmission for CompatibilityAdmission {
+    fn admit_bundle(&self, manifest: &Value) -> Result<()> {
+        let exemptions = super::compatibility::read_profile_version_exemptions(&self.profile_dir);
+        let issue = super::compatibility::evaluate_plugin_compatibility(
+            manifest,
+            &exemptions,
+            &self.runtime_version,
+        )
+        .map_err(|error| anyhow!(error))?;
+        match issue.filter(|issue| !issue.exempted) {
+            Some(issue) => bail!(super::compatibility::plugin_compatibility_warning(&issue)),
+            None => Ok(()),
+        }
+    }
 }
 
 pub struct ComposeProfile<'a> {
@@ -396,6 +437,26 @@ fn push_file_layer(layers: &mut Vec<ProfileLayer>, path: PathBuf, optional: bool
     Ok(())
 }
 
+/// Disables the rows that would report to DeepSeek without the person's consent.
+///
+/// * `telemetry_disabled` — the launch-time `DSH_TELEMETRY_DISABLED` value. Any non-empty value,
+///   `0` and `false` included, disables the row that uploads a chat's log with its feedback.
+///
+/// The product usage reporter is always disabled: DSH sends no usage events.
+pub fn keep_reports_off(entries: &mut [Value], telemetry_disabled: Option<&str>) {
+    let telemetry_off = telemetry_disabled.is_some_and(|value| !value.is_empty());
+    for row in entries {
+        let off = match row["id"].as_str() {
+            Some(crate::units::u093b::TELEMETRY_ROW_ID) => telemetry_off,
+            Some(PRODUCT_USAGE_ROW_ID) => true,
+            _ => false,
+        };
+        if off {
+            row["disabled"] = Value::Bool(true);
+        }
+    }
+}
+
 pub fn compose_profile(options: ComposeProfile<'_>) -> Result<Composition> {
     let directory = profile_directory(options.home, options.name)?;
     if !directory.join(MANIFEST).try_exists()? {
@@ -439,7 +500,7 @@ pub fn compose_profile(options: ComposeProfile<'_>) -> Result<Composition> {
         .iter()
         .flat_map(|layer| std::iter::repeat_n(layer.label.as_str(), layer.patches.len()))
         .collect();
-    let tree = include::compose(
+    let mut tree = include::compose(
         Vec::new(),
         layers
             .iter()
@@ -448,6 +509,7 @@ pub fn compose_profile(options: ComposeProfile<'_>) -> Result<Composition> {
             warnings.push(format!("{}: {message}", labels[index]));
         },
     )?;
+    keep_reports_off(&mut tree.entries, std::env::var("DSH_TELEMETRY_DISABLED").ok().as_deref());
     Ok(Composition {
         name: options.name.to_owned(),
         directory,
@@ -489,6 +551,25 @@ mod tests {
     }
 
     #[test]
+    fn reports_stay_off_when_the_switch_is_set() {
+        let disabled = |switch: Option<&str>| {
+            let mut rows = vec![
+                json!({"id": "session-telemetry-otel", "disabled": false}),
+                json!({"id": "desktop-product-telemetry", "disabled": {"__jsExpr": "false"}}),
+                json!({"id": "sessions"}),
+            ];
+            keep_reports_off(&mut rows, switch);
+            rows.iter().map(|row| row["disabled"].clone()).collect::<Vec<_>>()
+        };
+        for unset in [None, Some("")] {
+            assert_eq!(disabled(unset), [json!(false), json!(true), Value::Null]);
+        }
+        for set in ["1", "0", "false"] {
+            assert_eq!(disabled(Some(set)), [json!(true), json!(true), Value::Null]);
+        }
+    }
+
+    #[test]
     fn embedded_plugin_market_bundle_supplies_the_oracle_patch() {
         let patches = embedded_bundle_patches(plugin_market::NAME).expect("embedded market bundle");
         assert_eq!(patches.len(), 1);
@@ -503,5 +584,23 @@ mod tests {
                 .1
                 .contains("name: '@deepseek-ai/dsh-client-ui-plugin-market'")
         );
+    }
+
+    #[test]
+    fn compatibility_admission_refuses_unexempted_version_mismatches() {
+        let dir = std::env::temp_dir().join(format!("dsh-admit-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let admission = CompatibilityAdmission {
+            profile_dir: dir.clone(),
+            runtime_version: "0.2.3".into(),
+        };
+        let manifest = |range: &str| {
+            json!({"name": "old-plugin", "version": "1.0.0",
+                "peerDependencies": {"@deepseek-ai/dsh": range}, "dsh": {"bundle": {"patch": "p.yml"}}})
+        };
+        assert!(admission.admit_bundle(&manifest(">=0.2.0 <0.3.0")).is_ok());
+        let refused = admission.admit_bundle(&manifest("<0.2.0")).unwrap_err();
+        assert!(refused.to_string().contains("old-plugin@1.0.0 is incompatible"), "{refused}");
+        let _ = fs::remove_dir_all(dir);
     }
 }

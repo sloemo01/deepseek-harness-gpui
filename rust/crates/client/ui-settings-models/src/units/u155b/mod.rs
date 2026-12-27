@@ -5,6 +5,7 @@ mod catalog_view;
 mod controls;
 mod copy;
 mod copy_data;
+mod sign_out_copy;
 mod onboarding;
 mod provider;
 mod retry;

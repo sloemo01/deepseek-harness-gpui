@@ -354,6 +354,7 @@ pub fn render_desktop_channel_row(
             .flex_col()
             .min_w(px(144.0))
             .rounded(px(radius::LG))
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.menu_surface_fill)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .p(px(4.0));
@@ -607,7 +608,7 @@ pub fn render_host_release_prompt(
                 .p(px(20.0))
                 .rounded(px(radius::LG))
                 .bg(p.alias_bg_layer_2)
-                .shadow(theme.elevation_prominent(p.alias_border_l1))
+                .shadow(theme.elevation_prominent(p.alias_border_l4))
                 .child(
                     div()
                         .text_size(px(15.0))
@@ -1276,7 +1277,7 @@ pub fn render_settings_panel(
                 })
                 .overflow_hidden()
                 .bg(p.alias_bg_layer_2)
-                .shadow(theme.elevation_prominent(p.alias_border_l1))
+                .shadow(theme.elevation_prominent(p.alias_border_l4))
                 .track_focus(&focus.panel)
                 .tab_group()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| {

@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+web-time = "1"
 chrono = { workspace = true }
 dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-prelude = { path = "../../prelude" }

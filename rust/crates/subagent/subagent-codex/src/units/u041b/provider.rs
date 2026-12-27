@@ -203,6 +203,8 @@ impl CodexProvider {
                 signal: request.signal,
             },
             CodexRunSpec {
+                argv: super::run::codex_app_server_argv().map_err(CodexStartError::Message)?,
+                session: None,
                 cwd,
                 model: self.config.model.clone(),
                 permission_mode: self.config.permission_mode,

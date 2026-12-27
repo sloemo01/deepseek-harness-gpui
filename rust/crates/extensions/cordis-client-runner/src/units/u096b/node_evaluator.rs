@@ -122,12 +122,10 @@ impl NodeDynamicWorker {
         state: &Arc<WorkerState>,
         message: &Value,
     ) -> Result<(), CordisErrorDetails> {
-        let mut encoded = serde_json::to_vec(message).map_err(|error| {
-            CordisErrorDetails::new(format!("failed to encode JS bridge message: {error}"))
-        })?;
-        encoded.push(b'\n');
+        let mut encoded = dsh_prelude::node_line(message.to_string());
+        encoded.push('\n');
         let mut stdin = state.stdin.lock().await;
-        stdin.write_all(&encoded).await.map_err(|error| {
+        stdin.write_all(encoded.as_bytes()).await.map_err(|error| {
             CordisErrorDetails::new(format!(
                 "JavaScript compatibility bridge transport error: {error}"
             ))
@@ -670,19 +668,21 @@ mod tests {
         }
         let evaluator = NodeClientHalfEvaluator::new(NodeDynamicEvaluatorConfig::default());
         let styles = DynamicCordisStyles::new("dyn".into());
-        let plugin = evaluator
+        let evaluated = evaluator
             .evaluate(
                 "dyn".into(),
-                "return { name: 'x', inject: ['slots'], apply(ctx) {} }".to_owned(),
+                "return { name: 'x', inject: ['slots', 'a\u{2028}b\u{2029}'], apply(ctx) {} }".to_owned(),
                 DynamicCordisClosureEnv {
                     invoke: Arc::new(|_method, _args| Box::pin(async { Ok(Value::Null) })),
                     note_error: Arc::new(|_| {}),
                     styles,
                 },
-            )
+            );
+        let plugin = tokio::time::timeout(std::time::Duration::from_secs(30), evaluated)
             .await
+            .expect("the evaluator reads the whole request")
             .unwrap();
-        assert_eq!(plugin.inject_names(), ["slots"]);
+        assert_eq!(plugin.inject_names(), ["slots", "a\u{2028}b\u{2029}"]);
         let concrete = plugin
             .as_any()
             .downcast_ref::<NodePreparedPlugin>()

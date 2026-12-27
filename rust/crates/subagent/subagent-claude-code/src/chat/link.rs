@@ -1,0 +1,608 @@
+//! What DSH knows about one running Claude Code: the messages it was given, the
+//! calls it runs and the questions it waits for.
+
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, MutexGuard, Weak},
+    time::{Duration, Instant},
+};
+
+use dsh_core_agent::{CancelCause, CancelSource};
+use dsh_prelude::serde_json::Value;
+use tokio::sync::{mpsc, oneshot, watch};
+use uuid::Uuid;
+
+use super::{
+    agent::AgentWork,
+    process::Process,
+    session::{Decision, Host, Work},
+    wire::{
+        self, AgentDone, AgentLine, AgentNotice, Ask, Limit, MessageState, Piece, Received,
+        ToolDone,
+    },
+};
+
+/// How long a call may run on before a message that nobody typed moves it.
+const GRACE: Duration = Duration::from_secs(3);
+/// Claude Code knows a call only a few seconds after it started.
+const MOVE_AGAIN: Duration = Duration::from_secs(1);
+const MOVE_TRIES: u8 = 15;
+/// How long Claude Code gets to stop its work before it is ended.
+const STOP_WAIT: Duration = Duration::from_secs(10);
+
+pub(super) struct Link {
+    pub process: Process,
+    host: Arc<dyn Host>,
+    state: Mutex<State>,
+}
+
+#[derive(Default)]
+struct State {
+    /// The messages Claude Code was given, by their id in DSH's log.
+    given: HashMap<String, Given>,
+    calls: HashMap<String, watch::Sender<Call>>,
+    /// The calls without a result, in the order Claude made them.
+    running: Vec<Running>,
+    /// Claude can still add calls to the last reply.
+    writing: bool,
+    answers: HashMap<String, oneshot::Sender<Result<Value, String>>>,
+    /// Questions of Claude's own agents. Their calls are not in DSH's log.
+    agent_asks: HashMap<String, CancelSource>,
+    session: Option<String>,
+    /// The title Claude Code knows the conversation by.
+    title: Option<String>,
+    /// Rounds of work that started and whose end no reply has read yet.
+    rounds: usize,
+    /// The usage limit, while Claude refuses requests because of it.
+    limit: Option<Limit>,
+    /// Claude's own agents and commands, by their id.
+    tasks: HashMap<String, Task>,
+    /// The calls of Claude's own agents, with the call that started the agent.
+    owners: HashMap<String, String>,
+    finished_agent: Option<AgentNotice>,
+    planning: bool,
+    /// A round started that nobody asked for, and nothing came of it so far.
+    unasked: bool,
+    /// The work was stopped, and Claude Code ends with it.
+    stopping: bool,
+    ended: bool,
+}
+
+struct Task {
+    /// As it was first named.
+    notice: AgentNotice,
+    /// Claude does not wait for it.
+    background: bool,
+    /// Who hears of its end, once DSH knows of it.
+    ended: Option<oneshot::Sender<AgentDone>>,
+    /// Who hears what an agent says and does.
+    lines: Option<mpsc::UnboundedSender<AgentLine>>,
+}
+
+struct Running {
+    call: String,
+    /// Calls of one reply can depend on each other.
+    reply: String,
+    movable: bool,
+    since: Instant,
+    tries: u8,
+}
+
+struct Given {
+    /// The id Claude Code knows the message by. It takes each id only once.
+    id: String,
+    stage: Stage,
+    /// It was part of a request, not only sent ahead while Claude worked.
+    asked: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Waiting,
+    Reading,
+    Answered,
+    /// The request that carried it failed.
+    Failed,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct Call {
+    pub ask: Option<Ask>,
+    pub done: Option<ToolDone>,
+}
+
+impl Link {
+    pub fn new(process: Process, host: Arc<dyn Host>) -> Arc<Self> {
+        Arc::new(Self {
+            process,
+            host,
+            state: Mutex::default(),
+        })
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().expect("Claude Code's state poisoned")
+    }
+
+    /// Takes in Claude Code's messages until it ends, and passes on to `reply`
+    /// what belongs into one.
+    pub async fn listen(
+        link: Weak<Self>,
+        mut messages: mpsc::UnboundedReceiver<Received>,
+        reply: mpsc::UnboundedSender<Received>,
+    ) {
+        while let Some(message) = messages.recv().await {
+            let Some(link) = link.upgrade() else { return };
+            if let Some(message) = link.receive(message) {
+                let _ = reply.send(message);
+            }
+        }
+        if let Some(link) = link.upgrade() {
+            let mut state = link.state();
+            state.ended = true;
+            // Dropping the senders tells whoever waits.
+            state.calls.clear();
+            state.answers.clear();
+            state.agent_asks.clear();
+            state.tasks.clear();
+        }
+    }
+
+    fn receive(self: &Arc<Self>, message: Received) -> Option<Received> {
+        let mut state = self.state();
+        let shown = match &message {
+            Received::Ended(ended) => ended.is_error,
+            Received::Piece(_) | Received::Written { .. } => true,
+            Received::Output(_) | Received::Failed { .. } => true,
+            _ => false,
+        };
+        if shown && std::mem::take(&mut state.unasked) && !state.asked() {
+            let agent = state.finished_agent.take();
+            drop(state);
+            self.host.went_on(agent.as_ref());
+            state = self.state();
+        }
+        match message {
+            Received::Answer { request, outcome } => {
+                if let Some(waits) = state.answers.remove(&request) {
+                    let _ = waits.send(outcome);
+                }
+                None
+            }
+            Received::Ask(ask) if ask.agent.is_some() => {
+                let (source, signal) = CancelSource::new();
+                state.agent_asks.insert(ask.request.clone(), source);
+                drop(state);
+                let link = Arc::downgrade(self);
+                let host = self.host.clone();
+                tokio::spawn(async move {
+                    let decision = host.decide(&ask, &signal).await;
+                    let Some(link) = link.upgrade() else { return };
+                    if link.state().agent_asks.remove(&ask.request).is_some() {
+                        link.decide(&ask, decision);
+                    }
+                });
+                None
+            }
+            Received::Ask(ask) => {
+                let call = ask.call.clone();
+                state.call(&call).send_modify(|call| call.ask = Some(ask));
+                None
+            }
+            Received::AskWithdrawn { request } => {
+                if let Some(source) = state.agent_asks.remove(&request) {
+                    source.cancel(CancelCause::Parent);
+                }
+                for call in state.calls.values() {
+                    call.send_if_modified(|call| {
+                        call.ask.take_if(|ask| ask.request == request).is_some()
+                    });
+                }
+                None
+            }
+            Received::ToolServer { request, message } => {
+                drop(state);
+                let link = Arc::downgrade(self);
+                let host = self.host.clone();
+                tokio::spawn(async move {
+                    let id = message["id"].clone();
+                    let result = host.tool_server(message).await;
+                    if let Some(link) = link.upgrade() {
+                        link.process.send(wire::tool_server(&request, &id, result));
+                    }
+                });
+                None
+            }
+            Received::ToolResults(results) => {
+                for done in results {
+                    let call = done.call.clone();
+                    state.running.retain(|running| running.call != call);
+                    state.call(&call).send_modify(|call| call.done = Some(done));
+                }
+                None
+            }
+            Received::Agent(notice) => {
+                let started = state.task(notice);
+                drop(state);
+                if let Some(started) = started {
+                    self.host.works_on(started);
+                }
+                None
+            }
+            Received::OfAgent { call, line } => {
+                state.of_agent(&call, line);
+                None
+            }
+            Received::Piece(ref piece) => {
+                match piece {
+                    Piece::Begin { .. } => state.writing = true,
+                    Piece::End => state.writing = false,
+                    _ => {}
+                }
+                Some(message)
+            }
+            Received::Written {
+                ref reply,
+                ref calls,
+                ..
+            } => {
+                state.running.extend(calls.iter().map(|started| Running {
+                    call: started.call.clone(),
+                    reply: reply.clone(),
+                    movable: started.movable,
+                    since: Instant::now(),
+                    tries: 0,
+                }));
+                Some(message)
+            }
+            Received::Planning(planning) => {
+                state.planning = planning;
+                None
+            }
+            Received::Limit(limit) => {
+                state.limit = limit.reached.then_some(limit);
+                None
+            }
+            Received::Started { ref session, .. } => {
+                state.session = Some(session.clone());
+                state.rounds += 1;
+                state.unasked = !state.asked() && !state.stopping;
+                Some(message)
+            }
+            Received::Message { ref id, state: now } => {
+                let given = state.given.iter_mut().find(|(_, given)| given.id == *id);
+                let (key, given) = given?;
+                let key = key.clone();
+                match (now, given.stage) {
+                    (MessageState::Started, Stage::Waiting) => given.stage = Stage::Reading,
+                    (MessageState::Completed, Stage::Waiting | Stage::Reading) => {
+                        given.stage = Stage::Answered;
+                    }
+                    // Claude never read it. It can be sent again.
+                    (MessageState::Cancelled, Stage::Waiting) => {
+                        state.given.remove(&key);
+                    }
+                    (MessageState::Cancelled, Stage::Reading) => given.stage = Stage::Answered,
+                    _ => {}
+                }
+                Some(message)
+            }
+            // Claude Code had every message of the round before.
+            Received::Ended(ref ended) if state.unasked && !ended.is_error => {
+                state.unasked = false;
+                state.rounds -= 1;
+                None
+            }
+            Received::Ended(ref ended) => {
+                state.running.clear();
+                state.writing = false;
+                for given in state.given.values_mut() {
+                    if given.stage == Stage::Reading {
+                        given.stage = if ended.is_error {
+                            Stage::Failed
+                        } else {
+                            Stage::Answered
+                        };
+                    }
+                }
+                Some(message)
+            }
+            message => Some(message),
+        }
+    }
+
+    /// Gives Claude Code the message `id` of DSH's log, unless it has it already.
+    /// `asked` is false for a message that is sent ahead. Returns the id Claude
+    /// Code knows it by, or `None` when it is not for Claude.
+    pub async fn give(
+        &self,
+        id: &str,
+        asked: bool,
+        content: impl Future<Output = Option<Vec<Value>>>,
+    ) -> Option<String> {
+        let own = {
+            let mut state = self.state();
+            if let Some(given) = state.given.get_mut(id)
+                && given.stage != Stage::Failed
+            {
+                given.asked |= asked;
+                return Some(given.id.clone());
+            }
+            // Claude Code ignores an id it had before, also of a failed request.
+            let failed = state.given.contains_key(id);
+            let own = Uuid::parse_str(id).ok().filter(|_| !failed && !state.ended);
+            let own = own.unwrap_or_else(Uuid::new_v4).to_string();
+            let given = Given {
+                id: own.clone(),
+                stage: Stage::Waiting,
+                asked,
+            };
+            state.given.insert(id.to_owned(), given);
+            own
+        };
+        let Some(content) = content.await else {
+            self.state().given.remove(id);
+            return None;
+        };
+        self.process.send(wire::user(&own, content));
+        Some(own)
+    }
+
+    /// Moves the calls that Claude waits for to the background until it has read
+    /// the message `own`, which it does after the calls. `typed` is false for a
+    /// message that can wait a moment.
+    pub async fn make_way(link: Weak<Self>, own: String, typed: bool) {
+        loop {
+            {
+                let Some(link) = link.upgrade() else { return };
+                let Some(calls) = link.in_the_way(&own, typed) else {
+                    return;
+                };
+                for call in calls {
+                    let answer = link.change(|request| wire::to_background(request, &call));
+                    if answer.await.is_ok_and(|answer| answer["moved"] == true) {
+                        let mut state = link.state();
+                        state.running.retain(|running| running.call != call);
+                    }
+                }
+            }
+            tokio::time::sleep(MOVE_AGAIN).await;
+        }
+    }
+
+    /// The calls to move for the message `own`. `None` once it needs no way.
+    fn in_the_way(&self, own: &str, typed: bool) -> Option<Vec<String>> {
+        let mut state = self.state();
+        let state = &mut *state;
+        let mut given = state.given.values();
+        let waits = given.any(|given| given.id == own && given.stage == Stage::Waiting);
+        if !waits || state.stopping || state.ended {
+            return None;
+        }
+        if state.writing {
+            return Some(Vec::new());
+        }
+        let replies: Vec<_> = state.running.iter().map(|one| one.reply.clone()).collect();
+        let running = state.running.iter_mut().enumerate();
+        let calls = running.filter_map(|(at, running)| {
+            // Claude Code would start the next call of the reply at once.
+            let awaited = replies[at + 1..].contains(&running.reply);
+            let due = typed || running.since.elapsed() >= GRACE;
+            if !running.movable || awaited || !due || running.tries == MOVE_TRIES {
+                return None;
+            }
+            running.tries += 1;
+            Some(running.call.clone())
+        });
+        Some(calls.collect())
+    }
+
+    /// Takes a message back that was sent ahead, unless Claude has read it.
+    pub fn take_back(&self, id: &str) {
+        let state = self.state();
+        if let Some(given) = state.given.get(id)
+            && given.stage == Stage::Waiting
+        {
+            let request = Uuid::new_v4().to_string();
+            self.process.send(wire::cancel_message(&request, &given.id));
+        }
+    }
+
+    /// Claude Code was started with this title.
+    pub fn named(&self, title: Option<String>) {
+        self.state().title = title;
+    }
+
+    pub fn rename(&self, title: &str) {
+        let known = self.state().title.replace(title.to_owned());
+        if known.as_deref() != Some(title) {
+            let request = Uuid::new_v4().to_string();
+            self.process.send(wire::rename(&request, title));
+        }
+    }
+
+    /// Stops all work and ends Claude Code: what it runs in the background would
+    /// go on, and Claude would answer the end of that. The next request
+    /// continues the conversation in a new process.
+    pub fn stop(self: &Arc<Self>) {
+        {
+            let mut state = self.state();
+            let busy = state.asked() || state.rounds > 0 || state.background();
+            if !busy || state.stopping || state.ended {
+                return;
+            }
+            state.stopping = true;
+            // A message that still waits would start new work after the stop.
+            for given in state.given.values() {
+                if given.stage == Stage::Waiting {
+                    let request = Uuid::new_v4().to_string();
+                    self.process.send(wire::cancel_message(&request, &given.id));
+                }
+            }
+        }
+        let link = self.clone();
+        let stop = async move {
+            let _ = tokio::time::timeout(STOP_WAIT, link.change(wire::interrupt)).await;
+            link.process.finish().await;
+        };
+        // Without a runtime DSH is ending, and Claude Code with it.
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(stop);
+        }
+    }
+
+    /// Whether Claude Code runs and was not stopped.
+    pub fn open(&self) -> bool {
+        let state = self.state();
+        !state.ended && !state.stopping
+    }
+
+    /// Whether something runs that a new process would not have.
+    pub fn holds_work(&self) -> bool {
+        self.state().background()
+    }
+
+    /// Asks Claude Code for a change and waits for its answer.
+    pub async fn change(&self, make: impl FnOnce(&str) -> Value) -> Result<Value, String> {
+        let request = Uuid::new_v4().to_string();
+        let (sender, answer) = oneshot::channel();
+        {
+            let mut state = self.state();
+            if state.ended {
+                return Err("Claude Code has ended.".to_owned());
+            }
+            state.answers.insert(request.clone(), sender);
+        }
+        self.process.send(make(&request));
+        let answer = answer.await;
+        answer.unwrap_or_else(|_| Err("Claude Code ended before it answered.".to_owned()))
+    }
+
+    pub fn decide(&self, ask: &Ask, decision: Decision) {
+        self.process.send(match decision {
+            Decision::Allow { input, for_session } => wire::allow(ask, input, for_session),
+            Decision::Deny { message } => wire::deny(ask, &message),
+        });
+    }
+
+    pub fn call(&self, id: &str) -> Option<watch::Receiver<Call>> {
+        let mut state = self.state();
+        (!state.ended).then(|| state.call(id).subscribe())
+    }
+
+    pub fn forget_call(&self, id: &str) {
+        self.state().calls.remove(id);
+    }
+
+    pub fn session(&self) -> Option<String> {
+        self.state().session.clone()
+    }
+
+    pub fn round_read(&self) {
+        let mut state = self.state();
+        state.rounds = state.rounds.saturating_sub(1);
+    }
+
+    pub fn limit(&self) -> Option<Limit> {
+        self.state().limit.clone()
+    }
+
+    pub fn rounds(&self) -> usize {
+        self.state().rounds
+    }
+
+    /// Whether Claude has stopped in plan mode.
+    pub fn planned(&self) -> bool {
+        let state = self.state();
+        state.planning && state.rounds == 0
+    }
+
+    /// Whether Claude or something it started works.
+    pub fn works(&self) -> bool {
+        let state = self.state();
+        let ends = state.ended || state.stopping;
+        !ends && (state.rounds > 0 || state.background())
+    }
+
+    /// Whether the message `own` was only sent ahead.
+    pub fn sent_ahead(&self, own: &str) -> bool {
+        let state = self.state();
+        let mut given = state.given.values();
+        given.any(|given| given.id == own && !given.asked)
+    }
+}
+
+impl State {
+    /// Takes in how a task goes on. Returns a command that begins to work in the
+    /// background, or an agent that starts.
+    fn task(&mut self, notice: AgentNotice) -> Option<Work> {
+        if let Some(done) = &notice.done {
+            let task = self.tasks.remove(&notice.id)?;
+            if let Some(ended) = task.ended {
+                let _ = ended.send(done.clone());
+            }
+            if task.background && done.status != "stopped" {
+                self.finished_agent = Some(notice);
+            }
+            return None;
+        }
+        let (id, background) = (notice.id.clone(), notice.background);
+        let task = self.tasks.entry(id.clone()).or_insert_with(|| Task {
+            notice,
+            background,
+            ended: None,
+            lines: None,
+        });
+        task.background |= background;
+        let AgentNotice { prompt, .. } = &task.notice;
+        if task.ended.is_some() || !task.background && prompt.is_none() {
+            return None;
+        }
+        let (ends, ended) = oneshot::channel();
+        task.ended = Some(ends);
+        let agent = prompt.clone().map(|prompt| {
+            let (says, lines) = mpsc::unbounded_channel();
+            task.lines = Some(says);
+            AgentWork { prompt, lines }
+        });
+        Some(Work {
+            id,
+            call: task.notice.call.clone(),
+            parent: self.owners.remove(&task.notice.call),
+            title: task.notice.title.clone(),
+            agent,
+            session: self.session.clone().unwrap_or_default(),
+            ended,
+        })
+    }
+
+    fn of_agent(&mut self, call: &str, line: AgentLine) {
+        if let AgentLine::Said { blocks, .. } = &line {
+            let calls = blocks.iter().filter(|block| block["type"] == "tool_use");
+            let ids = calls.filter_map(|block| block["id"].as_str());
+            self.owners
+                .extend(ids.map(|id| (id.to_owned(), call.to_owned())));
+        }
+        let mut tasks = self.tasks.values();
+        let agent = tasks.find(|task| task.notice.call == call);
+        if let Some(lines) = agent.and_then(|task| task.lines.as_ref()) {
+            let _ = lines.send(line);
+        }
+    }
+
+    fn background(&self) -> bool {
+        self.tasks.values().any(|task| task.background)
+    }
+
+    /// Whether Claude Code has a message it is not done with.
+    fn asked(&self) -> bool {
+        let mut given = self.given.values();
+        given.any(|given| matches!(given.stage, Stage::Waiting | Stage::Reading))
+    }
+
+    fn call(&mut self, id: &str) -> &watch::Sender<Call> {
+        self.calls
+            .entry(id.to_owned())
+            .or_insert_with(|| watch::Sender::new(Call::default()))
+    }
+}

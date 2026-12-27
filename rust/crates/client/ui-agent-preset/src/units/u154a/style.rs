@@ -2,7 +2,8 @@
 //! the prelude palette does not carry yet.
 
 use dsh_ui_prelude::Palette;
-use dsh_ui_prelude::gpui::Rgba;
+use dsh_ui_prelude::gpui::{Bounds, Pixels, Rgba, Size};
+use dsh_ui_prelude::menu_style;
 
 /// `--dsw-alias-settings-card-fill: var(--dsw-alias-bg-layer-2)`.
 pub fn settings_card_fill(p: &Palette) -> Rgba {
@@ -32,6 +33,8 @@ pub mod label {
 
 /// `AgentPresetSeat.module.css`.
 pub mod seat {
+    use super::{Bounds, Pixels, Size, menu_style};
+
     pub const ANCHOR_MIN: f32 = 54.0;
     pub const MAX_WIDTH: f32 = 240.0;
     pub const MIN_HEIGHT: f32 = 28.0;
@@ -44,6 +47,33 @@ pub mod seat {
     pub const ITEM_MAX: f32 = 280.0;
     pub const ITEM_DESC_FONT: f32 = 12.0;
     pub const ITEM_DESC_LINE: f32 = 16.0;
+
+    /// Space between the menu and the window's edge.
+    const EDGE: f32 = 8.0;
+    /// A menu this high needs no more room.
+    const ENOUGH: f32 = 380.0;
+
+    /// Where the New Session page's menu goes.
+    pub struct MenuPlace {
+        pub width: f32,
+        /// How far it starts beside its chip's left edge.
+        pub shift: f32,
+        /// Its largest height.
+        pub height: f32,
+        pub above: bool,
+    }
+
+    /// The place of a menu `width` across at `chip`: below it, and above it
+    /// where the window has too little room below.
+    pub fn menu_place(chip: Bounds<Pixels>, width: f32, window: Size<Pixels>) -> MenuPlace {
+        let width = width.min(f32::from(window.width) - 2.0 * EDGE).max(0.0);
+        let left = f32::from(chip.left());
+        let shift = (f32::from(window.width) - EDGE - width).min(left).max(EDGE) - left;
+        let above = f32::from(chip.top()) - menu_style::ANCHOR - EDGE;
+        let below = f32::from(window.height - chip.bottom()) - menu_style::ANCHOR - EDGE;
+        let up = below < ENOUGH && above > below;
+        MenuPlace { width, shift, height: (if up { above } else { below }).max(0.0), above: up }
+    }
 }
 
 /// `AgentPresetSection.module.css`.
@@ -105,6 +135,22 @@ pub mod guide {
 
 #[cfg(test)]
 mod tests {
+    use super::seat::menu_place;
+    use dsh_ui_prelude::gpui::{Bounds, point, px, size};
+
+    #[test]
+    fn the_menu_stays_inside_the_window() {
+        let chip = |x: f32, y: f32| Bounds::new(point(px(x), px(y)), size(px(140.0), px(28.0)));
+        let wide = menu_place(chip(500.0, 400.0), 340.0, size(px(1280.0), px(860.0)));
+        assert_eq!((wide.width, wide.shift, wide.above), (340.0, 0.0, false));
+        let phone = menu_place(chip(190.0, 330.0), 340.0, size(px(402.0), px(778.0)));
+        assert_eq!((phone.width, 190.0 + phone.shift + phone.width), (340.0, 394.0));
+        assert_eq!((phone.above, phone.height), (false, 778.0 - 358.0 - 14.0));
+        let narrow = menu_place(chip(170.0, 330.0), 340.0, size(px(320.0), px(568.0)));
+        assert_eq!((narrow.width, 170.0 + narrow.shift, narrow.above), (304.0, 8.0, true));
+        assert_eq!(narrow.height, 330.0 - 14.0);
+    }
+
     #[test]
     fn auto_fill_columns() {
         assert_eq!(super::section::columns(720.0), 2);

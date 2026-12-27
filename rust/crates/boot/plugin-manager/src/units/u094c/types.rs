@@ -61,6 +61,8 @@ pub struct ManagementError {
     pub diagnostic: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incompatible: Option<Vec<IncompatiblePlugin>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platforms: Option<Vec<String>>,
 }
 
 impl ManagementError {
@@ -69,6 +71,7 @@ impl ManagementError {
             code,
             diagnostic: None,
             incompatible: None,
+            platforms: None,
         }
     }
 
@@ -77,6 +80,7 @@ impl ManagementError {
             code: ManagementErrorCode::OperationError,
             diagnostic: Some(error.to_string()),
             incompatible: None,
+            platforms: None,
         }
     }
 }

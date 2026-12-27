@@ -7,6 +7,9 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-account-deepseek-auth = { path = "../../account/deepseek-auth" }
+dsh-util-launch-environment = { path = "../../util/launch-environment" }
 async-trait = { workspace = true }
 dsh-web-web = { path = "../web" }
 dsh-web-web-deepseek-api = { path = "../web-deepseek-api" }

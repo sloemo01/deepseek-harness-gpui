@@ -99,6 +99,8 @@ pub mod page {
     pub const TAB_MIN_WIDTH: f32 = 240.0;
     pub const INSTALLED_PANEL_GAP: f32 = 32.0;
     pub const TAB_PANEL_GAP: f32 = 24.0;
+    /// rc.3 `.tabPage`: from a contributed tab page's crumb to its content.
+    pub const TAB_PAGE_GAP: f32 = 32.0;
 }
 
 /// Add-plugin menu geometry.

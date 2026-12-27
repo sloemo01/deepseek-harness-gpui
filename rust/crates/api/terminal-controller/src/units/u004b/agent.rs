@@ -48,6 +48,8 @@ pub trait AgentTerminal: Send + Sync {
     fn mark(&self) -> Result<super::terminal::TerminalScreenMark, AgentTerminalError>;
     async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String>;
     async fn signal(&self, signal: SubprocessTerminalSignal) -> Result<u32, AgentTerminalError>;
+    /// Relinquish this terminal without terminating the process.
+    fn release(&self);
     async fn close(&self) -> Result<(), AgentTerminalError>;
 }
 
@@ -124,6 +126,10 @@ impl AgentTerminal for AgentTerminalHandle {
 
     async fn signal(&self, signal: SubprocessTerminalSignal) -> Result<u32, AgentTerminalError> {
         self.terminal.agent_signal(signal).await
+    }
+
+    fn release(&self) {
+        self.terminal.agent_release();
     }
 
     async fn close(&self) -> Result<(), AgentTerminalError> {

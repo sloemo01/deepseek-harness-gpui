@@ -1,6 +1,6 @@
+use web_time::{Duration, Instant};
 use std::{
     rc::Rc,
-    time::{Duration, Instant},
 };
 
 use dsh_ui_prelude::{
@@ -180,7 +180,10 @@ impl ReferenceView {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            ComposerInput::new(Draft::new(""), super::copy::message(locale, "search"), cx)
+            let mut input =
+                ComposerInput::new(Draft::new(""), super::copy::message(locale, "search"), cx);
+            input.placeholder_color(|palette| palette.alias_label_tertiary);
+            input
         });
         let input_focus = input.read(cx).focus_handle(cx);
         let subscription = cx.subscribe(&input, |this, input, event: &ComposerInputEvent, cx| {
@@ -245,7 +248,8 @@ impl ReferenceView {
         cx.notify();
     }
 
-    /// Open the reference and request initial search focus.
+    /// Open the reference and focus the dialog itself; the oracle dialog takes
+    /// focus on open and leaves the search field unfocused.
     pub fn show(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.reference.open();
         if self.snapshot.status == super::ConfigStatus::Unreadable {
@@ -266,7 +270,7 @@ impl ReferenceView {
                 cx.notify();
             }));
         }
-        window.focus(&self.input_focus);
+        window.focus(&self.focus);
         cx.notify();
     }
 
@@ -1064,7 +1068,7 @@ impl ReferenceView {
             .pb(px(24.))
             .rounded(px(radius::PANEL))
             .bg(p.alias_bg_layer_2)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .shadow(vec![
                 shadow(0.0, 1.0, 0x00000033),
@@ -1151,8 +1155,8 @@ impl ReferenceView {
             .flex()
             .items_center()
             .justify_center()
-            .child(mask)
-            .child(panel)
+            .child(dsh_ui_prelude::surface::surface("shortcut-reset-mask", dsh_ui_prelude::surface::From::Fade, mask))
+            .child(dsh_ui_prelude::surface::surface("shortcut-reset", dsh_ui_prelude::surface::From::Center, panel))
     }
 
     fn render_modal(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -1174,7 +1178,7 @@ impl ReferenceView {
             .w_full()
             .rounded(px(12.))
             .bg(p.alias_markdown_code_block)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l2)
             .px(px(14.))
             .py(px(8.))
@@ -1202,7 +1206,7 @@ impl ReferenceView {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_label_tertiary)
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
@@ -1280,7 +1284,10 @@ impl ReferenceView {
             .text_size(px(12.))
             .line_height(px(18.))
             .text_color(p.alias_label_secondary)
-            .child(icon("refresh-outline").size(12.))
+            // The original draws the regular glyph with a 1px stroke that does
+            // not scale; here the stroke scales with the 12px box, so the 1.3
+            // artwork comes out at 1px.
+            .child(icon("refresh-outline").size(12.).medium())
             .child(super::copy::message(self.locale, "reset-all"));
         if reset_disabled {
             reset = reset.opacity(0.45);
@@ -1309,7 +1316,7 @@ impl ReferenceView {
             .focusable()
             .on_key_down(cx.listener(Self::panel_key_down))
             .relative()
-            .mt(px(30.))
+            .top(px(30.))
             .w(px(480.))
             .max_w_full()
             .h(px(600.))
@@ -1358,7 +1365,7 @@ impl ReferenceView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .border_t(px(0.5))
+                    .border_t(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l2)
                     .child(reset)
                     .child(footer_right),
@@ -1378,8 +1385,8 @@ impl ReferenceView {
             .flex()
             .items_center()
             .justify_center()
-            .child(mask)
-            .child(panel)
+            .child(dsh_ui_prelude::surface::surface("shortcuts-mask", dsh_ui_prelude::surface::From::Fade, mask))
+            .child(dsh_ui_prelude::surface::surface("shortcuts", dsh_ui_prelude::surface::From::Center, panel))
     }
 
     fn panel_key_down(
@@ -1510,7 +1517,7 @@ pub fn settings_row<'a>(
         .items_center()
         .justify_between()
         .gap(px(8.))
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(palette.alias_border_l2)
         .child(
             div()

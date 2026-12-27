@@ -289,6 +289,16 @@ pub struct PermissionPresetService {
 }
 
 impl PermissionPresetService {
+    /// Every input besides the projection state that [`Self::derive`] reads,
+    /// rendered for comparison: two services with equal strings derive equal
+    /// `permissions` views from equal states within one build.
+    pub fn derivation_inputs(&self) -> String {
+        format!(
+            "{:?}|{:?}|{:?}",
+            self.presets, self.shell_sandbox_mode, self.approval_default_policy
+        )
+    }
+
     /// Validate the composition and compute the immutable pieces of the service.
     ///
     /// `shell_sandbox_mode` of `None` means the mounted executor does not
@@ -433,6 +443,28 @@ impl PermissionPresetService {
     /// match wins. Returns `custom` when no available preset matches.
     pub fn current(&self, session: &dyn PermissionSession) -> Result<String, PermissionError> {
         Ok(self.derive(&self.permission_state(session)?.knobs()))
+    }
+
+    /// The preset of one live Session by id, or `None` when no live Session
+    /// has that id or its permission state cannot be read.
+    pub fn current_for(&self, session_id: &dsh_core::ids::SessionId) -> Option<String> {
+        let session = self.sessions.get(session_id)?;
+        self.current(session.as_ref()).ok()
+    }
+
+    /// Whether a live Session changes files in its folder and asks nobody, as
+    /// the subagents of a chat that asks do. No preset stands for that.
+    pub fn asks_nobody(&self, session_id: &dsh_core::ids::SessionId) -> bool {
+        let state = self
+            .sessions
+            .get(session_id)
+            .and_then(|session| self.permission_state(session.as_ref()).ok());
+        state.is_some_and(|state| {
+            let knobs = state.knobs();
+            knobs.approval == Some(ApprovalPolicy::Never)
+                && knobs.sandbox.unwrap_or(self.shell_sandbox_mode) == SandboxMode::WorkspaceWrite
+                && self.derive(&knobs) == CUSTOM_PRESET
+        })
     }
 
     /// Resolve the preset for one folded knob state (the shared mathematics of

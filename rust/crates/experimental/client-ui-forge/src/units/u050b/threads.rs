@@ -6,22 +6,10 @@ use std::collections::{HashMap, HashSet};
 use regex::Regex;
 
 use crate::units::u044::types::{ForgeDiffFile, ForgeReviewThread, ReviewThreadSubject};
-use crate::units::u048a::review_threads::{
+use crate::units::u050c::review_threads::{
     THREAD_FILTERS, ThreadFilter, ThreadPlace, anchor_range, in_file_order, passes_filter,
 };
-
-/// One host thread and where the shown changes place it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlacedThread {
-    pub thread: ForgeReviewThread,
-    pub place: ThreadPlace,
-}
-
-impl From<(ForgeReviewThread, ThreadPlace)> for PlacedThread {
-    fn from((thread, place): (ForgeReviewThread, ThreadPlace)) -> Self {
-        Self { thread, place }
-    }
-}
+pub use crate::units::u050c::thread_state::PlacedThread;
 
 /// Translate `key`, substituting `{name}`-style fields from `values`.
 pub fn thread_text(
@@ -54,17 +42,11 @@ pub fn thread_meta(
         end_line,
     } = place
     {
-        parts.push(anchor_range(
-            *side,
-            &crate::units::u044::types::ForgeAnchor {
-                commit: String::new(),
-                start_line: *start_line,
-                end_line: *end_line,
-            },
-        ));
+        parts.push(anchor_range(*side, *start_line, *end_line));
     } else if let Some(original) = &thread.original {
         let mut values = HashMap::new();
-        values.insert("range".to_string(), anchor_range(thread.side, original));
+        let range = anchor_range(thread.side, original.start_line, original.end_line);
+        values.insert("range".to_string(), range);
         parts.push(translate("thread.originally", &values));
         values.clear();
         values.insert(
@@ -122,13 +104,13 @@ pub fn thread_filter_counts(entries: &[PlacedThread]) -> Vec<(ThreadFilter, usiz
 /// absent from the diff follow all known files and sort lexically among themselves.
 pub fn thread_groups(
     entries: &[PlacedThread],
-    files: &[ForgeDiffFile],
+    files: &[&ForgeDiffFile],
     filter: ThreadFilter,
 ) -> Vec<ThreadGroup> {
     let known: HashMap<&str, (usize, &ForgeDiffFile)> = files
         .iter()
         .enumerate()
-        .map(|(index, file)| (file.path.as_str(), (index, file)))
+        .map(|(index, file)| (file.path.as_str(), (index, *file)))
         .collect();
     let mut by_path: HashMap<String, Vec<PlacedThread>> = HashMap::new();
     for entry in entries {
@@ -162,12 +144,12 @@ pub enum ThreadListLayout {
     Docked,
     /// Under 1040px: absolute overlay, at most 340px and 40px narrower than the view.
     Covering,
-    /// Under 480px: takes the files' whole width, without a scrim.
+    /// Under 760px: takes the files' whole width, without a scrim.
     FullWidth,
 }
 
 pub fn thread_list_layout(container_width: f32) -> ThreadListLayout {
-    if container_width < 480.0 {
+    if container_width < 760.0 {
         ThreadListLayout::FullWidth
     } else if container_width < 1040.0 {
         ThreadListLayout::Covering
@@ -229,7 +211,7 @@ mod tests {
     fn responsive_breakpoints_match_css() {
         assert_eq!(thread_list_layout(1040.0), ThreadListLayout::Docked);
         assert_eq!(thread_list_layout(1039.0), ThreadListLayout::Covering);
-        assert_eq!(thread_list_layout(479.0), ThreadListLayout::FullWidth);
+        assert_eq!(thread_list_layout(759.0), ThreadListLayout::FullWidth);
         assert_eq!(ThreadListLayout::Covering.width(500.0), 340.0);
         assert_eq!(ThreadListLayout::Covering.width(700.0), 340.0);
     }
@@ -253,7 +235,7 @@ mod tests {
             viewer_can_resolve: true,
             comments: vec![],
         };
-        let text = thread_meta(&thread, &ThreadPlace::Outdated, |key, values| {
+        let text = thread_meta(&thread, &ThreadPlace::Outdated { lost: false }, |key, values| {
             let mut out = key.to_string();
             for (k, v) in values {
                 out.push_str(&format!(":{k}={v}"));

@@ -25,9 +25,9 @@ pub fn preparation_tone(state: &SpeechPreparationState) -> PreparationTone {
     match state.phase {
         SpeechPreparationPhase::Ready | SpeechPreparationPhase::Standby => PreparationTone::Done,
         SpeechPreparationPhase::Failed => PreparationTone::Error,
-        SpeechPreparationPhase::Unprepared | SpeechPreparationPhase::Cancelled => {
-            PreparationTone::Idle
-        }
+        SpeechPreparationPhase::Unprepared
+        | SpeechPreparationPhase::Unavailable
+        | SpeechPreparationPhase::Cancelled => PreparationTone::Idle,
         _ => PreparationTone::Ongoing,
     }
 }
@@ -113,6 +113,7 @@ fn step_key(kind: crate::units::u077a::types::SpeechPreparationStepKind) -> &'st
 fn preparation_key(phase: SpeechPreparationPhase) -> &'static str {
     match phase {
         SpeechPreparationPhase::Unprepared => "preparation.unprepared",
+        SpeechPreparationPhase::Unavailable => "unavailable.sign-in-required",
         SpeechPreparationPhase::Ready => "preparation.ready",
         SpeechPreparationPhase::Standby => "preparation.standby",
         SpeechPreparationPhase::Cancelled => "preparation.cancelled",
@@ -553,6 +554,7 @@ mod tests {
     #[test]
     fn selection_serializes_camel_case() {
         let selection = SpeechSelection {
+            mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
             provider_id: SpeechProviderId::from("local"),
             language: "auto".into(),
         };

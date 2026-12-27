@@ -18,13 +18,16 @@ use dsh_attachment_attachment::units::u009a::error::AttachmentError as Canonical
 use dsh_attachment_attachment::units::u009a::store::AttachmentStore;
 use dsh_attachment_attachment::units::u009a::types::{
     FileAttachmentRef, ImageAttachmentLimits, ImageAttachmentRef, ImageDimensions, ImageMediaType,
-    SaveFileAttachment, SaveFileStreamAttachment, SaveImageAttachment, StoredImageAttachment,
+    ImageRequestTarget, RequestImageAttachment, SaveFileAttachment, SaveFileStreamAttachment,
+    SaveImageAttachment, StoredImageAttachment,
 };
 use dsh_prelude::async_trait;
 use dsh_prelude::bytes::Bytes;
 use dsh_prelude::futures::StreamExt;
 use dsh_prelude::futures::stream::BoxStream;
 
+use super::config::{RequestImageResizePolicy, ResolvedConfig};
+use super::request_image;
 use super::{
     CompressionLimiter, DEFAULT_IMAGE_COMPRESSION_CONCURRENCY, DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGE_DIMENSION, DEFAULT_MAX_IMAGE_PIXELS, DEFAULT_MAX_IMAGES_PER_MESSAGE,
@@ -32,7 +35,7 @@ use super::{
     normalize_image, sha256_hex,
 };
 
-fn canonical_error(error: super::AttachmentError) -> CanonicalError {
+pub(super) fn canonical_error(error: super::AttachmentError) -> CanonicalError {
     // The legacy helpers report admission/write/read failures through their own
     // error type; the canonical taxonomy carries the same stable codes, so the
     // conversion preserves whichever recognized code the helper raised and
@@ -64,7 +67,7 @@ fn canonical_error(error: super::AttachmentError) -> CanonicalError {
     CanonicalError::new(error.message, code)
 }
 
-fn canonical_media_type(media_type: super::ImageMediaType) -> ImageMediaType {
+pub(super) fn canonical_media_type(media_type: super::ImageMediaType) -> ImageMediaType {
     match media_type {
         super::ImageMediaType::Png => ImageMediaType::Png,
         super::ImageMediaType::Jpeg => ImageMediaType::Jpeg,
@@ -501,8 +504,10 @@ fn stored_file_path(root: &Path, reference: &FileAttachmentRef) -> Result<PathBu
 #[derive(Clone)]
 pub struct LocalAttachmentStore {
     root: PathBuf,
+    cache_root: PathBuf,
     limits: ImageAttachmentLimits,
     policy: NormalizationPolicy,
+    request_policy: RequestImageResizePolicy,
     compression: CompressionLimiter,
 }
 
@@ -517,15 +522,36 @@ impl LocalAttachmentStore {
     pub fn with_limits(dsh_home: &Path, limits: ImageAttachmentLimits) -> Self {
         Self {
             root: dsh_home.join("attachments").join("v1"),
+            cache_root: dsh_home.join("cache").join("attachments"),
             limits,
             policy: NormalizationPolicy::default(),
+            request_policy: RequestImageResizePolicy::default(),
             compression: CompressionLimiter::new(DEFAULT_IMAGE_COMPRESSION_CONCURRENCY),
+        }
+    }
+
+    /// Open the store exactly as the resolved deployment configuration selects
+    /// it: versioned storage root, request-image cache root, normalization
+    /// policy, encoder controls, and instance compression bound.
+    pub fn open_configured(config: &ResolvedConfig) -> Self {
+        Self {
+            root: config.root(),
+            cache_root: config.cache_root(),
+            limits: config.limits.clone(),
+            policy: config.normalization,
+            request_policy: config.request_image,
+            compression: CompressionLimiter::new(config.compression_concurrency),
         }
     }
 
     /// The absolute versioned storage root.
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// The absolute request-image cache root.
+    pub fn cache_root(&self) -> &Path {
+        &self.cache_root
     }
 
     /// Decode, normalize, and digest one submitted image without touching
@@ -566,6 +592,7 @@ impl LocalAttachmentStore {
             width: normalized.width,
             height: normalized.height,
             name: display_name(input.name.as_deref()),
+            coordinate_space: None,
             original_dimensions: downscaled.then_some(ImageDimensions {
                 width: detected.width,
                 height: detected.height,
@@ -702,8 +729,11 @@ impl AttachmentStore for LocalAttachmentStore {
         }
         let detected = detect_image(&data, u64::MAX, u32::MAX).map_err(canonical_error)?;
         let (width, height) = Self::detected_for_verify(detected);
-        if width != reference.width
-            || height != reference.height
+        // Earlier builds saved reduced pictures a little smaller than recorded.
+        let reduced = reference.original_dimensions.is_some()
+            && width <= reference.width
+            && height <= reference.height;
+        if (width, height) != (reference.width, reference.height) && !reduced
             || canonical_media_type(detected.media_type) != reference.media_type
         {
             return Err(CanonicalError::new(
@@ -715,6 +745,20 @@ impl AttachmentStore for LocalAttachmentStore {
             reference: reference.clone(),
             data: Bytes::from(data),
         })
+    }
+
+    async fn read_image_request(
+        &self,
+        reference: &ImageAttachmentRef,
+        target: ImageRequestTarget,
+    ) -> Result<RequestImageAttachment, CanonicalError> {
+        let stored = self.read_image(reference).await?;
+        let root = self.cache_root.clone();
+        let policy = self.request_policy;
+        self.compression
+            .run(async move { request_image::read(&root, stored, target, policy).await })
+            .await
+            .map_err(canonical_error)?
     }
 
     fn image_host_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
@@ -1099,6 +1143,75 @@ mod tests {
         cleanup(&home);
     }
 
+    fn jpeg(width: u32, height: u32) -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(width, height)
+            .write_to(&mut out, image::ImageFormat::Jpeg)
+            .unwrap();
+        out.into_inner()
+    }
+
+    /// `jpeg` with an EXIF block that holds only `orientation`.
+    fn noted(jpeg: Vec<u8>, orientation: u8) -> Vec<u8> {
+        let mut out = jpeg[..2].to_vec();
+        out.extend(b"\xff\xe1\x00\x22Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0");
+        out.extend([orientation, 0, 0, 0, 0, 0, 0]);
+        out.extend(&jpeg[2..]);
+        out
+    }
+
+    async fn saved(name: &str, data: Vec<u8>) -> (ImageAttachmentRef, StoredImageAttachment) {
+        let home = test_home(name);
+        let store = LocalAttachmentStore::open(&home);
+        let reference = store
+            .save_image(SaveImageAttachment {
+                data: Bytes::from(data),
+                media_type: ImageMediaType::Jpeg,
+                name: None,
+            })
+            .await
+            .unwrap();
+        let stored = store.read_image(&reference).await.unwrap();
+        cleanup(&home);
+        (reference, stored)
+    }
+
+    #[tokio::test]
+    async fn a_reduced_picture_of_any_shape_is_read_again() {
+        for (width, height) in [(2161, 3843), (3001, 2113)] {
+            let (reference, _) = saved("reduced", jpeg(width, height)).await;
+            assert!(reference.original_dimensions.is_some(), "{width}x{height}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_picture_recorded_larger_than_it_was_saved_is_read() {
+        let home = test_home("earlier-size");
+        let store = LocalAttachmentStore::open(&home);
+        let mut reference = store
+            .save_image(SaveImageAttachment {
+                data: Bytes::from(jpeg(60, 40)),
+                media_type: ImageMediaType::Jpeg,
+                name: None,
+            })
+            .await
+            .unwrap();
+        reference.width += 1;
+        let error = store.read_image(&reference).await.err().unwrap();
+        assert_eq!(error.code, "ATTACHMENT_CORRUPT");
+        reference.original_dimensions = Some(ImageDimensions { width: 122, height: 80 });
+        assert!(store.read_image(&reference).await.is_ok());
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn a_photo_is_stored_the_way_its_camera_was_held() {
+        let (reference, stored) = saved("turned", noted(jpeg(40, 20), 6)).await;
+        assert_eq!((reference.width, reference.height), (20, 40));
+        let picture = image::load_from_memory(&stored.data).unwrap();
+        assert_eq!((picture.width(), picture.height()), (20, 40));
+    }
+
     #[tokio::test]
     async fn missing_image_hash_reports_not_found() {
         let home = test_home("missing-image-hash");
@@ -1110,6 +1223,7 @@ mod tests {
             width: 1,
             height: 1,
             name: None,
+            coordinate_space: None,
             original_dimensions: None,
         };
         let error = store.read_image(&reference).await.err().unwrap();

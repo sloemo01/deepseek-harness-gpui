@@ -5,12 +5,15 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use dsh_api_session_controller::units::u002::compaction::CompactionSettings;
+use dsh_api_session_controller::units::u002::compaction::{
+    CompactionSettings, CompactionTrigger, ManualFailure,
+};
+use tokio_util::sync::CancellationToken;
 use dsh_api_session_controller::units::u002::composer::{
     AgentTurnComposer, TurnCompositionServices,
 };
 use dsh_compaction_compaction_basic::units::u032a::{
-    BasicCompactionConfig, COMPACTION_INSTRUCTION,
+    BasicCompactionConfig, COMPACTION_INSTRUCTION, ManualCompactionErrorCode,
 };
 use dsh_core::events::SESSION_FORMAT_VERSION;
 use dsh_core::ids::SessionId;
@@ -78,6 +81,11 @@ impl PreparedModel for OverflowPrepared {
             .unwrap_or_default();
         let chunks = if last.contains(&COMPACTION_INSTRUCTION[..40]) {
             self.model.summaries.lock().unwrap().push(last);
+            if request.session_id.as_str() == "compaction-cancel-stream" {
+                // Intentionally ignore the signal. The native adapter itself
+                // must stop polling this stream and let the transaction close.
+                return Ok(Box::pin(stream::pending()));
+            }
             vec![
                 Ok(StreamChunk::TextDelta {
                     index: 0,
@@ -182,13 +190,144 @@ fn kinds(agent: &Agent) -> Vec<String> {
         .collect()
 }
 
-fn install(agent: &Arc<Agent>, model: Arc<OverflowModel>) -> Arc<AgentTurnComposer> {
+fn install_with_compaction(
+    agent: &Arc<Agent>,
+    model: Arc<OverflowModel>,
+    settings: Arc<CompactionSettings>,
+) -> Arc<AgentTurnComposer> {
     let services =
         TurnCompositionServices::new(Arc::new(SharedModel(model)), Arc::new(ToolRegistry::new()))
-            .with_compaction(Arc::new(CompactionSettings::new(
-                BasicCompactionConfig::default(),
-            )));
+            .with_compaction(settings);
     AgentTurnComposer::install(agent.clone(), services)
+}
+
+fn install(agent: &Arc<Agent>, model: Arc<OverflowModel>) -> Arc<AgentTurnComposer> {
+    install_with_compaction(
+        agent,
+        model,
+        Arc::new(CompactionSettings::new(BasicCompactionConfig::default())),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn manual_compaction_engine_is_registered_when_the_composer_installs() {
+    let agent = seeded_agent("compaction-manual-registration");
+    let model = Arc::new(OverflowModel {
+        conversation_calls: AtomicUsize::new(0),
+        overflow_always: false,
+        overflowed: Default::default(),
+        summaries: Mutex::new(Vec::new()),
+    });
+    let settings = Arc::new(CompactionSettings::new(BasicCompactionConfig::default()));
+    let _composer = install_with_compaction(&agent, model.clone(), settings.clone());
+    let engine = settings.engine_for_live_agent(&agent).expect("live owner");
+    assert!(Arc::ptr_eq(&engine, &settings.engine_for_agent(agent.id().as_str()).unwrap()));
+    let other = seeded_agent(agent.id().as_str());
+    assert!(settings.engine_for_live_agent(&other).is_none());
+    assert!(CompactionSettings::default().engine_for_live_agent(&agent).is_none());
+    let reserved = engine.reserve_manual(None, CancellationToken::new()).unwrap();
+    assert!(!agent.is_settled(), "reserved before first poll");
+    // The synchronous worker must reject before handing out another job id.
+    assert!(matches!(
+        engine.reserve_manual(None, CancellationToken::new()),
+        Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Busy
+    ));
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert!(matches!(
+        engine.reserve_manual(None, cancelled),
+        Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Cancelled
+    ));
+    let second = engine.compact_now(None, CancellationToken::new()).await;
+    assert!(matches!(second, Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Busy));
+    drop(reserved);
+    assert!(agent.is_settled());
+    let cancel = CancellationToken::new();
+    let job = engine.compact_now(None, cancel.clone());
+    cancel.cancel();
+    assert!(matches!(job.await, Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Cancelled));
+    assert!(agent.is_settled());
+    assert!(engine.compact_now(None, CancellationToken::new()).await.unwrap().is_none());
+    assert!(engine.compact_if_needed(CompactionTrigger::Pressure, CancellationToken::new()).await.unwrap().is_none());
+    assert!(engine.compact_region(0, 1, CancellationToken::new()).await.is_err());
+    assert!(agent.events().is_empty());
+    assert_eq!(model.conversation_calls.load(Ordering::SeqCst), 0);
+    assert!(model.summaries.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn manual_result_matches_durable_markers_and_defers_waking_input() {
+    let agent = seeded_agent("compaction-manual-settlement");
+    let model = Arc::new(OverflowModel {
+        conversation_calls: AtomicUsize::new(0),
+        overflow_always: false,
+        overflowed: Default::default(),
+        summaries: Mutex::new(Vec::new()),
+    });
+    let settings = Arc::new(CompactionSettings::default());
+    let composer = install_with_compaction(&agent, model.clone(), settings.clone());
+    let engine = settings.engine_for_live_agent(&agent).unwrap();
+    agent.followup(UserMessage::new_text("initial", "test")).unwrap();
+    // The driver was admitted but cannot have run on this current-thread executor.
+    let denied = engine.compact_now(None, CancellationToken::new());
+    assert!(matches!(denied.await, Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Busy));
+    settle_turns(&agent, 1).await;
+    for turn in 2..=4 {
+        agent.followup(UserMessage::new_text(&"history ".repeat(400), "test")).unwrap();
+        settle_turns(&agent, turn).await;
+    }
+    agent.when_idle().await;
+    let job = engine.compact_now(Some("cmd-1".to_string()), CancellationToken::new());
+    agent.followup(UserMessage::new_text("after", "test")).unwrap();
+    assert_eq!(agent.inbox_state().next_turn.len(), 1);
+    let result = job.await.unwrap().expect("useful history");
+    settle_turns(&agent, 5).await;
+    let events = agent.events();
+    let start = &events[result.start_seq as usize];
+    let summary = &events[result.summary_seq as usize];
+    let end = &events[result.end_seq as usize];
+    assert_eq!(start.kind, "compaction/start");
+    assert_eq!(summary.kind, "compaction/summary");
+    assert_eq!(end.kind, "compaction/end");
+    assert_eq!(start.data["sourceCommandId"], "cmd-1");
+    assert_eq!(start.data["turn"], Value::Null);
+    assert_eq!(summary.data["shadowedSeqs"], json!(result.shadowed_seqs));
+    assert_eq!(summary.data["compactionId"], json!(result.compaction_id));
+    assert_eq!(events[result.summary_seq as usize + 1].kind, "user/message");
+    assert!(events[result.end_seq as usize + 1..].iter().any(|event| event.kind == "turn/start"));
+    assert_eq!(model.summaries.lock().unwrap().len(), 1);
+    assert_eq!(composer.last_error(), None);
+}
+
+#[tokio::test]
+async fn manual_cancel_during_model_stream_closes_the_durable_attempt() {
+    let agent = seeded_agent("compaction-cancel-stream");
+    let model = Arc::new(OverflowModel {
+        conversation_calls: AtomicUsize::new(0),
+        overflow_always: false,
+        overflowed: Default::default(),
+        summaries: Mutex::new(Vec::new()),
+    });
+    let settings = Arc::new(CompactionSettings::default());
+    let _composer = install_with_compaction(&agent, model.clone(), settings.clone());
+    warm_up(&agent).await;
+    agent.when_idle().await;
+    let engine = settings.engine_for_live_agent(&agent).unwrap();
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(engine.compact_now(None, cancel.clone()));
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while model.summaries.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        cancel.cancel();
+        let result = task.await.unwrap();
+        assert!(matches!(result, Err(ManualFailure::Expected(e)) if e.code == ManualCompactionErrorCode::Cancelled));
+    }).await.expect("cancelled transaction settled");
+    assert!(agent.is_settled());
+    let markers = kinds(&agent).into_iter()
+        .filter(|kind| kind.starts_with("compaction/"))
+        .collect::<Vec<_>>();
+    assert_eq!(markers, ["compaction/start", "compaction/end"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -241,7 +380,7 @@ async fn context_overflow_compacts_then_retries() {
         .find(|event| event.kind == "assistant/message")
         .unwrap()
         .data
-        .clone();
+        .clone().into();
     assert!(text.to_string().contains("recovered"));
 }
 

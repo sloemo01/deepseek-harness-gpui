@@ -22,16 +22,21 @@ pub const APPROVAL_POLICIES: [&str; 2] = ["ask", "never"];
 #[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct HeadlessStartupValues {
     /// Task text, absent when stdin supplies it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub task: Option<String>,
     /// Exact Session identity to adopt.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
     /// Whether stdout is newline-delimited JSON instead of final text.
     pub json: bool,
     /// Permission preset selected before approval behavior.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub permission_mode: Option<String>,
     /// Approval behavior applied after the permission preset.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub approval_policy: Option<String>,
     /// Deduplicated absolute write grants requested by `--add-dir`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub additional_writable_roots: Option<Vec<String>>,
 }
 
@@ -334,6 +339,71 @@ mod tests {
 
     fn strings(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn stdin_startup_omits_unspecified_values_and_round_trips() {
+        let values = parse_headless_args(&[], false).unwrap();
+        let wire = serde_json::to_value(&values).unwrap();
+        assert_eq!(wire, serde_json::json!({ "json": false }));
+        assert_eq!(serde_json::from_value::<HeadlessStartupValues>(wire).unwrap(), values);
+    }
+
+    #[tokio::test]
+    async fn worker_reads_sparse_and_explicit_headless_startup_without_a_runner() {
+        use dsh_boot_cmdline::units::u100a::{AppExit, Launcher};
+        use dsh_cordis::Runtime;
+        use dsh_cordis::js_bridge::{
+            JsBridgePlugin, JsBridgeProvider, JsPluginSpec, JsServiceValue, NodeJsBridge,
+        };
+        use serde_json::json;
+        use std::sync::Arc;
+
+        // Import a self-contained consumer. No profile, stdin read, Agent or model is mounted.
+        const CONSUMER: &str = r#"data:text/javascript,
+            export const inject = ['headlessStartup'];
+            export function apply(ctx) {
+                const startup = ctx.headlessStartup;
+                if (startup.json === false && (startup.sessionId !== undefined ||
+                    startup.permissionMode !== undefined || startup.approvalPolicy !== undefined ||
+                    startup.additionalWritableRoots !== undefined)) throw Error('expected sparse options');
+                ctx.provide('headlessObserved', { ...startup });
+            }
+        "#;
+        for (args, expected) in [
+            (strings(&["inspect"]), json!({ "task": "inspect", "json": false })),
+            (
+                strings(&[
+                    "--json", "--session-id", " opaque ", "--permission-mode", " review ",
+                    "--approval-policy", "ask", "--add-dir", "/tmp", "--add-dir", "/tmp",
+                    "inspect", "settings",
+                ]),
+                json!({
+                    "task": "inspect settings", "sessionId": " opaque ", "json": true,
+                    "permissionMode": "review", "approvalPolicy": "ask",
+                    "additionalWritableRoots": ["/tmp"],
+                }),
+            ),
+        ] {
+            let mut app = Runtime::new();
+            app.mount(&Launcher {
+                args,
+                exit: Arc::new(AppExit(Arc::new(|code| panic!("unexpected exit {code}")))),
+                ready: None,
+            })
+            .await
+            .unwrap();
+            app.mount(&HeadlessStartupPlugin).await.unwrap();
+            app.mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+                .await
+                .unwrap();
+            let consumer = JsBridgePlugin::new(JsPluginSpec::new("headless-observer", CONSUMER));
+            let result = app.mount(&consumer).await;
+            let observed = app.get::<JsServiceValue>("headlessObserved");
+            app.shutdown().await;
+            result.unwrap();
+            assert_eq!(observed.unwrap().0, expected);
+        }
     }
 
     #[test]

@@ -1,6 +1,9 @@
 //! Explicit-need recommendations for shipped optional plugins.
 
-use dsh_cordis::{BoxFuture, BoxedEffect, Context, Plugin};
+mod connectors;
+pub use connectors::{InstallRequest, InstallResult};
+use connectors::{Target, target};
+use dsh_cordis::BoxFuture;
 use dsh_prelude::{
     anyhow::Result,
     async_trait,
@@ -17,12 +20,11 @@ use std::{collections::BTreeMap, sync::Arc};
 pub const ACTION: &str = "enable_official_plugin";
 pub const SERVICE: &str = "pluginRecommendations";
 pub const OPEN_PHASES: &[&str] = &["failed", "unconfirmed"];
-pub const STATUS_GUIDANCE: &str = "Plugin cards: enabled means the plugin is on now, or after a DSH restart when application is restart-required; already-enabled means it was on before; failed, or unconfirmed when a reload cut enabling off, can be retried from the card; dismissed means the user declined it, so do not offer it again in this conversation; enabling authorizes nothing beyond that plugin.";
-pub const SKILL_DESCRIPTION: &str = "Check DSH’s optional plugins when the user asks how to do or use something in this app, whether it can, or says a capability is missing or should change: tools, input, thinking or title display, session search, terminals, worktrees, agent teams, desktop control, automation, access, approvals, badges or signatures, plugins or plugin sources. Not a request to develop DSH, even in its own repository: load before reading files or source. Not for ordinary tasks, quoted wishes or declined offers.";
+pub const STATUS_GUIDANCE: &str = "Plugin cards: enabled means the plugin is on now, or after a DSH restart when application is restart-required; already-enabled means it was on before; failed, or unconfirmed when a reload cut enabling off, can be retried from the card; dismissed means the user declined it, so do not offer it again in this conversation; enabling authorizes nothing beyond that plugin; an enabled connector works once the user connects their account from the card or its Plugins page.";
+const OPENING: &str = "Check DSH’s plugins when the user asks how to do something in this app, whether it can, or says a capability is missing or should change: input, thinking or title display, session search, terminals, worktrees, desktop control, automation, access, approvals, badges or signatures, plugin sources";
+const CLOSING: &str = ". Not a request to develop DSH, even in its repo: load before reading files. Not for other tasks or quoted wishes.";
 
-const POLICY: &str = include_str!(
-    "../../../../../../../packages/extensions/plugin-recommendations/skills/official-plugins.md"
-);
+const POLICY: &str = include_str!("official-plugins.md");
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -60,7 +62,7 @@ pub struct Bundle {
 
 impl Bundle {
     pub fn eligible(&self) -> bool {
-        self.official && self.optional && !self.missing && !self.read_only && !self.error
+        self.official && self.optional && !connectors::hidden(&self.name) && !self.missing && !self.read_only && !self.error
     }
 
     pub fn text(&self) -> (LocalizedText, LocalizedText) {
@@ -81,6 +83,31 @@ impl Bundle {
             "description": description.english(), "enabled": self.enabled,
         })
     }
+
+    /// One catalog entry as JSON, in the oracle's declaration order.
+    fn catalog_entry_json(&self) -> String {
+        let (title, description) = self.text();
+        let string = |value: &str| {
+            dsh_prelude::serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_owned())
+        };
+        format!(
+            "{{\"name\":{},\"title\":{},\"description\":{},\"enabled\":{}}}",
+            string(&self.name),
+            string(title.english()),
+            string(description.english()),
+            self.enabled
+        )
+    }
+}
+
+/// Render the English catalog exactly as the oracle's `JSON.stringify` does,
+/// in the fields' declaration order rather than the map order of this build.
+pub fn catalog_json(entries: &[Bundle]) -> String {
+    let rows: Vec<String> = entries
+        .iter()
+        .map(Bundle::catalog_entry_json)
+        .collect();
+    format!("[{}]", rows.join(","))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,9 +132,17 @@ pub trait Catalog: Send + Sync {
 
 #[async_trait]
 pub trait PluginManager: Catalog {
+    /// Older profile adapters may enable shipped plugins but cannot install.
+    fn installer(&self) -> Option<&dyn ConnectorInstaller> { None }
+
     /// Enqueue the change in the profile owner before giving back a receipt.
     /// Dropping the receipt ends the wait while the committed operation continues.
     fn enable(&self, bundle: &str) -> Result<BoxFuture<'static, Result<ChangeResult>>>;
+}
+
+pub trait ConnectorInstaller: Send + Sync {
+    fn runtime_version(&self) -> &str;
+    fn install(&self, request: InstallRequest) -> Result<BoxFuture<'static, Result<InstallResult>>>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -146,7 +181,10 @@ pub enum Description {
         title: LocalizedText,
         description: LocalizedText,
         enabled: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connector: Option<bool>,
     },
+    Installable { title: LocalizedText, description: LocalizedText },
     Refused {
         reason: &'static str,
     },
@@ -168,72 +206,97 @@ pub trait Cards: Send + Sync {
     fn record(&self, root: &LiveRoot, decision: Decision) -> Result<()>;
 }
 
-pub trait Registrations: Send + Sync {
-    /// Register the `enable` global verb, open phases, schema, and reconciliation handler.
-    fn card(&self, service: Arc<Recommendations>) -> Result<BoxedEffect>;
-    /// Register the gated `official-plugins` bundled, model-only skill at rank 600.
-    fn skill(&self, service: Arc<Recommendations>) -> Result<BoxedEffect>;
-}
-
 pub struct Recommendations {
     manager: Arc<dyn PluginManager>,
-    cards: Arc<dyn Cards>,
     in_flight: RwLock<()>,
     stopped: watch::Sender<bool>,
 }
 
 impl Recommendations {
-    pub fn new(manager: Arc<dyn PluginManager>, cards: Arc<dyn Cards>) -> Self {
+    pub fn new(manager: Arc<dyn PluginManager>) -> Self {
         Self {
             manager,
-            cards,
             in_flight: RwLock::new(()),
             stopped: watch::Sender::new(false),
         }
     }
 
-    pub async fn load_skill(&self) -> Result<String> {
-        let bundles = self.manager.list_bundles().await?;
-        let entries: Vec<_> = bundles
-            .iter()
-            .filter(|bundle| bundle.eligible())
-            .map(Bundle::english_catalog_entry)
-            .collect();
-        Ok(format!(
-            "{POLICY}\n## Official plugins\n\n{}",
-            serde_json::to_string(&entries)?
-        ))
+    // An enable-only profile must not offer an installation it cannot carry out.
+    fn target<'a>(&self, bundles: &'a [Bundle], name: &str) -> Option<Target<'a>> {
+        match target(bundles, name) {
+            Some(Target::Install(_)) if self.manager.installer().is_none() => None,
+            target => target,
+        }
     }
 
-    pub async fn describe(&self, root: &LiveRoot, id: &CardId) -> Result<Description> {
-        if let Some(reason) = self.refusal(root) {
+    pub(crate) async fn skill_description(&self) -> Result<String> {
+        let bundles = self.manager.list_bundles().await?;
+        let mut apps: Vec<_> = connectors::catalog().iter().filter(|c| match self.target(&bundles, &c.name) {
+            Some(Target::Install(_)) => true,
+            Some(Target::Enable(b, _)) => !b.enabled,
+            None => false,
+        }).map(|c| c.title.english()).collect();
+        let needs = match apps.pop() {
+            None => String::new(),
+            Some(last) if apps.is_empty() => format!("; or a task needs {last}"),
+            Some(last) => format!("; or a task needs {} or {last}", apps.join(", ")),
+        };
+        Ok(format!("{OPENING}{needs}{CLOSING}"))
+    }
+
+    pub async fn load_skill(&self) -> Result<String> {
+        let bundles = self.manager.list_bundles().await?;
+        let mut entries: Vec<String> = bundles.iter().filter(|b| b.eligible())
+            .map(Bundle::catalog_entry_json).collect();
+        for c in connectors::catalog() {
+            let (installed, enabled) = match self.target(&bundles, &c.name) {
+                Some(Target::Install(_)) => (false, false),
+                Some(Target::Enable(bundle, _)) => (true, bundle.enabled),
+                None => continue,
+            };
+            entries.push(serde_json::to_string(&json!({
+                "name":c.name,"title":c.title.english(),"description":c.description.english(),
+                "installed":installed,"enabled":enabled
+            }))?);
+        }
+        Ok(format!("{POLICY}\n## Official plugins\n\n[{}]", entries.join(",")))
+    }
+
+    pub async fn describe(
+        &self,
+        cards: &dyn Cards,
+        root: &LiveRoot,
+        id: &CardId,
+    ) -> Result<Description> {
+        if let Some(reason) = self.refusal(cards, root) {
             return Ok(Description::Refused { reason });
         }
-        let Some(name) = self.bundle_name(root, id) else {
+        let Some(name) = self.bundle_name(cards, root, id) else {
             return Ok(Description::Refused { reason: "unknown" });
         };
-        let Some(bundle) = self.find_bundle(&name).await?.filter(Bundle::eligible) else {
-            return Ok(Description::Refused {
-                reason: "unavailable",
-            });
-        };
-        let (title, description) = bundle.text();
-        Ok(Description::Available {
-            title,
-            description,
-            enabled: bundle.enabled,
+        let bundles = self.manager.list_bundles().await?;
+        Ok(match self.target(&bundles, &name) {
+            Some(Target::Install(c)) => Description::Installable {
+                title: c.title.clone(), description: c.description.clone(),
+            },
+            Some(Target::Enable(bundle, connector)) => {
+                let (title, description) = bundle.text();
+                Description::Available {
+                    title, description, enabled: bundle.enabled, connector: connector.then_some(true),
+                }
+            }
+            None => Description::Refused { reason: "unavailable" },
         })
     }
 
     /// Like the source `confirm`, reconciliation records even while closing:
     /// an interrupted enable that landed must not stay `unconfirmed`.
-    pub async fn reconcile(&self, root: &LiveRoot, id: &CardId) -> Result<()> {
+    pub async fn reconcile(&self, cards: &dyn Cards, root: &LiveRoot, id: &CardId) -> Result<()> {
         let _operation = self.in_flight.read().await;
-        let Some(name) = self.bundle_name(root, id) else {
+        let Some(name) = self.bundle_name(cards, root, id) else {
             return Ok(());
         };
-        let unconfirmed = self
-            .cards
+        let unconfirmed = cards
             .decision(root, id)
             .is_some_and(|decision| decision.phase == "unconfirmed");
         if unconfirmed
@@ -242,7 +305,7 @@ impl Recommendations {
                 .await?
                 .is_some_and(|bundle| bundle.enabled)
         {
-            self.record(root, id, "enabled", None)?;
+            self.record(cards, root, id, "enabled", None)?;
         }
         Ok(())
     }
@@ -250,12 +313,29 @@ impl Recommendations {
     /// The source checks a settled decision and catalog eligibility before the
     /// closing and live-root refusals, so a settled card settles unchanged and
     /// an unavailable plugin refuses `unavailable` even while closing.
-    pub async fn enable(&self, root: &LiveRoot, id: &CardId) -> Result<ActionResult> {
+    pub async fn enable(
+        &self,
+        cards: &dyn Cards,
+        root: &LiveRoot,
+        id: &CardId,
+    ) -> Result<ActionResult> {
+        self.act(cards, root, id, false).await
+    }
+
+    pub(crate) async fn act(
+        &self, cards: &dyn Cards, root: &LiveRoot, id: &CardId, approve: bool,
+    ) -> Result<ActionResult> {
         let _operation = self.in_flight.read().await;
-        let Some(name) = self.bundle_name(root, id) else {
+        let Some(name) = self.bundle_name(cards, root, id) else {
             return Ok(ActionResult::Refused { reason: "unknown" });
         };
-        let previous = self.cards.decision(root, id);
+        let previous = cards.decision(root, id);
+        let approved = if approve {
+            let Some(names) = connectors::recorded_builds(previous.as_ref(), id) else {
+                return Ok(ActionResult::Refused { reason: "unavailable" });
+            };
+            Some(names)
+        } else { None };
         if let Some(decision) = previous
             .as_ref()
             .filter(|decision| !OPEN_PHASES.contains(&decision.phase.as_str()))
@@ -264,60 +344,66 @@ impl Recommendations {
                 decision: decision.clone(),
             });
         }
-        let Some(bundle) = self.find_bundle(&name).await?.filter(Bundle::eligible) else {
-            return Ok(ActionResult::Refused {
-                reason: "unavailable",
-            });
+        let bundles = self.manager.list_bundles().await?;
+        let Some(target) = self.target(&bundles, &name) else {
+            return Ok(ActionResult::Refused { reason: "unavailable" });
         };
-        if let Some(reason) = self.refusal(root) {
+        if let Some(reason) = self.refusal(cards, root) {
             return Ok(ActionResult::Refused { reason });
         }
-        if bundle.enabled {
-            let continued = previous.is_some_and(|decision| decision.phase == "unconfirmed");
-            return self.record(
-                root,
-                id,
-                if continued {
-                    "enabled"
-                } else {
-                    "already-enabled"
-                },
-                None,
-            );
-        }
-        let accepted = match self.manager.enable(&bundle.name) {
-            Ok(accepted) => accepted,
-            Err(error) => {
-                tracing::warn!(plugin = %bundle.name, %error, "plugin enabling was rejected");
-                return self.record(
-                    root,
-                    id,
-                    "failed",
-                    Some(json!({"errorCode": "operation-error"})),
-                );
-            }
-        };
         let mut stopped = self.stopped.subscribe();
+        if !matches!(&target, Target::Enable(_, false))
+            && bundles.iter().any(|b| b.name == connectors::TAB && b.eligible() && !b.enabled)
+        {
+            // Showing the tab is best effort, not a condition for the connector.
+            if let Ok(tab) = self.manager.enable(connectors::TAB) {
+                tokio::select! {
+                    _ = stopped.wait_for(|s| *s) => (),
+                    _ = tab => (),
+                }
+            }
+            if let Some(reason) = self.refusal(cards, root) {
+                return Ok(ActionResult::Refused { reason });
+            }
+        }
+        if let Target::Enable(bundle, _) = &target && bundle.enabled {
+            let continued = previous.is_some_and(|d| d.phase == "unconfirmed");
+            return self.record(cards, root, id, if continued { "enabled" } else { "already-enabled" }, None);
+        }
+        let change = async {
+            if let Target::Install(c) = target {
+                let installer = self.manager.installer().ok_or_else(||
+                    dsh_prelude::anyhow::anyhow!("connector installation unavailable"))?;
+                let request = c.request(installer.runtime_version(), approved);
+                let result = installer.install(request)?.await?;
+                if result.change.error_code.as_deref() != Some("already-installed") || *self.stopped.borrow() {
+                    let builds = result.blocked().map(<[String]>::to_vec);
+                    return Ok::<_, dsh_prelude::anyhow::Error>((result.change, builds));
+                }
+            }
+            Ok((self.manager.enable(&name)?.await?, None))
+        };
         let result = tokio::select! {
             biased;
-            _ = stopped.wait_for(|stopped| *stopped) => {
-                self.record(root, id, "unconfirmed", None)?;
+            _ = stopped.wait_for(|s| *s) => {
+                self.record(cards, root, id, "unconfirmed", None)?;
                 return Ok(ActionResult::Unconfirmed { reason: "closing" });
             }
-            result = accepted => result,
+            result = change => result,
         };
         match result {
             Err(error) => {
-                tracing::warn!(plugin = %bundle.name, %error, "plugin enabling was rejected");
+                tracing::warn!(plugin = %name, %error, "plugin enabling was rejected");
                 self.record(
+                    cards,
                     root,
                     id,
                     "failed",
                     Some(json!({"errorCode": "operation-error"})),
                 )
             }
-            Ok(result) => {
-                let phase = if result.application == Application::Failed {
+            Ok((result, builds)) => {
+                let phase = if matches!(result.application, Application::Failed | Application::Cancelled) {
                     "failed"
                 } else {
                     "enabled"
@@ -326,10 +412,14 @@ impl Recommendations {
                 if result.application == Application::RestartRequired {
                     data.insert("application".into(), json!(Application::RestartRequired));
                 }
+                if let Some(names) = builds.filter(|_| phase == "failed") {
+                    data.insert("pendingBuilds".into(), json!(names));
+                }
                 if let Some(code) = result.error_code {
                     data.insert("errorCode".into(), Value::String(code));
                 }
                 self.record(
+                    cards,
                     root,
                     id,
                     phase,
@@ -348,18 +438,18 @@ impl Recommendations {
             .find(|bundle| bundle.name == name))
     }
 
-    fn refusal(&self, root: &LiveRoot) -> Option<&'static str> {
+    fn refusal(&self, cards: &dyn Cards, root: &LiveRoot) -> Option<&'static str> {
         if *self.stopped.borrow() {
             Some("closing")
-        } else if self.cards.current_root(&root.session_id).as_ref() != Some(root) {
+        } else if cards.current_root(&root.session_id).as_ref() != Some(root) {
             Some("not-live-root")
         } else {
             None
         }
     }
 
-    fn bundle_name(&self, root: &LiveRoot, id: &CardId) -> Option<String> {
-        let proposal = self.cards.proposal(root, id)?;
+    fn bundle_name(&self, cards: &dyn Cards, root: &LiveRoot, id: &CardId) -> Option<String> {
+        let proposal = cards.proposal(root, id)?;
         if proposal.action != ACTION {
             return None;
         }
@@ -369,6 +459,7 @@ impl Recommendations {
 
     fn record(
         &self,
+        cards: &dyn Cards,
         root: &LiveRoot,
         id: &CardId,
         phase: &str,
@@ -380,38 +471,13 @@ impl Recommendations {
             phase: phase.into(),
             data,
         };
-        self.cards.record(root, decision.clone())?;
+        cards.record(root, decision.clone())?;
         Ok(ActionResult::Settled { decision })
     }
 
     pub async fn close(&self) {
         self.stopped.send_replace(true);
         let _drained = self.in_flight.write().await;
-    }
-}
-
-pub struct RecommendationPlugin {
-    pub manager: Arc<dyn PluginManager>,
-    pub cards: Arc<dyn Cards>,
-    pub registrations: Arc<dyn Registrations>,
-}
-
-#[async_trait]
-impl Plugin for RecommendationPlugin {
-    fn name(&self) -> &'static str {
-        "plugin-recommendations"
-    }
-
-    async fn apply(&self, ctx: &Context) -> Result<()> {
-        let service = Arc::new(Recommendations::new(
-            self.manager.clone(),
-            self.cards.clone(),
-        ));
-        ctx.provide(SERVICE, service.clone())?;
-        ctx.effect(self.registrations.skill(service.clone())?)?;
-        ctx.effect(self.registrations.card(service.clone())?)?;
-        ctx.effect(move || async move { service.close().await })?;
-        Ok(())
     }
 }
 
@@ -449,6 +515,7 @@ mod tests {
 
     struct CardsInMemory {
         root: LiveRoot,
+        name: String,
         decision: Mutex<Option<Decision>>,
     }
 
@@ -461,7 +528,7 @@ mod tests {
                 action: ACTION.into(),
                 title: "Test".into(),
                 brief: "Use test".into(),
-                details: json!({"name": "official/test"}),
+                details: json!({"name": self.name}),
             })
         }
         fn decision(&self, _: &LiveRoot, _: &CardId) -> Option<Decision> {
@@ -472,6 +539,8 @@ mod tests {
             Ok(())
         }
     }
+
+    mod connector_tests;
 
     #[tokio::test]
     async fn an_accepted_enable_reconciles_after_the_consumer_unloads() {
@@ -499,10 +568,11 @@ mod tests {
         });
         let cards = Arc::new(CardsInMemory {
             root: root.clone(),
+            name: "official/test".into(),
             decision: Mutex::new(None),
         });
-        let service = Recommendations::new(manager.clone(), cards.clone());
-        let enable = service.enable(&root, &id);
+        let service = Recommendations::new(manager.clone());
+        let enable = service.enable(cards.as_ref(), &root, &id);
         let unload = async {
             started.await.unwrap();
             service.close().await;
@@ -518,8 +588,8 @@ mod tests {
         ));
         assert_eq!(cards.decision(&root, &id).unwrap().phase, "unconfirmed");
         manager.bundle.lock().unwrap().enabled = true;
-        Recommendations::new(manager, cards.clone())
-            .reconcile(&root, &id)
+        Recommendations::new(manager)
+            .reconcile(cards.as_ref(), &root, &id)
             .await
             .unwrap();
         assert_eq!(cards.decision(&root, &id).unwrap().phase, "enabled");

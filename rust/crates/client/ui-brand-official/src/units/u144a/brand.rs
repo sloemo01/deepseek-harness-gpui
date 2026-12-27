@@ -73,7 +73,7 @@ pub fn wordmark_svg(include_mark: bool, foreground: Rgba, inverted: Rgba) -> Str
 }
 
 /// Display options for the official brand wordmark. `size` is the height in logical pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, IntoElement)]
 pub struct BrandWordmark {
     pub size: f32,
     pub include_mark: bool,

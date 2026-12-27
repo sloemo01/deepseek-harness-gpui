@@ -372,9 +372,12 @@ pub struct LlmModelInfo {
 }
 
 /// Live Host model-selection service seam. Keeping this as a trait preserves
-/// the oracle's lazy read: invalid volatile settings are sampled only when an
-/// enabled delegation call explicitly selects a route.
+/// the oracle's lazy read: explicit authorization and the inherited route are
+/// independent, and each call samples only the preference it needs.
 pub trait HostModelSelectionFacade: Sync {
+    fn default_route(&self) -> ToolSubagentResult<Option<AllowedModelRoute>> {
+        Ok(None)
+    }
     fn allowed_routes(&self) -> ToolSubagentResult<Option<Vec<AllowedModelRoute>>>;
 }
 
@@ -428,6 +431,18 @@ pub fn resolve_child_agent_options_for_delegation(
 ) -> ToolSubagentResult<ChildAgentOptionsResolution> {
     let model_request = delegation_model_request(raw_request);
     let has_request = has_delegation_model_request(&model_request);
+    // A Host default replaces only parent inheritance, never a tool or provider route.
+    let default_route = if !has_request && input.model_selection_enabled
+        && input.provider_route_defaults.is_none()
+        && !input.configured_agent_options.is_some_and(|o| o.provider.is_some() || o.model.is_some())
+    {
+        match input.host_model_selection {
+            Some(selection) => selection.default_route()?,
+            None => None,
+        }
+    } else {
+        None
+    };
     let routes = if input.model_selection_enabled && has_request {
         match input.host_model_selection {
             Some(selection) => selection.allowed_routes()?,
@@ -438,15 +453,25 @@ pub fn resolve_child_agent_options_for_delegation(
     };
     let policy = routes.map(|routes| ModelSelectionPolicy { routes });
     let requires_route_preflight =
-        has_request || has_configured_llm_selection(input.configured_agent_options);
-    let configured_child_agent_options =
+        has_request || has_configured_llm_selection(input.configured_agent_options) || default_route.is_some();
+    let inherit_parent_reasoning_effort = input.provider_route_defaults.is_none()
+        && !has_request && default_route.is_none();
+    let configured_child_agent_options = if let Some(route) = default_route {
+        Some(AgentOptions {
+            provider: Some(route.provider),
+            model: Some(route.model),
+            reasoning_effort: None,
+            ..input.configured_agent_options.cloned().unwrap_or_default()
+        })
+    } else {
         match (requires_route_preflight, input.provider_route_defaults) {
             (true, Some(defaults)) => Some(overlay_agent_options(
                 defaults,
                 input.configured_agent_options,
             )),
             _ => input.configured_agent_options.cloned(),
-        };
+        }
+    };
     let requested_child_agent_options = requested_agent_options(
         configured_child_agent_options.as_ref(),
         &model_request,
@@ -456,7 +481,7 @@ pub fn resolve_child_agent_options_for_delegation(
         input.route_discovery_visible,
     )?;
     Ok(ChildAgentOptionsResolution {
-        inherit_parent_reasoning_effort: input.provider_route_defaults.is_none() && !has_request,
+        inherit_parent_reasoning_effort,
         model_request,
         configured_child_agent_options,
         requested_child_agent_options,
@@ -526,8 +551,28 @@ pub struct SubagentModelSelectionConfig {
     pub enabled: bool,
     #[serde(default, rename = "allowedModels")]
     pub allowed_models: Vec<AllowedModelRoute>,
+    #[serde(default, rename = "defaultModel", skip_serializing_if = "Option::is_none",
+        deserialize_with = "decode_default_model")]
+    pub default_model: Option<AllowedModelRoute>,
 }
+
+// Absence means inheritance; a present route must be complete, not null or {}.
+fn decode_default_model<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<AllowedModelRoute>, D::Error> {
+    let route = AllowedModelRoute::deserialize(deserializer)?;
+    assert_allowed_model_routes(std::slice::from_ref(&route)).map_err(serde::de::Error::custom)?;
+    Ok(Some(route))
+}
+
 impl SubagentModelSelectionConfig {
+    pub fn default_route(&self) -> ToolSubagentResult<Option<AllowedModelRoute>> {
+        if let Some(route) = &self.default_model {
+            assert_allowed_model_routes(std::slice::from_ref(route))?;
+        }
+        Ok(self.default_model.clone())
+    }
+
     pub fn allowed_routes(&self) -> ToolSubagentResult<Option<Vec<AllowedModelRoute>>> {
         if !self.enabled {
             return Ok(None);
@@ -543,6 +588,10 @@ impl SubagentModelSelectionConfig {
 }
 
 impl HostModelSelectionFacade for SubagentModelSelectionConfig {
+    fn default_route(&self) -> ToolSubagentResult<Option<AllowedModelRoute>> {
+        self.default_route()
+    }
+
     fn allowed_routes(&self) -> ToolSubagentResult<Option<Vec<AllowedModelRoute>>> {
         self.allowed_routes()
     }
@@ -1077,8 +1126,8 @@ pub struct ProviderWording {
 pub fn provider_wording(inherits_conversation: bool) -> ProviderWording {
     if inherits_conversation {
         ProviderWording {
-            description: "Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps.",
-            prompt_description: "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new.",
+            description: "Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context.",
+            prompt_description: "The task for the subagent. Include any new instructions or context from the current step that it needs.",
         }
     } else {
         ProviderWording {
@@ -1107,22 +1156,15 @@ pub fn delegation_tool_description(
 
 pub fn model_parameter_descriptions(
     config: &ToolSubagentConfig,
-    provider: &SubagentProviderFacade,
+    _provider: &SubagentProviderFacade,
 ) -> (String, String, String) {
-    let default_route = if provider.agent_route_defaults.is_some()
-        || has_configured_llm_selection(config.agent_options.as_ref())
-    {
-        "the default model configured for this tool"
-    } else {
-        "your current model and reasoning effort"
-    };
     let provider_source = if config.model_discovery == Some(true) {
         " Use a provider id listed by `list_subagent_models`."
     } else {
         ""
     };
     (
-        format!("LLM provider id for the subagent; requires `model`. Set only when the task needs a different model; omit `provider`, `model`, and `reasoning_effort` to run the subagent on {default_route}.{provider_source}"),
+        format!("LLM provider id for the subagent. Set it with `model` only when the task requires a specific model.{provider_source}"),
         "Model id within that provider; requires `provider`.".into(),
         "Reasoning effort id; requires `provider` and `model`. Omit to use that model's default effort.".into(),
     )
@@ -1416,6 +1458,41 @@ mod tests {
     }
 
     #[test]
+    fn a_child_naming_no_route_resolves_to_inherited_parent_effort() {
+        let parent = parent();
+        let bare = ChildAgentOptionsResolutionInput {
+            configured_agent_options: None,
+            provider_route_defaults: None,
+            model_selection_enabled: true,
+            host_model_selection: None,
+            parent_options: &parent,
+            route_discovery_visible: false,
+        };
+        let inherited =
+            resolve_child_agent_options_for_delegation(bare, &DelegationModelRequest::default())
+                .unwrap();
+        assert!(inherited.inherit_parent_reasoning_effort);
+        assert!(inherited.requested_child_agent_options.is_none());
+
+        // Naming an effort is an explicit choice: the parent's level is not used.
+        let named = ChildAgentOptionsResolutionInput {
+            configured_agent_options: None,
+            provider_route_defaults: None,
+            model_selection_enabled: true,
+            host_model_selection: None,
+            parent_options: &parent,
+            route_discovery_visible: false,
+        };
+        let request = DelegationModelRequest {
+            provider: Some("alpha".into()),
+            model: Some("parent-model".into()),
+            reasoning_effort: Some("low".into()),
+        };
+        let explicit = resolve_child_agent_options_for_delegation(named, &request).unwrap();
+        assert!(!explicit.inherit_parent_reasoning_effort);
+    }
+
+    #[test]
     fn malformed_and_duplicate_routes_have_exact_diagnostics() {
         let e =
             assert_allowed_model_routes_value(&json!({"provider":"p","model":"m"})).unwrap_err();
@@ -1495,6 +1572,7 @@ mod tests {
         assert_eq!(
             SubagentModelSelectionConfig {
                 enabled: false,
+                default_model: None,
                 allowed_models: vec![duplicate.clone(), duplicate]
             }
             .allowed_routes()
@@ -1502,6 +1580,7 @@ mod tests {
             None
         );
         let e = SubagentModelSelectionConfig {
+            default_model: None,
             enabled: true,
             allowed_models: vec![],
         }
@@ -1511,6 +1590,56 @@ mod tests {
             e.message(),
             "enabled subagent model selection requires at least one allowed model"
         );
+    }
+
+    #[test]
+    fn default_model_wire_requires_a_complete_route() {
+        for malformed in [json!(null), json!({}), json!({"provider":"p","model":""}),
+            json!({"provider":"", "model":"m"}), json!({"provider":"p","model":42})] {
+            assert!(serde_json::from_value::<SubagentModelSelectionConfig>(
+                json!({"defaultModel":malformed})).is_err());
+        }
+        let absent: SubagentModelSelectionConfig = serde_json::from_value(json!({})).unwrap();
+        assert!(serde_json::to_value(absent).unwrap().get("defaultModel").is_none());
+    }
+
+    #[test]
+    fn default_model_replaces_only_parent_inheritance_and_resets_effort() {
+        let host: SubagentModelSelectionConfig = serde_json::from_value(json!({
+            "enabled":false, "defaultModel":{"provider":"p","model":"m"}
+        })).unwrap();
+        let parent = parent();
+        let resolve = |enabled, configured: Option<&AgentOptions>, defaults: Option<&AgentOptions>,
+                       request: &DelegationModelRequest| {
+            resolve_child_agent_options_for_delegation(ChildAgentOptionsResolutionInput {
+                configured_agent_options: configured,
+                provider_route_defaults: defaults,
+                model_selection_enabled: enabled,
+                host_model_selection: Some(&host),
+                parent_options: &parent,
+                route_discovery_visible: false,
+            }, request)
+        };
+        let empty = DelegationModelRequest::default();
+        let opts = AgentOptions { reasoning_effort: Some("high".into()), max_tokens: Some(45),
+            ..Default::default() };
+        let resolved = resolve(true, Some(&opts), None, &empty).unwrap();
+        assert!(resolved.requires_route_preflight && !resolved.inherit_parent_reasoning_effort);
+        let chosen = resolved.requested_child_agent_options.unwrap();
+        assert_eq!(chosen.provider.as_deref(), Some("p"));
+        assert_eq!(chosen.model.as_deref(), Some("m"));
+        assert_eq!(chosen.reasoning_effort, None);
+        assert_eq!(chosen.max_tokens, Some(45));
+        assert_eq!(resolve(true, Some(&parent), None, &empty).unwrap()
+            .requested_child_agent_options.as_ref(), Some(&parent));
+        for (enabled, defaults) in [(true, Some(&parent)), (false, None)] {
+            let result = resolve(enabled, None, defaults, &empty).unwrap();
+            assert!(!result.requires_route_preflight && result.requested_child_agent_options.is_none());
+        }
+        let explicit = DelegationModelRequest { provider: Some("p".into()), model: Some("m".into()),
+            reasoning_effort: None };
+        assert!(matches!(resolve(true, None, None, &explicit),
+            Err(SubagentToolError::ModelRouteNotAllowed(_))));
     }
 
     struct InvalidHost;
@@ -1691,6 +1820,19 @@ mod tests {
     }
 
     #[test]
+    fn a_fork_is_offered_with_the_finished_steps_of_this_turn() {
+        let wording = provider_wording(true);
+        assert_eq!(
+            wording.description,
+            "Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context."
+        );
+        assert_eq!(
+            wording.prompt_description,
+            "The task for the subagent. Include any new instructions or context from the current step that it needs."
+        );
+    }
+
+    #[test]
     fn provider_text_is_exact() {
         let config = ToolSubagentConfig {
             provider: "mock".into(),
@@ -1716,7 +1858,7 @@ mod tests {
         let (description, _, _) = model_parameter_descriptions(&config, &provider);
         assert_eq!(
             description,
-            "LLM provider id for the subagent; requires `model`. Set only when the task needs a different model; omit `provider`, `model`, and `reasoning_effort` to run the subagent on your current model and reasoning effort. Use a provider id listed by `list_subagent_models`."
+            "LLM provider id for the subagent. Set it with `model` only when the task requires a specific model. Use a provider id listed by `list_subagent_models`."
         );
         assert!(delegation_tool_description(&config, &provider).contains("Use `send_message` to steer it while running or continue its conversation after it finishes."));
     }

@@ -252,9 +252,10 @@ impl ApprovalService {
         append_payload(session.as_ref(), "approval/asked", &asked)
             .map_err(|error| ApprovalRequestError::append("approval/asked", error))?;
 
-        let outcome = self.decide(&request).await;
+        let (outcome, answered_by) = self.decide(&request).await;
 
-        let decided = ApprovalDecidedPayload { id, outcome };
+        let for_session = request.allowed_for_session();
+        let decided = ApprovalDecidedPayload { id, outcome, answered_by, for_session };
         append_payload(session.as_ref(), "approval/decided", &decided)
             .map_err(|error| ApprovalRequestError::append("approval/decided", error))?;
         Ok(outcome)
@@ -268,8 +269,12 @@ impl ApprovalService {
     /// The session's effective policy: its projected override, else the
     /// configured deployment default.
     pub fn effective_policy(&self, session: &dyn ApprovalSession) -> ApprovalPolicy {
-        self.override_of(session)
-            .unwrap_or(self.config.policy.unwrap_or(ApprovalPolicy::Ask))
+        self.override_of(session).unwrap_or(self.default_policy())
+    }
+
+    /// The policy of a session without an override.
+    pub fn default_policy(&self) -> ApprovalPolicy {
+        self.config.policy.unwrap_or(ApprovalPolicy::Ask)
     }
 
     /// Switch one live agent's policy and queue the transition for its next
@@ -317,17 +322,17 @@ impl ApprovalService {
     }
 
     /// Dispatch the answerer chain, contained and raced against cancellation.
-    async fn decide(&self, request: &ApprovalRequest) -> ApprovalOutcome {
+    async fn decide(&self, request: &ApprovalRequest) -> (ApprovalOutcome, Option<String>) {
         if let Some(signal) = request.signal()
             && signal.aborted()
         {
-            return ApprovalOutcome::Cancelled;
+            return (ApprovalOutcome::Cancelled, None);
         }
 
         // The `never` decision is inside the service request path, not a
         // listener, so registration order — including prepend — cannot bypass it.
         if self.effective_policy(request.agent().session().as_ref()) == ApprovalPolicy::Never {
-            return ApprovalOutcome::Rejected;
+            return (ApprovalOutcome::Rejected, None);
         }
 
         // Spawn the contained chain so a late answerer can finish after an
@@ -335,14 +340,16 @@ impl ApprovalService {
         // the JoinHandle does not cancel the spawned task.
         let mut answer = tokio::spawn(self.answerers.dispatch(request.clone()));
         let Some(signal) = request.signal().cloned() else {
-            return answer
-                .await
-                .map_or(ApprovalOutcome::Unavailable, normalize_answerer_result);
+            let outcome = answer.await.map_or(ApprovalOutcome::Unavailable, normalize_answerer_result);
+            return (outcome, request.take_answered_by());
         };
 
         tokio::select! {
-            () = signal.wait() => ApprovalOutcome::Cancelled,
-            joined = &mut answer => joined.map_or(ApprovalOutcome::Unavailable, normalize_answerer_result),
+            () = signal.wait() => (ApprovalOutcome::Cancelled, None),
+            joined = &mut answer => (
+                joined.map_or(ApprovalOutcome::Unavailable, normalize_answerer_result),
+                request.take_answered_by(),
+            ),
         }
     }
 }
@@ -439,6 +446,13 @@ async fn dispatch_remote_approval(
             serde_json::to_value(display_reason)?,
         );
     }
+    if request.offers_session() {
+        fields.insert("offersSession".into(), Value::from(true));
+    }
+    let call = request.call_id().map(|call| call.as_str());
+    if let Some(subagent) = request.agent().subagent(call) {
+        fields.insert("subagent".into(), serde_json::to_value(subagent)?);
+    }
     let call = WaterfallCall {
         carrier_agent: Some(agent.clone()),
         request: ForwardedWaterfallRequest {
@@ -461,6 +475,9 @@ async fn dispatch_remote_approval(
         Ok(None) => next().await,
         Ok(Some(Value::String(outcome))) => Ok(match outcome.as_str() {
             "allowed-once" => AnswererResponse::Outcome(ApprovalOutcome::AllowedOnce),
+            "allowed-session" if request.allow_for_session() => {
+                AnswererResponse::Outcome(ApprovalOutcome::AllowedOnce)
+            }
             "rejected" => AnswererResponse::Outcome(ApprovalOutcome::Rejected),
             "cancelled" => AnswererResponse::Outcome(ApprovalOutcome::Cancelled),
             "unavailable" => AnswererResponse::Outcome(ApprovalOutcome::Unavailable),
@@ -557,7 +574,7 @@ mod tests {
         session
             .events_of_kind("approval/asked")
             .into_iter()
-            .map(|event| event.data)
+            .map(|event| event.data.into())
             .collect()
     }
 
@@ -565,7 +582,7 @@ mod tests {
         session
             .events_of_kind("approval/decided")
             .into_iter()
-            .map(|event| event.data)
+            .map(|event| event.data.into())
             .collect()
     }
 
@@ -962,6 +979,32 @@ mod tests {
         assert!(session.events_of_kind("approval/policy").is_empty());
         set_approval_policy_untrusted(&session, "never").unwrap();
         assert_eq!(session.events_of_kind("approval/policy").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_answer_counts_for_the_session_only_when_that_was_offered() {
+        let service = ApprovalService::default();
+        let agent = TestAgent::new(true);
+        let dyn_agent = as_dyn(agent.clone());
+        let takes_the_offer: ApprovalAnswerer = Arc::new(|request, _| {
+            Box::pin(async move {
+                request.allow_for_session();
+                Ok(AnswererResponse::Outcome(ApprovalOutcome::AllowedOnce))
+            })
+        });
+        let _keep = service.answerers().register(None, false, takes_the_offer);
+        for offered in [false, true] {
+            let mut request = ApprovalRequest::new(dyn_agent.clone(), "echo");
+            if offered {
+                request = request.offering_session();
+            }
+            let outcome = service.request(request.clone()).await.unwrap();
+            assert_eq!(outcome, ApprovalOutcome::AllowedOnce);
+            assert_eq!(request.allowed_for_session(), offered);
+            let decided = agent.session.events_of_kind("approval/decided");
+            let logged = decided.last().unwrap();
+            assert_eq!(logged.data.get("forSession").is_some(), offered);
+        }
     }
 
     /// Every closed outcome reaches the durable log with its exact wire

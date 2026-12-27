@@ -11,6 +11,8 @@ pub mod devtools;
 pub mod host_bridge;
 pub mod host_controller;
 pub mod host_transport;
+pub mod launcher;
+mod launcher_locales;
 pub mod realm;
 pub mod shared;
 

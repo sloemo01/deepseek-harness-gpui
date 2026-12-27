@@ -1,0 +1,28 @@
+[package]
+name = "dsh-native"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The macOS program of DSH"
+
+# Separate from `dsh-gpui-web` so that a change of the platform package builds
+# this program again and not the interface.
+[features]
+agentation = ["dsh-gpui-web/agentation"]
+
+[dependencies]
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+dsh = { path = "../dsh" }
+dsh-gpui-web = { path = "../dsh-gpui-web" }
+dsh-host = { path = "../../crates/host", default-features = false }
+gpui_platform = { workspace = true }
+log = "0.4"
+tokio = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

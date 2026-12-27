@@ -126,6 +126,12 @@ pub struct TrajectoryCellProps {
     /// System-prompt/tool-catalog state replaced by a SYSTEM update, as raw
     /// JSON.
     pub previous_prompt_detail: Option<JsonValue>,
+    /// Instructions in force per source, for a prompt outside a request.
+    pub system_sections_detail: Option<JsonValue>,
+    /// What an in-history prompt update did to each source it names.
+    pub prompt_message_detail: Option<JsonValue>,
+    /// The prompt came from rewritten history, so the model read no update.
+    pub prompt_rebuilt: bool,
     /// Full assistant/tool result content for the details panel.
     pub output_detail: Option<String>,
     /// Committed result event used to inspect a live-only value.
@@ -188,6 +194,9 @@ impl TrajectoryCellProps {
             prompt_detail: None,
             system_prompt_detail: None,
             previous_prompt_detail: None,
+            system_sections_detail: None,
+            prompt_message_detail: None,
+            prompt_rebuilt: false,
             output_detail: None,
             result_seq: None,
             thinking_detail: None,

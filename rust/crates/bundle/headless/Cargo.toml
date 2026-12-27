@@ -17,6 +17,8 @@ dsh-core-session = { path = "../../core/session" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
+dsh-llm-llm = { path = "../../llm/llm" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-session-session-persistence = { path = "../../session/session-persistence" }
 dsh-interaction-user-approval = { path = "../../interaction/user-approval" }

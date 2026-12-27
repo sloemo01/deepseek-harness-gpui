@@ -12,7 +12,7 @@ pub mod error;
 pub mod index_format;
 pub mod index_url;
 pub mod listing;
-pub mod npmsemver;
+pub use dsh_boot_app_boot::units::u093a::npm_semver as npmsemver;
 pub mod repository_cache;
 pub mod search;
 pub mod service;

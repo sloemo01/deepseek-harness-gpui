@@ -107,8 +107,9 @@ const RULES: &[(&str, Option<Token>, Option<SynFontStyle>)] = &[
         Some(Token::Parameter),
         None,
     ),
+    // Sublime names the type a definition declares by its kind.
     (
-        "support.function, entity.name.type, entity.other.inherited-class, meta.function-call, meta.instance.constructor, entity.other.attribute-name, entity.name.function, constant.keyword.clojure",
+        "entity.name.class, entity.name.struct, entity.name.enum, entity.name.union, entity.name.trait, entity.name.interface, entity.name.impl, support.function, entity.name.type, entity.other.inherited-class, meta.function-call, meta.instance.constructor, entity.other.attribute-name, entity.name.function, constant.keyword.clojure",
         Some(Token::Function),
         None,
     ),
@@ -340,60 +341,140 @@ fn syntax<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
         .filter(|syntax| syntax.name != "Plain Text")
 }
 
-fn tokenize(code: &str, lang: &str) -> Option<Vec<Span>> {
-    if code.len() > MAX_HIGHLIGHT_BYTES {
+/// The tokens of the complete lines of a code, to go on from when more of it
+/// comes.
+#[derive(Clone)]
+struct Tokenizer {
+    parse: ParseState,
+    state: HighlightState,
+    /// Bytes of the lines read so far.
+    end: usize,
+    spans: Vec<Span>,
+}
+
+impl Tokenizer {
+    fn new(lang: &str) -> Option<Self> {
+        let grammar = grammar();
+        let syntax = syntax(&grammar.syntaxes, lang)?;
+        Some(Self {
+            parse: ParseState::new(syntax),
+            state: HighlightState::new(&Highlighter::new(&grammar.theme), ScopeStack::new()),
+            end: 0,
+            spans: Vec::new(),
+        })
+    }
+
+    /// Read the lines of `code` after those read before; `false` when its
+    /// grammar fails.
+    fn read(&mut self, code: &str) -> bool {
+        let grammar = grammar();
+        let highlighter = Highlighter::new(&grammar.theme);
+        for line in LinesWithEndings::from(&code[self.end..]) {
+            let mut offset = self.end;
+            self.end += line.len();
+            if line.trim_end_matches(['\r', '\n']).encode_utf16().count() >= TOKENIZE_MAX_LINE_LENGTH {
+                continue;
+            }
+            let Ok(ops) = self.parse.parse_line(line, &grammar.syntaxes) else {
+                return false;
+            };
+            let mut follows_const = false;
+            for (style, text) in HighlightIterator::new(&mut self.state, &ops, line, &highlighter) {
+                let range = offset..offset + text.len();
+                offset = range.end;
+                let token = Token::decode(style.foreground);
+                let span = Span {
+                    range,
+                    token: if follows_const && token == Token::JsBinding {
+                        Token::Constant
+                    } else {
+                        token
+                    },
+                    bold: style.font_style.contains(SynFontStyle::BOLD),
+                    italic: style.font_style.contains(SynFontStyle::ITALIC),
+                    underline: style.font_style.contains(SynFontStyle::UNDERLINE),
+                };
+                if !text.trim().is_empty() {
+                    follows_const = token == Token::Keyword && text.trim() == "const";
+                }
+                match self.spans.last_mut() {
+                    Some(last)
+                        if last.range.end == span.range.start
+                            && (last.token, last.bold, last.italic, last.underline)
+                                == (span.token, span.bold, span.italic, span.underline) =>
+                    {
+                        last.range.end = span.range.end;
+                    }
+                    _ => self.spans.push(span),
+                }
+            }
+        }
+        true
+    }
+}
+
+/// The tokens of `code`, and the tokenizer after its complete lines. `before`
+/// has read lines that `code` starts with.
+fn tokenize(code: &str, lang: &str, before: Option<Tokenizer>) -> Option<(Vec<Span>, Tokenizer)> {
+    let mut lines = match before {
+        Some(before) => before,
+        None => Tokenizer::new(lang)?,
+    };
+    let whole = code.rfind('\n').map_or(0, |at| at + 1);
+    if !lines.read(&code[..whole]) {
         return None;
     }
-    let grammar = grammar();
-    let syntax = syntax(&grammar.syntaxes, lang)?;
-    let highlighter = Highlighter::new(&grammar.theme);
-    let mut parse = ParseState::new(syntax);
-    let mut state = HighlightState::new(&highlighter, ScopeStack::new());
-    let mut spans: Vec<Span> = Vec::new();
-    let mut offset = 0;
-    for line in LinesWithEndings::from(code) {
-        if line.trim_end_matches(['\r', '\n']).encode_utf16().count() >= TOKENIZE_MAX_LINE_LENGTH {
-            offset += line.len();
-            continue;
-        }
-        let ops = parse.parse_line(line, &grammar.syntaxes).ok()?;
-        let mut follows_const = false;
-        for (style, text) in HighlightIterator::new(&mut state, &ops, line, &highlighter) {
-            let range = offset..offset + text.len();
-            offset = range.end;
-            let token = Token::decode(style.foreground);
-            let span = Span {
-                range,
-                token: if follows_const && token == Token::JsBinding {
-                    Token::Constant
-                } else {
-                    token
-                },
-                bold: style.font_style.contains(SynFontStyle::BOLD),
-                italic: style.font_style.contains(SynFontStyle::ITALIC),
-                underline: style.font_style.contains(SynFontStyle::UNDERLINE),
-            };
-            if !text.trim().is_empty() {
-                follows_const = token == Token::Keyword && text.trim() == "const";
-            }
-            match spans.last_mut() {
-                Some(last)
-                    if last.range.end == span.range.start
-                        && (last.token, last.bold, last.italic, last.underline)
-                            == (span.token, span.bold, span.italic, span.underline) =>
-                {
-                    last.range.end = span.range.end;
-                }
-                _ => spans.push(span),
-            }
+    let mut all = lines.clone();
+    all.read(code).then_some((all.spans, lines))
+}
+
+/// The first code block of each language in the Markdown `text`.
+fn first_fences(text: &str) -> Vec<(&str, String)> {
+    let mut found: Vec<(&str, String)> = Vec::new();
+    let mut open: Option<(&str, String)> = None;
+    for line in LinesWithEndings::from(text) {
+        match (line.trim().strip_prefix("```"), &mut open) {
+            (Some(_), Some(_)) => found.extend(open.take()),
+            (Some(lang), None) => open = Some((lang.trim(), String::new())),
+            (None, Some((_, code))) => code.push_str(line),
+            (None, None) => {}
         }
     }
-    Some(spans)
+    found.extend(open);
+    let mut known = Vec::new();
+    found.retain(|(lang, code)| {
+        let first = !lang.is_empty() && code.len() <= MAX_HIGHLIGHT_BYTES && !known.contains(lang);
+        if first {
+            known.push(*lang);
+        }
+        first
+    });
+    found
+}
+
+/// Compile the grammar rules that the code blocks of the Markdown `text` use,
+/// on the calling thread. The first block of a language takes over 10 ms, and
+/// the threads share the compiled rules.
+pub(super) fn warm(text: &str) {
+    for (lang, code) in first_fences(text) {
+        tokenize(&code, lang, None);
+    }
+}
+
+struct Cached {
+    lang: String,
+    code: String,
+    spans: Option<Rc<Vec<Span>>>,
+    lines: Option<Tokenizer>,
 }
 
 thread_local! {
-    static CACHE: RefCell<VecDeque<(String, String, Option<Rc<Vec<Span>>>)>> =
-        const { RefCell::new(VecDeque::new()) };
+    static CACHE: RefCell<VecDeque<Cached>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Whether `lang` names a bundled grammar.
+pub(super) fn supports(lang: &str) -> bool {
+    syntax(&grammar().syntaxes, lang).is_some()
 }
 
 /// Token spans of `code` in `lang`, or `None` for an unknown language or an
@@ -402,26 +483,61 @@ pub(super) fn spans(code: &str, lang: &str) -> Option<Rc<Vec<Span>>> {
     if code.len() > MAX_HIGHLIGHT_BYTES || lang.len() > MAX_HIGHLIGHT_BYTES {
         return None;
     }
-    let hit = CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        let ix = cache
-            .iter()
-            .position(|(cached_lang, cached_code, _)| cached_lang == lang && cached_code == code)?;
-        let entry = cache.remove(ix)?;
-        let spans = entry.2.clone();
-        cache.push_back(entry);
-        Some(spans)
-    });
-    if let Some(spans) = hit {
-        return spans;
-    }
-    let spans = tokenize(code, lang).map(Rc::new);
-    CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
+    CACHE.with_borrow_mut(|cache| {
+        if let Some(ix) = cache.iter().position(|known| known.lang == lang && known.code == code) {
+            let known = cache.remove(ix)?;
+            let spans = known.spans.clone();
+            cache.push_back(known);
+            return spans;
+        }
+        // Code that comes in continues the one before it.
+        let begun = (0..cache.len())
+            .filter_map(|ix| {
+                let known = &cache[ix];
+                let end = known.lines.as_ref()?.end;
+                let lines = &known.code.as_bytes()[..end];
+                (end > 0 && known.lang == lang && code.as_bytes().starts_with(lines))
+                    .then_some((end, ix))
+            })
+            .max()
+            .map(|(_, ix)| ix);
+        let before = begun.and_then(|ix| cache.remove(ix)).and_then(|known| known.lines);
         while cache.len() >= CACHE_ENTRIES {
             cache.pop_front();
         }
-        cache.push_back((lang.to_owned(), code.to_owned(), spans.clone()));
-    });
-    spans
+        let (spans, lines) = tokenize(code, lang, before).unzip();
+        let spans = spans.map(Rc::new);
+        cache.push_back(Cached {
+            lang: lang.to_owned(),
+            code: code.to_owned(),
+            spans: spans.clone(),
+            lines,
+        });
+        spans
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_names_the_first_block_of_each_language() {
+        let text = "a\n```rust\nfn a() {}\n```\n```\nplain\n```\n  ```rust\nfn b() {}\n  ```\n```py\nx = 1";
+        assert_eq!(
+            first_fences(text),
+            [("rust", "fn a() {}\n".to_owned()), ("py", "x = 1".to_owned())]
+        );
+    }
+
+    #[test]
+    fn code_that_comes_in_gets_the_tokens_of_the_whole() {
+        let code = "/* a\n b */ fn main() {\n    let s = \"x\n y\"; // é\n}\n\nconst N: u8 = 1;\r\nend";
+        for (end, _) in code.char_indices().chain([(code.len(), ' ')]) {
+            let fresh = tokenize(&code[..end], "rust", None).unwrap().0;
+            assert_eq!(*spans(&code[..end], "rust").unwrap(), fresh, "{:?}", &code[..end]);
+        }
+        // The five starts of the first line, and one for all that came after it.
+        assert_eq!(CACHE.with_borrow(|cache| cache.len()), 6);
+    }
 }

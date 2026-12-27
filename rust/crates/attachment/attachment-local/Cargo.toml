@@ -7,7 +7,9 @@ publish = false
 
 [dependencies]
 dsh-attachment-attachment = { path = "../attachment" }
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
+dsh-util-home-paths = { path = "../../util/home-paths" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -15,4 +17,4 @@ futures.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 sha2 = "0.10"
-image = "0.25"
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "rayon", "webp"] }

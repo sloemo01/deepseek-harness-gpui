@@ -1060,6 +1060,16 @@ impl App {
         self.platform.read_from_clipboard()
     }
 
+    /// Paths of files on the platform clipboard, if it holds files.
+    pub fn read_paths_from_clipboard(&self) -> Option<Vec<std::path::PathBuf>> {
+        self.platform.read_paths_from_clipboard()
+    }
+
+    /// The picture on the platform clipboard, also when text accompanies it.
+    pub fn read_image_from_clipboard(&self) -> Option<crate::Image> {
+        self.platform.read_image_from_clipboard()
+    }
+
     /// Writes credentials to the platform keychain.
     pub fn write_credentials(
         &self,
@@ -1944,6 +1954,13 @@ impl App {
     /// Is there currently something being dragged?
     pub fn has_active_drag(&self) -> bool {
         self.active_drag.is_some()
+    }
+
+    /// Whether a value of type `T` is being dragged, wherever the pointer is.
+    pub fn is_dragging<T: 'static>(&self) -> bool {
+        self.active_drag
+            .as_ref()
+            .is_some_and(|drag| drag.value.is::<T>())
     }
 
     /// Gets the cursor style of the currently active drag operation.

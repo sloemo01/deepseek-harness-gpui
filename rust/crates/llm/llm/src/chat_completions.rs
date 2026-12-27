@@ -173,15 +173,23 @@ impl ChatCompletions {
             .ok_or_else(|| ProviderError::new(ProviderErrorKind::Auth))?;
         let mut auth = auth;
         auth.set_sensitive(true);
-        let response = self
+        let request = self
             .client
             .post(self.endpoint.clone())
             .header(AUTHORIZATION, auth)
             .header(ACCEPT, "text/event-stream")
-            .json(body)
-            .send()
+            .json(body);
+        let response = crate::units::u085c::model_fetch::send_model_request(request)
             .await
-            .map_err(ProviderError::transport)?;
+            .map_err(|error| match error {
+                crate::units::u085c::model_fetch::ModelSendError::Native(error) => {
+                    ProviderError::transport(error)
+                }
+                crate::units::u085c::model_fetch::ModelSendError::Bridged(message) => {
+                    dsh_prelude::tracing::warn!(%message, "bridged model request failed");
+                    ProviderError::new(ProviderErrorKind::Network)
+                }
+            })?;
         if response.status().is_success() {
             Ok(response)
         } else {

@@ -71,15 +71,61 @@ fn icon_name(variant: ToolRowVariant) -> &'static str {
     }
 }
 
+/// Tools that delegate to, discover, or coordinate agents; they share one glyph.
+///
+/// `details-row.tsx:27` names the same set as `AGENT_TOOLS`.
+pub fn is_agent_tool(tool_name: &str) -> bool {
+    matches!(
+        tool_name,
+        "subagent"
+            | "subagent_fork"
+            | "list_subagent_models"
+            | "spawn_teammate"
+            | "list_agents"
+            | "send_message"
+            | "session_send_message"
+            | "interrupt_agent"
+            | "wait_agent"
+    )
+}
+
+/// One agent tool row's face: its status copy, glyph, and live treatment.
+///
+/// `details-row.tsx:29-30` gives the family `IconUsersOutlineRegular`, and
+/// `ToolRow.tsx:150-158` maps the five row states to their status labels; a
+/// settled success has none. `ToolRow.tsx:224` treats preparing as running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgentToolFace {
+    /// Locale key of the row's status label; `None` for a settled success.
+    pub status: Option<&'static str>,
+    /// Glyph shared by every agent tool row.
+    pub icon: &'static str,
+    /// Whether the row is live work: preparing or running.
+    pub running: bool,
+}
+
+/// Glyph every agent tool row shows (`IconUsersOutlineRegular` at 14px).
+pub const AGENT_TOOL_ICON: &str = "users-outline";
+
+/// Map one row state to the agent tool family's copy and glyph.
+pub fn agent_tool_face(state: ToolRowState) -> AgentToolFace {
+    let status = match state {
+        ToolRowState::Preparing => Some("row.preparing"),
+        ToolRowState::Running => Some("row.running"),
+        ToolRowState::Error => Some("row.failed"),
+        ToolRowState::Stopped => Some("row.stopped"),
+        ToolRowState::Ok => None,
+    };
+    AgentToolFace {
+        status,
+        icon: AGENT_TOOL_ICON,
+        running: matches!(state, ToolRowState::Preparing | ToolRowState::Running),
+    }
+}
+
 /// Visually hidden run-state label for color-only running and settlement cues.
 pub fn state_status(state: ToolRowState, t: &TranslateFn<'_>) -> Option<String> {
-    match state {
-        ToolRowState::Preparing => Some(tr(t, "row.preparing")),
-        ToolRowState::Running => Some(tr(t, "row.running")),
-        ToolRowState::Error => Some(tr(t, "row.failed")),
-        ToolRowState::Stopped => Some(tr(t, "row.stopped")),
-        ToolRowState::Ok => None,
-    }
+    agent_tool_face(state).status.map(|key| tr(t, key))
 }
 
 fn content_lines(text: &str) -> Vec<&str> {
@@ -1151,6 +1197,12 @@ pub fn tool_row(
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
+    // Agent delegation rows keep their two-person glyph (`details-row.tsx:29-30`)
+    // whatever the generic variant would otherwise draw.
+    let glyph = match model.tool_name.as_deref() {
+        Some(name) if is_agent_tool(name) => AGENT_TOOL_ICON,
+        _ => icon_name(model.variant),
+    };
     let terminal_body = model.terminal.as_ref();
     let card_present = model.ask_question.is_some()
         || terminal_body.is_some()
@@ -1224,7 +1276,7 @@ pub fn tool_row(
             .child(if open && expandable {
                 icon("chevron-up-outline").size(14.0).color(row_color)
             } else {
-                icon(icon_name(model.variant)).size(14.0).color(row_color)
+                icon(glyph).size(14.0).color(row_color)
             }),
     );
     header = header.child(
@@ -1543,4 +1595,64 @@ pub fn bash_row(
     cx: &App,
 ) -> AnyElement {
     tool_row(model, actions, t, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The five row states an agent tool row can be in, with the copy and glyph
+    /// the oracle gives each (`ToolRow.tsx:150-158`, `details-row.tsx:29-30`).
+    #[test]
+    fn agent_tool_faces_cover_all_five_row_states() {
+        let cases = [
+            (ToolRowState::Preparing, Some("row.preparing"), true),
+            (ToolRowState::Running, Some("row.running"), true),
+            (ToolRowState::Ok, None, false),
+            (ToolRowState::Error, Some("row.failed"), false),
+            (ToolRowState::Stopped, Some("row.stopped"), false),
+        ];
+        for (state, status, running) in cases {
+            let face = agent_tool_face(state);
+            assert_eq!(face.status, status, "status copy of {state:?}");
+            assert_eq!(face.icon, AGENT_TOOL_ICON, "glyph of {state:?}");
+            assert_eq!(face.running, running, "live treatment of {state:?}");
+        }
+    }
+
+    /// Delegation, discovery, and coordination tools keep the two-person glyph.
+    #[test]
+    fn every_agent_tool_keeps_the_two_person_glyph() {
+        for name in [
+            "subagent",
+            "subagent_fork",
+            "list_subagent_models",
+            "spawn_teammate",
+            "list_agents",
+            "send_message",
+            "session_send_message",
+            "interrupt_agent",
+            "wait_agent",
+        ] {
+            assert!(is_agent_tool(name), "{name} is an agent tool");
+        }
+        for name in ["bash", "read", "todo_write", "job_list", "lsp"] {
+            assert!(!is_agent_tool(name), "{name} is not an agent tool");
+        }
+    }
+
+    /// A settled success carries no status label; the other four states do.
+    #[test]
+    fn agent_status_copy_is_translated_only_when_present() {
+        let translate = |key: &str, _: &[(&str, String)]| key.to_owned();
+        assert_eq!(state_status(ToolRowState::Ok, &translate), None);
+        assert_eq!(
+            state_status(ToolRowState::Running, &translate).as_deref(),
+            Some("row.running")
+        );
+        assert_eq!(
+            state_status(ToolRowState::Error, &translate).as_deref(),
+            Some("row.failed")
+        );
+    }
 }

@@ -365,7 +365,7 @@ impl Element for Img {
                             }
 
                             if global_id.is_some() && data.frame_count() > 1 {
-                                window.request_animation_frame();
+                                window.request_frame_here();
                             }
                         }
                         Some(_err) => {
@@ -469,6 +469,24 @@ impl Element for Img {
                         .style
                         .object_fit
                         .get_bounds(bounds, data.size(layout_state.frame_index));
+                    // An SVG held in memory is decoded at its natural size for
+                    // layout; draw it from pixels made for the size it has here.
+                    let sharp = match &source {
+                        ImageSource::Image(image) => svg_raster_width(
+                            image,
+                            data.size(0).width.0,
+                            new_bounds.size.width.0 * window.scale_factor(),
+                        )
+                        .and_then(|width| {
+                            window.use_asset::<AssetLogger<SvgRasterizer>>(
+                                &(image.clone(), width),
+                                cx,
+                            )
+                        })
+                        .and_then(Result::ok),
+                        _ => None,
+                    };
+                    let data = sharp.unwrap_or(data);
                     let corner_radii = style
                         .corner_radii
                         .to_pixels(window.rem_size())
@@ -578,6 +596,46 @@ impl Asset for ImageDecoder {
     ) -> impl Future<Output = Self::Output> + Send + 'static {
         let renderer = cx.svg_renderer();
         async move { source.to_image_data(renderer).map_err(Into::into) }
+    }
+}
+
+/// Widths up to this many device pixels are drawn exactly; wider pictures
+/// share a copy per step, so resizing a pane does not keep one for each width.
+const SVG_EXACT_WIDTH: u32 = 256;
+const SVG_WIDTH_STEP: u32 = 256;
+const SVG_MAX_WIDTH: u32 = 2048;
+
+/// The device-pixel width to rasterize an in-memory SVG at, or `None` when its
+/// natural decode already has that width.
+#[doc(hidden)]
+pub fn svg_raster_width(image: &Image, natural: i32, shown: f32) -> Option<u32> {
+    if image.format != crate::ImageFormat::Svg || !shown.is_finite() || shown < 1. {
+        return None;
+    }
+    let shown = shown.round() as u32;
+    let width = if shown <= SVG_EXACT_WIDTH {
+        shown
+    } else {
+        shown.next_multiple_of(SVG_WIDTH_STEP).min(SVG_MAX_WIDTH)
+    };
+    // Never below the natural decode for a picture past the cap.
+    (width as i32 != natural && (shown <= SVG_MAX_WIDTH || width as i32 > natural)).then_some(width)
+}
+
+/// Draws an in-memory SVG at a device-pixel width.
+#[derive(Clone)]
+enum SvgRasterizer {}
+
+impl Asset for SvgRasterizer {
+    type Source = (Arc<Image>, u32);
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+
+    fn load(
+        (image, width): Self::Source,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
+        let renderer = cx.svg_renderer();
+        async move { image.rasterize_svg(renderer, width).map_err(Into::into) }
     }
 }
 

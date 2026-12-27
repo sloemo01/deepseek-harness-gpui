@@ -372,6 +372,7 @@ struct WireInner {
     pending: Mutex<HashMap<String, oneshot::Sender<Result<Value, WireError>>>>,
     output: AsyncMutex<AsyncOutput>,
     permission_mode: CodexPermissionMode,
+    session: Option<CodexSession>,
 }
 
 impl WireInner {
@@ -449,6 +450,64 @@ fn id_key(id: &Value) -> String {
     serde_json::to_string(id).expect("JSON-RPC id serializes")
 }
 
+/// What the host tells the app-server to sign in with. It has no `Debug`, so a
+/// token cannot reach a log through this type.
+pub struct CodexTokens {
+    pub access_token: String,
+    pub account_id: String,
+}
+
+/// The host's account for one run. Tokens reach the child only through the
+/// JSON-RPC sign-in, never through argv, the environment or a file.
+#[async_trait::async_trait]
+pub trait CodexAccount: Send + Sync {
+    /// The run's tokens. With `refused`, the server no longer accepts the last
+    /// ones; `workspace` is the account it names. A failure says nothing
+    /// about the credential.
+    async fn tokens(&self, workspace: Option<&str>, refused: bool) -> Option<CodexTokens>;
+}
+
+/// Host-owned sign-in and thread policy of one run.
+#[derive(Clone)]
+pub struct CodexSession {
+    pub account: Arc<dyn CodexAccount>,
+    /// Members set over `thread/start`; `model` is required in it.
+    pub thread: JsonObject,
+}
+
+pub const CODEX_ACCOUNT_ERROR: &str =
+    "Codex subscription authorization failed; check the selected account";
+const SIGN_IN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+impl CodexSession {
+    async fn tokens(&self, workspace: Option<&str>, refused: bool) -> Result<Value, String> {
+        let tokens = self
+            .account
+            .tokens(workspace, refused)
+            .await
+            .ok_or(CODEX_ACCOUNT_ERROR)?;
+        Ok(json!({
+            "accessToken": tokens.access_token,
+            "chatgptAccountId": tokens.account_id,
+        }))
+    }
+
+    /// A server that ignores the chosen model or effort must not do the work.
+    fn check_applied(&self, started: &JsonObject) -> Result<(), String> {
+        if started.get("model") != self.thread.get("model") {
+            return Err("Codex did not apply the selected subtask model".into());
+        }
+        let effort = self
+            .thread
+            .get("config")
+            .and_then(|config| config.get("model_reasoning_effort"));
+        if effort.is_some() && started.get("reasoningEffort") != effort {
+            return Err("Codex did not apply the selected subtask reasoning effort".into());
+        }
+        Ok(())
+    }
+}
+
 /// One app-server connection and its single ephemeral thread/turn.
 ///
 /// This is a direct port of the TypeScript product adapter. It deliberately
@@ -467,6 +526,7 @@ impl CodexAppServerWire {
         output: AsyncOutput,
         permission_mode: CodexPermissionMode,
         model: Option<String>,
+        session: Option<CodexSession>,
     ) -> Self {
         let (fatal_tx, _) = watch::channel(None);
         Self {
@@ -477,6 +537,7 @@ impl CodexAppServerWire {
                 pending: Mutex::new(HashMap::new()),
                 output: AsyncMutex::new(output),
                 permission_mode,
+                session,
             }),
             input: Mutex::new(Some(input)),
             reader: Mutex::new(None),
@@ -545,7 +606,7 @@ impl CodexAppServerWire {
                             "version": "0.0.1",
                         },
                         "capabilities": {
-                            "experimentalApi": false,
+                            "experimentalApi": self.inner.session.is_some(),
                             "requestAttestation": false,
                         },
                     })
@@ -562,8 +623,28 @@ impl CodexAppServerWire {
         self.guarded(self.flush(), signal).await
     }
 
+    /// Sign the app-server in with the host's account.
+    async fn sign_in(&self, session: &CodexSession, signal: &AbortSignal) -> Result<(), WireError> {
+        let refused = || WireError::transport(CODEX_ACCOUNT_ERROR);
+        let mut params = JsonObject::from_iter([("type".to_owned(), json!("chatgptAuthTokens"))]);
+        if let Value::Object(tokens) = session.tokens(None, false).await.map_err(|_| refused())? {
+            params.extend(tokens);
+        }
+        let request = self.guarded(
+            self.transport_request("account/login/start", params, Some(signal)),
+            signal,
+        );
+        match tokio::time::timeout(SIGN_IN_TIMEOUT, request).await {
+            Ok(Ok(_)) => Ok(()),
+            _ => Err(refused()),
+        }
+    }
+
     /// Create the run's private ephemeral thread and retain its identity.
     pub async fn start_thread(&self, cwd: &str, signal: &AbortSignal) -> Result<(), WireError> {
+        if let Some(session) = &self.inner.session {
+            self.sign_in(session, signal).await?;
+        }
         let mut params = json!({
             "cwd": cwd,
             "ephemeral": true,
@@ -577,6 +658,9 @@ impl CodexAppServerWire {
         for (key, value) in self.permission_mode.thread_params() {
             params.insert(key, value);
         }
+        if let Some(session) = &self.inner.session {
+            params.extend(session.thread.clone());
+        }
         let response = self
             .guarded(
                 self.transport_request("thread/start", params, Some(signal)),
@@ -585,6 +669,9 @@ impl CodexAppServerWire {
             .await?;
         let response_object =
             object(&response, "thread/start response").map_err(WireError::transport)?;
+        if let Some(session) = &self.inner.session {
+            session.check_applied(response_object).map_err(WireError::transport)?;
+        }
         let thread = object(
             response_object.get("thread").unwrap_or(&Value::Null),
             "thread/start thread",
@@ -1049,6 +1136,25 @@ async fn handle_line(inner: &Arc<WireInner>, line: &str) {
     match (id, method) {
         (Some(id), Some(method)) => {
             let params = object_params(frame.get("params"));
+            if let Some(session) = inner
+                .session
+                .clone()
+                .filter(|_| method == "account/chatgptAuthTokens/refresh")
+            {
+                // A renewal can take seconds; the reader goes on meanwhile.
+                let inner = inner.clone();
+                tokio::spawn(async move {
+                    let workspace = params.get("previousAccountId").and_then(Value::as_str);
+                    let response = match session.tokens(workspace, true).await {
+                        Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
+                        Err(message) => {
+                            json!({"jsonrpc":"2.0","id":id,"error":{"code":-32603,"message":message}})
+                        }
+                    };
+                    let _ = write_frame(&inner, response).await;
+                });
+                return;
+            }
             let response = match handle_server_request(inner, &method, &params) {
                 Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
                 Err(message) => {
@@ -1501,6 +1607,7 @@ mod tests {
             Box::new(app_in),
             Box::new(app_out),
             CodexPermissionMode::Never,
+            None,
             None,
         ));
         wire.start();

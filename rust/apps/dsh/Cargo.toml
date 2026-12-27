@@ -10,6 +10,7 @@ name = "dsh"
 path = "src/main.rs"
 
 [dependencies]
+axum = { workspace = true }
 anyhow = { workspace = true }
 dsh-host = { path = "../../crates/host" }
 dsh-app-web = { path = "../web" }
@@ -18,10 +19,12 @@ dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" 
 dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-llm-llm-pi-ai = { path = "../../crates/llm/llm-pi-ai" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
@@ -29,6 +32,7 @@ dsh-app-cli = { path = "../cli" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
+dsh-boot-hmr = { path = "../../crates/boot/hmr" }
 dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }
@@ -53,7 +57,6 @@ uuid = { workspace = true }
 [dev-dependencies]
 uuid = { workspace = true, features = ["v4"] }
 tempfile = "3"
-axum = { workspace = true }
 tower = { workspace = true }
 tokio-tungstenite = { workspace = true }
 futures = { workspace = true }

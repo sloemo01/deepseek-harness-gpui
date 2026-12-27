@@ -292,9 +292,9 @@ mod tests {
 
 // Production Cordis integration.
 use dsh_api_session_controller::units::u002::composer::{
-    AgentTurnComposer, OpenAiCompletionsModelAdapter, TurnCompositionServices,
+    AgentTurnComposer, OpenAiCompletionsModelAdapter, TurnCompositionServices, llm_runtime_model,
 };
-use dsh_boot_cmdline::units::u100a::AppExit;
+use dsh_boot_cmdline::units::u100a::{AppExit, AppReady};
 use dsh_cordis::{Context, Plugin};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId;
@@ -302,7 +302,7 @@ use dsh_core::session_header::{SessionHeader, SessionOrigin};
 use dsh_core_agent::units::u031b::{AgentOptions, ModelSelectionProjectionState};
 use dsh_core_agent::{LiveAgentRegistry, UserMessage};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
-use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
+use dsh_core_agent_loop::ModelAdapter;
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
 use dsh_core_system_prompt::units::u042a::SystemPrompt;
 use dsh_core_tools::units::u022a::ToolRegistry;
@@ -313,6 +313,12 @@ use dsh_interaction_permission_presets::units::u006b::session::{
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalService, LiveApprovalSession, parse_approval_policy, set_approval_policy,
 };
+use dsh_llm_llm::units::u085c::runtime::{LLM_RUNTIME_SERVICE_KEY, LlmRuntime};
+use dsh_api_session_controller::units::u002::{
+    compaction::CompactionSettings,
+    image_offload::{IMAGE_OFFLOAD_SERVICE, ImageOffloadRecovery},
+};
+use dsh_plan_plan_mode::units::u032b::runtime::{PlanModeService, SERVICE as PLAN_MODE_SERVICE};
 use dsh_prelude::anyhow::{Result, anyhow};
 use dsh_prelude::async_trait;
 use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
@@ -400,7 +406,7 @@ fn core_event_json(event: &EventEnvelope) -> Value {
     object.insert("type".into(), event.kind.clone().into());
     object.insert("seq".into(), event.seq.get().into());
     object.insert("time".into(), event.time.into());
-    object.insert("data".into(), event.data.clone());
+    object.insert("data".into(), event.data.clone().into());
     if let Some(surface_op) = &event.surface_op {
         object.insert("surfaceOp".into(), surface_op.clone());
     }
@@ -434,42 +440,12 @@ fn assert_core_adoptable(
     .map_err(|error| anyhow!(error))
 }
 
-struct HeadlessModelAdapter {
-    nim: OpenAiCompletionsModelAdapter,
-    deepseek: OpenAiCompletionsModelAdapter,
-}
-impl HeadlessModelAdapter {
-    fn new() -> Self {
-        Self {
-            nim: OpenAiCompletionsModelAdapter::nvidia_nim(),
-            deepseek: OpenAiCompletionsModelAdapter::new(
-                "deepseek-official",
-                "https://api.deepseek.com/v1",
-                "DEEPSEEK_API_KEY",
-            ),
-        }
-    }
-}
-#[async_trait]
-impl ModelAdapter for HeadlessModelAdapter {
-    async fn prepare(
-        &self,
-        route: &ModelRoute,
-        signal: &Cancellation,
-    ) -> Result<Box<dyn PreparedModel>, Failure> {
-        match route.provider.as_str() {
-            "nvidia-nim" => self.nim.prepare(route, signal).await,
-            "deepseek-official" => self.deepseek.prepare(route, signal).await,
-            "deepseek" => {
-                let mut corrected = route.clone();
-                corrected.provider = "deepseek-official".into();
-                self.deepseek.prepare(&corrected, signal).await
-            }
-            provider => Err(Failure::new(
-                "NO_ADAPTER",
-                format!("no native headless model adapter for provider \"{provider}\""),
-            )),
-        }
+/// Cancels what the agent still does when the run ends or is dropped. A running
+/// turn keeps its driver alive, so dropping the composer does not stop it.
+struct CancelOnDrop(Arc<dsh_core_agent::Agent>);
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.cancel(dsh_core_agent::CancelCause::Disposed, true);
     }
 }
 
@@ -477,6 +453,7 @@ struct RunServices {
     agents: Arc<LiveAgentRegistry>,
     sessions: Arc<SessionStore>,
     default_model: Arc<AgentDefaultModelConfig>,
+    llm: Arc<LlmRuntime>,
     persistence: Option<Arc<SessionPersistenceRuntime>>,
     tools: Arc<ToolRegistry>,
     system_prompt: Arc<SystemPrompt>,
@@ -486,6 +463,9 @@ struct RunServices {
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
     tree_work: Option<Arc<HeadlessTreeWorkService>>,
     js_bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
+    plan_mode: Option<Arc<PlanModeService>>,
+    compaction: Option<Arc<CompactionSettings>>,
+    image_offload: Option<Arc<ImageOffloadRecovery>>,
 }
 
 /// Consumer seam of the optional `subagents` service for exactly one oracle
@@ -766,7 +746,10 @@ async fn run_headless_inner(
         config,
         startup,
         services,
-        Arc::new(HeadlessModelAdapter::new()),
+        llm_runtime_model(
+            services.llm.clone(),
+            OpenAiCompletionsModelAdapter::nvidia_nim(),
+        ),
     )
     .await
 }
@@ -839,13 +822,23 @@ async fn run_headless_with_model(
         }
     }
     let composer = AgentTurnComposer::install(agent.clone(), {
-        let composition = TurnCompositionServices::new(model, services.tools.clone())
+        let mut composition = TurnCompositionServices::new(model, services.tools.clone())
             .with_system_prompt(services.system_prompt.clone());
+        if let Some(plan) = &services.plan_mode {
+            composition = composition.with_plan_mode(plan.clone());
+        }
+        if let Some(compaction) = &services.compaction {
+            composition = composition.with_compaction(compaction.clone());
+        }
+        if let Some(recovery) = &services.image_offload {
+            composition = composition.with_image_offload(recovery.clone());
+        }
         match &services.js_bridge {
             Some(bridge) => composition.with_js_bridge(bridge.clone()),
             None => composition,
         }
     });
+    let _cancel = CancelOnDrop(agent.clone());
     let json_mode = json_mode(&config, startup.as_ref());
     let first_seq = agent.session().len();
     let projection = json_mode.then(|| {
@@ -885,13 +878,14 @@ async fn run_headless_with_model(
         });
         stream
     });
+    let before = agent.session().len();
     agent
         .followup(UserMessage::new_text(&task, "user"))
         .map_err(|error| anyhow!(error.to_string()))?;
     // Native wake delivery is asynchronous; wait for the driver to claim the
     // turn before observing quiescence, otherwise initial idle is a false positive.
     let claimed = dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(10), async {
-        while agent.active_turn().is_none() && composer.last_error().is_none() {
+        while !turn_begun(&agent, before) && composer.last_error().is_none() {
             dsh_prelude::tokio::task::yield_now().await;
         }
     })
@@ -912,6 +906,18 @@ async fn run_headless_with_model(
             Some(service) => service.0.wait_for_tree_work(&agent).await?,
             None => false,
         };
+        if tree_work {
+            // A settled child's notice wakes the parent asynchronously too.
+            let _ = dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                while agent.active_turn().is_none()
+                    && agent.inbox_state().has_pending()
+                    && composer.last_error().is_none()
+                {
+                    dsh_prelude::tokio::task::yield_now().await;
+                }
+            })
+            .await;
+        }
         if !tree_work
             && matches!(
                 agent.status(),
@@ -992,16 +998,13 @@ async fn run_headless_with_model(
     }
 }
 
-struct HeadlessRunnerPlugin {
-    config: HeadlessConfig,
-}
-#[async_trait]
-impl Plugin for HeadlessRunnerPlugin {
-    fn name(&self) -> &'static str {
-        RUNNER_PLUGIN_NAME
-    }
-    async fn apply(&self, ctx: &Context) -> Result<()> {
-        let services = RunServices {
+impl RunServices {
+    /// Read the services of a fully loaded application.
+    fn read(
+        ctx: &Context,
+        exit: Arc<AppExit>,
+    ) -> Result<(Self, Option<crate::units::u103a::HeadlessStartupValues>)> {
+        let services = Self {
             agents: ctx
                 .get::<LiveAgentRegistry>("agents")
                 .ok_or_else(|| anyhow!("headless-runner requires injected service agents"))?,
@@ -1013,6 +1016,9 @@ impl Plugin for HeadlessRunnerPlugin {
                 .ok_or_else(|| {
                     anyhow!("headless-runner requires injected service agentDefaultModel")
                 })?,
+            llm: ctx
+                .get::<LlmRuntime>(LLM_RUNTIME_SERVICE_KEY)
+                .ok_or_else(|| anyhow!("headless-runner requires the llm service"))?,
             persistence: ctx
                 .get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY),
             tools: ctx
@@ -1021,11 +1027,7 @@ impl Plugin for HeadlessRunnerPlugin {
             system_prompt: ctx
                 .get::<SystemPrompt>("systemPrompt")
                 .ok_or_else(|| anyhow!("headless-runner requires the systemPrompt service"))?,
-            exit: ctx.get::<AppExit>("appExit").ok_or_else(|| {
-                anyhow!(
-                    "headless-runner: the launcher must provide ctx.appExit before the tree mounts"
-                )
-            })?,
+            exit,
             approval: ctx.get::<ApprovalService>("approval"),
             permission_presets: ctx.get::<PermissionPresetService>("permissionPresets"),
             sandbox_policy: ctx.get::<SandboxPolicyService>("sandboxPolicy"),
@@ -1035,6 +1037,9 @@ impl Plugin for HeadlessRunnerPlugin {
                     dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
                 )
                 .map(|facade| facade.bridge().clone()),
+            plan_mode: ctx.get::<PlanModeService>(PLAN_MODE_SERVICE),
+            compaction: ctx.get::<CompactionSettings>("compaction"),
+            image_offload: ctx.get::<ImageOffloadRecovery>(IMAGE_OFFLOAD_SERVICE),
         };
         let startup = ctx
             .get::<dsh_cordis::js_bridge::JsServiceValue>(
@@ -1046,7 +1051,44 @@ impl Plugin for HeadlessRunnerPlugin {
                 )
             })
             .transpose()?;
-        let task = tokio::spawn(run_headless(self.config.clone(), startup, services));
+        Ok((services, startup))
+    }
+}
+
+struct HeadlessRunnerPlugin {
+    config: HeadlessConfig,
+}
+#[async_trait]
+impl Plugin for HeadlessRunnerPlugin {
+    fn name(&self) -> &'static str {
+        RUNNER_PLUGIN_NAME
+    }
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let exit = ctx.get::<AppExit>("appExit").ok_or_else(|| {
+            anyhow!("headless-runner: the launcher must provide ctx.appExit before the tree mounts")
+        })?;
+        let (config, run_ctx) = (self.config.clone(), ctx.clone());
+        let task = tokio::spawn(async move {
+            // Plugins load side by side. A run that starts earlier misses the
+            // tools, prompt sections and model providers still loading.
+            if let Some(ready) = run_ctx.get::<AppReady>("appReady")
+                && !ready.ready().await
+            {
+                return;
+            }
+            match RunServices::read(&run_ctx, exit.clone()) {
+                Ok((services, startup)) => run_headless(config, startup, services).await,
+                Err(error) => {
+                    let json = config.json.unwrap_or_default();
+                    let (stdout, stderr) = failure_output(&error.to_string(), json);
+                    if let Some(stdout) = stdout {
+                        write_stdout(&stdout);
+                    }
+                    write_stderr(&stderr);
+                    exit.0(1);
+                }
+            }
+        });
         let abort = task.abort_handle();
         ctx.effect(move || async move {
             abort.abort();
@@ -1054,7 +1096,7 @@ impl Plugin for HeadlessRunnerPlugin {
         Ok(())
     }
 }
-struct HeadlessRunnerFactory([String; 6]);
+struct HeadlessRunnerFactory([String; 7]);
 impl dsh_vendor_loader::units::u101b::NativeFactory for HeadlessRunnerFactory {
     fn required_services(&self) -> &[String] {
         &self.0
@@ -1080,15 +1122,26 @@ pub fn register_headless_runner(registry: &mut dsh_vendor_loader::units::u101b::
             "sessions".into(),
             "tools".into(),
             "systemPrompt".into(),
+            LLM_RUNTIME_SERVICE_KEY.into(),
         ])),
     );
+}
+
+/// Whether a turn runs, or has run since the log held `before` events. A quick
+/// one can begin and end between two looks.
+fn turn_begun(agent: &dsh_core_agent::Agent, before: usize) -> bool {
+    agent.active_turn().is_some()
+        || agent.events_from(before).iter().any(|event| event.kind.as_str() == "turn/start")
 }
 
 #[cfg(test)]
 mod production_path_tests {
     use super::*;
-    use dsh_core_agent_loop::{FinishReason, ModelRequest, ModelStream, StreamChunk, TokenUsage};
-    use dsh_prelude::futures::stream;
+    use dsh_core_agent_loop::{
+        Cancellation, Failure, FinishReason, ModelRequest, ModelRoute, ModelStream, PreparedModel,
+        StreamChunk, TokenUsage,
+    };
+    use dsh_prelude::{futures::stream, serde_json::json};
 
     fn test_services() -> RunServices {
         RunServices {
@@ -1103,6 +1156,7 @@ mod production_path_tests {
                 )
                 .expect("static default model config"),
             ),
+            llm: Arc::new(LlmRuntime::new()),
             persistence: None,
             tools: Arc::new(ToolRegistry::new()),
             system_prompt: Arc::new(SystemPrompt::new()),
@@ -1112,6 +1166,9 @@ mod production_path_tests {
             sandbox_policy: None,
             tree_work: None,
             js_bridge: None,
+            plan_mode: None,
+            compaction: None,
+            image_offload: None,
         }
     }
 
@@ -1399,6 +1456,18 @@ mod production_path_tests {
         assert!(services.agents.list().is_empty());
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_turn_that_is_over_already_has_begun() {
+        let services = test_services();
+        run_headless_with_model(inline_task_config(), None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect("run completes");
+        let agent = services.agents.list()[0].clone();
+        assert_eq!(agent.active_turn(), None);
+        assert!(turn_begun(&agent, 0));
+        assert!(!turn_begun(&agent, agent.session().len()));
+    }
+
     /// `--permission-mode danger-full-access` records the preset selection and
     /// writes each changed knob through its canonical setter.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1562,7 +1631,7 @@ mod production_path_tests {
         let agent = services.agents.list()[0].clone();
         let terminal = agent
             .events()
-            .iter()
+            .into_iter()
             .rev()
             .find(|event| event.kind.as_str() == "turn/end")
             .expect("durable terminal");
@@ -1733,7 +1802,7 @@ mod production_path_tests {
     }
 
     /// Live NVIDIA NIM validation of the complete production runner path with
-    /// the real `HeadlessModelAdapter` route table. Run explicitly with:
+    /// the real model adapter. Run explicitly with:
     /// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-bundle-headless live_nim -- --ignored --nocapture`
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY and network access"]
@@ -1875,14 +1944,17 @@ export function apply(ctx) {
             std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
             "NVIDIA_NIM_API_KEY is required for this live validation"
         );
-        let services = test_services();
-        let mut config = inline_task_config();
-        config.default_model = Some(dsh_core_agent_default_model::units::u041a::ModelSelection {
-            provider: "nvidia-nim".into(),
-            model: "definitely/not-a-real-nim-deployment".into(),
-            reasoning_effort: None,
-        });
-        let code = run_headless_inner(config, None, &services)
+        let mut services = test_services();
+        services.default_model = Arc::new(
+            AgentDefaultModelConfig::new(
+                "nvidia-nim",
+                "definitely/not-a-real-nim-deployment",
+                None,
+                None,
+            )
+            .expect("static default model config"),
+        );
+        let code = run_headless_inner(inline_task_config(), None, &services)
             .await
             .expect("provider failure reaches a durable terminal");
         assert_eq!(code, 1, "model failure is a product-visible failed run");

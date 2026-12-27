@@ -7,7 +7,40 @@ import type { HistoryController } from '../history/controller.ts'
 import { addressId, rejectNotFound } from '../history.ts'
 import { EventListener, ListenerBuffer } from '../history/listener.ts'
 import { history, projections, resolveHistoryRequest, validateObservationAddress } from '../history/controller.ts'
-import type { SessionFollowFrame, SessionFollowRequest } from '../types.ts'
+import type { SessionEventEntry, SessionFollowFrame, SessionFollowRequest, SessionWireEvent } from '../types.ts'
+
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+
+function objectValue(value: JsonValue | undefined): value is { [key: string]: JsonValue } {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function lastStreamUsage(stream: JsonValue): JsonValue | undefined {
+  if (!Array.isArray(stream)) return undefined
+  for (let index = stream.length - 1; index >= 0; index--) {
+    const record = stream[index]
+    if (!objectValue(record) || record.type !== 'chunk') continue
+    const chunk = record.chunk
+    if (objectValue(chunk) && chunk.type === 'usage') return chunk.usage
+  }
+  return undefined
+}
+
+function compactDurableStream(event: SessionWireEvent): SessionWireEvent {
+  if (!objectValue(event.data) || !Array.isArray(event.data.stream)) return event
+  const usage = lastStreamUsage(event.data.stream)
+  const data = { ...event.data }
+  if (usage === undefined) {
+    delete data.stream
+  } else {
+    data.stream = [{ type: 'chunk', chunk: { type: 'usage', usage } }]
+  }
+  return { ...event, data }
+}
+
+function compactEventEntry(entry: SessionEventEntry): SessionEventEntry {
+  return { ...entry, event: compactDurableStream(entry.event) }
+}
 
 /** Combines opening data and consumes transformed listener output from one queue. */
 export class WebController {
@@ -44,11 +77,14 @@ export class WebController {
         throw error
       })
     validateObservationAddress(request.address, observation)
+    const page = history(observation, spec)
+    const compactDurableStreams = request.compactDurableStreams === true
     let opening: SessionFollowFrame = {
       type: 'snapshot',
       header: { ...observation.header },
       projections: projections(observation),
-      ...history(observation, spec),
+      ...page,
+      records: compactDurableStreams ? page.records.map(compactEventEntry) : page.records,
     }
     listener.setCursor(opening.cursor)
     if (assistantListener !== undefined) {
@@ -73,6 +109,12 @@ export class WebController {
       observation[Symbol.dispose]()
     }
     yield opening
-    yield* queue.items()
+    if (!compactDurableStreams) {
+      yield* queue.items()
+      return
+    }
+    for await (const frame of queue.items()) {
+      yield frame.type === 'event' ? { ...frame, event: compactDurableStream(frame.event) } : frame
+    }
   }
 }

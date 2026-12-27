@@ -136,6 +136,22 @@ pub struct WorkspaceArchiveValue {
     pub archived_session_ids: Vec<SessionId>,
 }
 
+/// Archive every unarchived Session of one Workspace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceArchiveAllSessionsRequest {
+    pub workspace_id: WorkspaceId,
+}
+
+/// The archive set after `archiveAllSessions`, and the ids it added in
+/// Workspace order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceArchiveAllSessionsValue {
+    pub archived_session_ids: Vec<SessionId>,
+    pub newly_archived_session_ids: Vec<SessionId>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspacePinSessionRequest {

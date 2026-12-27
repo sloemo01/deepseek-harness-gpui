@@ -352,6 +352,10 @@ impl Render for AnnotationsView {
             .flex()
             .flex_col()
             .gap(px(style::ANNOTATION_GAP))
+            .mt(px(20.0))
+            .pt(px(16.0))
+            .border_t(px(0.5))
+            .border_color(theme.palette.alias_border_l1)
             .child(div().font_weight(gpui::FontWeight::MEDIUM).child(format!(
                 "{}  {}",
                 copy::translate(&self.language, "annotations", &[]),

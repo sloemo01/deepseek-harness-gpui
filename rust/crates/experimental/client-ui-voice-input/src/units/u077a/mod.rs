@@ -8,6 +8,8 @@
 
 pub mod abort;
 pub mod audio;
+#[cfg(test)]
+mod catalog_tests;
 pub mod controller;
 pub mod gpui;
 pub mod lifecycle;
@@ -60,6 +62,7 @@ pub use runtime::{
 };
 pub use style::{VOICE_INPUT_CSS, VoiceCssRule};
 pub use types::{
+    SpeechSelectionMode, SpeechUnavailableReason,
     RemoteResult, SpeechCatalog, SpeechDownloadFailure, SpeechDownloadFailureReason,
     SpeechPreparationOptions, SpeechPreparationPhase, SpeechPreparationState,
     SpeechPreparationStep, SpeechPreparationStepKind, SpeechPreparationStepStatus,
@@ -73,5 +76,5 @@ pub use view::{
     SetupDialogPresentation, SetupEstimatePresentation, SourceChoicePresentation,
     TriggerPresentation, VoiceIcon, VoiceInputPresentation, VoicePreferencesPresentation,
     preparation_card_presentation, setup_dialog_presentation, voice_input_presentation,
-    voice_preferences_presentation,
+    voice_preferences_presentation, voice_guidance, VoiceGuidance, guidance_dialog_presentation,
 };

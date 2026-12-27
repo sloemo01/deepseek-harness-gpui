@@ -90,6 +90,7 @@ impl Render for Harness {
 }
 
 fn main() {
+    gpui_platform::install();
     Application::new()
         .with_assets(DshAssets::new())
         .run(|cx: &mut App| {

@@ -440,9 +440,22 @@ pub fn apply(
         // `active.add(operation)`: counted synchronously at invocation time,
         // before the operation is driven by anyone.
         active.enter();
+        // Enter the seam on this stack: the idle reservation must precede a
+        // following prompt, even on a single-threaded runtime. Only the
+        // unfinished tail runs detached, so dropping the receiver cannot
+        // strand a transaction or cancel its durability checkpoint.
+        let mut operation = Box::pin(async move {
+            execute_compact(compaction.as_ref(), invocation).await
+        });
+        if let std::task::Poll::Ready(result) = operation.as_mut().poll(
+            &mut std::task::Context::from_waker(std::task::Waker::noop()),
+        ) {
+            active.retire();
+            return Box::pin(std::future::ready(result));
+        }
         let (tx, rx) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
-            let result = execute_compact(compaction.as_ref(), invocation).await;
+            let result = operation.await;
             // Both branches retire without rethrowing: the outcome — expected
             // or unexpected — travels the result channel, never a panic.
             active.retire();
@@ -737,6 +750,17 @@ mod tests {
                 "@deepseek-ai/dsh-command-compact".to_string()
             ))
         );
+        plugin.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn handler_enters_compaction_before_returning_the_reply_future() {
+        let mut registry = TestRegistry { registrations: Vec::new() };
+        let seam = Arc::new(StubCompaction::success(None));
+        let plugin = apply(&mut registry, seam.clone()).unwrap();
+        let reply = (registry.registrations[0].handler)(invocation("", CancellationToken::new()));
+        assert!(seam.outcome.lock().unwrap().is_none());
+        assert!(matches!(reply.await.unwrap(), CommandResult::Success { .. }));
         plugin.shutdown().await;
     }
 

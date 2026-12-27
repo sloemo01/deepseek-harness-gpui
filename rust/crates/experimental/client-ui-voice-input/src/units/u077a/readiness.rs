@@ -101,6 +101,7 @@ mod tests {
         let catalog = SpeechCatalog {
             providers: vec![],
             selection: SpeechSelection {
+                mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                 provider_id: SpeechProviderId::from("local"),
                 language: "auto".into(),
             },
@@ -141,6 +142,7 @@ mod tests {
             let catalog = SpeechCatalog {
                 providers: vec![],
                 selection: SpeechSelection {
+                    mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                     provider_id: SpeechProviderId::from("local"),
                     language: "auto".into(),
                 },

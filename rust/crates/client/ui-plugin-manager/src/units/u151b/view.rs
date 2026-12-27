@@ -440,7 +440,7 @@ fn package_card(
             || error.code == super::super::u153b::protocol::ErrorCode::UnsupportedPlatform)
     {
         let t = copy.as_translate();
-        let line = management_text(error.code, error.diagnostic.as_deref(), &[], false, &t);
+        let line = management_text(error.code, error.diagnostic.as_deref(), &[], &error.platforms, false, &t);
         card = card.child(reason_line(line, cx));
     }
     card.into_any_element()
@@ -1147,12 +1147,21 @@ fn package_detail(
     );
     if let Some(version) = &pkg.version {
         title_row = title_row.child(
-            tag(
-                copy.text("versionTag", &[("version", version)]),
-                TagTone::Neutral,
-                cx,
-            )
-            .into_any_element(),
+            {
+                // Oracle `.versionTag`: tabular numerals.
+                let mut font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+                font.features = dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![(
+                    "tnum".into(),
+                    1,
+                )]));
+                tag(
+                    copy.text("versionTag", &[("version", version)]),
+                    TagTone::Neutral,
+                    cx,
+                )
+                .font(font)
+                .into_any_element()
+            },
         );
     }
     if beta {
@@ -1212,6 +1221,7 @@ fn package_detail(
             error.code,
             error.diagnostic.as_deref(),
             &error.incompatible,
+            &error.platforms,
             false,
             &t,
         );
@@ -1230,7 +1240,7 @@ fn package_detail(
                 super::super::u153b::protocol::ErrorCode::Unaddressable
             }
         };
-        detail = detail.child(reason_line(management_text(code, None, &[], false, &t), cx));
+        detail = detail.child(reason_line(management_text(code, None, &[], &[], false, &t), cx));
     }
 
     let mut sections = div().flex().flex_col().gap(px(16.0));
@@ -2525,7 +2535,14 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
     };
     let shows_more_list =
         on_installed && shows_cards && (navigation.view == View::More || detail_from_more);
-    let shows_main_list = shows_cards && !shows_more_list;
+    // A contributed tab's own page replaces the title and tabs.
+    let tab_page = match &navigation.view {
+        View::TabPage { tab, .. } if !on_installed && *tab == navigation.tab => {
+            input.tabs.iter().find(|item| item.id == *tab).map(|item| item.label.clone())
+        }
+        _ => None,
+    };
+    let shows_main_list = shows_cards && !shows_more_list && tab_page.is_none();
     let installed_cards = on_installed && shows_cards;
 
     let notice_line = state.notice.as_ref().and_then(|notice| {
@@ -2597,7 +2614,7 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
             &t,
         );
         let mut toolbar = div().flex().items_center().gap(px(8.0));
-        if let Some((text, tone)) = updates {
+        if let Some((text, tone)) = updates.filter(|_| state.refresh_progress.is_none()) {
             toolbar = toolbar.child(
                 div()
                     .text_size(px(12.0))
@@ -2620,7 +2637,10 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
                 } else {
                     icon("refresh-outline").size(13.0).into_any_element()
                 })
-                .child(copy.t("refresh")),
+                .child(state.refresh_check().map_or_else(
+                    || copy.text("refresh", &[]),
+                    |check| check.label("refreshCount", &t),
+                )),
             ButtonStyle::Outline,
             !loaded || refreshing,
             Gesture::Act(Action::Refresh),
@@ -2735,6 +2755,24 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
     }
 
     // A contributed tab's panel replaces the installed content.
+    if let Some(label) = &tab_page {
+        let crumb = div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .text_size(px(12.0))
+            .text_color(p.alias_label_secondary)
+            .child(icon("chevron-down-outline").size(12.0))
+            .child(SharedString::from(label.clone()));
+        // rc.3 `.tabPage` keeps 32px between the crumb and the page; the panel's own 12px top padding is part of it.
+        body = body.child(div().px(px(16.0)).pt(px(12.0)).pb(px(20.0)).child(clickable(
+            "tab-page-crumb",
+            crumb,
+            Gesture::SetView(View::List),
+            dispatch,
+            cx,
+        )));
+    }
     if !on_installed {
         body = body.child(
             div()

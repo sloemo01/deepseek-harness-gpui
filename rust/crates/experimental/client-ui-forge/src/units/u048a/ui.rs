@@ -42,13 +42,24 @@ pub fn change_request_glyph(
     size: f32,
     cx: &App,
 ) -> impl IntoElement {
-    let color = tone_color(tone, cx);
+    glyph_with_ink(tone, checks, size, tone_color(tone, cx), cx)
+}
+
+/// Sidebar rows use the same lifecycle shapes on subdued and dark surfaces.
+pub(crate) fn glyph_with_ink(
+    tone: ChangeRequestTone,
+    checks: Option<ChecksRollup>,
+    size: f32,
+    color: gpui::Hsla,
+    cx: &App,
+) -> impl IntoElement {
     let check_color: Option<gpui::Hsla> = checks.map(|checks| {
         let p = cx.theme().palette;
         match checks {
             ChecksRollup::Success => p.alias_state_success_primary,
             ChecksRollup::Failure => p.alias_state_error_primary,
-            _ => p.alias_label_tertiary,
+            ChecksRollup::Pending => p.alias_state_warn_primary,
+            ChecksRollup::None => p.alias_label_tertiary,
         }
         .into()
     });

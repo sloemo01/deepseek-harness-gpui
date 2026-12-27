@@ -523,22 +523,219 @@ pub fn request_fingerprint(request: &NormalizedEventRequest) -> String {
     }))
 }
 
-/// Build the marked snippet used by both search scopes. Marker characters are
-/// noncharacters sanitized from all indexed and query text, so they cannot be forged.
-pub fn make_snippet(text: &str, max_chars: usize) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= max_chars {
-        return text.to_string();
+/// Collapse whitespace and drop the highlight markers, reporting where the
+/// first match started in the cleaned text.
+fn normalize_marked_text(marked: &str) -> (String, usize) {
+    let mut characters: Vec<char> = Vec::new();
+    let mut match_start = None;
+    for character in marked.chars() {
+        if character == FTS_HIGHLIGHT_START {
+            match_start.get_or_insert(characters.len());
+            continue;
+        }
+        if character == FTS_HIGHLIGHT_END {
+            continue;
+        }
+        if character.is_whitespace() {
+            if !characters.is_empty() && characters.last() != Some(&' ') {
+                characters.push(' ');
+            }
+        } else {
+            characters.push(character);
+        }
     }
-    let start = chars
+    if characters.last() == Some(&' ') {
+        characters.pop();
+    }
+    (characters.into_iter().collect(), match_start.unwrap_or(0))
+}
+
+/// Stable normalized request identity stored in opaque session-scope cursors.
+pub fn request_fingerprint_sessions(request: &NormalizedSessionRequest) -> String {
+    let session_filters: BTreeMap<_, _> = request
+        .session_filters
         .iter()
-        .position(|ch| *ch == FTS_HIGHLIGHT_START)
-        .unwrap_or(0);
-    let half = max_chars / 2;
-    let from = start.saturating_sub(half);
-    chars[from..(from + max_chars).min(chars.len())]
+        .enumerate()
+        .map(|(index, filter)| (canonical_json(filter), index))
+        .collect();
+    let event_filters: BTreeMap<_, _> = request
+        .event_filters
         .iter()
-        .collect()
+        .enumerate()
+        .map(|(index, filter)| (canonical_json(filter), index))
+        .collect();
+    canonical_json(&serde_json::json!({
+        "scope":"sessions","query":request.query,
+        "sessionFilters":session_filters.keys().collect::<Vec<_>>(),
+        "eventFilters":event_filters.keys().collect::<Vec<_>>(),
+        "limit":request.limit,
+    }))
+}
+
+/// Build the snippet both search scopes return: the cleaned text, windowed
+/// around the first match when it exceeds `max_chars`.
+pub fn make_snippet(marked_text: &str, max_chars: usize) -> String {
+    let (clean, match_start) = normalize_marked_text(marked_text);
+    let characters: Vec<char> = clean.chars().collect();
+    if characters.len() <= max_chars {
+        return clean;
+    }
+    if max_chars == 1 {
+        return "…".into();
+    }
+    let matched_index = match_start.min(characters.len() - 1);
+    let mut start = matched_index.saturating_sub(max_chars / 3);
+    let prefix = if start > 0 { "…" } else { "" };
+    let mut suffix = "…";
+    let mut content_length = max_chars as i64 - prefix.chars().count() as i64 - 1;
+    if content_length < 1 {
+        start = matched_index;
+        suffix = "";
+        content_length = max_chars as i64 - prefix.chars().count() as i64;
+    } else if matched_index >= start + content_length as usize {
+        start = matched_index - content_length as usize + 1;
+    }
+    let mut end = characters.len().min(start + content_length.max(0) as usize);
+    if end == characters.len() {
+        suffix = "";
+        content_length = max_chars as i64 - prefix.chars().count() as i64;
+        start = end.saturating_sub(content_length.max(0) as usize);
+    }
+    end = characters.len().min(start + content_length.max(0) as usize);
+    format!(
+        "{prefix}{}{suffix}",
+        characters[start..end].iter().collect::<String>()
+    )
+}
+
+/// One session header as the derived index stores it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionHeaderRow {
+    pub session_id: String,
+    pub version: i64,
+    pub created_at: i64,
+    pub cwd: Option<String>,
+    pub parent_session: Option<String>,
+    pub seed_length: Option<i64>,
+    pub delegation_depth: Option<i64>,
+    pub agent_preset: Option<String>,
+}
+
+/// One event hit: the event coordinates plus the marked snippet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionEventHit {
+    pub session_id: String,
+    pub seq: i64,
+    #[serde(rename = "type")]
+    pub type_name: String,
+    pub time: i64,
+    pub surface: String,
+    pub snippet: String,
+}
+
+/// One session hit: its header, availability, and best matching event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionSearchHit {
+    pub header: SessionHeaderRow,
+    pub live: bool,
+    pub persisted: bool,
+    pub best_match: SessionEventHit,
+}
+
+/// The live-preferred corpus both scopes select from: a live session shadows
+/// its persisted rows, and persisted rows are visible only while the
+/// persistence service is mounted.
+fn selected_documents_sql() -> String {
+    format!(
+        "WITH candidates AS (
+      SELECT
+        pd.session_id AS session_id,
+        ps.version AS version,
+        ps.created_at AS created_at,
+        ps.cwd AS cwd,
+        ps.parent_session AS parent_session,
+        ps.seed_length AS seed_length,
+        ps.delegation_depth AS delegation_depth,
+        ps.agent_preset AS agent_preset,
+        0 AS live,
+        1 AS persisted,
+        CAST(pd.seq AS INTEGER) AS seq,
+        pd.type AS type,
+        CAST(pd.time AS INTEGER) AS time,
+        pd.surface AS surface,
+        highlight(persisted_docs, 0, '\u{fdd0}', '\u{fdd1}') AS marked_text,
+        CAST(pd.codepoint_length AS INTEGER) AS document_length
+      FROM persisted_docs AS pd
+      JOIN persisted_sessions AS ps ON ps.id = pd.session_id
+      WHERE persisted_docs MATCH ?
+        AND ? = 1
+        AND NOT EXISTS (SELECT 1 FROM temp.live_sessions AS ls WHERE ls.id = pd.session_id)
+      UNION ALL
+      SELECT
+        ld.session_id AS session_id,
+        ls.version AS version,
+        ls.created_at AS created_at,
+        ls.cwd AS cwd,
+        ls.parent_session AS parent_session,
+        ls.seed_length AS seed_length,
+        ls.delegation_depth AS delegation_depth,
+        ls.agent_preset AS agent_preset,
+        1 AS live,
+        CASE WHEN ? = 1 THEN ls.persisted ELSE 0 END AS persisted,
+        CAST(ld.seq AS INTEGER) AS seq,
+        ld.type AS type,
+        CAST(ld.time AS INTEGER) AS time,
+        ld.surface AS surface,
+        highlight(live_docs, 0, '\u{fdd0}', '\u{fdd1}') AS marked_text,
+        CAST(ld.codepoint_length AS INTEGER) AS document_length
+      FROM temp.live_docs AS ld
+      JOIN temp.live_sessions AS ls ON ls.id = ld.session_id
+      WHERE live_docs MATCH ?
+    ), matched AS (
+      SELECT *,
+        (
+          length(CAST(marked_text AS BLOB))
+          - length(CAST(replace(marked_text, '\u{fdd0}', '') AS BLOB))
+        ) / length(CAST('\u{fdd0}' AS BLOB)) AS match_count
+      FROM candidates
+    )"
+    )
+}
+
+fn selected_documents_params(query: &str, persistence_visible: bool) -> Vec<rusqlite::types::Value> {
+    let expression = quote_fts_data(query);
+    let visible: i64 = i64::from(persistence_visible);
+    vec![
+        expression.clone().into(),
+        visible.into(),
+        visible.into(),
+        expression.into(),
+    ]
+}
+
+fn row_header(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionHeaderRow> {
+    Ok(SessionHeaderRow {
+        session_id: row.get("session_id")?,
+        version: row.get("version")?,
+        created_at: row.get("created_at")?,
+        cwd: row.get("cwd")?,
+        parent_session: row.get("parent_session")?,
+        seed_length: row.get("seed_length")?,
+        delegation_depth: row.get("delegation_depth")?,
+        agent_preset: row.get("agent_preset")?,
+    })
+}
+
+fn event_hit(row: &rusqlite::Row<'_>, max_chars: usize) -> rusqlite::Result<SessionEventHit> {
+    let marked: String = row.get("marked_text")?;
+    Ok(SessionEventHit {
+        session_id: row.get("session_id")?,
+        seq: row.get("seq")?,
+        type_name: row.get("type")?,
+        time: row.get("time")?,
+        surface: row.get("surface")?,
+        snippet: make_snippet(&marked, max_chars),
+    })
 }
 
 /// One indexed document. Surface is one of user/assistant/tool/system or empty for log-only events.
@@ -616,53 +813,223 @@ impl SqliteSessionQueryIndex {
         tx.commit().map_err(|error| sqlite("commit replace", error))
     }
 
-    /// Execute a literal-phrase within-session FTS query. Rows are ordered by
-    /// ascending event coordinates; cursor offsets are request-fingerprint-bound.
-    pub fn search_events(&self, request: &NormalizedEventRequest) -> Result<Vec<SearchDocument>> {
-        if let Some(cursor) = &request.cursor {
-            if cursor.instance != self.instance
-                || cursor.fingerprint != request_fingerprint(request)
-            {
-                return Err(SessionQueryError {
-                    code: "SESSION_QUERY_CURSOR_MISMATCH",
-                    message: "session-search cursor does not match this request".into(),
-                });
-            }
+    /// The persisted index's global generation, read once at open.
+    pub fn global_generation(&self) -> Result<i64> {
+        self.connection
+            .query_row(
+                "SELECT global_generation FROM search_state WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|error| sqlite("read global generation", error))
+    }
+
+    fn assert_cursor(
+        &self,
+        cursor: Option<&SessionSearchCursor>,
+        fingerprint: &str,
+    ) -> Result<()> {
+        let Some(cursor) = cursor else {
+            return Ok(());
+        };
+        if cursor.instance != self.instance || cursor.fingerprint != fingerprint {
+            return Err(SessionQueryError {
+                code: "SESSION_QUERY_CURSOR_MISMATCH",
+                message: "session-search cursor does not match this request".into(),
+            });
         }
+        Ok(())
+    }
+
+    /// Search one session's events. Rows carry the marked snippet of the
+    /// matched document; `persistence_visible` is false when the composition
+    /// mounts no persistence service, so persisted-only sessions stay hidden.
+    pub fn search_events(
+        &self,
+        request: &NormalizedEventRequest,
+        persistence_visible: bool,
+    ) -> Result<Vec<SessionEventHit>> {
+        let fingerprint = request_fingerprint(request);
+        self.assert_cursor(request.cursor.as_ref(), &fingerprint)?;
         let event_where = build_event_where(&request.filters)?;
-        let mut sql = String::from(
-            "SELECT session_id,seq,type,time,surface,text FROM live_docs WHERE session_id = ? AND live_docs MATCH ?",
+        let mut sql = selected_documents_sql();
+        sql.push_str(
+            "
+      , filtered AS (
+        SELECT * FROM matched WHERE session_id = ?",
         );
         if event_where.predicate_count > 0 {
             sql.push_str(" AND ");
             sql.push_str(&event_where.sql);
         }
-        sql.push_str(" ORDER BY seq LIMIT ? OFFSET ?");
+        sql.push_str(
+            "
+      )
+      SELECT * FROM filtered
+      ORDER BY seq ASC
+      LIMIT ? OFFSET ?",
+        );
+        let mut bindings = selected_documents_params(&request.query, persistence_visible);
+        bindings.push(request.session_id.clone().into());
+        bindings.extend(event_where.params.iter().map(value_to_sql));
+        bindings.push((request.limit as i64).into());
+        bindings.push((request.cursor.as_ref().map_or(0, |cursor| cursor.offset) as i64).into());
         let mut statement = self
             .connection
             .prepare(&sql)
             .map_err(|error| sqlite("prepare event search", error))?;
-        let mut bindings: Vec<rusqlite::types::Value> = vec![
-            request.session_id.clone().into(),
-            quote_fts_data(&request.query).into(),
-        ];
-        bindings.extend(event_where.params.iter().map(value_to_sql));
-        bindings.push((request.limit as i64).into());
-        bindings.push((request.cursor.as_ref().map_or(0, |cursor| cursor.offset) as i64).into());
         let rows = statement
             .query_map(rusqlite::params_from_iter(bindings), |row| {
-                Ok(SearchDocument {
-                    session_id: row.get(0)?,
-                    seq: row.get(1)?,
-                    type_name: row.get(2)?,
-                    time: row.get(3)?,
-                    surface: row.get(4)?,
-                    text: row.get(5)?,
-                })
+                event_hit(row, self.config.snippet_chars)
             })
             .map_err(|error| sqlite("run event search", error))?;
         rows.collect::<std::result::Result<Vec<_>, _>>()
             .map_err(|error| sqlite("read event search row", error))
+    }
+
+    /// Search across sessions: each session contributes its best matching
+    /// event, ranked by match count, document length, time, and sequence.
+    pub fn search_sessions(
+        &self,
+        request: &NormalizedSessionRequest,
+        persistence_visible: bool,
+    ) -> Result<Vec<SessionSearchHit>> {
+        let fingerprint = request_fingerprint_sessions(request);
+        self.assert_cursor(request.cursor.as_ref(), &fingerprint)?;
+        let session_where = build_session_where(&request.session_filters)?;
+        let event_where = build_event_where(&request.event_filters)?;
+        let mut where_sql = String::new();
+        for clause in [&session_where.sql, &event_where.sql] {
+            if clause.is_empty() {
+                continue;
+            }
+            if !where_sql.is_empty() {
+                where_sql.push_str(" AND ");
+            }
+            where_sql.push_str(clause);
+        }
+        let mut sql = selected_documents_sql();
+        sql.push_str(
+            "
+      , filtered AS (
+        SELECT * FROM matched",
+        );
+        if !where_sql.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&where_sql);
+        }
+        sql.push_str(
+            "
+      ),
+      ranked AS (
+        SELECT *, ROW_NUMBER() OVER (
+          PARTITION BY session_id
+          ORDER BY match_count DESC, document_length ASC, time DESC, seq DESC
+        ) AS event_rank
+        FROM filtered
+      )
+      SELECT * FROM ranked
+      WHERE event_rank = 1
+      ORDER BY match_count DESC, document_length ASC, time DESC, session_id ASC, seq DESC
+      LIMIT ? OFFSET ?",
+        );
+        let mut bindings = selected_documents_params(&request.query, persistence_visible);
+        bindings.extend(session_where.params.iter().map(value_to_sql));
+        bindings.extend(event_where.params.iter().map(value_to_sql));
+        bindings.push((request.limit as i64).into());
+        bindings.push((request.cursor.as_ref().map_or(0, |cursor| cursor.offset) as i64).into());
+        let mut statement = self
+            .connection
+            .prepare(&sql)
+            .map_err(|error| sqlite("prepare session search", error))?;
+        let rows = statement
+            .query_map(rusqlite::params_from_iter(bindings), |row| {
+                let live: i64 = row.get("live")?;
+                let persisted: i64 = row.get("persisted")?;
+                Ok(SessionSearchHit {
+                    header: row_header(row)?,
+                    live: live == 1,
+                    persisted: persisted == 1,
+                    best_match: event_hit(row, self.config.snippet_chars)?,
+                })
+            })
+            .map_err(|error| sqlite("run session search", error))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| sqlite("read session search row", error))
+    }
+
+    /// Replace one session's connection-local rows: its header and documents.
+    /// A live session shadows its persisted rows for the whole connection.
+    pub fn replace_live_session(
+        &mut self,
+        header: &Value,
+        fingerprint: &str,
+        persisted: bool,
+        generation: i64,
+        documents: &[SearchDocument],
+    ) -> Result<()> {
+        let id = header
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| SessionQueryError::invalid("session header requires id"))?;
+        let tx = self
+            .connection
+            .transaction()
+            .map_err(|error| sqlite("begin live replace", error))?;
+        tx.execute("DELETE FROM temp.live_docs WHERE session_id = ?", params![id])
+            .and_then(|_| tx.execute("DELETE FROM temp.live_sessions WHERE id = ?", params![id]))
+            .map_err(|error| sqlite("clear live session", error))?;
+        tx.execute(
+            "INSERT INTO temp.live_sessions (id,version,created_at,cwd,parent_session,seed_length,delegation_depth,agent_preset,fingerprint,persisted,generation) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            params![
+                id,
+                header.get("version").and_then(Value::as_i64).unwrap_or_default(),
+                header.get("createdAt").and_then(Value::as_i64).unwrap_or_default(),
+                header.get("cwd").and_then(Value::as_str),
+                header.get("parentSession").and_then(Value::as_str),
+                header.get("seedLength").and_then(Value::as_i64),
+                header.get("delegationDepth").and_then(Value::as_i64),
+                header.get("agentPreset").and_then(Value::as_str),
+                fingerprint,
+                i64::from(persisted),
+                generation,
+            ],
+        )
+        .map_err(|error| sqlite("insert live session", error))?;
+        for document in documents {
+            let text = sanitize_fts_text(&document.text);
+            tx.execute(
+                "INSERT INTO temp.live_docs (text,session_id,seq,type,time,surface,codepoint_length) VALUES (?,?,?,?,?,?,?)",
+                params![
+                    text,
+                    document.session_id,
+                    document.seq,
+                    document.type_name,
+                    document.time,
+                    document.surface,
+                    text.chars().count() as i64
+                ],
+            )
+            .map_err(|error| sqlite("insert live document", error))?;
+        }
+        tx.commit().map_err(|error| sqlite("commit live replace", error))
+    }
+
+    /// Forget one live session and its documents.
+    pub fn forget_live_session(&mut self, session_id: &str) -> Result<()> {
+        let tx = self
+            .connection
+            .transaction()
+            .map_err(|error| sqlite("begin live forget", error))?;
+        tx.execute(
+            "DELETE FROM temp.live_docs WHERE session_id = ?",
+            params![session_id],
+        )
+        .and_then(|_| {
+            tx.execute("DELETE FROM temp.live_sessions WHERE id = ?", params![session_id])
+        })
+        .map_err(|error| sqlite("forget live session", error))?;
+        tx.commit().map_err(|error| sqlite("commit live forget", error))
     }
 }
 

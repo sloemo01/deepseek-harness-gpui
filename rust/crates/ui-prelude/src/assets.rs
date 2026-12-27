@@ -2,7 +2,9 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
+#[cfg(not(target_arch = "wasm32"))]
+use std::thread::JoinHandle;
 
 use gpui::{App, AssetSource, Result, SharedString};
 
@@ -30,29 +32,63 @@ pub const BRAND_FONTS: &[(&str, &[u8])] = &[
 
 /// Single-colour provider marks from `@lobehub/icons-static-svg` 1.107.0 (MIT),
 /// served at `providers/<name>.svg` and drawn as masks in the text colour.
-pub const PROVIDER_LOGOS: &[(&str, &[u8])] = &[(
-    "providers/gmicloud.svg",
-    include_bytes!("../assets/providers/gmicloud.svg"),
-)];
+pub const PROVIDER_LOGOS: &[(&str, &[u8])] = &[
+    ("providers/alibaba.svg", include_bytes!("../assets/providers/alibaba.svg")),
+    ("providers/aws.svg", include_bytes!("../assets/providers/aws.svg")),
+    ("providers/azure.svg", include_bytes!("../assets/providers/azure.svg")),
+    ("providers/baseten.svg", include_bytes!("../assets/providers/baseten.svg")),
+    ("providers/bedrock.svg", include_bytes!("../assets/providers/bedrock.svg")),
+    ("providers/cerebras.svg", include_bytes!("../assets/providers/cerebras.svg")),
+    ("providers/chatglm.svg", include_bytes!("../assets/providers/chatglm.svg")),
+    ("providers/cloudflare.svg", include_bytes!("../assets/providers/cloudflare.svg")),
+    ("providers/cohere.svg", include_bytes!("../assets/providers/cohere.svg")),
+    ("providers/commandcode.svg", include_bytes!("../assets/providers/commandcode.svg")),
+    ("providers/deepinfra.svg", include_bytes!("../assets/providers/deepinfra.svg")),
+    ("providers/deepseek.svg", include_bytes!("../assets/providers/deepseek.svg")),
+    ("providers/fireworks.svg", include_bytes!("../assets/providers/fireworks.svg")),
+    ("providers/gemini.svg", include_bytes!("../assets/providers/gemini.svg")),
+    ("providers/githubcopilot.svg", include_bytes!("../assets/providers/githubcopilot.svg")),
+    ("providers/gmicloud.svg", include_bytes!("../assets/providers/gmicloud.svg")),
+    ("providers/google.svg", include_bytes!("../assets/providers/google.svg")),
+    ("providers/grok.svg", include_bytes!("../assets/providers/grok.svg")),
+    ("providers/groq.svg", include_bytes!("../assets/providers/groq.svg")),
+    ("providers/huggingface.svg", include_bytes!("../assets/providers/huggingface.svg")),
+    ("providers/kimi.svg", include_bytes!("../assets/providers/kimi.svg")),
+    ("providers/lmstudio.svg", include_bytes!("../assets/providers/lmstudio.svg")),
+    ("providers/meta.svg", include_bytes!("../assets/providers/meta.svg")),
+    ("providers/minimax.svg", include_bytes!("../assets/providers/minimax.svg")),
+    ("providers/mistral.svg", include_bytes!("../assets/providers/mistral.svg")),
+    ("providers/moonshot.svg", include_bytes!("../assets/providers/moonshot.svg")),
+    ("providers/novita.svg", include_bytes!("../assets/providers/novita.svg")),
+    ("providers/nvidia.svg", include_bytes!("../assets/providers/nvidia.svg")),
+    ("providers/ollama.svg", include_bytes!("../assets/providers/ollama.svg")),
+    ("providers/openai.svg", include_bytes!("../assets/providers/openai.svg")),
+    ("providers/opencode.svg", include_bytes!("../assets/providers/opencode.svg")),
+    ("providers/openrouter.svg", include_bytes!("../assets/providers/openrouter.svg")),
+    ("providers/perplexity.svg", include_bytes!("../assets/providers/perplexity.svg")),
+    ("providers/qwen.svg", include_bytes!("../assets/providers/qwen.svg")),
+    ("providers/sambanova.svg", include_bytes!("../assets/providers/sambanova.svg")),
+    ("providers/siliconcloud.svg", include_bytes!("../assets/providers/siliconcloud.svg")),
+    ("providers/stepfun.svg", include_bytes!("../assets/providers/stepfun.svg")),
+    ("providers/together.svg", include_bytes!("../assets/providers/together.svg")),
+    ("providers/vercel.svg", include_bytes!("../assets/providers/vercel.svg")),
+    ("providers/vertexai.svg", include_bytes!("../assets/providers/vertexai.svg")),
+    ("providers/volcengine.svg", include_bytes!("../assets/providers/volcengine.svg")),
+    ("providers/xai.svg", include_bytes!("../assets/providers/xai.svg")),
+    ("providers/xiaomimimo.svg", include_bytes!("../assets/providers/xiaomimimo.svg")),
+    ("providers/zai.svg", include_bytes!("../assets/providers/zai.svg")),
+    ("providers/zhipu.svg", include_bytes!("../assets/providers/zhipu.svg")),
+];
 
-/// Words that name a provider, and the served path of its mark.
-const PROVIDER_LOGO_WORDS: &[(&[&str], &str)] = &[(
-    &["gmi-cloud", "gmicloud", "gmi cloud"],
-    "providers/gmicloud.svg",
-)];
-
-/// The served path of the mark for a provider, from words in its id or name.
-/// Provider ids are chosen by the user, so a custom route matches too.
-pub fn provider_logo(id: &str, name: &str) -> Option<&'static str> {
-    let id = id.to_lowercase();
-    let name = name.to_lowercase();
-    PROVIDER_LOGO_WORDS.iter().find_map(|(words, path)| {
-        words
-            .iter()
-            .any(|word| id.contains(word) || name.contains(word))
-            .then_some(*path)
-    })
-}
+/// Model picker glyphs from the picker design: the teamwork mark and the
+/// favourite star, drawn as masks in the text colour.
+pub const PICKER_ICONS: &[(&str, &[u8])] = &[
+    ("picker/teamwork.svg", include_bytes!("../assets/picker/teamwork.svg")),
+    ("picker/bolt.svg", include_bytes!("../assets/picker/bolt.svg")),
+    ("picker/bolt-filled.svg", include_bytes!("../assets/picker/bolt-filled.svg")),
+    ("picker/star.svg", include_bytes!("../assets/picker/star.svg")),
+    ("picker/star-filled.svg", include_bytes!("../assets/picker/star-filled.svg")),
+];
 
 /// Raster/vector product artwork whose bytes must survive the Rust rewrite exactly.
 /// Paths are stable native asset keys; values are the oracle files from the
@@ -189,6 +225,7 @@ impl AssetSource for DshAssets {
                 STATIC_ASSETS
                     .iter()
                     .chain(PROVIDER_LOGOS)
+                    .chain(PICKER_ICONS)
                     .find(|(p, _)| *p == path)
                     .map(|(_, bytes)| Cow::Borrowed(*bytes))
             }))
@@ -207,7 +244,7 @@ impl AssetSource for DshAssets {
         all.push(FISH_LOGO_ASSET.into());
         all.extend(BRAND_FONTS.iter().map(|(p, _)| SharedString::from(*p)));
         all.extend(STATIC_ASSETS.iter().map(|(p, _)| SharedString::from(*p)));
-        all.extend(PROVIDER_LOGOS.iter().map(|(p, _)| SharedString::from(*p)));
+        all.extend(PROVIDER_LOGOS.iter().chain(PICKER_ICONS).map(|(p, _)| SharedString::from(*p)));
         Ok(all.into_iter().filter(|p| p.starts_with(path)).collect())
     }
 }
@@ -226,12 +263,65 @@ fn font_for_text_system(path: &str, bytes: &'static [u8]) -> Result<Cow<'static,
         .map_err(|error| anyhow::anyhow!("embedded brand font {path} is invalid: {error}"))
 }
 
-fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
+type BrandFaces = Result<Vec<Cow<'static, [u8]>>>;
+#[cfg(not(target_arch = "wasm32"))]
+static BRAND_CONVERSION: Mutex<Option<JoinHandle<BrandFaces>>> = Mutex::new(None);
+
+#[cfg(target_arch = "wasm32")]
+fn convert_brand_fonts() -> BrandFaces {
     BRAND_FONTS
         .iter()
         .map(|(path, bytes)| font_for_text_system(path, bytes))
         .collect()
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+fn convert_brand_fonts() -> BrandFaces {
+    std::thread::scope(|scope| {
+        BRAND_FONTS
+            .iter()
+            .map(|(path, bytes)| scope.spawn(move || font_for_text_system(path, bytes)))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|task| {
+                task.join()
+                    .map_err(|_| anyhow::anyhow!("embedded brand font conversion panicked"))?
+            })
+            .collect()
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
+    convert_brand_fonts()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
+    let pending = BRAND_CONVERSION
+        .lock()
+        .map_err(|_| anyhow::anyhow!("brand font conversion lock poisoned"))?
+        .take();
+    pending.map_or_else(convert_brand_fonts, |task| {
+        task.join()
+            .map_err(|_| anyhow::anyhow!("embedded brand font conversion panicked"))?
+    })
+}
+
+/// Convert Montserrat while platform application startup is occupied elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prewarm_brand_fonts() {
+    let mut conversion = BRAND_CONVERSION
+        .lock()
+        .expect("brand font conversion lock poisoned");
+    if conversion.is_none() {
+        *conversion = Some(std::thread::spawn(convert_brand_fonts));
+    }
+}
+
+/// Brand font conversion runs synchronously during registration on wasm.
+#[cfg(target_arch = "wasm32")]
+pub fn prewarm_brand_fonts() {}
 
 /// Register Montserrat with the GPUI text system.
 pub fn register_brand_fonts(cx: &mut App) -> Result<()> {
@@ -241,25 +331,6 @@ pub fn register_brand_fonts(cx: &mut App) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn gmi_cloud_gets_its_mark_by_id_or_name() {
-        let mark = Some("providers/gmicloud.svg");
-        assert_eq!(provider_logo("gmi-cloud", "GMI Cloud"), mark);
-        assert_eq!(provider_logo("my-route", "gmi cloud"), mark);
-        assert_eq!(provider_logo("my-box", "Home server"), None);
-    }
-
-    #[test]
-    fn every_provider_mark_is_served() {
-        for (_, path) in PROVIDER_LOGO_WORDS {
-            let served = DshAssets::new().load(path).unwrap();
-            assert!(
-                served.is_some_and(|bytes| bytes.starts_with(b"<svg")),
-                "{path}"
-            );
-        }
-    }
 
     #[test]
     fn brand_fonts_decode_to_sfnt_before_registration() {
@@ -278,6 +349,24 @@ mod tests {
             assert!(ttf_parser::Face::parse(bytes, 0).is_ok());
         }
         assert!(font_for_text_system("bad", b"wOF2not-a-font").is_err());
+    }
+
+    #[test]
+    fn drag_dots_are_listed_served_and_replaceable_per_weight() {
+        let assets = DshAssets::new();
+        let listed = assets.list("icons/drag-dots-fill-").unwrap();
+        assert_eq!(listed.len(), 2);
+        for (weight, source) in [
+            (IconWeight::Regular, include_str!("../assets/icons/drag-dots-fill-regular.svg")),
+            (IconWeight::Medium, include_str!("../assets/icons/drag-dots-fill-medium.svg")),
+        ] {
+            let path = icon_asset_path("drag-dots-fill", weight);
+            assert!(listed.contains(&path));
+            assert_eq!(&*assets.load(&path).unwrap().unwrap(), source.trim_end().as_bytes());
+            let symbol = crate::icons::icon_symbol_id("drag-dots-fill", weight);
+            assets.set_icon_replacements(HashMap::from([(symbol, "<svg/>".into())])).unwrap();
+            assert_eq!(&*assets.load(&path).unwrap().unwrap(), b"<svg/>");
+        }
     }
 
     #[test]

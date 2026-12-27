@@ -8,7 +8,7 @@ use crate::units::u002::wire::{
 };
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::Value;
-use dsh_prelude::tokio::time::{sleep, timeout};
+use dsh_prelude::tokio::time::timeout;
 use std::time::Duration;
 
 /// Default Session wait deadline.
@@ -112,6 +112,16 @@ pub struct QueueMessage {
     pub content: Vec<Value>,
 }
 
+/// Outcome of one idle-or-invalidation wait, mirroring the oracle's
+/// `nextStatePromise` settling as either quiescence or `state-changed`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleOrStateChange {
+    /// The live Agent reached quiescence with no invalidation queued.
+    Idle,
+    /// Any Session/Agent invalidation occurred first.
+    StateChanged,
+}
+
 /// Narrow runtime seam for passive state operations.
 ///
 /// Integration point: the Agent/Session-query units implement this facade. It
@@ -126,13 +136,14 @@ pub trait SessionStateRuntime: Send + Sync {
         cancel: &CancellationToken,
     ) -> RemoteResult<SessionState>;
     /// Wait until the live Agent reaches quiescence or any Session/Agent
-    /// invalidation occurs. Returning early is safe because the caller rechecks
-    /// identity and state; sleeping forever is not.
+    /// invalidation occurs, reporting which one ended the wait. Returning
+    /// early as [`IdleOrStateChange::StateChanged`] is always safe because the
+    /// caller rechecks identity and state; sleeping forever is not.
     async fn wait_for_idle_or_state_change(
         &self,
         session_id: &str,
         cancel: &CancellationToken,
-    ) -> RemoteResult<()>;
+    ) -> RemoteResult<IdleOrStateChange>;
     /// Read newest-first committed assistant output through a stopping cursor.
     async fn assistant_output(
         &self,
@@ -202,14 +213,19 @@ impl<R: SessionStateRuntime> StateController<R> {
                     break;
                 }
                 WaitAction::Continue => {
-                    // The oracle refreshes pending remote input on a one-second
-                    // interval even when no durable event invalidates the listener.
+                    // The oracle wakes on invalidation with the one-second
+                    // pending-input refresh as the fallback, never the reverse.
                     let refresh =
                         Duration::from_secs(1).min(deadline.saturating_sub(started.elapsed()));
                     if refresh.is_zero() {
                         break;
                     }
-                    sleep(refresh).await;
+                    let _ = timeout(
+                        refresh,
+                        self.runtime
+                            .wait_for_idle_or_state_change(session_id, cancel),
+                    )
+                    .await;
                 }
                 WaitAction::CheckIdle => {
                     let remaining = deadline.saturating_sub(started.elapsed());
@@ -223,10 +239,11 @@ impl<R: SessionStateRuntime> StateController<R> {
                     )
                     .await
                     {
-                        Ok(Ok(())) => {
+                        Ok(Ok(IdleOrStateChange::Idle)) => {
                             reason = SessionWaitReason::Idle;
                             break;
                         }
+                        Ok(Ok(IdleOrStateChange::StateChanged)) => {}
                         Ok(Err(error)) => return Err(error),
                         Err(_) => break,
                     }

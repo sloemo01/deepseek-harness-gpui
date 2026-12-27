@@ -11,7 +11,9 @@ pub mod domain;
 pub mod projection;
 pub mod types;
 
-pub use board::{TeamAgent, TeamJournal, TeamJournalBackend, TeamSubagents, TeamTaskBoard};
+pub use board::{
+    Cancelled, TeamAgent, TeamJournal, TeamJournalBackend, TeamSubagents, TeamTaskBoard,
+};
 pub use domain::{
     TeamError, TeamTaskGraphError, TeamTaskGraphViolation, assert_task_graph_candidate,
     project_task_view, required_text, task_ready, write_scope,
@@ -23,6 +25,7 @@ pub use projection::{
 pub use types::*;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const DEFAULT_MAX_TASKS: usize = 256;
 
@@ -36,7 +39,7 @@ pub struct TeamService {
     board: Arc<TeamTaskBoard>,
     subagents: Arc<dyn TeamSubagents>,
     journal: Arc<TeamJournal>,
-    default_enabled: bool,
+    default_enabled: AtomicBool,
 }
 
 impl TeamService {
@@ -60,12 +63,18 @@ impl TeamService {
             )),
             subagents,
             journal,
-            default_enabled,
+            default_enabled: AtomicBool::new(default_enabled),
         })
     }
 
+    /// Whether new root Sessions without a selection of their own start in Team mode.
     pub fn default_enabled(&self) -> bool {
-        self.default_enabled
+        self.default_enabled.load(Ordering::Relaxed)
+    }
+
+    /// Change the default for the root Sessions created from now on.
+    pub fn set_default_enabled(&self, enabled: bool) {
+        self.default_enabled.store(enabled, Ordering::Relaxed);
     }
 
     /// Read the Team selection shared by the caller's subagent tree.
@@ -83,9 +92,10 @@ impl TeamService {
         &self,
         caller: &Arc<dyn TeamAgent>,
         request: &CreateTeamTaskRequest,
+        cancelled: Cancelled<'_>,
     ) -> Result<TeamTaskView, TeamError> {
         let root = self.subagents.root_of(caller.as_ref());
-        self.board.create(caller, &root, request).await
+        self.board.create(caller, &root, request, cancelled).await
     }
 
     /// Return one task, including a deleted tombstone.
@@ -109,8 +119,9 @@ impl TeamService {
         &self,
         caller: &Arc<dyn TeamAgent>,
         request: &UpdateTeamTaskRequest,
+        cancelled: Cancelled<'_>,
     ) -> Result<TeamTaskView, TeamError> {
         let root = self.subagents.root_of(caller.as_ref());
-        self.board.update(caller, &root, request).await
+        self.board.update(caller, &root, request, cancelled).await
     }
 }

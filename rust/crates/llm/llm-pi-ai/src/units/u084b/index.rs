@@ -122,7 +122,7 @@ pub fn directory_entries(
     // cataloged model per render would multiply the snapshot's live footprint
     // for data no consumer of this surface reads.
     let lookup = |route: &str| {
-        crate::units::u084a::model::catalog_provider(route)
+        crate::units::u084a::model::catalog_descriptor(route)
             .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
     };
     directory_entries_with_catalog(
@@ -135,6 +135,7 @@ pub fn directory_entries(
     )
 }
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use dsh_llm_llm::units::u085b::types as canonical_types;
@@ -235,6 +236,18 @@ impl PiAiLifecycle {
         profiles: &IndexMap<String, ResolvedPiAiProviderProfile>,
         catalog: &PiAiCatalogMembership<'_>,
     ) -> Result<(), LlmError> {
+        self.refresh_with_rows(profiles, &HashMap::new(), catalog)
+    }
+
+    /// As [`Self::refresh`], where `rows` names the entry id of the provider
+    /// row that serves a route. Such a route is edited in its row, whose whole
+    /// config is the profile.
+    pub fn refresh_with_rows(
+        &self,
+        profiles: &IndexMap<String, ResolvedPiAiProviderProfile>,
+        rows: &HashMap<String, String>,
+        catalog: &PiAiCatalogMembership<'_>,
+    ) -> Result<(), LlmError> {
         let mut state = self.state.lock().expect("pi-ai lifecycle poisoned");
         let facts = registration_facts(profiles);
         if state.registered_facts.as_ref() != Some(&facts) {
@@ -254,11 +267,14 @@ impl PiAiLifecycle {
             }
             state.registered_facts = Some(facts);
         }
-        let entries = canonical_directory_entries(&directory_entries_with_catalog(
-            profiles,
-            &self.settings_ns,
-            catalog,
-        ))?;
+        let mut entries = directory_entries_with_catalog(profiles, &self.settings_ns, catalog);
+        for entry in &mut entries {
+            if let Some(row) = rows.get(&entry.provider) {
+                entry.settings_ns = row.clone();
+                entry.settings_path.clear();
+            }
+        }
+        let entries = canonical_directory_entries(&entries)?;
         let facts = serde_json::to_value(&entries).unwrap_or(Value::Null);
         if state.directory_facts.as_ref() != Some(&facts) {
             if entries.is_empty() {

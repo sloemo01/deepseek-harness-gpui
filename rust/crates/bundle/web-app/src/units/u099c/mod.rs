@@ -29,10 +29,21 @@ pub const PATCHES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "cua.patch.yml",
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/oracle/cua.patch.yml")),
+    ),
+    (
         "presets/standard.patch.yml",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/oracle/presets/standard.patch.yml"
+        )),
+    ),
+    (
+        "presets/chat.patch.yml",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/oracle/presets/chat.patch.yml"
         )),
     ),
     (
@@ -57,3 +68,18 @@ pub const PATCHES: &[(&str, &str)] = &[
         )),
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::PATCHES;
+
+    /// rc.4 offers `apply_patch` wherever it offers `edit`: its presets leave
+    /// `tool-fs` to that default, and only the minimal one turns `edit` off.
+    #[test]
+    fn presets_leave_apply_patch_beside_edit() {
+        for (name, text) in PATCHES {
+            assert!(!text.contains("applyPatch"), "{name}");
+            assert_eq!(text.contains("edit: false"), *name == "presets/minimal.patch.yml", "{name}");
+        }
+    }
+}

@@ -86,7 +86,7 @@ fn event_pairs(session: &MemorySession) -> Vec<(String, Value)> {
     session
         .events()
         .into_iter()
-        .map(|event| (event.kind, event.data))
+        .map(|event| (event.kind, event.data.into()))
         .collect()
 }
 
@@ -177,6 +177,25 @@ fn knob_state_matching_no_table_entry_derives_custom() {
         "danger-full-access"
     );
     assert!(service.resolve(CUSTOM_PRESET).is_err());
+}
+
+/// A subagent inherits the folder and never asks. A chat with a preset does not
+/// count, even if it never asks either.
+#[test]
+fn only_a_session_without_a_preset_asks_nobody() {
+    let (service, sessions) = mounted(empty_config()).unwrap();
+    let asks_nobody = |id: &str, sandbox: &str, approval: &str| {
+        let session = fresh(id);
+        session.append(SANDBOX_MODE_EVENT, json!({ "mode": sandbox }));
+        session.append(APPROVAL_POLICY_EVENT, json!({ "policy": approval }));
+        sessions.insert(session);
+        service.asks_nobody(&SessionId::from(id))
+    };
+    assert!(asks_nobody("subagent", "workspace-write", "never"));
+    assert!(!asks_nobody("asks", "workspace-write", "ask"));
+    assert!(!asks_nobody("reads", "read-only", "never"));
+    assert!(!asks_nobody("full", "danger-full-access", "never"));
+    assert!(!service.asks_nobody(&SessionId::from("unknown")));
 }
 
 #[test]
@@ -624,7 +643,7 @@ fn seeded_empty_sessions_preserve_composition_defaults() {
         SessionId::from("empty-resumed"),
         vec![SessionEventView {
             kind: "session/end-seed".to_owned(),
-            data: json!({}),
+            data: json!({}).into(),
         }],
     );
     service.pin_initial_permission(&session).unwrap();
@@ -651,11 +670,11 @@ fn preserves_knob_overrides_and_fills_only_missing_facts() {
         vec![
             SessionEventView {
                 kind: "sandbox/mode".to_owned(),
-                data: json!({"mode": "workspace-write"}),
+                data: json!({"mode": "workspace-write"}).into(),
             },
             SessionEventView {
                 kind: "approval/policy".to_owned(),
-                data: json!({"policy": "ask"}),
+                data: json!({"policy": "ask"}).into(),
             },
         ],
     );
@@ -669,11 +688,11 @@ fn preserves_knob_overrides_and_fills_only_missing_facts() {
         vec![
             SessionEventView {
                 kind: "sandbox/mode".to_owned(),
-                data: json!({"mode": "read-only"}),
+                data: json!({"mode": "read-only"}).into(),
             },
             SessionEventView {
                 kind: "approval/policy".to_owned(),
-                data: json!({"policy": "never"}),
+                data: json!({"policy": "never"}).into(),
             },
         ],
     );
@@ -693,11 +712,11 @@ fn materializes_ask_when_seed_and_standin_omit_the_policy() {
         vec![
             SessionEventView {
                 kind: "session/end-seed".to_owned(),
-                data: json!({}),
+                data: json!({}).into(),
             },
             SessionEventView {
                 kind: "sandbox/mode".to_owned(),
-                data: json!({"mode": "workspace-write"}),
+                data: json!({"mode": "workspace-write"}).into(),
             },
         ],
     );
@@ -713,15 +732,15 @@ fn persisted_auto_requires_the_live_integration() {
     let seed = vec![
         SessionEventView {
             kind: "permission/preset".to_owned(),
-            data: json!({"preset": "auto"}),
+            data: json!({"preset": "auto"}).into(),
         },
         SessionEventView {
             kind: "sandbox/mode".to_owned(),
-            data: json!({"mode": "danger-full-access"}),
+            data: json!({"mode": "danger-full-access"}).into(),
         },
         SessionEventView {
             kind: "approval/policy".to_owned(),
-            data: json!({"policy": "never"}),
+            data: json!({"policy": "never"}).into(),
         },
     ];
     let session = MemorySession::seeded(SessionId::from("auto-without-integration"), seed.clone());
@@ -1022,11 +1041,11 @@ fn seeded_legacy_sessions_gain_only_missing_facts() {
         vec![
             SessionEventView {
                 kind: "turn/start".to_owned(),
-                data: json!({"turn": 1}),
+                data: json!({"turn": 1}).into(),
             },
             SessionEventView {
                 kind: "session/end-seed".to_owned(),
-                data: json!({}),
+                data: json!({}).into(),
             },
         ],
     );

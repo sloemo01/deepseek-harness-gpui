@@ -245,7 +245,7 @@ async fn call(fixture: &Fixture, name: &str, args: Value) -> dsh_core_tools::uni
 }
 
 fn events(fixture: &Fixture, kind: &str) -> Vec<Value> {
-    fixture.agent.session().events().into_iter().filter(|event| event.kind == kind).map(|event| event.data).collect()
+    fixture.agent.session().events().into_iter().filter(|event| event.kind == kind).map(|event| event.data.into()).collect()
 }
 
 fn script(steps: Value) -> Value {
@@ -492,6 +492,26 @@ async fn dispatch_log_waterfall_runs_in_registration_order_and_prepend_goes_firs
     let content = settle_content(&fixture);
     assert_eq!(content[0]["text"], "base");
     assert_eq!(content[1]["text"], "seen echo");
+}
+
+/// A listener with nothing to do now is as good as none, so the content is not even copied for it.
+#[tokio::test]
+async fn a_conditional_dispatch_log_listener_counts_only_while_it_is_wanted() {
+    let wanted = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let fixture = fixture(ScriptRuntime::default(), true, RunCodeConfig::default());
+    let hooks = fixture.executor.dispatch_log().clone();
+    let asked = wanted.clone();
+    let registration = hooks.register_while(Arc::new(Marks), move || asked.load(std::sync::atomic::Ordering::Relaxed));
+    assert!(!hooks.has_listeners());
+    call(&fixture, "run_code", script(json!([{"tool": "echo", "args": {}}]))).await;
+    assert_eq!(settle_content(&fixture).len(), 1);
+    wanted.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(hooks.has_listeners());
+    call(&fixture, "run_code", script(json!([{"tool": "echo", "args": {}}]))).await;
+    let logged = events(&fixture, "tool/ptc-dispatch");
+    assert_eq!(logged.last().unwrap()["content"][1]["text"], "seen echo");
+    drop(registration);
+    assert!(!hooks.has_listeners());
 }
 
 async fn start_hanging_call(fixture: &Arc<Fixture>) -> tokio::task::JoinHandle<dsh_core_tools::units::u022b::ToolExecutionResult> {

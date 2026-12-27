@@ -85,6 +85,10 @@ pub struct ImageAttachmentRef {
     pub bytes: u64,
     pub width: u32,
     pub height: u32,
+    /// Size of the full picture in the units its positions are named in, from
+    /// the top left. Absent when pixels are the only positions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coordinate_space: Option<ImageDimensions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

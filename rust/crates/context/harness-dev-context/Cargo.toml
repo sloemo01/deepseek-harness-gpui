@@ -6,4 +6,11 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
 dsh-prelude = { path = "../../prelude" }

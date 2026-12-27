@@ -116,6 +116,9 @@ pub struct SpawnSpec {
     pub stdin: Option<Vec<u8>>,
     pub stdout_limit: usize,
     pub stderr_limit: usize,
+    /// Keep the complete stream in a private file once it outgrows its limit
+    /// here, up to this many bytes; `None` keeps only the tail.
+    pub spill_limit: Option<u64>,
     pub drain_grace: Duration,
     pub cancellation: CancellationToken,
     pub deadline: Option<Instant>,
@@ -137,13 +140,26 @@ pub type ProcessWait = Pin<Box<dyn Future<Output = io::Result<ProcessOutcome>> +
 
 pub trait ProcessOutputHandle: Send + Sync {
     fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead;
+    /// The file with the complete stream, once it outgrew its limit.
+    fn spill_path(&self, _stream: OutputStream) -> Option<PathBuf> {
+        None
+    }
 }
 
 pub trait RunningProcess: Send {
     fn id(&self) -> Option<u32>;
     fn kill(&self);
     fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead;
+    /// The file with the complete stream, once it outgrew its limit.
+    fn spill_path(&self, _stream: OutputStream) -> Option<PathBuf> {
+        None
+    }
     fn output_handle(&self) -> Option<std::sync::Arc<dyn ProcessOutputHandle>> {
+        None
+    }
+    /// A switch that stops the process like [`Self::kill`] and stays usable
+    /// after [`Self::wait`] consumes the process.
+    fn kill_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
         None
     }
     /// One bounded live listener. On lag, resync using the streams' byte offsets.

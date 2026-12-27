@@ -184,6 +184,33 @@ pub struct ChangeRequestSnapshot {
     pub closing_issues_truncated: bool,
     pub updated_at: String,
     pub closed_at: Option<String>,
+    /// State changes the signed-in user may make now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub state_changes: Vec<ChangeRequestStateChange>,
+    /// Absent where the code host has no auto-merge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_merge: Option<ChangeRequestAutoMerge>,
+}
+
+/// A change of state a user asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChangeRequestStateChange {
+    Ready,
+    Draft,
+    Close,
+    Reopen,
+}
+
+/// Whether the code host merges the change request once its requirements are met.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeRequestAutoMerge {
+    pub enabled: bool,
+    pub method: Option<MergeMethod>,
+    pub enabled_by: Option<String>,
+    pub can_enable: bool,
+    pub can_disable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +235,8 @@ pub enum ForgeFailureCode {
     Stale,
     RateLimited,
     Unsupported,
+    /// The command-line tool that reads the code host is not installed.
+    ToolMissing,
     Unavailable,
 }
 
@@ -731,6 +760,7 @@ pub struct ChangeRequestLabel {
 pub enum ForgeReadinessState {
     Ready,
     Unauthenticated,
+    ToolMissing,
     Unavailable,
 }
 
@@ -1056,6 +1086,9 @@ pub struct ForgeRemoteBranches {
 pub struct ForgeBaseBranch {
     pub r#ref: String,
     pub name: String,
+    /// Top-level directory of the worktree that has this local branch checked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1084,14 +1117,28 @@ pub struct ForgeCommitRange {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ForgeLocalScope {
     Branch {
+        /// Full ref of the local branch the scope reads, absent for the Session's own checkout.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        head: Option<String>,
+        /// Chosen base ref, serialized as null when the automatic fork point applies.
+        #[serde(default)]
         base: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// Chosen consecutive commits, serialized as null when the whole comparison shows.
+        #[serde(default)]
         commits: Option<ForgeCommitRange>,
     },
-    Uncommitted,
-    Unstaged,
-    Staged,
+    Uncommitted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        head: Option<String>,
+    },
+    Unstaged {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        head: Option<String>,
+    },
+    Staged {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        head: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1130,6 +1177,8 @@ pub struct ForgeDiffFile {
     pub binary: bool,
     pub oversized: bool,
     pub untracked: bool,
+    #[serde(default)]
+    pub submodule: bool,
     pub additions: u64,
     pub deletions: u64,
     pub hunks: Vec<ForgeDiffHunk>,
@@ -1143,6 +1192,9 @@ pub struct ForgeLocalDiff {
     pub base: Option<String>,
     pub files: Vec<ForgeDiffFile>,
     pub omitted: u64,
+    /// Top-level directory of the worktree read for a chosen head branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

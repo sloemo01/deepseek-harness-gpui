@@ -1,18 +1,22 @@
 use dsh_ui_prelude::FluentBuilder;
+use dsh_ui_prelude::menu_style::{self, MenuStyle};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Palette, div,
     gpui::{
         self, Animation, AnimationExt, AnyElement, Context, Div, FontWeight, InteractiveElement,
-        IntoElement, ObjectFit, ParentElement, Stateful, StatefulInteractiveElement, Styled,
-        StyledImage, Window, img,
+        HighlightStyle, InteractiveText, IntoElement, ObjectFit, ParentElement, Stateful,
+        StatefulInteractiveElement, Styled, StyledImage, StyledText, UnderlineStyle, Window, img,
     },
     icon,
-    metrics::motion,
+    metrics::{motion, sidebar},
     px,
 };
 
 use super::*;
 use std::time::Duration;
+
+/// Pointer travel, in pixels, within one press.
+const PRESS_SLOP: f32 = 4.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Treatment {
@@ -174,6 +178,8 @@ impl AccountUi {
             .child(match picture {
                 Some(picture) => img(picture.image.clone())
                     .size_full()
+                    // A rounded parent clips rectangles only; the image rounds itself.
+                    .rounded_full()
                     .object_fit(ObjectFit::Cover)
                     .with_fallback({
                         let color = palette.alias_label_tertiary;
@@ -258,6 +264,13 @@ impl AccountUi {
                 Treatment::Ghost,
                 false,
                 |ui, window, cx| {
+                    let at = window.mouse_position();
+                    let closed_by_this_press = ui.menu_dismissed_at.take().is_some_and(|down| {
+                        f32::from(down.x - at.x).hypot(f32::from(down.y - at.y)) <= PRESS_SLOP
+                    });
+                    if closed_by_this_press {
+                        return;
+                    }
                     ui.menu_open = !ui.menu_open;
                     if ui.menu_open {
                         let target = ui.focus_handle("account-menu-settings", cx);
@@ -271,14 +284,15 @@ impl AccountUi {
             .px(px(if !self.wide {
                 0.0
             } else if signed {
-                6.0
+                // The picture has the same space on its three sides.
+                8.0
             } else {
                 9.0
             }))
             .when(self.wide, |s| {
                 s.w_full()
                     .justify_start()
-                    .h(px(if signed { 44.0 } else { 32.0 }))
+                    .h(px(if signed { 40.0 } else { 32.0 }))
                     .line_height(px(if signed { 22.0 } else { 20.0 }))
             })
             .when(self.wide && !signed, |s| {
@@ -291,11 +305,17 @@ impl AccountUi {
             .relative()
             .flex_1()
             .text_color(palette.alias_label_primary)
-            .when(signed && self.wide, |s| s.mx(px(2.0)))
+            .when(signed && self.wide, |s| {
+                // Painted as wide as the rows above it, and as far from the
+                // sidebar's bottom as from its sides.
+                s.mx(px(sidebar::PAINT_INSET)).mb(px(
+                    sidebar::INLINE_PADDING + sidebar::PAINT_INSET - sidebar::BLOCK_PADDING,
+                ))
+            })
             .child(trigger);
         if self.menu_open {
             let viewport_width = (f32::from(window.viewport_size().width) - 24.0).max(0.0);
-            let min_width = (if signed { 144.0_f32 } else { 124.0 }).min(viewport_width);
+            let min_width = (if signed { 200.0_f32 } else { 124.0 }).min(viewport_width);
             let max_width = (if signed { 360.0_f32 } else { 280.0 }).min(viewport_width);
             let mut panel = column()
                 .id("account-popover")
@@ -303,27 +323,29 @@ impl AccountUi {
                 .absolute()
                 .bottom_full()
                 .left_0()
-                .mb(px(4.0))
-                .p(px(4.0))
-                .min_w(px(min_width))
-                .max_w(px(max_width))
-                .rounded(px(16.0))
+                .mb(px(menu_style::ANCHOR))
+                .menu_card()
+                // A definite width, so that the rows and their highlight fill it.
+                .map(|s| match (signed, self.wide) {
+                    (true, true) => s.right_0(),
+                    (true, false) => s.w(px(min_width)),
+                    (false, _) => s.min_w(px(min_width)).max_w(px(max_width)),
+                })
+                .backdrop_filter(px(40.0), 1.5)
                 .bg(palette.menu_surface_fill)
                 .shadow(cx.theme().elevation_prominent(if Self::dark(cx) {
                     palette.alias_border_l3
                 } else {
                     palette.alias_border_l1
                 }))
-                .on_mouse_down_out(cx.listener(|ui, _: &gpui::MouseDownEvent, _, cx| {
+                .on_mouse_down_out(cx.listener(|ui, event: &gpui::MouseDownEvent, _, cx| {
                     ui.menu_open = false;
+                    ui.menu_dismissed_at = Some(event.position);
                     cx.notify();
                 }))
                 .on_key_down(cx.listener(|ui, event: &gpui::KeyDownEvent, window, cx| {
-                    let choices = [
-                        "account-menu-settings",
-                        "account-menu-contact",
-                        "account-menu-session",
-                    ];
+                    let rows = ui.menu_rows();
+                    let choices = rows.iter().map(|row| row.0).collect::<Vec<_>>();
                     match event.keystroke.key.as_str() {
                         "escape" => {
                             ui.close_menu(window, cx);
@@ -344,12 +366,8 @@ impl AccountUi {
                                     {
                                         ui.close_menu(window, cx);
                                     } else {
-                                        let label = match id {
-                                            "account-menu-settings" => "settings",
-                                            "account-menu-contact" => "contactUs",
-                                            _ if ui.snapshot.signed_in() => "signOut",
-                                            _ => "signIn",
-                                        };
+                                        let row = rows.iter().find(|row| row.0 == id);
+                                        let label = row.map_or("settings", |row| row.1);
                                         ui.activate_menu_action(label, window, cx);
                                     }
                                 } else {
@@ -358,11 +376,8 @@ impl AccountUi {
                             }
                         }
                         "up" | "down" | "home" | "end" => {
-                            let count = if ui.pending.is_some() && ui.snapshot.signed_in() {
-                                2
-                            } else {
-                                3
-                            };
+                            let busy = ui.pending.is_some() && ui.snapshot.signed_in();
+                            let count = choices.len() - usize::from(busy);
                             let current = choices
                                 .iter()
                                 .position(|id| {
@@ -381,27 +396,8 @@ impl AccountUi {
                         _ => {}
                     }
                 }));
-            let options = [
-                (
-                    "account-menu-settings",
-                    "settings",
-                    "settings-outline",
-                    false,
-                ),
-                (
-                    "account-menu-contact",
-                    "contactUs",
-                    "paper-plane-outline",
-                    false,
-                ),
-                (
-                    "account-menu-session",
-                    if signed { "signOut" } else { "signIn" },
-                    "user-outline",
-                    signed && self.pending.is_some(),
-                ),
-            ];
-            for (id, label, glyph, disabled) in options {
+            for (id, label, glyph) in self.menu_rows() {
+                let disabled = label == "signOut" && self.pending.is_some();
                 let artwork = if label == "signOut" {
                     logout_icon(palette.alias_menu_icon.into())
                 } else {
@@ -418,10 +414,10 @@ impl AccountUi {
                     None
                 };
                 let content = row()
-                    .gap(px(if signed { 6.0 } else { 8.0 }))
-                    .w_full()
-                    .child(artwork)
-                    .child(div().truncate().child(self.t(label)))
+                    .gap(px(menu_style::ROW_GAP))
+                    .flex_1()
+                    .child(div().flex_none().child(artwork))
+                    .child(div().flex_1().min_w_0().truncate().child(self.t(label)))
                     .children(shortcut_key_labels.map(|keys| {
                         div()
                             .ml_auto()
@@ -439,27 +435,12 @@ impl AccountUi {
                     )
                     .min_w_0()
                     .w_full()
-                    .px(px(if signed { 8.0 } else { 10.0 }))
-                    .min_h(px(if signed { 34.0 } else { 40.0 }))
+                    .menu_row_large()
                     .h_auto()
-                    .text_size(px(if signed { 13.0 } else { 14.0 }))
-                    .line_height(px(if signed { 20.0 } else { 22.0 }))
                     .justify_start(),
                 );
             }
-            let panel = if self.reduced_motion {
-                panel.into_any_element()
-            } else {
-                panel
-                    .with_animation(
-                        "account-menu-enter",
-                        Animation::new(Duration::from_millis(40)).with_easing(|progress| {
-                            motion::cubic_bezier((0.0, 0.0, 0.2, 1.0), progress)
-                        }),
-                        |panel, progress| panel.opacity(progress),
-                    )
-                    .into_any_element()
-            };
+            let panel = dsh_ui_prelude::surface::surface("account-menu-panel", dsh_ui_prelude::surface::From::Pointer, panel);
             root = root.child(gpui::deferred(panel).with_priority(1));
         }
         if let Some(message) = self.notice {
@@ -480,6 +461,20 @@ impl AccountUi {
         root.into_any_element()
     }
 
+    /// Rows of the account menu: element id, copy key and icon. The session
+    /// row comes last.
+    fn menu_rows(&self) -> Vec<(&'static str, &'static str, &'static str)> {
+        let mut rows = vec![("account-menu-settings", "settings", "settings-outline")];
+        if self.browser_link {
+            rows.push(("account-menu-browser", "openInBrowser", "globe-outline"));
+            rows.push(("account-menu-phone", "useOnPhone", "remote-connection-outline"));
+        }
+        rows.push(("account-menu-contact", "contactUs", "paper-plane-outline"));
+        let session = if self.snapshot.signed_in() { "signOut" } else { "signIn" };
+        rows.push(("account-menu-session", session, "user-outline"));
+        rows
+    }
+
     fn activate_menu_action(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
         if label == "signOut" {
             self.request(Pending::CheckRunning, cx);
@@ -487,6 +482,8 @@ impl AccountUi {
             self.close_menu(window, cx);
             match label {
                 "settings" => cx.emit(Command::OpenSettings { account: false }),
+                "openInBrowser" => cx.emit(Command::OpenInBrowser),
+                "useOnPhone" => cx.emit(Command::UseOnPhone),
                 "contactUs" => cx.emit(Command::Contact),
                 _ => self.request(Pending::Start, cx),
             }
@@ -500,7 +497,7 @@ impl AccountUi {
     }
 
     /// Account section of the Settings window.
-    pub fn render_section(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub fn render_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette.clone();
         let phase = self.snapshot.attempt().map(|a| a.phase);
         let busy = self.pending.is_some();
@@ -693,7 +690,10 @@ impl AccountUi {
         }
         let purchases = self.render_wallet(WalletRow::Purchased, &p, cx);
         let mut balance = card(column().gap(px(8.0))).child(purchases);
-        let divider = || div().w_full().h(px(0.5)).bg(p.alias_border_l2);
+        // One device pixel, as a browser paints a 0.5px rule; a fixed 0.5px
+        // quad vanishes at 1x depending on where it lands.
+        let hairline = px((1.0 / window.scale_factor()).max(0.5));
+        let divider = || div().w_full().h(hairline).flex_none().bg(p.alias_border_l2);
         if signed
             && !matches!(&self.snapshot.balance, Some(Query::Ready(wallets)) if !wallets.granted.iter().any(Wallet::positive))
         {
@@ -888,27 +888,48 @@ impl AccountUi {
         let description = if waiting {
             let copy_details =
                 attempt.and_then(|attempt| attempt.authorize_url.map(|url| (attempt.id, url)));
-            let link = self.control(
-                "account-login-copy",
-                self.t(self.copy_feedback.unwrap_or("copyLink")),
-                Treatment::Link,
-                copy_details.is_none(),
-                move |_, _, cx| {
-                    if let Some((attempt, url)) = &copy_details {
-                        cx.emit(Command::CopyAuthorization {
-                            attempt: attempt.clone(),
-                            url: url.clone(),
-                            dark: Self::dark(cx),
-                        });
+            // One text, so that it wraps between words and not around the link.
+            let prompt = self.t("browserPrompt");
+            let link = self.t(self.copy_feedback.unwrap_or("copyLink"));
+            let range = prompt.len()..prompt.len() + link.len();
+            let ready = copy_details.is_some();
+            let text = StyledText::new(format!("{prompt}{link}{}", self.t("browserDescription")))
+                .with_highlights([(
+                    range.clone(),
+                    HighlightStyle {
+                        underline: Some(UnderlineStyle { thickness: px(1.0), ..Default::default() }),
+                        fade_out: (!ready).then_some(0.6),
+                        ..Default::default()
+                    },
+                )]);
+            let copy = move |cx: &mut Context<Self>| {
+                if let Some((attempt, url)) = &copy_details {
+                    cx.emit(Command::CopyAuthorization {
+                        attempt: attempt.clone(),
+                        url: url.clone(),
+                        dark: Self::dark(cx),
+                    });
+                }
+            };
+            let focus = self.focus_handle("account-login-copy", cx).tab_stop(ready);
+            let on_key = copy.clone();
+            let on_click = cx.listener(move |_, _: &usize, _, cx| copy(cx));
+            div()
+                .id("account-login-copy")
+                .rounded(px(4.0))
+                .when(ready, |s| s.track_focus(&focus).focus_ring(cx))
+                .on_key_down(cx.listener(move |_, event: &gpui::KeyDownEvent, _, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        on_key(cx);
                     }
-                },
-                cx,
-            );
-            row()
-                .flex_wrap()
-                .child(self.t("browserPrompt"))
-                .child(link)
-                .child(self.t("browserDescription"))
+                }))
+                .child(
+                    InteractiveText::new("account-login-text", text)
+                        .on_click(if ready { vec![range] } else { Vec::new() }, move |link, window, cx| {
+                            on_click(&link, window, cx)
+                        }),
+                )
                 .into_any_element()
         } else {
             div()
@@ -1215,27 +1236,19 @@ impl AccountUi {
                     _ => {}
                 }
             }))
-            .child(panel.on_mouse_down_out(
-                cx.listener(move |ui, _: &gpui::MouseDownEvent, _, cx| dismiss(ui, cx)),
+            .child(dsh_ui_prelude::surface::surface(
+                "account-dialog",
+                dsh_ui_prelude::surface::From::Center,
+                panel.on_mouse_down_out(
+                    cx.listener(move |ui, _: &gpui::MouseDownEvent, _, cx| dismiss(ui, cx)),
+                ),
             ));
-        if self.reduced_motion {
-            surface.into_any_element()
-        } else {
-            let generation = match self.layer {
-                Some(Layer::Login) => 1,
-                Some(Layer::SignOut) => 2,
-                Some(Layer::Quota) => 3,
-                Some(Layer::Confirmation(kind)) => 4 + kind as usize,
-                _ => 0,
-            };
-            surface
-                .with_animation(
-                    ("account-dialog-enter", generation),
-                    Animation::new(motion::STANDARD).with_easing(motion::ease_in_out),
-                    |surface, progress| surface.opacity(progress),
-                )
-                .into_any_element()
-        }
+        dsh_ui_prelude::surface::surface(
+            "account-dialog-mask",
+            dsh_ui_prelude::surface::From::Fade,
+            surface,
+        )
+        .into_any_element()
     }
 
     pub(super) fn dialog_enabled(&self, id: &str) -> bool {

@@ -317,6 +317,8 @@ pub struct ConversationPromptSnapshot {
     pub system: String,
     /// Complete tool catalog sent with the request.
     pub tools: Vec<ToolSchema>,
+    /// Instructions in force per source, when the history records them.
+    pub sections: Option<JsonValue>,
 }
 
 /// Effective prompt or introduced system node.
@@ -334,6 +336,10 @@ pub struct SystemPromptNode {
     pub text: String,
     /// Whether this is an in-history update.
     pub update: bool,
+    /// Instructions in force per source after this node.
+    pub sections: Option<JsonValue>,
+    /// What an update did to each source it names.
+    pub message: Option<JsonValue>,
 }
 
 /// Prompt-change kinds.
@@ -360,6 +366,10 @@ pub struct RequestPromptChange {
     pub kind: RequestPromptChangeKind,
     /// State immediately before this change.
     pub previous: Option<Box<ConversationPromptSnapshot>>,
+    /// The history was rewritten, so the model read no update.
+    pub rebuilt: bool,
+    /// What an update did to each source it names.
+    pub message: Option<JsonValue>,
 }
 
 /// Provider/model identity reported for one completed request.

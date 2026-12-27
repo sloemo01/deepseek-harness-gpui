@@ -359,6 +359,26 @@ pub trait CommandHandler: Send + Sync {
         &self,
         invocation: CommandInvocation,
     ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>>;
+
+    /// Whether a plugin in the JavaScript worker registered this command. The
+    /// worker lists its own commands itself.
+    fn runs_in_worker(&self) -> bool {
+        false
+    }
+
+    /// Whether this stands in for a command of a plugin that starts at its
+    /// first use. The worker has not heard of it before.
+    fn is_stand_in(&self) -> bool {
+        false
+    }
+}
+
+/// One command of [`CommandRuntime::native_layer`].
+pub struct NativeCommand {
+    pub descriptor: CommandDescriptor,
+    pub record_input: Option<bool>,
+    /// See [`CommandHandler::is_stand_in`].
+    pub stand_in: bool,
 }
 
 /// Discovery metadata and direct UI handler of one command registration.
@@ -713,6 +733,54 @@ impl CommandRuntime {
             }
         }
         view
+    }
+
+    /// The commands one layer (`None`: global) holds itself, without those the
+    /// JavaScript worker mirrored here.
+    pub fn native_layer(&self, scope: Option<&ScopeKey>) -> Vec<NativeCommand> {
+        self.with_layer(scope, |layer| {
+            layer
+                .commands
+                .values()
+                .filter(|command| !command.handler.runs_in_worker())
+                .map(|command| NativeCommand {
+                    descriptor: command.descriptor.clone(),
+                    record_input: command.record_input,
+                    stand_in: command.handler.is_stand_in(),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Run one registered command's handler by itself, as a plugin does with
+    /// the `handler` of a definition it found: no lifecycle events are logged.
+    pub async fn invoke_handler(
+        &self,
+        scope: Option<&ScopeKey>,
+        name: &str,
+        invocation: CommandInvocation,
+    ) -> Result<CommandResult, CommandExecuteError> {
+        let command = self
+            .with_layer(scope, |layer| layer.commands.get(name).cloned())
+            .flatten()
+            .ok_or_else(|| {
+                CommandExecuteError::handler(format!("command \"{name}\" is no longer registered"))
+            })?;
+        let signal = invocation.signal.clone();
+        let result = with_abort(command.handler.invoke(invocation), &signal)
+            .await
+            .map_err(CommandExecuteError::handler)?;
+        normalize_result(name, &result).map_err(CommandExecuteError::handler)?;
+        Ok(result)
+    }
+
+    fn with_layer<T>(&self, scope: Option<&ScopeKey>, read: impl FnOnce(&Layer) -> T) -> Option<T> {
+        let state = self.state.read().expect("commands registry poisoned");
+        match scope {
+            None => Some(read(&state.global)),
+            Some(key) => state.scoped.get(key).map(read),
+        }
     }
 
     /// Mint the next pairing id (monotonic; instance-token-prefixed so a
