@@ -7241,12 +7241,14 @@ function applyAgentInbox(args) {
   if (!args || typeof args.agentId !== 'string') return;
   const view = inboxMirrorOf(args.agentId);
   const { appended } = args;
+  // A new worker gets the last change of each chat again, without its message.
+  const again = appended !== undefined && args.inserted === undefined;
   if (appended === undefined) {
     view.nextStep = Array.isArray(args.nextStep) ? args.nextStep : [];
     view.nextTurn = Array.isArray(args.nextTurn) ? args.nextTurn : [];
-  } else if (view[appended.queue].length === appended.at) {
+  } else if (!again && view[appended.queue].length === appended.at) {
     view[appended.queue] = [...view[appended.queue], args.inserted];
-  } else if (view[appended.queue][appended.at]?.id !== args.inserted.id) {
+  } else if (again || view[appended.queue][appended.at]?.id !== args.inserted.id) {
     const { nextStep, nextTurn } = hostRowsSync('agents/inboxNow', { agentId: args.agentId }) ?? view;
     Object.assign(view, { nextStep, nextTurn });
   }
@@ -23854,6 +23856,11 @@ export function apply(ctx) {
 
     #[async_trait]
     impl JsHostServiceHandler for IdleMirrorHandler {
+        fn call_sync(&self, service: &str, _params: &Value) -> Option<Result<Value, String>> {
+            (service == "agents/inboxNow")
+                .then(|| Ok(json!({ "nextStep": [], "nextTurn": [{ "id": "one" }, { "id": "two" }] })))
+        }
+
         async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
             self.calls
                 .lock()
@@ -24659,7 +24666,7 @@ export function apply(ctx) {
       output: { schema: {}, render: () => [] },
       execute: async (args) => {
         if (args.crash) setTimeout(() => { throw new Error('test crash'); }, 20);
-        return agent.inbox.nextTurn.length;
+        return agent.inbox.nextTurn.map(({ id }) => id);
       },
     });
   });
@@ -24694,14 +24701,16 @@ export function apply(ctx) {
         let first = callback(0).await;
         let agent = handler.replies.lock().expect("replies poisoned")[0]["agentId"].clone();
         bridge
-            .push_event("agents/inbox", json!({ "agentId": agent, "nextStep": [], "nextTurn": [{ "text": "queued" }] }))
+            .push_event("agents/inbox", json!({ "agentId": agent, "nextStep": [], "nextTurn": [{ "id": "one" }] }))
             .await;
+        let second = json!({ "agentId": agent, "inserted": { "id": "two" }, "appended": { "queue": "nextTurn", "at": 1 } });
+        bridge.push_event("agents/inbox", second).await;
         let generation = bridge.worker_generation();
         let outcome = bridge
             .invoke_tool(&first, "inv-1", json!({ "crash": true }), JsToolExecFacts::default(), None)
             .await
             .unwrap();
-        assert_eq!(outcome.value, json!(1));
+        assert_eq!(outcome.value, json!(["one", "two"]));
         while bridge.worker_generation() == generation {
             time::sleep(Duration::from_millis(10)).await;
         }
@@ -24718,7 +24727,7 @@ export function apply(ctx) {
             .invoke_tool(&second, "inv-2", json!({}), JsToolExecFacts::default(), None)
             .await
             .unwrap();
-        assert_eq!(outcome.value, json!(1), "the queued message is still known");
+        assert_eq!(outcome.value, json!(["one", "two"]), "the queued messages are still known");
         bridge.shutdown().await.unwrap();
         fs::remove_dir_all(directory).unwrap();
     }
