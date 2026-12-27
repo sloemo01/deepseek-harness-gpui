@@ -121,6 +121,10 @@ fn main() {
         log::set_max_level(level);
     }
     dsh::init_tracing();
+    match dsh_host::open_files::raise_open_file_limit() {
+        Ok(limit) => log::info!("open files: up to {limit}"),
+        Err(error) => log::warn!("the limit on open files stays as it is: {error}"),
+    }
     gpui_platform::install();
     // Development: attach to a running Host (such as `dsh-web`) instead of
     // supervising one, so this window and a browser show the same sessions

@@ -17,6 +17,8 @@ const MAX_RPC_BYTES: u32 = 1024 * 1024;
 /// which the socket already enforces. A follow snapshot carries a whole
 /// history window, so it may legitimately exceed a megabyte.
 const MAX_MUX_BYTES: usize = 64 << 20;
+/// Connections to the Host kept open between requests.
+const IDLE_CONNECTIONS: usize = 8;
 
 /// The owned Host this window talks to: its origin, its `Cookie` header and
 /// the runtime that performs the I/O.
@@ -56,6 +58,8 @@ pub(crate) fn ready(connection: Connection) {
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
+        // Both ends of a connection count against this process's open files.
+        .pool_max_idle_per_host(IDLE_CONNECTIONS)
         .build()
         .expect("http client");
     settle(Ok((connection, client)));
