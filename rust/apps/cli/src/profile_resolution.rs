@@ -1089,6 +1089,7 @@ const packages = new Map(Object.entries(runtimeResolution.entries));
 const localPackageNames = new Set(runtimeResolution.localPackageNames);
 const requires = new Map();
 const manifests = new Map();
+const realPaths = new Map();
 const resolving = new Set();
 
 function packageRoot(specifier) {
@@ -1113,9 +1114,15 @@ function trailing(path) {
   return path.endsWith(sep) ? path : `${path}${sep}`;
 }
 
+// Every import asks for the real path of its importer and of the profile
+// folders. A path that does not exist yet is asked again.
 function canonical(path) {
+  const known = realPaths.get(path);
+  if (known !== undefined) return known;
   try {
-    return realpathSync(path);
+    const real = realpathSync(path);
+    realPaths.set(path, real);
+    return real;
   } catch {
     return path;
   }

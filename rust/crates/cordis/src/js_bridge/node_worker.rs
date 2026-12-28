@@ -4342,7 +4342,40 @@ const SHIM_EXPORTS = new Map([
     `  return globalThis[Symbol.for('dsh.bridge.agentLoopRequests')].has(request) || real.isAgentLoopRequest(request);`,
     '}',
   ]],
+  ['yaml', [
+    'export function parseDocument(text, options) {',
+    `  return globalThis[Symbol.for('dsh.bridge.parseDocument')](real.parseDocument, text, options);`,
+    '}',
+  ]],
 ]);
+// `parseEntryYaml` of `@deepseek-ai/dsh-app-boot` reads every patch file of the
+// profile again each time a plugin asks for the settings, about ten times
+// while the app starts. Its next call with the same text gets a copy of the
+// value instead of a parsed document. Its other calls, which look at the
+// document itself, set `prettyErrors`.
+const parsedEntries = new Map();
+const PARSED_ENTRIES = 128;
+globalThis[Symbol.for('dsh.bridge.parseDocument')] = (parse, text, options) => {
+  if (typeof text !== 'string' || !options?.lineCounter || 'prettyErrors' in options) return parse(text, options);
+  if (parsedEntries.has(text)) {
+    const value = parsedEntries.get(text);
+    return { errors: [], warnings: [], contents: value, toJS: () => structuredClone(value) };
+  }
+  const document = parse(text, options);
+  if (document.errors.length > 0 || document.warnings.length > 0) return document;
+  const toJS = document.toJS;
+  document.toJS = function (...args) {
+    const value = toJS.apply(this, args);
+    if (args.length === 0 && value !== null && typeof value === 'object') {
+      if (parsedEntries.size >= PARSED_ENTRIES) parsedEntries.delete(parsedEntries.keys().next().value);
+      parsedEntries.set(text, structuredClone(value));
+    }
+    return value;
+  };
+  return document;
+};
+const shimmedFor = (specifier, parentURL) => SHIM_EXPORTS.has(specifier)
+  && (specifier !== 'yaml' || /\/@deepseek-ai\/dsh-app-boot\//.test(parentURL ?? ''));
 
 function installSessionRecordHook() {
   if (typeof NodeModuleApi.registerHooks !== 'function') {
@@ -4388,7 +4421,7 @@ function installSessionRecordHook() {
     NodeModuleApi.registerHooks({
       resolve(specifier, context, next) {
         const resolved = next(specifier, context);
-        if (!SHIM_EXPORTS.has(specifier) || shimHrefs.has(context.parentURL)
+        if (!shimmedFor(specifier, context.parentURL) || shimHrefs.has(context.parentURL)
           || typeof resolved?.url !== 'string' || !resolved.url.startsWith('file:')) return resolved;
         let shim;
         try {
@@ -23138,6 +23171,84 @@ try {
         assert!(
             String::from_utf8_lossy(&output.stderr).contains("worker-memory-assertions-passed")
         );
+    }
+
+    /// A settings file of the profile is parsed once per text. Every reader
+    /// gets a value of its own, and a file that cannot be read says so again.
+    #[test]
+    fn profile_files_are_parsed_once_per_text() {
+        let fixture = tempfile::tempdir().expect("fixture directory");
+        let modules = fixture.path().join("node_modules");
+        let write = |path: &str, text: &str| {
+            let path = modules.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("yaml/package.json", r#"{"name":"yaml","type":"module","exports":"./index.js"}"#);
+        write(
+            "yaml/index.js",
+            r#"
+export const parsed = [];
+export class LineCounter { lineStarts = []; }
+export function parseDocument(text, options) {
+  parsed.push(text);
+  const broken = text.startsWith('broken');
+  return { text, options, errors: broken ? [new Error('broken')] : [], warnings: [], contents: text === '' ? null : {}, toJS: () => JSON.parse(text) };
+}
+"#,
+        );
+        let reader = r#"
+import { LineCounter, parseDocument, parsed } from 'yaml';
+export { parsed };
+export function read(content, more) {
+  const document = parseDocument(content, { ...more, lineCounter: new LineCounter() });
+  if (document.errors.length > 0) throw document.errors[0];
+  return more ? document : document.contents === null ? undefined : document.toJS();
+}
+"#;
+        for package in ["dsh-app-boot", "dsh-other"] {
+            write(
+                &format!("@deepseek-ai/{package}/package.json"),
+                &format!(r#"{{"name":"@deepseek-ai/{package}","type":"module","exports":"./index.js"}}"#),
+            );
+            write(&format!("@deepseek-ai/{package}/index.js"), reader);
+        }
+        write("../plugin.mjs", "export * as boot from '@deepseek-ai/dsh-app-boot';\nexport * as other from '@deepseek-ai/dsh-other';\n");
+        let plugin = serde_json::to_string(&fixture.path().join("plugin.mjs").display().to_string()).unwrap();
+        let driver = r#"
+try {
+  const { boot, other } = await import(pathToFileURL(__PLUGIN__).href);
+  const same = (seen, wanted, what) => {
+    if (JSON.stringify(seen) !== JSON.stringify(wanted)) throw new Error(`${what}: ${JSON.stringify(seen)}`);
+  };
+  const text = '[{"insert":[{"name":"./row"}]}]';
+  const first = boot.read(text);
+  first[0].insert[0].name = 'file:///row';
+  const second = boot.read(text);
+  same(second, [{ insert: [{ name: './row' }] }], 'a reader sees what another one changed');
+  second.push('mine');
+  same(boot.read(text), [{ insert: [{ name: './row' }] }], 'the third reader');
+  same(boot.parsed, [text], 'the same text is parsed again');
+  same(boot.read('[1]'), [1], 'a changed file');
+  same(boot.parsed.length, 2, 'parses after a change');
+  for (const _ of [1, 2]) {
+    try { boot.read('broken'); } catch (error) { same(error.message, 'broken', 'the reported error'); continue; }
+    throw new Error('a broken file was read');
+  }
+  same(boot.read(''), undefined, 'an empty file');
+  if (boot.read(text, { prettyErrors: false }).text !== text) throw new Error('an editor needs the document itself');
+  const before = other.parsed.length;
+  other.read(text); other.read(text);
+  same(other.parsed.length, before + 2, 'other packages keep the parser as it is');
+  writeErr('profile-files-passed');
+  process.exit(0);
+} catch (error) {
+  writeErr(error?.stack ?? error);
+  process.exit(1);
+}
+"#
+        .replace("__PLUGIN__", &plugin);
+        run_worker_module_driver("profile-files", &driver, "profile-files-passed");
     }
 
     /// Legacy plugins (Timeline, translator) import `appendPluginRecord` from
