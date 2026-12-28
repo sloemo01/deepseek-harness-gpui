@@ -1,6 +1,6 @@
 #!/bin/bash
-# DeepSeek Harness GPUI installer — downloads the latest signed release and installs to /Applications.
-# Usage: curl -fsSL https://raw.githubusercontent.com/sloemo01/deepseek-harness-gpui/main/install.sh | bash
+# Downloads the latest release of DSH and installs it to /Applications.
+# Usage: curl -fsSL https://raw.githubusercontent.com/sloemo01/deepseek-harness-gpui/gpui-rust-rewrite/install.sh | bash
 set -e
 
 REPO="sloemo01/deepseek-harness-gpui"
@@ -30,7 +30,7 @@ spin() {
 step 1 "Resolving latest release…"
 URL=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep '"browser_download_url"' | grep '\.dmg"' | head -1 | cut -d '"' -f 4)
 if [ -z "$URL" ]; then
-  echo "error: no DMG asset found in latest release" >&2
+  echo "There is no download at the moment. How to build DSH yourself: https://github.com/$REPO#build-it-yourself" >&2
   exit 1
 fi
 echo "  $(basename "$URL")"
