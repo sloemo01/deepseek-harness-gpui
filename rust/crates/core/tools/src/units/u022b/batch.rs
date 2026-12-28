@@ -534,15 +534,15 @@ impl<'a> BatchSettlement<'a> {
         self.commit(block, tool_aborted_before_dispatch_result(None), call_seq)
     }
 
-    fn result(&self, concluded: bool) -> ToolBatchResult {
+    fn result(self, concluded: bool) -> ToolBatchResult {
         ToolBatchResult {
-            results: self.results.clone(),
-            additional_contexts: self.contexts.clone(),
             concluded: concluded
                 || self
                     .results
                     .iter()
                     .any(|result| result.result.concludes_turn == Some(true)),
+            results: self.results,
+            additional_contexts: self.contexts,
         }
     }
 }

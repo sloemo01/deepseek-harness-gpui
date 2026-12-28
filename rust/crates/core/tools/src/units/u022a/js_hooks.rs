@@ -269,7 +269,7 @@ impl WaterfallListener<PostExecuteInput, PostExecuteOutput> for JsPostExecuteLis
             }
             let fallback = next.run().await?;
             let mut facts = hook_facts(&input.exec);
-            facts["result"] = serde_json::to_value(&input.result)
+            facts["result"] = serde_json::to_value(&*input.result)
                 .map_err(|error| malformed("tools/post-execute", error))?;
             let decision = run_hook(
                 &self.0,

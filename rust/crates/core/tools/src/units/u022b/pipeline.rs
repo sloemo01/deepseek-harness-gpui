@@ -92,7 +92,7 @@ pub type ExecuteListener = dyn WaterfallListener<ToolRunContext, ExecuteOutput>;
 #[derive(Clone)]
 pub struct PostExecuteInput {
     pub exec: ToolRunContext,
-    pub result: ToolExecutionResult,
+    pub result: Arc<ToolExecutionResult>,
 }
 
 pub type PostExecuteOutput = Result<PostToolDecision, HarnessError>;
@@ -778,11 +778,16 @@ impl ToolExecutionPipeline {
         exec: &ToolRunContext,
         result: ToolExecutionResult,
     ) -> Result<ToolExecutionResult, HarnessError> {
+        // Shared, not copied: listeners may take long, and many large results
+        // can wait for them at the same time.
+        let result = Arc::new(result);
         let input = PostExecuteInput {
             exec: exec.clone(),
             result: result.clone(),
         };
         let decision = self.run_post_execute(&input).await?;
+        drop(input);
+        let result = Arc::unwrap_or_clone(result);
         match decision {
             PostToolDecision::Block {
                 feedback,
