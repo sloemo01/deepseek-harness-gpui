@@ -397,6 +397,7 @@ fn assert_current_assistant_streams(
         };
         let stream_value = event
             .data
+            .full()
             .get("stream")
             .cloned()
             .unwrap_or(serde_json::Value::Null);

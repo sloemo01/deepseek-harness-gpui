@@ -2181,6 +2181,8 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                     }
                 }
             }
+            // The request carries its own text from here on.
+            drop((context, body));
             let response = if let Some(token) = cancellation.clone() {
                 tokio::select! {
                     _ = token.cancelled() => {

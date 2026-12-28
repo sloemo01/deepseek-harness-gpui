@@ -13,6 +13,7 @@
 //! Rows of the chat list carry these values as well. A chat that is not open
 //! shows the last ones the plugins told, also after a restart of the app.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -33,6 +34,8 @@ const OPENING_WAIT: Duration = Duration::from_millis(500);
 /// Values that come later follow the baseline on another stream; this lets the
 /// baseline go first.
 const AFTER_BASELINE: Duration = Duration::from_millis(200);
+/// How long a chat that closes waits for the plugins' last values.
+const CLOSING_WAIT: Duration = Duration::from_secs(5);
 
 /// The projections of one worker. Each worker counts its lists from 1.
 #[derive(Default, Deserialize)]
@@ -84,13 +87,54 @@ pub struct StoredLog {
     pub events: Vec<Value>,
 }
 
+impl StoredLog {
+    fn request(self, id: &str) -> Value {
+        let mut chat = serde_json::Map::new();
+        chat.insert("id".to_owned(), id.into());
+        chat.insert("header".to_owned(), self.header);
+        chat.insert("inheritedEventCount".to_owned(), self.inherited.into());
+        chat.insert("events".to_owned(), self.events.into());
+        Value::Object(chat)
+    }
+}
+
 pub struct PluginProjections {
     services: dsh_cordis::WeakServices,
     shipped: Arc<SessionProjectionRegistry>,
     frames: broadcast::Sender<SessionControlFrame>,
     keys: Mutex<Keys>,
     kept: Mutex<BTreeMap<String, Kept>>,
+    /// The closed chats whose logs the worker folds, one after the other, and
+    /// whether another page asked for the same one meanwhile.
+    closed: Mutex<HashMap<String, bool>>,
+    turn: tokio::sync::Semaphore,
     file: PathBuf,
+}
+
+/// The place of a closed chat among those the worker folds.
+struct Folding(Arc<PluginProjections>, String);
+
+impl Folding {
+    /// `None` if the chat has its place already.
+    fn start(plugins: &Arc<PluginProjections>, id: &str) -> Option<Self> {
+        let mut closed = plugins.closed.lock().expect("closed chats poisoned");
+        if let Some(asked_again) = closed.get_mut(id) {
+            *asked_again = true;
+            return None;
+        }
+        closed.insert(id.to_owned(), false);
+        Some(Self(plugins.clone(), id.to_owned()))
+    }
+
+    fn asked_again(&self) -> bool {
+        self.0.closed.lock().expect("closed chats poisoned").get(&self.1) == Some(&true)
+    }
+}
+
+impl Drop for Folding {
+    fn drop(&mut self) {
+        self.0.closed.lock().expect("closed chats poisoned").remove(&self.1);
+    }
 }
 
 struct Listener(std::sync::Weak<PluginProjections>);
@@ -129,6 +173,8 @@ impl PluginProjections {
             frames,
             keys: Mutex::default(),
             kept: Mutex::new(kept.unwrap_or_default()),
+            closed: Mutex::default(),
+            turn: tokio::sync::Semaphore::new(1),
             file,
         });
         worker.bridge().add_host_service_handler(Arc::new(Listener(Arc::downgrade(&projections))));
@@ -241,7 +287,7 @@ impl PluginProjections {
             .iter()
             .map(|(_, row)| SessionProjectionBaseline { as_of_seq: row.as_of_seq, values: Default::default() })
             .collect();
-        self.join(rows.iter().zip(&mut baselines).map(|((id, _), baseline)| (*id, None, baseline)).collect()).await;
+        self.join(rows.iter().zip(&mut baselines).map(|((id, _), baseline)| (*id, baseline)).collect()).await;
         let versions = self.versions(true);
         for ((_, row), baseline) in rows.into_iter().zip(baselines) {
             row.values.extend(baseline.values.into_iter().filter(|(key, _)| versions.contains_key(key)));
@@ -266,29 +312,64 @@ impl PluginProjections {
 
     /// Add the plugins' values to the baselines of these chats. A chat comes
     /// with its log when it is not open.
-    pub async fn join(self: &Arc<Self>, chats: Vec<(&str, Option<StoredLog>, &mut SessionProjectionBaseline)>) {
+    pub async fn join(self: &Arc<Self>, chats: Vec<(&str, &mut SessionProjectionBaseline)>) {
         if chats.is_empty() || !self.any() {
             return;
         }
-        let mut asked = Vec::new();
-        let mut baselines = HashMap::new();
-        for (id, log, baseline) in chats {
-            asked.push(match log {
-                Some(log) => json!({
-                    "id": id, "header": log.header, "inheritedEventCount": log.inherited, "events": log.events,
-                }),
-                None => json!({ "id": id }),
-            });
-            baselines.insert(id.to_owned(), baseline);
-        }
+        let asked = chats.iter().map(|(id, _)| json!({ "id": id })).collect();
         let this = self.clone();
-        let mut reading = tokio::spawn(async move {
-            let read = this.read(asked).await;
-            for (id, Read { seq, values }) in &read {
-                this.keep(id, *seq, values.clone());
+        let reading = tokio::spawn(async move { this.read(asked).await });
+        self.settle(reading, chats).await;
+    }
+
+    /// Add what plugins keep for a chat that is not open. They need its whole
+    /// log for that, which `log` reads only when the chat's turn has come: many
+    /// closed chats at once would otherwise all lie in memory.
+    pub async fn join_closed<L>(
+        self: &Arc<Self>,
+        id: &str,
+        log: impl FnOnce() -> L + Send + 'static,
+        baseline: &mut SessionProjectionBaseline,
+    ) where
+        L: Future<Output = Option<StoredLog>> + Send,
+    {
+        // The page that asked first gets the values, and the others with it.
+        let Some(folding) = Folding::start(self, id) else { return };
+        let this = self.clone();
+        let reading = tokio::spawn(async move {
+            let _turn = this.turn.acquire().await;
+            let Some(log) = log().await else { return HashMap::new() };
+            let read = this.read(vec![log.request(&folding.1)]).await;
+            if folding.asked_again() {
+                let (this, read) = (this.clone(), read.clone());
+                tokio::spawn(async move {
+                    tokio::time::sleep(AFTER_BASELINE).await;
+                    this.tell_all(read.into_iter().collect());
+                });
             }
             read
         });
+        self.settle(reading, vec![(id, baseline)]).await;
+    }
+
+    /// Take the plugins' last values of open chats that are about to close, so
+    /// that their logs need not be folded again for the next page.
+    pub async fn keep_closing<'a>(self: &Arc<Self>, ids: impl IntoIterator<Item = &'a str>) {
+        if !self.any() {
+            return;
+        }
+        let asked: Vec<Value> = ids.into_iter().map(|id| json!({ "id": id })).collect();
+        let this = self.clone();
+        let reading = tokio::spawn(async move { this.read(asked).await });
+        let _ = tokio::time::timeout(CLOSING_WAIT, reading).await;
+    }
+
+    async fn settle(
+        self: &Arc<Self>,
+        mut reading: tokio::task::JoinHandle<HashMap<String, Read>>,
+        chats: Vec<(&str, &mut SessionProjectionBaseline)>,
+    ) {
+        let mut baselines: HashMap<_, _> = chats.into_iter().map(|(id, baseline)| (id.to_owned(), baseline)).collect();
         let shipped = self.shipped.keys();
         match tokio::time::timeout(OPENING_WAIT, &mut reading).await {
             Ok(read) => {
@@ -322,10 +403,15 @@ impl PluginProjections {
     async fn read(&self, chats: Vec<Value>) -> HashMap<String, Read> {
         let Some(worker) = self.services.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) else { return HashMap::new() };
         let answer = worker.bridge().call_worker_by_name("sessionProjections/read", Value::Array(chats)).await;
-        answer.and_then(|answer| serde_json::from_value(answer).map_err(|error| error.to_string())).unwrap_or_else(|error| {
+        let read = answer.and_then(|answer| serde_json::from_value(answer).map_err(|error| error.to_string()));
+        let read: HashMap<String, Read> = read.unwrap_or_else(|error| {
             tracing::warn!("the plugins' projections cannot be read: {error}");
             HashMap::new()
-        })
+        });
+        for (id, Read { seq, values }) in &read {
+            self.keep(id, *seq, values.clone());
+        }
+        read
     }
 }
 
@@ -371,9 +457,12 @@ mod tests {
         async fn shutdown(&self) -> Result<(), JsBridgeError> {
             Ok(())
         }
-        async fn call_worker_by_name(&self, name: &str, _: Value) -> Result<Value, String> {
+        async fn call_worker_by_name(&self, name: &str, asked: Value) -> Result<Value, String> {
             assert_eq!(name, "sessionProjections/read");
-            let (wait, answer) = self.0.lock().unwrap().clone();
+            let (wait, mut answer) = self.0.lock().unwrap().clone();
+            if let Some(chats) = answer.as_object_mut() {
+                chats.retain(|id, _| asked.as_array().unwrap().iter().any(|chat| chat["id"] == **id));
+            }
             tokio::time::sleep(wait).await;
             Ok(answer)
         }
@@ -438,14 +527,14 @@ mod tests {
         // Without such a plugin nothing is asked.
         answer(60_000, 0, 0);
         let mut plain = baseline(9);
-        plugins.join(vec![("chat", None, &mut plain)]).await;
+        plugins.join(vec![("chat", &mut plain)]).await;
         assert_eq!(plain, baseline(9));
         plugins.take_keys(keys("one", 1, &["count"]));
 
         // In time: the value comes with the chat, and a later event changes it.
         answer(10, 9, 5);
         let (mut page, mut opened) = (Page::default(), baseline(9));
-        plugins.join(vec![("chat", None, &mut opened)]).await;
+        plugins.join(vec![("chat", &mut opened)]).await;
         page.open(&opened);
         assert_eq!(page.shows("count"), Some(&json!(5)));
         plugins.tell("chat".into(), 10, count(6));
@@ -457,7 +546,7 @@ mod tests {
         for (wait, seq) in [(10, 12), (2_000, 15)] {
             answer(wait, seq, 7);
             let mut opened = baseline(15);
-            plugins.join(vec![("chat", None, &mut opened)]).await;
+            plugins.join(vec![("chat", &mut opened)]).await;
             assert_eq!(opened, baseline(15));
             page.open(&opened);
             assert_eq!(page.shows("count"), None);
@@ -484,8 +573,8 @@ mod tests {
         plugins.take_keys(keys("one", 2, &["count"]));
         let mut opened = baseline(4);
         assert!(!plugins.join_stored("old", &mut opened), "not read yet");
-        let log = StoredLog { header: json!({}), inherited: 0, events: Vec::new() };
-        plugins.join(vec![("old", Some(log), &mut opened)]).await;
+        let log = || async { Some(StoredLog { header: json!({}), inherited: 0, events: Vec::new() }) };
+        plugins.join_closed("old", log, &mut opened).await;
         assert_eq!(opened.values["count"], json!(2));
         assert!(plugins.join_stored("old", &mut baseline(4)));
         assert!(!plugins.join_stored("old", &mut baseline(5)), "the chat went on elsewhere");
@@ -499,6 +588,63 @@ mod tests {
         changed.keys[0].version = 2;
         plugins.take_keys(changed);
         assert!(!plugins.join_stored("old", &mut baseline(4)), "a new version counts differently");
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn closed_chats_wait_for_their_turn_without_their_logs() {
+        let values = json!({ "seq": 4, "values": { "count": 2 } });
+        let answer = json!({ "0": values, "1": values, "2": values });
+        let worker = Arc::new(Worker(Mutex::new((Duration::from_secs(60), answer))));
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(worker)).await.unwrap();
+        let (frames, mut sent) = broadcast::channel(16);
+        let plugins =
+            PluginProjections::follow(&runtime.weak_services(), SessionProjectionRegistry::new(), frames, no_file())
+                .expect("a worker");
+        plugins.take_keys(keys("one", 1, &["count"]));
+        let read = Arc::new(Mutex::new(Vec::new()));
+        let log = |id: &'static str| {
+            let read = read.clone();
+            move || async move {
+                read.lock().unwrap().push(id);
+                Some(StoredLog { header: json!({}), inherited: 0, events: Vec::new() })
+            }
+        };
+
+        // A slow worker: every page opens without the values, and the logs
+        // stay on the disk. A chat asked for twice has one place.
+        for id in ["0", "1", "2", "1", "0"] {
+            let mut opened = baseline(4);
+            plugins.join_closed(id, log(id), &mut opened).await;
+            assert_eq!(opened, baseline(4));
+        }
+        assert_eq!(*read.lock().unwrap(), ["0"]);
+
+        // Each one follows as a frame when its turn is over, for both pages
+        // that asked for it.
+        for id in ["0", "0", "1", "1", "2"] {
+            let SessionControlFrame::Projection { session_id, .. } = sent.recv().await.unwrap() else { panic!() };
+            assert_eq!(session_id.as_str(), id);
+            assert!(plugins.join_stored(id, &mut baseline(4)));
+        }
+        assert_eq!(*read.lock().unwrap(), ["0", "1", "2"]);
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_chat_that_closes_leaves_its_last_values() {
+        let answer = json!({ "done": { "seq": 4, "values": { "count": 2 } } });
+        let worker = Arc::new(Worker(Mutex::new((Duration::ZERO, answer))));
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(worker)).await.unwrap();
+        let (frames, _sent) = broadcast::channel(16);
+        let shipped = SessionProjectionRegistry::new();
+        let plugins =
+            PluginProjections::follow(&runtime.weak_services(), shipped, frames, no_file()).expect("a worker");
+        plugins.take_keys(keys("one", 1, &["count"]));
+        plugins.keep_closing(["done"]).await;
+        assert!(plugins.join_stored("done", &mut baseline(4)));
         runtime.shutdown().await;
     }
 

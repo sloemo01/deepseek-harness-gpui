@@ -837,7 +837,8 @@ fn assert_tool_result_rewrite(
             ));
         }
         if let Some(original) = original
-            && without_message_content(&original.data) != without_message_content(&event.data)
+            && without_message_content(&original.data.full())
+                != without_message_content(&event.data.full())
         {
             return Err(error(
                 "tool/result surface replacement may change only content",

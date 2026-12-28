@@ -516,7 +516,7 @@ impl Driver<'_> {
         let position = request.position;
         let route = request.header.config.clone();
         let mut stream = model
-            .stream(request.clone(), self.signal.clone())
+            .stream(request, self.signal.clone())
             .map_err(|failure| work(position, WorkStage::Model, failure))?;
         if self.signal.cause().is_some() {
             return Ok(ModelStepOutcome::Step(StepOutcome::Complete));

@@ -712,8 +712,8 @@ fn assert_tool_result_rewrite(
             return Err("tool/result surface replacement must target a current tool/result".into());
         }
         let original = original.expect("checked above");
-        let mut original_rest = spread_json_object(Some(&original.data));
-        let mut replacement_rest = spread_json_object(Some(&event.data));
+        let mut original_rest = spread_json_object(Some(&original.data.full()));
+        let mut replacement_rest = spread_json_object(Some(&event.data.full()));
         original_rest.insert(
             "message".into(),
             normalized_tool_message(original.data.get("message")),

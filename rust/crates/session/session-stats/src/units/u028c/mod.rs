@@ -295,7 +295,7 @@ impl SessionStatsProjectionDefinition {
 
     /// Fold one durable session-log envelope; see [`Self::apply`].
     pub fn apply_event(state: &SessionStatsState, event: &EventEnvelope) -> SessionStatsState {
-        Self::apply(state, &event.kind, event.time, &event.data)
+        Self::apply(state, &event.kind, event.time, &event.data.full())
     }
 
     /// The wire view: exactly the totals, without the in-flight boundaries.

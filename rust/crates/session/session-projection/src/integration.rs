@@ -905,6 +905,15 @@ pub fn turn_outline_definition() -> ProjectionDefinition {
     }
 }
 
+/// The figures read the pieces of an answer, but no long list of a tool result.
+fn stats_payload(event: &ProjectionEvent) -> std::borrow::Cow<'_, Value> {
+    if event.kind.starts_with("assistant/") {
+        event.data.full()
+    } else {
+        std::borrow::Cow::Borrowed(&event.data)
+    }
+}
+
 /// The `sessionStats` projection unit of `dsh-session-session-stats`
 /// (`u028c`) adapted onto the central registration contract. Wall-time folds
 /// consume the committed envelope timestamp carried by [`ProjectionEvent`].
@@ -914,7 +923,7 @@ pub fn session_stats_definition() -> ProjectionDefinition {
             Some(Box::new(Folding {
                 state: serde_json::from_value::<SessionStatsState>(state.clone()).ok()?,
                 apply: |state, event| {
-                    SessionStatsProjectionDefinition::fold(state, &event.kind, event.time, &event.data);
+                    SessionStatsProjectionDefinition::fold(state, &event.kind, event.time, &stats_payload(event));
                     true
                 },
                 view: Some(|state| {
@@ -936,7 +945,7 @@ pub fn session_stats_definition() -> ProjectionDefinition {
                 &decoded,
                 &event.kind,
                 event.time,
-                &event.data,
+                &stats_payload(event),
             );
             serde_json::to_value(next).unwrap_or_else(|_| state.clone())
         }),

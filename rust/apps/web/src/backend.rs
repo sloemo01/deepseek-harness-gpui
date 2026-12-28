@@ -6527,10 +6527,20 @@ impl BrowserBackend {
         if let Some(session) = self.runtime.materialized_session(&id) {
             return Ok((session.header(), session.events()));
         }
-        let inspection = match self.runtime.inspect_session(&id).await {
+        Self::read_stored(&self.runtime, self.harness_sessions.as_ref(), session_id).await
+    }
+
+    /// The header and events of a Session that is not open.
+    async fn read_stored(
+        runtime: &SessionPersistenceRuntime,
+        harness_sessions: Option<&JsonlSessionPersistence>,
+        session_id: &str,
+    ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+        let id = CoreSessionId::from(session_id);
+        let inspection = match runtime.inspect_session(&id).await {
             Ok(inspection) => inspection,
             Err(error) => {
-                let Some(store) = &self.harness_sessions else {
+                let Some(store) = harness_sessions else {
                     return Err(session_not_found(session_id, error.to_string()));
                 };
                 SessionPersistenceRuntime::new(Arc::new(store.clone()))
@@ -6756,19 +6766,22 @@ impl BrowserBackend {
     /// Add to a chat's baseline what plugins keep for it.
     async fn join_plugin_projections(&self, session_id: &str, baseline: &mut SessionProjectionBaseline) {
         let Some(plugins) = self.plugin_projections.as_ref().filter(|plugins| plugins.any()) else { return };
-        let mut stored = None;
-        if self.runtime.materialized_session(&CoreSessionId::from(session_id)).is_none() {
-            if plugins.join_stored(session_id, baseline) {
-                return;
-            }
-            let Ok((header, events)) = self.read_session(session_id).await else { return };
-            stored = Some(crate::plugin_projections::StoredLog {
+        if self.runtime.materialized_session(&CoreSessionId::from(session_id)).is_some() {
+            return plugins.join(vec![(session_id, baseline)]).await;
+        }
+        if plugins.join_stored(session_id, baseline) {
+            return;
+        }
+        let (runtime, harness, id) = (self.runtime.clone(), self.harness_sessions.clone(), session_id.to_owned());
+        let log = move || async move {
+            let (header, events) = Self::read_stored(&runtime, harness.as_ref(), &id).await.ok()?;
+            Some(crate::plugin_projections::StoredLog {
                 header: serde_json::to_value(&header).unwrap_or(Value::Null),
                 inherited: find_inherited_event_count(&events).get(),
-                events: events.iter().filter_map(|event| serde_json::to_value(event).ok()).collect(),
-            });
-        }
-        plugins.join(vec![(session_id, stored, baseline)]).await;
+                events: events.into_iter().filter_map(|event| serde_json::to_value(event).ok()).collect(),
+            })
+        };
+        plugins.join_closed(session_id, log, baseline).await;
     }
 
     /// Whether a Session has an attachment that its reads come from.
@@ -6848,7 +6861,7 @@ impl BrowserBackend {
         }
         if let Some(plugins) = &self.plugin_projections {
             let chats = blocks.iter_mut().map(|(id, baseline): (&dsh_api_session_controller::units::u003::wire::SessionId, _)| {
-                (id.as_str(), None, baseline)
+                (id.as_str(), baseline)
             });
             plugins.join(chats.collect()).await;
         }
@@ -8268,6 +8281,10 @@ impl BrowserBackend {
                     saved = false;
                     break;
                 }
+            }
+            if let Some(plugins) = self.plugin_projections.as_ref().filter(|_| saved) {
+                let members: Vec<_> = std::iter::once(&agent).chain(&tree).map(|member| member.id()).collect();
+                plugins.keep_closing(members.iter().map(|id| id.as_str())).await;
             }
             if !saved
                 || self.chat_residency.followed(&id)

@@ -181,6 +181,37 @@ impl WorkerInput {
     }
 }
 
+#[derive(Serialize)]
+#[serde(crate = "dsh_prelude::serde")]
+struct WorkerRequest<'a> {
+    id: u64,
+    method: &'a str,
+    params: &'a Value,
+}
+
+#[derive(Serialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+struct WorkerPush<'a> {
+    push_event: PushedEvent<'a>,
+}
+
+#[derive(Serialize)]
+#[serde(crate = "dsh_prelude::serde")]
+struct PushedEvent<'a> {
+    name: &'a str,
+    args: &'a Value,
+}
+
+/// A JSON object that takes its values over. `json!` copies them, and the
+/// caller's own would then stay in memory until the worker has answered.
+macro_rules! moved {
+    ({ $($key:literal: $value:expr),* $(,)? }) => {{
+        let mut object = serde_json::Map::new();
+        $(object.insert($key.to_owned(), Value::from($value));)*
+        Value::Object(object)
+    }};
+}
+
 type PendingWebRoutes = Arc<std::sync::Mutex<Vec<LateWebCapture>>>;
 type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
 
@@ -759,7 +790,7 @@ impl NodeJsBridge {
         let reply = self
             .invoke_worker_callback(
                 "invokeWorkerFunction",
-                json!({ "fnId": fn_id, "args": args }),
+                moved!({ "fnId": fn_id, "args": args }),
                 timeout,
             )
             .await
@@ -800,11 +831,11 @@ impl NodeJsBridge {
             };
             worker.stdin.clone()
         };
-        let Ok(mut line) =
-            serde_json::to_string(&json!({"pushEvent": {"name": name, "args": args}}))
+        let Ok(mut line) = serde_json::to_string(&WorkerPush { push_event: PushedEvent { name, args: &args } })
         else {
             return;
         };
+        drop(args);
         line.push('\n');
         let _ = time::timeout(PUSH_WAIT, stdin.write(line)).await;
     }
@@ -1292,15 +1323,12 @@ impl NodeJsBridge {
                 params["importLimitsSeat"] = seat.clone();
             }
         }
-        let request = json!({
-            "id": id,
-            "method": method,
-            "params": params,
-        });
-        let mut line =
-            serde_json::to_string(&request).map_err(|err| JsBridgeError::RuntimeTransport {
-                message: format!("failed to serialize bridge request: {err}"),
-            })?;
+        // The call waits with its text alone: as values, a whole chat takes
+        // many times the memory, and a busy worker keeps many calls waiting.
+        let mut line = serde_json::to_string(&WorkerRequest { id, method, params: &params }).map_err(|err| {
+            JsBridgeError::RuntimeTransport { message: format!("failed to serialize bridge request: {err}") }
+        })?;
+        drop(params);
         line.push('\n');
 
         let worker = guard.as_mut().expect("worker just initialized");
@@ -2513,10 +2541,11 @@ impl JsBridge for NodeJsBridge {
         let deepseek_auth = self
             .deepseek_auth_snapshot(model_selection.get("provider"))
             .await?;
+        let session = json!(session);
         let response = self
             .call_worker(
                 "resolveAgentTools",
-                json!({
+                moved!({
                     "agentId": agent_id,
                     "routingKey": routing_key,
                     "modelSelection": model_selection,
@@ -2578,7 +2607,7 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker_with_timeout(
                 "invokeWaterfall",
-                json!({
+                moved!({
                     "invocationId": invocation_id,
                     "name": name,
                     "input": input,
@@ -2636,8 +2665,8 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker_with_timeout(
                 "invokePreStep",
-                json!({
-                    "invocationId": invocation_id,
+                moved!({
+                    "invocationId": invocation_id.as_str(),
                     "agentId": invocation.agent_id,
                     "sessionCwd": invocation.session_cwd,
                     "parentSessionId": invocation.parent_session_id,
@@ -2649,7 +2678,7 @@ impl JsBridge for NodeJsBridge {
                     "messages": invocation.messages,
                     "fallbackMessages": invocation.fallback_messages,
                     "nativeRuntimeContexts": native_runtime_contexts,
-                    "nativePrompt": invocation.native_prompt,
+                    "nativePrompt": json!(invocation.native_prompt),
                     "sessionEvents": invocation.session_events,
                     "inheritedEventCount": invocation.inherited_event_count,
                     "routingKey": invocation.routing_key,
@@ -2728,15 +2757,17 @@ impl JsBridge for NodeJsBridge {
             None
         };
         let registration = host.map(|host| self.invocation_hosts.register(invocation_id, host));
+        let exec = json!(facts);
+        drop(facts);
         let response = self
             .call_worker_with_timeout(
                 "invoke",
-                json!({
+                moved!({
                     "callbackId": callback_id,
                     "invocationId": invocation_id,
                     "kind": "execute",
                     "args": args,
-                    "exec": facts,
+                    "exec": exec,
                     "sandboxPolicy": sandbox_policy,
                     "deepseekAuth": deepseek_auth,
                 }),
@@ -3004,7 +3035,7 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker(
                 "invoke",
-                json!({
+                moved!({
                     "callbackId": callback_id,
                     "kind": "render",
                     "args": args,
@@ -3026,7 +3057,7 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker(
                 "invoke",
-                json!({
+                moved!({
                     "callbackId": callback_id,
                     "kind": "presentationMeta",
                     "args": args,
@@ -3062,7 +3093,7 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker_with_timeout(
                 "invokeLlmAdapter",
-                json!({
+                moved!({
                     "callbackId": callback_id,
                     "operation": operation,
                     "payload": payload,
@@ -3142,8 +3173,8 @@ impl JsBridge for NodeJsBridge {
         // A worker that never started has no `llm/stream` listener; do not
         // start one for a model call. A stopped one is restarted first.
         let _lease = self.lease("modelFetch", true).await?;
-        if operation == "begin" && self.worker.lock().await.is_none() {
-            return Ok(json!({ "passthrough": true }));
+        if matches!(operation, "wanted" | "begin") && self.worker.lock().await.is_none() {
+            return Ok(json!({ "wanted": false, "passthrough": true }));
         }
         let timeout = match operation {
             "next" | "send" | "feed" | "pull" => Duration::from_secs(24 * 60 * 60),
@@ -3153,7 +3184,7 @@ impl JsBridge for NodeJsBridge {
         let response = self
             .call_worker_with_timeout(
                 "modelFetch",
-                json!({ "operation": operation, "payload": payload }),
+                moved!({ "operation": operation, "payload": payload }),
                 timeout,
             )
             .await?;
@@ -6541,14 +6572,6 @@ function agentStatusOf(id) {
   }
 }
 
-// The request header a Host call carried, by mirrored session, with the log
-// length known then: a header logged after that length supersedes it.
-const hostRequestHeaders = new WeakMap();
-
-function noteRequestHeader(agent, header) {
-  hostRequestHeaders.set(agent.session, { header, seen: agent.session.events.length });
-}
-
 const headerFacts = (facts) => ({
   parentSession: facts.parentSessionId,
   delegationDepth: facts.delegationDepth,
@@ -6651,10 +6674,8 @@ function mirrorAgent(id) {
         return current().findLast((event) => event?.type === 'request/context')?.data;
       },
       requestHeader() {
-        const logged = current().findLast((event) => event?.type === 'request/header');
-        const noted = hostRequestHeaders.get(this);
-        if (noted !== undefined && !(logged?.seq >= noted.seen)) return noted.header ?? undefined;
-        return logged?.data?.header;
+        if (syncHostAvailable()) return hostServiceCallSync('sessions/requestHeader', { id });
+        return current().findLast((event) => event?.type === 'request/header')?.data?.header;
       },
       deriveMessages() {
         if (catchUpMirrorNow(id, this) || this.events.length > 0) return mirroredMessages(this);
@@ -9785,22 +9806,28 @@ function mirroredReadonlyView(session) {
   if (known) return known.view;
   const domain = sessionDataDomain;
   // A provisional record may change seq or be replaced at the same index.
-  // Freeze copies rather than the host's still-mutable mirror objects.
+  // Freeze copies rather than the host's still-mutable mirror objects. A copy
+  // stays the same one while a plugin holds it; kept here, it would hold the
+  // chat in memory a second time.
   const copies = new WeakMap();
   const frozenEvent = (event) => {
     if (event === undefined) return undefined;
-    let copy = copies.get(event);
+    let copy = copies.get(event)?.deref();
     if (copy === undefined || copy.seq !== event.seq) {
       copy = deepFreezeJson(structuredClone(event));
-      copies.set(event, copy);
+      copies.set(event, new WeakRef(copy));
     }
     return copy;
   };
   let snapshot, header, headerText;
   const snapshotEvents = (from = 0, to = session.seq) => {
     if (from !== 0 || to !== session.seq) return Object.freeze(session.events.slice(from, to).map(frozenEvent));
-    if (snapshot?.length !== session.seq) snapshot = Object.freeze(session.events.map(frozenEvent));
-    return snapshot;
+    let events = snapshot?.deref();
+    if (events?.length !== session.seq) {
+      events = Object.freeze(session.events.map(frozenEvent));
+      snapshot = new WeakRef(events);
+    }
+    return events;
   };
   const view = Object.freeze({
     get header() {
@@ -17458,8 +17485,7 @@ async function handleInvoke(params) {
           session.deriveMessages = () => (sessionFacts.latestPrompt ? [sessionFacts.latestPrompt] : []);
           agent = Object.assign({}, agentFacts, { session });
         }
-        if (agentMirror.get(agent.id) === agent) noteRequestHeader(agent, sessionFacts.requestHeader);
-        else agent.session.requestHeader = () => sessionFacts.requestHeader ?? undefined;
+        if (agentMirror.get(agent.id) !== agent) agent.session.requestHeader = () => undefined;
       }
       controller.signal.throwIfAborted();
       const known = toolExecs.get(facts.token);
@@ -17913,9 +17939,13 @@ const workerFetch = globalThis.fetch;
 const modelRequestControllers = new Map();
 const PULL_BATCH = 64;
 
-function observesModels() {
+// Whether a listener wants model calls, or the calls of one chat. The timeline
+// follows the chats a person has and leaves subagents out.
+function observesModels(sessionId) {
+  const subagent = agentMirror.get(sessionId)?.session.header.origin === 'subagent';
   return globalThis.fetch !== workerFetch
-    || (lifecycleListeners.get('llm/stream') ?? []).some((hook) => !hostRuns('llm/stream', hook));
+    || (lifecycleListeners.get('llm/stream') ?? []).some((hook) => !hostRuns('llm/stream', hook)
+      && !(subagent && hookPackage(hook) === 'dsh-timeline'));
 }
 
 // The end of one call's waterfall: the Host's reply as a stream, which also
@@ -17981,6 +18011,11 @@ async function modelCallOptions(options, signal) {
 
 async function handleModelFetch(params) {
   const { operation, payload } = params ?? {};
+  if (operation === 'wanted') {
+    const wanted = observesModels(payload?.sessionId);
+    if (!wanted && !payload?.purpose) modelRequestControllers.delete(payload?.sessionId);
+    return { wanted };
+  }
   if (operation === 'begin') {
     if (!observesModels()) return { passthrough: true };
     const call = payload?.options ?? {};
@@ -18368,11 +18403,8 @@ function anchorPreExecute(input, signal) {
 // The live execution one tool hook receives: Host facts with the agent and
 // signal a plugin in the Host's process would see.
 function hookExecution(input, signal) {
-  const { agentId, requestHeader, ...exec } = input;
-  if (typeof agentId !== 'string') return toolExecOf(exec, undefined, signal);
-  const agent = mirrorAgent(agentId);
-  noteRequestHeader(agent, requestHeader);
-  return toolExecOf(exec, agent, signal);
+  const { agentId, ...exec } = input;
+  return toolExecOf(exec, typeof agentId === 'string' ? mirrorAgent(agentId) : undefined, signal);
 }
 
 // Run the Host's tool body for a `tools/execute` wrapper. A wrapper that
@@ -18966,6 +18998,11 @@ rl.on('line', async (line) => {
       markAgentScope(agent);
       await announceAgent(agent);
       await serviceRegistry.tools?.settledForAgent?.(agent);
+      // The Host leaves out a list it sent before, which a plugin that
+      // detached the agent removed here.
+      if (!params.nativeTools && serviceRegistry.tools && !nativeToolCatalog.has(agent.id)) {
+        params.nativeTools = (await hostServiceCall('agents/facts', { agentId: agent.id }))?.nativeTools;
+      }
       result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth, params.nativeTools) ?? [];
     } else if (method === 'invokePreStep') {
       result = await handleInvokePreStep(params);

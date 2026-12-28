@@ -107,20 +107,18 @@ pub async fn send_model_request(
         .body()
         .and_then(reqwest::Body::as_bytes)
         .map(|bytes| BASE64.encode(bytes));
+    let mut sent = json!({
+        "url": request.url().as_str(),
+        "method": request.method().as_str(),
+        "headers": headers,
+    });
+    drop(request);
+    sent["bodyBase64"] = body.into();
+    let mut payload = json!({ "scopeId": scope.scope_id });
+    payload["request"] = sent;
     let head = scope
         .bridge
-        .invoke_model_fetch(
-            "send",
-            json!({
-                "scopeId": scope.scope_id,
-                "request": {
-                    "url": request.url().as_str(),
-                    "method": request.method().as_str(),
-                    "headers": headers,
-                    "bodyBase64": body,
-                },
-            }),
-        )
+        .invoke_model_fetch("send", payload)
         .await
         .map_err(|error| ModelSendError::Bridged(error.to_string()))?;
     let status = head["status"].as_u64().unwrap_or(502) as u16;
@@ -156,7 +154,9 @@ pub async fn send_model_request(
 /// wrapped the reply, or `None` when there are none or the worker cannot be
 /// asked. The error is one a listener threw instead of answering.
 async fn begin_scope(bridge: &Arc<dyn JsBridge>, options: Value) -> Result<Option<(Arc<ModelFetchScope>, bool)>, LlmError> {
-    Ok(match bridge.invoke_model_fetch("begin", json!({ "options": options })).await {
+    let mut payload = json!({});
+    payload["options"] = options;
+    Ok(match bridge.invoke_model_fetch("begin", payload).await {
         Ok(mut value) if value.get("failure").is_some() => {
             return LlmError::from_worker(&mut value).map_or(Ok(None), Err);
         }
@@ -210,14 +210,23 @@ impl LlmStreamInterceptor for JsModelFetchInterceptor {
             return next();
         };
         futures::stream::once(async move {
+            // The call holds the whole conversation, so the worker first says
+            // whether a listener wants the calls of this chat.
+            let question = json!({ "sessionId": options.session_id, "purpose": options.purpose });
+            let answer = bridge.invoke_model_fetch("wanted", question).await;
+            if answer.is_ok_and(|answer| answer["wanted"] == false) {
+                return next();
+            }
             let call = serde_json::to_value(&options).unwrap_or(Value::Null);
+            let signal = options.signal.clone();
+            drop(options);
             let scope = match begin_scope(&bridge, call).await {
                 Ok(scope) => scope,
                 Err(error) => return futures::stream::iter([Err(error)]).boxed(),
             };
             let reply = next();
             match scope {
-                Some((scope, true)) => through_listeners(scope, reply, options),
+                Some((scope, true)) => through_listeners(scope, reply, signal),
                 Some((scope, false)) => until_end(scope, reply),
                 None => reply,
             }
@@ -243,13 +252,17 @@ impl Drop for AbortOnDrop {
 }
 
 /// What the listeners make of `reply`.
-fn through_listeners(scope: Arc<ModelFetchScope>, reply: LlmStream, options: GenerateOptions) -> LlmStream {
+fn through_listeners(
+    scope: Arc<ModelFetchScope>,
+    reply: LlmStream,
+    signal: Option<tokio_util::sync::CancellationToken>,
+) -> LlmStream {
     // The provider works while the listeners read, on a task of its own.
     let (failed, mut failure) = tokio::sync::oneshot::channel();
     let feeding = scope.clone();
     let feed = tokio::spawn(MODEL_FETCH_SCOPE.scope(
         scope.clone(),
-        within_worker_service_call(feed_listeners(feeding, reply, options, failed)),
+        within_worker_service_call(feed_listeners(feeding, reply, signal, failed)),
     ));
     let feed = AbortOnDrop(feed);
     async_stream::stream! {
@@ -300,7 +313,7 @@ fn through_listeners(scope: Arc<ModelFetchScope>, reply: LlmStream, options: Gen
 async fn feed_listeners(
     scope: Arc<ModelFetchScope>,
     mut reply: LlmStream,
-    options: GenerateOptions,
+    signal: Option<tokio_util::sync::CancellationToken>,
     failed: tokio::sync::oneshot::Sender<(Value, LlmError)>,
 ) {
     let (sender, mut ready) = tokio::sync::mpsc::channel(FEED_BATCH);
@@ -321,7 +334,7 @@ async fn feed_listeners(
             for item in items.drain(..) {
                 let chunk = match &item {
                     Ok(chunk) => serde_json::to_value(chunk),
-                    Err(error) => serde_json::to_value(adapter_failure_chunk(error, &options.signal)),
+                    Err(error) => serde_json::to_value(adapter_failure_chunk(error, &signal)),
                 };
                 let chunk = chunk.unwrap_or(Value::Null);
                 if let Err(error) = item
@@ -350,7 +363,7 @@ mod tests {
     use crate::units::u085b::types::StreamChunk;
     use crate::units::u085c::runtime::{LlmAdapter, LlmRuntime, LlmServicePlugin};
     use async_trait::async_trait;
-    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+    use dsh_cordis::js_bridge::{EvalScope, JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     use dsh_cordis::{Plugin, Runtime};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -480,6 +493,37 @@ export function apply(ctx) {
 
         assert_eq!(first_text(&llm).await, "s-1");
         cordis.shutdown().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The timeline follows no subagents, so their conversations stay here.
+    #[tokio::test]
+    async fn the_worker_wants_a_call_only_for_a_listener_that_follows_its_chat() {
+        let dir = std::env::temp_dir().join(format!("dsh-model-wanted-{}", std::process::id()));
+        let lib = dir.join("dsh-timeline/lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        let plugin = "export function apply(ctx) { ctx.on('llm/stream', (options, next) => next()); }";
+        std::fs::write(lib.join("index.mjs"), plugin).unwrap();
+        std::fs::write(dir.join("other.mjs"), plugin).unwrap();
+        let bridge = NodeJsBridge::default();
+        let start = async |id: &str, file: std::path::PathBuf| {
+            let plugin = JsPluginSpec::new(id, file.to_string_lossy());
+            bridge.activate_plugin(&plugin, &EvalScope::new()).await.unwrap();
+        };
+        let wanted = async |chat: &str| {
+            let question = json!({ "sessionId": chat, "purpose": null });
+            bridge.invoke_model_fetch("wanted", question).await.unwrap()["wanted"] == true
+        };
+        assert!(!wanted("chat").await, "no worker runs");
+
+        start("timeline", lib.join("index.mjs")).await;
+        let child = json!({ "id": "child", "header": { "id": "child", "origin": "subagent" } });
+        bridge.push_event("agents/snapshot", json!([{ "id": "chat" }, child])).await;
+        assert!(wanted("chat").await);
+        assert!(!wanted("child").await);
+        start("other", dir.join("other.mjs")).await;
+        assert!(wanted("child").await, "another listener follows every chat");
+        bridge.shutdown().await.unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }
 

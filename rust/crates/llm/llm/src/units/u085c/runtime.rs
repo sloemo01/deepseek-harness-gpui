@@ -1419,6 +1419,9 @@ impl LlmRuntime {
         prepared: Option<PreparedDispatch>,
     ) -> LlmStream {
         let runtime = self.clone();
+        // The conversation is let go once the adapter has it: an answer can
+        // take minutes, and many chats can wait for one at the same time.
+        let signal = options.signal.clone();
         Box::pin(stream! {
             let setup: Result<(AdapterRegistrationEntry, LlmResolvedModelInfo, LlmCallConfig, DispatchFn), LlmError> = async {
                 let registration = match &prepared {
@@ -1458,20 +1461,20 @@ impl LlmRuntime {
             let (registration, model_info, resolved_config, dispatch) = match setup {
                 Ok(parts) => parts,
                 Err(error) => {
-                    yield Ok(adapter_failure_chunk(&error, &options.signal));
+                    yield Ok(adapter_failure_chunk(&error, &signal));
                     return;
                 }
             };
 
             let mut resolved_options = if call_config_equals(&options.call_config(), &resolved_config) {
-                options.clone()
+                options
             } else {
                 GenerateOptions {
                     reasoning_effort: resolved_config.reasoning_effort.clone(),
                     temperature: resolved_config.temperature,
                     max_tokens: resolved_config.max_tokens,
                     stop: resolved_config.stop.clone(),
-                    ..options.clone()
+                    ..options
                 }
             };
 
@@ -1505,16 +1508,17 @@ impl LlmRuntime {
             // A replacement keeps the replay state of the adapter it stands for.
             let adapter = runtime
                 .inner
-                .own_registration(&options.provider)
+                .own_registration(&resolved_options.provider)
                 .map_or(registration.adapter.clone(), |own| own.adapter);
             let (consumer_signal, consumer_cancellation) =
-                ConsumerCancellation::linked(options.signal.as_ref());
+                ConsumerCancellation::linked(signal.as_ref());
             let mut dispatch_options = runtime.for_adapter(&resolved_options, &adapter);
+            drop(resolved_options);
             dispatch_options.signal = Some(consumer_signal);
             let mut provider_stream = match catch_unwind(AssertUnwindSafe(|| dispatch(dispatch_options))) {
                 Ok(stream) => stream,
                 Err(panic) => {
-                    yield Ok(adapter_failure_chunk(&panic_failure(panic), &options.signal));
+                    yield Ok(adapter_failure_chunk(&panic_failure(panic), &signal));
                     return;
                 }
             };
@@ -1528,7 +1532,7 @@ impl LlmRuntime {
                     Ok(Some(item)) => item,
                     Ok(None) => break,
                     Err(panic) => {
-                        yield Ok(adapter_failure_chunk(&panic_failure(panic), &options.signal));
+                        yield Ok(adapter_failure_chunk(&panic_failure(panic), &signal));
                         return;
                     }
                 };
@@ -1539,7 +1543,7 @@ impl LlmRuntime {
                     }
                     (Ok(chunk), _) => yield Ok(chunk),
                     (Err(error), _) => {
-                        yield Ok(adapter_failure_chunk(&error, &options.signal));
+                        yield Ok(adapter_failure_chunk(&error, &signal));
                         return;
                     }
                 }

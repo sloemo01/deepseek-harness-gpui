@@ -29,7 +29,6 @@ pub(super) fn hook_facts(exec: &ToolRunContext) -> Value {
     let mut facts = call_facts(exec);
     if let (Some(agent), Some(map)) = (exec.agent.as_ref(), facts.as_object_mut()) {
         map.insert("agentId".into(), agent.id().as_str().into());
-        map.insert("requestHeader".into(), agent.request_header().into());
     }
     facts
 }

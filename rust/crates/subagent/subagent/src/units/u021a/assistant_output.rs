@@ -37,7 +37,7 @@ impl AssistantOutputFold {
             }
         }
         if event.kind == "assistant/message" || event.kind == "assistant/attempt" {
-            if let Some(stream_value) = event.data.get("stream")
+            if let Some(stream_value) = event.data.full().get("stream")
                 && let Ok(stream) =
                     serde_json::from_value::<Vec<AssistantStreamRecord>>(stream_value.clone())
             {

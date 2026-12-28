@@ -268,9 +268,12 @@ struct SubagentHost {
 type LeadElsewhere = Arc<dyn Fn(UserMessage) + Send + Sync>;
 
 /// A host that shows chats and unloads children that are done.
+#[async_trait]
 pub trait ChildResidency: Send + Sync {
     /// Whether a child without work has to stay loaded, as while its chat is open.
     fn keeps(&self, child: &Agent) -> bool;
+    /// Take what only a loaded child can tell. Its log is saved.
+    async fn unloading(&self, _child: &SessionId) {}
     fn unloaded(&self, child: &SessionId);
     /// Whether more subagents would slow the whole computer down.
     fn short_of_memory(&self) -> bool {
@@ -1119,6 +1122,7 @@ impl NativeSubagentService {
             eprintln!("[subagent] \"{id}\" stays loaded because it could not be saved: {error}");
             return false;
         }
+        residency.unloading(&id).await;
         let result = dsh_prelude::serde_json::to_value(record.result());
         let starts = self.start_lock.lock().await;
         if !self.may_unload(residency.as_ref(), record) {

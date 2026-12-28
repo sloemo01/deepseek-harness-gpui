@@ -465,9 +465,6 @@ struct SessionInner {
     header: SessionHeader,
     events: SharedSessionLog,
     surface_manager: SurfaceManager,
-    derived_messages: Vec<Value>,
-    derived_nodes: usize,
-    derived_generation: u64,
     tool_history_projection: ToolHistoryProjection,
     tool_history_seq: usize,
     first_live_seq: usize,
@@ -543,7 +540,7 @@ impl LiveSession {
         for event in &seed_events {
             validate_session_event_data(
                 &event.kind,
-                &event.data,
+                &event.data.full(),
                 &format!("seed {} at seq {}", event.kind, event.seq.get()),
             )
             .map_err(SessionRuntimeError::Validation)?;
@@ -568,9 +565,6 @@ impl LiveSession {
                 header,
                 events,
                 surface_manager,
-                derived_messages: Vec::new(),
-                derived_nodes: 0,
-                derived_generation: 0,
                 tool_history_projection,
                 tool_history_seq: event_count,
                 first_live_seq: event_count,
@@ -804,6 +798,8 @@ impl LiveSession {
                 let mut data = EventData::from(input.data.clone());
                 if input.kind == "request/header" {
                     data = data.shared();
+                } else {
+                    data = data.packed();
                 }
                 staged.push(EventEnvelope {
                     kind: input.kind.clone(),
@@ -849,20 +845,12 @@ impl LiveSession {
 
     pub fn derive_messages(&self) -> Result<Vec<Value>, SessionRuntimeError> {
         let mut guard = self.inner.write().expect("session lock poisoned");
-        let generation = guard
-            .surface_manager
-            .content_generation()
-            .map_err(SessionRuntimeError::Validation)?;
-        if generation != guard.derived_generation {
-            guard.derived_messages.clear();
-            guard.derived_nodes = 0;
-            guard.derived_generation = generation;
-        }
         let nodes = guard
             .surface_manager
             .nodes()
             .map_err(SessionRuntimeError::Validation)?;
-        for seq in nodes.iter().skip(guard.derived_nodes).copied() {
+        let mut messages = Vec::with_capacity(nodes.len());
+        for seq in nodes {
             let event = {
                 let events = guard.events.read().expect("session events lock poisoned");
                 events.get(seq.get() as usize).cloned()
@@ -873,16 +861,14 @@ impl LiveSession {
                     seq.get()
                 )));
             };
-            if let Some(message) = guard
-                .surface_manager
-                .derive_event_message(&event)
-                .map_err(SessionRuntimeError::Validation)?
-            {
-                guard.derived_messages.push(message);
-            }
+            messages.extend(
+                guard
+                    .surface_manager
+                    .derive_event_message(&event)
+                    .map_err(SessionRuntimeError::Validation)?,
+            );
         }
-        guard.derived_nodes = nodes.len();
-        Ok(guard.derived_messages.clone())
+        Ok(messages)
     }
 
     /// Generation of the committed model-visible surface, including replacements.

@@ -1950,6 +1950,7 @@ impl canonical_runtime::LlmAdapter for DeepSeekAdapter {
                     return;
                 }
             };
+            drop(options);
             let mut legacy_stream = match <DeepSeekAdapter as LlmAdapter>::stream(&adapter, legacy).await {
                 Ok(stream) => stream,
                 Err(error) => {

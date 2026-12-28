@@ -2733,6 +2733,8 @@ pub struct CanonicalToolResolver {
     registry: Arc<ToolRegistry>,
     bridge: Option<Arc<dyn JsBridge>>,
     mirror: Arc<JsSessionCursor>,
+    /// The worker generation that got the Host tools, and their fingerprint.
+    offered: Mutex<Option<(u64, u64)>>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     plan_mode: Option<Arc<PlanModeService>>,
 }
@@ -2794,10 +2796,18 @@ impl CanonicalToolResolver {
             registry,
             bridge: None,
             mirror: Arc::default(),
+            offered: Mutex::default(),
             preset_registry: None,
             plan_mode: None,
         }
     }
+}
+
+fn fingerprint(value: &dsh_prelude::serde_json::Value) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    value.to_string().hash(&mut hasher);
+    hasher.finish()
 }
 
 #[async_trait]
@@ -2832,22 +2842,26 @@ impl ToolResolver for CanonicalToolResolver {
                     .collect::<Vec<_>>(),
             )
             .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            // The worker keeps the list, which seldom changes between steps.
+            let offered = fingerprint(&native_tools);
             let mut retried = false;
             loop {
                 let generation = bridge.worker_generation();
+                let known = *self.offered.lock().expect("offered tools poisoned") == Some((generation, offered));
                 let (suffix, end) = self.mirror.tail(&self.agent, generation)?;
                 match bridge
                     .unavailable_agent_tools(
                         self.agent.id().as_str(),
                         routing_key,
                         selection.clone(),
-                        native_tools.clone(),
+                        if known { dsh_prelude::serde_json::Value::Null } else { native_tools.clone() },
                         suffix,
                     )
                     .await
                 {
                     Ok(tools) => {
                         unavailable = tools;
+                        *self.offered.lock().expect("offered tools poisoned") = Some((generation, offered));
                         self.mirror.sent(generation, end);
                         break;
                     }
@@ -3963,6 +3977,7 @@ mod tests {
             registry: registry.clone(),
             bridge: Some(bridge.clone()),
             mirror: Arc::default(),
+            offered: Default::default(),
             preset_registry: None,
             plan_mode: None,
         };
@@ -3983,6 +3998,15 @@ mod tests {
         let mut sent_names: Vec<_> = sent[0].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap().to_owned()).collect();
         sent_names.sort();
         assert_eq!(sent_names, ["hidden_tool", "kept_tool"]);
+
+        // A list the plugin side has is not sent again, and a changed one is.
+        let next = |step| resolver.resolve(StepPosition { turn: 1, step }, &route, &signal);
+        assert!(next(2).await.is_ok());
+        let late = registry.register(counting_tool("late_tool", Arc::default())).unwrap();
+        assert!(next(3).await.is_ok());
+        drop(late);
+        let lengths = bridge.sent.lock().unwrap().iter().map(|sent| sent.as_array().map(Vec::len)).collect::<Vec<_>>();
+        assert_eq!(lengths, [Some(2), None, Some(3)]);
 
         let offered: Vec<_> = step.definitions().iter().map(|tool| tool.name.clone()).collect();
         assert!(offered.contains(&"kept_tool".to_owned()), "{offered:?}");

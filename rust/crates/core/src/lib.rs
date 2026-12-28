@@ -173,6 +173,7 @@ pub mod ids {
     branded_id!(WorkspaceId);
 }
 
+mod event_data;
 pub mod events;
 pub mod seq_ranges;
 pub mod session_header;

@@ -10,13 +10,27 @@ struct Residency {
     keeps: AtomicBool,
     short: AtomicBool,
     unloaded: Mutex<Vec<String>>,
+    service: OnceLock<std::sync::Weak<NativeSubagentService>>,
+    /// Each child told of before it left, and whether it was still loaded.
+    unloading: Mutex<Vec<(String, bool)>>,
 }
 
 struct Shared(Arc<Residency>);
 
+#[async_trait]
 impl ChildResidency for Shared {
     fn keeps(&self, _child: &Agent) -> bool {
         self.0.keeps.load(Ordering::SeqCst)
+    }
+    async fn unloading(&self, child: &SessionId) {
+        let service = self
+            .0
+            .service
+            .get()
+            .and_then(std::sync::Weak::upgrade)
+            .unwrap();
+        let seen = (child.to_string(), loaded(&service, child.as_str()));
+        self.0.unloading.lock().unwrap().push(seen);
     }
     fn unloaded(&self, child: &SessionId) {
         self.0.unloaded.lock().unwrap().push(child.to_string());
@@ -41,6 +55,7 @@ async fn service(
 ) -> (Arc<NativeSubagentService>, Arc<Agent>, Arc<Residency>) {
     let (service, parent) = service_with_model(root, Arc::new(HoldModel)).await;
     let residency = Arc::<Residency>::default();
+    residency.service.set(Arc::downgrade(&service)).unwrap();
     service.bind_residency(Box::new(Shared(residency.clone())));
     (service, parent, residency)
 }
@@ -78,6 +93,7 @@ async fn a_finished_child_leaves_memory_and_a_message_brings_it_back() {
     let notice = settlement_notice(&parent).await;
     until(|| residency.unloaded.lock().unwrap().contains(&id)).await;
 
+    assert_eq!(*residency.unloading.lock().unwrap(), [(id.clone(), true)]);
     assert!(!loaded(&service, &id));
     until(|| child.upgrade().is_none()).await;
     assert!(

@@ -281,6 +281,8 @@ pub fn decode_event_line(raw: &[u8]) -> Result<EventEnvelope, SessionPersistence
         event.data = EventData::fitted(data);
         if event.kind == "request/header" {
             event.data = event.data.shared();
+        } else {
+            event.data = event.data.packed();
         }
     }
     Ok(event)

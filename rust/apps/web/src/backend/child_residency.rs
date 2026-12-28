@@ -6,15 +6,28 @@ use super::BrowserBackend;
 use dsh_boot_app_boot::units::u093a::subagent_service::ChildResidency;
 use dsh_core::ids::SessionId;
 use dsh_core_agent::Agent;
+use dsh_prelude::async_trait;
 use std::sync::{Arc, Weak};
 
 struct OpenChats(Weak<BrowserBackend>);
 
+#[async_trait]
 impl ChildResidency for OpenChats {
     fn keeps(&self, child: &Agent) -> bool {
         self.0.upgrade().is_none_or(|backend| {
             backend.chat_residency.followed(child.id().as_str()) || backend.holds_live_state(child)
         })
+    }
+
+    async fn unloading(&self, child: &SessionId) {
+        let Some(plugins) = self
+            .0
+            .upgrade()
+            .and_then(|backend| backend.plugin_projections.clone())
+        else {
+            return;
+        };
+        plugins.keep_closing([child.as_str()]).await;
     }
 
     fn unloaded(&self, child: &SessionId) {

@@ -321,6 +321,9 @@ impl JsHostServiceHandler for SessionPersistenceBridgeHandler {
         if service == "sessionPersistence/locate" {
             return Some(self.locate(params));
         }
+        if service == "sessions/requestHeader" {
+            return Some(self.request_header(params));
+        }
         if service == "sessions/toolHistory" {
             return Some(self.tool_history(params));
         }
@@ -474,6 +477,19 @@ impl SessionPersistenceBridgeHandler {
             from_json(params.get("defaults"), "defaults")?,
         );
         Ok(Value::Null)
+    }
+
+    /// Oracle `Session.requestHeader()`; null for a Session that is not live.
+    fn request_header(&self, params: &Value) -> Result<Value, String> {
+        let id = session_id(params)?;
+        let live = self
+            .services
+            .get::<dsh_core_session::units::u023a::SessionStore>("sessions")
+            .and_then(|store| store.get(&id));
+        match live {
+            Some(live) => to_json(&live.request_header().map_err(text)?),
+            None => Ok(Value::Null),
+        }
     }
 
     /// Oracle `Session.toolHistory()`; empty for a Session that is not live.
