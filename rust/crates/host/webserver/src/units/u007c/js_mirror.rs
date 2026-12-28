@@ -1969,6 +1969,80 @@ export function apply(ctx) {
         runtime.shutdown().await;
     }
 
+    /// An address that a plugin registers through one started on the root
+    /// context answers for as long as that one runs.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_route_of_a_plugin_on_the_root_outlives_the_one_that_started_it() {
+        let dir = temp_dir("root-route");
+        std::fs::write(
+            dir.join("root-route.mjs"),
+            r#"
+export const name = 'root-route-fixture';
+export const inject = ['connection'];
+export function apply(ctx) {
+  let shared;
+  const starter = ctx.plugin((inner) => {
+    shared = inner[Symbol.for('cordis.root')].plugin({
+      name: 'shared-route',
+      inject: ['connection'],
+      apply(owner) {
+        owner.effect(() => owner.get('connection').fetch.register({
+          path: '/api/shared/state',
+          methods: ['POST'],
+          requestBody: 'streaming',
+          async fetch(request) {
+            const said = await request.text();
+            if (said === 'end the starter') await starter.dispose();
+            if (said === 'end') setTimeout(() => { void shared.dispose(); }, 0);
+            return new Response(`heard ${said}, starter ${starter.state}`);
+          },
+        }));
+      },
+    });
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let _auth_seat = server.on_authorize(Arc::new(|_request: &WebAuthRequest, _policy| {
+            Some(crate::units::u007c::server::WebAdmission::allow(Some(
+                WebPeer {
+                    id: "owner-fixture".into(),
+                    signal: tokio_util::sync::CancellationToken::new(),
+                    principal_kind: Some("owner".into()),
+                },
+            )))
+        }));
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        runtime.mount(&MirrorProvider { server: server.clone(), mirror }).await.unwrap();
+        let spec = JsPluginSpec::new("root-route-fixture", "./root-route.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+        let named = async |wanted: bool| {
+            for _ in 0..100 {
+                if server.has_named_route("/api/shared/state") == wanted {
+                    return true;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            false
+        };
+        let ask = async |body: &'static [u8]| server.serve_http(read("POST", "http://x/api/shared/state", body)).await;
+
+        assert!(named(true).await, "the address is registered");
+        assert_eq!(ask(b"one").await.body, b"heard one, starter 2".to_vec());
+        assert_eq!(ask(b"end the starter").await.status, 200);
+        let after = ask(b"two").await;
+        assert_eq!((after.status, after.body), (200, b"heard two, starter 4".to_vec()));
+        ask(b"end").await;
+        assert!(named(false).await, "the address ends with its plugin");
+        runtime.shutdown().await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn connection_rpc_handle_answers_client_request_envelopes() {
         let dir = temp_dir("connection-rpc");

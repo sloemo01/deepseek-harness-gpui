@@ -5451,6 +5451,15 @@ function valueServicePresent(name, scopeServices) {
     && scopeServices !== undefined && Object.hasOwn(scopeServices, name);
 }
 
+// They come with every scope, as a new copy. In the original all plugins get the
+// same object, and some compare it or use it as the key of a WeakMap.
+const valueServices = new Map();
+function sharedValueService(name, value) {
+  const key = `${name} ${JSON.stringify(value)}`;
+  if (!valueServices.has(key)) valueServices.set(key, value);
+  return valueServices.get(key);
+}
+
 function servicePresent(name, scopeServices, serviceNames, ctx) {
   // Injection is a live-service dependency, not topology knowledge. Native
   // service names cross in serviceNames so `!!js` feature tests can observe
@@ -13426,6 +13435,41 @@ function interceptCordisContext(ctx, name, config) {
 // the worker ends, as in the original.
 const ROOT_SERVICE_OWNER = 'cordis-root';
 let workerRootContext = null;
+// How the plugins outside an agent preset look a service up and start a plugin.
+// Each of them hands this over as it starts, for the root context to use.
+let rootLookup;
+let startOnRoot;
+
+// A plugin started on the root context runs until its own fiber is disposed,
+// whatever becomes of the plugin that started it. No report of a start carries
+// its registrations, so the Host is told of each one by itself. `row` only names
+// the plugin whose code runs, for an error that nothing catches.
+function rootFrame(starter) {
+  const row = starter?.rowActivation ?? starter;
+  const frame = {
+    activationId: ROOT_SERVICE_OWNER,
+    onRoot: true,
+    active: true,
+    committed: true,
+    row: row?.row,
+    moduleUrl: row?.moduleUrl,
+    packageDir: row?.packageDir,
+    fiber: getWorkerRootContext().fiber,
+    children: [],
+    disposers: [],
+    logs: [],
+    ...Object.fromEntries(HOST_CAPTURES.map((kind) => [kind, []])),
+    // It is part of no recorded start, so nothing it does counts against one.
+    guardOwner: { committed: false },
+  };
+  frame.logs.push = (entry) => {
+    writeErr(entry.message);
+    return 0;
+  };
+  followRegistrations(frame);
+  return frame;
+}
+
 function getWorkerRootContext() {
   if (workerRootContext) return workerRootContext;
   const root = Object.create(null);
@@ -13446,7 +13490,19 @@ function getWorkerRootContext() {
     registry: undefined,
     baseUrl: '',
     get(name) {
-      return lookupScopedService(root, earlierServiceName(name));
+      name = earlierServiceName(name);
+      const ctx = this ?? root;
+      const scoped = lookupScopedService(ctx, name);
+      const value = scoped !== undefined || hasIsolationBoundary(ctx, name) ? scoped : rootLookup?.(name);
+      return ctx === root ? value : traceServiceForCaller(ctx, value);
+    },
+    plugin(plugin, config) {
+      noteGuardViolation('ctx.plugin');
+      if (startOnRoot === undefined) throw new Error('the root context starts no plugin before the first one of the profile');
+      return startOnRoot(this, plugin, config);
+    },
+    inject(deps, callback) {
+      return this.plugin({ inject: deps, apply: callback, name: callback.name });
     },
     extend(meta) { return extendCordisContext(this, meta); },
     isolate(name, label) { return isolateCordisContext(this, name, label); },
@@ -15672,6 +15728,9 @@ function makeContextView(scope, effectiveEnv, moduleUrl) {
   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
   const launchFacts = { dshHomePath, dshPath, launchEnvironment: makeLaunchEnvironment(effectiveEnv) };
   const services = Object.assign(Object.create(null), scope?.services ?? {});
+  for (const name of ['webStartup', 'profileContext']) {
+    if (Object.hasOwn(services, name)) services[name] = sharedValueService(name, services[name]);
+  }
   const serviceNames = new Set(scope?.serviceNames ?? []);
   if (Object.keys(scope?.isolationRealms ?? {}).length === 0) {
     for (const name of serviceNames) {
@@ -16554,363 +16613,7 @@ async function handleActivate(params) {
     plugin(nestedPlugin, config) {
       noteGuardViolation('ctx.plugin');
       if (!activation.active) throw inactiveEffect();
-      // Oracle Fiber nesting derives the child context from the object plugin()
-      // was invoked on: an isolated or extended receiver confines the child's
-      // provides and lookups to its own boundary instead of the activation root.
-      const invokingCtx = this;
-      const callback = typeof nestedPlugin === 'function'
-        ? nestedPlugin
-        : nestedPlugin && typeof nestedPlugin.apply === 'function'
-          ? nestedPlugin.apply
-          : undefined;
-      if (!callback) {
-        throw new Error(`invalid plugin, expect function or object with an "apply" method, received ${typeof nestedPlugin}`);
-      }
-      const schema = nestedPlugin?.Config;
-      const validateConfig = async (candidate) => {
-        if (!schema) return candidate;
-        if (typeof schema.parse === 'function') return schema.parse(candidate ?? {});
-        const validate = schema['~standard']?.validate;
-        if (typeof validate !== 'function') return candidate;
-        const validation = await validate(candidate ?? {});
-        if (validation?.issues) {
-          const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
-          const error = new TypeError(`invalid config: ${issues}`);
-          error.issues = validation.issues;
-          throw error;
-        }
-        return validation && 'value' in validation ? validation.value : candidate;
-      };
-
-      const childActivation = {
-        rowActivation: activation.rowActivation ?? activation,
-        commandScope: activation.commandScope,
-        active: true,
-        disposers: [],
-        logs: activation.logs,
-        toolCaptures: activation.toolCaptures,
-        commandCaptures: activation.commandCaptures,
-        promptSectionCaptures: activation.promptSectionCaptures,
-        webRouteCaptures: activation.webRouteCaptures,
-        webIndexTapCaptures: activation.webIndexTapCaptures,
-        webUpgradeCaptures: activation.webUpgradeCaptures,
-        llmAdapterCaptures: activation.llmAdapterCaptures,
-        llmDirectoryCaptures: activation.llmDirectoryCaptures,
-        agentPresetCaptures: activation.agentPresetCaptures,
-      };
-      // A nested fiber belongs to the owner's activation frame: while the
-      // owner is uncommitted the child's captures travel inside the same
-      // frame, and once the owner commits the child's registrations commit
-      // live exactly like the owner's own post-commit registrations. The
-      // commit flag therefore delegates to the owner; without it every nested
-      // capture takes the frame path forever (silently dropped once the frame
-      // has been reported) and every nested disposal skips the native
-      // topology disposal, orphaning the mirrored route so later invocations
-      // fail with "unknown web route callback".
-      Object.defineProperty(childActivation, 'committed', {
-        get: () => activation.committed,
-      });
-      // Guard violations of a nested fiber belong to the owning row.
-      childActivation.guardOwner = activation.guardOwner ?? activation;
-      const childPendingEffects = [];
-      const childLogger = createLoggerService({
-        fallbackName: () => resolveFiberDisplayName(childFiber, nestedPlugin?.name ?? resolvedName),
-        fiberRef: () => childFiber,
-        interceptRef: () => childBase[CORDIS_INTERCEPT_SYMBOL],
-        isActive: () => childActivation.active,
-        registerEffect: (fn) => childDisposerRegister(fn),
-        capture: (entry) => pushBounded(activation.logs, entry, LOGGER_BUFFER_LIMIT),
-      });
-      const childDisposerRegister = (fn) => {
-        if (typeof fn !== 'function') return () => false;
-        if (!childActivation.active) {
-          Promise.resolve().then(() => fn()).catch(() => {});
-          return () => false;
-        }
-        childActivation.disposers.push(fn);
-        let registered = true;
-        return () => {
-          if (!registered) return false;
-          registered = false;
-          const index = childActivation.disposers.indexOf(fn);
-          if (index < 0) return false;
-          childActivation.disposers.splice(index, 1);
-          return true;
-        };
-      };
-      const collectChildEffect = async (result, collect = childDisposerRegister) => {
-        const resolved = await result;
-        if (typeof resolved === 'function') collect(resolved);
-        else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
-          for (const item of resolved) if (typeof item === 'function') collect(item);
-        } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
-          for await (const item of resolved) if (typeof item === 'function') collect(item);
-        }
-      };
-      const childBase = Object.create(invokingCtx);
-      childBase.logger = childLogger;
-      childBase.provide = function (key, value, check) {
-        noteGuardViolation('ctx.provide');
-        if (!childActivation.active) throw inactiveEffect();
-        if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
-        key = earlierServiceName(key);
-        if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
-        if (contextProps[key] && contextProps[key].type !== 'service') {
-          throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
-        }
-        contextProps[key] = { type: 'service' };
-        // Isolated or extended receivers publish through their own chain, so
-        // child.isolate(name).provide(name) confines exactly like the oracle.
-        const receiver = this !== undefined && this !== childBase ? this : childProxy;
-        const unpublishScope = publishScopedService(receiver, key, value, activationId);
-        const capture = shouldCaptureService(receiver, key, unpublishScope.scoped);
-        if (capture) providedServices[key] = sanitizeJson(value);
-        let unpublished = false;
-        const unpublish = () => {
-          if (unpublished) return false;
-          unpublished = true;
-          if (capture) delete providedServices[key];
-          return unpublishScope();
-        };
-        childDisposerRegister(unpublish);
-        firePendingInjects();
-        workerEvents.emit(childProxy, 'internal/service', key, value);
-        return unpublish;
-      };
-      childBase.effect = function (effectCallback, label = 'anonymous') {
-        if (!childActivation.active) throw inactiveEffect();
-        const owner = injectionEffects.get(this?.fiber);
-        if (owner) this.fiber.assertActive();
-        const produced = [];
-        let disposed = false;
-        let disposalTask;
-        const collect = (fn) => {
-          if (typeof fn !== 'function') return;
-          if (disposed) {
-            Promise.resolve().then(() => fn()).catch(() => {});
-            return;
-          }
-          const remove = (owner ?? childDisposerRegister)(fn);
-          produced.push({ fn, remove });
-        };
-        const result = effectCallback();
-        if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
-          childPendingEffects.push(collectChildEffect(result, collect));
-        } else if (typeof result === 'function') {
-          collect(result);
-        } else if (result && typeof result[Symbol.iterator] === 'function') {
-          for (const item of result) collect(item);
-        } else if (result !== undefined && result !== null) {
-          throw new TypeError('Invalid effect');
-        }
-        const dispose = () => {
-          if (disposed) return disposalTask;
-          disposed = true;
-          disposalTask = (async () => {
-            for (const item of produced.splice(0).reverse()) {
-              if (item.remove()) await item.fn();
-            }
-          })();
-          return disposalTask;
-        };
-        dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
-        return dispose;
-      };
-      childBase.on = (event, listener, options) => {
-        if (!childActivation.active) throw inactiveEffect();
-        if (event === 'dispose' && typeof listener === 'function') {
-          childDisposerRegister(listener);
-          return () => false;
-        }
-        noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
-        const normalized = normalizeListenerOptions(options);
-        const listenerRecord = recordListenerRegistration(activation, event, normalized, onceDelegationActive, 'nested');
-        const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
-        if (replacement) return replacement;
-        const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
-        const unsubscribe = () => {
-          if (listenerRecord) listenerRecord.disposed = true;
-          return innerUnsubscribe();
-        };
-        childDisposerRegister(unsubscribe);
-        return unsubscribe;
-      };
-      childBase.once = (event, listener, options) => {
-        noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
-        let dispose = () => false;
-        onceDelegationActive = true;
-        try {
-          dispose = childBase.on(event, function (...args) {
-            dispose();
-            return listener.apply(this, args);
-          }, options);
-        } finally {
-          onceDelegationActive = false;
-        }
-        return dispose;
-      };
-      childBase.inject = function (deps, injectCallback) {
-        noteGuardViolation('ctx.inject');
-        if (!childActivation.active) throw inactiveEffect();
-        const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
-        const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: this ?? childProxy, scopeServices: services, serviceNames };
-        const fiber = makeInjectionFiber(pending, childDisposerRegister);
-        if (list.every((dep) => servicePresent(dep, services, serviceNames, this ?? childProxy))) {
-          scheduleInjectCallback(pending);
-        } else {
-          pendingInjects.push(pending);
-        }
-        return fiber;
-      };
-      const childFiber = {
-        uid: nextLoaderFiberUid++,
-        state: FIBER_STATE.PENDING,
-        runtime: {
-          name: nestedPlugin?.name === 'apply' ? undefined : nestedPlugin?.name,
-          Config: schema,
-          callback: nestedPlugin,
-        },
-        config,
-        rawConfig: config,
-        parent: { fiber: invokingCtx?.fiber ?? pluginCtx.fiber },
-        entry: pluginCtx.fiber?.entry,
-        inject: Object.create(null),
-        assertActive: assertBridgeFiberActive,
-        async await() { return childReady; },
-        async dispose() { await disposeChild(); },
-      };
-      childBase.fiber = giveFiberWork(childFiber);
-      childActivation.fiber = childFiber;
-      const unregisterChildRuntime = registerRuntimeFiber(nestedPlugin, childFiber);
-      const childProxy = new Proxy(childBase, {
-        get(target, prop, receiver) {
-          if (prop === 'reflect') return makeBoundReflectFacade(receiver);
-          if (typeof prop === 'string' && Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
-          if (typeof prop === 'string') {
-            const def = contextProps[prop];
-            if (def?.type === 'accessor') {
-              return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
-            }
-            const scoped = lookupScopedService(receiver, prop);
-            if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) {
-              return traceServiceForCaller(receiver, serviceForCaller(receiver, prop, scoped));
-            }
-            if (serviceRegistry[prop] !== undefined) return traceServiceForCaller(receiver, serviceRegistry[prop]);
-          }
-          return Reflect.get(target, prop, receiver);
-        },
-        set(target, prop, value, receiver) {
-          if (typeof prop === 'string') {
-            const def = contextProps[prop];
-            if (def?.type === 'accessor') {
-              if (!def.set) return false;
-              return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
-            }
-            if (def?.type === 'service') return writeServiceValue(receiver, prop, value, activationId);
-          }
-          return Reflect.set(target, prop, value, receiver);
-        },
-        has(target, prop) {
-          if (prop in target) return true;
-          if (typeof prop === 'string' && contextProps[prop]) return true;
-          return typeof prop === 'string' && lookupScopedService(target, prop) !== undefined;
-        },
-      });
-      childFiber.ctx = childProxy;
-      bridgeRuntimeObjects.add(childBase).add(childProxy);
-      let childDisposed = false;
-      var disposeChild = async () => {
-        if (childDisposed) return;
-        childDisposed = true;
-        childActivation.active = false;
-        childFiber.state = FIBER_STATE.DISPOSED;
-        childFiber.uid = null;
-        unregisterChildRuntime?.();
-        await runDisposers(childActivation);
-        const index = activation.children.indexOf(disposeChild);
-        if (index >= 0) activation.children.splice(index, 1);
-      };
-      if (!Array.isArray(activation.children)) activation.children = [];
-      activation.children.push(disposeChild);
-
-      const childReady = (async () => activationContext.run(childActivation, async () => {
-        try {
-          childFiber.state = FIBER_STATE.LOADING;
-          const resolvedConfig = await validateConfig(config);
-          childFiber.effectiveConfig = resolvedConfig;
-          const injected = waitForNestedInjections(
-            requiredInjectNames(nestedPlugin?.inject),
-            childProxy,
-            services,
-            serviceNames,
-            childDisposerRegister,
-          );
-          if (injected !== undefined) {
-            // A pending fiber settles for its creator at once and applies in
-            // the background when its injections appear, so a creator that
-            // awaits plugin() never blocks on a service that is not live.
-            childFiber.state = FIBER_STATE.PENDING;
-            injected.then((live) => {
-              if (!live || childDisposed) return;
-              activationContext.run(childActivation, () => applyNested(resolvedConfig)).catch((error) => {
-                activation.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
-              });
-            });
-            return childFiber;
-          }
-          return await applyNested(resolvedConfig);
-        } catch (error) {
-          childFiber.state = FIBER_STATE.FAILED;
-          await disposeChild();
-          throw error;
-        }
-      }))();
-      async function applyNested(resolvedConfig) {
-        try {
-          childFiber.state = FIBER_STATE.LOADING;
-          // Same sync-phase bracketing as the row apply: the validateConfig
-          // await above guarantees this window never overlaps the parent's
-          // own synchronous phase, so sharing the flag is safe.
-          activation.applySyncPhase = true;
-          let started;
-          try {
-            started = collectStart(startCallback(callback, childProxy, resolvedConfig), childDisposerRegister);
-          } finally {
-            // A throwing nested apply must not leak the phase into the
-            // parent's later continuations.
-            activation.applySyncPhase = false;
-          }
-          await started;
-          if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
-          childFiber.state = FIBER_STATE.ACTIVE;
-          return childFiber;
-        } catch (error) {
-          childFiber.state = FIBER_STATE.FAILED;
-          await disposeChild();
-          throw error;
-        }
-      }
-      // cordis reports abandoned fiber failures through the runtime instead of
-      // crashing the process. Keep the returned thenable rejecting for callers
-      // that observe it, but mark one copy handled and retain diagnostics.
-      childReady.catch((error) => {
-        activation.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
-      });
-      childFiber.await = async () => childReady;
-      const startAgain = async (nextConfig) => {
-        childFiber.assertActive();
-        await disposeChild();
-        const next = Object.getPrototypeOf(invokingCtx.plugin(nestedPlugin, nextConfig));
-        showNextRun(childFiber, next);
-        await next.await();
-      };
-      childFiber.restart = () => startAgain(childFiber.config);
-      childFiber.update = (nextConfig) => startAgain(nextConfig);
-      const wrapped = Object.create(childFiber);
-      wrapped.then = (onFulfilled, onRejected) => childReady.then(onFulfilled, onRejected);
-      wrapped.catch = (onRejected) => childReady.catch(onRejected);
-      wrapped.finally = (onFinally) => childReady.finally(onFinally);
-      return wrapped;
+      return startPlugin(this, nestedPlugin, config, activation, activation);
     },
     on(event, listener, options) {
       if (!activation.active) throw inactiveEffect();
@@ -17095,19 +16798,19 @@ async function handleActivate(params) {
   // isolation chain. The bridge keeps one shared reflect object on the
   // activation root; the facade rebinds the scope-sensitive verbs to the
   // accessing receiver instead.
-  const makeBoundReflectFacade = (receiver) => {
+  const makeBoundReflectFacade = (receiver, owner = activationId) => {
     const facade = Object.create(pluginCtx.reflect);
     facade.provide = (key, instance, check) => receiver.provide(key, instance, check);
     facade.get = (name, strict = true) => {
       const value = receiver.get(name);
       if (!strict || value === undefined) return value;
-      const owner = serviceOwnerInScope(receiver, name);
-      if (owner === 'cordis-core' || owner === 'bridge-projection') return value;
-      const ownerActivation = typeof owner === 'string' ? activations.get(owner) : undefined;
+      const provider = serviceOwnerInScope(receiver, name);
+      if (provider === 'cordis-core' || provider === 'bridge-projection') return value;
+      const ownerActivation = typeof provider === 'string' ? activations.get(provider) : undefined;
       return ownerActivation && !ownerActivation.active ? undefined : value;
     };
     facade._getImpl = (name, strict = true) => serviceImplInScope(receiver, name, facade.get(name, strict));
-    facade.set = (name, value) => writeServiceValue(receiver, name, value, activationId);
+    facade.set = (name, value) => writeServiceValue(receiver, name, value, owner);
     facade.notify = (names, filter) => {
       firePendingInjects();
       for (const name of names) {
@@ -17118,6 +16821,384 @@ async function handleActivate(params) {
     };
     return facade;
   };
+
+  // Every `plugin()` call. `frame` is the activation whose report carries what
+  // the new plugin registers, `parent` the one that disposes it.
+  const startPlugin = (invokingCtx, nestedPlugin, config, frame, parent) => {
+    // Oracle Fiber nesting derives the child context from the object plugin()
+    // was invoked on: an isolated or extended receiver confines the child's
+    // provides and lookups to its own boundary instead of the activation root.
+    const callback = typeof nestedPlugin === 'function'
+      ? nestedPlugin
+      : nestedPlugin && typeof nestedPlugin.apply === 'function'
+        ? nestedPlugin.apply
+        : undefined;
+    if (!callback) {
+      throw new Error(`invalid plugin, expect function or object with an "apply" method, received ${typeof nestedPlugin}`);
+    }
+    const schema = nestedPlugin?.Config;
+    const validateConfig = async (candidate) => {
+      if (!schema) return candidate;
+      if (typeof schema.parse === 'function') return schema.parse(candidate ?? {});
+      const validate = schema['~standard']?.validate;
+      if (typeof validate !== 'function') return candidate;
+      const validation = await validate(candidate ?? {});
+      if (validation?.issues) {
+        const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+        const error = new TypeError(`invalid config: ${issues}`);
+        error.issues = validation.issues;
+        throw error;
+      }
+      return validation && 'value' in validation ? validation.value : candidate;
+    };
+
+    const childActivation = {
+      rowActivation: frame.rowActivation ?? frame,
+      commandScope: frame.commandScope,
+      active: true,
+      disposers: [],
+      logs: frame.logs,
+      toolCaptures: frame.toolCaptures,
+      commandCaptures: frame.commandCaptures,
+      promptSectionCaptures: frame.promptSectionCaptures,
+      webRouteCaptures: frame.webRouteCaptures,
+      webIndexTapCaptures: frame.webIndexTapCaptures,
+      webUpgradeCaptures: frame.webUpgradeCaptures,
+      llmAdapterCaptures: frame.llmAdapterCaptures,
+      llmDirectoryCaptures: frame.llmDirectoryCaptures,
+      agentPresetCaptures: frame.agentPresetCaptures,
+    };
+    // A nested fiber belongs to the owner's activation frame: while the
+    // owner is uncommitted the child's captures travel inside the same
+    // frame, and once the owner commits the child's registrations commit
+    // live exactly like the owner's own post-commit registrations. The
+    // commit flag therefore delegates to the owner; without it every nested
+    // capture takes the frame path forever (silently dropped once the frame
+    // has been reported) and every nested disposal skips the native
+    // topology disposal, orphaning the mirrored route so later invocations
+    // fail with "unknown web route callback".
+    Object.defineProperty(childActivation, 'committed', {
+      get: () => frame.committed,
+    });
+    // Guard violations of a nested fiber belong to the owning row.
+    childActivation.guardOwner = frame.guardOwner ?? frame;
+    const childPendingEffects = [];
+    const childLogger = createLoggerService({
+      fallbackName: () => resolveFiberDisplayName(childFiber, nestedPlugin?.name ?? resolvedName),
+      fiberRef: () => childFiber,
+      interceptRef: () => childBase[CORDIS_INTERCEPT_SYMBOL],
+      isActive: () => childActivation.active,
+      registerEffect: (fn) => childDisposerRegister(fn),
+      capture: (entry) => pushBounded(frame.logs, entry, LOGGER_BUFFER_LIMIT),
+    });
+    const childDisposerRegister = (fn) => {
+      if (typeof fn !== 'function') return () => false;
+      if (!childActivation.active) {
+        Promise.resolve().then(() => fn()).catch(() => {});
+        return () => false;
+      }
+      childActivation.disposers.push(fn);
+      let registered = true;
+      return () => {
+        if (!registered) return false;
+        registered = false;
+        const index = childActivation.disposers.indexOf(fn);
+        if (index < 0) return false;
+        childActivation.disposers.splice(index, 1);
+        return true;
+      };
+    };
+    const collectChildEffect = async (result, collect = childDisposerRegister) => {
+      const resolved = await result;
+      if (typeof resolved === 'function') collect(resolved);
+      else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
+        for (const item of resolved) if (typeof item === 'function') collect(item);
+      } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
+        for await (const item of resolved) if (typeof item === 'function') collect(item);
+      }
+    };
+    const childBase = Object.create(invokingCtx);
+    childBase.logger = childLogger;
+    childBase.provide = function (key, value, check) {
+      noteGuardViolation('ctx.provide');
+      if (!childActivation.active) throw inactiveEffect();
+      if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
+      key = earlierServiceName(key);
+      if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
+      if (contextProps[key] && contextProps[key].type !== 'service') {
+        throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
+      }
+      contextProps[key] = { type: 'service' };
+      // Isolated or extended receivers publish through their own chain, so
+      // child.isolate(name).provide(name) confines exactly like the oracle.
+      const receiver = this !== undefined && this !== childBase ? this : childProxy;
+      const unpublishScope = publishScopedService(receiver, key, value, frame.activationId);
+      const capture = !frame.onRoot && shouldCaptureService(receiver, key, unpublishScope.scoped);
+      if (capture) providedServices[key] = sanitizeJson(value);
+      let unpublished = false;
+      const unpublish = () => {
+        if (unpublished) return false;
+        unpublished = true;
+        if (capture) delete providedServices[key];
+        return unpublishScope();
+      };
+      childDisposerRegister(unpublish);
+      firePendingInjects();
+      workerEvents.emit(childProxy, 'internal/service', key, value);
+      return unpublish;
+    };
+    childBase.plugin = function (plugin, pluginConfig) {
+      noteGuardViolation('ctx.plugin');
+      if (!childActivation.active) throw inactiveEffect();
+      return startPlugin(this, plugin, pluginConfig, frame, childActivation);
+    };
+    childBase.effect = function (effectCallback, label = 'anonymous') {
+      if (!childActivation.active) throw inactiveEffect();
+      const owner = injectionEffects.get(this?.fiber);
+      if (owner) this.fiber.assertActive();
+      const produced = [];
+      let disposed = false;
+      let disposalTask;
+      const collect = (fn) => {
+        if (typeof fn !== 'function') return;
+        if (disposed) {
+          Promise.resolve().then(() => fn()).catch(() => {});
+          return;
+        }
+        const remove = (owner ?? childDisposerRegister)(fn);
+        produced.push({ fn, remove });
+      };
+      const result = effectCallback();
+      if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
+        childPendingEffects.push(collectChildEffect(result, collect));
+      } else if (typeof result === 'function') {
+        collect(result);
+      } else if (result && typeof result[Symbol.iterator] === 'function') {
+        for (const item of result) collect(item);
+      } else if (result !== undefined && result !== null) {
+        throw new TypeError('Invalid effect');
+      }
+      const dispose = () => {
+        if (disposed) return disposalTask;
+        disposed = true;
+        disposalTask = (async () => {
+          for (const item of produced.splice(0).reverse()) {
+            if (item.remove()) await item.fn();
+          }
+        })();
+        return disposalTask;
+      };
+      dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
+      return dispose;
+    };
+    childBase.on = (event, listener, options) => {
+      if (!childActivation.active) throw inactiveEffect();
+      if (event === 'dispose' && typeof listener === 'function') {
+        childDisposerRegister(listener);
+        return () => false;
+      }
+      noteGuardViolation(`ctx.on:${typeof event === 'string' ? event : String(event)}`);
+      const normalized = normalizeListenerOptions(options);
+      const listenerRecord = recordListenerRegistration(frame, event, normalized, onceDelegationActive, 'nested');
+      const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
+      if (replacement) return replacement;
+      const innerUnsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
+      const unsubscribe = () => {
+        if (listenerRecord) listenerRecord.disposed = true;
+        return innerUnsubscribe();
+      };
+      childDisposerRegister(unsubscribe);
+      return unsubscribe;
+    };
+    childBase.once = (event, listener, options) => {
+      noteGuardViolation(`ctx.once:${typeof event === 'string' ? event : String(event)}`);
+      let dispose = () => false;
+      onceDelegationActive = true;
+      try {
+        dispose = childBase.on(event, function (...args) {
+          dispose();
+          return listener.apply(this, args);
+        }, options);
+      } finally {
+        onceDelegationActive = false;
+      }
+      return dispose;
+    };
+    childBase.inject = function (deps, injectCallback) {
+      noteGuardViolation('ctx.inject');
+      if (!childActivation.active) throw inactiveEffect();
+      const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+      const pending = { deps: list, callback: injectCallback, activationId: frame.activationId, activation: childActivation, ctx: this ?? childProxy, scopeServices: services, serviceNames };
+      const fiber = makeInjectionFiber(pending, childDisposerRegister);
+      if (list.every((dep) => servicePresent(dep, services, serviceNames, this ?? childProxy))) {
+        scheduleInjectCallback(pending);
+      } else {
+        pendingInjects.push(pending);
+      }
+      return fiber;
+    };
+    const childFiber = {
+      uid: nextLoaderFiberUid++,
+      state: FIBER_STATE.PENDING,
+      runtime: {
+        name: nestedPlugin?.name === 'apply' ? undefined : nestedPlugin?.name,
+        Config: schema,
+        callback: nestedPlugin,
+      },
+      config,
+      rawConfig: config,
+      parent: { fiber: invokingCtx?.fiber ?? frame.fiber },
+      entry: frame.fiber?.entry,
+      inject: Object.create(null),
+      assertActive: assertBridgeFiberActive,
+      async await() { return childReady; },
+      async dispose() { await disposeChild(); },
+    };
+    childBase.fiber = giveFiberWork(childFiber);
+    childActivation.fiber = childFiber;
+    const unregisterChildRuntime = registerRuntimeFiber(nestedPlugin, childFiber);
+    const childProxy = new Proxy(childBase, {
+      get(target, prop, receiver) {
+        if (prop === 'reflect') return makeBoundReflectFacade(receiver, frame.activationId);
+        if (typeof prop === 'string' && Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+        if (typeof prop === 'string') {
+          const def = contextProps[prop];
+          if (def?.type === 'accessor') {
+            return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
+          }
+          const scoped = lookupScopedService(receiver, prop);
+          if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) {
+            return traceServiceForCaller(receiver, serviceForCaller(receiver, prop, scoped));
+          }
+          if (serviceRegistry[prop] !== undefined) return traceServiceForCaller(receiver, serviceRegistry[prop]);
+          if (frame.onRoot && !Reflect.has(target, prop)) {
+            const resolved = target.get.call(receiver, prop);
+            if (resolved === undefined) throw new Error(`cannot get property "${prop}" without inject`);
+            return resolved;
+          }
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+      set(target, prop, value, receiver) {
+        if (typeof prop === 'string') {
+          const def = contextProps[prop];
+          if (def?.type === 'accessor') {
+            if (!def.set) return false;
+            return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
+          }
+          if (def?.type === 'service') return writeServiceValue(receiver, prop, value, frame.activationId);
+        }
+        return Reflect.set(target, prop, value, receiver);
+      },
+      has(target, prop) {
+        if (prop in target) return true;
+        if (typeof prop === 'string' && contextProps[prop]) return true;
+        return typeof prop === 'string' && lookupScopedService(target, prop) !== undefined;
+      },
+    });
+    childFiber.ctx = childProxy;
+    bridgeRuntimeObjects.add(childBase).add(childProxy);
+    let childDisposed = false;
+    var disposeChild = async () => {
+      if (childDisposed) return;
+      childDisposed = true;
+      childActivation.active = false;
+      childFiber.state = FIBER_STATE.DISPOSED;
+      childFiber.uid = null;
+      unregisterChildRuntime?.();
+      await runDisposers(childActivation);
+      const index = parent.children.indexOf(disposeChild);
+      if (index >= 0) parent.children.splice(index, 1);
+    };
+    if (!Array.isArray(parent.children)) parent.children = [];
+    parent.children.push(disposeChild);
+
+    const childReady = (async () => activationContext.run(childActivation, async () => {
+      try {
+        childFiber.state = FIBER_STATE.LOADING;
+        const resolvedConfig = await validateConfig(config);
+        childFiber.effectiveConfig = resolvedConfig;
+        const injected = waitForNestedInjections(
+          requiredInjectNames(nestedPlugin?.inject),
+          childProxy,
+          services,
+          serviceNames,
+          childDisposerRegister,
+        );
+        if (injected !== undefined) {
+          // A pending fiber settles for its creator at once and applies in
+          // the background when its injections appear, so a creator that
+          // awaits plugin() never blocks on a service that is not live.
+          childFiber.state = FIBER_STATE.PENDING;
+          injected.then((live) => {
+            if (!live || childDisposed) return;
+            activationContext.run(childActivation, () => applyNested(resolvedConfig)).catch((error) => {
+              frame.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
+            });
+          });
+          return childFiber;
+        }
+        return await applyNested(resolvedConfig);
+      } catch (error) {
+        childFiber.state = FIBER_STATE.FAILED;
+        await disposeChild();
+        throw error;
+      }
+    }))();
+    async function applyNested(resolvedConfig) {
+      try {
+        childFiber.state = FIBER_STATE.LOADING;
+        // Same sync-phase bracketing as the row apply: the validateConfig
+        // await above guarantees this window never overlaps the parent's
+        // own synchronous phase, so sharing the flag is safe.
+        frame.applySyncPhase = true;
+        let started;
+        try {
+          started = collectStart(startCallback(callback, childProxy, resolvedConfig), childDisposerRegister);
+        } finally {
+          // A throwing nested apply must not leak the phase into the
+          // parent's later continuations.
+          frame.applySyncPhase = false;
+        }
+        await started;
+        if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
+        childFiber.state = FIBER_STATE.ACTIVE;
+        return childFiber;
+      } catch (error) {
+        childFiber.state = FIBER_STATE.FAILED;
+        await disposeChild();
+        throw error;
+      }
+    }
+    // cordis reports abandoned fiber failures through the runtime instead of
+    // crashing the process. Keep the returned thenable rejecting for callers
+    // that observe it, but mark one copy handled and retain diagnostics.
+    childReady.catch((error) => {
+      frame.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
+    });
+    childFiber.await = async () => childReady;
+    const startAgain = async (nextConfig) => {
+      childFiber.assertActive();
+      await disposeChild();
+      const next = Object.getPrototypeOf(invokingCtx.plugin(nestedPlugin, nextConfig));
+      showNextRun(childFiber, next);
+      await next.await();
+    };
+    childFiber.restart = () => startAgain(childFiber.config);
+    childFiber.update = (nextConfig) => startAgain(nextConfig);
+    const wrapped = Object.create(childFiber);
+    wrapped.then = (onFulfilled, onRejected) => childReady.then(onFulfilled, onRejected);
+    wrapped.catch = (onRejected) => childReady.catch(onRejected);
+    wrapped.finally = (onFinally) => childReady.finally(onFinally);
+    return wrapped;
+  };
+  if (activation.commandScope === undefined && Object.keys(isolationRealms).length === 0) {
+    rootLookup = lookup;
+    startOnRoot = (invokingCtx, nestedPlugin, nestedConfig) => {
+      const frame = rootFrame(activationContext.getStore());
+      return startPlugin(invokingCtx, nestedPlugin, nestedConfig, frame, frame);
+    };
+  }
 
   // Service property access (ctx.tools, ctx.fs, ...) follows the oracle proxy
   // order: own context properties (including a scoped service boundary's
@@ -19745,6 +19826,75 @@ export function apply(ctx) {
             seen,
             EvalValue::Value(json!({ "loads": 2, "heard": ["a", "once a", "b"], "refused": "service \"sharedOnRoot\" has been registered" }))
         );
+        bridge.shutdown().await;
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `@stardustlc/dsh-updates`, which dsh-email and dsh-ppt bring along: the
+    /// first of them starts one update service on the root, keyed with
+    /// `profileContext`, and the last one to go ends it.
+    #[tokio::test]
+    async fn what_a_plugin_starts_on_the_root_context_outlives_it() {
+        let dir = probe_dir("root-plugin");
+        fs::write(
+            dir.join("member.mjs"),
+            r#"
+const started = globalThis.rootProbe ??= { byProfile: new WeakMap(), log: [] };
+export function apply(ctx, { name }) {
+  ctx.inject(['profileContext'], (host) => {
+    const root = host[Symbol.for('cordis.root')];
+    const profile = host.get('profileContext');
+    if (root.get('profileContext') !== profile) throw new Error('the root has another profile');
+    let fiber = started.byProfile.get(profile);
+    if (fiber === undefined) {
+      fiber = root.plugin({
+        name: 'coordinator',
+        inject: ['profileContext', 'lateService'],
+        async apply(owner, config) {
+          await null;
+          started.log.push(`start by ${config.by} in ${owner.profileContext.dir}`);
+          owner.provide('coordinator', { by: config.by, stop: () => fiber.dispose() });
+          owner.on('probe/said', (word) => { started.log.push(`heard ${word}`); });
+          owner.plugin((child) => { child.effect(() => () => { started.log.push('child ended'); }); });
+          owner.effect(() => () => { started.log.push('ended'); });
+          let missing = '';
+          try { owner.noSuchServiceAnywhere; } catch (error) { missing = error.message; }
+          started.log.push(missing);
+        },
+      }, { by: name });
+      started.byProfile.set(profile, fiber);
+    }
+  });
+}
+"#,
+        )
+        .unwrap();
+        fs::write(dir.join("late.mjs"), "export function apply(ctx) { ctx.provide('lateService', {}); }").unwrap();
+        let bridge = NodeJsBridge::default();
+        let spec = |name: &str| JsPluginSpec::new(name, format!("./{name}.mjs")).with_base_url(dir.to_string_lossy().into_owned());
+        let scope = EvalScope::new().with_service("profileContext", json!({ "name": "web", "dir": "/somewhere" }));
+        let member = |name: &str| spec("member").with_config(json!({ "name": name }));
+        let seen = async |expression: &str| {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            let shown = bridge.eval_expression(expression, &EvalScope::new()).await.unwrap();
+            let EvalValue::Value(value) = shown else { panic!("{expression} shows nothing") };
+            value
+        };
+        let first = bridge.activate_plugin(&member("first"), &scope).await.unwrap();
+        let second = bridge.activate_plugin(&member("second"), &scope).await.unwrap();
+        assert_eq!(seen("ctx.get('coordinator') === undefined").await, json!(true), "it waits for what it injects");
+        bridge.activate_plugin(&spec("late"), &scope).await.unwrap();
+        assert_eq!(seen("ctx.get('coordinator').by").await, json!("first"));
+
+        bridge.dispose_plugin(&first.activation_id).await.unwrap();
+        bridge.dispose_plugin(&second.activation_id).await.unwrap();
+        assert_eq!(seen("ctx.get('coordinator').by").await, json!("first"));
+        let begun = ["start by first in /somewhere", "cannot get property \"noSuchServiceAnywhere\" without inject"];
+        assert_eq!(seen("globalThis.rootProbe.log").await, json!(begun));
+
+        seen("(ctx.get('coordinator').stop(), true)").await;
+        assert_eq!(seen("ctx.get('coordinator') === undefined").await, json!(true));
+        assert_eq!(seen("globalThis.rootProbe.log").await, json!([begun[0], begun[1], "child ended", "ended"]));
         bridge.shutdown().await;
         fs::remove_dir_all(&dir).ok();
     }
