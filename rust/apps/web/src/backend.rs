@@ -969,7 +969,9 @@ struct ListStores<'a> {
     sessions_root: PathBuf,
 }
 
-/// The log-derived fields of one list row.
+/// The log-derived fields of one list row, as the verified index stores them.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DecodedListRow {
     updated_at: i64,
     blank: bool,
@@ -990,6 +992,10 @@ trait ListRowSource: Send + Sync {
     /// Decode a row the index missed. `None` refuses the whole list;
     /// `Some(None)` is an unreadable row, listed from its header.
     async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>>;
+    /// When to stop decoding rows; the rows left are listed from their headers.
+    fn until(&self) -> Option<std::time::Instant> {
+        None
+    }
 }
 
 #[async_trait]
@@ -1010,6 +1016,9 @@ impl ListRowSource for BrowserBackend {
     async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
         let core = CoreSessionId::from(id);
         if let Some(session) = self.runtime.materialized_session(&core) {
+            if let Some(row) = list_rows::live(&self.projections, &session) {
+                return Some(Some(row));
+            }
             let header = session.header();
             let events = session.events();
             return Some(Some(DecodedListRow {
@@ -1025,14 +1034,7 @@ impl ListRowSource for BrowserBackend {
         let Ok(inspection) = self.runtime.inspect_session(&core).await else {
             return Some(None);
         };
-        let (header, events) = (inspection.meta, inspection.events);
-        let events = Arc::new(events);
-        let facade = self.projection_facade(id, &header, events.clone());
-        Some(Some(DecodedListRow {
-            updated_at: list_updated_at(header.created_at as i64, &events),
-            blank: is_blank(&events),
-            projections: self.projection_hints(&facade),
-        }))
+        Some(Some(list_rows::stored(&self.projections, inspection.meta, inspection.events)))
     }
 }
 
@@ -1096,7 +1098,7 @@ async fn list_rows(
         }
         Some(dirs)
     };
-    let mut items = Vec::new();
+    let (mut rows, mut missing) = (Vec::new(), Vec::new());
     for snapshot in &snapshots {
         let header = &snapshot.header;
         let id = header.id.as_str();
@@ -1108,9 +1110,6 @@ async fn list_rows(
         if !wanted {
             continue;
         }
-        let mut updated_at = header.created_at as i64;
-        let mut blank = false;
-        let mut projections = None;
         // Live Sessions fold from their attachment; only cold rows use the index.
         let index_key = (!source.live(header))
             .then(|| related_dirs(header))
@@ -1124,32 +1123,37 @@ async fn list_rows(
         let indexed = index_key
             .as_ref()
             .and_then(|(key, _)| stores.index.read(id, key))
-            .and_then(|row| serde_json::from_value::<IndexedListRow>(row).ok());
-        if let Some(row) = indexed {
-            updated_at = row.updated_at;
-            blank = row.blank;
-            projections = row.projections;
-        } else {
-            let Some(decoded) = source.decode(id).await else {
-                return Ok(None);
-            };
-            if let Some(row) = decoded {
-                updated_at = row.updated_at;
-                blank = row.blank;
-                projections = row.projections;
-                // Store the row only when no file changed while it was computed.
-                if let Some((key, dirs)) = &index_key
-                    && stores.index.key(summary_keys, view_inputs, dirs).as_ref() == Some(key)
-                    && let Ok(row) = serde_json::to_value(IndexedListRow {
-                        updated_at,
-                        blank,
-                        projections: projections.clone(),
-                    })
-                {
-                    stores.index.write(id, key, row);
-                }
-            }
+            .and_then(|row| serde_json::from_value::<DecodedListRow>(row).ok());
+        if indexed.is_none() {
+            missing.push((rows.len(), id, index_key));
         }
+        rows.push((snapshot, indexed));
+    }
+    let bytes_of = |dirs: &[PathBuf]| crate::session_list_index::current_log_bytes(&dirs[0]);
+    let decoded = list_rows::decode_all(source, &missing, |(_, id, index_key)| {
+        (id, index_key.as_ref().and_then(|(_, dirs)| bytes_of(dirs)).unwrap_or(0))
+    }, |(_, id, index_key), row| {
+        // Store the row only when no file changed while it was computed.
+        if let Some((key, dirs)) = index_key
+            && stores.index.key(summary_keys, view_inputs, dirs).as_ref() == Some(key)
+            && let Ok(row) = serde_json::to_value(row)
+        {
+            stores.index.write(id, key, row);
+        }
+    });
+    let Some(decoded) = decoded.await else { return Ok(None) };
+    for ((place, ..), row) in missing.iter().zip(decoded) {
+        rows[*place].1 = row;
+    }
+    let mut items = Vec::with_capacity(rows.len());
+    for (snapshot, row) in rows {
+        let header = &snapshot.header;
+        let id = header.id.as_str();
+        let DecodedListRow { updated_at, blank, projections } = row.unwrap_or(DecodedListRow {
+            updated_at: header.created_at as i64,
+            blank: false,
+            projections: None,
+        });
         // The oracle reports `current` for live Sessions and for cold rows
         // whose stored format matches; a row that reaches this point decoded
         // successfully, which is the native proof of a current format.
@@ -3154,22 +3158,6 @@ fn follower_failure(
     failure("gateway/internal", error.0)
 }
 
-/// Cold-session projection facade: the registry's lazy catch-up folds the
-/// persisted log in commit order, so a passive read serves exact values
-/// without activating anything. The token is stable per session id for the
-/// host process lifetime, so repeated reads advance the same watermark cells
-/// incrementally instead of refolding — and the cells of one session never
-/// duplicate. Events are shared by reference-counted slice rather than copied
-/// into the facade.
-/// The log-derived fields of one list row, as the verified index stores them.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct IndexedListRow {
-    updated_at: i64,
-    blank: bool,
-    projections: Option<SessionProjectionHints>,
-}
-
 /// Whether nothing happened in a Session yet, so a new chat can take it. One
 /// that was named or has subagents is in use: a program outside DSH keeps its
 /// subagents in such a chat, where no turn ever starts.
@@ -3181,6 +3169,13 @@ fn is_blank(events: &[EventEnvelope]) -> bool {
     })
 }
 
+/// Cold-session projection facade: the registry's lazy catch-up folds the
+/// persisted log in commit order, so a passive read serves exact values
+/// without activating anything. The token is stable per session id for the
+/// host process lifetime, so repeated reads advance the same watermark cells
+/// incrementally instead of refolding — and the cells of one session never
+/// duplicate. Events are shared by reference-counted slice rather than copied
+/// into the facade.
 struct BackendProjectionSession {
     token: u64,
     header_json: Value,
@@ -3461,9 +3456,12 @@ pub struct EarlySurface {
     sessions_root: PathBuf,
 }
 
-/// Every row decoded from its stored log, as a cold launch decodes it, after
-/// the backend's writers are flushed; used to refresh the index at shutdown.
-struct StoredRows<'a>(&'a BrowserBackend);
+/// Every row as a cold launch decodes it, after the backend's writers are
+/// flushed; used to refresh the index at shutdown.
+struct StoredRows<'a> {
+    backend: &'a BrowserBackend,
+    until: std::time::Instant,
+}
 
 #[async_trait]
 impl ListRowSource for StoredRows<'_> {
@@ -3480,16 +3478,21 @@ impl ListRowSource for StoredRows<'_> {
     }
 
     async fn decode(&self, id: &str) -> Option<Option<DecodedListRow>> {
-        let Ok(inspection) = self.0.runtime.inspect_session(&CoreSessionId::from(id)).await else {
+        let (runtime, projections) = (&self.backend.runtime, &self.backend.projections);
+        let id = CoreSessionId::from(id);
+        // The log of an open Session was flushed just before.
+        let open = runtime.materialized_session(&id);
+        if let Some(row) = open.and_then(|session| list_rows::live(projections, &session)) {
+            return Some(Some(row));
+        }
+        let Ok(inspection) = runtime.inspect_session(&id).await else {
             return Some(None);
         };
-        let (header, events) = (inspection.meta, inspection.events);
-        let facade = self.0.projection_facade(id, &header, Arc::new(events.clone()));
-        Some(Some(DecodedListRow {
-            updated_at: list_updated_at(header.created_at as i64, &events),
-            blank: is_blank(&events),
-            projections: self.0.projection_hints(&facade),
-        }))
+        Some(Some(list_rows::stored(projections, inspection.meta, inspection.events)))
+    }
+
+    fn until(&self) -> Option<std::time::Instant> {
+        Some(self.until)
     }
 }
 
@@ -4590,7 +4593,7 @@ pub struct BrowserBackend {
     chat_texts: session_search::ChatTexts,
     /// Inputs besides fold state that summary views read, by projection key;
     /// part of every list-index key.
-    summary_view_inputs: SyncMutex<serde_json::Map<String, Value>>,
+    summary_view_inputs: list_rows::ViewInputs,
     /// Profile directory whose packages `pluginManager` installs and lists.
     plugin_profile_dir: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
@@ -5554,7 +5557,7 @@ impl BrowserBackend {
             state_root: state_root.to_path_buf(),
             list_index: crate::session_list_index::SessionListIndex::new(state_root),
             chat_texts: session_search::ChatTexts::new(state_root),
-            summary_view_inputs: SyncMutex::new(serde_json::Map::new()),
+            summary_view_inputs: Default::default(),
             plugin_profile_dir: plugin_profile_dir.clone(),
             plugin_market: crate::plugin_market::WebPluginMarket::new(plugin_profile_dir.clone()),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
@@ -5689,6 +5692,12 @@ impl BrowserBackend {
                     }
                 }
             });
+        list_rows::keep_closed(
+            &backend.runtime,
+            backend.projections.clone(),
+            backend.summary_view_inputs.clone(),
+            &backend.state_root,
+        );
         backend
             .account
             .install_tasks(Arc::new(WebAccountTasks(Arc::downgrade(&backend))));
@@ -6176,16 +6185,7 @@ impl BrowserBackend {
     /// The fold is exact rather than cache-served, so the watermark is in the
     /// session's own sequence space and the kind is `sequenced`.
     fn projection_hints(&self, facade: &dyn ProjectionSession) -> Option<SessionProjectionHints> {
-        let keys = self.projections.registry().summary_keys();
-        let snapshot = off_worker(|| self.projections.registry().snapshot(facade, Some(&keys)));
-        if snapshot.values.is_empty() {
-            return None;
-        }
-        Some(SessionProjectionHints {
-            kind: SessionProjectionHintsKind::Sequenced,
-            as_of_seq: snapshot.as_of_seq,
-            values: snapshot.values.into_iter().collect(),
-        })
+        off_worker(|| list_rows::hints(&self.projections, facade))
     }
 
     /// Wire view of `workspace` without its trashed sessions.
@@ -7824,20 +7824,7 @@ impl BrowserBackend {
     /// The summary keys and the non-state inputs their views read, which key
     /// every verified list-index row.
     fn list_key_inputs(&self) -> (Vec<String>, Value) {
-        let mut summary_keys = self
-            .projections
-            .registry()
-            .summary_keys()
-            .into_iter()
-            .collect::<Vec<_>>();
-        summary_keys.sort();
-        let view_inputs = Value::Object(
-            self.summary_view_inputs
-                .lock()
-                .expect("summary view inputs poisoned")
-                .clone(),
-        );
-        (summary_keys, view_inputs)
+        list_rows::key_inputs(&self.projections, &self.summary_view_inputs)
     }
 
     /// Record this backend's summary keys and view inputs for the booted
@@ -7868,13 +7855,15 @@ impl BrowserBackend {
     /// Flush every live writer, then store the list row of every listed
     /// Session as decoded from its stored log, so the next launch's
     /// [`EarlySurface`] finds rows for Sessions changed during this one. Rows
-    /// of Sessions appended to after the pass miss and are decoded then.
-    pub async fn refresh_list_index(&self) {
+    /// of Sessions appended to after the pass miss and are decoded then, as are
+    /// those not decoded `within` the time given.
+    pub async fn refresh_list_index(&self, within: Duration) {
         if let Err(error) = self.runtime.flush_all().await {
             tracing::warn!("session list index: flush before refresh failed: {error}");
             return;
         }
         let (summary_keys, view_inputs) = self.list_key_inputs();
+        let rows = StoredRows { backend: self, until: std::time::Instant::now() + within };
         let stores = ListStores {
             persistence: &self.persistence,
             trash: &self.trash,
@@ -7882,7 +7871,7 @@ impl BrowserBackend {
             sessions_root: self.state_root.join("sessions"),
         };
         if let Err(error) =
-            list_rows(&stores, &summary_keys, &view_inputs, &StoredRows(self), false).await
+            list_rows(&stores, &summary_keys, &view_inputs, &rows, false).await
         {
             tracing::warn!("session list index: refresh failed: {error:?}");
         }
@@ -10960,6 +10949,7 @@ mod agent_terminals;
 mod archive_admission;
 mod cua_access;
 mod cua_ptc;
+mod list_rows;
 #[cfg(target_os = "macos")]
 mod live_view;
 
@@ -18527,6 +18517,61 @@ export function apply(ctx, config) {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_chat_that_closes_keeps_its_list_row() {
+        let (backend, first, root) = backend_with_session().await;
+        let mut sessions = vec![first.as_str().to_owned()];
+        for _ in 0..9 {
+            let created = backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: None,
+                    cwd: Some(std::env::temp_dir().display().to_string()),
+                    session_id: Some(minted_session_id().as_str().into()),
+                    agent_preset: None,
+                })
+                .await
+                .expect("create a chat");
+            sessions.push(created["sessionId"].as_str().unwrap().to_owned());
+        }
+        for (number, id) in sessions.iter().enumerate() {
+            backend
+                .session_rename(SessionRenameRequest {
+                    session_id: id.as_str().into(),
+                    title: format!("Chat {number}"),
+                })
+                .await
+                .expect("name a chat");
+        }
+        backend.runtime.close_all().await.expect("close sessions");
+        let index = root.join("session-list-index");
+        for id in &sessions {
+            let entry = index.join(format!("{id}.json"));
+            let mut stored: Value =
+                serde_json::from_slice(&std::fs::read(&entry).expect("a row for each chat")).unwrap();
+            stored["row"]["updatedAt"] = json!(42);
+            std::fs::write(&entry, serde_json::to_vec(&stored).unwrap()).unwrap();
+        }
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let titles = |list: &Value| {
+            let rows = list["items"].as_array().unwrap().iter();
+            rows.map(|row| (row["sessionId"].clone(), row["projections"].clone())).collect::<HashMap<_, _>>()
+        };
+        let kept = backend.session_list().await.expect("list");
+        assert!(kept["items"].as_array().unwrap().iter().all(|row| row["updatedAt"] == 42), "no log was read");
+
+        std::fs::remove_dir_all(&index).unwrap();
+        let decoded = backend.session_list().await.expect("list from the logs");
+        assert!(decoded["items"].as_array().unwrap().iter().all(|row| row["updatedAt"] != 42));
+        assert_eq!(titles(&kept), titles(&decoded));
+        for (number, id) in sessions.iter().enumerate() {
+            assert_eq!(titles(&decoded)[&json!(id)]["values"]["title"], json!(format!("Chat {number}")));
+            assert!(index.join(format!("{id}.json")).exists());
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[tokio::test]
     async fn cold_list_rows_come_from_the_verified_index_until_a_file_changes() {
         let (backend, session_id, root) = backend_with_session().await;
@@ -18729,7 +18774,7 @@ export function apply(ctx, config) {
             .expect("append turn start");
         assert!(backend.live(&backend.persistence.list().await.unwrap()[0].header));
 
-        backend.refresh_list_index().await;
+        backend.refresh_list_index(Duration::from_secs(10)).await;
         backend.runtime.close_all().await.expect("close writers");
         drop(backend);
 

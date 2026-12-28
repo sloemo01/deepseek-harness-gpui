@@ -193,8 +193,14 @@ fn identity(metadata: &std::fs::Metadata) -> Value {
 /// Whether `dir` holds a Session log in the current format. Reading such a log
 /// opens no other Session's files.
 pub(crate) fn holds_current_log(dir: &Path) -> bool {
+    current_log_bytes(dir).is_some()
+}
+
+/// The size on disk of the Session log in the current format in `dir`.
+pub(crate) fn current_log_bytes(dir: &Path) -> Option<u64> {
     let name = format!("session.v{}.jsonl", dsh_core::events::SESSION_FORMAT_VERSION);
-    dir.join(&name).exists() || dir.join(format!("{name}.zstd")).exists()
+    let bytes = |name: &str| std::fs::metadata(dir.join(name)).ok().map(|file| file.len());
+    bytes(&format!("{name}.zstd")).or_else(|| bytes(&name))
 }
 
 /// Sorted `[name, identity]` of every entry in `dir`, or `null` when the
@@ -365,6 +371,7 @@ mod tests {
         assert!(!holds_current_log(dir.path()));
         std::fs::write(dir.path().join("session.v4.jsonl.zstd"), b"log").unwrap();
         assert!(holds_current_log(dir.path()));
+        assert_eq!(current_log_bytes(dir.path()), Some(3));
     }
 
     #[test]

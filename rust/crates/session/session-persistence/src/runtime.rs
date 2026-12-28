@@ -335,6 +335,7 @@ struct RuntimeInner {
     projections: Mutex<Option<Arc<SessionProjectionRuntime>>>,
     event_plane_integrated: AtomicBool,
     created: std::sync::OnceLock<CreatedHook>,
+    closed: std::sync::OnceLock<ClosedHook>,
     /// The runtime of a Host that builds its own owner over these stores.
     /// Held weakly: the Host outlives neither its profile nor this link.
     host: Mutex<std::sync::Weak<RuntimeInner>>,
@@ -351,6 +352,10 @@ pub type FlushHook = Arc<
 /// Work that finishes before a new Session can take its first turn.
 pub type CreatedHook =
     Box<dyn Fn(SessionHeader) -> dsh_prelude::futures::future::BoxFuture<'static, ()> + Send + Sync>;
+
+/// Work for a Session whose log was just closed and holds all its events. Its
+/// projections are still attached, and nothing reopens it until this returns.
+pub type ClosedHook = Box<dyn Fn(&LiveSession) + Send + Sync>;
 
 /// Runtime-facing persistence owner registered beside `sessionPersistence`.
 ///
@@ -403,6 +408,7 @@ impl SessionPersistenceRuntime {
             projections: Mutex::new(None),
             event_plane_integrated: AtomicBool::new(false),
             created: std::sync::OnceLock::new(),
+            closed: std::sync::OnceLock::new(),
             host: Mutex::new(std::sync::Weak::new()),
             flushing: Mutex::new(None),
         });
@@ -690,6 +696,12 @@ impl SessionPersistenceRuntime {
     /// subagent ones, but not resumed ones. Only the first hook is kept.
     pub fn on_created(&self, hook: CreatedHook) {
         let _ = self.inner.created.set(hook);
+    }
+
+    /// Run `hook` for every Session this runtime closes without an error. Only
+    /// the first hook is kept.
+    pub fn on_closed(&self, hook: ClosedHook) {
+        let _ = self.inner.closed.set(hook);
     }
 
     async fn notify_created(&self, session: &LiveSession) {
@@ -1096,6 +1108,9 @@ async fn close_attachment(inner: &Arc<RuntimeInner>, id: &SessionId) -> IoResult
     };
     if !still_ours {
         return result.map_err(SessionPersistenceRuntimeError::Join);
+    }
+    if let Some(hook) = inner.closed.get().filter(|_| result.is_ok()) {
+        hook(&attachment.session);
     }
     inner.sessions.remove(id);
     if let Some(projections) = inner

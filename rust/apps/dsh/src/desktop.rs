@@ -862,7 +862,7 @@ pub async fn run_with_control(
     // With HTTP drained and the composition still mounted, store list rows
     // for the Sessions this run changed so the next launch lists them early.
     if let Some(backend) = list_backend.get() {
-        let refresh = backend.refresh_list_index();
+        let refresh = backend.refresh_list_index(LIST_INDEX_REFRESH_TIMEOUT * 4 / 5);
         if tokio::time::timeout(LIST_INDEX_REFRESH_TIMEOUT, refresh)
             .await
             .is_err()
