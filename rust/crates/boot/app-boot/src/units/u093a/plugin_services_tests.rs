@@ -135,6 +135,35 @@ export async function apply({ agentPresets }) {
     loaded.runtime.shutdown().await;
 }
 
+/// dsh-follow answers its chats in the app's own preset. It leases that
+/// preset's scope while it starts and later compares the key.
+#[tokio::test]
+async fn a_starting_plugin_leases_the_scope_of_a_preset_of_the_app() {
+    let _turn = super::super::agent_plane_bridge::tests::ONE_WORKER.lock().await;
+    let directory = tempfile::tempdir().unwrap();
+    let keeps = r#"
+export const inject = ['agentPresets'];
+export async function apply({ agentPresets }) {
+  const scopeOf = async (id) => {
+    const lease = await agentPresets.acquireScope(id);
+    await lease[Symbol.asyncDispose]();
+    return lease.key;
+  };
+  const known = agentPresets.definitions.has('one');
+  const { id, broken } = await agentPresets.resolve('one');
+  const first = await scopeOf('one');
+  const again = first === await scopeOf('one');
+  globalThis.__one = async () => ({ known, id, broken, again, same: first === await scopeOf('one') });
+}
+"#;
+    let (loaded, bridge) = start(directory.path(), keeps).await;
+    let presets = loaded.runtime.get::<Presets>(SERVICE).unwrap();
+    assert_eq!(registered(&presets, "one").await.broken, None);
+    let seen = bridge.eval_expression("globalThis.__one()", &EvalScope::default()).await.unwrap().into_json();
+    assert_eq!(seen, json!({ "known": true, "id": "one", "again": true, "same": true }));
+    loaded.runtime.shutdown().await;
+}
+
 /// dsh-agent-control-center reads the approval policy while it starts and
 /// shows "unknown" when nobody answers.
 #[tokio::test]
