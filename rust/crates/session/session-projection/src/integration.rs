@@ -30,7 +30,9 @@ use std::sync::{Arc, Mutex, Weak};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
-use dsh_core_agent_loop::units::u029a::inbox::{InboxSpliceEvent, InboxState, apply_inbox_splice};
+use dsh_core_agent_loop::units::u029a::inbox::{
+    InboxSpliceEvent, InboxState, apply_inbox_splice, splice_inbox,
+};
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_experimental_timeline::units::u057a::{
     TIMELINE_PROJECTION_KEY, TIMELINE_STATE_VERSION, TimelineProjection, TimelineSessionEvent,
@@ -64,12 +66,13 @@ use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
 use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
 
 use crate::units::u038a::{
-    ProjectionDefinition, ProjectionEvent, ProjectionRegistration, ProjectionSession,
+    DecodedState, Folding, ProjectionDefinition, ProjectionEvent, ProjectionRegistration, ProjectionSession,
     ProjectionWire, SessionProjection, SessionProjectionRegistry,
 };
 
 fn title_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "title".to_owned(),
         init: Box::new(|_, _| Value::Null),
@@ -94,18 +97,56 @@ fn title_definition() -> ProjectionDefinition {
     }
 }
 
-/// Adapt one subagent fold, which reads whole envelopes, onto the registry.
-/// `apply` answers `None` when the event leaves the state as it was.
+/// One subagent fold, which reads whole envelopes. `apply` answers `None` when
+/// the event leaves the state as it was.
+struct SubagentFold<S> {
+    apply: fn(&S, &EventEnvelope) -> Option<S>,
+    view: fn(&S) -> Value,
+}
+
+impl<S> SubagentFold<S> {
+    fn next(&self, state: &S, event: &ProjectionEvent) -> Option<S> {
+        (self.apply)(state, &projection_envelope(event)?)
+    }
+}
+
+/// The state of a [`SubagentFold`] between two events.
+struct SubagentFolded<S> {
+    state: S,
+    fold: Arc<SubagentFold<S>>,
+}
+
+impl<S: serde::Serialize + Send> DecodedState for SubagentFolded<S> {
+    fn apply(&mut self, event: &ProjectionEvent) -> bool {
+        let next = self.fold.next(&self.state, event);
+        let changed = next.is_some();
+        if let Some(next) = next {
+            self.state = next;
+        }
+        changed
+    }
+
+    fn encode(&self) -> Value {
+        serde_json::to_value(&self.state).unwrap_or(Value::Null)
+    }
+
+    fn view(&self) -> Option<Value> {
+        Some((self.fold.view)(&self.state))
+    }
+}
+
+/// Adapt one [`SubagentFold`] onto the registry.
 fn subagent_definition<S>(
     key: &str,
     state_version: u64,
-    init: impl Fn(SessionLogOffset) -> S + Send + Sync + 'static,
-    apply: impl Fn(&S, &EventEnvelope) -> Option<S> + Send + Sync + 'static,
-    view: impl Fn(&S) -> Value + Send + Sync + 'static,
+    init: fn(SessionLogOffset) -> S,
+    fold: SubagentFold<S>,
 ) -> ProjectionDefinition
 where
-    S: serde::Serialize + serde::de::DeserializeOwned + 'static,
+    S: serde::Serialize + serde::de::DeserializeOwned + Send + 'static,
 {
+    let fold = Arc::new(fold);
+    let (applying, viewing) = (fold.clone(), fold.clone());
     ProjectionDefinition {
         fold: None,
         key: key.to_owned(),
@@ -116,23 +157,18 @@ where
         apply: Box::new(move |state, event| {
             let next = || {
                 let decoded = serde_json::from_value::<S>(state.clone()).ok()?;
-                let envelope = EventEnvelope {
-                    kind: event.kind.clone(),
-                    seq: SessionSeq::try_from(event.seq).ok()?,
-                    time: event.time,
-                    data: event.data.clone(),
-                    ignorable: None,
-                    surface_op: None,
-                    source_event_seqs: None,
-                };
-                serde_json::to_value(apply(&decoded, &envelope)?).ok()
+                serde_json::to_value(applying.next(&decoded, event)?).ok()
             };
             next().unwrap_or_else(|| state.clone())
         }),
+        decode: Some(Box::new(move |state| {
+            let state = serde_json::from_value::<S>(state.clone()).ok()?;
+            Some(Box::new(SubagentFolded { state, fold: fold.clone() }))
+        })),
         wire: Some(ProjectionWire {
             view: Box::new(move |state| {
                 serde_json::from_value::<S>(state.clone())
-                    .map(|state| view(&state))
+                    .map(|state| (viewing.view)(&state))
                     .unwrap_or(Value::Null)
             }),
             summary: true,
@@ -147,8 +183,12 @@ fn subagent_identity_definition() -> ProjectionDefinition {
         "subagent",
         2,
         |_| IdentityState::default(),
-        |state, event| (event.kind == "subagent/descriptor").then(|| state.apply(event)),
-        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+        SubagentFold {
+            apply: |state: &IdentityState, event| {
+                (event.kind == "subagent/descriptor").then(|| state.apply(event))
+            },
+            view: |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+        },
     )
 }
 
@@ -158,8 +198,10 @@ fn subagent_timing_definition() -> ProjectionDefinition {
         "subagentTiming",
         3,
         |_| TimingState::default(),
-        |state, event| Some(state.apply(event)),
-        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+        SubagentFold {
+            apply: |state: &TimingState, event| Some(state.apply(event)),
+            view: |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+        },
     )
 }
 
@@ -169,12 +211,14 @@ fn subagent_catalog_definition() -> ProjectionDefinition {
         "subagentCatalog",
         6,
         SubagentCatalogState::new,
-        |state, event| {
-            (event.kind == "subagent/catalog")
-                .then(|| state.apply(event).ok())
-                .flatten()
+        SubagentFold {
+            apply: |state: &SubagentCatalogState, event| {
+                (event.kind == "subagent/catalog")
+                    .then(|| state.apply(event).ok())
+                    .flatten()
+            },
+            view: |state| serde_json::to_value(state.entries()).unwrap_or(Value::Null),
         },
-        |state| serde_json::to_value(state.entries()).unwrap_or(Value::Null),
     )
 }
 
@@ -468,6 +512,7 @@ impl SessionProjectionRuntime {
 /// client view is exactly `{ lastUsed, next }` with `next = pending ?? lastUsed`.
 pub fn model_selection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "modelSelection".to_string(),
         init: Box::new(|_, _| {
@@ -510,6 +555,7 @@ pub fn model_selection_definition() -> ProjectionDefinition {
 /// directory string itself. Its summary inclusion is the oracle default.
 pub fn working_directory_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: WORKING_DIRECTORY_PROJECTION_KEY.to_string(),
         init: Box::new(|header, _| {
@@ -539,6 +585,7 @@ pub fn working_directory_definition() -> ProjectionDefinition {
 /// machine an execution host moved the Session to, `null` on this one.
 fn working_directory_host_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "workingDirectoryHost".to_owned(),
         init: Box::new(|_, _| Value::Null),
@@ -637,6 +684,7 @@ fn card_session_event(event: &ProjectionEvent) -> CardSessionEvent {
 /// fold. The wire value is the lane's card view; it is not a list summary.
 pub fn action_cards_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "actionCards".to_string(),
         init: Box::new(|header, inherited| {
@@ -681,6 +729,7 @@ fn projection_envelope(event: &ProjectionEvent) -> Option<EventEnvelope> {
 /// view, as in the oracle.
 pub fn user_questions_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: UserQuestionProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, inherited| {
@@ -718,6 +767,17 @@ pub fn user_questions_definition() -> ProjectionDefinition {
 /// durable validation remains responsible for rejecting malformed logs.
 pub fn inbox_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: Some(Box::new(|state| {
+            Some(Box::new(Folding {
+                state: serde_json::from_value::<InboxState>(state.clone()).ok()?,
+                apply: |state, event| {
+                    event.kind == "agent/inbox/spliced"
+                        && serde_json::from_value(event.data.clone().into())
+                            .is_ok_and(|splice| splice_inbox(state, splice, event.seq).is_ok())
+                },
+                view: Some(|state| serde_json::to_value(state).unwrap_or(Value::Null)),
+            }))
+        })),
         fold: None,
         key: "inbox".to_string(),
         init: Box::new(|_, _| serde_json::to_value(InboxState::default()).unwrap_or(Value::Null)),
@@ -756,6 +816,7 @@ pub fn inbox_definition() -> ProjectionDefinition {
 /// events.
 pub fn todos_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: TODOS_PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
@@ -800,6 +861,7 @@ fn turn_outline_envelope(event: &ProjectionEvent) -> Option<EventEnvelope> {
 /// that admits the event.
 pub fn turn_outline_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: Some(Box::new(|state, events| {
             let Ok(mut decoded) = turn_outline::decode_state(&state) else {
                 return state;
@@ -848,6 +910,19 @@ pub fn turn_outline_definition() -> ProjectionDefinition {
 /// consume the committed envelope timestamp carried by [`ProjectionEvent`].
 pub fn session_stats_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: Some(Box::new(|state| {
+            Some(Box::new(Folding {
+                state: serde_json::from_value::<SessionStatsState>(state.clone()).ok()?,
+                apply: |state, event| {
+                    SessionStatsProjectionDefinition::fold(state, &event.kind, event.time, &event.data);
+                    true
+                },
+                view: Some(|state| {
+                    serde_json::to_value(SessionStatsProjectionDefinition::view(state))
+                        .unwrap_or(Value::Null)
+                }),
+            }))
+        })),
         fold: None,
         key: SessionStatsProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, _| {
@@ -895,6 +970,7 @@ fn token_meter_event(event: &ProjectionEvent) -> TokenMeterEvent {
 /// The host-only `tokenMeasurement` projection of token-meter (`u090b`).
 pub fn token_measurement_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: MeasurementProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, _| {
@@ -916,6 +992,7 @@ pub fn token_measurement_definition() -> ProjectionDefinition {
 pub fn token_usage_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::usage_projection::token_usage_projection_definition();
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
@@ -932,6 +1009,7 @@ pub fn token_usage_definition() -> ProjectionDefinition {
 pub fn context_pressure_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::pressure_projection::context_pressure_projection_definition();
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
@@ -948,6 +1026,7 @@ pub fn context_pressure_definition() -> ProjectionDefinition {
 pub fn context_breakdown_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::breakdown_projection::context_breakdown_projection_definition();
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
@@ -964,6 +1043,7 @@ pub fn context_breakdown_definition() -> ProjectionDefinition {
 /// the same central runtime as the other session folds.
 pub fn session_list_metadata_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: SESSION_LIST_METADATA_PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
@@ -1036,6 +1116,7 @@ pub fn timeline_session_event(event: &ProjectionEvent) -> TimelineSessionEvent {
 pub fn timeline_definition() -> ProjectionDefinition {
     let projection = TimelineProjection;
     ProjectionDefinition {
+        decode: None,
         fold: Some(Box::new(|state, events| {
             let Ok(mut decoded) = serde_json::from_value::<TimelineState>(state.clone()) else {
                 return state;
@@ -1972,6 +2053,80 @@ mod tests {
                 assert_ne!(state, start);
                 assert_eq!(fold(start, &events), state, "{}", definition.key);
             }
+        }
+    }
+
+    /// A state that stays decoded between two events must be the one its pure
+    /// fold reaches, also where an event is refused.
+    #[test]
+    fn a_decoded_state_agrees_with_its_fold() {
+        let splice = |target: &str, start: usize, removed: usize, ids: &[&str]| {
+            let inserted: Vec<_> = ids.iter().map(|id| json!({ "id": id, "role": "user" })).collect();
+            let data = json!({ "target": target, "start": start, "removedCount": removed, "inserted": inserted });
+            ("agent/inbox/spliced", data)
+        };
+        let child = |id: &str, version: u64| {
+            let data = json!({"version": version, "childId": id, "childCreatedAt": 7, "mode": "continuable",
+                "label": "Dig", "name": id});
+            ("subagent/catalog", data)
+        };
+        let call = |kind, id: &str| {
+            (kind, json!({ "callId": id, "message": { "source": { "callId": id } } }))
+        };
+        let descriptor = json!({"version": 3, "mode": "continuable", "provider": "spawn", "label": "Scan"});
+        let ended = json!({ "turn": 1, "reason": { "kind": "completed" } });
+        let events = [
+            ("subagent/descriptor", descriptor),
+            ("turn/start", json!({ "turn": 1 })),
+            ("step/start", json!({ "turn": 1, "step": 0 })),
+            splice("next-step", 0, 0, &["one", "two"]),
+            splice("next-turn", 0, 0, &["later"]),
+            // Already waiting, out of range, and not a splice at all.
+            splice("next-step", 2, 0, &["later"]),
+            splice("next-step", 9, 1, &[]),
+            ("agent/inbox/spliced", json!({ "target": "elsewhere" })),
+            splice("next-step", 0, 1, &["three"]),
+            call("tool/call", "first"),
+            call("tool/call", "second"),
+            child("digger", 3),
+            child("damaged", 99),
+            child("miner", 3),
+            call("tool/result", "first"),
+            call("tool/result", "unknown"),
+            ("step/end", json!({ "turn": 1, "step": 0 })),
+            ("turn/end", ended),
+            ("plugin:other/record", json!({})),
+        ];
+        let header = json!({ "id": "chat", "createdAt": 1000, "isSeeded": false });
+        for definition in [
+            inbox_definition(),
+            session_stats_definition(),
+            subagent_identity_definition(),
+            subagent_timing_definition(),
+            subagent_catalog_definition(),
+        ] {
+            let key = &definition.key;
+            let start = (definition.init)(&header, 0);
+            let mut state = start.clone();
+            let decode = definition.decode.as_ref().expect("keeps its state decoded");
+            let mut decoded = decode(&state).expect("its own state");
+            let view = &definition.wire.as_ref().expect("has a view").view;
+            for (seq, (kind, data)) in events.iter().enumerate() {
+                let event = ProjectionEvent {
+                    kind: kind.to_string(),
+                    seq: seq as u64,
+                    time: 2000 + seq as i64 * 700,
+                    data: data.clone().into(),
+                    surface_op: None,
+                };
+                let next = (definition.apply)(&state, &event);
+                let changed = decoded.apply(&event);
+                assert!(changed || next == state, "{key} hides the change of {kind} at {seq}");
+                state = next;
+                assert_eq!(decoded.encode(), state, "{key} after {kind} at {seq}");
+                assert_eq!(decoded.view(), Some(view(&state)), "{key} after {kind} at {seq}");
+            }
+            assert_ne!(state, start, "{key}");
         }
     }
 }

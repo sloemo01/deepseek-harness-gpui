@@ -155,22 +155,21 @@ impl InboxState {
 }
 
 /// Enforce unique pending identities across both lanes, spliced lane first.
-fn check_duplicates(
-    state: &InboxState,
+fn check_duplicates<'a>(
+    state: &'a InboxState,
     target: InboxTarget,
-    candidate: &[PendingMessage],
+    candidate: impl Iterator<Item = &'a PendingMessage> + Clone,
 ) -> Result<(), InboxError> {
     let mut ids = std::collections::HashSet::new();
     for lane in target.dedupe_order() {
-        let messages: &[PendingMessage] = if lane == target {
-            candidate
+        let mut twice = |message: &'a PendingMessage| !ids.insert(message.id());
+        let found = if lane == target {
+            candidate.clone().find(|message| twice(message))
         } else {
-            state.lane(lane)
+            state.lane(lane).iter().find(|message| twice(message))
         };
-        for message in messages {
-            if !ids.insert(message.id().to_owned()) {
-                return Err(InboxError::AlreadyPending(message.id().to_owned()));
-            }
+        if let Some(message) = found {
+            return Err(InboxError::AlreadyPending(message.id().to_owned()));
         }
     }
     Ok(())
@@ -400,13 +399,11 @@ impl ReactLoopInbox {
                 inserted: Vec::new(),
             });
         }
-        // Build the candidate lane exactly as `toSpliced` would.
-        let lane = self.state.lane_mut(target);
-        let mut candidate = Vec::with_capacity(lane.len() - actual_delete_count + inserted.len());
-        candidate.extend_from_slice(&lane[..actual_start]);
-        candidate.extend(inserted.iter().cloned());
-        candidate.extend_from_slice(&lane[actual_start + actual_delete_count..]);
-        check_duplicates(&self.state, target, &candidate)?;
+        // The lane exactly as `toSpliced` would build it.
+        let lane = self.state.lane(target);
+        let kept = &lane[actual_start + actual_delete_count..];
+        let candidate = lane[..actual_start].iter().chain(&inserted).chain(kept);
+        check_duplicates(&self.state, target, candidate)?;
 
         let outcome = if discard_removed && actual_delete_count > 0 {
             Some("canceled".to_owned())
@@ -471,26 +468,30 @@ pub fn apply_inbox_splice(
     splice: &InboxSpliceEvent,
     seq: u64,
 ) -> Result<InboxState, InboxProjectionError> {
+    let mut next = state.clone();
+    splice_inbox(&mut next, splice.clone(), seq)?;
+    Ok(next)
+}
+
+/// [`apply_inbox_splice`] to a state the caller owns, which stays as it was
+/// when the splice is refused.
+pub fn splice_inbox(
+    state: &mut InboxState,
+    splice: InboxSpliceEvent,
+    seq: u64,
+) -> Result<(), InboxProjectionError> {
     let fail = |cause: InboxError| InboxProjectionError { seq, cause };
     let inbox = state.lane(splice.target);
-    let removed_count = splice.removed_count;
-    if splice.start > inbox.len() || splice.start + removed_count > inbox.len() {
+    let end = splice.start.checked_add(splice.removed_count);
+    let Some(end) = end.filter(|end| *end <= inbox.len()) else {
         return Err(fail(InboxError::InvalidSplice));
-    }
-    let mut next = Vec::with_capacity(inbox.len() - removed_count + splice.inserted.len());
-    next.extend_from_slice(&inbox[..splice.start]);
-    next.extend(splice.inserted.iter().cloned());
-    next.extend_from_slice(&inbox[splice.start + removed_count..]);
-
+    };
     // The dedupe scan pairs the candidate lane with the untouched other lane,
     // spliced lane first, exactly like the oracle fold.
-    check_duplicates(state, splice.target, &next).map_err(|cause| fail(cause))?;
-    let mut result = state.clone();
-    match splice.target {
-        InboxTarget::NextTurn => result.next_turn = next,
-        InboxTarget::NextStep => result.next_step = next,
-    }
-    Ok(result)
+    let candidate = inbox[..splice.start].iter().chain(&splice.inserted).chain(&inbox[end..]);
+    check_duplicates(state, splice.target, candidate).map_err(fail)?;
+    state.lane_mut(splice.target).splice(splice.start..end, splice.inserted);
+    Ok(())
 }
 
 /// Convenience fold over an ordered durable splice history.

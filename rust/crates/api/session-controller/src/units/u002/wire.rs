@@ -7,6 +7,7 @@
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
+use dsh_prelude::shared::SharedJson;
 use std::collections::BTreeMap;
 
 /// Maximum number of sessions returned by one search.
@@ -762,7 +763,7 @@ pub struct SessionProjectionUpdate {
 #[serde(crate = "::dsh_prelude::serde")]
 pub struct ProjectionChange {
     pub key: String,
-    pub val: Value,
+    pub val: SharedJson,
 }
 
 /// Host-wide live state stream frame.

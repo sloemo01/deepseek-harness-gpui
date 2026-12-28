@@ -9,6 +9,7 @@ use std::sync::{Arc, Weak};
 
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::Value;
+use dsh_prelude::shared::SharedJson;
 use dsh_session_session_persistence::SessionPersistenceRuntime;
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::ProjectionSession;
@@ -137,7 +138,7 @@ impl ControlProjectionSource for RuntimeControlProjectionSource {
     }
 }
 
-fn projection_changes(changes: &[(String, Value)]) -> Vec<ProjectionChange> {
+fn projection_changes(changes: &[(String, SharedJson)]) -> Vec<ProjectionChange> {
     changes
         .iter()
         .map(|(key, val)| ProjectionChange {

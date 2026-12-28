@@ -792,3 +792,46 @@ fn a_fold_that_is_behind_copies_each_missed_event_once() {
     assert_eq!(snapshot.as_of_seq, 999);
     assert_eq!(grown.copied.into_inner(), 999);
 }
+
+/// A unit whose state grows with the log.
+struct GrowingUnit;
+impl SessionProjection for GrowingUnit {
+    fn id(&self) -> &str {
+        "test/growing"
+    }
+    fn version(&self) -> u32 {
+        1
+    }
+    fn initial_state(&self) -> Value {
+        json!([])
+    }
+    fn apply(&self, _state: &Value, _event: &ProjectionEvent) -> Value {
+        panic!("copies the whole state for one event");
+    }
+    fn decode(&self, state: &Value) -> Option<Box<dyn DecodedState>> {
+        Some(Box::new(Folding {
+            state: dsh_prelude::serde_json::from_value::<Vec<u64>>(state.clone()).ok()?,
+            apply: |seqs, event| {
+                seqs.push(event.seq);
+                true
+            },
+            view: None,
+        }))
+    }
+    fn validate_state(&self, state: &Value) -> bool {
+        state.is_array()
+    }
+}
+
+#[test]
+fn a_stored_log_and_the_events_after_it_fold_into_the_decoded_state() {
+    let registry = registry();
+    let _handle = registry.register(Arc::new(GrowingUnit)).unwrap();
+    let session = MemorySession::new("s1");
+    session.push("test/one", json!({}));
+    session.push("test/two", json!({}));
+    let read = || registry.state_of(&session, "test/growing").unwrap().unwrap();
+    assert_eq!(read(), json!([0, 1]));
+    session.push("test/three", json!({}));
+    assert_eq!(read(), json!([0, 1, 2]));
+}

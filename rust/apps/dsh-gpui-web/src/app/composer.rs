@@ -41,9 +41,11 @@ const WARMED_BYTES: usize = 16 * 1024;
 /// Largest accepted `session/events` page: one long page of up to
 /// `HISTORY_MAX_MESSAGES` messages with full tool output.
 pub(super) const HISTORY_PAGE_LIMIT: u32 = 64 * 1024 * 1024;
-/// Pixels laid out above and below the transcript viewport.
 /// Wait before an event stream that ended is opened again.
 const FOLLOW_AGAIN: std::time::Duration = std::time::Duration::from_millis(500);
+/// From here on, deriving the rows of a chat takes longer than a frame has.
+const SLOW_DERIVE: std::time::Duration = std::time::Duration::from_millis(8);
+/// Pixels laid out above and below the transcript viewport.
 const TRANSCRIPT_OVERDRAW: f32 = 512.0;
 
 /// Stored value of one conversation's composer state, as the original client
@@ -358,6 +360,10 @@ pub(super) struct Turn {
     pub(super) moving_rows: super::stream::Rows,
     /// Parts of a message arrived that the rows do not show yet.
     streamed: bool,
+    /// When the rows were last derived, and how long that took.
+    derived: Option<(gpui::Instant, std::time::Duration)>,
+    /// Whether a timer runs for the rows that [`Self::derive_pause`] holds back.
+    derive_waits: bool,
     pub(super) selection: gpui::TextSelection,
     pub(super) follow: super::follow::Follow,
     /// Turn keys whose "Completed in" disclosure is open.
@@ -415,6 +421,8 @@ impl Turn {
             follow: super::follow::Follow::default(),
             moving_rows: super::stream::Rows::default(),
             streamed: false,
+            derived: None,
+            derive_waits: false,
             selection: gpui::TextSelection::default(),
             draft: String::new(),
             quotes: Vec::new(),
@@ -563,16 +571,25 @@ impl Turn {
         }
     }
 
-    /// Derive the rows from what streamed in since the last frame.
-    fn sync_streamed(&mut self) {
-        if self.streamed {
-            self.derive_rows(Change::Arrived);
+    /// How long the rows wait before they are derived again. Those of a very
+    /// long chat take many frames, and other work needs its share meanwhile.
+    fn derive_pause(&self) -> Option<std::time::Duration> {
+        let (at, took) = self.derived?;
+        if took < SLOW_DERIVE {
+            return None;
         }
+        (took * 4).checked_sub(at.elapsed()).filter(|wait| !wait.is_zero())
     }
 
     /// Re-derives the oracle turn layout and invalidates only the list rows
     /// whose content changed, so the list re-measures those rows.
     fn derive_rows(&mut self, change: Change) {
+        let started = gpui::Instant::now();
+        self.derive_all_rows(change);
+        self.derived = Some((gpui::Instant::now(), started.elapsed()));
+    }
+
+    fn derive_all_rows(&mut self, change: Change) {
         self.streamed = false;
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
@@ -1842,7 +1859,13 @@ impl Hero {
         if opened {
             self.reread_action_cards(cx);
         }
-        self.turn.derive_rows(if opened { Change::Placed } else { Change::Arrived });
+        // The next frame shows an event. Many can arrive in one, and to derive
+        // the rows of a long chat takes far longer than to read an event.
+        if opened || !had_rows || sidebar_turn.is_some() {
+            self.turn.derive_rows(if opened { Change::Placed } else { Change::Arrived });
+        } else {
+            self.turn.streamed = true;
+        }
         if self.turn.activity.all_presented().next().is_some() {
             self.load_present_host(cx);
         }
@@ -2185,6 +2208,28 @@ impl Hero {
                     break;
                 }
             }
+        })
+        .detach();
+    }
+
+    /// Derive the rows from what arrived since the last frame.
+    fn sync_streamed(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !self.turn.streamed {
+            return;
+        }
+        let Some(wait) = self.turn.derive_pause() else {
+            self.turn.derive_rows(Change::Arrived);
+            return;
+        };
+        if std::mem::replace(&mut self.turn.derive_waits, true) {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = this.update(cx, |this, cx| {
+                this.turn.derive_waits = false;
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -2610,7 +2655,7 @@ impl Hero {
         self.sync_jobs(true, window, cx);
         self.sync_computer_apps(window, cx);
         self.sync_subagents(cx);
-        self.turn.sync_streamed();
+        self.sync_streamed(window, cx);
         self.settle_transcript(window);
         let environment_overlay = self.environment_overlay(window, cx);
         let visible = self.trajectory.is_none() && self.plugin_view.is_none()
@@ -3140,6 +3185,70 @@ mod reconnect_tests {
             assert_eq!(chat.draft_session(), None, "nothing was sent yet");
             chat.receive_session(snapshot(&["turn/start"]), window, cx);
             assert_eq!(chat.draft_session(), Some("chat"));
+        });
+    }
+
+    /// A chat with many subagents gets far more events than the screen has
+    /// frames, and to derive the rows of a long chat takes several frames.
+    #[gpui::test]
+    fn events_between_two_frames_derive_the_rows_once(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(size(px(900.0), px(700.0)));
+        cx.run_until_parked();
+        let message = |seq: u64| {
+            json!({"type": "event", "seq": seq, "time": seq, "event": {
+                "type": "user/message", "seq": seq, "time": seq, "surfaceOp": "append",
+                "data": {"id": format!("m{seq}"), "role": "user", "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": format!("message {seq}")}]}}})
+        };
+        let (shown, derived) = chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("chat".to_owned());
+            chat.receive_session(snapshot(&["turn/start"]), window, cx);
+            chat.receive_session(message(2), window, cx);
+            let before = (chat.turn.lines.borrow().len(), chat.turn.derived.map(|(at, _)| at));
+            for seq in 3..40 {
+                chat.receive_session(message(seq), window, cx);
+            }
+            assert_eq!(chat.turn.derived.map(|(at, _)| at), before.1, "no frame was drawn");
+            before
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, _, _| {
+            assert_eq!(chat.turn.lines.borrow().len(), shown + 37, "every message has its row");
+            assert_ne!(chat.turn.derived.map(|(at, _)| at), derived);
+            assert!(!chat.turn.streamed && !chat.turn.derive_waits);
+        });
+    }
+
+    /// Rows that take longer than a frame leave time for everything else, and
+    /// still show the last event.
+    #[gpui::test]
+    fn slow_rows_wait_before_they_are_derived_again(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("chat".to_owned());
+            chat.receive_session(snapshot(&["turn/start"]), window, cx);
+            let slow = std::time::Duration::from_secs(1);
+            chat.turn.derived = Some((gpui::Instant::now(), slow));
+            chat.turn.streamed = true;
+            chat.sync_streamed(window, cx);
+            assert!(chat.turn.streamed && chat.turn.derive_waits, "not yet");
+            chat.turn.derived = Some((gpui::Instant::now(), SLOW_DERIVE / 2));
+        });
+        cx.executor().advance_clock(std::time::Duration::from_secs(5));
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, _, _| {
+            assert!(!chat.turn.streamed && !chat.turn.derive_waits, "the timer asked for a frame");
         });
     }
 

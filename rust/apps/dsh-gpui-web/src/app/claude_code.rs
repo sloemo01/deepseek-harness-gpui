@@ -222,6 +222,123 @@ const SIGNED_OUT: Copy = &[
         "O Claude Code entra por conta própria, no seu navegador. Ele guarda o acesso; o DSH nunca o vê.",
     ),
 ];
+const SUBSCRIPTION: Copy = &[
+    (Locale::En, "Claude subscription"),
+    (Locale::Zh, "Claude 订阅"),
+    (Locale::Ja, "Claude のサブスクリプション"),
+    (Locale::Es, "Suscripción a Claude"),
+    (Locale::Fr, "Abonnement Claude"),
+    (Locale::De, "Claude-Abo"),
+    (Locale::Ru, "Подписка Claude"),
+    (Locale::Pt, "Assinatura do Claude"),
+];
+const SUBSCRIPTION_ABOUT: Copy = &[
+    (Locale::En, "Uses your Pro, Max, Team or Enterprise plan."),
+    (Locale::Zh, "使用你的 Pro、Max、Team 或 Enterprise 套餐"),
+    (Locale::Ja, "Pro、Max、Team、Enterprise プランを使います。"),
+    (Locale::Es, "Usa tu plan Pro, Max, Team o Enterprise."),
+    (
+        Locale::Fr,
+        "Utilise votre forfait Pro, Max, Team ou Enterprise.",
+    ),
+    (
+        Locale::De,
+        "Nutzt deinen Pro-, Max-, Team- oder Enterprise-Plan.",
+    ),
+    (
+        Locale::Ru,
+        "Использует ваш план Pro, Max, Team или Enterprise.",
+    ),
+    (Locale::Pt, "Usa seu plano Pro, Max, Team ou Enterprise."),
+];
+/// Anthropic's name for it, the same in every language.
+const CONSOLE: Copy = &[
+    (Locale::En, "Anthropic Console"),
+    (Locale::Zh, "Anthropic Console"),
+    (Locale::Ja, "Anthropic Console"),
+    (Locale::Es, "Anthropic Console"),
+    (Locale::Fr, "Anthropic Console"),
+    (Locale::De, "Anthropic Console"),
+    (Locale::Ru, "Anthropic Console"),
+    (Locale::Pt, "Anthropic Console"),
+];
+const CONSOLE_ABOUT: Copy = &[
+    (
+        Locale::En,
+        "Billed as API usage to your Console account, not to a Claude plan.",
+    ),
+    (
+        Locale::Zh,
+        "按 API 用量向你的 Console 账户计费，不使用 Claude 套餐",
+    ),
+    (
+        Locale::Ja,
+        "Claude のプランではなく、Console アカウントに API 使用量として請求されます。",
+    ),
+    (
+        Locale::Es,
+        "Se cobra como uso de la API en tu cuenta de Console, no en un plan de Claude.",
+    ),
+    (
+        Locale::Fr,
+        "Facturé comme utilisation de l'API sur votre compte Console, et non sur un forfait Claude.",
+    ),
+    (
+        Locale::De,
+        "Wird als API-Nutzung über dein Console-Konto abgerechnet, nicht über einen Claude-Plan.",
+    ),
+    (
+        Locale::Ru,
+        "Оплачивается как использование API через аккаунт Console, а не по плану Claude.",
+    ),
+    (
+        Locale::Pt,
+        "Cobrado como uso da API na sua conta do Console, não em um plano do Claude.",
+    ),
+];
+const EITHER: Copy = &[
+    (
+        Locale::En,
+        "Either one also counts for Claude Code in the terminal.",
+    ),
+    (Locale::Zh, "两种登录方式也都对终端中的 Claude Code 生效"),
+    (
+        Locale::Ja,
+        "どちらのサインインも、ターミナルの Claude Code に適用されます。",
+    ),
+    (
+        Locale::Es,
+        "Ambas opciones valen también para Claude Code en la terminal.",
+    ),
+    (
+        Locale::Fr,
+        "L'un comme l'autre vaut aussi pour Claude Code dans le terminal.",
+    ),
+    (Locale::De, "Beides gilt auch für Claude Code im Terminal."),
+    (
+        Locale::Ru,
+        "Любой вариант действует и для Claude Code в терминале.",
+    ),
+    (
+        Locale::Pt,
+        "Qualquer uma das opções vale também para o Claude Code no terminal.",
+    ),
+];
+const API_BILLED: Copy = &[
+    (Locale::En, "API billing"),
+    (Locale::Zh, "API 计费"),
+    (Locale::Ja, "API 課金"),
+    (Locale::Es, "Facturación por API"),
+    (Locale::Fr, "Facturation API"),
+    (Locale::De, "API-Abrechnung"),
+    (Locale::Ru, "Оплата по API"),
+    (Locale::Pt, "Cobrança por API"),
+];
+/// The accounts Claude Code can sign in with, as the Host knows them.
+const ACCOUNTS: [(&str, Copy, Copy); 2] = [
+    ("subscription", SUBSCRIPTION, SUBSCRIPTION_ABOUT),
+    ("console", CONSOLE, CONSOLE_ABOUT),
+];
 const SIGNING_IN: Copy = &[
     (Locale::En, "Finish signing in on the page in your browser."),
     (Locale::Zh, "请在浏览器页面中完成登录"),
@@ -527,6 +644,8 @@ pub(super) struct ClaudeCode {
     /// The shortened address and the plan, where Claude Code names them.
     account: Option<SharedString>,
     plan: Option<SharedString>,
+    /// Claude is paid as API usage and not by a plan.
+    api_billed: bool,
     connected: Option<bool>,
     /// What DSH is called in Claude Code's list of MCP servers.
     entry: SharedString,
@@ -552,19 +671,20 @@ impl ClaudeCode {
         }
         self.failed = answer.is_none();
         if let Some(answer) = answer {
-            let before = (self.signed_in, self.account.clone());
+            let before = (self.signed_in, self.account.clone(), self.api_billed);
             self.on = answer["on"].as_bool();
             self.installed = answer["installed"].as_bool();
             self.signed_in = answer["signedIn"].as_bool();
             let text = |key: &str| answer[key].as_str().map(|text| text.to_owned().into());
             self.account = text("account");
             self.plan = text("plan");
+            self.api_billed = answer["apiBilled"] == true;
             self.connected = answer["connected"].as_bool();
             self.signing_in = answer["signingIn"] == true;
             self.not_signed_in = answer["notSignedIn"] == true;
             self.not_signed_out = answer["notSignedOut"] == true;
             self.entry = text("entry").unwrap_or_default();
-            if before != (self.signed_in, self.account.clone()) {
+            if before != (self.signed_in, self.account.clone(), self.api_billed) {
                 self.usage.forget();
             }
             self.command = answer["command"]
@@ -688,11 +808,15 @@ impl Hero {
         };
         let action = match (state.signing_in, state.signed_in) {
             (true, _) => Some((CANCEL, "cancel")),
-            (_, Some(false)) => Some((SIGN_IN, "sign-in")),
             (_, Some(true)) => Some((SIGN_OUT, "sign-out")),
             _ => None,
         };
-        let plan = state.plan.clone().filter(|_| state.signed_in == Some(true));
+        let plan = match (state.api_billed, &state.plan) {
+            (true, _) => Some(local_copy(API_BILLED, cx)),
+            (false, plan) => plan.as_ref().map(|plan| plan_name(plan)),
+        };
+        let plan = plan.filter(|_| state.signed_in == Some(true));
+        let choosing = state.signed_in == Some(false) && !state.signing_in;
         let account = card(cx)
             .child(
                 top()
@@ -713,7 +837,7 @@ impl Hero {
                                     .text_size(px(12.))
                                     .line_height(px(18.))
                                     .text_color(p.alias_label_secondary)
-                                    .child(plan_name(&plan))
+                                    .child(plan)
                             })),
                     )
                     .children(action.map(|(label, step)| {
@@ -735,6 +859,10 @@ impl Hero {
                     })),
             )
             .child(words(local_copy(about, cx)))
+            .when(choosing, |card| {
+                card.children(ACCOUNTS.map(|account| self.claude_account_row(account, cx)))
+                    .child(words(local_copy(EITHER, cx)))
+            })
             .when(state.not_signed_in && !state.signing_in, |card| {
                 card.child(error(local_copy(NOT_SIGNED_IN, cx)))
             })
@@ -816,6 +944,44 @@ impl Hero {
             .child(account)
             .children(usage)
             .child(subagents)
+    }
+
+    /// One account to sign in with, and what it costs.
+    fn claude_account_row(
+        &self,
+        (with, name, about): (&'static str, Copy, Copy),
+        cx: &Context<Self>,
+    ) -> Div {
+        let sign_in = cx.listener(move |hero, _: &ClickEvent, window, cx| {
+            hero.change_claude_code(json!({ "do": "sign-in", "with": with }), window, cx);
+        });
+        let p = cx.theme().palette;
+        let text = div()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .line_height(px(20.))
+                    .child(local_copy(name, cx)),
+            )
+            .child(words(local_copy(about, cx), cx));
+        let button = plain_button(
+            format!("claude-code-{with}"),
+            local_copy(SIGN_IN, cx),
+            (!self.settings.claude_code.busy).then_some(sign_in),
+            cx,
+        );
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .pt(px(8.))
+            .mt(px(2.))
+            .border_t_1()
+            .border_color(p.alias_border_l2)
+            .child(text)
+            .child(button.flex_none())
     }
 
     /// Whether Claude Code has DSH's MCP server, and the way to take it out
@@ -975,16 +1141,19 @@ mod tests {
     #[test]
     fn another_account_has_its_usage_read_anew() {
         let mut state = ClaudeCode::default();
-        let mut read_anew = |signed_in: bool, account: &str| {
+        let mut read_anew = |signed_in: bool, account: &str, api_billed: bool| {
             state.usage.wanted = false;
-            let answer = json!({ "signedIn": signed_in, "account": account });
+            let answer =
+                json!({ "signedIn": signed_in, "account": account, "apiBilled": api_billed });
             state.answered(0, Some(&answer));
             state.usage.wanted
         };
-        assert!(read_anew(true, "a"));
-        assert!(!read_anew(true, "a"));
-        assert!(read_anew(true, "b"));
-        assert!(read_anew(false, "b"));
+        assert!(read_anew(true, "a", false));
+        assert!(!read_anew(true, "a", false));
+        assert!(read_anew(true, "b", false));
+        // The same address, now with the Console.
+        assert!(read_anew(true, "b", true));
+        assert!(read_anew(false, "b", false));
     }
 
     #[test]
@@ -1014,6 +1183,12 @@ mod tests {
             ABSENT,
             SIGNED_IN,
             SIGNED_OUT,
+            SUBSCRIPTION,
+            SUBSCRIPTION_ABOUT,
+            CONSOLE,
+            CONSOLE_ABOUT,
+            EITHER,
+            API_BILLED,
             SIGNING_IN,
             NOT_SIGNED_IN,
             SIGN_IN,

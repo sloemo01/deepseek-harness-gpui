@@ -29,12 +29,14 @@
 
 pub mod core_session;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
+use dsh_prelude::shared::SharedJson;
 
 /// Offset into the session log (a count of events); the first event sits at offset 0.
 pub type SessionLogOffset = u64;
@@ -108,6 +110,13 @@ pub trait SessionProjection: Send + Sync {
         }
         state
     }
+    /// `state` decoded, for a unit whose state grows with the log. Events are
+    /// then folded into it in place, where [`Self::apply`] would decode, copy
+    /// and encode all of it for every event. `None` leaves it to `apply`.
+    fn decode(&self, state: &Value) -> Option<Box<dyn DecodedState>> {
+        let _ = state;
+        None
+    }
     /// Validates persisted state before it seeds a fold (the zod `stateSchema` analogue).
     fn validate_state(&self, state: &Value) -> bool {
         let _ = state;
@@ -135,6 +144,41 @@ pub trait SessionProjection: Send + Sync {
     /// declares otherwise (the TypeScript `summary?: boolean` default).
     fn wire_summary(&self) -> bool {
         true
+    }
+}
+
+/// The state of one unit for one session, kept decoded between two events.
+/// It must agree with the unit's own `apply` and `wire_view`.
+pub trait DecodedState: Send {
+    /// Fold one event in place. Returns `false` when the state is as it was;
+    /// a needless `true` only costs a comparison of two views.
+    fn apply(&mut self, event: &ProjectionEvent) -> bool;
+    /// The state as [`SessionProjection::apply`] returns it.
+    fn encode(&self) -> Value;
+    /// What [`SessionProjection::wire_view`] returns for this state.
+    fn view(&self) -> Option<Value>;
+}
+
+/// A [`DecodedState`] made of a value and the functions of its unit.
+pub struct Folding<S> {
+    pub state: S,
+    /// See [`DecodedState::apply`].
+    pub apply: fn(&mut S, &ProjectionEvent) -> bool,
+    /// The client view; `None` for a host-only unit.
+    pub view: Option<fn(&S) -> Value>,
+}
+
+impl<S: dsh_prelude::serde::Serialize + Send> DecodedState for Folding<S> {
+    fn apply(&mut self, event: &ProjectionEvent) -> bool {
+        (self.apply)(&mut self.state, event)
+    }
+
+    fn encode(&self) -> Value {
+        dsh_prelude::serde_json::to_value(&self.state).unwrap_or(Value::Null)
+    }
+
+    fn view(&self) -> Option<Value> {
+        self.view.map(|view| view(&self.state))
     }
 }
 
@@ -230,14 +274,53 @@ fn quoted(key: &str) -> String {
     dsh_prelude::serde_json::to_string(key).unwrap_or_else(|_| format!("\"{key}\""))
 }
 
-/// Per-session per-unit watermark and fixed live-drive view buffer.
-#[derive(Debug, Clone)]
+/// One unit's state for one session.
+enum CellState {
+    Json(Value),
+    Decoded(Box<dyn DecodedState>),
+}
+
+impl CellState {
+    fn json(&self) -> Cow<'_, Value> {
+        match self {
+            Self::Json(state) => Cow::Borrowed(state),
+            Self::Decoded(state) => Cow::Owned(state.encode()),
+        }
+    }
+
+    fn view(&self, def: &dyn SessionProjection) -> Option<Value> {
+        match self {
+            Self::Json(state) => def.wire_view(state),
+            Self::Decoded(state) => state.view(),
+        }
+    }
+
+    /// Fold one event. Returns whether the state changed.
+    fn apply(&mut self, def: &dyn SessionProjection, event: &ProjectionEvent) -> bool {
+        if let Self::Json(state) = self
+            && let Some(decoded) = def.decode(state)
+        {
+            *self = Self::Decoded(decoded);
+        }
+        match self {
+            Self::Json(state) => {
+                let next = def.apply(state, event);
+                let changed = next != *state;
+                *state = next;
+                changed
+            }
+            Self::Decoded(state) => state.apply(event),
+        }
+    }
+}
+
+/// Per-session per-unit watermark and the view it last published.
 struct UnitCell {
-    state: Value,
+    state: CellState,
     /// Seq of the last event passed through `apply` (regardless of change).
     observed_seq: SessionSeqCursor,
-    /// `[previous, current]` raw view comparison buffer; `None` means no cached comparison.
-    views: [Option<Value>; 2],
+    /// The raw view of the last live change; `None` means no cached comparison.
+    view: Option<SharedJson>,
     /// Whether an event was driven through this cell.
     published: bool,
 }
@@ -256,7 +339,7 @@ struct Registration {
 type SharedRegistration = Arc<Mutex<Registration>>;
 
 /// Per-key change payload of the event-level listener.
-pub type ProjectionChanges = Vec<(String, Value)>;
+pub type ProjectionChanges = Vec<(String, SharedJson)>;
 
 type ChangeListener = Arc<dyn Fn(&str, &str, &Value, u64) + Send + Sync>;
 type EventChangeListener = Arc<dyn Fn(&str, &ProjectionChanges, u64) + Send + Sync>;
@@ -293,7 +376,8 @@ impl ProjectionHandle {
         let def = guard.def.clone();
         Ok(cell_for(&mut guard, &def, session, &mut None)?
             .state
-            .clone())
+            .json()
+            .into_owned())
     }
 
     /// Release one reference; the final release removes live participation.
@@ -380,9 +464,9 @@ impl ProjectionRegistry {
             guard.cells.insert(
                 session.session_key().to_owned(),
                 UnitCell {
-                    state,
+                    state: CellState::Json(state),
                     observed_seq: -1,
-                    views: [None, None],
+                    view: None,
                     published: false,
                 },
             );
@@ -502,7 +586,8 @@ impl ProjectionRegistry {
         Ok(Some(
             cell_for(&mut guard, &def, session, &mut None)?
                 .state
-                .clone(),
+                .json()
+                .into_owned(),
         ))
     }
 
@@ -706,12 +791,11 @@ impl ProjectionRegistry {
             let mut guard = registration
                 .lock()
                 .expect("projection registration lock poisoned");
-            let cell = if guard.refs == 0 {
-                guard.cells.get(session.session_key()).cloned()
-            } else {
+            if guard.refs != 0 {
                 let def = guard.def.clone();
-                Some(cell_for(&mut guard, &def, session, &mut history)?.clone())
-            };
+                cell_for(&mut guard, &def, session, &mut history)?;
+            }
+            let cell = guard.cells.get(session.session_key());
             let Some(cell) = cell else {
                 continue;
             };
@@ -720,7 +804,7 @@ impl ProjectionRegistry {
                 ProjectionCheckpointRow {
                     ver: guard.def.version(),
                     seq: cell.observed_seq,
-                    val: cell.state,
+                    val: cell.state.json().into_owned(),
                 },
             );
         }
@@ -959,9 +1043,9 @@ impl ProjectionRegistry {
             guard.cells.insert(
                 session.session_key().to_owned(),
                 UnitCell {
-                    state: row.val.clone(),
+                    state: CellState::Json(row.val.clone()),
                     observed_seq: row.seq,
-                    views: [None, None],
+                    view: None,
                     published,
                 },
             );
@@ -981,17 +1065,15 @@ impl ProjectionRegistry {
         session: &dyn SessionView,
         event: &ProjectionEvent,
     ) -> Result<(), ProjectionError> {
-        let registrations = self.live_registrations();
-        let (listener_count, event_listener_count, listeners, event_listeners) = {
+        let (registrations, listeners, event_listeners) = {
             let inner = self.lock();
             (
-                inner.listeners.len(),
-                inner.event_listeners.len(),
+                inner.registrations.values().cloned().collect::<Vec<_>>(),
                 inner.listeners.values().cloned().collect::<Vec<_>>(),
                 inner.event_listeners.values().cloned().collect::<Vec<_>>(),
             )
         };
-        let observed = listener_count > 0 || event_listener_count > 0;
+        let observed = !listeners.is_empty() || !event_listeners.is_empty();
         let mut changes: ProjectionChanges = Vec::new();
         let mut failure: Option<ProjectionError> = None;
         let mut history = None;
@@ -1000,16 +1082,18 @@ impl ProjectionRegistry {
                 let mut guard = registration
                     .lock()
                     .expect("projection registration lock poisoned");
-                let def = guard.def.clone();
-                let key_owned = session.session_key().to_owned();
-                let needs_build = match guard.cells.get(&key_owned) {
-                    Some(cell) => cell.observed_seq >= event.seq as SessionSeqCursor,
-                    None => false,
-                };
-                if needs_build {
+                if guard.refs == 0 {
                     continue;
                 }
-                if !guard.cells.contains_key(&key_owned) {
+                let def = guard.def.clone();
+                let key = session.session_key();
+                if let Some(cell) = guard.cells.get_mut(key) {
+                    if cell.observed_seq >= event.seq as SessionSeqCursor {
+                        continue;
+                    }
+                    let through = cursor_before(event.seq);
+                    advance_cell(def.as_ref(), cell, session, through)?;
+                } else {
                     // Late build mid-stream: fold history before this event
                     // (seq = log index, so the prefix slice is exact).
                     let history =
@@ -1020,36 +1104,23 @@ impl ProjectionRegistry {
                         session.inherited_event_count(),
                         history,
                     );
-                    guard.cells.insert(key_owned.clone(), cell);
-                } else {
-                    let through = if event.seq == 0 {
-                        -1
-                    } else {
-                        event.seq as SessionSeqCursor - 1
-                    };
-                    advance_cell(
-                        def.as_ref(),
-                        guard.cells.get_mut(&key_owned).expect("cell present"),
-                        session,
-                        through,
-                    )?;
+                    guard.cells.insert(key.to_owned(), cell);
                 }
-                let cell = guard.cells.get_mut(&key_owned).expect("cell present");
-                let previous_state = cell.state.clone();
-                let next = def.apply(&previous_state, event);
+                let cell = guard.cells.get_mut(key).expect("cell present");
                 // A cell's first event publishes it, changed or not: whoever
                 // follows the changes has not heard of this Session before.
                 let first = !std::mem::replace(&mut cell.published, true);
-                let changed = first || next != previous_state;
-                cell.state = next.clone();
+                let changed = cell.state.apply(def.as_ref(), event) || first;
                 cell.observed_seq = event.seq as SessionSeqCursor;
+                // An unchanged state keeps its current view as the valid
+                // comparison value for the next state change.
                 if changed && has_wire(def.as_ref()) {
-                    let views = &mut cell.views;
-                    views[0] = views[1].take();
+                    let previous = cell.view.take();
                     if observed {
-                        views[1] = def.wire_view(&next);
-                        if views[0] != views[1] {
-                            let value = views[1].clone().expect("wire view present");
+                        let value =
+                            SharedJson::from(cell.state.view(def.as_ref()).expect("wire checked"));
+                        cell.view = Some(value.clone());
+                        if previous.as_ref() != Some(&value) {
                             if !def.validate_view(&value) {
                                 failure = Some(ProjectionError(format!(
                                     "session projection {} produced a wire view that failed validation",
@@ -1057,17 +1128,13 @@ impl ProjectionRegistry {
                                 )));
                                 continue;
                             }
-                            changes.push((def.id().to_owned(), value.clone()));
                             for listener in &listeners {
                                 listener(session.session_key(), def.id(), &value, event.seq);
                             }
+                            changes.push((def.id().to_owned(), value));
                         }
-                    } else {
-                        views[1] = None;
                     }
                 }
-                // An unchanged state keeps its current view as the valid
-                // comparison value for the next state change.
             }
             if failure.is_some() {
                 break;
@@ -1167,7 +1234,7 @@ fn has_wire(def: &dyn SessionProjection) -> bool {
 
 /// Return one validated wire value for a materialized cell.
 fn view_cell(def: &dyn SessionProjection, cell: &UnitCell) -> Result<Value, ProjectionError> {
-    let view = def.wire_view(&cell.state).ok_or_else(|| {
+    let view = cell.state.view(def).ok_or_else(|| {
         ProjectionError(format!(
             "session projection {} has no wire view",
             quoted(def.id())
@@ -1189,14 +1256,23 @@ fn build_cell(
     inherited_event_count: SessionLogOffset,
     events: &[ProjectionEvent],
 ) -> UnitCell {
-    let state = def.fold(def.init(header, inherited_event_count), events);
+    let init = def.init(header, inherited_event_count);
+    let state = match def.decode(&init) {
+        Some(mut state) => {
+            for event in events {
+                state.apply(event);
+            }
+            CellState::Decoded(state)
+        }
+        None => CellState::Json(def.fold(init, events)),
+    };
     UnitCell {
         state,
         observed_seq: events
             .last()
             .map(|ev| ev.seq as SessionSeqCursor)
             .unwrap_or(-1),
-        views: [None, None],
+        view: None,
         published: false,
     }
 }
@@ -1215,12 +1291,9 @@ fn advance_cell(
         let event = session.event_at(seq as u64);
         match event {
             Some(event) if event.seq == seq as u64 => {
-                let next = def.apply(&cell.state, &event);
-                if next != cell.state {
-                    cell.views[0] = cell.views[1].take();
-                    cell.views[1] = None;
+                if cell.state.apply(def, &event) {
+                    cell.view = None;
                 }
-                cell.state = next;
                 cell.observed_seq = seq;
             }
             _ => {
@@ -1277,11 +1350,16 @@ pub struct ProjectionDefinition {
     /// `apply` over a run of events, for a unit whose state grows with the
     /// log; see [`SessionProjection::fold`].
     pub fold: Option<Box<dyn Fn(Value, &[ProjectionEvent]) -> Value + Send + Sync>>,
+    /// See [`SessionProjection::decode`].
+    pub decode: Option<DecodeState>,
     /// Client view; absent for host-only units.
     pub wire: Option<ProjectionWire>,
     /// Non-negative persisted-cache invalidation version.
     pub state_version: u64,
 }
+
+/// Decodes the state of one closure-shaped unit.
+pub type DecodeState = Box<dyn Fn(&Value) -> Option<Box<dyn DecodedState>> + Send + Sync>;
 
 /// Client view of one closure-shaped unit.
 pub struct ProjectionWire {
@@ -1326,6 +1404,10 @@ impl SessionProjection for ClosureProjection {
             state = self.apply(&state, event);
         }
         state
+    }
+
+    fn decode(&self, state: &Value) -> Option<Box<dyn DecodedState>> {
+        self.definition.decode.as_ref()?(state)
     }
 
     fn has_wire_view(&self) -> bool {
@@ -1516,7 +1598,7 @@ impl SessionProjectionRegistry {
     /// the exact unsubscription identity used by `remove_on_event_change`.
     pub fn on_event_change(
         &self,
-        listener: Box<dyn Fn(u64, &[(String, Value)], i64) + Send + Sync>,
+        listener: Box<dyn Fn(u64, &[(String, SharedJson)], i64) + Send + Sync>,
     ) -> usize {
         self.inner
             .on_event_changed(move |session_key, changes, seq| {

@@ -1,24 +1,29 @@
 //! Waiting for a place when a chat starts more subagents than may work at once.
 
-use super::NativeSubagentService;
+use super::{ChildRecord, NativeSubagentService};
 use dsh_core::ids::SessionId;
 use dsh_core_agent::Agent;
 use dsh_prelude::serde_json::Value;
 use dsh_prelude::tokio::sync::{Mutex as AsyncMutex, Notify};
 use dsh_prelude::tokio::time::timeout;
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 /// How many of a chat's subagents work even while the system is short of
 /// memory, so that the chat gets on.
 const ALWAYS: usize = 8;
+/// How many subagents of a chat start at the same time. The plugins hear of
+/// each one before its first model request, and answer one call at a time:
+/// with thousands at once their answers come too late.
+pub(super) const STARTING: usize = 24;
 /// A place can come free without a subagent of this process ending.
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub(super) struct Places {
-    /// A subagent ended or the limit changed.
+    /// A subagent ended or got to its model, or the limit changed.
     pub(super) freed: Notify,
     /// Starts that wait, in order, per chat.
     lines: Mutex<HashMap<SessionId, Weak<AsyncMutex<()>>>>,
@@ -47,8 +52,13 @@ fn person_waits(chat: &Agent) -> bool {
 }
 
 impl NativeSubagentService {
-    /// Whether the tree of `agent` can take another working child now.
+    /// Whether the tree of `agent` can begin another child now.
     pub fn has_place(&self, agent: &Arc<Agent>) -> bool {
+        self.may_grow(agent) && self.starting_in_tree(&self.root_id_for(agent)) < STARTING
+    }
+
+    /// Whether the tree of `agent` can take another working child.
+    pub fn may_grow(&self, agent: &Arc<Agent>) -> bool {
         let working = self.active_in_tree(&self.root_id_for(agent));
         let short = || {
             self.residency
@@ -56,6 +66,52 @@ impl NativeSubagentService {
                 .is_some_and(|residency| residency.short_of_memory())
         };
         working < self.max_active() && (working < ALWAYS || !short())
+    }
+
+    fn starting_in_tree(&self, root: &SessionId) -> usize {
+        let children = self.children.lock().expect("subagent children poisoned");
+        children
+            .values()
+            .filter(|record| {
+                !record.begun.load(Ordering::SeqCst) && record.root_id == *root && record.has_work()
+            })
+            .count()
+    }
+
+    /// Note when the first turn of `record` asks its model, or ends before.
+    pub(super) fn follow_beginning(self: &Arc<Self>, record: &Arc<ChildRecord>) {
+        let (service, child) = (Arc::downgrade(self), Arc::downgrade(record));
+        record.agent.session().observe(Arc::new(move |event| {
+            if !matches!(event.kind.as_str(), "request/header" | "turn/end") {
+                return;
+            }
+            if let (Some(service), Some(child)) = (service.upgrade(), child.upgrade())
+                && !child.begun.swap(true, Ordering::SeqCst)
+            {
+                service.announce_places();
+            }
+        }));
+    }
+
+    /// Hear that a subagent that waits may find a place now. The observer must
+    /// not wait.
+    pub fn observe_places(&self, observer: impl Fn() + Send + Sync + 'static) {
+        self.place_observers
+            .lock()
+            .expect("subagent place observers poisoned")
+            .push(Arc::new(observer));
+    }
+
+    pub(super) fn announce_places(&self) {
+        self.places.freed.notify_waiters();
+        let observers = self
+            .place_observers
+            .lock()
+            .expect("subagent place observers poisoned")
+            .clone();
+        for observer in observers {
+            observer();
+        }
     }
 
     /// Like [`Self::start_activation`], for a tool call. When every place is
@@ -86,7 +142,7 @@ impl NativeSubagentService {
             if self.has_place(&parent) && (first.is_some() || line.try_lock().is_ok()) {
                 match self.start_activation(parent.clone(), request.clone()).await {
                     // Another start of the tree took the place meanwhile.
-                    Err(_) if !self.has_place(&parent) => continue,
+                    Err(_) if !self.may_grow(&parent) => continue,
                     started => return started,
                 }
             }
@@ -94,7 +150,7 @@ impl NativeSubagentService {
                 first = Some(line.lock().await);
                 continue;
             }
-            if person_waits(&parent) {
+            if !self.may_grow(&parent) && person_waits(&parent) {
                 return Err(
                     "not started: every place for a subagent is taken, and the user sent a message; \
                      read it, and start this subagent again when others have finished"

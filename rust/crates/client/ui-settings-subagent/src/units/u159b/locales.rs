@@ -70,7 +70,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Subagent parallelism limit",
             "subagentCapacityHelpLabel" => "About the Subagent parallelism limit",
             "subagentCapacityHelp" => {
-                "Total live Subagents under the same main Agent, across all recursion levels. The main Agent is excluded. New start requests are rejected when the limit is reached."
+                "Total live Subagents under the same main Agent, across all recursion levels. The main Agent is excluded. At the limit, Subagents of the main Agent wait for a free place. Those of other Subagents are refused."
             }
             "subagentDepthInvalid" => "Enter a whole number of 0 or more.",
             "subagentCapacityInvalid" => "Enter a whole number of 1 or more.",
@@ -121,7 +121,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "子智能体并行数量上限",
             "subagentCapacityHelpLabel" => "子智能体并行数量上限说明",
             "subagentCapacityHelp" => {
-                "同一主 Agent 下，所有递归层级同时存活的子智能体总数，主 Agent 不计入。达到上限时，新的启动请求会被拒绝。"
+                "同一主 Agent 下，所有递归层级同时存活的子智能体总数，主 Agent 不计入。达到上限时，主 Agent 启动的子智能体会等待空位，由其他子智能体启动的会被拒绝。"
             }
             "subagentDepthInvalid" => "请输入不小于 0 的整数。",
             "subagentCapacityInvalid" => "请输入不小于 1 的整数。",
@@ -172,7 +172,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "サブエージェントの並列数制限",
             "subagentCapacityHelpLabel" => "サブエージェントの並列数制限について",
             "subagentCapacityHelp" => {
-                "同じメインエージェント配下の全再帰階層にわたる、稼働中のサブエージェントの合計数です。メインエージェントは含まれません。上限に達すると新しい開始リクエストは拒否されます。"
+                "同じメインエージェント配下の全再帰階層にわたる、稼働中のサブエージェントの合計数です。メインエージェントは含まれません。上限に達すると、メインエージェントが開始するサブエージェントは空きを待ちます。ほかのサブエージェントからの開始は拒否されます。"
             }
             "subagentDepthInvalid" => "0以上の整数を入力してください。",
             "subagentCapacityInvalid" => "1以上の整数を入力してください。",
@@ -237,7 +237,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Límite de paralelismo de subagente",
             "subagentCapacityHelpLabel" => "Acerca del límite de paralelismo del subagente",
             "subagentCapacityHelp" => {
-                "Total de subagentes activos bajo el mismo agente principal, en todos los niveles de recursividad. El Agente principal está excluido. Las nuevas solicitudes de inicio se rechazan cuando se alcanza el límite."
+                "Total de subagentes activos bajo el mismo agente principal, en todos los niveles de recursividad. El Agente principal está excluido. Al alcanzar el límite, los subagentes del agente principal esperan un lugar libre. Los de otros subagentes se rechazan."
             }
             "subagentDepthInvalid" => "Introduzca un número entero de 0 o más.",
             "subagentCapacityInvalid" => "Introduzca un número entero de 1 o más.",
@@ -302,7 +302,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Limite de parallélisme des sous-agents",
             "subagentCapacityHelpLabel" => "À propos de la limite de parallélisme des sous-agents",
             "subagentCapacityHelp" => {
-                "Total des sous-agents actifs sous le même agent principal, à tous les niveaux de récursion. L'Agent principal est exclu. Les nouvelles demandes de démarrage sont rejetées lorsque la limite est atteinte."
+                "Total des sous-agents actifs sous le même agent principal, à tous les niveaux de récursion. L'Agent principal est exclu. Une fois la limite atteinte, les sous-agents de l’agent principal attendent une place libre. Ceux d’autres sous-agents sont refusés."
             }
             "subagentDepthInvalid" => "Entrez un nombre entier de 0 ou plus.",
             "subagentCapacityInvalid" => "Entrez un nombre entier de 1 ou plus.",
@@ -369,7 +369,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Grenzwert für die Parallelität des Subagenten",
             "subagentCapacityHelpLabel" => "Informationen zum Subagenten-Parallelitätslimit",
             "subagentCapacityHelp" => {
-                "Gesamtzahl der Live-Subagenten unter demselben Hauptagenten, über alle Rekursionsebenen hinweg. Der Hauptvertreter ist ausgeschlossen. Neue Startanfragen werden abgelehnt, wenn das Limit erreicht ist."
+                "Gesamtzahl der Live-Subagenten unter demselben Hauptagenten, über alle Rekursionsebenen hinweg. Der Hauptvertreter ist ausgeschlossen. Ist das Limit erreicht, warten Subagenten des Hauptagenten auf einen freien Platz. Die anderer Subagenten werden abgelehnt."
             }
             "subagentDepthInvalid" => "Geben Sie eine ganze Zahl von 0 oder mehr ein.",
             "subagentCapacityInvalid" => "Geben Sie eine ganze Zahl von 1 oder mehr ein.",
@@ -432,7 +432,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Предел параллелизма субагентов",
             "subagentCapacityHelpLabel" => "О пределе параллелизма субагентов",
             "subagentCapacityHelp" => {
-                "Общее количество действующих субагентов под одним и тем же основным агентом на всех уровнях рекурсии. Главный Агент исключен. Новые запросы на запуск отклоняются при достижении предела."
+                "Общее количество действующих субагентов под одним и тем же основным агентом на всех уровнях рекурсии. Главный Агент исключен. При достижении лимита субагенты главного агента ждут свободного места. Субагенты других субагентов отклоняются."
             }
             "subagentDepthInvalid" => "Введите целое число от 0 или более.",
             "subagentCapacityInvalid" => "Введите целое число от 1 или более.",
@@ -495,7 +495,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "subagentMaxActive" => "Limite de paralelismo de subagentes",
             "subagentCapacityHelpLabel" => "Sobre o limite de paralelismo do subagente",
             "subagentCapacityHelp" => {
-                "Total de subagentes ativos sob o mesmo agente principal, em todos os níveis de recursão. O Agente principal é excluído. Novas solicitações de início serão rejeitadas quando o limite for atingido."
+                "Total de subagentes ativos sob o mesmo agente principal, em todos os níveis de recursão. O Agente principal é excluído. No limite, os subagentes do agente principal esperam uma vaga. Os de outros subagentes são recusados."
             }
             "subagentDepthInvalid" => "Insira um número inteiro de 0 ou mais.",
             "subagentCapacityInvalid" => "Insira um número inteiro de 1 ou mais.",

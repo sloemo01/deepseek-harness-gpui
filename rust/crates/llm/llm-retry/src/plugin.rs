@@ -63,6 +63,7 @@ pub fn validate_config(config: &Value) -> anyhow::Result<()> {
 /// The durable `llmRetry` unit: one schedule per provider/policy budget.
 pub fn retry_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: RETRY_PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
