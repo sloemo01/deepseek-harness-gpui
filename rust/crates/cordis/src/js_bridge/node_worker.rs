@@ -3602,6 +3602,7 @@ import { Duplex, Readable } from 'node:stream';
 import { format as formatLog, isDeepStrictEqual } from 'node:util';
 import { spawn as nodeSpawn } from 'node:child_process';
 import nodeTimers from 'node:timers';
+import zlib from 'node:zlib';
 
 // Bridge runtime objects: Contexts, fibers and loader entries. The oracle
 // holds them as live references; their JSON copy would be the whole runtime
@@ -6007,6 +6008,51 @@ function readHostLog(id, session) {
   return true;
 }
 
+// Large tool results and answers of subagents, kept compressed once newer
+// events follow them: hundreds of subagents can be open at once, and few
+// plugins read their old events. `event.data` unpacks them.
+const PACKED = Symbol('packed event data');
+const WORTH_PACKING = 1024;
+const KEPT_PLAIN = 12;
+const packedUntil = new WeakMap();
+
+// The unpacked data stays the same object while anyone holds it or its
+// message, which this map ties to it.
+const dataOfMessage = new WeakMap();
+
+function packedData() {
+  const packed = this[PACKED];
+  let data = packed.data.deref();
+  if (data === undefined) {
+    data = JSON.parse(zlib.zstdDecompressSync(packed.bytes).toString());
+    if (data.message) dataOfMessage.set(data.message, data);
+    packed.data = new WeakRef(data);
+  }
+  return data;
+}
+
+function packOldEvents(session) {
+  if (session.header?.origin !== 'subagent' || zlib.zstdCompressSync === undefined) return;
+  const until = session.events.length - KEPT_PLAIN;
+  for (let seq = packedUntil.get(session) ?? 0; seq < until; seq += 1) packEventData(session.events[seq]);
+  if (until > 0) packedUntil.set(session, until);
+}
+
+function packEventData(event) {
+  if (event.type !== 'tool/result' && event.type !== 'assistant/message') return;
+  if (PACKED in event || !Object.isExtensible(event)) return;
+  const { data } = event;
+  const text = JSON.stringify(data);
+  if (text.length < WORTH_PACKING) return;
+  const small = zlib.zstdCompressSync(text, { params: { [zlib.constants.ZSTD_c_compressionLevel]: 1 } });
+  // A buffer of its own: a slice of the shared pool would keep the whole pool.
+  const bytes = Buffer.allocUnsafeSlow(small.length);
+  small.copy(bytes);
+  if (data.message) dataOfMessage.set(data.message, data);
+  Object.defineProperty(event, PACKED, { value: { bytes, data: new WeakRef(data) } });
+  Object.defineProperty(event, 'data', { get: packedData, enumerable: true, configurable: true });
+}
+
 // Messages an `image/offload` record changed, by the seq of their event.
 const offloadedMessages = new WeakMap();
 
@@ -6168,6 +6214,7 @@ function applyCommittedEvents(session, rawEvents) {
     if (batch !== undefined) batch.event = event.seq >= batch.from ? event : undefined;
     if (event.seq >= unheard) workerEvents.emit(sessionEventReceiver(session), 'session/event', session, event);
   }
+  packOldEvents(session);
   return session;
 }
 
@@ -21266,6 +21313,74 @@ try {
 } catch (error) { console.error(error); process.exit(1); }
 "#,
             "surface-position-replace-passed",
+        );
+    }
+
+    #[test]
+    fn old_results_of_a_subagent_are_kept_small_and_read_the_same() {
+        run_worker_module_driver(
+            "packed-events",
+            r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const v8 = await import('node:v8');
+  v8.setFlagsFromString('--expose-gc');
+  const collect = (await import('node:vm')).runInNewContext('gc');
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  const text = (seq) => `"line ${seq}" \\ \u00fc \ud83d\ude00 \ud800 `.repeat(400);
+  const logOf = () => Array.from({ length: 60 }, (_, seq) => (seq % 2 === 0
+    ? { seq, time: seq, type: 'tool/result', data: { turn: 1, step: seq, message: { id: `r${seq}`, role: 'tool',
+      toolCallId: `c${seq}`, content: [{ type: 'text', text: text(seq) }] }, meta: { count: -1.5, none: null } }, surfaceOp: 'append' }
+    : { seq, time: seq, type: 'assistant/message', data: { message: { role: 'assistant',
+      content: [{ type: 'text', text: seq === 1 ? 'short' : text(seq) }] }, usage: { input: 1 } }, surfaceOp: 'append' }));
+  const isPacked = (event) => Object.getOwnPropertyDescriptor(event, 'data').get !== undefined;
+  const chat = mirrorAgent('packed-child').session;
+  chat.header.origin = 'subagent';
+  const own = mirrorAgent('packed-owner').session;
+  const plain = logOf();
+  applyCommittedEvents(own, logOf());
+  assert.equal(own.events.some(isPacked), false, "a person's chat stays as it is");
+  // One event at a time, as a running subagent gets them.
+  const listened = [];
+  for (const event of logOf()) {
+    applyCommittedEvents(chat, [event]);
+    listened.push(chat.events[event.seq]);
+  }
+  assert.deepEqual(chat.events.map(isPacked), plain.map((event) => event.seq !== 1 && event.seq < 48));
+  assert.equal(listened.every((event, seq) => event === chat.events[seq]), true, 'events keep their identity');
+
+  // Every way of reading gives what the Host sent.
+  assert.equal(JSON.stringify(chat.events), JSON.stringify(plain));
+  assert.deepEqual(chat.snapshotEvents(), plain);
+  assert.deepEqual(structuredClone(chat.events[2]), plain[2]);
+  assert.deepEqual({ ...chat.events[2] }, plain[2]);
+  assert.deepEqual(Object.keys(chat.events[2]), Object.keys(plain[2]));
+  assert.equal(JSON.stringify(chat.readonlyView().snapshotEvents()), JSON.stringify(plain));
+  assert.equal(JSON.stringify(chat.deriveMessages()), JSON.stringify(own.deriveMessages()));
+
+  // The same suffix again changes nothing, another text is refused.
+  applyCommittedEvents(chat, logOf());
+  assert.equal(chat.events.length, 60);
+  const other = logOf().slice(2, 3);
+  other[0].data.message.content[0].text += '!';
+  assert.throws(() => applyCommittedEvents(chat, other), /mirror conflict at seq 2/);
+
+  // A message stays the same object as long as a plugin holds it.
+  const held = chat.deriveMessages()[2];
+  await turn(); collect(); await turn(); collect(); await turn();
+  assert.equal(chat.deriveMessages()[2], held);
+  assert.equal(chat.events[2].data.message, held);
+  assert.ok(Object.isFrozen(held));
+
+  // Nothing else keeps the unpacked text.
+  const gone = new WeakRef(chat.events[4].data);
+  await turn(); collect(); await turn(); collect(); await turn();
+  assert.equal(gone.deref(), undefined);
+  assert.equal(chat.events[4].data.message.content[0].text, text(4));
+  console.log('packed-events-passed'); process.exit(0);
+} catch (error) { console.error(error?.stack ?? error); process.exit(1); }
+"#,
+            "packed-events-passed",
         );
     }
 
