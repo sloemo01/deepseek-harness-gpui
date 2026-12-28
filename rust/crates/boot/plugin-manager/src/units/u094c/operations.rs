@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use std::time::{Duration, Instant};
 
@@ -48,14 +48,52 @@ pub const LOOKUP_TIMEOUT_MS: u64 = 20_000;
 #[derive(Debug, Clone, Default)]
 pub struct OperationCancellation {
     cancelled: Arc<AtomicBool>,
+    /// Cancelling the parent cancels this token too.
+    parent: Option<Arc<OperationCancellation>>,
+    /// Operations under way with this token, its parent or its children.
+    running: Arc<AtomicUsize>,
+}
+
+/// Counts as one operation under way until it is dropped.
+#[derive(Debug)]
+pub struct RunningOperation(Arc<AtomicUsize>);
+
+impl Drop for RunningOperation {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl OperationCancellation {
+    /// A token that ends with this one and can also be cancelled on its own.
+    pub fn child(&self) -> Self {
+        Self {
+            cancelled: Arc::default(),
+            parent: Some(Arc::new(self.clone())),
+            running: self.running.clone(),
+        }
+    }
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
+            || self.parent.as_ref().is_some_and(|parent| parent.is_cancelled())
+    }
+    pub async fn cancelled(&self) {
+        while !self.is_cancelled() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+    pub fn begin(&self) -> RunningOperation {
+        self.running.fetch_add(1, Ordering::SeqCst);
+        RunningOperation(self.running.clone())
+    }
+    /// Wait until no operation is under way.
+    pub async fn settled(&self) {
+        while self.running.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 }
 
@@ -360,7 +398,10 @@ async fn execute_view(
     env: &BTreeMap<String, String>,
     args: &[String],
     timeout_ms: u64,
+    cancellation: Option<&OperationCancellation>,
 ) -> std::io::Result<std::process::Output> {
+    let cancellation = cancellation.cloned().unwrap_or_default();
+    let _running = cancellation.begin();
     let mut process = package_manager_process(command, prefix, env);
     process
         .args(args)
@@ -370,14 +411,19 @@ async fn execute_view(
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
     let child = process.spawn()?;
-    tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output())
-        .await
-        .unwrap_or_else(|_| {
+    let answer = tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output());
+    tokio::select! {
+        answer = answer => answer.unwrap_or_else(|_| {
             Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
                 format!("pnpm view timed out after {timeout_ms}ms"),
             ))
-        })
+        }),
+        _ = cancellation.cancelled() => Err(std::io::Error::new(
+            std::io::ErrorKind::Interrupted,
+            "pnpm view was cancelled",
+        )),
+    }
 }
 
 /// The manifest a named path or registry spec would install, when it can be read without installing.
@@ -422,6 +468,7 @@ pub async fn named_spec_manifest(
                 environment,
                 &args,
                 options.lookup_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
+                options.cancellation.as_ref(),
             )
             .await
             .map_err(|e| e.to_string())?;
@@ -482,6 +529,11 @@ async fn run_captured_process(
     options: &PackageOperationOptions,
     log_file: Arc<Mutex<fs::File>>,
 ) -> Result<(SpawnedRun, CapturedOutput, bool), String> {
+    // A stop that landed during the lookups starts no run.
+    if options.cancellation.as_ref().is_some_and(OperationCancellation::is_cancelled) {
+        let stopped = SpawnedRun { exit_code: 1, spawn_error: None, spawn_enoent: false };
+        return Ok((stopped, CapturedOutput::default(), false));
+    }
     let cli = options.execution == "cli";
     let mut process = package_manager_process(command, prefix, environment);
     process
@@ -532,19 +584,15 @@ async fn run_captured_process(
         }
     };
     let pid = child.id();
-    let _ = record_run(
-        dir,
-        RunTree {
-            pid: pid.map(|pid| pid as i32),
-            grouped,
-        },
-    )
-    .await;
     let cancelled = Arc::new(AtomicBool::new(false));
     let stalled = Arc::new(AtomicBool::new(false));
+    // A thread, so that the run also ends when nothing polls this future any
+    // more. It starts before the first await for the same reason.
     if let Some(token) = options.cancellation.clone() {
         let cancelled = cancelled.clone();
+        let running = token.begin();
         std::thread::spawn(move || {
+            let _running = running;
             while !token.is_cancelled() {
                 if cancelled.load(Ordering::SeqCst) {
                     return;
@@ -554,6 +602,14 @@ async fn run_captured_process(
             terminate_tree(pid, grouped);
         });
     }
+    let _ = record_run(
+        dir,
+        RunTree {
+            pid: pid.map(|pid| pid as i32),
+            grouped,
+        },
+    )
+    .await;
     let last_activity = Arc::new(Mutex::new(Instant::now()));
     if let Some(idle_ms) = options.idle_timeout_ms.filter(|_| !cli) {
         let stalled = stalled.clone();
@@ -1107,6 +1163,7 @@ pub async fn run_profile_pnpm(
             &environment,
             &repair,
             options.idle_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
+            options.cancellation.as_ref(),
         )
         .await;
         let restoration = if repair_output
@@ -1262,6 +1319,7 @@ pub async fn read_profile_registry(
     args: &[String],
     env: &BTreeMap<String, String>,
     timeout_ms: u64,
+    cancellation: Option<&OperationCancellation>,
 ) -> Result<Option<String>, String> {
     let environment = scrubbed_environment(env);
     let arguments = vec!["config".into(), "get".into(), "registry".into()];
@@ -1272,6 +1330,7 @@ pub async fn read_profile_registry(
         &environment,
         &arguments,
         timeout_ms,
+        cancellation,
     )
     .await;
     // No pnpm that starts, or none that answers in time, names no registry.
@@ -1307,6 +1366,7 @@ pub async fn view_profile_package(
         &environment,
         &arguments,
         options.timeout_ms,
+        options.cancellation.as_ref(),
     )
     .await;
     let cancelled = options
@@ -1364,7 +1424,7 @@ mod tests {
     async fn without_pnpm_no_registry_is_named() {
         let directory = tempfile::tempdir().unwrap();
         let missing = directory.path().join("pnpm").to_string_lossy().into_owned();
-        let read = read_profile_registry(directory.path(), Some(&missing), &[], &BTreeMap::new(), 1_000).await;
+        let read = read_profile_registry(directory.path(), Some(&missing), &[], &BTreeMap::new(), 1_000, None).await;
         assert_eq!(read, Ok(None));
     }
 
