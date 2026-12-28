@@ -188,6 +188,9 @@ fn leaf_rows(rows: &[Value]) -> Vec<Value> {
     out
 }
 
+/// How long the end of the manager waits for stopped package runs.
+const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// The profile files an installation writes and a failed or cancelled one restores.
 const RESTORED_FILES: [&str; 2] = ["package.json", "pnpm-lock.yaml"];
 
@@ -324,12 +327,7 @@ async fn probe_git_readable(
         Ok(child) => child,
         Err(_) => return false,
     };
-    let token = cancellation.clone();
-    let cancelled = async move {
-        while !token.is_cancelled() {
-            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-    };
+    let cancelled = cancellation.cancelled();
     let wait = child.wait();
     dsh_prelude::tokio::pin!(wait);
     dsh_prelude::tokio::pin!(cancelled);
@@ -372,6 +370,8 @@ pub struct PluginManager {
     inventory_facade: Option<Arc<dyn PluginInventoryFacade>>,
     hmr: Option<Arc<dyn PluginHmrFacade>>,
     git_probe: Option<Arc<dyn GitTransportProbe>>,
+    /// Cancelled when the manager ends; every package run ends with it.
+    lifetime: OperationCancellation,
 }
 
 /// The validator returns strings for both invalid and unsupported declarations.
@@ -398,6 +398,7 @@ impl PluginManager {
             events: Arc::new(NullPluginManagerEvents),
             installs: Arc::new(Mutex::new(HashMap::new())),
             installed_from: Arc::new(Mutex::new(HashMap::new())),
+            lifetime: OperationCancellation::default(),
             inventory: Arc::new(Mutex::new(Vec::new())),
             inventory_facade: None,
             hmr: None,
@@ -479,8 +480,14 @@ impl PluginManager {
                 .stderr(std::process::Stdio::piped())
                 .kill_on_drop(true);
             let limit = self.config.git_transport_timeout_ms;
+            let _running = self.lifetime.begin();
             let run = process.spawn().ok()?.wait_with_output();
-            match dsh_prelude::tokio::time::timeout(std::time::Duration::from_millis(limit), run).await {
+            let run = dsh_prelude::tokio::time::timeout(std::time::Duration::from_millis(limit), run);
+            let answer = dsh_prelude::tokio::select! {
+                answer = run => answer,
+                _ = self.lifetime.cancelled() => return None,
+            };
+            match answer {
                 Ok(Ok(answer)) if answer.status.success() => return None,
                 Ok(Ok(answer)) => (
                     String::from_utf8_lossy(&answer.stderr).into_owned(),
@@ -654,7 +661,7 @@ impl PluginManager {
         args: &[String],
         cancelled: impl Future<Output = ()> + Send,
     ) -> Result<bool, String> {
-        let stop = OperationCancellation::default();
+        let stop = self.lifetime.child();
         let mut options = self.operation_options();
         options.cancellation = Some(stop.clone());
         options.activate_new_bundles = Some(false);
@@ -745,6 +752,7 @@ impl PluginManager {
     fn operation_options(&self) -> PackageOperationOptions {
         PackageOperationOptions {
             command: Some(self.config.pnpm_command.clone()),
+            cancellation: Some(self.lifetime.clone()),
             output_bytes: self.config.output_bytes,
             lock_wait_ms: Some(self.config.lock_wait_ms),
             idle_timeout_ms: Some(self.config.idle_timeout_ms),
@@ -1471,6 +1479,7 @@ impl PluginManager {
                 &[],
                 &BTreeMap::new(),
                 self.config.inspect_timeout_ms,
+                Some(&self.lifetime),
             )
             .await?,
         })
@@ -1632,7 +1641,7 @@ impl PluginManager {
                             command: Some(self.config.pnpm_command.clone()),
                             args: vec![],
                             env: BTreeMap::new(),
-                            cancellation: None,
+                            cancellation: Some(self.lifetime.clone()),
                             timeout_ms: self.config.inspect_timeout_ms,
                             registry: Some(registry.clone()),
                             fields: fields.clone(),
@@ -1822,7 +1831,7 @@ impl PluginManager {
             return Ok(result);
         }
         let request_id = options.request_id.clone();
-        let cancellation = OperationCancellation::default();
+        let cancellation = self.lifetime.child();
         let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
         if let Some(id) = &request_id {
             if let Ok(mut installs) = self.installs.lock() {
@@ -1841,6 +1850,7 @@ impl PluginManager {
         // One lock for the whole installation: undoing it puts back the profile
         // files read here, which nothing else may have changed since.
         let mut outcome = self.locked(move || async move {
+            let running = cancellation.begin();
             let before_disk = this.disk_state().unwrap_or_default();
             // A stop that landed before the operation starts no run with a dead signal.
             if cancellation.is_cancelled() {
@@ -1909,7 +1919,9 @@ impl PluginManager {
                 }
             };
             // Once pnpm has exited and the bundle is being applied, the run
-            // cannot be stopped any more.
+            // cannot be stopped any more. Applying it can end this manager,
+            // which waits for the operations still under way.
+            drop(running);
             if let Some(id) = &request_id {
                 if let Ok(mut installs) = this.installs.lock()
                     && let Some(control) = installs.get_mut(id)
@@ -2304,15 +2316,13 @@ impl PluginManager {
         PluginInstallCancellation::Cancelled
     }
 
-    /// Cooperatively stop every process-owned package operation. Activation
-    /// teardown calls this before services are removed; operations themselves
-    /// retain bounded output and remove their active map entries when they settle.
-    pub fn cancel_all_installs(&self) {
-        if let Ok(installs) = self.installs.lock() {
-            for control in installs.values() {
-                control.cancellation.cancel();
-            }
-        }
+    /// End every package run of this manager, whoever started it, and wait
+    /// until stopped installations have put the profile files back. The wait
+    /// is bounded: a run whose caller is gone restores nothing.
+    pub async fn stop_package_runs(&self) {
+        self.lifetime.cancel();
+        let settled = self.lifetime.settled();
+        let _ = dsh_prelude::tokio::time::timeout(STOP_WAIT, settled).await;
     }
 
     /// Unload, unselect, and remove a profile-owned bundle dependency.
@@ -2518,7 +2528,7 @@ impl PluginManager {
                     command: Some(self.config.pnpm_command.clone()),
                     args: vec![],
                     env: BTreeMap::new(),
-                    cancellation: None,
+                    cancellation: Some(self.lifetime.clone()),
                     timeout_ms: self.config.inspect_timeout_ms,
                     registry: Some(registry.clone()),
                     fields: VERSION_LIST_FIELDS
@@ -2577,7 +2587,7 @@ impl PluginManager {
                         command: Some(self.config.pnpm_command.clone()),
                         args: vec![],
                         env: BTreeMap::new(),
-                        cancellation: None,
+                        cancellation: Some(self.lifetime.clone()),
                         timeout_ms: self.config.inspect_timeout_ms,
                         registry: Some(registry.clone()),
                         fields: VERSION_FIELDS
@@ -3527,7 +3537,7 @@ impl Plugin for PluginManagerPlugin {
         let manager = Arc::new(manager);
         ctx.provide(PLUGIN_MANAGER_SERVICE_KEY, manager.clone())?;
         ctx.effect(move || async move {
-            manager.cancel_all_installs();
+            manager.stop_package_runs().await;
         })?;
         Ok(())
     }
@@ -4737,6 +4747,114 @@ print("added dsh-plugin-bad")
             original
         );
         assert!(!result.changed);
+    }
+
+    /// Start the manager as the app does and an installation without a request
+    /// ID, as a plugin starts one. `pnpm <phase>` changes the manifest, writes
+    /// its process ID to `pid` and then keeps running.
+    async fn app_with_a_running_install(phase: &str) -> (
+        tempfile::TempDir,
+        dsh_cordis::Runtime,
+        dsh_prelude::tokio::task::JoinHandle<Result<ChangeResult, String>>,
+        i32,
+    ) {
+        let (root, fixture) = fixture();
+        let script = write_executable(
+            &root,
+            "pnpm-endless",
+            &format!("#!/usr/bin/env python3\nimport json, os, sys, time\nif sys.argv[1] != '{phase}': sys.exit(1)\n{}", "with open('package.json') as source: manifest = json.load(source)\nmanifest.setdefault('dependencies', {})['slow-one'] = '1.0.0'\nwith open('package.json', 'w') as target: json.dump(manifest, target)\nwith open('pid.new', 'w') as target: target.write(str(os.getpid()))\nos.rename('pid.new', 'pid')\ntime.sleep(60)\n"),
+        );
+        let mut app = dsh_cordis::Runtime::new();
+        app.mount(&PluginManagerProfileContextProvider {
+            context: PluginManagerProfileContext {
+                name: "test".into(),
+                dir: fixture.profile_dir.clone(),
+                patch_path: fixture.profile_dir.join(PATCH_FILENAME),
+                install_anchor: fixture.install_anchor.clone(),
+                started_bundles: Vec::new(),
+                cwd: root.path().to_path_buf(),
+                home: root.path().to_path_buf(),
+                overlay_paths: Vec::new(),
+                telemetry_disabled_env: None,
+            },
+        })
+        .await
+        .expect("profile context");
+        app.mount(&PluginManagerPlugin::production(PluginManagerServiceConfig {
+            pnpm_command: script.display().to_string(),
+            ..PluginManagerServiceConfig::default()
+        }))
+        .await
+        .expect("plugin manager");
+        let manager = app
+            .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+            .expect("manager");
+        let install = dsh_prelude::tokio::spawn(async move {
+            manager.install_bundle("slow-one@1", None).await
+        });
+        let pid_file = fixture.profile_dir.join("pid");
+        for _ in 0..500 {
+            if let Ok(pid) = fs::read_to_string(&pid_file) {
+                return (root, app, install, pid.parse().expect("process ID"));
+            }
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("the installation never started: {:?}", install.is_finished());
+    }
+
+    fn is_running(pid: i32) -> bool {
+        unsafe { libc::kill(pid, 0) == 0 }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_plugins_install_ends_with_the_app_and_restores_the_profile_files() {
+        for phase in ["view", "add"] {
+            let (root, app, install, pid) = app_with_a_running_install(phase).await;
+            let started = std::time::Instant::now();
+            app.shutdown().await;
+            let took = started.elapsed();
+            // Dropping a lookup kills it, and the runtime collects it later.
+            let mut ended = !is_running(pid);
+            for _ in 0..50 {
+                if ended {
+                    break;
+                }
+                dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                ended = !is_running(pid);
+            }
+            let manifest = fs::read_to_string(root.path().join("profile/package.json")).unwrap();
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+            assert!(ended, "pnpm {phase} outlives the app");
+            assert!(took < std::time::Duration::from_secs(2), "pnpm {phase}: {took:?}");
+            assert_eq!(
+                manifest, r#"{"name":"test-profile","dsh":{"profile":{"bundles":[]}}}"#,
+                "pnpm {phase}"
+            );
+            let result = install.await.expect("task").expect("result");
+            assert_eq!(result.application, ChangeApplication::Cancelled, "pnpm {phase}");
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn an_install_nobody_waits_for_ends_with_the_app_without_a_delay() {
+        let (_root, app, install, pid) = app_with_a_running_install("add").await;
+        install.abort();
+        let _ = install.await;
+        let started = std::time::Instant::now();
+        app.shutdown().await;
+        let took = started.elapsed();
+        // The process is gone once the runtime has collected its exit status.
+        let mut ended = false;
+        for _ in 0..100 {
+            ended = !is_running(pid);
+            if ended {
+                break;
+            }
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+        assert!(ended, "the package run outlives the app");
+        assert!(took < std::time::Duration::from_secs(2), "{took:?}");
     }
 
     // ---- Oracle-parity test: overridden enablement (item 4) ----
