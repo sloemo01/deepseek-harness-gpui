@@ -47,7 +47,7 @@ pub fn derive_event_message(event: &TokenMeterEvent) -> Option<Value> {
             if event.data.is_null() {
                 None
             } else {
-                Some(event.data.clone())
+                Some(event.data.full().into_owned())
             }
         }
         // Empty system and developer nodes retain their surface positions

@@ -614,18 +614,28 @@ fn paginate_session_history<'a>(
     let end = through_end
         .min(before_seq.unwrap_or(through_end))
         .min(events.len());
+    let cut = page_start(&events[..end], max_messages, turn_window).unwrap_or(0);
+    (events[cut..end].iter().collect(), cut > 0)
+}
+
+/// The seq at which the page that ends with the last of `events` starts.
+/// `events` may lack the start of the log; `None` when the page reaches
+/// further back than they do.
+fn page_start(
+    events: &[EventEnvelope],
+    max_messages: usize,
+    turn_window: Option<&SessionTurnWindow>,
+) -> Option<usize> {
+    let first = events.first().map_or(0, |event| event.seq.get() as usize);
     let mut count = 0usize;
     let mut turns = 0usize;
-    let mut cut = 0usize;
-    for index in (0..end).rev() {
-        let event = &events[index];
+    for event in events.iter().rev() {
         if let Some(window) = turn_window
             && event.kind == "turn/start"
         {
             turns += 1;
             if count >= window.min_messages && turns >= window.min_turns {
-                cut = index;
-                break;
+                return Some(event.seq.get() as usize);
             }
         }
         if !matches!(event.kind.as_str(), "user/message" | "assistant/message")
@@ -641,12 +651,47 @@ fn paginate_session_history<'a>(
             }
         }
         if count >= max_messages {
-            cut = group_start as usize;
-            break;
+            return Some(group_start as usize).filter(|start| *start >= first);
         }
     }
-    (events[cut..end].iter().collect(), cut > 0)
+    (first == 0).then_some(0)
 }
+
+/// The newest `session/events` page of a stored top-level Session, read from
+/// the end of its log. `None` where the whole log has to be read: for another
+/// page, a Session that is not stored, and a log [`read_log_end`] leaves to a
+/// complete read.
+///
+/// [`read_log_end`]: JsonlSessionPersistence::read_log_end
+fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequest) -> Option<SessionEventsPage> {
+    let SessionAddress::Session { session_id } = &request.address else {
+        return None;
+    };
+    if request.through_seq.is_some() || request.before_seq.is_some() {
+        return None;
+    }
+    let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+    let mut start = None;
+    let log = store
+        .read_log_end(&CoreSessionId::from(session_id.as_str()), &mut |events| {
+            start = page_start(events, max_messages, request.turn_window.as_ref());
+            start.is_some()
+        })
+        .ok()??;
+    log.meta.cwd.as_ref()?;
+    validate_history_address(&request.address, &log.meta, 0, None).ok()?;
+    let (start, last) = (start?, log.events.last()?);
+    let first = log.events.first()?.seq.get() as usize;
+    Some(SessionEventsPage {
+        cursor: last.seq.get() as i64,
+        records: log.events[start - first..].iter().map(|event| SessionEventEntry { event: wire_event(event) }).collect(),
+        has_more: start > 0,
+    })
+}
+
+#[cfg(test)]
+#[path = "backend/newest_page_tests.rs"]
+mod newest_page_tests;
 
 /// A Session that is not there. A plugin or page finds its id in the details.
 fn session_not_found(session_id: &str, message: impl Into<String>) -> RemoteFailure {
@@ -3516,6 +3561,9 @@ impl EarlySurface {
         validate_history_page_request(&request).ok()?;
         if self.stores.trash.contains(session_id.as_str()) {
             return None;
+        }
+        if let Some(page) = newest_stored_page(&self.stores.persistence, &request) {
+            return encode(page).ok();
         }
         let inspection = SessionPersistenceRuntime::new(Arc::new(self.stores.persistence.clone()))
             .inspect_session(&CoreSessionId::from(session_id.as_str()))
@@ -6705,6 +6753,11 @@ impl BrowserBackend {
                 child_session_id, ..
             } => child_session_id.as_str().to_owned(),
         };
+        if self.runtime.materialized_session(&CoreSessionId::from(session_id.as_str())).is_none()
+            && let Some(page) = newest_stored_page(&self.persistence, &request)
+        {
+            return encode(page);
+        }
         let (header, events) = self.read_session(&session_id).await.map_err(|error| {
             if error.code == "session/not-found" {
                 session_page_not_found(&request.address)
@@ -6945,10 +6998,15 @@ impl BrowserBackend {
         header: &CoreSessionHeader,
         events: Vec<EventEnvelope>,
     ) -> String {
-        let facade = self.projection_facade(session, header, Arc::new(events));
-        self.projections
-            .registry()
-            .state_of("workingDirectory", &facade)
+        let registry = self.projections.registry();
+        // An open chat has its values already.
+        let directory = match self.projections.facade_of(&CoreSessionId::from(session)) {
+            Some(facade) => registry.state_of("workingDirectory", facade.as_ref()),
+            None => {
+                registry.state_of("workingDirectory", &self.projection_facade(session, header, Arc::new(events)))
+            }
+        };
+        directory
             .as_ref()
             .and_then(Value::as_str)
             .map(str::to_owned)

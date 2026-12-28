@@ -196,7 +196,7 @@ pub fn validate_session_event_data(
     data: &Value,
     subject: &str,
 ) -> Result<(), String> {
-    if let Err(error) = SessionEventPayload::from_value(event_type, data.clone()) {
+    if let Err(error) = SessionEventPayload::check(event_type, data) {
         return Err(format!("{subject} has invalid data: {error}"));
     }
     if is_surface_eligible_type(event_type) && is_record(data) {

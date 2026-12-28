@@ -32,6 +32,7 @@ pub mod core_session;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
@@ -635,6 +636,8 @@ impl ProjectionRegistry {
     ) -> Result<ProjectionSnapshot, ProjectionError> {
         let registrations = self.live_registrations();
         let mut history = None;
+        let wanted = |def: &dyn SessionProjection| has_wire(def) && keys.is_none_or(|keys| keys.contains(def.id()));
+        fold_missing(&registrations, wanted, session, &mut history);
         let mut values = BTreeMap::new();
         for registration in registrations {
             let mut guard = registration
@@ -1216,7 +1219,9 @@ impl ProjectionRegistry {
 
     fn materialize_cells(&self, session: &dyn SessionView) -> Result<(), ProjectionError> {
         let mut history = None;
-        for registration in self.live_registrations() {
+        let registrations = self.live_registrations();
+        fold_missing(&registrations, |_| true, session, &mut history);
+        for registration in registrations {
             let mut guard = registration
                 .lock()
                 .expect("projection registration lock poisoned");
@@ -1275,6 +1280,57 @@ fn build_cell(
         view: None,
         published: false,
     }
+}
+
+/// A log with fewer events is folded by the calling thread alone.
+/// So is every log where there are no threads, as in a browser's page.
+const WORTH_THREADS: u64 = 1_000;
+const MOST_THREADS: usize = 6;
+
+/// Fold the log into the cells that the `wanted` units lack, without holding a
+/// lock, so that other Sessions fold meanwhile, and several units at a time for
+/// a long log. `history` keeps the log for the caller. A unit that got its cell
+/// elsewhere meanwhile keeps that one.
+fn fold_missing(
+    registrations: &[SharedRegistration],
+    wanted: impl Fn(&dyn SessionProjection) -> bool,
+    session: &dyn SessionView,
+    history: &mut Option<Vec<ProjectionEvent>>,
+) {
+    if session.seq() == 0 {
+        return;
+    }
+    let key = session.session_key();
+    let missing = registrations
+        .iter()
+        .filter_map(|registration| {
+            let guard = registration.lock().expect("projection registration lock poisoned");
+            (!guard.cells.contains_key(key) && wanted(guard.def.as_ref())).then(|| (registration, guard.def.clone()))
+        })
+        .collect::<Vec<_>>();
+    if missing.len() < 2 {
+        return;
+    }
+    let events = &*history.get_or_insert_with(|| session.snapshot_events(0, session.seq()));
+    let (header, inherited) = (session.header(), session.inherited_event_count());
+    let next = AtomicUsize::new(0);
+    let fold = || {
+        while let Some((registration, def)) = missing.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let cell = build_cell(def.as_ref(), &header, inherited, events);
+            let mut guard = registration.lock().expect("projection registration lock poisoned");
+            guard.cells.entry(key.to_owned()).or_insert(cell);
+        }
+    };
+    let threads = match std::thread::available_parallelism() {
+        Ok(cores) if session.seq() >= WORTH_THREADS => cores.get().min(MOST_THREADS),
+        _ => 1,
+    };
+    std::thread::scope(|scope| {
+        for _ in 1..threads.min(missing.len()) {
+            scope.spawn(fold);
+        }
+        fold();
+    });
 }
 
 /// Advance one existing cell through a contiguous session prefix.

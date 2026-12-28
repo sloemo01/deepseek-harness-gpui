@@ -4,6 +4,7 @@
 //! merge-extensible event type hierarchy. This module keeps the durable JSON
 //! envelope lossless while exposing the narrow typed operations the meter needs.
 
+use dsh_core::events::EventData;
 use dsh_llm_llm::units::u085a::{
     AssistantStreamRecord, BlockAssembler, ContentBlock, LlmCallConfig, Message, TokenUsage,
     ToolSchema, assemble_assistant_stream, call_config_equals,
@@ -157,7 +158,7 @@ pub struct TokenMeterEvent {
     pub seq: SessionSeq,
     pub time: i64,
     #[serde(default)]
-    pub data: Value,
+    pub data: EventData,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_op: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -172,7 +173,7 @@ impl TokenMeterEvent {
             kind: kind.into(),
             seq,
             time: seq as i64,
-            data,
+            data: data.into(),
             surface_op: None,
             source_event_seqs: None,
             ignorable: None,
@@ -223,17 +224,17 @@ pub fn derive_event_message(event: &TokenMeterEvent) -> Result<Option<Message>, 
         )
     };
     match event.kind.as_str() {
-        "user/message" => serde_json::from_value(event.data.clone())
+        "user/message" => Message::deserialize(event.data.full().as_ref())
             .map(Some)
             .map_err(malformed),
         "system/message" | "developer/message" | "assistant/message" => {
-            let Some(raw) = event.data.get("message").cloned() else {
+            let Some(raw) = event.data.get("message") else {
                 return Err(format!(
                     "token meter: {} at seq {} carries a malformed message: missing message",
                     event.kind, event.seq
                 ));
             };
-            let message: Message = serde_json::from_value(raw).map_err(malformed)?;
+            let message = Message::deserialize(raw).map_err(malformed)?;
             if message.content().is_empty() {
                 Ok(None)
             } else {
@@ -241,13 +242,13 @@ pub fn derive_event_message(event: &TokenMeterEvent) -> Result<Option<Message>, 
             }
         }
         "tool/result" => {
-            let Some(raw) = event.data.get("message").cloned() else {
+            let Some(raw) = event.data.get("message") else {
                 return Err(format!(
                     "token meter: tool/result at seq {} carries a malformed message: missing message",
                     event.seq
                 ));
             };
-            serde_json::from_value(raw).map(Some).map_err(malformed)
+            Message::deserialize(raw).map(Some).map_err(malformed)
         }
         _ => Ok(None),
     }
@@ -288,15 +289,14 @@ pub fn assemble_stream_blocks(stream: &[Value]) -> Result<Vec<ContentBlock>, Str
             }
         }
     }
-    let records: Vec<AssistantStreamRecord> = serde_json::from_value(Value::Array(stream.to_vec()))
+    let records = stream
+        .iter()
+        .map(AssistantStreamRecord::deserialize)
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|error| format!("invalid assistant stream: {error}"))?;
     let mut assembler = BlockAssembler::new();
     assemble_assistant_stream(&records, &mut assembler);
     assembler.try_blocks()
-}
-
-fn data_stream(data: &Value) -> Option<Vec<Value>> {
-    data.get("stream")?.as_array().cloned()
 }
 
 /// Extract a usage sample from assistant/message or assistant/attempt data.
@@ -314,7 +314,7 @@ pub fn usage_of_event(event: &TokenMeterEvent) -> Option<Value> {
     if event.kind != "assistant/message" && event.kind != "assistant/attempt" {
         return None;
     }
-    data_stream(&event.data).and_then(|stream| stream_usage_value(&stream))
+    stream_usage_value(event.data.get("stream")?.as_array()?)
 }
 
 /// Decode the integer-valued provider usage shape used by the native runtime.

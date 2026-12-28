@@ -969,7 +969,7 @@ fn token_meter_event(event: &ProjectionEvent) -> TokenMeterEvent {
         kind: event.kind.clone(),
         seq: event.seq,
         time: event.time,
-        data: event.data.clone().into(),
+        data: event.data.clone(),
         surface_op: event.surface_op.clone(),
         source_event_seqs: None,
         ignorable: None,
@@ -979,7 +979,16 @@ fn token_meter_event(event: &ProjectionEvent) -> TokenMeterEvent {
 /// The host-only `tokenMeasurement` projection of token-meter (`u090b`).
 pub fn token_measurement_definition() -> ProjectionDefinition {
     ProjectionDefinition {
-        decode: None,
+        decode: Some(Box::new(|state| {
+            Some(Box::new(Folding {
+                state: serde_json::from_value::<MeasurementState>(state.clone()).ok()?,
+                apply: |state, event| {
+                    let next = MeasurementProjectionDefinition::apply(state, &token_meter_event(event));
+                    std::mem::replace(state, next) != *state
+                },
+                view: None,
+            }))
+        })),
         fold: None,
         key: MeasurementProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, _| {

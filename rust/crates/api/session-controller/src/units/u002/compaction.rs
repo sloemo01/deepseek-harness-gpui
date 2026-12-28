@@ -338,7 +338,7 @@ impl CompactMeter for AgentTokenMeter {
                     kind: event.event_type,
                     seq: event.seq as u64,
                     time,
-                    data: event.data.into(),
+                    data: event.data,
                     surface_op: event
                         .surface_op
                         .and_then(|op| serde_json::to_value(op).ok()),

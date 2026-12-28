@@ -908,11 +908,16 @@ impl SessionProjection for ContinuationProjectionUnit {
             Ok(state) => state,
             Err(_) => return state.clone(),
         };
+        // A copy of the payload only for the events whose fields are read.
+        let data = match event.kind.as_str() {
+            "user/message" | "turn/end" => event.data.clone().into(),
+            _ => Value::Null,
+        };
         let wire = HostWireEvent {
             event_type: event.kind.clone(),
             seq: event.seq as i64,
             time: event.time,
-            data: event.data.clone().into(),
+            data,
             ignorable: None,
             source_event_seqs: None,
             surface_op: event.surface_op.clone(),

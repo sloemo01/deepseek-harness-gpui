@@ -248,16 +248,24 @@ pub fn encode_event_lines(events: &[EventEnvelope]) -> Result<String, SessionPer
 
 /// Decode one JSONL event row, applying V4 admission and expanding `sourceEventSeqs` ranges.
 pub fn decode_event_line(raw: &[u8]) -> Result<EventEnvelope, SessionPersistenceError> {
-    let mut value: Value = serde_json::from_slice(raw)
+    let value: Value = serde_json::from_slice(raw)
         .map_err(|err| SessionPersistenceError::corruption(format!("invalid JSON event: {err}")))?;
-    if let Err(err) = validate_v4_row_admission(&value) {
-        return Err(match err {
-            EventError::UnknownRequired(_) | EventError::LegacyFallbackHeader { .. } => {
-                SessionPersistenceError::format_unsupported(err.to_string(), None)
-            }
-            other => SessionPersistenceError::corruption(other.to_string()),
-        });
-    }
+    admit_row(&value)?;
+    decode_admitted_row(value)
+}
+
+/// Refuse a parsed row that this format version does not allow.
+fn admit_row(value: &Value) -> Result<(), SessionPersistenceError> {
+    validate_v4_row_admission(value).map(drop).map_err(|err| match err {
+        EventError::UnknownRequired(_) | EventError::LegacyFallbackHeader { .. } => {
+            SessionPersistenceError::format_unsupported(err.to_string(), None)
+        }
+        other => SessionPersistenceError::corruption(other.to_string()),
+    })
+}
+
+/// The event of a row that [`admit_row`] accepted.
+fn decode_admitted_row(mut value: Value) -> Result<EventEnvelope, SessionPersistenceError> {
     // Expand JSONL range-encoded `sourceEventSeqs` on known surface events.
     if let Some(map) = value.as_object_mut() {
         let kind = map.get("type").and_then(Value::as_str).unwrap_or("");
@@ -286,6 +294,42 @@ pub fn decode_event_line(raw: &[u8]) -> Result<EventEnvelope, SessionPersistence
         }
     }
     Ok(event)
+}
+
+/// One line of a log after the work that needs no other line, which several
+/// threads can do at once.
+pub(crate) enum Row {
+    /// Not JSON.
+    Unparsable,
+    /// Not allowed in this format version.
+    Refused(SessionPersistenceError),
+    Event {
+        is_turn_end: bool,
+        event: Box<Result<EventEnvelope, SessionPersistenceError>>,
+    },
+}
+
+impl Row {
+    pub(crate) fn read(line: &[u8]) -> Self {
+        let Ok(value) = serde_json::from_slice::<Value>(line) else {
+            return Self::Unparsable;
+        };
+        if let Err(error) = admit_row(&value) {
+            return Self::Refused(error);
+        }
+        Self::Event {
+            is_turn_end: value.get("type").and_then(Value::as_str) == Some("turn/end"),
+            event: Box::new(decode_admitted_row(value)),
+        }
+    }
+
+    /// The lines of `text`, which ends at the end of a line, each with its
+    /// length including the line end.
+    pub(crate) fn read_all(text: &[u8]) -> Vec<(Self, usize)> {
+        text.split_inclusive(|byte| *byte == b'\n')
+            .map(|line| (Self::read(&line[..line.len() - 1]), line.len()))
+            .collect()
+    }
 }
 
 /// Result of scanning a complete or torn JSONL session log.
@@ -403,10 +447,27 @@ impl SessionLogScanner {
         line: &[u8],
         end_byte: usize,
     ) -> Result<(), SessionPersistenceError> {
+        self.consume_row(Row::read(line), end_byte)
+    }
+
+    /// Feed `rows`, the lines after everything written so far, each with its
+    /// length including the line end. The same as [`Self::write`] of their text.
+    pub(crate) fn write_rows(&mut self, rows: Vec<(Row, usize)>) -> Result<(), SessionPersistenceError> {
+        debug_assert!(self.fragment.is_empty() && !self.finished);
+        for (row, length) in rows {
+            self.input_bytes += length;
+            self.consume_row(row, self.input_bytes)?;
+        }
+        Ok(())
+    }
+
+    fn consume_row(&mut self, row: Row, end_byte: usize) -> Result<(), SessionPersistenceError> {
         self.event_line += 1;
-        let raw_value: Value = match serde_json::from_slice(line) {
-            Ok(v) => v,
-            Err(_) => {
+        let (is_turn_end, event) = match row {
+            Row::Event { is_turn_end, event } => (is_turn_end, event),
+            // Owned V4 structural refusals precede recoverable-tail suppression.
+            Row::Refused(error) => return Err(error),
+            Row::Unparsable => {
                 let msg = format!(
                     "corrupt session log: unparsable committed event at line {}",
                     self.event_line
@@ -421,18 +482,6 @@ impl SessionLogScanner {
             }
         };
 
-        // Owned V4 structural refusals precede recoverable-tail suppression.
-        if let Err(err) = validate_v4_row_admission(&raw_value) {
-            return Err(match err {
-                EventError::UnknownRequired(_) | EventError::LegacyFallbackHeader { .. } => {
-                    SessionPersistenceError::format_unsupported(err.to_string(), None)
-                }
-                other => SessionPersistenceError::corruption(other.to_string()),
-            });
-        }
-
-        let is_turn_end = raw_value.get("type").and_then(Value::as_str) == Some("turn/end");
-
         if let Some(prev_issue) = &self.issue {
             if is_turn_end {
                 return Err(SessionPersistenceError::corruption(prev_issue.clone()));
@@ -440,7 +489,7 @@ impl SessionLogScanner {
             return Ok(());
         }
 
-        let envelope = match decode_event_line(line) {
+        let envelope = match *event {
             Ok(ev) => ev,
             Err(SessionPersistenceError::FormatUnsupported { message, location }) => {
                 return Err(SessionPersistenceError::FormatUnsupported { message, location });

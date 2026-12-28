@@ -508,6 +508,32 @@ impl WeakLiveSession {
     }
 }
 
+/// A log with fewer events is checked by the calling thread alone.
+const WORTH_THREADS: usize = 1_000;
+const MOST_THREADS: usize = 8;
+
+/// Check the payload of each event of a log that a Session starts from, on
+/// several threads for a long log. The error is that of the first bad event.
+fn validate_seed_data(events: &[EventEnvelope]) -> Result<(), String> {
+    let check = |events: &[EventEnvelope]| {
+        events.iter().try_for_each(|event| {
+            let subject = format!("seed {} at seq {}", event.kind, event.seq.get());
+            validate_session_event_data(&event.kind, &event.data.full(), &subject)
+        })
+    };
+    let threads = std::thread::available_parallelism().map_or(1, usize::from).min(MOST_THREADS);
+    if events.len() < WORTH_THREADS || threads < 2 {
+        return check(events);
+    }
+    std::thread::scope(|scope| {
+        let parts = events.chunks(events.len().div_ceil(threads));
+        let checks = parts.map(|part| scope.spawn(move || check(part))).collect::<Vec<_>>();
+        checks
+            .into_iter()
+            .try_for_each(|check| check.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+    })
+}
+
 impl LiveSession {
     pub fn downgrade(&self) -> WeakLiveSession {
         WeakLiveSession {
@@ -537,14 +563,7 @@ impl LiveSession {
     ) -> Result<Self, SessionRuntimeError> {
         let zero = SessionSeq::try_from(0).expect("0 is valid seq");
         validate_event_sequence(&seed_events, zero)?;
-        for event in &seed_events {
-            validate_session_event_data(
-                &event.kind,
-                &event.data.full(),
-                &format!("seed {} at seq {}", event.kind, event.seq.get()),
-            )
-            .map_err(SessionRuntimeError::Validation)?;
-        }
+        validate_seed_data(&seed_events).map_err(SessionRuntimeError::Validation)?;
         let events = shared_session_log();
         *events.write().expect("session events lock poisoned") = seed_events;
         let mut surface_manager =

@@ -748,11 +748,24 @@ impl SessionEventPayload {
 
     /// Parse one payload under its event-type discriminator.
     pub fn from_value(kind: &str, value: Value) -> Result<Self, String> {
+        Ok(Self::parse(kind, &value)?.unwrap_or_else(|| Self::Extension {
+            kind: kind.to_owned(),
+            data: value,
+        }))
+    }
+
+    /// Whether [`Self::from_value`] accepts the payload, or else its error.
+    pub fn check(kind: &str, value: &Value) -> Result<(), String> {
+        Self::parse(kind, value).map(drop)
+    }
+
+    /// The payload of an event type this crate defines.
+    fn parse(kind: &str, value: &Value) -> Result<Option<Self>, String> {
         macro_rules! decode {
             ($ty:ty, $variant:expr) => {{
-                let decoded: $ty = dsh_prelude::serde_json::from_value(value)
-                    .map_err(|error| format!("invalid {kind} payload: {error}"))?;
-                Ok($variant(decoded))
+                let decoded =
+                    <$ty>::deserialize(value).map_err(|error| format!("invalid {kind} payload: {error}"))?;
+                Ok(Some($variant(decoded)))
             }};
         }
         match kind {
@@ -770,10 +783,7 @@ impl SessionEventPayload {
             "request/header" => decode!(RequestHeaderData, Self::RequestHeader),
             "request/context" => decode!(RequestContext, Self::RequestContext),
             "session/end-seed" => decode!(SessionEndSeedData, Self::SessionEndSeed),
-            _ => Ok(Self::Extension {
-                kind: kind.to_owned(),
-                data: value,
-            }),
+            _ => Ok(None),
         }
     }
 }

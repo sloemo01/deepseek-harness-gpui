@@ -30,6 +30,8 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
+mod log_frames;
+
 use crate::codec::RETIRED_POLICY_HEADER_FIELDS;
 use crate::migration_generation::{
     JsonlGenerationError, JsonlGenerationFormatAdapter, PreparedJsonlMigration,
@@ -1527,6 +1529,8 @@ struct PersistenceInner {
     tracker: JsonlBackendTracker,
     cold_log_memo: Mutex<HashMap<String, StoredLog>>,
     cold_log_order: Mutex<VecDeque<String>>,
+    /// One lock per log being decoded; see `read_changed_log`.
+    log_reads: Mutex<HashMap<String, Weak<Mutex<()>>>>,
     /// Counts the uses of the memo, so that only the last one empties it.
     cold_log_uses: std::sync::atomic::AtomicU64,
     listed_headers: Mutex<HashMap<PathBuf, ListedHeader>>,
@@ -1558,6 +1562,7 @@ impl JsonlSessionPersistence {
                 tracker: JsonlBackendTracker::default(),
                 cold_log_memo: Mutex::new(HashMap::new()),
                 cold_log_order: Mutex::new(VecDeque::new()),
+                log_reads: Mutex::default(),
                 cold_log_uses: Default::default(),
                 listed_headers: Mutex::new(HashMap::new()),
                 root_encoding_checked: Mutex::new(false),
@@ -1747,11 +1752,7 @@ impl JsonlSessionPersistence {
             self.memoize_stored_log(id, StoredLog::Current(memoized.clone()));
             return Ok(StoredLog::Current(memoized));
         }
-        dsh_session_session_persistence::off_worker(|| {
-            let (bytes, identity) = read_stable_jsonl_file(&selected.source_path)?;
-            self.decode_stored_log(&selected.source_path, id, &bytes, file_revision(&identity))
-        })
-        .map(StoredLog::Current)
+        self.read_changed_log(&selected.source_path, id).map(StoredLog::Current)
     }
 
     /// Decode one historical generation through the format catalog without
@@ -2033,9 +2034,40 @@ impl JsonlSessionPersistence {
             self.memoize_stored_log(expected_id, StoredLog::Current(memoized.clone()));
             return Ok(memoized);
         }
+        self.read_changed_log(path, expected_id)
+    }
+
+    /// Decode the log at `path`. Reads of one log wait for each other, so that
+    /// those that open a chat together share one decoded copy of it.
+    fn read_changed_log(
+        &self,
+        path: &Path,
+        id: &SessionId,
+    ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
         dsh_session_session_persistence::off_worker(|| {
+            let turn = {
+                let mut reads = self.inner.log_reads.lock().expect("log reads mutex poisoned");
+                reads.retain(|_, read| read.strong_count() > 0);
+                let turn = reads.get(id.as_str()).and_then(Weak::upgrade).unwrap_or_default();
+                reads.insert(id.as_str().to_owned(), Arc::downgrade(&turn));
+                turn
+            };
+            let _turn = turn.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let revision = file_revision(&identity_from_metadata(&fs::metadata(path)?));
+            let read = self
+                .inner
+                .cold_log_memo
+                .lock()
+                .expect("jsonl memo mutex poisoned")
+                .get(id.as_str())
+                .cloned();
+            if let Some(StoredLog::Current(read)) = read
+                && read.revision == revision
+            {
+                return Ok(read);
+            }
             let (bytes, identity) = read_stable_jsonl_file(path)?;
-            self.decode_stored_log(path, expected_id, &bytes, file_revision(&identity))
+            self.decode_stored_log(path, id, &bytes, file_revision(&identity))
         })
     }
 
@@ -2118,9 +2150,19 @@ impl JsonlSessionPersistence {
         assert_zstd_header_frame(&header_plaintext)?;
         let mut scanner =
             SessionLogScanner::new(&header_plaintext, SessionFormatRecovery::Recoverable)?;
-        for frame in scan.frames.iter().skip(1) {
-            let plaintext = decompress_zstd_frame(&buffer[frame.start..frame.end])?;
-            scanner.write(&plaintext)?;
+        let frames = &scan.frames[1..];
+        match log_frames::read_frames(buffer, frames) {
+            Some(runs) => {
+                for (rows, failed) in runs {
+                    scanner.write_rows(rows)?;
+                    failed.map_or(Ok(()), Err)?;
+                }
+            }
+            None => {
+                for frame in frames {
+                    scanner.write(&decompress_zstd_frame(&buffer[frame.start..frame.end])?)?;
+                }
+            }
         }
         let complete = scanner.checkpoint();
         if complete.committed_bytes != complete.input_bytes {

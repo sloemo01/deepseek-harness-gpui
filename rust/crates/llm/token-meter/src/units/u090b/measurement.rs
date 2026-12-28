@@ -66,10 +66,9 @@ fn explicit_usage(data: &Value) -> Option<Value> {
         .cloned()
 }
 
-fn stream_values(data: &Value, event: &TokenMeterEvent) -> Result<Vec<Value>, String> {
+fn stream_values<'a>(data: &'a Value, event: &TokenMeterEvent) -> Result<&'a Vec<Value>, String> {
     data.get("stream")
         .and_then(Value::as_array)
-        .cloned()
         .ok_or_else(|| {
             format!(
                 "token meter: assistant/message at seq {} requires a compact stream array",
@@ -137,8 +136,8 @@ pub fn advance_measurement(
             let usage = explicit_usage(&event.data);
             let mut assistant_usage = None;
             let assistant_tokens = if usage.is_some() && state.header_seq.is_some() {
-                let stream = stream_values(&event.data, event)?;
-                let content = assemble_stream_blocks(&stream)?;
+                let data = event.data.full();
+                let content = assemble_stream_blocks(stream_values(&data, event)?)?;
                 assistant_usage = usage;
                 if content.is_empty() {
                     0

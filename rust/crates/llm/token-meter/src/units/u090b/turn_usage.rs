@@ -528,7 +528,7 @@ mod tests {
         let events = vec![
             event(1, "turn/start", json!({"turn":1})),
             event(2, "step/start", json!({"turn":1,"step":1})),
-            event(3, "assistant/message", data),
+            event(3, "assistant/message", data.into()),
             event(4, "step/end", json!({"turn":1,"step":1})),
             event(5, "turn/end", json!({"turn":1})),
         ];
@@ -571,7 +571,7 @@ mod tests {
             attempt_with_usage(3, first),
             event(4, "llm/retry", json!({"turn":1,"step":1})),
             event(5, "llm/retry-started", json!({"turn":1,"step":1,"retry":1})),
-            event(6, "assistant/message", second),
+            event(6, "assistant/message", second.into()),
             event(7, "step/end", json!({"turn":1,"step":1})),
             event(8, "turn/end", json!({"turn":1})),
         ];
@@ -657,7 +657,7 @@ mod tests {
         let events = vec![
             event(1, "turn/start", json!({"turn":1})),
             event(2, "step/start", json!({"turn":1,"step":1})),
-            event(3, "assistant/message", data),
+            event(3, "assistant/message", data.into()),
             event(4, "step/end", json!({"turn":1,"step":1})),
             event(5, "turn/end", json!({"turn":1})),
         ];
