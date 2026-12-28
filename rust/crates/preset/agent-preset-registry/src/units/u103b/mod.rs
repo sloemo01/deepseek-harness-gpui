@@ -838,8 +838,21 @@ impl AgentPresetRegistry {
         Ok(PresetScopeLease { id, key: lease.revision.key, lease: Some(lease) })
     }
 
+    /// The key of a declared preset, which starts under it once it is
+    /// registered. The first caller that asks for the key creates it: the
+    /// app's own presets start after the plugins, so waiting for one here
+    /// would never end.
     fn reserved_key(&self, id: &str) -> Option<u64> {
-        self.declared.lock().unwrap().get(id).and_then(|preset| preset.key)
+        let entries = self.entries.lock().unwrap();
+        if entries.contains_key(id) {
+            return None;
+        }
+        let mut declared = self.declared.lock().unwrap();
+        let preset = declared.get_mut(id)?;
+        if preset.key.is_none() {
+            preset.key = self.mounter.reserve();
+        }
+        preset.key
     }
 
     /// Remote `agentPresets/list` projection payload.
