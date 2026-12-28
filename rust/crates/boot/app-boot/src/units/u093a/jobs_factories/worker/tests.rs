@@ -82,6 +82,22 @@ fn text(read: &jobs_local::JobRead) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plugin_on_the_root_context_sees_and_starts_jobs() {
+    let f = Fixture::new().await;
+    let _controller = f.jobs.registry.attach_controller(None, "tool-jobs");
+    f.run("root.mjs", r#"
+  const root = ctx[Symbol.for('cordis.root')];
+  assert.deepEqual(root.get('jobs').list('chat'), []);
+  await root.plugin({name: 'shared', inject: ['jobs'], apply(owner) {
+    owner.jobs.start({kind:'probe', label:'shared', owner:'chat', run: () => ({done: new Promise(() => {}), cancel() {}})});
+    assert.deepEqual(owner.get('jobs').list('chat').map(({label, status}) => [label, status]), [['shared', 'running']]);
+  }});
+  assert.equal(ctx.jobs.list('chat').length, 1);
+"#).await;
+    assert_eq!(f.only().label, "shared");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_plugin_job_is_one_job_for_everyone() {
     let f = Fixture::new().await;
     let owner = SessionId::from("chat");

@@ -13438,6 +13438,7 @@ let workerRootContext = null;
 // How the plugins outside an agent preset look a service up and start a plugin.
 // Each of them hands this over as it starts, for the root context to use.
 let rootLookup;
+let rootView;
 let startOnRoot;
 
 // A plugin started on the root context runs until its own fiber is disposed,
@@ -13494,7 +13495,7 @@ function getWorkerRootContext() {
       const ctx = this ?? root;
       const scoped = lookupScopedService(ctx, name);
       const value = scoped !== undefined || hasIsolationBoundary(ctx, name) ? scoped : rootLookup?.(name);
-      return ctx === root ? value : traceServiceForCaller(ctx, value);
+      return traceServiceForCaller(ctx, value);
     },
     plugin(plugin, config) {
       noteGuardViolation('ctx.plugin');
@@ -13575,6 +13576,7 @@ function getWorkerRootContext() {
   // Oracle `Context.is` reads this marker, which every context inherits from
   // `Context.prototype`; inspector tooling uses it to walk the context tree.
   Object.defineProperty(root, CORDIS_IS_SYMBOL, { value: true });
+  Object.defineProperty(root, nativeViewServices, { get: () => rootView });
   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
   workerRootContext = root;
@@ -17194,6 +17196,7 @@ async function handleActivate(params) {
   };
   if (activation.commandScope === undefined && Object.keys(isolationRealms).length === 0) {
     rootLookup = lookup;
+    rootView = pluginCtx[nativeViewServices];
     startOnRoot = (invokingCtx, nestedPlugin, nestedConfig) => {
       const frame = rootFrame(activationContext.getStore());
       return startPlugin(invokingCtx, nestedPlugin, nestedConfig, frame, frame);
