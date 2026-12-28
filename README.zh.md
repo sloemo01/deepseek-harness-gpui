@@ -1,174 +1,255 @@
-# DeepSeek Harness GPUI 重写
+# DSH：DeepSeek Harness 的原生重写
 
 [English](README.md) | 中文
 
-> **进行中：** 本仓库是对 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的实验性原生 Rust 重写。**尚非完整或可直接替代的版本**。在实现、集成与对等验证持续推进期间，请预期功能不完整、破坏性变更、行为不稳定与快速迭代。目前没有已签名或已打包的发布版本。
+DSH 是一个用 Rust 编写的 Mac 编程智能体应用。它重写了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，后者是用 TypeScript、React 和 Electron 构建的开源智能体应用。DSH 用 GPU 绘制自己的窗口，用同一份代码在浏览器中运行，能运行原版的 JavaScript 插件，还能把工作交给 Claude Agent、Codex 以及你设置的任意模型。
 
-## 这是什么
+> **2026 年 12 月 28 日的状态：** 我每天都在自己的 Mac 上使用 DSH。它仍是实验性项目。目前没有可下载的版本，需要自行构建。只在 Apple 芯片上构建和测试过。已知的不足见[尚缺的部分](#what-is-missing)。
 
-DeepSeek Harness 是一个构建于万物皆插件架构（Cordis）之上的开源 agent harness。它以 Electron 式 TypeScript/React 应用的形式发布——即"oracle"——整个 UI 是一个 Web 应用，每一个功能，直到聊天 composer，都是插件。
+**目录：** [当前进展](#where-it-stands) · [功能](#what-it-does) · [Claude Agent](#claude-agent) · [Subagent](#subagents) · [插件](#plugins) · [浏览器与手机](#browser-and-phone) · [计算机操作](#computer-use) · [构成](#how-it-is-built) · [测量数据](#measurements) · [测试](#testing) · [尚缺的部分](#what-is-missing) · [接下来](#next) · [历程](#history) · [自行构建](#build-it-yourself) · [隐私](#privacy) · [文档](#documentation) · [许可证与致谢](#license-and-credits)
 
-本仓库是对该产品在**原生 Rust** 中的从零重写，驱动力是一个简单的观察：oracle 的架构使其永久缓慢且沉重。每个像素都是 DOM。每个插件始终在唯一共享的 Web 运行时中以全成本执行。启动时间随插件数量扩展。内存在你输入第一个字之前就是数百 MB。重写的论点是：你可以保留整个产品——每个功能、每个插件、每一像素行为——同时让大部分内容以原生速度运行，并且可以用测量而非宣称来证明。
+<a id="where-it-stands"></a>
 
-最终目标是一个在能力与行为上与 oracle **无法区分，并在每个可测量维度上决定性更好**的原生应用：启动时间、输入延迟、内存占用、空闲 CPU，以及随插件数量的扩展性。
+## 当前进展
 
-## 产品计划
+| 部分 | 状态 |
+|---|---|
+| Mac 应用 | 可用，每天在用 |
+| Rust 后端：对话、agent loop（智能体循环）、工具、存储 | 可用。部分内置附加组件仍以原版的 JavaScript 运行 |
+| 原版的 JavaScript 插件 | 可用。已将 283 个插件与原版对比，见[插件](#plugins) |
+| 浏览器版本 | 在 Chromium 中可用，界面与 Mac 应用相同 |
+| 手机（通过浏览器版本） | 可通过 Wi-Fi 或 Tailscale 使用。部分内容未在真实 iPhone 上测试 |
+| Claude Agent | 可用，通过你自己的 Claude Code 运行 |
+| Codex | 可用，使用 ChatGPT 套餐，可作为模型提供商，也可用于 subagent |
+| Subagent | 可用。测试中 1,000 个同时启动并全部完成。5,000 个同时启动尚不可靠 |
+| 计算机操作 | 可用，逐个应用授权，且必须经你许可 |
+| 语言 | 英语、中文、日语、西班牙语、法语、德语、俄语和葡萄牙语 |
+| 下载 | 目前没有 |
+| Intel Mac、Windows、Linux | 未测试。正在尝试 Windows 版本 |
 
-- **原生 Rust 后端**：会话、agent、工具、工作流、子 agent、技能、持久化、终端、工作区文件、模型、提供方、设置、账户、权限与插件编排。后端拥有 agent 循环、会话事件日志，以及所有客户端共享的线协议。
-- **原生 GPUI 桌面应用**：目标与原始桌面 UI 逐像素、逐行为对等：图标、字体、主题、语言环境、键盘/鼠标行为、Settings、More、General、模型/提供方设置、agent 预设、内置插件、分支、转录用量浮层、工作区表面、终端、浏览器面板。
-- **Rust 浏览器 Web UI**：编译到 WebAssembly，由 Rust Axum 后端服务——同样的线协议、同样的会话、同样的 agent 循环，在浏览器标签页中。
-- **发布产品中没有 Electron shell。** 原始 TypeScript 树仅暂时作为迁移 oracle 存在。
+DSH 以原版 0.3.0-rc.5 为准，并包含 0.4.0-alpha.2 的改动。0.4.0-alpha.1 的其余改动没有采用。
 
-## 插件问题，用数据说话
+<a id="what-it-does"></a>
 
-这次重写最难的部分不是 shell——而是插件。DeepSeek Harness 的万物皆插件架构意味着产品*就是*其插件表面，而第三方市场庞大且狂野。我们没有猜测插件需要什么，而是下载并分析了整个市场：**29,657 个目录仓库，29,454 个完整检查（占总星数的 99.96%），203 个已失效或私有**。每个仓库都按其代码的实际行为分类。市场的真实面貌：
+## 功能
 
-| 类别 | 插件行为 | 仓库占比 | 星数占比 |
-|---|---|---|---|
-| A——纯后端 | 工具、模型、agent、频道——无 UI | 24.7% | 20.7% |
-| B——令牌主题 | 仅 CSS 变量覆盖 | 0.2% | 1.8% |
-| C——干净槽位 UI | 声明槽位中的 React 组件 | 20.5% | 6.4% |
-| D——原始 DOM / 宿主 hack | querySelector、index-inject、MutationObserver、canvas、WebGL、iframe、直接操作 body | **54.5%** | **71.2%** |
+| 领域 | 你可以做什么 |
+|---|---|
+| **对话** | 实时阅读回答及其步骤、代码、公式、差异和文件。发送消息以引导正在进行的回答。选择、引用和复制文本 |
+| **查找对话** | 搜索所有对话的标题、提示、回答、思考和工具调用。置顶、归档、多选，以及从回收站恢复 |
+| **侧边面板** | 打开文件，预览代码、Markdown、PDF、电子表格、图片和 HTML，还有终端、浏览器、代码审查和侧边对话 |
+| **模型** | 在同一个菜单中选择，支持搜索、收藏、思考强度、速度和智能体协作。GMI Cloud 是内置的模型提供商 |
+| **图片** | 发送前可在图片上绘制，并为批注编号 |
+| **自动化** | 安排定时任务并查看其历史。让对话在重启后继续 |
+| **Git** | 在独立的 worktree 中开始对话，比较分支，暂存或恢复文件 |
+| **语音** | 用说话代替打字，语音模型在你的 Mac 上运行 |
 
-细节至关重要，因为它摧毁天真的计划。针对选择器的 CSS 出现在**所有仓库的 46.4%** 中。13,707 个插件直接 append 到 `document.body`/`head`。9,767 个使用 `querySelector`。7,174 个读取 `getBoundingClientRect`。4,140 个运行 `MutationObserver`。6,804 个使用 `localStorage`。1,834 个使用 canvas，524 个使用 WebGL，553 个注入 iframe。市场中最流行的插件槽位是 `settings.section`（6,382 个插件）、`shell.overlay`、`sidebar.panellist`、`sidebar.footer.action`、`conversation.input.dock` 和 `conversation.view`。
+## Claude Agent
 
-架构建立的结论：**DOM 不是边缘情况——它就是市场。** 任何只支持干净 React 槽位的设计都抛弃了用户实际安装内容的大多数。完整数据见 [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)。
+Claude Agent 是模型菜单中的一个提供商。DSH 通过 Anthropic 的 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) 运行你自己的、未经修改的 Claude Code，并以普通 DSH 对话的形式显示其工作。
 
-## 插件架构：三个渲染层级，三种所有权状态
+- **登录：** Claude Code 在你的浏览器中自行登录，并自行保管登录信息。DSH 从不读取、存储或发送它。
+- **权限：** 与其他对话一样，有只读、工作区写入、完全访问和自动审查。对话运行时也可以切换。
+- **卡片：** 权限请求、问题和计划会显示在对话中。
+- **Ultracode：** 模型菜单中的开关让 Claude 把较大的任务分给多个智能体。新对话中默认关闭，因为它会消耗更多 token。
+- **上下文：** 一个圆环显示上下文的占用程度、由什么占用，以及 Claude 何时压缩。
+- **命令：** Claude 运行的命令列在对话顶部，附有输出和停止按钮。
+- **设置：** 在“设置 → Claude Agent”中可以查看套餐剩余用量，也可以退出登录。
 
-### 安装时分类
+本仓库既不包含 Claude Code，也不包含 Agent SDK。构建脚本会从 npm 下载 SDK 的一个固定版本，并比对其校验和。
 
-每个插件在**安装时一次性**被静态分类器解剖：读取其源码并决定它使用哪些机制——挂载到哪些槽位、是否注入文档根、是否使用原始 DOM API、CSS 是纯令牌还是针对选择器、是否使用 canvas/WebGL/iframe、是否可以完全脱离真实 DOM 运行。判定写入零拷贝二进制索引（`plugin-tier-index`），启动器通过内存映射在**0.5ms 以内**读取——因此启动时不扫描、不解析、不分析任何东西，无论安装多少插件。分类器还检测 **"Fake D"** 插件：乍一看像重度 DOM，但实际只使用可由原生服务模式的插件，把它们完全拉出 Web 运行时。
+<a id="subagents"></a>
 
-### 三个渲染层级
+## Subagent
 
-1. **原生提升（tier 0）。** 静态内容——主题、壁纸、字体、图标、纯令牌皮肤——在运行时根本不作为代码执行。它在安装时被抽取为扁平数据，原生 GPUI 渲染器直接读取。壁纸或主题在启动的第 1 帧就应用，在任何插件运行时存在之前，零成本。
+一个对话可以把任务交给 subagent，并为每个 subagent 选择模型和思考强度。DeepSeek 对话可以启动 Claude subagent，Claude 对话也可以启动 DeepSeek subagent。它们都留在启动它们的对话中。
 
-2. **JSC 原生槽位（tier 1）。** 干净的 React 槽位插件在 JavaScriptCore 中执行——真实的 JS 引擎而非浏览器——其组件输出栅格化到原生 GPUI 表面。没有 DOM、没有 WebKit 进程、没有合成器。配合一小组 shim（自作用域 `<style>` 编译、`localStorage` shim、简单 append 拦截），审计预测大约 **40–55% 的 UI 可见插件**可以这种方式服务——以真正的原生速度进行真正的原生渲染。
+在“插件 → Subagent”中设置同时工作的数量。其余的会等待，然后自动开始。完成的 subagent 会保存并离开内存，发送消息即可让它恢复。
 
-3. **内嵌 oracle 桥（tier 2）。** 真正需要 DOM 的插件得到一个真实的 DOM：正版 oracle 客户端代码在**一个共享的、窗口大小的、透明的 WebKit 叠加层**中执行，像素对齐地合成在原生 shell 之上。这是关键的设计决策：它不是插件行为的重新实现或近似——而是 oracle 自己的代码在运行，因此行为在构造上即与 oracle 一致。注入脚本、MutationObserver、选择器 CSS、canvas、WebGL——市场做的一切都能工作，因为它运行在市场为之编写的同一环境中。
+终端中的 Claude Code 也可以使用这些 subagent。“设置 → Claude Agent”中的开关会把 DSH 作为 MCP 服务器添加给它，提供五个工具：列出模型、启动、查看、发送消息和停止。
 
-### 三态逐区域所有权
+12 月 28 日用一个几秒后作答的模拟模型进行了测试：
 
-shell 不是全有或全无。每个区域——侧栏、composer、头部、会话视图——独立选择三种所有权状态之一，按插件配置决定：
+| 同时启动的 subagent | 结果 |
+|---|---|
+| 1,000 | 全部在 90 秒内完成，没有错误，所有报告都到达主对话。DSH 最多占用 912 MB |
+| 2,500 | 测试的 150 秒内启动了 1,299 个，没有错误 |
+| 5,000 | 启动了 2,043 个，其中 833 个因插件进程跟不上而失败 |
 
-- **State 0——未触碰：** 纯原生 GPUI。Web 运行时根本不存在。120fps 原生滚动、原生文本渲染、原生输入。这是常见情况，也是任何 Web 应用永远无法匹敌的速度。
-- **State 1——附加叠加层：** 区域保持原生，插件内容（吉祥物、浮动状态文本、字形装饰、注入小部件）以同步几何合成在顶部。成本是共享叠加层的内存而非速度——在 GPU 上合成一个大部分透明的层几乎免费。
-- **State 2——破坏性变异：** 重写区域 DOM 的插件（侧栏重写、深层 UI 改造）导致*仅该区域*把像素交给叠加层内的 live oracle DOM。该区域降级到 Web 级——这正是 oracle 对每个用户始终在每个地方交付的质量——而其他一切保持原生。你永远不会低于 oracle。如果一个插件真的重写了一切，最坏情况是整个应用处于 oracle 质量：完全正确性、零原生优势、永远不会比用户今天的体验更差。
+<a id="plugins"></a>
 
-### 已安装 ≠ 已挂载 ≠ 运行中
+## 插件
 
-500 插件扩展标杆通过严格惰性达成。急切挂载 500 个插件在物理上不可能（数十 MB 的 JS、数万个 DOM 节点、15–50 秒启动、600–1200MB 内存）。取而代之：关闭面板后的插件 UI 在打开前不存在；屏外插件表面按 LRU 卸载并挂起其动画帧；后端插件的 Node 侧按能力在首次使用时加载。结果：**500 个已安装插件同时约 10–15 个可见的成本与 15 个已安装相同**——恒定启动、有界内存。
+在原版中，几乎每项功能都是插件，人们还发布了数千个插件。项目开始时，一次自动扫描读取了 29,454 个公开仓库的代码。其中约 55% 的代码直接操作页面，例如查找或改动页面元素，而不是只使用为插件预留的位置。因此 DSH 原样运行插件，而不要求重新编写。
 
-## 性能工程
+- **后台部分**在 DSH 旁边的 Node 进程中运行，并与 Rust 后端通信。
+- **可见部分**在网页中运行，DSH 把该网页放进自己的窗口。
+- **重建整个界面的插件**会得到原版的完整页面。DSH 通过读取插件代码来决定，你也可以切换回来。
 
-本项目中每个性能声明都在打包的应用中测量，而非断言。独立的冷启动基线已提交到仓库，测量由外部验证而非由实现者自报。对照 opencode-rune（最接近的可比产品）与 oracle 的目标：
+12 月 26 日，283 个插件在 DSH 和原版（0.3.0-rc.4）中并排运行，环境是封闭的测试文件夹，没有互联网和账户，使用模拟模型。
 
-| 指标 | 目标 | opencode-rune | 状态 |
-|---|---|---|---|
-| 冷启动到 input-ready | ≤ 280ms | 557ms | 当前构建实测 272ms |
-| 热启动到 input-ready | ≤ 150ms | 477ms | 验证中 |
-| 空闲内存（总计） | ≤ 195MiB | 300–430MiB | 节食实施中 |
-| 活跃内存（含叠加层） | ≤ 260MiB | — | 单 WebContent 整合已落地 |
-| 启动随插件数量扩展 | 恒定 | — | 层级索引读取 <0.5ms |
+| 测试 | 插件数 | 没有 DSH 的问题 |
+|---|---|---|
+| Mac 应用，逐一点击 | 106 | 105 |
+| Mac 应用，启动并打开每个页面 | 177 | 176 |
+| Chromium 中的浏览器版本，逐一点击 | 106 | 106 |
 
-冷启动预算诚实地分解：约 280ms 的动态链接与二进制缺页是大部分固定的成本，然后是 Metal 着色器编译、字体加载与运行时启动。正在实施的五个杠杆：Node.js 插件宿主 100% 移出冷路径（没有任何东西等它；它在后台预热）；宿主平面移入主二进制进程内，而非第二个 45MB 可执行文件并行冷缺页；WebKit 在第 1 帧后惰性 dlopen，配合预编译着色器库；100ms 引导轮询循环被事件驱动唤醒替代；插件叠加层严格在第一帧呈现后生成，几何从第 1 帧预留，因此没有重排——内容只是就地出现。
+这两个问题随后已修复。需要账户或付费服务的插件只测试到那一步。这 106 个插件正在较新的构建上重新对比。
 
-## 内存工程
+有些差异是有意保留的：
 
-硬性产品目标是基础/轻度使用的原生应用低于 **150 MiB RSS** 且无失控增长：
+- DSH 不会告诉模型提供商你安装了哪些插件。
+- 只有在你为某个插件开启之后，它才能回答权限请求。
+- DSH 有自己的计算机操作工具，没有原版的 `cua` 和 `cua_run_code`。
+- 重启后 DSH 打开新对话。原版打开上一个对话。
 
-- 有界的宿主历史与请求驻留；
-- 有界的持久化、冷搜索、索引与重建工作；
-- 有界的转录、终端、目录、回滚、媒体与诊断内存；
-- 基于字节的流背压与取消传播；
-- 受监管的进程树所有权、清理、关闭与中断会话恢复；
-- 无生产轮询循环、无空闲 CPU 消耗；
-- WebKit 内存处于硬上限之下，包括 **Slim Anchor Mode**：当没有插件区域处于 State 2 时，完整的 oracle React 客户端根本不挂载——叠加层只服务插件实际注入的内容，削减 Web 运行时成本的主要部分。
+<a id="browser-and-phone"></a>
 
-WASM 引擎以缩影展示了这种纪律：浏览器客户端以约 14MiB 线性内存启动，**300 次重绘零字节增长**，在 4MiB 字形图集上限下经受真实 LRU 逐出（5,138 个瓦片）而无泄漏。内存效率在产物中被证明，而非在文字中断言。
+## 浏览器与手机
 
-## 正确性工程：零缺陷 mandate
+- 浏览器版本是同一份应用代码，编译为 WebAssembly。
+- **在手机上使用**会显示一个二维码。扫码的手机会得到自己的密钥，你可以再将其移除。DSH 只存储它的哈希值。
+- 在同一 Wi-Fi 下，只有在手机上安装 Mac 的证书之后，连接才会加密。DSH 为此提供了简短的设置流程。使用 Tailscale 时始终加密。
+- 在手机上，侧边栏通过滑动打开，键盘只在你点按文本框时打开。
 
-一次详尽的审计——原生应用、宿主与 Web 桥的全部 136 个源文件、83,696 行——产生了已提交的 [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)：28 个具体缺陷，带文件、行号、严重级别与修复方向，正按严重级别顺序执行。审计捕获了真实的缺陷类别：可通过 CJK/emoji 提及编辑触发的多字节字符串 panic、UI 线程阻塞的同步存储写入、表面在宿主连接前挂载时的无限动画帧循环、跨长会话永远增长的无界缓存，以及压塌插件表面的几何测量缺陷。修复它们不是可选的打磨——而是 mandate。
+<a id="computer-use"></a>
 
-## 工程上与 oracle 的差异
+## 计算机操作
 
-这些是深思熟虑的架构偏离——在这些地方，重写不是复制而是纠正。
+经你许可后，智能体可以查看并使用 Mac 上的应用。它在一个基于 [trycua 的 Cua Driver](https://github.com/trycua/cua) 的辅助程序中运行。
 
-**永远没有守护进程。** 每次启动都是自包含的。没有持久后台服务、没有自动重生、没有隐藏进程保持状态温热。用户退出时，一切消失。opencode-rune 的热启动数字有守护进程加持；本项目的没有。
+- 你逐个允许应用，点击**撤销**按钮后 DSH 会重新询问。
+- 它尽可能在后台工作。接管鼠标和键盘需要另行同意。
+- **实时画面**显示智能体正在操作的窗口。这些图像只留在你的 Mac 上。
 
-**没有缓存或预制内容。** 首帧是真实的新鲜执行——没有陈旧帧、没有伪装成内容的骨架屏、没有虚假的输入就绪。如果插件的 UI 需要 300ms 执行，其几何从第 1 帧预留，真实内容就地出现；永不展示任何伪造物。
+<a id="how-it-is-built"></a>
 
-**前置 Host 的 composer。** 在 oracle 中，输入框只有在整个 JavaScript 后端启动、插件运行时水合、UI 挂载之后才存在——数秒的死时间。这里的 composer 是原生的，实测热启动约 278ms / 冷启动 272ms 即接受击键，此时后端甚至尚未启动；输入被缓冲，在会话上线的那一刻发出。输入永远不会被基础设施阻塞。
+## 构成
 
-**会话打开点击到内容 23.5ms。** opencode-rune 对同一操作测量为 552ms。会话转录由 Rust 后端增量投影并渲染为原生行；不存在每次会话切换时 Web 应用的重新水合。
+| 文件夹 | 内容 |
+|---|---|
+| `rust/apps/dsh-gpui-web` | 应用本身：Mac 和浏览器的所有界面 |
+| `rust/apps/dsh-native` | 打开应用的 Mac 程序 |
+| `rust/apps/web` | 两个版本共用的后端 |
+| `rust/crates` | 原版各个包的 Rust 版本 |
+| `rust/crates/cordis` | 插件系统及其 Node 进程 |
+| `rust/crates/subagent/subagent-claude-code` | Claude Agent 的对话和 subagent |
+| `rust/computer-use` | 计算机操作的辅助程序 |
+| `rust/vendor/gpui`、`rust/vendor/gpui_platform` | DSH 自己的 GPUI 副本，包括 Mac 和浏览器部分 |
+| `packages`、`apps` | 原版 TypeScript 应用，保留作为行为参考 |
 
-**不向 UI 线程征税的流式输出。** 在 oracle 中，每个流式 token 都经过共享 Web 运行时。这里，流式增量追加到有界的原生行投影中；长生成期间渲染器保持 60–120fps，回滚内存是窗口化的而非累积的。
+- **应用只有一个进程。** 窗口、对话和 agent loop 在同一个进程中。插件使用第二个进程，计算机操作和 Claude Code 在各自的程序中运行。
+- **不会有东西一直运行。** DSH 没有后台服务。退出 DSH 时，它启动的程序也会结束。
+- **启动时没有替代画面。** 第一幅画面是实时绘制的，不取自已保存的副本。
+- **限制内存占用。** 长对话、终端和图片只在内存中保留所需的部分。
 
-**正确实现的回收站语义。** 永久删除只在会话日志删除被确认之后才剥离 pin/侧栏元数据——oracle 的顺序在失败时可能留下孤儿元数据。永久删除相对于其元数据是原子的，遵循明确的正确性规范。
+<a id="measurements"></a>
 
-**一切皆有界。** 转录行、终端回滚、目录缓存、媒体、诊断、宿主历史、请求驻留——应用中每个增长点都有明确界限，因为 oracle 的无界增长正是激发这次重写的运维痛点。oracle 在长时浸泡中每轮泄漏约 5.5MB 并白屏；本项目把泄漏视为有负责人和判定流程的缺陷。
+## 测量数据
 
-**事件驱动，而非轮询。** 桥、引导与插件生命周期都是事件驱动的。没有消耗空闲 CPU 的生产轮询循环——审计中发现的轮询循环被视为要删除的 bug，而非要保留的机制。
+全部在配备 M3 Pro 和 18 GB 内存的 MacBook 上用 release 构建测得。每一行都注明日期，因为之后的构建可能不同。
 
-**负面结果永久记录。** 当一个优化想法被测量并发现无价值时，测量结果被提交，使该想法永远不会被重新提出。示例：多调用 Mach-O 预加载（约 8–16ms 上限）与 order-file/F_RDADVISE（约 16ms 上限）是被记录的死路——团队不会重新争论它们。
+| 内容 | 结果 | 日期 |
+|---|---|---|
+| 到第一幅画面的时间，空配置 | 0.14 至 0.20 秒 | 12 月 22 日 |
+| 到所有附加组件就绪的时间，450 个对话 | 1.95 至 2.02 秒 | 12 月 28 日 |
+| 启动 20 秒后的内存，450 个对话 | 应用 132 至 135 MB，插件进程 148 至 155 MB | 12 月 28 日 |
+| 打开一个 66.8 MB 对话时的内存，所有进程合计 | 最多 0.92 GB，之前为 5.8 GB | 12 月 23 日 |
+| 90 秒操作应用的能耗 | 63 J，之前为 90 J | 12 月 23 日 |
 
-## 工程笔记
+macOS 有时会在启动前重新检查整个程序，例如在安装新构建之后。这样的启动会更久。
 
-测量优先文化的具体产物，每一项都在打包应用中验证：
+本页的早期版本给出过启动时间和内存的目标及早期测量值。此处的数字取代了它们。
 
-- **带提交级证据的内存削减**：宿主 worker 中的 V8 年轻代上限将后端 RSS 削减 457→356MB，零启动成本；GPU 背景逐出与区域复制、紧凑字形实例、紧凑元素状态键、按需尺寸单色图集与场景图元索引将 shell 内存从 70+MB 削减到约 45MB；背景模糊通道融合并降采样。
-- **奠定架构的 JSC 尖峰实验**：40 个代表性插件横跨 120 个槽位，在嵌入式 JavaScriptCore 中求值共 **7.5ms、占用 9MB**——这项测量在任何一行代码写出之前证明了 tier-1 原生插件渲染在物理上可行。
-- **首帧处于硬件地板**：热启动约 160ms，处于该机实测的 AppKit 窗口地板；诚实的不可能性被写下——purge-cold 低于约 220ms 不可能，因为 OS/dyld 地板在一个 70KB 空二进制上实测为 220ms，此时任何应用代码尚未执行。
-- **抽取流水线**：`rust/tools/extract-ui-spec.mjs` 把 live oracle 的每个可见元素——精确计算样式、亚像素几何、SVG 图标几何/填充/描边、伪元素、1,051 个 CSS 设计令牌变量、57 个关键帧动画、交互状态探针、动效计时——导出为机器可读规格，`rust/tools/diff-ui-specs.py` 逐元素数值比对 oracle 与克隆。视觉对等是数字而非观点。
-- **规范基准线束**：`tools/launch-bench.py` 与 `tools/warm-gate.py` 产生每个速度声明引用的计时标记，以 `shell.live` 为一等门禁；插件群组基准用真实插件而非合成插件测量插件加载税。
-- **正确性考古**：审计线索包括一个在 em-dash/CJK/emoji 边界杀死整个应用的多字节预览文本切片 panic、由 Apple Color Emoji 非线性侧承间导致的 emoji 裁剪（通过测量精确栅格尺寸修复）、完全阻止发送的遗留 `US/Pacific` 时区别名，以及丢弃用户选择的权限预设翻转——每个都被根因、修复并配有回归测试。
-- **项目自我要求的门禁**：input.ready 热启动 200ms / purge-cold 450ms p90；shell.live/content.live 300/650ms；首个 tier-2 插件像素 500/1000ms；发送就绪 600/1200ms；宿主树无 JS 平面空闲 45MB、有则 120MB；50 个插件对比 0 个在每个标记上必须处于噪声范围内。
+<a id="testing"></a>
 
-## 目前已可用的部分
+## 测试
 
-已在打包的原生应用中以真实模型轮次对照 live 提供方验证：
+| 检查 | 结果 |
+|---|---|
+| 已改动的 Rust 包的测试 | 4,922 项通过，0 项失败，54 项忽略 |
+| 含 DSH 改动的 GPUI 的测试 | 122 项通过，0 项失败 |
+| 插件 | 已将 283 个与原版对比，见[插件](#plugins) |
+| 外观 | 新界面会在运行中的应用里查看，包括浅色和深色、宽窗口和窄窗口 |
 
-- **端到端聊天**——会话创建、工作区、流式轮次、带 oracle 形状披露行的工具调用、markdown 转录、带缓存命中显示的用量统计、权限执行（Workspace Write pill 在 Read Only 下真正阻止写入）、交互式提问流程、自动会话标题、分支。
-- **真实市场插件在原生应用中渲染**——多个独立的叠加层插件（吉祥物、浮动状态文本、中文字形工具栏装饰、注入小部件）在模型轮次于其下完成的同时，通过共享叠加层同时合成。之前渲染不出来的插件现在能渲染。
-- **插件基础设施**——安装时分类、零拷贝层级索引、事件驱动且拆卸安全的桥生命周期、持久化插件存储（localStorage/IndexedDB 通过确定性 origin 跨重启存活）、单进程 WebContent 整合。
-- **终端执行**——原生应用中真实 shell 进程与 live prompt。
-- **WASM 浏览器引擎**——vendored GPUI 编译到 `wasm32-unknown-unknown`，应用通过 GPUI 本身在浏览器中渲染，免密钥端到端 composer 轮次，含 IME 组合、粘贴与流式转录。
-- **在多处超越 oracle 的 UX 深度**——转向提交（流式中发送立即显示）、聊天中的内联压缩摘要、composer 幽灵文本中的 tab 功能 chip、横跨设置/权限/对话框/滚动条的 oracle 间距对等 pass。
-- **测量工具**——oracle UI 抽取（`rust/tools/extract-ui-spec.mjs` 从 live oracle 导出每个元素的计算样式、亚像素几何、SVG 图标几何、1,051 个设计令牌、57 个关键帧动画）与数值比对（`rust/tools/diff-ui-specs.py`），使视觉对等逐元素机器验证而非目测。
+GitHub 的检查针对原版 TypeScript 应用，不编译 Rust 代码，因此 Rust 的结果来自我的 Mac。GitHub 上有两项检查的时限很短，在较慢的机器上有时会失败。
 
-## 尚未完成的部分
+<a id="what-is-missing"></a>
 
-诚实的技术缺口，按大致优先级排序：
+## 尚缺的部分
 
-- **精确视觉对等**——表面已收敛但尚未在每个状态逐像素一致；抽取/比对工具测量剩余差异。
-- **零缺陷 mandate**——28 个已审计缺陷正在按严重级别顺序执行。
-- **破坏性插件 State 2 支持**——附加型叠加层插件已可渲染；深层 shell 重写部分支持，正在积极构建中。
-- **冷启动与内存终局**——基线已测量；优化杠杆处于实施中期。
-- **前 10 市场插件验证**——兼容性矩阵已定义；逐插件截图验证进行中。
-- **Settings/预设/账户/工作流对等**、实时多客户端同步、打包、签名与最终预算证明。
+- **下载。** 旧版本已于 12 月 28 日撤下，新版本还没有准备好。`install.sh` 需要可下载的版本，因此在那之前无法使用。
+- **经过签名和公证的应用。** 这需要付费的 Apple 开发者账户。
+- **非常多的 subagent。** 5,000 个同时启动会部分失败。含 1,000 个 subagent 的对话需要 2 至 8 秒才能打开，含 2,000 个的超过了 28 秒。
+- **真实的 iPhone。** 证书设置和 WebGPU 尚未在真机上尝试。
+- **真实账户。** Claude 的用量条和用量上限提示是用虚构的回答测试的。
+- **Anthropic 的标志。** 在 Anthropic 书面许可之前，Claude Agent 显示一个字母。
+- **Python。** 原版自带 Python 和办公库。DSH 使用你 Mac 上的 Python。
+- **隐藏的浏览器页面。** 有三个插件用它们来通过人机验证。DSH 有意不提供。
+- **其他系统。** Intel Mac、Windows 和 Linux 未经测试。
+
+<a id="next"></a>
+
+## 接下来
+
+1. 同时启动 5,000 个 subagent 而不失败，并让大型对话快速打开。
+2. 登录时可以选择 Claude 订阅或 Anthropic Console 账户。
+3. 第二次对比这 106 个插件，涵盖浏览器、Mac 应用和 Safari 的引擎。
+4. 新的下载版本。
+5. Windows 版本。
+
+<a id="history"></a>
+
+## 历程
+
+| 时间 | 发生了什么 |
+|---|---|
+| 2026 年 11 月 27 日 | 重写开始。原版的包被划分为 Rust crate |
+| 11 月底 | GPUI 通过 WebAssembly 在浏览器中绘制 |
+| 12 月 1 日至 9 日 | Mac 应用有了侧边栏、对话、设置和侧边面板。JavaScript 插件可以运行 |
+| 12 月 10 日至 13 日 | 仍为 JavaScript 的大部分后端移到 Rust。加入 Codex 和图片绘制 |
+| 12 月 14 日至 18 日 | 带实时画面的计算机操作、语音输入、朗读和代码审查 |
+| 12 月 19 日至 21 日 | Git 改动、worktree，长对话的打开时间从 10 至 16 秒缩短到 1 至 2 秒 |
+| 12 月 22 日至 26 日 | 插件与原版并排运行，并修复问题。浏览器版本赶上 Mac 应用。手机可以连接 |
+| 12 月 26 日 | 采用 0.4.0-alpha.2 的改动 |
+| 12 月 27 日 | 通过你自己的 Claude Code 使用 Claude Agent，终端中的 Claude Code 可以使用 subagent |
+| 12 月 28 日 | 同时运行大量 subagent，以及 ultracode |
+
+<a id="build-it-yourself"></a>
+
+## 自行构建
+
+你需要一台配备 Apple 芯片、运行 macOS 13.5 或更高版本的 Mac，以及 Rust、Node.js 和 pnpm。
+
+1. 按照 [PACKAGING.md](rust/apps/dsh-gpui-web/tools/PACKAGING.md) 操作。它会构建各个部分并组装 `DSH.app`。
+2. 若要修改代码，请先阅读 [rust/AGENTS.md](rust/AGENTS.md)。其中列出了构建和测试命令以及改动规则。
+3. 若只需要浏览器版本，请参阅[它的 README](rust/apps/dsh-gpui-web/README.zh.md)。
+
+根目录中的 `pnpm` 命令构建的是原版应用，而不是 DSH。
+
+<a id="privacy"></a>
+
+## 隐私
+
+- 对话存储在你的 Mac 上。你发送的内容会发往你选择的模型提供商。
+- 产品遥测已关闭。
+- 与原版一样，为回答评分会把该对话的日志发送给 DeepSeek。如果不希望这样，请不要使用评分按钮，或在启动 DSH 之前设置 `DSH_TELEMETRY_DISABLED=1`。
+- 与原版一样，新配置中默认开启**在使用官方模型 API 时上传 Session Log**。使用 DeepSeek 自己的 API 时，它会把对话的日志发送给 DeepSeek。你可以在“设置 → 通用”中关闭。
+
+<a id="documentation"></a>
 
 ## 文档
 
-架构文档位于 [rust/apps/dsh-gpui-web/docs/architecture/](https://github.com/sloemo01/deepseek-harness-gpui/tree/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/)：
+- [rust/README.md](rust/README.md)：Rust 代码的文件夹
+- [rust/AGENTS.md](rust/AGENTS.md)：如何构建、测试和修改
+- [PACKAGING.md](rust/apps/dsh-gpui-web/tools/PACKAGING.md)：如何组装 Mac 应用
+- [计算机操作](rust/computer-use/README.md)：辅助程序及其权限
+- [原版的架构](docs/architecture.zh.md)：TypeScript 应用及其插件的工作方式
 
-- [MASTER-PLAN.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md)——总体实施计划与架构裁决
-- [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md)——完整的 29,657 仓库市场分析
-- [WALLS-AND-BREAKTHROUGHS.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md)——八堵性能墙及各自的突破方式
-- [NEON-WIRING-BLUEPRINT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md)——共享叠加层接线蓝图
-- [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md)——详尽的缺陷审计
-- [MARKET-TOP10-MATRIX.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md)——前 10 插件兼容性矩阵
-- [COLD-START-BEFORE-BASELINE.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md)——独立速度基线
+<a id="license-and-credits"></a>
 
-请使用上游 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 仓库获取当前受支持的产品。
+## 许可证与致谢
 
-## 原始项目
+[MIT](LICENSE)。第三方组件及其许可证列在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 中。
 
-DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness，构建于万物皆插件架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动。本仓库在进行原生 Rust 实现实验的同时保留原始项目的许可证与归属。
-
-## 许可证
-
-[MIT](LICENSE)
-
-第三方依赖及其许可证在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 中披露。
+DeepSeek Harness 由 [DeepSeek](https://deepseek.com) 开发，基于 [Cordis](https://github.com/cordiverse/cordis) 构建。GPUI 来自 [Zed](https://github.com/zed-industries/zed)。DSH 是独立项目。DeepSeek 和 Anthropic 均未制作或认可它。
