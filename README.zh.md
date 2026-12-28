@@ -223,7 +223,7 @@ GitHub 的检查针对原版 TypeScript 应用，不编译 Rust 代码，因此 
 
 1. 按照 [PACKAGING.md](rust/apps/dsh-gpui-web/tools/PACKAGING.md) 操作。它会构建各个部分并组装 `DSH.app`。
 2. 若要修改代码，请先阅读 [rust/AGENTS.md](rust/AGENTS.md)。其中列出了构建和测试命令以及改动规则。
-3. 若只需要浏览器版本，请参阅[它的 README](rust/apps/dsh-gpui-web/README.zh.md)。
+3. 若只需要浏览器版本，请参阅[它的 README](rust/apps/dsh-gpui-web/README.md)。
 
 根目录中的 `pnpm` 命令构建的是原版应用，而不是 DSH。
 
