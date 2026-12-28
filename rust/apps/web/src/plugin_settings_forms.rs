@@ -175,8 +175,9 @@ impl PluginSettingsForms {
         });
         worker.bridge().add_host_service_handler(Arc::new(Listener(Arc::downgrade(&forms))));
         // The rows may have settled before this could listen. A worker that
-        // does not run is not started for it.
-        worker.bridge().push_event("settings/followForms", Value::Null).await;
+        // does not run is not started for it. The worker reads this once it is
+        // through with the start of its rows, which the backend does not wait for.
+        tokio::spawn(async move { worker.bridge().push_event("settings/followForms", Value::Null).await });
         Some(forms)
     }
 

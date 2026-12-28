@@ -2761,6 +2761,7 @@ dependencies = [
  "dsh-web-web-fetch-http",
  "dsh-web-web-search-deepseek",
  "dsh-workspace-workspace",
+ "rayon",
  "regex",
  "semver",
  "serde",

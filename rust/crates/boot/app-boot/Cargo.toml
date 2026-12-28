@@ -11,6 +11,7 @@ serde = { workspace = true }
 serde_json = { workspace = true, features = ["preserve_order"] }
 thiserror = { workspace = true }
 semver = "1"
+rayon = "1"
 regex = "1"
 url = "2"
 dsh-attachment-attachment = { path = "../../attachment/attachment" }

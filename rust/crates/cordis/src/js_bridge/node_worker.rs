@@ -1800,6 +1800,16 @@ impl NodeJsBridge {
         }
     }
 
+    /// Start the worker now, so that its own start is over when the first call
+    /// needs it. A failure is reported by that call, which tries again.
+    pub async fn start_ahead(&self) {
+        let Ok(Some(_lease)) = self.lease("start", false).await else { return };
+        let mut worker = self.worker.lock().await;
+        if worker.is_none() {
+            *worker = self.spawn_worker().ok();
+        }
+    }
+
     /// Restart a stopped worker now, ahead of the call that will need it.
     pub async fn prewarm(&self) {
         let suspended = self.idle_state().phase == WorkerPhase::Suspended;

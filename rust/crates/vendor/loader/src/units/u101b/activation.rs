@@ -10,8 +10,12 @@ use dsh_cordis::{
 use dsh_prelude::{
     anyhow::{Result, anyhow, bail, ensure},
     async_trait,
+    futures::future::join_all,
     serde_json::{Value, json},
-    tokio::sync::Mutex,
+    tokio::{
+        self,
+        sync::{Mutex, oneshot},
+    },
     tracing,
 };
 use std::{
@@ -959,25 +963,76 @@ async fn resolve(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Resul
     if let Some(factory) = registry.native_factory(&row.name, &row.config) {
         return Ok(Resolved::Native(factory.clone()));
     }
-    resolve_legacy(row, registry, bridge).await
+    resolve_legacy(&row.id, &row.name, &row.config, registry, bridge).await
 }
 
-async fn resolve_legacy(row: &Row, registry: &Registry, bridge: &dyn JsBridge) -> Result<Resolved> {
+type Loading = oneshot::Receiver<Result<Resolved>>;
+
+async fn resolve_or_take(
+    row: &Row,
+    ahead: Option<Loading>,
+    registry: &Registry,
+    bridge: &dyn JsBridge,
+) -> Result<Resolved> {
+    if let Some(loading) = ahead
+        && let Ok(resolved) = loading.await
+    {
+        return resolved;
+    }
+    resolve(row, registry, bridge).await
+}
+
+/// Load the modules of the app's own rows while the rows before them start.
+/// The original starts all rows of a group at once, so a module never could
+/// rely on the rows before it. Installed plugins and rows whose enablement is
+/// an expression are loaded in their turn.
+fn load_ahead(rows: &[Row], registry: &Registry, bridge: &Arc<dyn JsBridge>) -> HashMap<String, Loading> {
+    let mut loaded = HashMap::new();
+    let loading: Vec<_> = rows
+        .iter()
+        .filter(|row| {
+            row.children.is_none()
+                && matches!(row.disabled, None | Some(Value::Null | Value::Bool(false)))
+                && row_may_sleep(&row.name)
+                && registry.native_factory(&row.name, &row.config).is_none()
+        })
+        .map(|row| {
+            let (answer, receiver) = oneshot::channel();
+            loaded.insert(row.id.clone(), receiver);
+            let (id, name, config) = (row.id.clone(), row.name.clone(), row.config.clone());
+            let (registry, bridge) = (registry.clone(), bridge.clone());
+            async move {
+                let _ = answer.send(resolve_legacy(&id, &name, &config, &registry, bridge.as_ref()).await);
+            }
+        })
+        .collect();
+    // One task, so that the worker is asked in the order of the rows.
+    tokio::spawn(join_all(loading));
+    loaded
+}
+
+async fn resolve_legacy(
+    id: &str,
+    name: &str,
+    config: &Value,
+    registry: &Registry,
+    bridge: &dyn JsBridge,
+) -> Result<Resolved> {
     let module = match &registry.legacy {
-        Some(resolver) => resolver.resolve(&row.id, &row.name)?,
+        Some(resolver) => resolver.resolve(id, name)?,
         None => None,
     }
-    .ok_or_else(|| anyhow!("no native or admitted legacy plugin for {:?}", row.name))?;
-    let may_skip = may_skip_activation(&row.name, &module.specifier);
+    .ok_or_else(|| anyhow!("no native or admitted legacy plugin for {name:?}"))?;
+    let may_skip = may_skip_activation(name, &module.specifier);
     if may_skip && let Some(metadata) = bridge
         .inert_module(&module.specifier, module.base_url.as_deref())
         .await
     {
-        tracing::info!(row = %row.id, specifier = %module.specifier, "row mounted without importing its module: proven inert");
+        tracing::info!(row = %id, specifier = %module.specifier, "row mounted without importing its module: proven inert");
         return Ok(Resolved::Legacy(module, metadata, true, None));
     }
     if may_skip && let Some(lazy) = bridge
-        .lazy_module(&row.id, &module.specifier, module.base_url.as_deref(), &row.config)
+        .lazy_module(id, &module.specifier, module.base_url.as_deref(), config)
         .await
     {
         let metadata = JsPluginMetadata {
@@ -1024,7 +1079,7 @@ async fn mount_row(
     let (Some(service), Err(error)) = (of_a_plugin, &native.result) else {
         return native;
     };
-    let Ok(module) = resolve_legacy(row, registry, bridge).await else {
+    let Ok(module) = resolve_legacy(&row.id, &row.name, &row.config, registry, bridge).await else {
         return native;
     };
     tracing::info!(row = %row.id, %service, "a plugin provides this service; running the original's module: {error:#}");
@@ -1937,6 +1992,7 @@ async fn activate_with_bridge_provider(
         runtime.shutdown().await;
         return Err(error.into());
     }
+    let mut ahead = if owned { load_ahead(&rows, registry, &bridge) } else { HashMap::new() };
     let mut pending: Vec<Pending> = rows.into_iter().map(Into::into).collect();
     let mut active = Vec::new();
     let mut activations = Vec::new();
@@ -2005,7 +2061,7 @@ async fn activate_with_bridge_provider(
             );
             let resolved = match resolved {
                 Some(resolved) => resolved,
-                None => match resolve(&row, registry, bridge.as_ref()).await {
+                None => match resolve_or_take(&row, ahead.remove(&row.id), registry, bridge.as_ref()).await {
                     Ok(resolved) => resolved,
                     Err(error) => {
                         let message = format!("{error:#}");
@@ -3045,6 +3101,59 @@ export function apply(ctx) {
         .unwrap();
         assert_eq!(boot.active, ["copy", "late"], "{:?}", boot.warnings);
         assert_eq!(boot.runtime.get_str::<JsServiceValue>("copied").unwrap().0, json!({ "of": "Standard" }));
+        boot.runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn modules_of_the_apps_rows_load_while_an_earlier_row_starts() {
+        use dsh_cordis::js_bridge::{JsServiceValue, NodeJsBridge};
+
+        struct Resolver(String);
+
+        impl LegacyResolver for Resolver {
+            fn resolve(&self, _: &str, name: &str) -> Result<Option<LegacyModule>> {
+                let specifier = format!("{}/node_modules/{name}/index.mjs", self.0);
+                Ok(Some(LegacyModule { specifier, base_url: Some(self.0.clone()) }))
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!("dsh-loader-ahead-{}", std::process::id()));
+        for (package, source) in [
+            (
+                "@deepseek-ai/first",
+                "export async function apply(ctx) {\n  for (let i = 0; i < 500 && !globalThis.last; i += 1) await new Promise((next) => setTimeout(next, 10));\n  ctx.provide('loaded', [globalThis.last, globalThis.off, globalThis.installed].map(Boolean));\n}\n",
+            ),
+            ("@deepseek-ai/broken", "throw new Error('cannot load');\n"),
+            ("@deepseek-ai/off", "globalThis.off = true;\nexport function apply() {}\n"),
+            ("someone/installed", "globalThis.installed = true;\nexport function apply() {}\n"),
+            ("@deepseek-ai/last", "globalThis.last = true;\nexport function apply() {}\n"),
+        ] {
+            let folder = dir.join("node_modules").join(package);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("index.mjs"), source).unwrap();
+        }
+        let mut registry = Registry::default();
+        registry.set_legacy_resolver(Arc::new(Resolver(dir.to_string_lossy().into_owned())));
+        let boot = activate(
+            vec![
+                json!({"id":"first", "name":"@deepseek-ai/first"}),
+                json!({"id":"broken", "name":"@deepseek-ai/broken"}),
+                json!({"id":"off", "name":"@deepseek-ai/off", "disabled":true}),
+                json!({"id":"installed", "name":"someone/installed"}),
+                json!({"id":"last", "name":"@deepseek-ai/last"}),
+            ],
+            &registry,
+            Arc::new(NodeJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.runtime.get_str::<JsServiceValue>("loaded").unwrap().0, json!([true, false, false]));
+        assert_eq!(boot.active, ["first", "last", "installed"]);
+        assert_eq!(boot.warnings.len(), 1);
+        assert!(boot.warnings[0].id == "broken" && boot.warnings[0].message.contains("cannot load"));
         boot.runtime.shutdown().await;
         let _ = std::fs::remove_dir_all(&dir);
     }

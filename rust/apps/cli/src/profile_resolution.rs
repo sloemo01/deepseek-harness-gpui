@@ -27,12 +27,17 @@ fn lazy_scan_enabled(value: Option<&str>) -> bool {
     !matches!(value, Some("off" | "0" | "false"))
 }
 
+/// How many threads read the packages of a profile. The window opens at the
+/// same time, and more threads than this make its first picture later.
+const PACKAGE_READERS: usize = 3;
+
 pub fn prepare_profile_resolution(
     composition: &Composition,
     install_directory: &Path,
     home: &Path,
     registry: &mut Registry,
 ) -> Result<ProfileResolution> {
+    let readers = rayon::ThreadPoolBuilder::new().num_threads(PACKAGE_READERS).build()?;
     let mut legacy_entry_names = BTreeSet::new();
     collect_admitted_legacy_names(&composition.tree.entries, registry, &mut legacy_entry_names);
     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
@@ -74,12 +79,11 @@ pub fn prepare_profile_resolution(
         true,
     )
     .map_err(|message| anyhow!(message))?;
-    let mut resolution = app_boot::profile::create_runtime_resolution(
-        &install_anchor,
-        Some(&resolution_profile),
-        home,
-    )
-    .map_err(|message| anyhow!(message))?;
+    let mut resolution = readers
+        .install(|| {
+            app_boot::profile::create_runtime_resolution(&install_anchor, Some(&resolution_profile), home)
+        })
+        .map_err(|message| anyhow!(message))?;
     if let Some(materialized) = &materialized {
         overlay_materialized_payload(&mut resolution, &install_anchor, &materialized.packages);
     }
@@ -130,13 +134,15 @@ pub fn prepare_profile_resolution(
         let scan_store = lazy_store.clone();
         let scan_snapshot = lazy_snapshot.clone();
         dsh_prelude::tokio::task::spawn_blocking(move || {
-            report_lazy_decisions(
-                &scan_entries,
-                scan_resolver.as_ref(),
-                &scan_registry,
-                &scan_store,
-                &scan_snapshot,
-            );
+            readers.install(|| {
+                report_lazy_decisions(
+                    &scan_entries,
+                    scan_resolver.as_ref(),
+                    &scan_registry,
+                    &scan_store,
+                    &scan_snapshot,
+                );
+            });
         });
     } else {
         tracing::info!("lazy loader decision scan disabled");

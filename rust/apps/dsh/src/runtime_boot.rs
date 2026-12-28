@@ -1219,20 +1219,6 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     if let Some(agent_presets) = &options.agent_presets {
         agent_presets.send_replace(Some(static_agent_preset_roster(&composition)));
     }
-    if let Some(mut activation) = options.activation.clone() {
-        tracing::info!(
-            profile = %options.profile_name,
-            "profile boot: activation waiting for demand"
-        );
-        activation
-            .wait_for(|open| *open)
-            .await
-            .map_err(|_| anyhow!("profile activation demand channel closed"))?;
-        tracing::info!(
-            profile = %options.profile_name,
-            "profile boot: activation demanded"
-        );
-    }
     let scope = EvalScope {
         env: environment.values(),
         cwd: Some(options.cwd.clone()),
@@ -1408,6 +1394,26 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     for handler in &options.host_services.0 {
         node_bridge.add_host_service_handler(handler.clone());
     }
+    // Its own start takes as long as many rows; no plugin runs in it yet.
+    let starting = tokio::spawn({
+        let bridge = node_bridge.clone();
+        async move { bridge.start_ahead().await }
+    });
+    if let Some(mut activation) = options.activation.clone() {
+        tracing::info!(
+            profile = %options.profile_name,
+            "profile boot: activation waiting for demand"
+        );
+        activation
+            .wait_for(|open| *open)
+            .await
+            .map_err(|_| anyhow!("profile activation demand channel closed"))?;
+        tracing::info!(
+            profile = %options.profile_name,
+            "profile boot: activation demanded"
+        );
+    }
+    let _ = starting.await;
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;

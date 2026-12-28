@@ -40,6 +40,9 @@ use tokio::{
 use axum::http::{HeaderMap, Method, Uri};
 use uuid::Uuid;
 
+/// How long after the plugins are up the installed packages are classified.
+const TIER_INDEX_AFTER: std::time::Duration = std::time::Duration::from_secs(2);
+
 const DESKTOP_PEER: &str = "desktop-owner";
 
 /// Peer of every browser session, apart from the app's own window.
@@ -441,7 +444,11 @@ pub async fn run_with_control(
     // state, and every other request admitted by the desktop secret waits; a
     // boot failure abandons the stage and those requests fail.
     let list_backend = Arc::new(std::sync::OnceLock::new());
-    let stores = match dsh_app_web::backend::BackendStores::open(&backend_state_root).await {
+    // A task of its own: opening reads files, and until this task waits, no
+    // other thread takes over the boot spawned above.
+    let state_root = backend_state_root.clone();
+    let opening = tokio::spawn(async move { dsh_app_web::backend::BackendStores::open(&state_root).await });
+    let stores = match opening.await.unwrap_or_else(|error| Err(error.to_string())) {
         Ok(stores) => Some(stores),
         Err(error) => {
             tracing::warn!("desktop host early stores failed to open: {error}");
@@ -575,8 +582,12 @@ pub async fn run_with_control(
             .get::<dsh_api_gateway::TypertGateway>("typertGateway")
             .map(|gateway| gateway.remote_event_broker());
         // Packages installed outside the manager are classified on first sight.
-        tokio::task::spawn_blocking(move || {
-            match manager.refresh_tier_index() {
+        // This reads every installed package, so a message sent while the app
+        // starts goes first.
+        tokio::spawn(async move {
+            tokio::time::sleep(TIER_INDEX_AFTER).await;
+            let refreshed = tokio::task::spawn_blocking(move || manager.refresh_tier_index()).await;
+            match refreshed.unwrap_or_else(|error| Err(error.to_string())) {
                 // Large packages take long; a window looks at the list by
                 // itself only while the app starts.
                 Ok(_) => {
@@ -814,10 +825,14 @@ pub async fn run_with_control(
         let advertised = web_app
             .advertised_url()
             .expect("webserver origin is available after the desktop listener becomes ready");
-        if let Some(bridge) = bridge.as_ref()
-            && let Err(error) = bridge.bridge().set_web_app_url(&advertised).await
-        {
-            eprintln!("dsh desktop host: plugins were not told the app's address: {error}");
+        if let Some(bridge) = bridge.as_ref() {
+            // Plugins that just started keep the worker busy; the app does not wait.
+            let (bridge, address) = (bridge.bridge().clone(), advertised.clone());
+            tokio::spawn(async move {
+                if let Err(error) = bridge.set_web_app_url(&address).await {
+                    eprintln!("dsh desktop host: plugins were not told the app's address: {error}");
+                }
+            });
         }
         let config = web_app.startup_config();
         Some(crate::startup_surface::publish_startup_surface(

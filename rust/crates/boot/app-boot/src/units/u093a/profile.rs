@@ -4,9 +4,10 @@ use super::compatibility::{
     evaluate_plugin_compatibility, plugin_compatibility_warning, read_profile_version_exemptions,
 };
 use super::patch::{load_overlay_patches, parse_patch_list};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -847,27 +848,52 @@ fn dependency_closure(
                 }
             }
         }
-        let mut queue = VecDeque::from([(canonical_anchor.clone(), manifest)]);
-        while let Some((next_anchor, next_manifest)) = queue.pop_front() {
-            for dep in next_manifest.dependency_names() {
-                if visited.contains(&dep) {
-                    continue;
+        let mut level = vec![(canonical_anchor.clone(), manifest)];
+        while !level.is_empty() {
+            // Every package once, with all places that name it in their order.
+            let mut places: HashMap<String, usize> = HashMap::new();
+            let mut wanted: Vec<(String, Vec<(usize, usize)>)> = Vec::new();
+            for (at, (_, manifest)) in level.iter().enumerate() {
+                for (nth, dep) in manifest.dependency_names().into_iter().enumerate() {
+                    if visited.contains(&dep) {
+                        continue;
+                    }
+                    match places.get(&dep) {
+                        Some(place) => wanted[*place].1.push((at, nth)),
+                        None => {
+                            places.insert(dep.clone(), wanted.len());
+                            wanted.push((dep, vec![(at, nth)]));
+                        }
+                    }
                 }
-                let Some(dir) = package_dir_from_anchor(&next_anchor, &dep) else {
-                    continue;
-                };
-                visited.insert(dep.clone());
-                links.insert(dep.clone(), dir.clone());
-                if let Some(declarers) = declarers.as_deref_mut() {
-                    declarers.insert(dep.clone(), next_anchor.clone());
-                }
-                let manifest_path = fs::canonicalize(&dir).unwrap_or(dir).join("package.json");
-                let dependency_manifest = read_package_manifest(&manifest_path)?;
-                if let Some(versions) = versions.as_deref_mut() {
-                    versions.insert(dep.clone(), dependency_manifest.version.clone());
-                }
-                queue.push_back((manifest_path, dependency_manifest));
             }
+            let mut found: Vec<_> = wanted
+                .into_par_iter()
+                .filter_map(|(dep, named_by)| {
+                    let (place, dir) = named_by
+                        .into_iter()
+                        .find_map(|place| Some((place, package_dir_from_anchor(&level[place.0].0, &dep)?)))?;
+                    let manifest_path = fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone()).join("package.json");
+                    let manifest = read_package_manifest(&manifest_path);
+                    Some((place, dep, dir, manifest_path, manifest))
+                })
+                .collect();
+            // A package belongs to the first place that reaches it.
+            found.sort_by_key(|(place, ..)| *place);
+            let mut next = Vec::with_capacity(found.len());
+            for ((at, _), dep, dir, manifest_path, manifest) in found {
+                let manifest = manifest?;
+                visited.insert(dep.clone());
+                if let Some(declarers) = declarers.as_deref_mut() {
+                    declarers.insert(dep.clone(), level[at].0.clone());
+                }
+                if let Some(versions) = versions.as_deref_mut() {
+                    versions.insert(dep.clone(), manifest.version.clone());
+                }
+                links.insert(dep, dir);
+                next.push((manifest_path, manifest));
+            }
+            level = next;
         }
     }
     Ok(links)
@@ -1024,6 +1050,81 @@ pub fn read_patch_file(bin_name: &str, path: &Path) -> Result<Vec<Value>, String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    type Closure = (HashMap<String, PathBuf>, HashMap<String, PathBuf>, HashMap<String, Option<String>>);
+
+    fn closure_of(anchor: &Path, reserved: &HashSet<String>) -> Result<Closure, String> {
+        let (mut declarers, mut versions) = (HashMap::new(), HashMap::new());
+        let links = dependency_closure(&[anchor.to_path_buf()], reserved, Some(&mut declarers), Some(&mut versions))?;
+        Ok((links, declarers, versions))
+    }
+
+    /// The same search, one package after the other.
+    fn closure_in_turn(anchor: &Path, reserved: &HashSet<String>) -> Closure {
+        let anchor = fs::canonicalize(anchor.parent().unwrap()).unwrap().join("package.json");
+        let manifest = read_package_manifest(&anchor).unwrap();
+        let (mut links, mut declarers, mut versions) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let mut visited = reserved.clone();
+        if let Some(name) = manifest.name.clone().filter(|name| visited.insert(name.clone())) {
+            links.insert(name.clone(), anchor.parent().unwrap().to_path_buf());
+            declarers.insert(name.clone(), anchor.clone());
+            versions.insert(name, manifest.version.clone());
+        }
+        let mut queue = std::collections::VecDeque::from([(anchor, manifest)]);
+        while let Some((from, manifest)) = queue.pop_front() {
+            for dep in manifest.dependency_names() {
+                if visited.contains(&dep) {
+                    continue;
+                }
+                let Some(dir) = package_dir_from_anchor(&from, &dep) else { continue };
+                visited.insert(dep.clone());
+                declarers.insert(dep.clone(), from.clone());
+                let path = fs::canonicalize(&dir).unwrap().join("package.json");
+                let manifest = read_package_manifest(&path).unwrap();
+                versions.insert(dep.clone(), manifest.version.clone());
+                links.insert(dep, dir);
+                queue.push_back((path, manifest));
+            }
+        }
+        (links, declarers, versions)
+    }
+
+    #[test]
+    fn packages_are_found_where_a_search_in_turn_finds_them() {
+        let root = tempfile::tempdir().unwrap();
+        let package = |dir: &str, version: &str, dependencies: &[&str], peers: &[&str]| {
+            let names = |names: &[&str]| names.iter().map(|name| (name.to_string(), json!("*"))).collect::<Map<_, _>>();
+            let path = root.path().join(dir);
+            fs::create_dir_all(&path).unwrap();
+            let name = dir.rsplit("node_modules/").next().unwrap();
+            fs::write(
+                path.join("package.json"),
+                json!({"name": name, "version": version, "dependencies": names(dependencies), "peerDependencies": names(peers)})
+                    .to_string(),
+            )
+            .unwrap();
+        };
+        package("app", "1", &["a", "b", "c", "missing"], &["b"]);
+        package("app/node_modules/a", "1", &["nested", "shared", "skipped"], &[]);
+        package("app/node_modules/b", "1", &["deep", "nested", "shared"], &["a"]);
+        package("app/node_modules/c", "1", &["nested"], &["app"]);
+        package("app/node_modules/b/node_modules/nested", "2", &["deep"], &[]);
+        package("app/node_modules/c/node_modules/nested", "3", &[], &[]);
+        package("app/node_modules/b/node_modules/deep", "4", &[], &[]);
+        package("app/node_modules/shared", "5", &["a", "last"], &[]);
+        package("app/node_modules/last", "6", &[], &[]);
+        package("app/node_modules/skipped", "7", &["hidden"], &[]);
+        package("app/node_modules/hidden", "8", &[], &[]);
+        let anchor = root.path().join("app/package.json");
+        let reserved = HashSet::from(["skipped".to_owned()]);
+        let found = closure_of(&anchor, &reserved).unwrap();
+        assert_eq!(found, closure_in_turn(&anchor, &reserved));
+        assert_eq!(found.2["nested"].as_deref(), Some("2"), "the first package that reaches one has it");
+        assert!(!found.0.contains_key("missing") && !found.0.contains_key("hidden"));
+
+        fs::write(root.path().join("app/node_modules/last/package.json"), "{").unwrap();
+        assert!(closure_of(&anchor, &reserved).unwrap_err().contains("failed to parse"));
+    }
 
     fn migration_profile(name: &str, bundles: &[&str], patch: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("dsh-cua-migration-{name}-{}", std::process::id()));
